@@ -1457,10 +1457,10 @@ static A11Y: &[B] = &[
             "sp.ac.zoom_d",
             super::view::slider(
                 "zoom",
-                &[50., 67., 75., 80., 90., 100., 110., 125., 150., 175., 200.],
+                &crate::shortcuts::ZOOM_SCALES.map(|v| v as f32),
                 "",
                 zoom,
-                100.,
+                crate::shortcuts::ZOOM_DEFAULT as f32,
                 |a, v, cx| update_local(a, |p| p.zoom = v as _, cx),
                 cx,
             ),

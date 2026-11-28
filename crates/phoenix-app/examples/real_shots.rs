@@ -1069,7 +1069,7 @@ fn main() -> anyhow::Result<()> {
     cx.update_window(win.into(), |_, _, cx| {
         v.update(cx, |app, cx| {
             app.prefs.synced.theme = theme;
-            app.prefs.local.zoom = 100;
+            app.prefs.local.zoom = std::env::var("PHX_ZOOM").ok().and_then(|v| v.parse().ok()).unwrap_or(100);
             app.prefs.synced.compact = compact;
             app.prefs.synced.density = density;
             app.prefs.local.font_size = font_px;

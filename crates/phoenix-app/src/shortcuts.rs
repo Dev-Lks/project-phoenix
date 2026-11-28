@@ -69,12 +69,11 @@ actions!(
 
 pub const ZOOM_SCALES: [u32; 11] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
 
+pub const ZOOM_DEFAULT: u32 = 100;
+
 pub fn zoom_step(cur: u32, dir: i32) -> u32 {
-    if dir > 0 {
-        ZOOM_SCALES.iter().copied().find(|&z| z > cur).unwrap_or(ZOOM_SCALES[ZOOM_SCALES.len() - 1])
-    } else {
-        ZOOM_SCALES.iter().rev().copied().find(|&z| z < cur).unwrap_or(ZOOM_SCALES[0])
-    }
+    let at = ZOOM_SCALES.iter().position(|&z| z == cur).map_or(-1, |i| i as i64);
+    ZOOM_SCALES[(at + i64::from(dir)).clamp(0, ZOOM_SCALES.len() as i64 - 1) as usize]
 }
 
 pub struct Shortcut {
@@ -619,7 +618,7 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
     .on_action(cx.listener(|a, _: &CreateThread, w, cx| a.create_thread_shortcut(w, cx)))
     .on_action(cx.listener(|a, _: &ZoomIn, _, cx| ui::settings::update_local(a, |p| p.zoom = zoom_step(p.zoom, 1), cx)))
     .on_action(cx.listener(|a, _: &ZoomOut, _, cx| ui::settings::update_local(a, |p| p.zoom = zoom_step(p.zoom, -1), cx)))
-    .on_action(cx.listener(|a, _: &ZoomReset, _, cx| ui::settings::update_local(a, |p| p.zoom = 100, cx)))
+    .on_action(cx.listener(|a, _: &ZoomReset, _, cx| ui::settings::update_local(a, |p| p.zoom = ZOOM_DEFAULT, cx)))
     .on_action(cx.listener(|_, _: &ToggleFullscreen, w, _| w.toggle_fullscreen()))
     .on_action(cx.listener(|a, _: &RecordVoiceMessage, _, cx| crate::ui::chat::voice_message::start(a, cx)))
     .on_action(cx.listener(|a, _: &ToggleSoundboard, w, cx| {
@@ -897,8 +896,28 @@ mod tests {
         assert_eq!(zoom_step(100, -1), 90);
         assert_eq!(zoom_step(200, 1), 200);
         assert_eq!(zoom_step(50, -1), 50);
-        assert_eq!(zoom_step(105, 1), 110);
-        assert_eq!(zoom_step(105, -1), 100);
+        assert_eq!(zoom_step(105, 1), 50);
+        assert_eq!(zoom_step(105, -1), 50);
+        let up: Vec<u32> = std::iter::successors(Some(50), |&z| Some(zoom_step(z, 1)).filter(|&n| n != z)).collect();
+        assert_eq!(up, ZOOM_SCALES);
+        let down: Vec<u32> = std::iter::successors(Some(200), |&z| Some(zoom_step(z, -1)).filter(|&n| n != z)).collect();
+        assert_eq!(down, ZOOM_SCALES.iter().rev().copied().collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn zoom_shortcuts_match_the_client() {
+        let cx = gpui::TestAppContext::single();
+        cx.update(|cx| {
+            bind_keys(cx);
+            for (k, name) in [("ctrl-=", "ZoomIn"), ("ctrl-+", "ZoomIn"), ("ctrl--", "ZoomOut"), ("ctrl-0", "ZoomReset")] {
+                let ks = gpui::Keystroke::parse(k).unwrap();
+                let keymap = cx.key_bindings();
+                let keymap = keymap.borrow();
+                let hit = keymap.bindings().find(|b| b.keystrokes().len() == 1 && b.keystrokes()[0].inner().modifiers == ks.modifiers && b.keystrokes()[0].inner().key == ks.key);
+                let hit = hit.unwrap_or_else(|| panic!("{k} not bound"));
+                assert!(hit.action().name().ends_with(name), "{k} -> {}", hit.action().name());
+            }
+        });
     }
 
     #[test]

@@ -18,6 +18,32 @@ Offscreen check without a zoom setting: `PHX_W=<css width> PHX_SCALE=<dpr × zoo
 `real_shots` (for example `PHX_W=1130 PHX_SCALE=1.875` is 150 % at dpr 1.25), or
 `theme_shots out.png dark 150|200` on the demo data.
 
+## Zoom levels and shortcuts (28/11)
+
+Source: client JS in the local cache (`web.b63d846b329d6470.js`, `52b6e35ba37f71f0.js`) and
+`discord_desktop_core/core.asar` (app 1.0.171). Read only; the user's client zoom was never changed.
+
+| Item | Client | Phoenix | State |
+|---|---|---|---|
+| Levels | `ZOOM_SCALES:[50,67,75,80,90,100,110,125,150,175,200]`, `ZOOM_DEFAULT:100`, `ZOOM_MIN:50`, `ZOOM_MAX:200` | `shortcuts::ZOOM_SCALES`, `ZOOM_DEFAULT`, prefs clamp 50..200 | ✅ |
+| Ctrl + / Ctrl - | module 406975: `ZOOM_SCALES[max(0, min(indexOf(zoom) + d, len - 1))]`, binds `mod+plus` / `mod+minus`, global | `zoom_step`: same index rule. A stored value off the list (indexOf −1) goes to 50 % both ways, like the client (was: nearest level) | ✅ fixed |
+| Ctrl 0 | `mod+0` → `ACCESSIBILITY_SET_ZOOM` with `ZOOM_DEFAULT` | `ZoomReset` → `ZOOM_DEFAULT` | ✅ |
+| Ctrl + wheel | no handler in the web app nor in `core.asar` (no `zoom-changed`, no menu zoom roles): wheel never zooms | no Ctrl+wheel zoom | ✅ |
+| Store | `ACCESSIBILITY_SET_ZOOM` ignores values outside 50..200 or equal to the current one, then `setZoomFactor(zoom)` | `update_local` + `theme::sync` | ✅ |
+| Native | `setZoomFactor(f){webFrame.setZoomFactor(f/100)}`: Chromium page zoom, `devicePixelRatio = screen scale × zoom/100`, layout in CSS px = DIP / zoom, text and borders rasterized at that dpr (no per-level font rounding) | GPUI `set_page_zoom(zoom/100)`: `scale_factor = platform scale × zoom`, `viewport = content / zoom`; fonts sized in CSS px and rasterized at the combined scale | ✅ |
+| Accessibility slider | `APPEARANCE_ZOOM`: markers = `ZOOM_SCALES` (plain numbers), `stickToMarkers`, min 50, max 200, default marker 100, value bubble `${v.toFixed(0)}%`, desktop only (`isPlatformEmbedded`) | `marker_slider` fed from `ZOOM_SCALES`, markers placed by value, default 100 highlighted | ✅ (value bubble while dragging: shared slider work, not zoom specific) |
+| Strings | title `i19n5L` « Niveau de zoom », subtitle `x9PK/3` « … avec ctrl\u00a0+/-. » (`modKey` = `ctrl` off macOS) | same text, no-break space before `+/-` restored in `fr.yml` | ✅ fixed |
+| Persistence | local accessibility store (per install, not synced) | `LocalPrefs.zoom` in the local config | ✅ |
+
+User's client, read over CDP with one `Runtime.evaluate` (no write): `devicePixelRatio` 1.75, `outerWidth`
+1920, screen 1920×1080 at scale 1, `innerWidth`×`innerHeight` 1097×600, so zoom 175 %. A 1920×1050 DIP
+window at 175 % is 1097×600 CSS px in both clients.
+
+Offscreen check per level: `real_shots` now honours `PHX_ZOOM` (default 100), so
+`PHX_W=1920 PHX_H=1050 PHX_SCALE=1 PHX_ZOOM=<level>` renders the real page zoom path instead of folding
+the zoom into `PHX_SCALE`. Run it with `XDG_CONFIG_HOME` on a copy of the config so the user's settings
+are never touched.
+
 ## Thresholds
 
 | Area | Live behaviour | Phoenix | State |
