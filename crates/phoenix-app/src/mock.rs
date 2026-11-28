@@ -859,14 +859,15 @@ impl Backend for MockBackend {
             return Vec::new();
         }
         let Ok(mut i) = self.inner.lock() else { return Vec::new() };
-        let picks: Vec<(Id, Option<Id>)> = guild_order
-            .iter()
-            .flat_map(|g| i.channels.iter().filter(move |c| c.guild == Some(*g) && c.kind == ChannelKind::Text).take(2).map(|c| (c.id, c.guild)))
-            .take(5)
+        let showcase = guild_order.first().and_then(|g| i.channels.iter().find(|c| c.guild == Some(*g) && c.name == "showcase")).map(|c| (c.id, c.guild));
+        let picks: Vec<(Id, Option<Id>)> = showcase
+            .into_iter()
+            .chain(guild_order.iter().flat_map(|g| i.channels.iter().filter(move |c| c.guild == Some(*g) && c.kind == ChannelKind::Text).take(2).map(|c| (c.id, c.guild))))
+            .take(6)
             .collect();
         picks
             .into_iter()
-            .zip([4usize, 9, 3, 12, 6])
+            .zip([46usize, 4, 9, 3, 12, 6])
             .filter_map(|((channel, guild), n)| {
                 let h = Self::history(&mut i, channel);
                 Some(crate::ui::inbox_unreads::Entry {

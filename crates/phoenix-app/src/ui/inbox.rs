@@ -903,6 +903,9 @@ fn cozy_message(app: &PhoenixApp, m: &Message, pad_y: f32, cx: &Context<PhoenixA
 }
 
 fn cozy_message_with(app: &PhoenixApp, m: &Message, pad_y: f32, cx: &Context<PhoenixApp>, editor: Option<AnyElement>) -> gpui::Div {
+    if editor.is_none() && let Some(sys) = crate::ui::chat::list_message::system(app, &cx.entity(), m) {
+        return div().child(sys);
+    }
     let guild = app.channel_guild(m.channel);
     let author_cow = app.member_user(guild, m.author);
     let u = author_cow.as_deref();
@@ -967,10 +970,9 @@ fn cozy_message_with(app: &PhoenixApp, m: &Message, pad_y: f32, cx: &Context<Pho
                 .child(div().ml(z(4.)).text_size(z(12.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::CHAT_TEXT_MUTED)).child(crate::app::format_time_full(m.timestamp))),
         )
         .map(|d| match editor {
-            Some(ed) => d.child(ed),
-            None => d.when(!m.content.is_empty(), |d| d.child(message_text(app, m, cx))),
+            Some(ed) => d.child(ed).children(message_extras(app, m, cx)),
+            None => d.children(message_body(app, m, cx)),
         })
-        .children(message_extras(app, m, cx))
 }
 
 fn reply_line(app: &PhoenixApp, m: &Message, guild: Option<Id>) -> Option<AnyElement> {
@@ -1040,16 +1042,12 @@ fn message_text(app: &PhoenixApp, m: &Message, cx: &Context<PhoenixApp>) -> gpui
 }
 
 fn message_extras(app: &PhoenixApp, m: &Message, cx: &Context<PhoenixApp>) -> Vec<AnyElement> {
-    let acx: &App = cx;
-    let sy = &app.prefs.synced;
-    let show = |e: &&crate::model::Embed| sy.flag("embeds") && (!matches!(e.kind.as_deref(), Some("image" | "gifv" | "video")) || sy.flag("media-links"));
-    m.attachments
-        .iter()
-        .map(|a| crate::ui::chat::attachment(a, acx))
-        .chain(m.embeds.iter().filter(show).map(|e| crate::ui::chat::embed(app, &cx.entity(), e, acx)))
-        .chain(crate::ui::chat::invite_embed::render(app, &cx.entity(), m.author, &m.content, acx))
-        .chain(crate::ui::components::render_static(app, &cx.entity(), m, acx))
-        .collect()
+    crate::ui::chat::list_message::body(app, &cx.entity(), m, None, cx)
+}
+
+fn message_body(app: &PhoenixApp, m: &Message, cx: &Context<PhoenixApp>) -> Vec<AnyElement> {
+    let text = (!crate::ui::chat::list_message::hides_text(app, m)).then(|| message_text(app, m, cx).into_any_element());
+    crate::ui::chat::list_message::body(app, &cx.entity(), m, text, cx)
 }
 
 fn inbox_box() -> gpui::Div {
@@ -1223,7 +1221,9 @@ fn unread_card(app: &PhoenixApp, card: &crate::commands::state::UnreadCard, ix: 
         }
         let start = prev.is_none_or(|p| p.author != m.author || m.timestamp - p.timestamp > 7 * 60);
         let id = m.id;
-        let row = if start {
+        let row = if let Some(sys) = crate::ui::chat::list_message::system(app, &cx.entity(), m) {
+            div().mt(z(if start { 17. } else { 0. })).child(sys)
+        } else if start {
             cozy_message(app, m, 2., cx).mt(z(17.))
         } else {
             div()
@@ -1233,8 +1233,7 @@ fn unread_card(app: &PhoenixApp, card: &crate::commands::state::UnreadCard, ix: 
                 .text_size(z(16.))
                 .line_height(z(22.))
                 .text_color(tk(idx::TEXT_DEFAULT))
-                .when(!m.content.is_empty(), |d| d.child(crate::ui::components::markdown_in(app, &m.content, &cx.entity(), m.id)))
-                .children(message_extras(app, m, cx))
+                .children(message_body(app, m, cx))
         };
         let group: SharedString = format!("inbox-unread-msg-{}", id.0).into();
         body = body.child(

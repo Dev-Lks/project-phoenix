@@ -530,14 +530,7 @@ fn result_card(app: &PhoenixApp, ix: usize, m: &Message, hl: &Highlighter, cx: &
     let content: String = m.content.chars().take(400).collect();
     let rich = !content.is_empty();
     let acx: &App = cx;
-    let extras: Vec<AnyElement> = m
-        .attachments
-        .iter()
-        .map(|a| crate::ui::chat::attachment(a, acx))
-        .chain(m.embeds.iter().map(|e| crate::ui::chat::embed(app, &cx.entity(), e, acx)))
-        .chain(crate::ui::chat::invite_embed::render(app, &cx.entity(), m.author, &m.content, acx))
-        .chain(crate::ui::components::render_static(app, &cx.entity(), m, acx))
-        .collect();
+    let extras: Vec<AnyElement> = crate::ui::chat::list_message::body(app, &cx.entity(), m, None, acx);
     let bot = author.is_some_and(|u| u.bot);
     let shown: SharedString = m
         .author_nick

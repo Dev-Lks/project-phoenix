@@ -25,6 +25,7 @@ pub mod invite_cards;
 pub mod invite_embed;
 pub mod mention;
 pub mod forward;
+pub mod list_message;
 pub mod message_ext;
 pub mod mosaic;
 pub mod panels;
