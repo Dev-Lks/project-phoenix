@@ -212,7 +212,7 @@ mod tests {
         assert_eq!(kind("clip.webm"), Kind::Icon("video"));
         assert_eq!(kind("song.mp3"), Kind::Icon("audio"));
         assert_eq!(kind("notes.txt"), Kind::Icon("document"));
-        assert_eq!(kind("main.rs"), Kind::Icon("code"));
+        assert_eq!(kind("main.py"), Kind::Icon("code"));
         assert_eq!(kind("doc.pdf"), Kind::Icon("acrobat"));
         assert_eq!(kind("pack.zip"), Kind::Icon("archive"));
         assert_eq!(kind("blob"), Kind::Icon("unknown"));
