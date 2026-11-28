@@ -298,7 +298,6 @@ pub fn pending_file(name: String, bytes: Vec<u8>) -> PendingFile {
         pre: None,
     }
 }
-}
 
 impl PhoenixApp {
     pub fn chat_sync_style(&mut self) {
