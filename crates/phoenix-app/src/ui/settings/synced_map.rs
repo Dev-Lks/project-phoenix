@@ -53,7 +53,7 @@ pub static ENTRIES: &[Entry] = &[
     b("age-cmds", &[6, 23], false),
     b("legacy-input", &[6, 24], false),
     en("spam", &[6, 27], false, &[3, 2, 1], 1),
-    b("ac-stickers", &[6, 28], true),
+    b("ac-stickers", &[6, 28], false),
     en("cf-servers", &[6, 29, 1], false, &[1, 2, 3], 0),
     en("cf-friends", &[6, 29, 2], false, &[1, 2, 3], 0),
     en("cf-others", &[6, 29, 3], false, &[1, 2, 3], 2),
@@ -254,6 +254,14 @@ pub fn change(id: &str, wire: u64) -> Option<phoenix_api::rest::settings::Settin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stickers_stay_out_of_the_emoji_autocomplete_unless_enabled() {
+        let empty = read_all(&[]);
+        assert!(!get_bool(&empty, "ac-stickers"));
+        let encoded = change("ac-stickers", 1).unwrap().encode();
+        assert!(get_bool(&read_all(&encoded), "ac-stickers"));
+    }
 
     #[test]
     fn soundboard_volume_uses_the_float_wire_type() {
