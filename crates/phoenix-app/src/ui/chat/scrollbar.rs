@@ -133,7 +133,7 @@ impl Target {
         match self {
             Target::Handle(h) => h.set_offset(point(h.offset().x, px(-off))),
             Target::List(l) => l.set_offset_from_scrollbar(point(px(0.), px(-off))),
-            Target::Estimated(l, key, max) => match estimated_list_offset(*key, off).filter(|_| off < *max - 0.5) {
+            Target::Estimated(l, key, max) => match estimated_list_offset(key, off).filter(|_| off < *max - 0.5) {
                 Some(at) => l.scroll_to(at),
                 None => l.set_offset_from_scrollbar(point(px(0.), -l.max_offset_for_scrollbar().y)),
             },
@@ -462,7 +462,7 @@ mod tests {
     use super::{Estimate, Geom};
 
     fn row_height(ix: usize) -> f32 {
-        if ix % 9 == 0 { 40. } else if ix % 5 == 0 { 92. } else { 44. }
+        if ix.is_multiple_of(9) { 40. } else if ix.is_multiple_of(5) { 92. } else { 44. }
     }
 
     #[test]
