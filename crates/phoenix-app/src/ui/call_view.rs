@@ -617,11 +617,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         Focus::Auto => tiles.iter().position(|t| t.stream),
     };
     let (fade, fading) = overlay_opacity();
-    let ring_fading = ch.voice_users.iter().any(|&u| {
-        let active = app.voice.is_speaking(u) || crate::voice::soundboard::is_user_playing(u);
-        crate::ui::voice_panel::speaking_fade(u, active).1
-    });
-    if fading || ring_fading || crate::ui::voice_effects::has_effects() {
+    if fading || crate::ui::voice_effects::has_effects() {
         window.request_animation_frame();
     } else if crate::voice::call::camera_active() || crate::voice::call::remote_video_active() {
         schedule_video_refresh(window, cx);
@@ -724,11 +720,7 @@ pub fn render_private(app: &PhoenixApp, header: gpui::Div, window: &mut Window, 
     let max = (column_h - SPLIT_CHAT_RESERVE).max(SPLIT_MIN_H);
     let h = if popped { SPLIT_POPPED_H } else { split_height(stored_split_height(), column_h, video) };
     let (fade, fading) = overlay_opacity();
-    let ring_fading = ch.voice_users.iter().any(|&u| {
-        let active = app.voice.is_speaking(u) || crate::voice::soundboard::is_user_playing(u);
-        crate::ui::voice_panel::speaking_fade(u, active).1
-    });
-    if ring_fading || (video && fading) {
+    if video && fading {
         window.request_animation_frame();
     } else if video && (crate::voice::call::camera_active() || crate::voice::call::remote_video_active()) {
         schedule_video_refresh(window, cx);
@@ -824,7 +816,7 @@ fn voice_avatar(app: &PhoenixApp, user: Id, size: f32) -> AnyElement {
     let can_ring = !muted && !deaf && !local_muted;
     let sb = crate::voice::soundboard::is_user_playing(user);
     let active = can_ring && (app.voice.is_speaking(user) || sb);
-    let (ring_alpha, _) = crate::ui::voice_panel::speaking_fade(user, active);
+    let ring_alpha = crate::ui::voice_panel::speaking_alpha(active);
     let ring_color = t(if sb { idx::BRAND_500 } else { idx::STATUS_SPEAKING });
     let status = voice_status_icon(f, local_muted);
     let (badge_box, badge_icon) = if size >= 72. { (24., 16.) } else { (16., 10.) };
@@ -2089,7 +2081,7 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
             let color = if critical { t(idx::ICON_FEEDBACK_CRITICAL) } else { white };
             named(name, 16., color).into_any_element()
         });
-        let (ring_alpha, _) = crate::ui::voice_panel::speaking_fade(tile.user, speaking || sb);
+        let ring_alpha = crate::ui::voice_panel::speaking_alpha(speaking || sb);
         let show_video = f.video && !crate::voice::prefs::prefs().lock().user(tile.user).video_disabled;
         base.bg(tile_background(app, tile.user, cx))
             .flex()

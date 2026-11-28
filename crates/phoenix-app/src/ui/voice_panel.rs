@@ -705,32 +705,8 @@ fn large_ping(q: Quality, bg: Hsla) -> impl IntoElement {
         .child(svg().path(crate::icons::path(name)).size(z(18.)).flex_none().text_color(t(fg)))
 }
 
-thread_local! {
-    static SPEAK_FADE: std::cell::RefCell<std::collections::HashMap<u64, (bool, Option<std::time::Instant>)>> = Default::default();
-}
-
-pub const SPEAK_FADE_MS: u64 = 100;
-
-pub fn speaking_fade(user: Id, active: bool) -> (f32, bool) {
-    SPEAK_FADE.with(|m| {
-        let mut m = m.borrow_mut();
-        let entry = m.entry(user.0).or_insert((active, None));
-        if entry.0 != active {
-            entry.0 = active;
-            entry.1 = Some(std::time::Instant::now());
-        }
-        let Some(since) = entry.1 else {
-            return (if active { 1. } else { 0. }, false);
-        };
-        let p = (since.elapsed().as_secs_f32() / (SPEAK_FADE_MS as f32 / 1000.)).clamp(0., 1.);
-        let eased = 1. - (1. - p) * (1. - p);
-        if p >= 1. {
-            entry.1 = None;
-            (if active { 1. } else { 0. }, false)
-        } else {
-            (if active { eased } else { 1. - eased }, true)
-        }
-    })
+pub fn speaking_alpha(active: bool) -> f32 {
+    if active { 1. } else { 0. }
 }
 
 pub fn speaking_ring(avatar: AnyElement, size: f32, speaking: bool) -> AnyElement {
@@ -759,11 +735,10 @@ pub fn speaking_ring_alpha(avatar: AnyElement, size: f32, alpha: f32, soundboard
         .into_any_element()
 }
 
-pub fn self_speaking_inset(db: f32, reduced: bool) -> f32 {
-    if reduced || !db.is_finite() || db <= crate::ui::settings::voice::DB_MIN {
-        return 2.;
-    }
-    0.5 + 3.5 / (1. + (-0.03 * (db + 45.)).exp())
+pub const SELF_SPEAKING_INSET: f32 = 2.;
+
+pub fn self_ring_inset(speaking: bool, soundboard: bool) -> Option<f32> {
+    (speaking || soundboard).then_some(SELF_SPEAKING_INSET)
 }
 
 pub fn self_speaking_overlay(inset: f32, soundboard: bool) -> AnyElement {
@@ -782,11 +757,7 @@ pub fn self_speaking_ring(app: &PhoenixApp) -> Option<AnyElement> {
     app.voice_channel?;
     let me = app.me.id;
     let soundboard = crate::voice::soundboard::is_user_playing(me);
-    if !app.voice.is_speaking(me) && !soundboard {
-        return None;
-    }
-    let db = crate::voice::call::manager().control().input_level_db();
-    Some(self_speaking_overlay(self_speaking_inset(db, crate::ui::settings::effects::reduced_motion()), soundboard))
+    self_ring_inset(app.voice.is_speaking(me), soundboard).map(|inset| self_speaking_overlay(inset, soundboard))
 }
 
 pub fn voice_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
@@ -1053,7 +1024,7 @@ pub fn voice_user_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, user: Id) -
         .child(speaking_ring_alpha(
             speaking_avatar(u, 24., Some(32), speaking_plays(speaking)),
             24.,
-            speaking_fade(user, speaking || crate::voice::soundboard::is_user_playing(user)).0,
+            speaking_alpha(speaking || crate::voice::soundboard::is_user_playing(user)),
             crate::voice::soundboard::is_user_playing(user),
         ))
         .child(
@@ -1639,13 +1610,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn self_ring_follows_the_client_inset_spread() {
-        assert_eq!(self_speaking_inset(f32::NEG_INFINITY, false), 2.);
-        assert_eq!(self_speaking_inset(-100., false), 2.);
-        assert_eq!(self_speaking_inset(-20., true), 2.);
-        assert!((self_speaking_inset(-45., false) - 2.25).abs() < 1e-4);
-        assert!((self_speaking_inset(0., false) - 3.28).abs() < 0.01);
-        assert!((self_speaking_inset(-90., false) - 1.22).abs() < 0.01);
+    fn speaking_ring_is_all_or_nothing() {
+        assert_eq!(speaking_alpha(true), 1.);
+        assert_eq!(speaking_alpha(false), 0.);
+        assert_eq!(self_ring_inset(true, false), Some(SELF_SPEAKING_INSET));
+        assert_eq!(self_ring_inset(false, true), Some(SELF_SPEAKING_INSET));
+        assert_eq!(self_ring_inset(false, false), None);
     }
 
     #[test]
