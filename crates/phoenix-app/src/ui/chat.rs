@@ -490,6 +490,12 @@ fn call_chat_header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div
         )
 }
 
+fn dm_peer_in_voice(app: &PhoenixApp) -> bool {
+    crate::ui::dm_profile_panel::peer(app).is_some_and(|uid| {
+        !crate::ui::voice_panel::flags(uid).undiscoverable && app.channels.values().any(|ch| ch.guild.is_some() && ch.voice_users.contains(&uid))
+    })
+}
+
 fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) -> gpui::Div {
     if in_voice_panel {
         return call_chat_header(app, cx);
@@ -637,6 +643,21 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
                         .text_color(tk(idx::TEXT_STRONG))
                         .child(crate::ui::emoji_text::label(name.clone(), 16.)),
                 ))
+                .when(is_dm && !is_group_dm && dm_peer_in_voice(app), |d| {
+                    d.child(
+                        div()
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .gap(z(4.))
+                            .text_size(z(16.))
+                            .line_height(z(20.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(tk(idx::TEXT_DEFAULT))
+                            .child(gpui::svg().path(crate::icons::path("speaker")).size(z(16.)).flex_none().text_color(tk(idx::STATUS_ONLINE)))
+                            .child(crate::t!("members.in_voice")),
+                    )
+                })
                 .when_some(ch.filter(|_| kind == ChannelKind::Announcement && thread_parent.is_none()).map(|c| c.id), |d, id| d.child(crate::ui::forum::follow_button(id)))
                 .when(discoverable, |d| {
                     d.child(div().flex_none().ml(z(4.)).mr(z(12.)).size(z(4.)).rounded_full().bg(tk(idx::BACKGROUND_MOD_STRONG)))
