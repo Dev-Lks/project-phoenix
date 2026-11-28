@@ -138,7 +138,7 @@ pub fn decode_gif(bytes: &[u8], spoiler: bool) -> Option<Decoded> {
     if frames.is_empty() {
         return None;
     }
-    let frames = frames.into_iter().map(|(img, d)| image::Frame::from_parts(to_bgra(img), 0, 0, d)).collect();
+    let frames: Vec<image::Frame> = frames.into_iter().map(|(img, d)| image::Frame::from_parts(to_bgra(img), 0, 0, d)).collect();
     Some(Decoded { image: Arc::new(RenderImage::new(frames)), blurred, source })
 }
 
