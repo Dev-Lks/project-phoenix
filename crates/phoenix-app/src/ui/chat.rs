@@ -1000,7 +1000,7 @@ fn dm_intro_actions(app: &PhoenixApp, entity: &Entity<PhoenixApp>, uid: Id) -> g
         div()
             .flex()
             .gap(z(8.))
-            .child(button_sm("dm-intro-friend", friend_label, BtnKind::Secondary).on_click(move |_, _, cx| {
+            .child(button_sm("dm-intro-friend", friend_label, if is_friend { BtnKind::Secondary } else { BtnKind::Primary }).on_click(move |_, _, cx| {
                 e1.update(cx, |a, cx| {
                     if is_friend {
                         a.confirm_remove_friend(uid, cx)
