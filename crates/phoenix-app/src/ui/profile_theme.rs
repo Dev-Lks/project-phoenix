@@ -5,6 +5,7 @@ use crate::theme::generated::idx;
 
 thread_local! {
     static ACTIVE: Cell<Option<(u32, u32)>> = const { Cell::new(None) };
+    static FORCED: Cell<Option<Scheme>> = const { Cell::new(None) };
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -21,7 +22,10 @@ pub fn set_sync_with_app(on: bool) {
 
 pub fn scheme((primary, _): (u32, u32)) -> Scheme {
     if SYNC_WITH_APP.load(Relaxed) {
-        return if app_is_light() { Scheme::Light } else { Scheme::Dark };
+        return app_scheme();
+    }
+    if let Some(f) = FORCED.with(Cell::get) {
+        return f;
     }
     let ch = |sh: u32| ((primary >> sh) & 0xFF) as f32;
     let y = (0.299 * ch(16) + 0.587 * ch(8) + 0.114 * ch(0)) / 255.;
@@ -33,6 +37,10 @@ const WHITE: u32 = 0xFFFF_FF00;
 
 const fn a(f: f32) -> u32 {
     (f * 255. + 0.5) as u32
+}
+
+fn app_scheme() -> Scheme {
+    if app_is_light() { Scheme::Light } else { Scheme::Dark }
 }
 
 fn app_is_light() -> bool {
@@ -107,6 +115,13 @@ pub fn scoped<R>(theme: Option<(u32, u32)>, f: impl FnOnce() -> R) -> R {
     let prev = ACTIVE.with(|s| s.replace(theme));
     let r = f();
     ACTIVE.with(|s| s.set(prev));
+    r
+}
+
+pub fn scoped_app_scheme<R>(theme: Option<(u32, u32)>, f: impl FnOnce() -> R) -> R {
+    let prev = FORCED.with(|s| s.replace(Some(app_scheme())));
+    let r = scoped(theme, f);
+    FORCED.with(|s| s.set(prev));
     r
 }
 
@@ -283,6 +298,18 @@ mod tests {
         assert_eq!(v, Some(0xF5));
         assert_eq!(lookup(idx::TEXT_DEFAULT), None);
         assert_eq!(composite((0, 0), 0xFF_80_00), 0x66_33_00);
+    }
+
+    #[test]
+    fn app_scheme_scope_overrides_the_primary_luminance() {
+        let light = (0x51_BD_D5, 0x51_BD_D5);
+        assert_eq!(scheme(light), Scheme::Light);
+        let (s, bg) = scoped_app_scheme(Some(light), || (active_scheme(), composite(light, light.0)));
+        assert_eq!(s, Some(app_scheme()));
+        if app_scheme() == Scheme::Dark {
+            assert_eq!(bg, 0x20_4C_55);
+        }
+        assert_eq!(scheme(light), Scheme::Light);
     }
 
     #[test]

@@ -113,7 +113,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     ensure_profile(app, uid, cx);
     ensure_avatar_colour(app, uid, cx);
     let theme = app.people.profiles.get(&uid).and_then(|p| p.theme);
-    Some(crate::ui::profile_theme::scoped(theme, || panel(app, uid, cx)))
+    Some(crate::ui::profile_theme::scoped_app_scheme(theme, || panel(app, uid, cx)))
 }
 
 pub fn hides_profile(blocked: bool, ignored: bool, revealed: bool) -> bool {
