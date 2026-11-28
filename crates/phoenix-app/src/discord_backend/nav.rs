@@ -77,8 +77,8 @@ pub(crate) fn fields(b: &[u8]) -> Vec<(u64, u8, &[u8], u64)> {
             }
             2 => {
                 let Some(len) = varint(b, &mut i) else { break };
-                let Some(s) = b.get(i..i + len as usize) else { break };
-                i += len as usize;
+                let Some(s) = usize::try_from(len).ok().and_then(|n| b.get(i..i.checked_add(n)?)) else { break };
+                i += s.len();
                 out.push((num, wt, s, 0));
             }
             5 => {
@@ -840,6 +840,15 @@ fn settings_body(channel: Option<Id>, fields: Value) -> Value {
 #[cfg(test)]
 mod rel_tests {
     use super::*;
+
+    #[test]
+    fn huge_length_prefix_stops_parsing() {
+        let mut b = vec![0x0a];
+        b.extend_from_slice(&[0xff; 9]);
+        b.push(0x01);
+        assert!(fields(&b).is_empty());
+        assert_eq!(fields(&[0x08, 0x01, 0x12, 0x80, 0x80, 0x80, 0x80, 0x10]).len(), 1);
+    }
 
     #[test]
     fn relationship_requests_match_the_client() {
