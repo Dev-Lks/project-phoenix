@@ -2526,7 +2526,7 @@ call.hide_members: "Masquer les membres"
 call.show_members: "Afficher les membres"
 chat.placeholder_thread_quoted: "Envoyer un message dans \"{name}\""
 channels.unread_bar: "Nouveaux messages non lus"
-channels.mentions_bar: "Nouvelles mentions"
+channels.mentions_bar: "{n} nouvelles mentions"
 
 shortcuts.title: "Combos clavier"
 shortcuts.group.navigation: "Navigation"
