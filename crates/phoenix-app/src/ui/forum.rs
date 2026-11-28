@@ -444,7 +444,7 @@ impl PhoenixApp {
         let preview = crate::ui::chat::state::is_image_name(&name).and_then(|fmt| {
             let bytes = std::fs::read(&f.path).ok()?;
             let (w, h) = image::ImageReader::new(std::io::Cursor::new(bytes.as_slice())).with_guessed_format().ok()?.into_dimensions().ok()?;
-            Some((std::sync::Arc::new(gpui::Image::from_bytes(fmt, bytes)), w, h))
+            Some((gpui::ImageSource::from(std::sync::Arc::new(gpui::Image::from_bytes(fmt, bytes))), w, h))
         });
         let path = f.path.clone();
         crate::actions::open_modal(

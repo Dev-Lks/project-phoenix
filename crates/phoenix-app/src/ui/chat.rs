@@ -48,6 +48,7 @@ pub mod reaction_emoji;
 pub mod command_msg;
 pub mod slash;
 pub mod spoiler;
+pub mod upload_preview;
 pub mod system;
 pub mod embed_rules;
 pub mod file_drop;

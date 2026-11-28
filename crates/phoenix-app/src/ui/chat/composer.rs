@@ -79,6 +79,7 @@ fn reply_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<impl Into
 }
 
 pub(super) fn upload_tray_for(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
+    app.start_upload_previews(cx);
     upload_tray(app, Tray::Chat, cx).map(IntoElement::into_any_element)
 }
 
@@ -101,15 +102,7 @@ fn upload_tray(app: &PhoenixApp, which: Tray, cx: &mut Context<PhoenixApp>) -> O
         .gap(z(24.))
         .overflow_x_scroll();
     for (ix, f) in files.iter().enumerate().filter(|(_, f)| !super::announce::is_hero(hero_ch, f)) {
-        let shown = if f.spoiler { f.blurred.as_ref().or(f.image.as_ref()) } else { f.image.as_ref() };
-        let preview = match shown {
-            Some(i) => img(i.clone())
-                .size_full()
-                .rounded(z(12.))
-                .object_fit(gpui::ObjectFit::Contain)
-                .into_any_element(),
-            None => icon(ChatIcon::Upload, 64., super::tk(idx::TEXT_BRAND)).into_any_element(),
-        };
+        let preview = upload_preview_media(f, ix);
         let button = |id: (&'static str, usize), glyph: ChatIcon, color: gpui::Hsla| {
             div()
                 .id(id)
@@ -159,21 +152,11 @@ fn upload_tray(app: &PhoenixApp, which: Tray, cx: &mut Context<PhoenixApp>) -> O
                 .shadow(crate::ui::inbox::low_shadow())
                 .flex()
                 .flex_col()
+                .child(preview)
                 .child(
                     div()
-                        .flex_1()
-                        .min_h_0()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .overflow_hidden()
-                        .rounded(z(12.))
-                        .when(f.spoiler && f.blurred.is_none(), |d| d.opacity(0.15).bg(super::tk(idx::BACKGROUND_MOD_STRONG)))
-                        .child(preview),
-                )
-                .child(
-                    div()
-                        .mt(z(8.))
+                        .mt_auto()
+                        .pt(z(8.))
                         .text_size(z(16.))
                         .line_height(z(20.))
                         .text_color(super::tk(idx::TEXT_DEFAULT))
@@ -186,6 +169,85 @@ fn upload_tray(app: &PhoenixApp, which: Tray, cx: &mut Context<PhoenixApp>) -> O
         );
     }
     Some(tray)
+}
+
+fn upload_tag(text: SharedString) -> gpui::Div {
+    div()
+        .mr(z(4.))
+        .p(z(3.))
+        .rounded(z(3.))
+        .bg(super::tk(idx::TEXT_DEFAULT))
+        .text_color(super::tk(idx::BACKGROUND_BASE_LOWEST))
+        .text_size(z(10.))
+        .line_height(z(12.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(text)
+}
+
+fn upload_tags(alt: bool, spoiler: bool) -> gpui::Div {
+    div()
+        .absolute()
+        .bottom(z(6.))
+        .left(z(3.))
+        .flex()
+        .when(alt, |d| d.child(upload_tag(crate::t!("chat.alt_badge"))))
+        .when(spoiler, |d| d.child(upload_tag(crate::t!("chat.spoiler").to_uppercase().into())))
+}
+
+fn upload_preview_media(f: &super::state::PendingFile, ix: usize) -> gpui::AnyElement {
+    use super::upload_preview::{ICON_BOX_H, ICON_SIZE, Kind, MEDIA_BOX, fit};
+    let shown = if f.spoiler { f.blurred.as_ref() } else { f.thumb.as_ref() };
+    let alt = !f.description.trim().is_empty();
+    if f.kind.is_media()
+        && f.thumb.is_some()
+        && let Some((sw, sh)) = f.source
+    {
+        let (w, h) = fit(sw, sh, (MEDIA_BOX.0 as u32, MEDIA_BOX.1 as u32));
+        let (w, h) = (w as f32, h as f32);
+        let media = match shown {
+            Some(i) => img(i.clone()).w(z(w)).h(z(h)).rounded(z(12.)).object_fit(gpui::ObjectFit::Cover).into_any_element(),
+            None => div().w(z(w)).h(z(h)).rounded(z(12.)).bg(super::tk(idx::BACKGROUND_MOD_STRONG)).into_any_element(),
+        };
+        return div()
+            .id(("up-media", ix))
+            .mt_auto()
+            .min_h_0()
+            .relative()
+            .flex()
+            .justify_center()
+            .group("up-spoiler")
+            .child(media)
+            .when(f.spoiler, |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(crate::ui::chat::spoiler_pill("up-spoiler".into())),
+                )
+            })
+            .child(upload_tags(alt, false))
+            .into_any_element();
+    }
+    if f.kind.is_media() && f.decode.get() != super::state::PreviewState::Done {
+        return div().h(z(ICON_BOX_H)).into_any_element();
+    }
+    let class = match f.kind {
+        Kind::Icon(c) => c,
+        _ => super::attach::file_class(&f.name),
+    };
+    div()
+        .relative()
+        .flex_none()
+        .h(z(ICON_BOX_H))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(img(SharedString::new_static(super::attach::file_icon_url(class))).w(z(ICON_SIZE.0)).h(z(ICON_SIZE.1)))
+        .child(upload_tags(false, f.spoiler))
+        .into_any_element()
 }
 
 thread_local! {
@@ -566,10 +628,7 @@ fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
 fn open_upload_edit(app: &mut PhoenixApp, which: Tray, ix: usize, cx: &mut Context<PhoenixApp>) {
     use crate::ui::modals::{Field, Form, Modal};
     let Some(f) = app.tray(which).get(ix) else { return };
-    let preview = f.image.clone().and_then(|im| {
-        let (w, h) = image::ImageReader::new(std::io::Cursor::new(f.bytes.as_slice())).with_guessed_format().ok()?.into_dimensions().ok()?;
-        Some((im, w, h))
-    });
+    let preview = f.thumb.clone().zip(f.source).map(|(im, (w, h))| (gpui::ImageSource::from(im), w, h));
     crate::actions::open_modal(
         Modal::Form(Form {
             title: crate::t!("upload.modify"),

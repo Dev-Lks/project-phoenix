@@ -99,7 +99,7 @@ pub struct Form {
     pub submit: SharedString,
     pub danger: bool,
     pub on_submit: Submit,
-    pub preview: Option<(std::sync::Arc<gpui::Image>, u32, u32)>,
+    pub preview: Option<(gpui::ImageSource, u32, u32)>,
     pub width: f32,
 }
 

@@ -599,6 +599,29 @@ fn main() -> anyhow::Result<()> {
             pump(&mut cx, 2);
         }
     }
+    if let Ok(list) = std::env::var("PHX_TRAY_FILES") {
+        let v = view.borrow().clone().expect("view");
+        for item in list.split(',').filter(|s| !s.is_empty()) {
+            let (spoiler, path) = item.strip_prefix('!').map_or((false, item), |p| (true, p));
+            let (path, alt) = path.split_once('=').map_or((path, None), |(p, a)| (p, Some(a.to_string())));
+            let bytes = std::fs::read(path)?;
+            let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            cx.update(|cx| {
+                v.update(cx, |app, cx| {
+                    app.push_upload(name, bytes);
+                    if let Some(f) = app.chat.uploads.last_mut() {
+                        f.spoiler = spoiler;
+                        f.description = alt.unwrap_or_default();
+                    }
+                    cx.notify();
+                })
+            });
+        }
+        for _ in 0..30 {
+            cx.update_window(win.into(), |_, window, _| window.refresh())?;
+            pump(&mut cx, 4);
+        }
+    }
     let frames = if std::env::var_os("PHX_MOCK_DECO").is_some() || std::env::var_os("PHX_WAIT_IMAGES").is_some() { 20 } else { 1 };
     for _ in 0..frames {
         cx.update_window(win.into(), |_, window, _| window.refresh())?;

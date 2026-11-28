@@ -847,7 +847,7 @@ impl PhoenixApp {
         }
         self.replying_to = None;
         self.editing = None;
-        self.chat_on_select(id);
+        self.chat_on_select(id, cx);
         self.update_typing_label();
         self.backend.select_channel(id).detach_ok();
         let tick = self.messages.values().map(|e| e.last_used).max().unwrap_or(0) + 1;

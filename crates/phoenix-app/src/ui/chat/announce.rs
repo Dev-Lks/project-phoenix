@@ -286,7 +286,7 @@ fn hero_slot(app: &PhoenixApp, channel: Id, cx: &mut Context<PhoenixApp>) -> Any
                 HERO_HOVER.with(|h| h.set(*on));
                 cx.notify();
             }));
-        if let Some(i) = f.image.clone() {
+        if let Some(i) = f.thumb.clone() {
             slot = slot.child(img(i).size_full().object_fit(gpui::ObjectFit::Cover));
         }
         return slot

@@ -1,7 +1,7 @@
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use gpui::{
-    AppContext, ClipboardEntry, ClipboardItem, Context, Entity, Image, ListScrollEvent, PathPromptOptions, Pixels,
+    AppContext, ClipboardEntry, ClipboardItem, Context, Entity, ListScrollEvent, PathPromptOptions, Pixels,
     Point, SharedString, Subscription, Window,
 };
 use gpui_component::input::{InputEvent, InputState};
@@ -52,11 +52,29 @@ pub enum Tray {
 pub struct PendingFile {
     pub name: SharedString,
     pub bytes: Arc<Vec<u8>>,
-    pub image: Option<Arc<Image>>,
+    pub kind: super::upload_preview::Kind,
+    pub thumb: Option<Arc<gpui::RenderImage>>,
     pub spoiler: bool,
-    pub blurred: Option<Arc<Image>>,
+    pub blurred: Option<Arc<gpui::RenderImage>>,
+    pub source: Option<(u32, u32)>,
+    pub decode: std::cell::Cell<PreviewState>,
     pub description: String,
     pub pre: Option<u64>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PreviewState {
+    Idle,
+    Running,
+    Done,
+}
+
+impl PendingFile {
+    pub fn release(&self, cx: &mut gpui::App) {
+        for i in [&self.thumb, &self.blurred].into_iter().flatten() {
+            cx.drop_image(i.clone(), None);
+        }
+    }
 }
 
 pub struct Sending {
@@ -265,8 +283,21 @@ fn to_upload(f: PendingFile) -> Upload {
 }
 
 pub fn pending_file(name: String, bytes: Vec<u8>) -> PendingFile {
-    let image = is_image_name(&name).map(|f| Arc::new(Image::from_bytes(f, bytes.clone())));
-    PendingFile { name: name.into(), bytes: Arc::new(bytes), image, spoiler: false, blurred: None, description: String::new(), pre: None }
+    let kind = super::upload_preview::kind(&name);
+    let decode = std::cell::Cell::new(if kind.is_media() { PreviewState::Idle } else { PreviewState::Done });
+    PendingFile {
+        name: name.into(),
+        bytes: Arc::new(bytes),
+        kind,
+        thumb: None,
+        spoiler: false,
+        blurred: None,
+        source: None,
+        decode,
+        description: String::new(),
+        pre: None,
+    }
+}
 }
 
 impl PhoenixApp {
@@ -291,14 +322,15 @@ impl PhoenixApp {
         self.messages.get(&channel)?.msgs.iter().find(|m| m.id == id)
     }
 
-    pub fn chat_on_select(&mut self, channel: Id) {
+    pub fn chat_on_select(&mut self, channel: Id, cx: &mut Context<Self>) {
         super::page_scroll::stop();
         self.messages.retain(|_, e| !e.detached);
         self.chat.edit = None;
         self.chat.menu = None;
         self.chat.confirm_delete = None;
         self.chat.confirm_pin = None;
-        for f in self.chat.uploads.drain(..) {
+        for f in std::mem::take(&mut self.chat.uploads) {
+            f.release(cx);
             if let Some(k) = f.pre {
                 self.backend.drop_preupload(k);
             }
@@ -867,7 +899,7 @@ impl PhoenixApp {
         let text = t.input.read(cx).value().trim().to_string();
         if !t.uploads.is_empty() {
             t.input.update(cx, |s, cx| s.set_value("", window, cx));
-            let files = self.chat.thread.as_mut().map(|t| std::mem::take(&mut t.uploads)).unwrap_or_default().into_iter().map(to_upload).collect();
+            let files = self.chat.thread.as_mut().map(|t| std::mem::take(&mut t.uploads)).unwrap_or_default().into_iter().inspect(|f| f.release(cx)).map(to_upload).collect();
             self.send_uploads(id, text, None, files, cx);
             cx.notify();
             return;
@@ -1164,6 +1196,7 @@ impl PhoenixApp {
     pub fn remove_upload(&mut self, tray: Tray, ix: usize, cx: &mut Context<Self>) {
         if let Some(t) = self.tray_mut(tray).filter(|t| ix < t.len()) {
             let f = t.remove(ix);
+            f.release(cx);
             if let Some(k) = f.pre {
                 self.backend.drop_preupload(k);
             }
@@ -1174,14 +1207,16 @@ impl PhoenixApp {
     pub fn toggle_upload_spoiler(&mut self, tray: Tray, ix: usize, cx: &mut Context<Self>) {
         if let Some(u) = self.tray_mut(tray).and_then(|t| t.get_mut(ix)) {
             u.spoiler = !u.spoiler;
-            if u.spoiler && u.blurred.is_none() && u.image.is_some() {
-                let bytes = u.bytes.clone();
+            if u.spoiler
+                && u.blurred.is_none()
+                && let Some(thumb) = u.thumb.clone()
+            {
                 let key = u.bytes.clone();
-                let task = cx.background_spawn(async move { super::spoiler::blurred_image(&bytes) });
+                let task = cx.background_spawn(async move { super::upload_preview::blur_render(&thumb) });
                 cx.spawn(async move |this, cx| {
                     let img = task.await;
                     let _ = this.update(cx, |this, cx| {
-                        if let Some(u) = this.tray_mut(tray).and_then(|t| t.get_mut(ix)).filter(|u| Arc::ptr_eq(&u.bytes, &key)) {
+                        if let Some(u) = this.upload_by_key(&key) {
                             u.blurred = img;
                         }
                         cx.notify();
@@ -1191,6 +1226,43 @@ impl PhoenixApp {
             }
         }
         cx.notify();
+    }
+
+    pub fn upload_by_key(&mut self, key: &Arc<Vec<u8>>) -> Option<&mut PendingFile> {
+        let thread = self.chat.thread.as_mut().map(|t| t.uploads.iter_mut()).into_iter().flatten();
+        self.chat.uploads.iter_mut().chain(thread).find(|u| Arc::ptr_eq(&u.bytes, key))
+    }
+
+    pub fn start_upload_previews(&self, cx: &mut Context<Self>) {
+        for f in self.tray(Tray::Chat).iter().chain(self.tray(Tray::Thread)).filter(|f| f.decode.get() == PreviewState::Idle) {
+            f.decode.set(PreviewState::Running);
+            let (kind, name, bytes, spoiler) = (f.kind, f.name.to_string(), f.bytes.clone(), f.spoiler);
+            let task = cx.background_spawn(async move { super::upload_preview::decode(kind, &name, &bytes, spoiler) });
+            let key = f.bytes.clone();
+            cx.spawn(async move |this, cx| {
+                let out = task.await;
+                let _ = this.update(cx, |this, cx| {
+                    let Some(u) = this.upload_by_key(&key) else {
+                        if let Some(d) = out {
+                            cx.drop_image(d.image, None);
+                        }
+                        return;
+                    };
+                    u.decode.set(PreviewState::Done);
+                    if let Some(d) = out {
+                        if u.spoiler && d.blurred.is_none() {
+                            u.blurred = super::upload_preview::blur_render(&d.image);
+                        } else {
+                            u.blurred = d.blurred;
+                        }
+                        u.thumb = Some(d.image);
+                        u.source = Some(d.source);
+                    }
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
     }
 
     pub fn chat_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -1234,6 +1306,7 @@ impl PhoenixApp {
         let hero_channel = super::announce::channel(self);
         let files: Vec<Upload> = std::mem::take(&mut self.chat.uploads)
             .into_iter()
+            .inspect(|f| f.release(cx))
             .map(|f| Upload {
                 hero: super::announce::is_hero(hero_channel, &f),
                 filename: f.name.to_string(),
@@ -1341,7 +1414,7 @@ mod tests {
                     image::RgbaImage::new(2, 2).write_to(&mut out, image::ImageFormat::Png).unwrap();
                     out.into_inner()
                 };
-                let item = ClipboardItem { entries: vec![ClipboardEntry::Image(Image::from_bytes(gpui::ImageFormat::Png, png.clone()))] };
+                let item = ClipboardItem { entries: vec![ClipboardEntry::Image(gpui::Image::from_bytes(gpui::ImageFormat::Png, png.clone()))] };
                 assert!(app.paste_clipboard(&item, cx));
                 assert!(!app.paste_clipboard(&ClipboardItem::new_string("just text".into()), cx));
                 assert!(app.push_upload("notes.txt".into(), b"hello".to_vec()));
@@ -1350,6 +1423,19 @@ mod tests {
                 app.chat.uploads[0].spoiler = true;
                 app.chat.uploads[1].description = "my notes".into();
                 (ch, png.len())
+            })
+            .unwrap();
+        window.update(cx, |app, _, cx| app.start_upload_previews(cx)).unwrap();
+        cx.run_until_parked();
+        window
+            .update(cx, |app, _, _| {
+                let (img, txt) = (&app.chat.uploads[0], &app.chat.uploads[1]);
+                assert_eq!(img.kind, super::super::upload_preview::Kind::Image);
+                assert_eq!(img.source, Some((2, 2)));
+                assert!(img.thumb.is_some() && img.blurred.is_some());
+                assert_eq!(txt.kind, super::super::upload_preview::Kind::Icon("document"));
+                assert!(txt.thumb.is_none());
+                assert_eq!(txt.decode.get(), PreviewState::Done);
             })
             .unwrap();
         window
