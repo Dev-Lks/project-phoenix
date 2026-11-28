@@ -878,7 +878,7 @@ fn intro(app: &PhoenixApp, entity: &Entity<PhoenixApp>, ch: Id, reached_start: b
             .flex_col()
             .child(if group { crate::ui::group_dm::group_avatar(app, chan.id, 80., c(Palette::BG_PRIMARY)) } else { avatar(peer, 80.) })
             .child(
-                div()
+                crate::fonts::styled_name(div(), peer, false)
                     .my(z(8.))
                     .text_size(z(32.))
                     .line_height(z(40.))
@@ -1443,7 +1443,13 @@ pub(crate) fn message(
                 if author_role_gradient.is_none() {
                     let run = gpui::TextRun {
                         len: name_len,
-                        font: gpui::Font { family: crate::theme::FONT_UI().into(), weight: FontWeight::MEDIUM, ..Default::default() },
+                        font: gpui::Font {
+                            family: crate::fonts::name_style(author)
+                                .and_then(|s| crate::fonts::family_for_id(s.0))
+                                .map_or_else(|| crate::theme::FONT_UI().into(), Into::into),
+                            weight: FontWeight::MEDIUM,
+                            ..Default::default()
+                        },
                         color,
                         background_color: None,
                         underline: None,
