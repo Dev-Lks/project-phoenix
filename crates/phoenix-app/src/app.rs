@@ -109,6 +109,7 @@ pub struct PhoenixApp {
     pub members: HashMap<Id, Vec<Member>>,
     pub pending_voice: HashMap<Id, Id>,
     pub pending_own_voice: Option<Id>,
+    pub voice_taken_elsewhere: Option<Id>,
     pub presences: HashMap<Id, Presence>,
     pub messages: HashMap<Id, ChannelMessages>,
 
@@ -469,6 +470,7 @@ impl PhoenixApp {
             members: HashMap::new(),
             pending_voice: HashMap::new(),
             pending_own_voice: None,
+            voice_taken_elsewhere: None,
             presences: HashMap::new(),
             messages: HashMap::new(),
             selected_guild: None,
@@ -575,6 +577,7 @@ impl PhoenixApp {
         self.replying_to = None;
         self.editing = None;
         self.voice_channel = None;
+        self.voice_taken_elsewhere = None;
         self.switcher = None;
         self.chat = Default::default();
         self.guild_list.reset(0);
@@ -1364,6 +1367,7 @@ impl PhoenixApp {
         }
         if user == self.me.id && !own && channel.is_some() && guild.is_some() && call_guild == Some(guild) {
             crate::voice::roster::reset(self);
+            self.voice_taken_elsewhere = self.voice_channel;
             self.voice_channel = None;
             self.pending_own_voice = None;
         }
@@ -1376,6 +1380,7 @@ impl PhoenixApp {
                 }
                 if channel.is_some() {
                     crate::ui::voice_effects::prewarm();
+                    self.voice_taken_elsewhere = None;
                 }
                 self.voice_channel = channel;
                 self.pending_own_voice = channel.filter(|c| !self.channels.contains_key(c));
@@ -1852,6 +1857,7 @@ impl Render for PhoenixApp {
                 let title = ui::title_bar::render(self, window, cx).into_any_element();
                 let rail = ui::server_bar::render(self, cx).into_any_element();
                 let notice = ui::join_flow::lurker_banner(self, cx)
+                    .or_else(|| ui::voice_elsewhere::notice(self, cx))
                     .or_else(|| crate::streamer::notice(self, cx))
                     .or_else(|| ui::view_as::notice(self, cx));
                 let shift = notice.is_some();

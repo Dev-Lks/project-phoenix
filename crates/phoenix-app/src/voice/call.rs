@@ -1642,6 +1642,17 @@ mod voice_state_tests {
     }
 
     #[test]
+    fn another_session_taking_the_call_stops_without_rejoining() {
+        assert_eq!(own_voice_state(A, false, false, Some(10), Some(100)), OwnVoice::Left);
+        assert_eq!(own_voice_state(A, false, false, Some(10), Some(101)), OwnVoice::Left);
+        assert_eq!(own_voice_state(A, false, false, Some(20), Some(200)), OwnVoice::Ignore);
+        assert_eq!(own_voice_state(A, true, false, Some(10), Some(100)), OwnVoice::Ignore);
+        let mut st = State { target: Some(A), session_id: Some("ours".into()), ..Default::default() };
+        assert_eq!(on_voice_state(&mut st, OwnVoice::Left, "theirs"), Step::Idle);
+        assert!(st.target.is_none());
+    }
+
+    #[test]
     fn a_dropped_connection_is_retried_three_times() {
         let d: Vec<_> = (0..4).map(|n| retry_delay(true, n).map(|d| d.as_millis())).collect();
         assert_eq!(d, [Some(1000), Some(2000), Some(4000), None]);

@@ -121,3 +121,14 @@ What changes with the client's set, measured on the same account (44 guilds, 220
 No PASSIVE_UPDATE_V2 was seen during a 25 min probe without any op 37 (MESSAGE_CREATE, VOICE_STATE_UPDATE,
 CHANNEL_UPDATE and GUILD_ROLE_UPDATE still came for large guilds), so its fields come from the dispatcher
 only and the unit tests use synthetic payloads.
+
+## Voice taken by another session (28/11)
+
+| Item | Client source (web.55063002a61599e3.js) | Phoenix | Status |
+|---|---|---|---|
+| detection | RTCConnectionStore `VOICE_STATE_UPDATES`: own user, other `sessionId`, same guild as the live connection → `S = channelId` (remote disconnect channel), connection destroyed, no reconnect (skipped while a console handoff is awaited) | `PhoenixApp::apply_voice_state` sets `voice_taken_elsewhere`; `voice::call::own_voice_state` returns `Left` → `Step::Idle` (generation bumped, pending retries dropped) | ✅ tests `another_session_taking_the_call_*` |
+| notice | NoticeStore `VOICE_DISABLED` (predicate `getRemoteDisconnectVoiceChannelId() != null`), `$T color WARNING`, text `bOQ3jV`, button `vD60Pv` | `ui/voice_elsewhere.rs`, placed after the lurker notice like the client order `c1` | ✅ |
+| style | `.notice_Q02kKo` 14px medium, line 36, padding-inline 4 28, border top/start `--app-frame-border`, radius 8 0 0; `.colorWarning_Q02kKo` bg `--notice-background-warning`, text `--notice-text-warning`, button border `--status-warning-text`; `.button_Q02kKo` 24 high, px 10, r3, ml 10, hover `--background-mod-subtle`; close 36×36 at the end | same tokens and sizes | ✅ |
+| Reconnecter | `selectVoiceChannel(S)` if the channel still exists; `S` cleared when our own session gets a channel | `join_voice(Some(ch))`; cleared on own join | ✅ |
+| close | `CLEAR_REMOTE_DISCONNECT_VOICE_CHANNEL_ID` | `dismiss` | ✅ |
+| DM calls | same rule with null guild ids | Phoenix keeps the guild-only takeover check | ❌ not handled for private calls |
