@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::{Context, FontWeight, IntoElement, ParentElement, Styled, div, point, prelude::*, px};
+use gpui::{Context, FontWeight, IntoElement, ParentElement, PresentTransitionExt, Styled, div, point, prelude::*, px};
 
 use crate::app::{PhoenixApp, SidebarRow};
 use crate::theme::{c, generated::idx, tok, z};
