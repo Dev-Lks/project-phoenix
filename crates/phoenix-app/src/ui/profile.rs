@@ -1461,7 +1461,7 @@ fn recent_games(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> Vec<
 }
 
 fn panel_is_empty_activity(i: &Info, offline: bool, app: &PhoenixApp, uid: Id) -> bool {
-    (offline || i.acts.is_empty()) && !app.channels.values().any(|c| c.voice_users.contains(&uid))
+    (offline || i.acts.is_empty()) && crate::ui::profile_voice::voice_channel_of(app, uid).is_none()
 }
 
 pub(crate) fn wishlist_panel(app: &PhoenixApp, uid: Id, items: &[crate::ui::profile_wishlist::WishItem], cx: &mut Context<PhoenixApp>) -> Div {

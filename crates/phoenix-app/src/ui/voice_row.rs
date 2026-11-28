@@ -495,7 +495,7 @@ pub fn stream_card_with_header(
     if !crate::ui::voice_panel::flags(user).stream {
         return None;
     }
-    let ch = app.channels.values().find(|c| c.voice_users.contains(&user))?;
+    let ch = crate::ui::profile_voice::voice_channel_of(app, user)?;
     let (cid, cname) = (ch.id, ch.name.clone());
     let key = crate::ui::call_view::stream_key_in(app, user)?;
     fetch_preview(app, key.clone(), cx);

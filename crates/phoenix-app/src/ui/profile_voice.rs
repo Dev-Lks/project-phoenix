@@ -152,8 +152,15 @@ fn thumbnail(app: &PhoenixApp, users: &[Id], themed: bool, popout: bool) -> AnyE
         .into_any_element()
 }
 
+pub fn voice_channel_of(app: &PhoenixApp, user: Id) -> Option<&crate::model::Channel> {
+    app.channels
+        .values()
+        .find(|c| c.guild.is_some() && c.voice_users.contains(&user))
+        .or_else(|| app.voice_channel.and_then(|v| app.channels.get(&v)).filter(|c| c.guild.is_none() && c.voice_users.contains(&user)))
+}
+
 pub fn card(app: &PhoenixApp, user: Id, col: Colors, entity: Entity<PhoenixApp>) -> Option<AnyElement> {
-    let ch = app.channels.values().find(|c| c.voice_users.contains(&user))?;
+    let ch = voice_channel_of(app, user)?;
     let (cid, cname, gid) = (ch.id, ch.name.clone(), ch.guild);
     let users = ch.voice_users.clone();
     let gname = gid.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone());
