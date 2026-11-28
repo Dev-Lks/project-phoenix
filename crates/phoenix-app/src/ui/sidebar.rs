@@ -206,7 +206,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                     })
                 })
                 .child(list(app.sidebar_list.clone(), move |ix, _w, cx| row(&entity, ix, cx)).size_full())
-                .children(crate::ui::chat::scrollbar::thin_fade_scrollbar(&app.sidebar_list))
+                .children(crate::ui::chat::scrollbar::thin_fade_scrollbar("sidebar", &app.sidebar_list))
                 .children(crate::ui::channel_unread_bar::render(app)),
         )
         .when(app.favorites_view && app.nav.guild_menu, |d| d.child(crate::ui::guild_menu::render_favorites(m::HEADER_H + 4., cx)))

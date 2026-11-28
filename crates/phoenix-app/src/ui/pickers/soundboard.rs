@@ -771,7 +771,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
             .relative()
             .size_full()
             .child(list(st.list.clone(), |ix, _w, cx| render_row(ix, cx)).size_full())
-            .children(crate::ui::chat::scrollbar::thin_list_scrollbar(&st.list))
+            .children(crate::ui::chat::scrollbar::thin_list_scrollbar("soundboard", &st.list))
             .into_any_element()
     };
     let header = div()

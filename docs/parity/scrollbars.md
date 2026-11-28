@@ -1,0 +1,18 @@
+# Scrollbars
+
+Source: client CSS cached on 2026-11-28, `193433.4dd68227404a054c.css` (`scrollerBase_tqapBM`), same rules in `582012.47415bb445cd58bc.css` (`_JFqgFB`).
+
+| Rule | Client | Phoenix | |
+|---|---|---|---|
+| `thin` | `::-webkit-scrollbar{width:8px}`, track `--scrollbar-thin-track` with a 2px border of the same colour, thumb `--scrollbar-thin-thumb`, `border:2px solid transparent`, `background-clip:padding-box`, `border-radius:4px`, `min-height:40px` | `scrollbar::thin`: 8 dp bar, thumb inset 2 dp, 4 dp wide, radius 2, minimum 40 | ✅ |
+| `auto` | 16px bar, track `--scrollbar-auto-track` and thumb `--scrollbar-auto-thumb`, both `border:4px solid transparent`, `border-radius:8px`, padding-box clip, thumb `min-height:40px` | `scrollbar::auto` | ✅ |
+| `none` | `width:0;height:0` | no bar | ✅ |
+| `fade` | thumb and track `visibility:hidden`, `visible` on `:hover` of the scroller (and while `.scrolling` with focus inside). Visibility, not opacity: no fade animation, it switches on the frame the pointer enters | `group_hover` opacity 0 → 1, no transition | ✅ |
+| `scrollbarGutterStable` | `scrollbar-gutter:stable`: the 8px are reserved, the bar never pushes the content | bars are absolute over a reserved gutter | ✅ |
+| thumb position and size | Chrome lays every row out, so the thumb only changes when the content really changes; thumb length and offset are whole pixels | lists that are measured lazily (channels, members, pickers, soundboard) use `scrollbar::Estimate`: each row height seen is remembered per row, unseen rows use one average taken once per item count, rows prepended above shift the cache. Thumb top and length are rounded to whole pixels | ✅ wt/scrollbar-flicker |
+
+## Flicker (2026-11-28)
+
+Measured off screen at 60 fps (`screenshot` + `PHX_SCRIPT`, demo data, int-bin ca8ac3b9): the member list thumb went 278 → 592 → 278 px between frames of one wheel step, the channel list thumb 257 → 263 px while scrolling. Cause: `estimated_max_offset` averaged the heights of the rows laid out from the current top only, so the estimated content height changed with every frame and every scroll position. The estimate now keeps the heights it has seen and a fixed average. Unit test `the_thin_thumb_keeps_its_size_while_rows_get_measured` (thumb change below 0.5 px per frame over 120 frames, never moving back while scrolling down).
+
+Chat keeps the list's own height (`auto_scrollbar`): its rows get height hints from `rows::measure_ahead`, covered by `the_thumb_keeps_its_size_while_scrolling_through_loaded_messages`.

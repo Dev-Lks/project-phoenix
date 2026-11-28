@@ -196,7 +196,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
                         .pr(z(8.))
                         .pb(z(10.)),
                 )
-                .children(crate::ui::chat::scrollbar::thin_fade_scrollbar(&app.member_list)),
+                .children(crate::ui::chat::scrollbar::thin_fade_scrollbar("members", &app.member_list)),
         )
         .when(nobody, |d| d.child(empty_thread()))
 }

@@ -623,7 +623,7 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
             .relative()
             .size_full()
             .child(list(list_state.clone(), |ix, _w, cx| render_row(ix, cx)).size_full())
-            .children(crate::ui::chat::scrollbar::thin_list_scrollbar(&list_state))
+            .children(crate::ui::chat::scrollbar::thin_list_scrollbar("picker-grid", &list_state))
             .into_any_element()
     };
 

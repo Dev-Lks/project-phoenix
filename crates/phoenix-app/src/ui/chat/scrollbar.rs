@@ -1,7 +1,7 @@
 use std::{cell::RefCell, time::Duration};
 
 use gpui::{
-    AnyElement, Bounds, DispatchPhase, EntityId, HitboxBehavior, InteractiveElement, IntoElement, ListState, MouseButton, MouseDownEvent,
+    AnyElement, Bounds, DispatchPhase, EntityId, HitboxBehavior, InteractiveElement, IntoElement, ListOffset, ListState, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, ScrollHandle, Styled, Window, canvas, div, point, px,
 };
 
@@ -23,12 +23,109 @@ thread_local! {
     static HANDLES: std::cell::RefCell<std::collections::HashMap<(&'static str, u8), ScrollHandle>> = std::cell::RefCell::new(std::collections::HashMap::new());
     static DRAG: RefCell<Option<Drag>> = const { RefCell::new(None) };
     static PRESS: RefCell<Option<Press>> = const { RefCell::new(None) };
+    static ESTIMATES: RefCell<std::collections::HashMap<&'static str, Estimate>> = RefCell::new(std::collections::HashMap::new());
+}
+
+#[derive(Default)]
+struct Estimate {
+    top: usize,
+    heights: Vec<Option<f32>>,
+    avg: Option<f32>,
+}
+
+impl Estimate {
+    fn resize(&mut self, n: usize, top: usize) {
+        let old = self.heights.len();
+        if n != old {
+            self.avg = None;
+        }
+        if n > old && old > 0 && top == self.top + (n - old) {
+            let mut grown = vec![None; n - old];
+            grown.append(&mut self.heights);
+            self.heights = grown;
+        } else if n >= old {
+            self.heights.resize(n, None);
+        } else {
+            self.heights = vec![None; n];
+        }
+    }
+
+    fn observe(&mut self, n: usize, top: usize, shown: impl IntoIterator<Item = (usize, f32)>) {
+        self.resize(n, top);
+        self.top = top;
+        for (ix, h) in shown {
+            if let Some(slot) = self.heights.get_mut(ix) {
+                *slot = Some(h);
+            }
+        }
+        if self.avg.is_none() {
+            let (sum, k) = self.heights.iter().flatten().fold((0f32, 0usize), |(s, k), h| (s + h, k + 1));
+            self.avg = (k > 0).then(|| sum / k as f32);
+        }
+    }
+
+    fn geometry(&self, vh: f32, top: usize, in_item: f32, at_end: bool) -> Option<(f32, f32, f32)> {
+        let avg = self.avg?;
+        let max = (self.total(avg) - vh).max(0.);
+        if max <= 0. {
+            return None;
+        }
+        let off = if at_end { max } else { self.offset_of(top, avg) + in_item };
+        Some((vh, max, off.clamp(0., max)))
+    }
+
+    fn height(&self, ix: usize, avg: f32) -> f32 {
+        self.heights.get(ix).copied().flatten().unwrap_or(avg)
+    }
+
+    fn offset_of(&self, ix: usize, avg: f32) -> f32 {
+        (0..ix.min(self.heights.len())).map(|i| self.height(i, avg)).sum()
+    }
+
+    fn total(&self, avg: f32) -> f32 {
+        self.offset_of(self.heights.len(), avg)
+    }
+
+    fn list_offset(&self, off: f32) -> Option<ListOffset> {
+        let avg = self.avg?;
+        let mut y = 0.;
+        for ix in 0..self.heights.len() {
+            let h = self.height(ix, avg);
+            if y + h > off {
+                return Some(ListOffset { item_ix: ix, offset_in_item: px(off - y) });
+            }
+            y += h;
+        }
+        None
+    }
+}
+
+fn estimated_geometry(key: &'static str, state: &ListState) -> Option<(f32, f32, f32)> {
+    let vh = f32::from(state.viewport_bounds().size.height);
+    let measured_max = f32::from(state.max_offset_for_scrollbar().y);
+    if vh <= 0. || measured_max <= 0. {
+        return None;
+    }
+    let n = state.item_count();
+    let top = state.logical_scroll_top();
+    ESTIMATES.with_borrow_mut(|all| {
+        let e = all.entry(key).or_default();
+        let shown = (top.item_ix..n).map_while(|ix| state.bounds_for_item(ix).map(|b| (ix, f32::from(b.size.height))));
+        let at_end = -f32::from(state.scroll_px_offset_for_scrollbar().y) >= measured_max - 0.5;
+        e.observe(n, top.item_ix, shown.collect::<Vec<_>>());
+        e.geometry(vh, top.item_ix, f32::from(top.offset_in_item), at_end)
+    })
+}
+
+fn estimated_list_offset(key: &'static str, off: f32) -> Option<ListOffset> {
+    ESTIMATES.with_borrow(|all| all.get(key)?.list_offset(off))
 }
 
 #[derive(Clone)]
 enum Target {
     Handle(ScrollHandle),
     List(ListState),
+    Estimated(ListState, &'static str, f32),
 }
 
 impl Target {
@@ -36,24 +133,28 @@ impl Target {
         match self {
             Target::Handle(h) => h.set_offset(point(h.offset().x, px(-off))),
             Target::List(l) => l.set_offset_from_scrollbar(point(px(0.), px(-off))),
+            Target::Estimated(l, key, max) => match estimated_list_offset(*key, off).filter(|_| off < *max - 0.5) {
+                Some(at) => l.scroll_to(at),
+                None => l.set_offset_from_scrollbar(point(px(0.), -l.max_offset_for_scrollbar().y)),
+            },
         }
     }
 
     fn page(&self, distance: f32, view: EntityId, window: &mut Window) {
         match self {
             Target::Handle(h) => h.smooth_scroll_by(point(px(0.), px(-distance)), view, window),
-            Target::List(l) => l.smooth_scroll_by(px(distance), view, window),
+            Target::List(l) | Target::Estimated(l, ..) => l.smooth_scroll_by(px(distance), view, window),
         }
     }
 
     fn drag_started(&self) {
-        if let Target::List(l) = self {
+        if let Target::List(l) | Target::Estimated(l, ..) = self {
             l.scrollbar_drag_started();
         }
     }
 
     fn drag_ended(&self) {
-        if let Target::List(l) = self {
+        if let Target::List(l) | Target::Estimated(l, ..) = self {
             l.scrollbar_drag_ended();
         }
     }
@@ -289,8 +390,8 @@ fn auto(target: Target, vh: f32, max: f32, off: f32, track_margin_bottom: f32) -
     let geom = Geom::new(vh, track, max, off);
     let thumb_el = div()
         .absolute()
-        .top(px(geom.top + border))
-        .h(px((geom.thumb - 2. * border).max(0.)))
+        .top(px(geom.top.round() + border))
+        .h(px((geom.thumb.round() - 2. * border).max(0.)))
         .left(z(4.))
         .w(z(8.))
         .rounded(z(4.))
@@ -310,43 +411,17 @@ pub fn thin_scrollbar_div(scroll: &ScrollHandle) -> Option<AnyElement> {
 
 pub const THIN_FADE_GROUP: &str = "thin-fade-scroller";
 
-pub fn thin_fade_scrollbar(state: &ListState) -> Option<AnyElement> {
-    let vh = f32::from(state.viewport_bounds().size.height);
-    let measured = f32::from(state.max_offset_for_scrollbar().y);
-    thin(
-        Target::List(state.clone()),
-        vh,
-        estimated_max_offset(state, vh, measured),
-        -f32::from(state.scroll_px_offset_for_scrollbar().y),
-        true,
-    )
+pub fn thin_fade_scrollbar(key: &'static str, state: &ListState) -> Option<AnyElement> {
+    thin_estimated(key, state, true)
 }
 
-fn estimated_max_offset(state: &ListState, vh: f32, measured: f32) -> f32 {
-    let n = state.item_count();
-    let top = state.logical_scroll_top().item_ix;
-    let (mut sum, mut k) = (0f32, 0usize);
-    for ix in top..n.min(top + 200) {
-        let Some(b) = state.bounds_for_item(ix) else { break };
-        sum += f32::from(b.size.height);
-        k += 1;
-    }
-    if k == 0 || k + top >= n {
-        return measured;
-    }
-    measured.max(sum / k as f32 * n as f32 - vh)
+pub fn thin_list_scrollbar(key: &'static str, state: &ListState) -> Option<AnyElement> {
+    thin_estimated(key, state, false)
 }
 
-pub fn thin_list_scrollbar(state: &ListState) -> Option<AnyElement> {
-    let vh = f32::from(state.viewport_bounds().size.height);
-    let measured = f32::from(state.max_offset_for_scrollbar().y);
-    thin(
-        Target::List(state.clone()),
-        vh,
-        estimated_max_offset(state, vh, measured),
-        -f32::from(state.scroll_px_offset_for_scrollbar().y),
-        false,
-    )
+fn thin_estimated(key: &'static str, state: &ListState, fade: bool) -> Option<AnyElement> {
+    let (vh, max, off) = estimated_geometry(key, state)?;
+    thin(Target::Estimated(state.clone(), key, max), vh, max, off, fade)
 }
 
 pub fn thin_fade_scrollbar_div(scroll: &ScrollHandle) -> Option<AnyElement> {
@@ -370,8 +445,8 @@ fn thin(target: Target, vh: f32, max: f32, off: f32, fade: bool) -> Option<AnyEl
         bar.child(
             div()
                 .absolute()
-                .top(px(geom.top) + z(2.))
-                .h(px(geom.thumb) - z(4.))
+                .top(px(geom.top.round()) + z(2.))
+                .h(px(geom.thumb.round()) - z(4.))
                 .left(z(2.))
                 .w(z(4.))
                 .rounded(z(2.))
@@ -384,7 +459,49 @@ fn thin(target: Target, vh: f32, max: f32, off: f32, fade: bool) -> Option<AnyEl
 
 #[cfg(test)]
 mod tests {
-    use super::Geom;
+    use super::{Estimate, Geom};
+
+    fn row_height(ix: usize) -> f32 {
+        if ix % 9 == 0 { 40. } else if ix % 5 == 0 { 92. } else { 44. }
+    }
+
+    #[test]
+    fn the_thin_thumb_keeps_its_size_while_rows_get_measured() {
+        let (n, vh) = (150usize, 700.);
+        let mut e = Estimate::default();
+        let mut thumbs = Vec::new();
+        for frame in 0..120 {
+            let top = frame;
+            let mut y = 0.;
+            let shown: Vec<(usize, f32)> = (top..n)
+                .take_while(|ix| {
+                    let keep = y < vh + 300.;
+                    y += row_height(*ix);
+                    keep
+                })
+                .map(|ix| (ix, row_height(ix)))
+                .collect();
+            e.observe(n, top, shown);
+            let (vh, max, off) = e.geometry(vh, top, 0., false).expect("the list overflows");
+            let g = Geom::new(vh, vh, max, off);
+            thumbs.push((g.thumb, g.top));
+        }
+        for (i, w) in thumbs.windows(2).enumerate().skip(1) {
+            assert!((w[1].0 - w[0].0).abs() < 0.5, "frame {i}: the thumb went from {} to {} px", w[0].0, w[1].0);
+            assert!(w[1].1 >= w[0].1 - 0.01, "frame {i}: the thumb moved back from {} to {} while scrolling down", w[0].1, w[1].1);
+        }
+    }
+
+    #[test]
+    fn rows_prepended_above_keep_the_known_heights() {
+        let mut e = Estimate::default();
+        e.observe(3, 0, [(0, 10.), (1, 20.), (2, 30.)]);
+        e.observe(5, 2, [(2, 10.)]);
+        assert_eq!(e.heights, vec![None, None, Some(10.), Some(20.), Some(30.)]);
+        let at = e.list_offset(45.).expect("inside the list");
+        assert_eq!(at.item_ix, 2);
+        assert!((f32::from(at.offset_in_item) - 5.).abs() < 1e-3);
+    }
 
     #[test]
     fn thumb_follows_the_offset_and_maps_back_linearly() {
