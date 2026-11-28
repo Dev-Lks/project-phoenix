@@ -2868,7 +2868,7 @@ dependencies = [
 [[package]]
 name = "gpui-base"
 version = "0.10.0"
-source = "git+https://github.com/RoxasYTB/project-phoenix?rev=112acf8d50ac5d166934616b16a977b9dda3d162#112acf8d50ac5d166934616b16a977b9dda3d162"
+source = "git+https://github.com/RoxasYTB/project-phoenix?rev=cafe9203ee1613e3a5f4af3cf7795a975e121910#cafe9203ee1613e3a5f4af3cf7795a975e121910"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -2983,7 +2983,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.12"
-source = "git+https://github.com/RoxasYTB/project-phoenix?rev=112acf8d50ac5d166934616b16a977b9dda3d162#112acf8d50ac5d166934616b16a977b9dda3d162"
+source = "git+https://github.com/RoxasYTB/project-phoenix?rev=cafe9203ee1613e3a5f4af3cf7795a975e121910#cafe9203ee1613e3a5f4af3cf7795a975e121910"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -3423,7 +3423,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-wgpu"
 version = "0.3.12"
-source = "git+https://github.com/RoxasYTB/project-phoenix?rev=112acf8d50ac5d166934616b16a977b9dda3d162#112acf8d50ac5d166934616b16a977b9dda3d162"
+source = "git+https://github.com/RoxasYTB/project-phoenix?rev=cafe9203ee1613e3a5f4af3cf7795a975e121910#cafe9203ee1613e3a5f4af3cf7795a975e121910"
 dependencies = [
  "anyhow",
  "bytemuck",

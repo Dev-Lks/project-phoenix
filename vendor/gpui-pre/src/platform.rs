@@ -3399,19 +3399,61 @@ pub(crate) fn decode_static_image_from_decoder(
     Ok(SmallVec::from_elem(Frame::new(data), 1))
 }
 
+const ANIMATION_BYTE_BUDGET: usize = 96 << 20;
+
+fn frame_ms(frame: &Frame) -> f64 {
+    let (numer, denom) = frame.delay().numer_denom_ms();
+    if denom == 0 {
+        0.
+    } else {
+        f64::from(numer) / f64::from(denom)
+    }
+}
+
+fn with_extra_delay(frame: Frame, extra_ms: f64) -> Frame {
+    let ms = frame_ms(&frame) + extra_ms;
+    let (left, top) = (frame.left(), frame.top());
+    let delay = image::Delay::from_numer_denom_ms((ms * 1000.).round() as u32, 1000);
+    Frame::from_parts(frame.into_buffer(), left, top, delay)
+}
+
 fn decode_animated_frames<'a>(
     decoder: impl image::AnimationDecoder<'a>,
     format_name: &str,
 ) -> Result<SmallVec<[Frame; 1]>> {
-    let mut frames = SmallVec::new();
+    let mut frames: SmallVec<[Frame; 1]> = SmallVec::new();
+    let mut stride = 1usize;
+    let mut seen = 0usize;
+    let mut bytes = 0usize;
 
     for frame in decoder.into_frames() {
         match frame {
             Ok(mut frame) => {
-                // Convert from RGBA to BGRA.
+                seen += 1;
+                if !(seen - 1).is_multiple_of(stride) {
+                    if let Some(last) = frames.pop() {
+                        frames.push(with_extra_delay(last, frame_ms(&frame)));
+                    }
+                    continue;
+                }
+                let size = frame.buffer().len();
+                while bytes + size > ANIMATION_BYTE_BUDGET && frames.len() > 1 {
+                    let mut kept = std::mem::take(&mut frames).into_iter();
+                    bytes = 0;
+                    while let Some(first) = kept.next() {
+                        let merged = match kept.next() {
+                            Some(second) => with_extra_delay(first, frame_ms(&second)),
+                            None => first,
+                        };
+                        bytes += merged.buffer().len();
+                        frames.push(merged);
+                    }
+                    stride *= 2;
+                }
                 for pixel in frame.buffer_mut().chunks_exact_mut(4) {
                     pixel.swap(0, 2);
                 }
+                bytes += size;
                 frames.push(frame);
             }
             Err(err) => {
