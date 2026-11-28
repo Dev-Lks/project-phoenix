@@ -581,7 +581,14 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
                         )
                         .into_any_element()
                 } else if is_dm {
-                    div().mr(z(8.)).child(avatar(peer, 20. * crate::theme::zoom())).into_any_element()
+                    {
+                    let ring = crate::theme::client_theme::surface(crate::theme::client_theme::Level::Chat, Some(crate::theme::client_theme::Level::Chat), Palette::BG_PRIMARY);
+                    let child = match peer {
+                        Some(u) => crate::ui::avatar_with_status(Some(u), 20. * crate::theme::zoom(), app.presence_of(u.id), ring).into_any_element(),
+                        None => avatar(None, 20. * crate::theme::zoom()),
+                    };
+                    div().mr(z(8.)).child(child).into_any_element()
+                }
                 } else {
                     div()
                         .ml(z(-1.))
