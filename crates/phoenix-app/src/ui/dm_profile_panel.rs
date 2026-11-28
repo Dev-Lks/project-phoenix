@@ -105,6 +105,35 @@ fn bio_lines(bio: &str) -> gpui::Div {
     crate::ui::profile_bio::bio(bio, true, c(tok(idx::TEXT_STRONG)))
 }
 
+pub fn wrapped_lines(bio: &str, room: f32, width: impl Fn(&str) -> f32) -> usize {
+    let space = width(" ");
+    bio.lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| {
+            let (mut rows, mut used) = (1, 0.);
+            for w in l.split_whitespace() {
+                let ww = width(w);
+                let add = if used > 0. { space + ww } else { ww };
+                if used > 0. && used + add > room {
+                    rows += 1;
+                    used = ww;
+                } else {
+                    used += add;
+                }
+            }
+            rows
+        })
+        .sum()
+}
+
+fn bio_overflows(bio: &str, cx: &gpui::App) -> bool {
+    let ts = cx.text_system();
+    let id = ts.resolve_font(&crate::richtext::ui_font());
+    let size = gpui::px(14.);
+    let width = |s: &str| s.chars().map(|ch| ts.advance(id, size, ch).map(|a| f32::from(a.width)).unwrap_or(0.)).sum::<f32>();
+    wrapped_lines(bio, 268., width) > 3
+}
+
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     if !app.show_members || !crate::ui::title_bar::dm_profile_fits(crate::ui::title_bar::viewport_w_css()) {
         return None;
@@ -729,12 +758,13 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
             .children(provisional_notice(app, &i, uid, cx));
         if let Some(b) = bio {
             let e2 = e.clone();
+            let more = bio_overflows(&b, cx);
             body = body.child(
                 div()
                     .flex()
                     .flex_col()
                     .child(bio_lines(&b))
-                    .child(
+                    .when(more, |d| d.child(
                         div()
                             .id("dm-panel-full-bio")
                             .mt(z(8.))
@@ -745,7 +775,7 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
                             .hover(|s| s.underline())
                             .on_click(move |_, _, cx| e2.update(cx, |a, cx| a.open_profile_modal(uid, cx)))
                             .child(crate::t!("profile.view_full_bio")),
-                    ),
+                    )),
             );
         }
         if let Some(t) = created {
@@ -866,6 +896,15 @@ mod tests {
             platform: None,
             flags: 0,
         }
+    }
+
+    #[test]
+    fn full_bio_link_needs_more_than_three_wrapped_lines() {
+        let w = |s: &str| s.chars().count() as f32 * 10.;
+        assert_eq!(wrapped_lines("Il y'a des hauts et des bas.", 268., w), 2);
+        assert_eq!(wrapped_lines("a\nb\n\nc", 268., w), 3);
+        assert_eq!(wrapped_lines("a\nb\nc\nd", 268., w), 4);
+        assert_eq!(wrapped_lines(&"mot ".repeat(30), 100., w), 15);
     }
 
     #[test]
