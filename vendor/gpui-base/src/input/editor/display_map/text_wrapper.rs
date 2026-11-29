@@ -593,7 +593,7 @@ impl TextWrapper {
                             let start = text.as_ptr() as usize - line_str.as_ptr() as usize;
                             let range = start..start + text.len();
                             let runs = view.runs(
-                                &[gpui::TextRun {
+                                &[gpui::TextRun { letter_spacing: Default::default(),
                                     len: text.len(),
                                     font: font.clone(),
                                     color: gpui::black(),
@@ -621,7 +621,7 @@ impl TextWrapper {
                             let layout = text_system.layout_line(
                                 text,
                                 font_size,
-                                &[gpui::TextRun {
+                                &[gpui::TextRun { letter_spacing: Default::default(),
                                     len: text.len(),
                                     font: font.clone(),
                                     color: gpui::black(),
@@ -1454,7 +1454,7 @@ mod tests {
             .layout_line(
                 text,
                 font_size,
-                &[gpui::TextRun {
+                &[gpui::TextRun { letter_spacing: Default::default(),
                     len: text.len(),
                     font: font.clone(),
                     color: gpui::black(),

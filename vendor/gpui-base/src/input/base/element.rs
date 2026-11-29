@@ -1517,7 +1517,7 @@ impl<M: InputModeKind> TextElement<M> {
             let empty_line_number = window.text_system().shape_line(
                 "+".repeat(line_number_len).into(),
                 font_size,
-                &[TextRun {
+                &[TextRun { letter_spacing: Default::default(),
                     len: line_number_len,
                     font: style.font(),
                     color: gpui::black(),
@@ -1573,7 +1573,7 @@ impl<M: InputModeKind> TextElement<M> {
         let space = window.text_system().shape_line(
             space_text.clone(),
             space_font_size,
-            &[TextRun {
+            &[TextRun { letter_spacing: Default::default(),
                 len: space_text.len(),
                 font: style.font(),
                 color: invisible_color,
@@ -1588,7 +1588,7 @@ impl<M: InputModeKind> TextElement<M> {
         let tab = window.text_system().shape_line(
             tab_text.clone(),
             tab_font_size,
-            &[TextRun {
+            &[TextRun { letter_spacing: Default::default(),
                 len: tab_text.len(),
                 font: style.font(),
                 color: invisible_color,
@@ -1645,7 +1645,7 @@ impl<M: InputModeKind> TextElement<M> {
         // Shape first line (goes after cursor)
         let first_text: SharedString = lines[0].to_string().into();
         let first_line = if !first_text.is_empty() {
-            let first_run = TextRun {
+            let first_run = TextRun { letter_spacing: Default::default(),
                 len: first_text.len(),
                 font: font.clone(),
                 color: completion_color,
@@ -1668,7 +1668,7 @@ impl<M: InputModeKind> TextElement<M> {
             .map(|line_text| {
                 let text: SharedString = line_text.to_string().into();
                 let len = text.len().max(1); // Ensure at least 1 for empty lines
-                let run = TextRun {
+                let run = TextRun { letter_spacing: Default::default(),
                     len,
                     font: font.clone(),
                     color: completion_color,
@@ -3395,7 +3395,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
             content_width: bounds.size.width,
         };
 
-        let run = TextRun {
+        let run = TextRun { letter_spacing: style.letter_spacing,
             len: display_text.len(),
             font: style.font(),
             color: text_color,
@@ -3403,7 +3403,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
             underline: None,
             strikethrough: None,
         };
-        let marked_run = TextRun {
+        let marked_run = TextRun { letter_spacing: style.letter_spacing,
             len: 0,
             font: style.font(),
             color: text_color,
@@ -3512,7 +3512,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
                     let shaped = window.text_system().shape_line(
                         longest_line.clone(),
                         text_size,
-                        &[TextRun {
+                        &[TextRun { letter_spacing: Default::default(),
                             len: longest_line.len(),
                             font: key.font.clone(),
                             color: gpui::black(),
@@ -3683,7 +3683,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
         let state = self.state.read(cx);
         let line_numbers = if state.mode.line_number() {
             let mut line_numbers = Vec::with_capacity(last_layout.visible_buffer_lines.len());
-            let other_line_runs = vec![TextRun {
+            let other_line_runs = vec![TextRun { letter_spacing: Default::default(),
                 len: line_number_len,
                 font: style.font(),
                 color: state.editor_style.muted_foreground,
@@ -3691,7 +3691,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
                 underline: None,
                 strikethrough: None,
             }];
-            let current_line_runs = vec![TextRun {
+            let current_line_runs = vec![TextRun { letter_spacing: Default::default(),
                 len: line_number_len,
                 font: style.font(),
                 color: state.editor_style.foreground,
@@ -6626,7 +6626,7 @@ mod tests {
 
     #[test]
     fn test_runs_for_range() {
-        let run = TextRun {
+        let run = TextRun { letter_spacing: Default::default(),
             len: 0,
             font: gpui::font(".SystemUIFont"),
             color: gpui::black(),
@@ -6772,7 +6772,7 @@ mod tests {
 
     #[test]
     fn test_placeholder_line_runs() {
-        let run = TextRun {
+        let run = TextRun { letter_spacing: Default::default(),
             len: 0,
             font: gpui::font(".SystemUIFont"),
             color: gpui::black(),
@@ -6810,7 +6810,7 @@ mod tests {
 
     #[test]
     fn test_align_runs_to_char_boundaries() {
-        let run = TextRun {
+        let run = TextRun { letter_spacing: Default::default(),
             len: 0,
             font: gpui::font(".SystemUIFont"),
             color: gpui::blue(),
@@ -6889,7 +6889,7 @@ mod tests {
 
     #[test]
     fn test_split_runs_by_bg_segments() {
-        let run = TextRun {
+        let run = TextRun { letter_spacing: Default::default(),
             len: 0,
             font: gpui::font(".SystemUIFont"),
             color: gpui::blue(),

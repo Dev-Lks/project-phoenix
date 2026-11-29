@@ -712,6 +712,7 @@ impl LineLayoutCache {
             if let Some(force_width) = force_width {
                 apply_force_width_to_layout(&mut layout, force_width);
             }
+            apply_letter_spacing_to_layout(&mut layout, runs);
 
             let key = Arc::new(CacheKey {
                 text,
@@ -775,12 +776,52 @@ fn apply_force_width_to_layout(layout: &mut LineLayout, force_width: Pixels) {
     }
 }
 
+/// Adds `letter_spacing` after every glyph cluster, like CSS `letter-spacing`.
+fn apply_letter_spacing_to_layout(layout: &mut LineLayout, runs: &[FontRun]) {
+    if runs.iter().all(|run| run.letter_spacing == Pixels::ZERO) {
+        return;
+    }
+    let spacing_at = |index: usize| {
+        let mut end = 0;
+        for run in runs {
+            end += run.len;
+            if index < end {
+                return run.letter_spacing;
+            }
+        }
+        runs.last().map_or(Pixels::ZERO, |run| run.letter_spacing)
+    };
+    let mut glyphs: Vec<(usize, usize, usize)> = Vec::new();
+    for (run_ix, run) in layout.runs.iter().enumerate() {
+        for (glyph_ix, glyph) in run.glyphs.iter().enumerate() {
+            glyphs.push((glyph.index, run_ix, glyph_ix));
+        }
+    }
+    glyphs.sort_by_key(|&(index, _, _)| index);
+    let mut offset = Pixels::ZERO;
+    let mut previous_index = None;
+    for (index, run_ix, glyph_ix) in glyphs {
+        if let Some(previous) = previous_index
+            && previous != index
+        {
+            offset += spacing_at(previous);
+        }
+        layout.runs[run_ix].glyphs[glyph_ix].position.x += offset;
+        previous_index = Some(index);
+    }
+    if let Some(previous) = previous_index {
+        offset += spacing_at(previous);
+    }
+    layout.width += offset;
+}
+
 /// A run of text with a single font.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 #[expect(missing_docs)]
 pub struct FontRun {
     pub len: usize,
     pub font_id: FontId,
+    pub letter_spacing: Pixels,
 }
 
 trait AsCacheKeyRef {

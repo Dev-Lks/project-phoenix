@@ -452,7 +452,7 @@ mod tests {
 
     #[test]
     fn highlight_splits_runs_at_the_selection_edges() {
-        let run = |len: usize| TextRun { len, font: gpui::font("x"), color: gpui::black(), background_color: None, underline: None, strikethrough: None };
+        let run = |len: usize| TextRun { letter_spacing: Default::default(), len, font: gpui::font("x"), color: gpui::black(), background_color: None, underline: None, strikethrough: None };
         let out = paint_runs(&[run(4), run(4)], 2..6, gpui::white());
         let lens: Vec<usize> = out.iter().map(|r| r.len).collect();
         assert_eq!(lens, vec![2, 2, 2, 2]);
