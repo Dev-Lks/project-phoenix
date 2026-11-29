@@ -747,8 +747,8 @@ pub(crate) fn card_sized(app: &PhoenixApp, k: &ShopCard, width: f32, height: f32
     let wish_id: SharedString = format!("shop-wish-{scope}-{}", k.sku).into();
     let wish = wished(k.sku);
     let sku = k.sku;
-    div()
-        .id(group.clone())
+    let card_key = crate::ui::states::key(("shop-card", group.as_ref()));
+    crate::ui::states::track(div().id(group.clone()), card_key)
         .group(group.clone())
         .w(z(width))
         .h(z(height))
@@ -774,16 +774,17 @@ pub(crate) fn card_sized(app: &PhoenixApp, k: &ShopCard, width: f32, height: f32
         })
         .when(k.bundle_art.is_none(), |d| {
             d.children(k.preview.clone().map(|u| {
-                div()
+                let lift = div()
                     .absolute()
-                    .inset_0()
-                    .group_hover(group.clone(), |s| s.top(z(-6.)).bottom(z(6.)))
+                    .left_0()
+                    .right_0()
                     .px(z(8.))
                     .pb(z(56.))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(img(u.to_string()).size(z(150.)).object_fit(gpui::ObjectFit::Contain))
+                    .child(img(u.to_string()).size(z(150.)).object_fit(gpui::ObjectFit::Contain));
+                crate::ui::states::eased_fade(card_key, 250, crate::ui::states::EASE, lift, |d, t| d.top(z(-6. * t)).bottom(z(6. * t)))
             }))
             .child(div().absolute().left_0().right_0().bottom_0().h(z(146.)).bg(gpui::linear_gradient(
                 0.,

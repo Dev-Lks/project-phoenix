@@ -278,18 +278,62 @@ fn switch_body(on: bool, p: f32, reduced: bool) -> gpui::Stateful<Div> {
                                 .group_active(SWITCH_ROW, move |d| d.left(z(px)).top(z(py)).w(z(pw)).h(z(ph)).rounded(z(pr)))
                         }),
                 )
-                .when(crate::ui::settings::effects::switch_icons(), |d| {
-                    d.child(
-                        gpui::svg()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size(z(24.))
-                            .path(if selected { crate::ui::status_svg::SWITCH_ON } else { crate::ui::status_svg::SWITCH_OFF })
-                            .text_color(c(tok(if selected { idx::SWITCH_THUMB_ICON_ACTIVE } else { idx::SWITCH_THUMB_ICON_DEFAULT }))),
-                    )
-                }),
+                .when(crate::ui::settings::effects::switch_icons(), |d| d.child(switch_icon(p))),
         )
+}
+
+const SWITCH_ICON_PATHS: [[[[f32; 2]; 4]; 4]; 2] = [
+    [
+        [[4.10585, 5.3837], [5.37864, 4.11091], [11.884, 10.61632], [10.6112, 11.88912]],
+        [[5.25333, 8.80104], [5.25333, 7.17346], [10.85336, 7.17346], [10.85336, 8.80104]],
+        [[5.25333, 8.80104], [5.25333, 7.17346], [10.85336, 7.17346], [10.85336, 8.80104]],
+        [[6.31649, 11.88304], [5.0437, 10.61032], [11.44792, 4.20604], [12.72072, 5.47883]],
+    ],
+    [
+        [[10.61632, 4.11091], [11.88912, 5.3837], [5.3837, 11.88912], [4.11091, 10.61632]],
+        [[10.84656, 7.17346], [10.84656, 8.80104], [5.24954, 8.80104], [5.24954, 7.17346]],
+        [[10.84656, 7.17346], [10.84656, 8.80104], [5.24954, 8.80104], [5.24954, 7.17346]],
+        [[3.26914, 8.87224], [4.54194, 7.59943], [7.5588, 10.61632], [6.28601, 11.88912]],
+    ],
+];
+
+pub fn switch_icon_points(p: f32) -> [[[f32; 2]; 4]; 2] {
+    let lerp = |a: [[f32; 2]; 4], b: [[f32; 2]; 4], t: f32| {
+        let mut o = a;
+        for (k, pt) in o.iter_mut().enumerate() {
+            pt[0] = a[k][0] + (b[k][0] - a[k][0]) * t;
+            pt[1] = a[k][1] + (b[k][1] - a[k][1]) * t;
+        }
+        o
+    };
+    [switch_stop(&SWITCH_STOPS, &SWITCH_ICON_PATHS[0], p, lerp), switch_stop(&SWITCH_STOPS, &SWITCH_ICON_PATHS[1], p, lerp)]
+}
+
+fn switch_icon(p: f32) -> gpui::Canvas<()> {
+    let color = switch_stop(&SWITCH_STOPS, &[c(tok(idx::SWITCH_THUMB_ICON_DEFAULT)), c(tok(idx::SWITCH_THUMB_ICON_DEFAULT)), c(tok(idx::SWITCH_THUMB_ICON_ACTIVE)), c(tok(idx::SWITCH_THUMB_ICON_ACTIVE))], p, crate::ui::states::mix);
+    let shapes = switch_icon_points(p);
+    gpui::canvas(
+        |_, _, _| (),
+        move |b, _, window, _| {
+            let k = f32::from(b.size.width) / 24.;
+            let at = |q: [f32; 2]| gpui::point(b.origin.x + gpui::px((q[0] + 4.) * k), b.origin.y + gpui::px((q[1] + 4.) * k));
+            for shape in shapes {
+                let mut pb = gpui::PathBuilder::fill();
+                pb.move_to(at(shape[0]));
+                for q in &shape[1..] {
+                    pb.line_to(at(*q));
+                }
+                pb.close();
+                if let Ok(path) = pb.build() {
+                    window.paint_path(path, color);
+                }
+            }
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size(z(24.))
 }
 
 pub fn switch(id: impl Into<ElementId>, on: bool) -> gpui::Stateful<Div> {
@@ -508,7 +552,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
     let root = if fading {
         root.bg(gpui::transparent_black())
             .text_color(c(tok(hfg)))
-            .border_color(c(tok(hborder)))
+            .border_color(gpui::transparent_black())
             .group(MANA_GROUP)
             .child(crate::ui::states::fade_layer_pressed(
                 k,
@@ -518,6 +562,13 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
                 MANA_HOVER_MS,
                 crate::ui::states::EASE_OUT,
                 8.,
+            ))
+            .child(crate::ui::states::eased_fade(
+                k,
+                MANA_HOVER_MS,
+                crate::ui::states::EASE_OUT,
+                div().absolute().top(z(-1.)).left(z(-1.)).right(z(-1.)).bottom(z(-1.)).rounded(z(8.)).border_1(),
+                move |d, t| d.border_color(crate::ui::states::mix(c(tok(border)), c(tok(hborder)), t)),
             ))
     } else {
         root.bg(c(tok(bg))).border_color(c(tok(border))).text_color(c(tok(fg))).hover(move |s| s.bg(c(tok(hbg))).text_color(c(tok(hfg))).border_color(c(tok(hborder))))
@@ -538,7 +589,16 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
         .font_weight(FontWeight::MEDIUM)
         .whitespace_nowrap()
         .max_w_full()
-        .child(div().relative().min_w_0().truncate().child(label))
+        .map(|d| {
+            let text = div().relative().min_w_0().truncate().child(label);
+            if fading {
+                d.child(crate::ui::states::eased_fade(k, MANA_HOVER_MS, crate::ui::states::EASE_OUT, text, move |d, t| {
+                    d.text_color(crate::ui::states::mix(c(tok(fg)), c(tok(hfg)), t))
+                }))
+            } else {
+                d.child(text)
+            }
+        })
 }
 
 pub fn button_icon(id: impl Into<ElementId>, icon: &'static str, label: impl Into<SharedString>, kind: BtnKind) -> gpui::Stateful<Div> {
