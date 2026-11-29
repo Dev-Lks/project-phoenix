@@ -196,6 +196,7 @@ pub const MAP: &[(&str, &[&str])] = &[
     ("shop", &["ShopIcon"]),
     ("shop-sparkle", &["ShopSparkleIcon"]),
     ("game-controller", &["GameControllerIcon"]),
+    ("steam", &["SteamNeutralIcon"]),
     ("music", &["MusicIcon"]),
     ("tv", &["TvIcon"]),
     ("more-horizontal", &["MoreHorizontalIcon"]),

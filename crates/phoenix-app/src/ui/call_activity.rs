@@ -14,6 +14,8 @@ pub struct AppInfo {
     pub name: Option<SharedString>,
     pub icon: Option<SharedString>,
     pub splash: Option<SharedString>,
+    pub art: Option<SharedString>,
+    pub steam: Option<SharedString>,
 }
 
 thread_local! {
@@ -47,6 +49,21 @@ pub fn parse_public(app_id: u64, v: &Value) -> (Option<SharedString>, Option<Sha
     (name, icon)
 }
 
+pub fn parse_art(app_id: u64, v: &Value) -> Option<SharedString> {
+    let h = v.get("icon").and_then(Value::as_str).filter(|s| !s.is_empty())?;
+    Some(format!("https://cdn.discordapp.com/app-icons/{app_id}/{h}.png?size=160").into())
+}
+
+pub fn parse_steam(v: &Value) -> Option<SharedString> {
+    let sku = v
+        .get("third_party_skus")
+        .and_then(Value::as_array)?
+        .iter()
+        .filter(|s| s.get("distributor").and_then(Value::as_str) == Some("steam"))
+        .find_map(|s| s.get("id").or_else(|| s.get("sku")).and_then(Value::as_str).filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())))?;
+    Some(format!("https://store.steampowered.com/app/{sku}").into())
+}
+
 pub fn parse_splash(app_id: u64, v: &Value) -> Option<SharedString> {
     let id = v.as_array()?.iter().find(|a| a.get("name").and_then(Value::as_str) == Some("embedded_background"))?.get("id")?.as_str()?;
     (!id.is_empty()).then(|| SharedString::from(format!("https://cdn.discordapp.com/app-assets/{app_id}/{id}.png?size=1024")))
@@ -67,10 +84,13 @@ pub fn ensure(app: &PhoenixApp, app_id: u64, cx: &mut gpui::App) {
     let public = app.backend.directory_get(format!("/applications/{app_id}/public"));
     let assets = app.backend.directory_get(format!("/oauth2/applications/{app_id}/assets"));
     cx.spawn(async move |cx| {
-        let (name, icon) = public.await.map(|v| parse_public(app_id, &v)).unwrap_or_default();
+        let public = public.await.ok();
+        let (name, icon) = public.as_ref().map(|v| parse_public(app_id, v)).unwrap_or_default();
+        let art = public.as_ref().and_then(|v| parse_art(app_id, v));
+        let steam = public.as_ref().and_then(parse_steam);
         let splash = assets.await.ok().and_then(|v| parse_splash(app_id, &v));
         cx.update(|cx| {
-            INFO.with(|m| m.borrow_mut().insert(app_id, AppInfo { name, icon, splash }));
+            INFO.with(|m| m.borrow_mut().insert(app_id, AppInfo { name, icon, splash, art, steam }));
             cx.refresh_windows();
         });
     })
@@ -297,6 +317,14 @@ mod tests {
         let v = json!([{ "id": "1", "name": "embedded_cover", "type": 1 }, { "id": "2", "name": "embedded_background", "type": 1 }]);
         assert_eq!(parse_splash(9, &v).as_deref(), Some("https://cdn.discordapp.com/app-assets/9/2.png?size=1024"));
         assert_eq!(parse_splash(9, &json!([{ "id": "1", "name": "embedded_cover" }])), None);
+    }
+
+    #[test]
+    fn public_app_gives_large_art_and_steam_store_link() {
+        let v = serde_json::json!({"icon": "abc", "third_party_skus": [{"distributor": "gog", "id": "1"}, {"distributor": "steam", "id": "1091500", "sku": "1091500"}]});
+        assert_eq!(super::parse_art(7, &v).as_deref(), Some("https://cdn.discordapp.com/app-icons/7/abc.png?size=160"));
+        assert_eq!(super::parse_steam(&v).as_deref(), Some("https://store.steampowered.com/app/1091500"));
+        assert_eq!(super::parse_steam(&serde_json::json!({"third_party_skus": [{"distributor": "steam", "id": "x/y"}]})), None);
     }
 
     #[test]

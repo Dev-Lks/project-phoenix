@@ -1047,6 +1047,10 @@ pub(crate) fn mutuals_row(p: &Profile, uid: Id, app: &PhoenixApp, e: &gpui::Enti
 }
 
 pub fn mana_button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>, primary: bool, md: bool) -> gpui::Stateful<Div> {
+    mana_button_icon(id, label, None, primary, md)
+}
+
+pub fn mana_button_icon(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>, icon: Option<&str>, primary: bool, md: bool) -> gpui::Stateful<Div> {
     let (bg, hover, fg, border) = if primary {
         (
             idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT,
@@ -1082,6 +1086,7 @@ pub fn mana_button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString
         .font_weight(FontWeight::MEDIUM)
         .text_color(c(tok(fg)))
         .whitespace_nowrap()
+        .when_some(icon, |d, i| d.gap(z(8.)).child(gpui::svg().path(crate::icons::path(i)).size(z(16.)).flex_none().text_color(c(tok(fg)))))
         .child(label.into())
 }
 
@@ -1301,17 +1306,22 @@ fn popout_card_inner(
     }
     let offline = matches!(i.presence, crate::model::Presence::Offline);
     let voice_here = guild.is_none_or(|g| app.channels.values().any(|c| c.guild == Some(g) && c.voice_users.contains(&uid)));
-    for a in i.acts.iter().filter(|_| !offline) {
-        if let Some(b) = activity_block(a, false, bot) {
-            body = body.child(div().pb(z(8.)).child(b));
+    let mut cards: Vec<AnyElement> = Vec::new();
+    if !offline {
+        let live = voice_here.then(|| crate::ui::voice_row::stream_activity_card(app, uid, cx.entity(), cx)).flatten();
+        let streaming = live.is_some();
+        cards.extend(live);
+        let acts = crate::ui::dm_profile_panel::live_activities(i.acts);
+        let voice_activity = acts.iter().any(|a| a.is_embedded());
+        for (n, a) in acts.into_iter().enumerate() {
+            cards.extend(crate::ui::dm_profile_panel::activity_card(app, a, n, bot, uid, false, cx));
+        }
+        if voice_here && !streaming && !voice_activity {
+            cards.extend(crate::ui::voice_row::voice_activity_card(app, uid, cx.entity()));
         }
     }
-    if !offline && voice_here {
-        let live = crate::ui::voice_row::stream_activity_card(app, uid, cx.entity(), cx);
-        body = match live {
-            Some(card) => body.child(card),
-            None => body.children(crate::ui::voice_row::voice_activity_card(app, uid, cx.entity())),
-        };
+    if let Some(s) = crate::ui::dm_profile_panel::stack(cards, uid, cx.entity()) {
+        body = body.child(div().pb(z(8.)).child(s));
     }
     if guild.is_some() && !i.roles.is_empty() {
         body = body.child(roles_block(app, guild, uid, i.roles.clone(), cx));
