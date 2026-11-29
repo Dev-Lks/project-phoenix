@@ -412,6 +412,9 @@ pub fn on_gateway(cache: &Cache, ev: &GatewayEvent) -> Vec<AppEvent> {
         }
         GatewayEvent::Unknown { name, data } if name == "USER_SETTINGS_PROTO_UPDATE" => {
             let s = data.get("settings");
+            if s.and_then(|s| s.get("type")).and_then(Value::as_u64) == Some(2) {
+                out.push(AppEvent::FrecencyChanged);
+            }
             if s.and_then(|s| s.get("type")).and_then(Value::as_u64) == Some(1)
                 && let Some(p) = s.and_then(|s| s.get("proto")).and_then(Value::as_str)
             {

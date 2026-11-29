@@ -166,3 +166,18 @@ Client JS: `web.b63d846b329d6470.js` module 5990 (eligible tokens), 902008 (guil
 | burst search placeholder | `defaultSearchPlaceholder: wT(intention, isBurst)` | not located in the cached bundle | — | ❌ |
 
 - ✅ Sticker cell hover/inspected (28/11): only `.inspectedIndicator` gets `--interactive-background-selected` (radius 12). The 2px `--interactive-text-hover` ring is `.keyboard-mode .stickerInspected_5z8c5P:before` (css-live 254929.e768357ce5775824.css), so it never shows on mouse hover. Phoenix has no keyboard navigation in the sticker tab, so the ring is not drawn.
+
+## Favorite GIFs (2026-11-29)
+
+| Item | Client source | Property | Real value | Phoenix | Status |
+|---|---|---|---|---|---|
+| Read | `GET /users/@me/settings-proto/2`, field 2 `favoriteGifs` (map url → {format, src, width, height, order}, field 2 `hideTooltip`) | order | sorted by `order` descending (module 996566 `IE`) | expressions.rs frecency | ✅ |
+| Live sync | `USER_SETTINGS_PROTO_UPDATE` with `settings.type == 2` | refresh | favorites reloaded from the server | nav.rs `FrecencyChanged`, pickers `reload_frecency` | ✅ |
+| Add | bundle 3ad442 `wg` (`updateAsync("favoriteGifs")`) | merge | key = url with `ex`/`is`/`hm` removed for CDN attachments, `order = max + 1`, proxied webp/gif/avif src get `format=webp` + `animated=true`, format IMAGE when src is webp/avif/gif, refuse past 762880 bytes, `hideTooltip` once more than 2 | frecency.rs `with_favorite_gif` | ✅ |
+| Remove | bundle 3ad442 `Tr` | merge | delete raw url, else normalized key | frecency.rs `with_favorite_gif(None)` | ✅ |
+| Write | `PATCH /users/@me/settings-proto/2` | body | only the changed top-level field (other frecency fields untouched) | `edit_frecency_proto` + `proto_delta` | ✅ |
+| Star in messages | CSS 166336 `.gifFavoriteButton_cT9zhv`, `.imageAccessory_W6wEGA` | box | 32×32 (padding 6 + icon 20), radius 5, `--background-base-low`, top/left 6px, shown on hover of animated media | gif_favorite.rs `in_media` | ✅ |
+| Star colors | same | color | `--icon-strong`, hover/focus and selected `--yellow-300`, StarOutline / Star icon | gif_favorite.rs | ✅ |
+| Star click | `showPulse` 500 ms: `ripple_cT9zhv` .45s (scale .4→1.4→1.6, opacity 1→0, 2px yellow ring) + `bounce_cT9zhv` .4s linear (.6 / 1.2 / 1) | animation | only when the GIF becomes a favorite | gif_favorite.rs | ✅ |
+| Tooltip | intl `nIH0v8` / `5/NS74` | text | "Ajouter aux favoris" / "Retirer des favoris" | gif.favorite / gif.unfavorite | ✅ |
+| Star in picker | CSS `.favButton_H8nOze` | position | top/right 4px, shown on tile hover (slide -10px → 0 not reproduced) | gif.rs `in_picker` | ✅ (slide ❌) |

@@ -1309,6 +1309,7 @@ impl PhoenixApp {
             }
             AppEvent::Nav(e) => self.on_nav_event(e, cx),
             AppEvent::SettingsChanged => ui::settings::on_ready(self, cx),
+            AppEvent::FrecencyChanged => ui::pickers::reload_frecency(self, cx),
             AppEvent::SoundboardSounds { guild, sounds } => ui::pickers::soundboard::on_sounds(self, guild, sounds, cx),
             AppEvent::VoiceEffect(e) => crate::voice::soundboard::on_effect(self, e, cx),
             ev @ (AppEvent::MemberListRows { .. } | AppEvent::Activities { .. }) => {

@@ -289,6 +289,35 @@ fn on_query(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     cx.notify();
 }
 
+pub fn reload_frecency(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    if !cx.has_global::<Pickers>() {
+        return;
+    }
+    let p = cx.global_mut::<Pickers>();
+    if p.frecency.is_none() || p.frecency_loading {
+        return;
+    }
+    p.frecency_loading = true;
+    let fut = app.backend.expression_frecency();
+    cx.spawn(async move |this, cx| {
+        let res = fut.await;
+        let _ = this.update(cx, |_, cx| {
+            let label = crate::t!("picker.favorites").to_string();
+            let p = cx.global_mut::<Pickers>();
+            p.frecency_loading = false;
+            if let Ok(f) = res {
+                let favs = f.favorite_gifs.clone();
+                p.frecency = Some(f);
+                if p.gifs.shown.as_deref() == Some(label.as_str()) {
+                    p.gifs.results = favs;
+                }
+            }
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
 pub fn load_frecency(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let p = cx.global_mut::<Pickers>();
     if p.frecency.is_some() || p.frecency_loading {

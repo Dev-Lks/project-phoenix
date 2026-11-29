@@ -38,6 +38,8 @@ pub struct FavoriteGif {
 pub struct FavoriteGifs {
     #[prost(map = "string, message", tag = "1")]
     pub gifs: HashMap<String, FavoriteGif>,
+    #[prost(bool, tag = "2")]
+    pub hide_tooltip: bool,
 }
 
 #[derive(Clone, PartialEq, prost::Message)]
@@ -116,7 +118,140 @@ pub struct FavoriteStickers {
     pub sticker_ids: Vec<u64>,
 }
 
+pub const FAVORITE_GIFS_TAG: u32 = 2;
 pub const FAVORITE_STICKERS_TAG: u32 = 3;
+pub const FAVORITE_GIFS_MAX_BYTES: usize = 762_880;
+pub const GIF_FORMAT_IMAGE: i32 = 1;
+pub const GIF_FORMAT_VIDEO: i32 = 2;
+
+const SIGNED_PARAMS: [&str; 3] = ["ex", "is", "hm"];
+
+fn discord_media_host(host: &str) -> bool {
+    matches!(host, "cdn.discordapp.com" | "media.discordapp.net") || host.ends_with(".discordapp.net") || host.ends_with(".discordapp.com")
+}
+
+fn split_url(url: &str) -> Option<(&str, &str, &str)> {
+    let rest = url.strip_prefix("https://")?;
+    let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let host = &rest[..host_end];
+    let (path, query) = match url.find('?') {
+        Some(q) => (&url[..q], &url[q + 1..]),
+        None => (url, ""),
+    };
+    Some((host, path, query))
+}
+
+fn signed_attachment(url: &str) -> Option<(&str, &str)> {
+    let (host, path, query) = split_url(url)?;
+    let tail = &path[path.find(host)? + host.len()..];
+    (discord_media_host(host) && ["/attachments/", "/ephemeral-attachments/"].iter().any(|p| tail.starts_with(p))).then_some((path, query))
+}
+
+fn with_query(path: &str, params: &[(String, String)]) -> String {
+    if params.is_empty() {
+        return path.to_owned();
+    }
+    let q: Vec<String> = params.iter().map(|(k, v)| if v.is_empty() { k.clone() } else { format!("{k}={v}") }).collect();
+    format!("{path}?{}", q.join("&"))
+}
+
+fn query_pairs(query: &str) -> Vec<(String, String)> {
+    query
+        .split('&')
+        .filter(|p| !p.is_empty())
+        .map(|p| match p.split_once('=') {
+            Some((k, v)) => (k.to_owned(), v.to_owned()),
+            None => (p.to_owned(), String::new()),
+        })
+        .collect()
+}
+
+pub fn favorite_gif_key(url: &str) -> String {
+    let Some((path, query)) = signed_attachment(url) else { return url.to_owned() };
+    let kept: Vec<(String, String)> = query_pairs(query).into_iter().filter(|(k, _)| !SIGNED_PARAMS.contains(&k.as_str())).collect();
+    with_query(path, &kept)
+}
+
+fn animated_media_src(src: &str) -> String {
+    let Some((host, path, query)) = split_url(src) else { return src.to_owned() };
+    let lower = path.to_ascii_lowercase();
+    let proxied = signed_attachment(src).is_some() || (discord_media_host(host) && path.contains("/external/"));
+    let (webp, avif, gif) = (lower.ends_with(".webp"), lower.ends_with(".avif"), lower.ends_with(".gif"));
+    if !proxied || !(webp || avif || gif) {
+        return src.to_owned();
+    }
+    let mut params = query_pairs(query);
+    let mut set = |k: &str, v: &str| match params.iter_mut().find(|p| p.0 == k) {
+        Some(p) => p.1 = v.to_owned(),
+        None => params.push((k.to_owned(), v.to_owned())),
+    };
+    if avif || gif {
+        set("format", "webp");
+    }
+    set("animated", "true");
+    with_query(path, &params)
+}
+
+fn image_src(src: &str) -> bool {
+    let path = src.split(['?', '#']).next().unwrap_or(src).to_ascii_lowercase();
+    path.ends_with(".webp") || path.ends_with(".avif") || path.ends_with(".gif")
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NewFavoriteGif {
+    pub url: String,
+    pub src: String,
+    pub gif_src: Option<String>,
+    pub width: u32,
+    pub height: u32,
+    pub format: i32,
+}
+
+pub fn favorite_gif_entry(g: &NewFavoriteGif, order: u32) -> FavoriteGif {
+    let video = {
+        let p = g.src.split(['?', '#']).next().unwrap_or(&g.src).to_ascii_lowercase();
+        p.ends_with(".mp4") || p.ends_with(".webm")
+    };
+    let proxied = split_url(&g.src).is_some_and(|(h, p, _)| discord_media_host(h) && (p.contains("/attachments/") || p.contains("/external/")));
+    let gif_src = g.gif_src.as_deref().filter(|s| !s.is_empty());
+    let picked = match gif_src {
+        Some(gs) if (video && gs != g.src) || proxied => gs,
+        _ => g.src.as_str(),
+    };
+    let mut src = if proxied && image_src(picked) { animated_media_src(picked) } else { picked.to_owned() };
+    if let Some(rest) = src.strip_prefix("//") {
+        src = format!("https://{rest}");
+    }
+    let format = if image_src(&src) { GIF_FORMAT_IMAGE } else { g.format };
+    FavoriteGif { format, src, width: g.width, height: g.height, order }
+}
+
+pub fn decode_favorite_gifs(raw: &[u8]) -> FavoriteGifs {
+    last_field(raw, FAVORITE_GIFS_TAG).and_then(|b| prost::Message::decode(b).ok()).unwrap_or_default()
+}
+
+pub fn with_favorite_gif(raw: &[u8], url: &str, add: Option<&NewFavoriteGif>) -> Vec<u8> {
+    let mut fav = decode_favorite_gifs(raw);
+    let key = favorite_gif_key(url);
+    match add {
+        Some(g) => {
+            let order = fav.gifs.values().map(|g| g.order).max().unwrap_or(0) + 1;
+            fav.gifs.insert(key, favorite_gif_entry(g, order));
+            if prost::Message::encoded_len(&fav) > FAVORITE_GIFS_MAX_BYTES {
+                return raw.to_vec();
+            }
+            if fav.gifs.len() > 2 {
+                fav.hide_tooltip = true;
+            }
+        }
+        None => {
+            if fav.gifs.remove(url).is_none() && fav.gifs.remove(&key).is_none() {
+                return raw.to_vec();
+            }
+        }
+    }
+    super::settings::replace_field(raw, FAVORITE_GIFS_TAG, &prost::Message::encode_to_vec(&fav))
+}
 pub const FAVORITE_EMOJIS_TAG: u32 = 5;
 
 fn last_field(raw: &[u8], tag: u32) -> Option<&[u8]> {
@@ -455,6 +590,10 @@ impl RestClient {
         self.edit_frecency_proto(move |raw| with_favorite_emoji(&raw, &key, on)).await
     }
 
+    pub async fn set_favorite_gif(&self, url: String, add: Option<NewFavoriteGif>) -> Result<Vec<u8>> {
+        self.edit_frecency_proto(move |raw| with_favorite_gif(&raw, &url, add.as_ref())).await
+    }
+
     pub async fn set_favorite_sticker(&self, id: u64, on: bool) -> Result<Vec<u8>> {
         self.edit_frecency_proto(move |raw| with_favorite_sticker(&raw, id, on)).await
     }
@@ -468,6 +607,55 @@ impl RestClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn favorite_gif_add_and_remove_keep_other_gifs_and_fields() {
+        let mut gifs = HashMap::new();
+        gifs.insert("https://klipy.com/gifs/a".to_owned(), FavoriteGif { format: 1, src: "https://x/a.webp".into(), width: 1, height: 1, order: 7 });
+        let base = FrecencyUserSettings {
+            favorite_gifs: Some(FavoriteGifs { gifs, hide_tooltip: false }),
+            favorite_emojis: Some(FavoriteEmojis { emojis: vec!["smile".into()] }),
+            ..Default::default()
+        };
+        let raw = prost::Message::encode_to_vec(&base);
+        let url = "https://cdn.discordapp.com/attachments/1/2/cat.gif?ex=aa&is=bb&hm=cc&";
+        let g = NewFavoriteGif {
+            url: url.into(),
+            src: "https://media.discordapp.net/attachments/1/2/cat.gif?ex=aa&is=bb&hm=cc&".into(),
+            gif_src: None,
+            width: 220,
+            height: 124,
+            format: GIF_FORMAT_IMAGE,
+        };
+        let added = with_favorite_gif(&raw, url, Some(&g));
+        let d: FrecencyUserSettings = prost::Message::decode(added.as_slice()).unwrap();
+        let f = d.favorite_gifs.unwrap();
+        assert_eq!(f.gifs.len(), 2);
+        let e = &f.gifs["https://cdn.discordapp.com/attachments/1/2/cat.gif"];
+        assert_eq!(e.order, 8);
+        assert_eq!(e.format, GIF_FORMAT_IMAGE);
+        assert_eq!(e.src, "https://media.discordapp.net/attachments/1/2/cat.gif?ex=aa&is=bb&hm=cc&format=webp&animated=true");
+        assert_eq!(d.favorite_emojis.unwrap().emojis, vec!["smile".to_owned()]);
+        let removed = with_favorite_gif(&added, url, None);
+        let d: FrecencyUserSettings = prost::Message::decode(removed.as_slice()).unwrap();
+        assert_eq!(d.favorite_gifs.unwrap().gifs.keys().collect::<Vec<_>>(), vec!["https://klipy.com/gifs/a"]);
+        assert_eq!(with_favorite_gif(&removed, url, None), removed);
+    }
+
+    #[test]
+    fn klipy_embed_favorites_use_the_proxied_thumbnail() {
+        let g = NewFavoriteGif {
+            url: "https://klipy.com/gifs/cat-67-1".into(),
+            src: "https://images-ext-1.discordapp.net/external/x/https/static.klipy.com/a.mp4".into(),
+            gif_src: Some("https://images-ext-1.discordapp.net/external/y/https/static.klipy.com/a.webp".into()),
+            width: 498,
+            height: 476,
+            format: GIF_FORMAT_VIDEO,
+        };
+        let e = favorite_gif_entry(&g, 3);
+        assert_eq!(e.src, "https://images-ext-1.discordapp.net/external/y/https/static.klipy.com/a.webp?animated=true");
+        assert_eq!(e.format, GIF_FORMAT_IMAGE);
+    }
 
     #[test]
     fn favorite_emoji_and_sticker_edits_keep_the_other_fields() {
@@ -517,6 +705,7 @@ mod tests {
                     ("a".into(), FavoriteGif { order: 1, ..Default::default() }),
                     ("b".into(), FavoriteGif { order: 5, ..Default::default() }),
                 ]),
+                hide_tooltip: false,
             }),
             sticker_frecency: Some(StickerFrecency { stickers: HashMap::from([(1, item(3, 1)), (2, item(9, 1))]) }),
             emoji_frecency: Some(EmojiFrecency {

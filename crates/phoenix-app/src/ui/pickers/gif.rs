@@ -235,9 +235,20 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
             let k = if cols[0].0 <= cols[1].0 { 0 } else { 1 };
             cols[k].0 += h + GAP;
             let item = gif.clone();
+            let fav_group: SharedString = format!("gif-fav-pick-{i}").into();
+            let fav = phoenix_api::rest::frecency::NewFavoriteGif {
+                url: gif.url.to_string(),
+                src: gif.preview.to_string(),
+                gif_src: None,
+                width: gif.width,
+                height: gif.height,
+                format: crate::ui::chat::gif_favorite::format_of(&gif.preview),
+            };
             cols[k].1.push(
                 div()
                     .id(("gif", i))
+                    .relative()
+                    .group(fav_group.clone())
                     .w(px(col_w))
                     .h(px(h))
                     .rounded(px(5.))
@@ -257,6 +268,7 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
                         }
                         im.id(crate::media::anim_id(&gif.preview)).size_full().rounded(px(5.)).object_fit(ObjectFit::Cover)
                     })
+                    .child(crate::ui::chat::gif_favorite::in_picker(format!("pick-{}", gif.url), fav, fav_group, cx))
                     .into_any_element(),
             );
         }
