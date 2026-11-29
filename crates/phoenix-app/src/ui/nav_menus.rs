@@ -26,6 +26,7 @@ pub enum Target {
     Favorites,
     FavoritesAdd,
     RtcChannel(Id),
+    ChannelHeader(Id),
 }
 
 type Scope = (Option<Id>, Option<Id>);
@@ -661,6 +662,39 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                 }
             }
         }
+        Target::ChannelHeader(id) => {
+            let ch = app.channels.get(&id)?;
+            let (guild, muted) = (ch.guild, ch.muted);
+            let g = guild?;
+            let manage = perms(app, g, MANAGE_CHANNELS);
+            items.push(crate::actions::channel::pin_item(&e, id, false));
+            items.push(MenuItem::Separator);
+            items.push(mute_item(app, &e, crate::t!("menu.mute_channel"), crate::t!("menu.unmute_channel"), muted, guild, Some(id)));
+            items.push(MenuItem::Separator);
+            items.push(crate::actions::channel::favorite_item(app, &e, id));
+            items.push(MenuItem::Separator);
+            items.push(MenuItem::submenu(crate::t!("menu.notify_settings"), notify_radios(app, &e, guild, Some(id))).with_subtext(level_label(app, guild, Some(id))));
+            if manage {
+                items.push(act(&e, crate::t!("menu.edit_channel"), move |a, _, cx| a.open_channel_settings(id, cx)));
+            }
+            items.push(MenuItem::Separator);
+            items.push(act(&e, crate::t!("menu.invite_channel"), move |a, _, cx| a.open_invite_people(g, cx)));
+            items.push(copy(crate::t!("menu.copy_link"), format!("https://discord.com/channels/{}/{}", g.0, id.0)));
+            if manage {
+                let parent = ch.parent;
+                items.push(act(&e, crate::t!("menu.clone_channel"), move |a, _, cx| a.open_clone_channel(g, id, cx)));
+                items.push(act(&e, crate::t!("menu.create_text_channel"), move |a, _, cx| a.open_create_channel(g, parent, ChannelKind::Text, cx)));
+                items.push(act(&e, crate::t!("menu.create_voice_channel"), move |a, _, cx| a.open_create_channel(g, parent, ChannelKind::Voice, cx)));
+                items.push(MenuItem::danger(crate::t!("menu.delete_channel"), None, {
+                    let e = e.clone();
+                    move |_, _, cx: &mut App| e.update(cx, |a, cx| a.confirm_delete_channel(id, cx))
+                }));
+            }
+            if dev {
+                items.push(MenuItem::Separator);
+                items.push(copy(crate::t!("menu.copy_channel_id"), id.0.to_string()).with_icon("id"));
+            }
+        }
         Target::Guild(g) => {
             let muted = guild_muted(app, g);
             let hide = app.nav.hide_muted.contains(&g);
@@ -848,7 +882,7 @@ impl PhoenixApp {
                 }
                 NavRequest::AckChannel(id)
             }
-            Target::Folder(_) | Target::Favorites | Target::FavoritesAdd | Target::RtcChannel(_) => return,
+            Target::Folder(_) | Target::Favorites | Target::FavoritesAdd | Target::RtcChannel(_) | Target::ChannelHeader(_) => return,
             Target::Guild(g) => {
                 for id in self.guild_channels.get(&g).cloned().unwrap_or_default() {
                     if let Some(ch) = self.channels.get_mut(&id) {

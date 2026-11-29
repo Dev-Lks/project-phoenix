@@ -555,6 +555,12 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
                 .overflow_hidden()
                 .flex()
                 .items_center()
+                .when_some(ch.map(|c| c.id).filter(|_| !is_dm && thread_parent.is_none()), |d, id| {
+                    d.on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
+                        cx.stop_propagation();
+                        crate::ui::nav_menus::open(crate::ui::nav_menus::Target::ChannelHeader(id), ev.position, w)
+                    })
+                })
                 .child(if let Some(gc) = ch.map(|c| c.id).filter(|_| is_group_dm) {
                     let half = space::md() / 2.;
                     div()
