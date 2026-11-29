@@ -65,6 +65,8 @@ const CARET: f32 = 5.;
 const SPAN: f32 = 240.;
 const CARD_H: f32 = 34.;
 const BADGE_H: f32 = 170.;
+const ASSET_H: f32 = 66.;
+const ASSET_SPAN: f32 = 300.;
 const EDGE: f32 = 12.;
 
 fn caret(down: bool) -> gpui::Div {
@@ -81,6 +83,7 @@ pub enum Body {
     Plain(SharedString),
     Rich(SharedString, SharedString),
     Badge(BadgeTip),
+    Asset(SharedString, SharedString, SharedString),
 }
 
 #[derive(Clone)]
@@ -176,10 +179,30 @@ pub fn rich_card(content: gpui::Div) -> gpui::Div {
         .child(content)
 }
 
+fn asset_card(token: SharedString, title: SharedString, body: SharedString) -> gpui::Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(z(8.))
+        .px(z(12.))
+        .py(z(8.))
+        .child(div().w(z(48.)).flex_none().flex().items_center().justify_center().child(crate::media::emoji::emoji_element(&token, f32::from(z(48.)))))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(title))
+                .when(!body.is_empty(), |d| d.child(div().font_weight(FontWeight::NORMAL).text_color(c(tok(idx::TEXT_SUBTLE))).child(body))),
+        )
+}
+
 fn card(body: Body) -> gpui::Div {
-    let rich = matches!(body, Body::Badge(_));
+    let rich = matches!(body, Body::Badge(_) | Body::Asset(..));
     let (max_w, content) = match body {
         Body::Badge(b) => (200., badge_card(b)),
+        Body::Asset(token, title, body) => (272., asset_card(token, title, body)),
         Body::Plain(text) => (200., div().child(text)),
         Body::Rich(title, note) => (
             272.,
@@ -218,8 +241,13 @@ fn layer(text: Body, b: Bounds<Pixels>, side: Side, view_h: f32) -> gpui::AnyEle
     let bottom = f32::from(b.origin.y + b.size.height);
     let mid = f32::from(b.origin.x + b.size.width / 2.);
     let zz = |v: f32| f32::from(z(v));
-    let (gap, caret_h, span) = (zz(GAP), zz(CARET), zz(SPAN));
-    let card_h = if matches!(text, Body::Badge(_)) { BADGE_H } else { CARD_H };
+    let wide = matches!(text, Body::Asset(..));
+    let (gap, caret_h, span) = (zz(GAP), zz(CARET), zz(if wide { ASSET_SPAN } else { SPAN }));
+    let card_h = match text {
+        Body::Badge(_) => BADGE_H,
+        Body::Asset(..) => ASSET_H,
+        _ => CARD_H,
+    };
     let need = zz(GAP + card_h + EDGE);
     let below = match side {
         Side::Top => top < need,
@@ -384,6 +412,7 @@ pub trait Tipped: ParentElement + Styled + Sized {
             Body::Plain(t) => t.to_string(),
             Body::Rich(t, n) => format!("{t}\n{n}"),
             Body::Badge(b) => format!("{}\n{}\n{}", b.icon, b.title, b.body.as_deref().unwrap_or_default()),
+            Body::Asset(a, t, n) => format!("{a}\n{t}\n{n}"),
         };
         let key = crate::ui::states::key(("tip", id, side == Side::Top));
         self.child(probe(key, text, side, Duration::from_millis(delay)))

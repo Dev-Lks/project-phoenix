@@ -935,6 +935,7 @@ pub fn rich_with_emoji_scaled(
     t: &crate::richtext::RichText,
     k: f32,
 ) -> AnyElement {
+    use crate::ui::tooltip::Tipped as _;
     let jumbo = crate::richtext::is_jumbo_text(t);
     let sel_bi = super::selection::BODY_BASE + bi;
     super::selection::note(msg.0, sel_bi, t.text.clone(), &t.emoji);
@@ -1110,13 +1111,15 @@ pub fn rich_with_emoji_scaled(
             Some(e) => Some(super::panels::MenuItemTarget { sticker: false, id: e.id, image: Some(e.url(44)), fav: None }),
             None => super::panels::unicode_fav_key(token).map(|k| super::panels::MenuItemTarget { sticker: false, id: 0, image: None, fav: Some(k) }),
         };
+        let tip = crate::ui::tooltip::Body::Asset(token.clone().into(), crate::ui::emoji_text::emoji_tip(token), crate::t!("emoji.click_to_learn"));
         row = row.child(
             div()
-                .mx(z(1.))
-                .when(jumbo, |d| d.py(z(4.)))
+                .relative()
+                .when(!jumbo, |d| d.mx(z(1.)))
                 .when(super::selection::covers(msg.0, sel_bi, r), |d| d.bg(super::selection::selection_bg()))
                 .when_some(target, |d, t| d.on_mouse_down(gpui::MouseButton::Right, move |_, _, _| super::panels::set_menu_item(t.clone())))
-                .child(crate::media::emoji::emoji_element(token, size)),
+                .child(crate::media::emoji::emoji_element(token, size))
+                .tip_delayed(tip, crate::ui::tooltip::Side::Top, 300),
         );
         last = r.end;
     }
