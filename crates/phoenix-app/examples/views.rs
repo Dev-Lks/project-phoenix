@@ -267,6 +267,13 @@ fn main() -> anyhow::Result<()> {
                             _ => phoenix_app::actions::open_modal(Modal::BurstUpsell, Some(&mut *window)),
                         }
                     }
+                    m if m.starts_with("gs-tag") => {
+                        let g = phoenix_app::model::Id(100);
+                        app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index("menu.gs.tag"), cx);
+                        if m != "gs-tag" && m != "gs-tag-enter" {
+                            phoenix_app::ui::server_pages::tag::set_badge(g, 3);
+                        }
+                    }
                     m if m.starts_with("pills-") => pills_scene(app, &m["pills-".len()..], cx),
                     "members" => {
                         let g = app.guilds.first().map(|g| g.id);
@@ -594,6 +601,26 @@ fn main() -> anyhow::Result<()> {
         });
         cx.update_window(win.into(), |_, window, _| window.refresh())?;
         pump(&mut cx, 4);
+    }
+    if scene.starts_with("gs-tag-") {
+        let v = view.borrow().clone().expect("view");
+        pump(&mut cx, 10);
+        cx.update_window(win.into(), |_, _, cx| {
+            v.update(cx, |_, cx| {
+                match scene.as_str() {
+                    "gs-tag-enter" => phoenix_app::ui::server_pages::tag::set_badge(phoenix_app::model::Id(100), 3),
+                    "gs-tag-emph" => {
+                        phoenix_app::ui::unsaved::block();
+                    }
+                    _ => {}
+                }
+                cx.notify();
+            });
+        })?;
+        let delay: u64 = std::env::var("PHX_DELAY_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        std::thread::sleep(Duration::from_millis(delay));
+        cx.update_window(win.into(), |_, window, _| window.refresh())?;
+        pump(&mut cx, 1);
     }
     if scene.starts_with("pills-") {
         let frames: usize = std::env::var("PHX_PILL_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
