@@ -3133,14 +3133,26 @@ impl App {
     // `loading_assets` for the whole process. Each paint marks its image as used;
     // once the decoded images pass the budget, those not painted for a few seconds
     // are dropped (asset entry and atlas tiles) and reload if they come back.
-    pub(crate) fn touch_image_asset(&mut self, asset_id: (TypeId, u64), image: &Arc<RenderImage>) {
+    pub(crate) fn touch_image_asset(&mut self, asset_id: (TypeId, u64), image: &Arc<RenderImage>, window: &mut Window) {
         let now = Instant::now();
+        window.next_frame.used_image_assets.push(asset_id);
         if !self.image_assets.touch(asset_id, image, now) {
             return;
         }
-        for (id, image) in self.image_assets.evict(now) {
+        let mut on_screen: FxHashSet<(TypeId, u64)> = FxHashSet::default();
+        let frames = self
+            .windows
+            .values()
+            .flatten()
+            .map(|w| &**w)
+            .chain(std::iter::once(&*window))
+            .flat_map(|w| [&w.rendered_frame, &w.next_frame]);
+        for frame in frames {
+            on_screen.extend(frame.used_image_assets.iter().copied());
+        }
+        for (id, image) in self.image_assets.evict(now, &on_screen) {
             self.loading_assets.remove(&id);
-            self.drop_image(image, None);
+            self.drop_image(image, Some(window));
         }
     }
 
@@ -3941,12 +3953,12 @@ impl ImageAssetLru {
         }
     }
 
-    fn evict(&mut self, now: Instant) -> Vec<((TypeId, u64), Arc<RenderImage>)> {
+    fn evict(&mut self, now: Instant, on_screen: &FxHashSet<(TypeId, u64)>) -> Vec<((TypeId, u64), Arc<RenderImage>)> {
         self.next_sweep = Some(now + IMAGE_ASSET_SWEEP);
         let mut idle: Vec<_> = self
             .entries
             .iter()
-            .filter(|(_, entry)| now.saturating_duration_since(entry.0) >= IMAGE_ASSET_GRACE)
+            .filter(|(id, entry)| now.saturating_duration_since(entry.0) >= IMAGE_ASSET_GRACE && !on_screen.contains(*id))
             .map(|(id, entry)| (entry.0, *id))
             .collect();
         idle.sort_unstable_by_key(|(used, _)| *used);
@@ -3967,6 +3979,67 @@ impl ImageAssetLru {
 #[cfg(test)]
 mod image_asset_lru_tests {
     use super::*;
+    use crate::{Entity, Image, ImageFormat, IntoElement, ParentElement, StyleRefinement, Styled, TestAppContext, div, img, px};
+    use std::{cell::Cell, io::Cursor};
+
+    struct Picture {
+        image: Arc<Image>,
+        renders: Rc<Cell<usize>>,
+    }
+
+    impl Render for Picture {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.renders.set(self.renders.get() + 1);
+            div().size(px(20.)).child(img(self.image.clone()).size(px(20.)))
+        }
+    }
+
+    struct Root {
+        picture: Entity<Picture>,
+    }
+
+    impl Render for Root {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size(px(100.)).child(self.picture.clone().cached(StyleRefinement::default().size(px(20.))))
+        }
+    }
+
+    #[gpui::test]
+    fn an_image_in_a_replayed_cached_view_stays_protected_from_eviction(cx: &mut TestAppContext) {
+        let mut png = Vec::new();
+        image::RgbaImage::new(4, 4).write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let image = Arc::new(Image::from_bytes(ImageFormat::Png, png));
+        let renders = Rc::new(Cell::new(0));
+        let picture = cx.new(|_| Picture { image: image.clone(), renders: renders.clone() });
+        let window = cx.add_window(|_, _| Root { picture: picture.clone() });
+        for _ in 0..3 {
+            cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx)).unwrap();
+            cx.run_until_parked();
+        }
+        cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx)).unwrap();
+        let id = cx.update(|cx| {
+            assert_eq!(cx.image_assets.entries.len(), 1);
+            cx.image_assets.entries.keys().next().copied().unwrap()
+        });
+        let painted = renders.get();
+        window.update(cx, |_, _, cx| cx.notify()).unwrap();
+        cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx)).unwrap();
+        assert_eq!(renders.get(), painted);
+        let protected = cx
+            .update_window(window.into(), |_, window, _| window.rendered_frame.used_image_assets.contains(&id))
+            .unwrap();
+        assert!(protected);
+        let evicted = cx.update(|cx| {
+            let on_screen: FxHashSet<_> = cx
+                .windows
+                .values()
+                .flatten()
+                .flat_map(|w| w.rendered_frame.used_image_assets.iter().copied())
+                .collect();
+            cx.image_assets.evict(Instant::now() + Duration::from_secs(600), &on_screen)
+        });
+        assert!(evicted.iter().all(|(e, _)| *e != id));
+    }
 
     fn decoded(side: u32) -> Arc<RenderImage> {
         Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(side, side))]))
@@ -3987,7 +4060,7 @@ mod image_asset_lru_tests {
             evict |= lru.touch(*id, &decoded(big), later);
         }
         assert!(evict);
-        let out = lru.evict(later);
+        let out = lru.evict(later, &FxHashSet::default());
         assert!(lru.bytes <= IMAGE_ASSET_BUDGET);
         assert!(out.iter().all(|(id, _)| ids[..5].contains(id)));
         assert!(ids[5..8].iter().all(|id| lru.entries.contains_key(id)));
@@ -4001,7 +4074,22 @@ mod image_asset_lru_tests {
         for i in 0..10 {
             lru.touch((TypeId::of::<u8>(), i), &decoded(2048), t0);
         }
-        assert!(lru.evict(t0).is_empty());
+        assert!(lru.evict(t0, &FxHashSet::default()).is_empty());
         assert_eq!(lru.entries.len(), 10);
+    }
+
+    #[test]
+    fn images_referenced_by_a_presented_frame_stay_however_long_they_were_not_painted() {
+        let mut lru = ImageAssetLru::default();
+        let t0 = Instant::now();
+        let ids: Vec<(TypeId, u64)> = (0..8).map(|i| (TypeId::of::<u8>(), i)).collect();
+        for id in &ids {
+            lru.touch(*id, &decoded(2048), t0);
+        }
+        let on_screen: FxHashSet<_> = ids[..6].iter().copied().collect();
+        let out = lru.evict(t0 + Duration::from_secs(600), &on_screen);
+        assert_eq!(out.len(), 2);
+        assert!(out.iter().all(|(id, _)| !on_screen.contains(id)));
+        assert!(on_screen.iter().all(|id| lru.entries.contains_key(id)));
     }
 }
