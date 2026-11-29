@@ -760,6 +760,8 @@ pub fn self_speaking_ring(app: &PhoenixApp) -> Option<AnyElement> {
     self_ring_inset(app.voice.is_speaking(me), soundboard).map(|inset| self_speaking_overlay(inset, soundboard))
 }
 
+pub const SHOW_VOICE_STATES: &str = "rtc-panel-show-voice-states";
+
 pub fn voice_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     let ch = app.voice_channel.and_then(|v| app.channels.get(&v));
     let guild = ch
@@ -795,7 +797,21 @@ pub fn voice_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoE
     let noise_open = noise_popout_open(app);
     let enlarge = enlarge_targets(app, cx);
     let bx = panel_box(enlarge);
+    let rtc_channel = app.voice_channel;
+    let entity = cx.entity();
+    let states: Vec<AnyElement> = if app.prefs.local.flag(SHOW_VOICE_STATES, false) {
+        ch.map(|c| c.voice_users.clone()).unwrap_or_default().into_iter().map(|u| voice_user_row(app, &entity, u)).collect()
+    } else {
+        Vec::new()
+    };
     div()
+        .id("rtc-panel")
+        .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
+            if let Some(id) = rtc_channel {
+                cx.stop_propagation();
+                crate::ui::nav_menus::open(crate::ui::nav_menus::Target::RtcChannel(id), ev.position, w);
+            }
+        })
         .flex_none()
         .border_b_1()
         .border_color(c(Palette::BORDER_MUTED))
@@ -932,6 +948,7 @@ pub fn voice_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoE
                 .child(action_button("voice-activity", ACTIVITY, crate::t!("voice.start_activity"), cx))
                 .child(crate::ui::pickers::soundboard::panel_button(app, cx)),
         )
+        .when(!states.is_empty(), |d| d.child(div().flex().flex_col().children(states)))
 }
 
 pub fn server_tag(tag: &(SharedString, Option<SharedString>), size: f32) -> AnyElement {

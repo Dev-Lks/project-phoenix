@@ -25,6 +25,7 @@ pub enum Target {
     Folder(u64),
     Favorites,
     FavoritesAdd,
+    RtcChannel(Id),
 }
 
 type Scope = (Option<Id>, Option<Id>);
@@ -770,6 +771,30 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
             }
             items.extend(notify_radios(app, &e, guild, Some(id)));
         }
+        Target::RtcChannel(id) => {
+            let ch = app.channels.get(&id)?;
+            if let (Some(g), true) = (ch.guild, matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage)) {
+                let invite = if ch.kind == ChannelKind::Voice { "menu.invite_voice_channel" } else { "menu.invite_channel" };
+                items.push(act(&e, crate::t!(invite), move |a, _, cx| a.open_invite_people(g, cx)));
+                items.push(copy(crate::t!("menu.copy_link"), format!("https://discord.com/channels/{}/{}", g.0, id.0)));
+                items.push(MenuItem::Separator);
+            }
+            if !crate::ui::call_popout::is_open() {
+                items.push(act(&e, crate::t!("call.popout"), |_, _, cx| {
+                    let app_entity = cx.entity();
+                    cx.defer(move |cx| crate::ui::call_popout::open(app_entity, cx));
+                }));
+            }
+            let shown = app.prefs.local.flag(crate::ui::voice_panel::SHOW_VOICE_STATES, false);
+            let ec = e.clone();
+            items.push(MenuItem::check(crate::t!("menu.show_voice_states"), shown, move |_, _, cx: &mut App| {
+                ec.update(cx, |a, cx| {
+                    a.prefs.local.ui.insert(crate::ui::voice_panel::SHOW_VOICE_STATES.into(), u64::from(!shown));
+                    a.prefs.local.save();
+                    cx.notify();
+                })
+            }));
+        }
         Target::Thread(id) => items.extend(crate::ui::thread_menu::items(app, &e, id, crate::actions::thread::Place::ContextMenu)),
         Target::Favorites => items = favorites_items(&e),
         Target::FavoritesAdd => items = favorites_add_items(&e),
@@ -820,7 +845,7 @@ impl PhoenixApp {
                 }
                 NavRequest::AckChannel(id)
             }
-            Target::Folder(_) | Target::Favorites | Target::FavoritesAdd => return,
+            Target::Folder(_) | Target::Favorites | Target::FavoritesAdd | Target::RtcChannel(_) => return,
             Target::Guild(g) => {
                 for id in self.guild_channels.get(&g).cloned().unwrap_or_default() {
                     if let Some(ch) = self.channels.get_mut(&id) {
