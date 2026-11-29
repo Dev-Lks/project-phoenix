@@ -214,8 +214,24 @@ fn overlay_card(id: impl Into<gpui::ElementId>) -> gpui::Stateful<Div> {
         .when(crate::ui::profile_theme::is_light(), |d| d.border_1().border_color(c(tok(idx::BORDER_MUTED))))
 }
 
-fn activity_card(a: &Activity, n: usize, bot: bool, uid: Id, e: gpui::Entity<PhoenixApp>, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+fn steam_button(uid: Id, n: usize, url: SharedString) -> gpui::Stateful<Div> {
+    crate::ui::profile::mana_button_icon(("profile-activity-steam", uid.0.wrapping_mul(16).wrapping_add(n as u64)), crate::t!("activity.get_on_steam"), Some("steam"), false, false)
+        .w_full()
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            cx.open_url(&url);
+        })
+}
+
+pub(crate) fn activity_card(app: &PhoenixApp, a: &Activity, n: usize, bot: bool, uid: Id, sidebar: bool, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+    let e = cx.entity();
     let title = activity_header(a)?;
+    let app_id = a.application_id.as_ref().and_then(|s| s.parse::<u64>().ok());
+    if let Some(id) = app_id {
+        crate::ui::call_activity::ensure(app, id, cx);
+    }
+    let app_info = app_id.map(crate::ui::call_activity::info).unwrap_or_default();
+    let (header_px, header_fg) = if sidebar { (14., idx::TEXT_STRONG) } else { (12., idx::TEXT_DEFAULT) };
     let spotify = a.is_spotify();
     let heading = if spotify || a.kind == ActivityKind::Streaming { a.details.clone().or_else(|| Some(a.name.clone())) } else { Some(a.name.clone()) };
     let mut lines: Vec<SharedString> = Vec::new();
@@ -237,9 +253,17 @@ fn activity_card(a: &Activity, n: usize, bot: bool, uid: Id, e: gpui::Entity<Pho
             .max_w_full()
             .overflow_hidden()
             .child(svg().path(crate::icons::path(timer_icon(a))).size(z(12.)).flex_none().text_color(green))
-            .child(div().text_size(z(12.)).line_height(z(16.)).text_color(green).whitespace_nowrap().child(timer_text(secs)))
+            .child(
+                div()
+                    .text_size(z(12.))
+                    .line_height(z(16.))
+                    .font_features(gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])))
+                    .text_color(green)
+                    .whitespace_nowrap()
+                    .child(timer_text(secs)),
+            )
     });
-    let art: Option<AnyElement> = (!bot).then(|| match &a.image {
+    let art: Option<AnyElement> = (!bot).then(|| match a.image.as_ref().or(app_info.art.as_ref()) {
         Some(u) => img(u.clone()).size(z(60.)).rounded(z(8.)).flex_none().into_any_element(),
         None => div().size(z(60.)).rounded(z(8.)).flex_none().bg(c(tok(idx::BACKGROUND_MOD_NORMAL))).into_any_element(),
     });
@@ -271,15 +295,32 @@ fn activity_card(a: &Activity, n: usize, bot: bool, uid: Id, e: gpui::Entity<Pho
         .child(
             div()
                 .flex()
+                .items_center()
+                .justify_between()
                 .gap(z(4.))
                 .overflow_hidden()
-                .text_size(z(14.))
-                .line_height(z(18.))
+                .text_size(z(header_px))
+                .line_height(z(header_px + 4.))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(c(tok(idx::TEXT_STRONG)))
-                .child(div().min_w_0().text_ellipsis().whitespace_nowrap().child(title)),
+                .text_color(c(tok(header_fg)))
+                .child(div().min_w_0().text_ellipsis().whitespace_nowrap().child(title))
+                .child(
+                    div()
+                        .id(("profile-activity-more", uid.0.wrapping_mul(16).wrapping_add(n as u64)))
+                        .flex()
+                        .flex_none()
+                        .mr(z(4.))
+                        .cursor_pointer()
+                        .tooltip(crate::ui::tooltip::tip(crate::t!("profile.more")))
+                        .on_click(move |ev: &gpui::ClickEvent, window, cx| {
+                            cx.stop_propagation();
+                            crate::ui::voice_row::open_activity_menu(ev.position(), uid, window);
+                        })
+                        .child(svg().path(crate::icons::path("more-horizontal")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
+                ),
         )
-        .child(div().flex().gap(z(8.)).children(art).child(details));
+        .child(div().flex().gap(z(8.)).children(art).child(details))
+        .children(app_info.steam.filter(|_| !bot && uid != app.me.id).map(|url| steam_button(uid, n, url)));
     Some(card.into_any_element())
 }
 
@@ -296,12 +337,16 @@ fn activity_cards(app: &PhoenixApp, i: &Info, uid: Id, cx: &mut Context<PhoenixA
     let live = live_activities(i.acts);
     let voice_activity = live.iter().any(|a| a.is_embedded());
     for (n, a) in live.into_iter().enumerate() {
-        cards.extend(activity_card(a, n, bot, uid, e.clone(), cx));
+        cards.extend(activity_card(app, a, n, bot, uid, true, cx));
     }
     if !streaming && !voice_activity {
         let themed = crate::ui::profile_theme::active_scheme().is_some();
         cards.extend(crate::ui::profile_voice::card(app, uid, crate::ui::profile_voice::Colors::sidebar(themed), e.clone()));
     }
+    stack(cards, uid, e)
+}
+
+pub(crate) fn stack(cards: Vec<AnyElement>, uid: Id, e: gpui::Entity<PhoenixApp>) -> Option<Div> {
     let many = cards.len() > 1;
     let first = cards.into_iter().next()?;
     let group = "dm-panel-activity-stack";
