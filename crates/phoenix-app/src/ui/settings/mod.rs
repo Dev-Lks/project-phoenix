@@ -13,6 +13,7 @@ mod nitro;
 mod pages;
 pub mod subscriptions;
 pub mod synced_map;
+pub mod game_draft;
 pub mod widget_add;
 pub mod effects;
 pub mod emoticons;
