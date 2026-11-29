@@ -316,6 +316,19 @@ fn main() -> anyhow::Result<()> {
                             phoenix_app::ui::user_menu::open(uid, g, gpui::point(px(900.), px(120.)), window);
                         }
                     }
+                    "voice-user-menu" | "voice-self-menu" => {
+                        app.prefs.synced.developer_mode = true;
+                        let own = scene == "voice-self-menu";
+                        let me = app.me.id;
+                        let hit = app.channels.values().find_map(|c| {
+                            let u = c.voice_users.iter().copied().find(|u| (*u == me) == own)?;
+                            Some((c.guild, u))
+                        });
+                        if let Some((g, u)) = hit {
+                            app.select_guild(g, cx);
+                            phoenix_app::ui::user_menu::open(u, g, gpui::point(px(250.), px(90.)), window);
+                        }
+                    }
                     "games" => page(app, settings::Page::RegisteredGames, cx),
                     "developer" => page(app, settings::Page::Advanced, cx),
                     "profile" | "profile-modal" => {
