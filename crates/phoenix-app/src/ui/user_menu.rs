@@ -50,6 +50,16 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         MenuItem::action(label, None, move |ev, w, cx: &mut App| e.update(cx, |a, cx| f(a, ev, w, cx)))
     };
     let (u, g) = (o.user, o.guild);
+    let dismiss: context_menu::Dismiss = Rc::new(|w, _| {
+        OPEN.with(|o| *o.borrow_mut() = None);
+        w.refresh();
+    });
+    if !me && !app.users.contains_key(&u) {
+        let copy = MenuItem::action(crate::t!("common.copy_user_id"), Some(crate::icons::path("id")), move |_, _, cx: &mut App| {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(u.0.to_string()))
+        });
+        return Some(context_menu::render(o.pos, vec![copy], dismiss));
+    }
     let mut items = vec![
         act(crate::t!("menu.profile"), Rc::new(move |a, _, _, cx| a.open_profile_modal(u, cx))),
     ];
@@ -221,10 +231,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(u.0.to_string()))
         }));
     }
-    let dismiss: context_menu::Dismiss = Rc::new(|w, _| {
-        OPEN.with(|o| *o.borrow_mut() = None);
-        w.refresh();
-    });
     Some(context_menu::render(o.pos, items, dismiss))
 }
 
