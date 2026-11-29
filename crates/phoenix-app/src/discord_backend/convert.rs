@@ -1024,6 +1024,12 @@ impl Adapter {
         e.mentions = 0;
     }
 
+    pub fn mark_unread(&mut self, channel: u64, msg: u64, mentions: u32) {
+        let e = self.prefs.reads.entry(channel).or_default();
+        e.last_read = msg;
+        e.mentions = mentions;
+    }
+
     fn guild_state(&self, cache: &Cache, g: api::Snowflake, out: &mut Vec<AppEvent>) {
         let rc = self.prefs.ctx();
         let chs = guild_channels(cache, g, &rc);
@@ -1239,8 +1245,16 @@ impl Adapter {
                 out.extend(d.ids.iter().map(|m| AppEvent::MessageDelete { channel: id(d.channel_id), id: id(*m) }));
             }
             GatewayEvent::MessageAck(a) => {
-                self.mark_read(a.channel_id.0, a.message_id.0);
-                out.push(AppEvent::ChannelUnread { channel: id(a.channel_id), unread: false, mentions: 0 });
+                if a.manual {
+                    self.mark_unread(a.channel_id.0, a.message_id.0, a.mention_count.unwrap_or(0));
+                } else {
+                    self.mark_read(a.channel_id.0, a.message_id.0);
+                }
+                let (unread, mentions) = match cache.channel(a.channel_id) {
+                    Some(c) if a.manual => self.prefs.ctx().unread(&c),
+                    _ => (false, 0),
+                };
+                out.push(AppEvent::ChannelUnread { channel: id(a.channel_id), unread, mentions });
                 if let Some(c) = cache.channel(a.channel_id)
                     && let Some(g) = c.guild_id
                     && let Some(gg) = cache.guild(g)

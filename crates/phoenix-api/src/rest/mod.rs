@@ -217,6 +217,7 @@ struct Inner {
     sec_ch_ua: String,
     cookies: cookies::CookieJar,
     pacer: ratelimit::SendPacer,
+    ack_token: parking_lot::Mutex<Option<String>>,
 }
 
 #[derive(Clone, Default)]
@@ -260,6 +261,14 @@ impl std::fmt::Debug for RestClient {
     }
 }
 
+fn ack_body(token: Option<&str>) -> Value {
+    json!({ "token": token })
+}
+
+fn ack_token(bytes: &[u8]) -> Option<String> {
+    serde_json::from_slice::<Value>(bytes).ok()?.get("token")?.as_str().map(str::to_owned)
+}
+
 impl RestClient {
     pub fn new(token: impl Into<String>, props: ClientProperties) -> Self {
         Self::build(Some(token.into()), props, API_BASE.to_owned())
@@ -291,6 +300,7 @@ impl RestClient {
                 sec_ch_ua: crate::props::sec_ch_ua(&chrome),
                 cookies: Default::default(),
                 pacer: ratelimit::SendPacer::new(guard::agent_session()),
+                ack_token: Default::default(),
             }),
         }
     }
@@ -625,12 +635,17 @@ impl RestClient {
     }
 
     pub async fn ack_message(&self, channel: ChannelId, message: MessageId) -> Result<()> {
-        self.call_empty(
-            Method::POST,
-            &format!("/channels/{channel}/messages/{message}/ack"),
-            Body::Json(json!({ "token": null })),
-        )
-        .await
+        let sent = self.inner.ack_token.lock().clone();
+        let (_, bytes) = self
+            .raw(Method::POST, &format!("/channels/{channel}/messages/{message}/ack"), Body::Json(ack_body(sent.as_deref())))
+            .await?;
+        if let Some(next) = ack_token(&bytes) {
+            let mut t = self.inner.ack_token.lock();
+            if *t == sent {
+                *t = Some(next);
+            }
+        }
+        Ok(())
     }
 
     pub async fn ack_message_manual(&self, channel: ChannelId, message: MessageId, mention_count: u32) -> Result<()> {
@@ -797,6 +812,15 @@ fn build_form(payload: &Value, files: &[FileUpload]) -> Result<reqwest::multipar
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ack_cycles_the_token_like_the_client() {
+        assert_eq!(ack_body(None), json!({ "token": null }));
+        assert_eq!(ack_body(Some("abc")), json!({ "token": "abc" }));
+        assert_eq!(ack_token(br#"{"token":"next"}"#).as_deref(), Some("next"));
+        assert_eq!(ack_token(br#"{"token":null}"#), None);
+        assert_eq!(ack_token(b""), None);
+    }
 
     #[test]
     fn message_query() {
