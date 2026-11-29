@@ -86,6 +86,7 @@ pub struct EditorState {
     pub shop: Option<super::collectibles::ShopCatalog>,
     pub equipped: super::collectible_picker::Equipped,
     pub recent: Vec<super::profile_activity::RecentGame>,
+    pub game_drafts: Vec<super::game_draft::GameDraft>,
 }
 
 impl EditorState {
@@ -118,6 +119,7 @@ impl EditorState {
             shop: None,
             equipped: Default::default(),
             recent: Vec::new(),
+            game_drafts: Vec::new(),
         }
     }
 
@@ -135,13 +137,13 @@ impl EditorState {
     }
 
     pub fn dirty(&self, cx: &gpui::App) -> bool {
-        self.avatar.is_some() || self.banner.is_some() || self.current(cx) != self.original
+        self.avatar.is_some() || self.banner.is_some() || !self.game_drafts.is_empty() || self.current(cx) != self.original
     }
 }
 
 pub fn on_escape(s: &mut super::SettingsState) -> bool {
     if let Some(e) = s.profile.as_mut()
-        && (e.switcher_open || e.palette.is_some() || e.picker.is_some())
+        && (e.switcher_open || e.palette.is_some() || e.picker.is_some() || super::game_draft::close_picker())
     {
         e.picker = None;
         e.switcher_open = false;
@@ -264,9 +266,11 @@ fn reset(app: &mut PhoenixApp, cx: &mut Cx) {
         e.avatar = None;
         e.banner = None;
         e.theme = e.original.theme;
+        e.game_drafts.clear();
         e.error = None;
         e.rebuild = true;
     }
+    super::game_draft::reset();
     cx.notify();
 }
 
@@ -284,7 +288,17 @@ fn save(app: &mut PhoenixApp, cx: &mut Cx) {
     let avatar = e.avatar.as_deref().and_then(data_uri);
     let banner = e.banner.as_deref().and_then(data_uri);
     let patch = diff(&e.original, &cur, avatar.as_deref(), banner.as_deref());
+    if e.game_drafts.iter().any(|d| !d.games.is_empty()) {
+        let board = crate::ui::profile_board::get(app, app.me.id, cx);
+        let w = crate::actions::guard::GuardedWrite::put_profile_widgets(super::game_draft::body(&e.game_drafts, &board));
+        app.blocked_write(w, cx);
+    }
+    if let Some(e) = ed(app) {
+        e.game_drafts.clear();
+    }
+    super::game_draft::reset();
     if patch.is_empty() {
+        cx.notify();
         return;
     }
     let fut = app.backend.update_profile(scope, patch);
@@ -1205,7 +1219,12 @@ fn tabs(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Div {
         card: if themed { gpui::hsla(240. / 360., 0.04, 0.61, 0.16) } else { c(tok(idx::BACKGROUND_MOD_SUBTLE)) },
         more: false,
     };
-    let board: Vec<Div> = if e.tab == 0 { e.widgets.iter().map(|w| super::profile_widgets::render(w, &wcol)).collect() } else { Vec::new() };
+    let board: Vec<Div> = if e.tab == 0 {
+        let gcol = super::game_draft::Colors { strong, muted: dim, card: wcol.card };
+        super::game_draft::render(&e.game_drafts, &gcol, cx).into_iter().chain(e.widgets.iter().map(|w| super::profile_widgets::render(w, &wcol))).collect()
+    } else {
+        Vec::new()
+    };
     let panel = match e.tab {
         0 => div()
             .flex()
@@ -1244,6 +1263,11 @@ fn tabs(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Div {
         .pt(z(20.))
         .child(div().pl(z(32.)).pr(z(16.)).child(bar))
         .child(div().pt(z(17.)).pl(z(32.)).pr(z(16.)).flex().flex_col().gap(z(12.)).child(panel).children(board))
+}
+
+fn taken_kinds(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Vec<&'static str> {
+    let board = crate::ui::profile_board::get(app, app.me.id, cx);
+    e.game_drafts.iter().map(|d| d.kind).chain(board.games.iter().filter(|g| !g.games.is_empty()).map(|g| super::game_draft::kind_str(g.kind))).collect()
 }
 
 pub const SLIDE_MS: u64 = 300;
@@ -1571,7 +1595,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> AnyElement 
                 .when(e.switcher_open, |d| d.child(switcher(app, e, cx))),
         )
         .children(super::collectible_picker::render(app, e, cx))
-        .children(super::widget_add::modal(e.widgets.iter().map(|w| w.app_id).collect(), f32::from(window.viewport_size().height), cx))
+        .children(super::widget_add::modal(taken_kinds(app, e, cx), f32::from(window.viewport_size().height), cx))
         .into_any_element()
 }
 

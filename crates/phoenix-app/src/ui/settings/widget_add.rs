@@ -4,7 +4,6 @@ use std::{
 };
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::*};
-use serde_json::{Value, json};
 
 use crate::{
     app::PhoenixApp,
@@ -90,10 +89,13 @@ pub fn is_open() -> Option<Category> {
     OPEN.with(Cell::get)
 }
 
-pub fn submission(existing: &[u64], kind: &str) -> Value {
-    let mut out: Vec<Value> = existing.iter().map(|id| json!({ "data": { "type": "application", "application_id": id.to_string() } })).collect();
-    out.push(json!({ "data": { "type": kind, "games": [] } }));
-    Value::Array(out)
+pub fn add_draft(a: &mut PhoenixApp, kind: &'static str, key: &'static str, cx: &mut Context<PhoenixApp>) {
+    close();
+    let Some(e) = a.settings.as_mut().and_then(|s| s.profile.as_mut()) else { return };
+    e.game_drafts.insert(0, super::game_draft::GameDraft::new(kind, key));
+    let ids = super::game_draft::suggestion_ids(&e.recent.iter().map(|g| g.app_id).collect::<Vec<_>>());
+    super::game_draft::load_suggestions(a, ids, cx);
+    a.parity_toast(crate::t!("pe.widget_added"), cx);
 }
 
 fn nav_item(id: usize, label: SharedString, on: bool, cat: Category, cx: &mut Context<PhoenixApp>) -> AnyElement {
@@ -145,7 +147,7 @@ fn placeholder_art(kind: &str) -> gpui::Div {
     }
 }
 
-fn interest_card(ix: usize, kind: &'static str, key: &'static str, existing: Vec<u64>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn interest_card(ix: usize, kind: &'static str, key: &'static str, cx: &mut Context<PhoenixApp>) -> AnyElement {
     div()
         .id(("widget-add-interest", ix))
         .relative()
@@ -157,8 +159,7 @@ fn interest_card(ix: usize, kind: &'static str, key: &'static str, existing: Vec
         .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
         .active(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG))))
         .on_click(cx.listener(move |a, _, _, cx| {
-            close();
-            a.blocked_write(crate::actions::guard::GuardedWrite::put_profile_widgets(submission(&existing, kind)), cx);
+            add_draft(a, kind, key, cx);
             cx.notify();
         }))
         .child(div().p(z(16.)).child(placeholder_art(kind)))
@@ -177,7 +178,7 @@ fn interest_card(ix: usize, kind: &'static str, key: &'static str, existing: Vec
         .into_any_element()
 }
 
-pub fn modal(existing: Vec<u64>, viewport_h: f32, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn modal(taken: Vec<&'static str>, viewport_h: f32, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let cat = is_open()?;
     let e = cx.entity();
     let close_action: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| {
@@ -185,17 +186,8 @@ pub fn modal(existing: Vec<u64>, viewport_h: f32, cx: &mut Context<PhoenixApp>) 
         e.update(cx, |_, cx| cx.notify());
     });
     let close_btn = close_action.clone();
-    let pane: AnyElement = match cat {
-        Category::Interests => div()
-            .py(z(24.))
-            .pl(z(24.))
-            .pr(z(24.))
-            .flex()
-            .flex_col()
-            .gap(z(12.))
-            .children(INTERESTS.iter().enumerate().map(|(i, (kind, key))| interest_card(i, kind, key, existing.clone(), cx)))
-            .into_any_element(),
-        Category::GameStats => div()
+    let all_added = |tab: &'static str| {
+        div()
             .pt(z(64.))
             .px(z(48.))
             .text_center()
@@ -203,8 +195,22 @@ pub fn modal(existing: Vec<u64>, viewport_h: f32, cx: &mut Context<PhoenixApp>) 
             .line_height(z(20.))
             .font_weight(FontWeight::MEDIUM)
             .text_color(c(tok(idx::TEXT_SUBTLE)))
-            .child(crate::t!("pe.widget_all_added", tabName = crate::t!("pe.widget_cat_stats")))
+            .child(crate::t!("pe.widget_all_added", tabName = crate::t!(tab)))
+            .into_any_element()
+    };
+    let left: Vec<(usize, &(&'static str, &'static str))> = INTERESTS.iter().enumerate().filter(|(_, (kind, _))| !taken.contains(kind)).collect();
+    let pane: AnyElement = match cat {
+        Category::Interests if left.is_empty() => all_added("pe.widget_cat_interests"),
+        Category::Interests => div()
+            .py(z(24.))
+            .pl(z(24.))
+            .pr(z(24.))
+            .flex()
+            .flex_col()
+            .gap(z(12.))
+            .children(left.into_iter().map(|(i, (kind, key))| interest_card(i, kind, key, cx)))
             .into_any_element(),
+        Category::GameStats => all_added("pe.widget_cat_stats"),
     };
     let card = div()
         .id("widget-add-modal")
@@ -283,9 +289,5 @@ mod tests {
     #[test]
     fn interest_widgets_follow_the_client_order() {
         assert_eq!(INTERESTS.map(|(k, _)| k), ["favorite_games", "played_games", "current_games", "want_to_play_games"]);
-        let body = submission(&[42], "favorite_games");
-        assert_eq!(body, json!([{ "data": { "type": "application", "application_id": "42" } }, { "data": { "type": "favorite_games", "games": [] } }]));
-        let w = crate::actions::guard::GuardedWrite::put_profile_widgets(body);
-        assert!(!crate::actions::guard::read_only_write(&w));
     }
 }
