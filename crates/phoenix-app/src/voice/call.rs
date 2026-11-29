@@ -301,6 +301,7 @@ fn push_video(map: &'static Mutex<Decoders>, user: u64, codec: phoenix_voice::co
         };
         match FfmpegDecoder::spawn_with(codec, max, hwaccel.as_deref()) {
             Ok(d) => {
+                d.set_sink(crate::ui::call_view::frame_sink(std::ptr::eq(map, streams()), user));
                 v.insert(d);
             }
             Err(e) => {

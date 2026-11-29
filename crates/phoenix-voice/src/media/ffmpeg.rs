@@ -412,6 +412,8 @@ pub fn synthetic_frames(codec: Codec, source: &str, frames: u32) -> Option<Vec<V
     .filter(|f| !f.is_empty())
 }
 
+pub type FrameSink = std::sync::Arc<dyn Fn(&VideoFrame, Vec<u8>) + Send + Sync>;
+
 static FRAME_SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 pub struct FfmpegDecoder {
@@ -422,6 +424,7 @@ pub struct FfmpegDecoder {
     hwaccel: bool,
     pub latest: std::sync::Arc<std::sync::Mutex<Option<VideoFrame>>>,
     decoded: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    sink: std::sync::Arc<std::sync::Mutex<Option<FrameSink>>>,
 }
 
 impl FfmpegDecoder {
@@ -458,14 +461,23 @@ impl FfmpegDecoder {
         }
         let latest: std::sync::Arc<std::sync::Mutex<Option<VideoFrame>>> = Default::default();
         let decoded: std::sync::Arc<std::sync::atomic::AtomicU64> = Default::default();
-        let (slot, count) = (latest.clone(), decoded.clone());
+        let sink: std::sync::Arc<std::sync::Mutex<Option<FrameSink>>> = Default::default();
+        let (slot, count, hook) = (latest.clone(), decoded.clone(), sink.clone());
         let reader = std::thread::Builder::new()
             .name("phoenix-video-in".into())
             .spawn(move || {
                 let mut r = std::io::BufReader::with_capacity(1 << 20, stdout);
                 while let Some((w, h, buf)) = read_video_bitmap(&mut r) {
                     let serial = FRAME_SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let frame = VideoFrame { width: w, height: h, pts_us: serial, data: std::sync::Arc::from(buf) };
+                    let hook = hook.lock().ok().and_then(|h| h.clone());
+                    let frame = match hook {
+                        Some(hook) => {
+                            let frame = VideoFrame { width: w, height: h, pts_us: serial, data: std::sync::Arc::from(buf.as_slice()) };
+                            hook(&frame, buf);
+                            frame
+                        }
+                        None => VideoFrame { width: w, height: h, pts_us: serial, data: std::sync::Arc::from(buf) },
+                    };
                     if let Ok(mut s) = slot.lock() {
                         let previous = s.replace(frame);
                         drop(s);
@@ -479,11 +491,17 @@ impl FfmpegDecoder {
             let _ = child.wait();
             return Err(Error::Io(e));
         }
-        Ok(Self { child, input, codec, pts: 0, hwaccel: hwaccel.is_some(), latest, decoded })
+        Ok(Self { child, input, codec, pts: 0, hwaccel: hwaccel.is_some(), latest, decoded, sink })
     }
 
     pub fn codec(&self) -> Codec {
         self.codec
+    }
+
+    pub fn set_sink(&self, sink: FrameSink) {
+        if let Ok(mut s) = self.sink.lock() {
+            *s = Some(sink);
+        }
     }
 
     pub fn hwaccel(&self) -> bool {

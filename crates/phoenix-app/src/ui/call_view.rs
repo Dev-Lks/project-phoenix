@@ -1821,8 +1821,41 @@ fn video_loading() -> AnyElement {
         .into_any_element()
 }
 
+type Prepared = std::collections::HashMap<(bool, u64), (u64, VideoImage)>;
+
+fn prepared() -> &'static parking_lot::Mutex<Prepared> {
+    static P: std::sync::OnceLock<parking_lot::Mutex<Prepared>> = std::sync::OnceLock::new();
+    P.get_or_init(Default::default)
+}
+
+fn take_prepared(stream: bool, user: u64, key: u64) -> Option<VideoImage> {
+    let mut p = prepared().lock();
+    match p.get(&(stream, user)) {
+        Some((k, _)) if *k == key => p.remove(&(stream, user)).map(|(_, img)| img),
+        _ => None,
+    }
+}
+
+pub fn frame_sink(stream: bool, user: u64) -> phoenix_voice::media::ffmpeg::FrameSink {
+    std::sync::Arc::new(move |f: &phoenix_voice::media::VideoFrame, buf: Vec<u8>| {
+        let rotation = if stream { 0 } else { crate::voice::call::remote_rotation(user) };
+        let key = f.pts_us ^ (u64::from(rotation) << 60);
+        let (w, h, data) = if matches!(rotation, 90 | 180 | 270) {
+            let r = phoenix_voice::media::rotate_frame(f, rotation);
+            (r.width, r.height, r.data.to_vec())
+        } else {
+            (f.width, f.height, buf)
+        };
+        let Some(rgba) = image::RgbaImage::from_raw(w, h, data) else { return };
+        let img = std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]));
+        let old = prepared().lock().insert((stream, user), (key, img));
+        drop(old);
+    })
+}
+
 pub fn remote_image(user: Id) -> Option<std::sync::Arc<gpui::RenderImage>> {
     let Some(f) = crate::voice::call::remote_frame(user.0) else {
+        prepared().lock().remove(&(false, user.0));
         retire(REMOTE_FRAMES.with(|c| c.borrow_mut().remove(&user.0)));
         return None;
     };
@@ -1833,9 +1866,14 @@ pub fn remote_image(user: Id) -> Option<std::sync::Arc<gpui::RenderImage>> {
     {
         return Some(img);
     }
-    let f = phoenix_voice::media::rotate_frame(&f, rotation);
-    let frame = image::Frame::new(image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?);
-    let img = std::sync::Arc::new(gpui::RenderImage::new(vec![frame]));
+    let img = match take_prepared(false, user.0, key) {
+        Some(img) => img,
+        None => {
+            let f = phoenix_voice::media::rotate_frame(&f, rotation);
+            let frame = image::Frame::new(image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?);
+            std::sync::Arc::new(gpui::RenderImage::new(vec![frame]))
+        }
+    };
     retire(REMOTE_FRAMES.with(|c| c.borrow_mut().insert(user.0, (key, img.clone()))));
     Some(img)
 }
@@ -1866,12 +1904,17 @@ pub fn demo_still(owner: Id) -> Option<std::sync::Arc<gpui::RenderImage>> {
 pub fn stream_image(owner: Id, own: bool) -> Option<std::sync::Arc<gpui::RenderImage>> {
     let f = if own { crate::voice::call::own_stream_frame() } else { crate::voice::call::stream_frame(owner.0) };
     let Some(f) = f else {
+        prepared().lock().remove(&(true, owner.0));
         retire(STREAM_FRAMES.with(|c| c.borrow_mut().remove(&owner.0)));
         return None;
     };
     if let Some((pts, img)) = STREAM_FRAMES.with(|c| c.borrow().get(&owner.0).cloned())
         && pts == f.pts_us
     {
+        return Some(img);
+    }
+    if !own && let Some(img) = take_prepared(true, owner.0, f.pts_us) {
+        retire(STREAM_FRAMES.with(|c| c.borrow_mut().insert(owner.0, (f.pts_us, img.clone()))));
         return Some(img);
     }
     let rgba = if own {
