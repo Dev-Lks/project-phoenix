@@ -118,6 +118,14 @@ mod tests {
                 assert!(app.voice_taken_elsewhere.is_none());
                 app.apply_voice_state(Some(g), Some(voice), me, false);
                 assert!(app.voice_taken_elsewhere.is_none());
+                let dm = app.dms[0];
+                app.apply_voice_state(None, Some(dm), me, true);
+                assert_eq!(app.voice_channel, Some(dm));
+                app.apply_voice_state(Some(g), Some(voice), me, false);
+                assert_eq!(app.voice_channel, Some(dm));
+                app.apply_voice_state(None, Some(dm), me, false);
+                assert_eq!(app.voice_channel, None);
+                assert_eq!(app.voice_taken_elsewhere, Some(dm));
             })
             .unwrap();
     }

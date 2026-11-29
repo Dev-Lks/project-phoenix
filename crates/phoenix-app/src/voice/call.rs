@@ -1450,7 +1450,7 @@ fn own_voice_state(target: Target, joining: bool, ours: bool, guild: Option<u64>
     if !ours {
         let same = match target.guild {
             Some(g) => guild == Some(g),
-            None => guild.is_none() && channel == Some(target.channel),
+            None => guild.is_none(),
         };
         return if same && channel.is_some() && !joining { OwnVoice::Left } else { OwnVoice::Ignore };
     }
@@ -1650,6 +1650,10 @@ mod voice_state_tests {
         let mut st = State { target: Some(A), session_id: Some("ours".into()), ..Default::default() };
         assert_eq!(on_voice_state(&mut st, OwnVoice::Left, "theirs"), Step::Idle);
         assert!(st.target.is_none());
+        let dm = Target { guild: None, channel: 300 };
+        assert_eq!(own_voice_state(dm, false, false, None, Some(300)), OwnVoice::Left);
+        assert_eq!(own_voice_state(dm, false, false, None, Some(301)), OwnVoice::Left);
+        assert_eq!(own_voice_state(dm, false, false, Some(10), Some(100)), OwnVoice::Ignore);
     }
 
     #[test]

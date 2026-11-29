@@ -1366,7 +1366,7 @@ impl PhoenixApp {
             }
             _ => {}
         }
-        if user == self.me.id && !own && channel.is_some() && guild.is_some() && call_guild == Some(guild) {
+        if user == self.me.id && !own && channel.is_some() && call_guild == Some(guild) {
             crate::voice::roster::reset(self);
             self.voice_taken_elsewhere = self.voice_channel;
             self.voice_channel = None;

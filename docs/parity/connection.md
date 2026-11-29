@@ -131,4 +131,4 @@ only and the unit tests use synthetic payloads.
 | style | `.notice_Q02kKo` 14px medium, line 36, padding-inline 4 28, border top/start `--app-frame-border`, radius 8 0 0; `.colorWarning_Q02kKo` bg `--notice-background-warning`, text `--notice-text-warning`, button border `--status-warning-text`; `.button_Q02kKo` 24 high, px 10, r3, ml 10, hover `--background-mod-subtle`; close 36×36 at the end | same tokens and sizes | ✅ |
 | Reconnecter | `selectVoiceChannel(S)` if the channel still exists; `S` cleared when our own session gets a channel | `join_voice(Some(ch))`; cleared on own join | ✅ |
 | close | `CLEAR_REMOTE_DISCONNECT_VOICE_CHANNEL_ID` | `dismiss` | ✅ |
-| DM calls | same rule with null guild ids | Phoenix keeps the guild-only takeover check | ❌ not handled for private calls |
+| DM calls | same rule with null guild ids (`t.guildId===i.guildId`) | `apply_voice_state` and `own_voice_state` match a guild-less state from another session | ✅ tests |

@@ -394,6 +394,13 @@ fn main() -> anyhow::Result<()> {
                         app.select_guild(None, cx);
                         app.parity.incoming_call = app.dms.first().copied();
                     }
+                    "voice-elsewhere" => {
+                        let id = app.channels.values().filter(|c| c.kind == phoenix_app::model::ChannelKind::Voice && c.guild.is_some()).map(|c| c.id).min();
+                        if let Some(id) = id {
+                            app.select_channel(id, cx);
+                            app.voice_taken_elsewhere = Some(id);
+                        }
+                    }
                     "join" => {
                         let id = app.channels.values().find(|c| c.name.as_ref() == "showcase").map(|c| c.id);
                         if let Some(id) = id {
