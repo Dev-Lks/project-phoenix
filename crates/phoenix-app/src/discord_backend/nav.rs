@@ -1029,7 +1029,7 @@ mod tests {
         };
         let out = on_gateway(&Cache::default(), &upd(1));
         assert!(matches!(out.as_slice(), [AppEvent::SettingsChanged, AppEvent::Nav(NavEvent::Folders(f))] if f.len() == 1));
-        assert!(on_gateway(&Cache::default(), &upd(2)).is_empty());
+        assert!(matches!(on_gateway(&Cache::default(), &upd(2)).as_slice(), [AppEvent::FrecencyChanged]));
     }
 
     #[test]
