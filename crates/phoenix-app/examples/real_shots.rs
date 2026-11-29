@@ -2,6 +2,34 @@
 mod input_script;
 #[path = "common/switch_bench.rs"]
 mod switch_bench;
+#[path = "common/soak.rs"]
+mod soak;
+
+struct LiveHeap;
+static LIVE: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+// SAFETY: forwards to the system allocator and only counts the live bytes.
+unsafe impl std::alloc::GlobalAlloc for LiveHeap {
+    unsafe fn alloc(&self, l: std::alloc::Layout) -> *mut u8 {
+        LIVE.fetch_add(l.size() as i64, std::sync::atomic::Ordering::Relaxed);
+        unsafe { std::alloc::System.alloc(l) }
+    }
+    unsafe fn dealloc(&self, p: *mut u8, l: std::alloc::Layout) {
+        LIVE.fetch_sub(l.size() as i64, std::sync::atomic::Ordering::Relaxed);
+        unsafe { std::alloc::System.dealloc(p, l) }
+    }
+    unsafe fn realloc(&self, p: *mut u8, l: std::alloc::Layout, n: usize) -> *mut u8 {
+        LIVE.fetch_add(n as i64 - l.size() as i64, std::sync::atomic::Ordering::Relaxed);
+        unsafe { std::alloc::System.realloc(p, l, n) }
+    }
+}
+
+#[global_allocator]
+static HEAP: LiveHeap = LiveHeap;
+
+fn live_heap() -> i64 {
+    LIVE.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 
@@ -1211,6 +1239,10 @@ fn main() -> anyhow::Result<()> {
         window.set_scale_factor(scale);
     })?;
     pump(&mut cx, wait * 1000 / 2);
+    if let Some(n) = std::env::var("PHX_SOAK").ok().and_then(|x| x.parse::<usize>().ok()) {
+        soak::run(&mut cx, win.into(), &v, live_heap, n);
+        return Ok(());
+    }
     if let Some(n) = std::env::var("PHX_SWITCH_BENCH").ok().and_then(|x| x.parse::<usize>().ok()) {
         switch_bench::run(&mut cx, win.into(), &v, n);
         return Ok(());

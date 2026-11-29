@@ -241,3 +241,5 @@ Login scenes (no mock session, demo accounts of `mock::mock_mfa`): login, login-
 Offscreen render of the Voice & Video settings page to a PNG.
 `cargo run -p phoenix-app --example voice_settings -- out.png`
 
+
+`PHX_SOAK=<steps>` (real_shots) runs a long read-only navigation: it cycles through channels and DMs that have nothing unread, scrolls up, opens the author's profile and the last image, and writes RSS, live heap and cache sizes to `PHX_SOAK_CSV` (default `soak.csv`) every `PHX_SOAK_EVERY` steps (5). `PHX_SOAK_GUILDS` (12), `PHX_SOAK_PER_GUILD` (4) and `PHX_SOAK_DMS` (12) size the channel set.
