@@ -485,6 +485,18 @@ fn main() -> anyhow::Result<()> {
                 pump(&mut cx, 6);
             }
         }
+        if scene == "voice-elsewhere" {
+            cx.update_window(win.into(), |_, _, cx| {
+                v.update(cx, |app, cx| {
+                    eprintln!("voice-elsewhere: taken={:?} voice={:?} selected={:?}", app.voice_taken_elsewhere, app.voice_channel, app.selected_channel);
+                    if app.voice_taken_elsewhere.is_none() && app.voice_channel.is_none() {
+                        app.voice_taken_elsewhere = app.selected_channel;
+                    }
+                    cx.notify();
+                });
+            })?;
+            pump(&mut cx, 2);
+        }
         if scene == "post" {
             cx.update_window(win.into(), |_, window, cx| {
                 v.update(cx, |app, cx| {
