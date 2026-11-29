@@ -719,7 +719,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                                 .child(
                                     div()
                                         .flex_basis(gpui::relative(0.5))
-                                        .flex_shrink()
+                                        .flex_shrink(1.)
                                         .min_w_0()
                                         .flex()
                                         .items_center()
@@ -739,7 +739,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                                 .child(
                                     div()
                                         .flex_basis(gpui::relative(0.5))
-                                        .flex_shrink()
+                                        .flex_shrink(1.)
                                         .flex()
                                         .items_center()
                                         .justify_end()
