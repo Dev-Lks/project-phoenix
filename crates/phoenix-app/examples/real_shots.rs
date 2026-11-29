@@ -1650,9 +1650,10 @@ fn main() -> anyhow::Result<()> {
                 "chanmenu" | "catmenu" => {
                     use phoenix_app::app::SidebarRow;
                     let (n, sub) = arg.split_once(',').unwrap_or((arg.as_str(), ""));
-                    let n: usize = n.parse().unwrap_or(0);
                     let cat = kind == "catmenu";
-                    let id = app
+                    let direct = n.parse::<u64>().ok().filter(|v| *v > 1 << 32).map(phoenix_app::model::Id);
+                    let n: usize = n.parse().unwrap_or(0);
+                    let id = direct.or_else(|| app
                         .sidebar_rows
                         .iter()
                         .filter_map(|r| match r {
@@ -1660,7 +1661,7 @@ fn main() -> anyhow::Result<()> {
                             SidebarRow::Channel(c) if !cat => Some(*c),
                             _ => None,
                         })
-                        .nth(n);
+                        .nth(n));
                     if let Some(id) = id {
                         phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Channel(id), gpui::point(px(300.), px(300.)), window);
                         if let Ok(ix) = sub.parse::<usize>() {
@@ -2506,6 +2507,25 @@ fn main() -> anyhow::Result<()> {
             gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent { position, pressed_button: None, modifiers }),
             gpui::PlatformInput::MouseDown(gpui::MouseDownEvent { button: gpui::MouseButton::Left, position, modifiers, click_count: 1, first_mouse: false }),
             gpui::PlatformInput::MouseUp(gpui::MouseUpEvent { button: gpui::MouseButton::Left, position, modifiers, click_count: 1 }),
+        ];
+        for ev in evs {
+            cx.update_window(win.into(), |_, window, cx| {
+                window.dispatch_event(ev, cx);
+            })?;
+            pump(&mut cx, 4);
+        }
+        pump(&mut cx, std::env::var("PHX_CLICK_WAIT").ok().and_then(|v| v.parse().ok()).unwrap_or(600));
+    }
+    if let Some((x, y)) = std::env::var("PHX_RCLICK").ok().and_then(|v| {
+        let (x, y) = v.split_once(',')?;
+        Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))
+    }) {
+        let position = gpui::point(px(x), px(y));
+        let modifiers = gpui::Modifiers::default();
+        let evs = [
+            gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent { position, pressed_button: None, modifiers }),
+            gpui::PlatformInput::MouseDown(gpui::MouseDownEvent { button: gpui::MouseButton::Right, position, modifiers, click_count: 1, first_mouse: false }),
+            gpui::PlatformInput::MouseUp(gpui::MouseUpEvent { button: gpui::MouseButton::Right, position, modifiers, click_count: 1 }),
         ];
         for ev in evs {
             cx.update_window(win.into(), |_, window, cx| {
