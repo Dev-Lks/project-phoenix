@@ -1936,10 +1936,11 @@ fn rich_k(entity: &Entity<PhoenixApp>, msg: Id, bi: usize, t: &RichText, edited:
     let (text, runs) = if edited.is_some() { with_edited(t) } else { (t.text.clone(), t.runs.clone()) };
     let runs = mention::hovered_runs(msg, bi, 0, &t.click_ranges, &t.click_targets, &runs).unwrap_or(runs);
     let runs = mention::anchor_runs(msg, bi, 0, &runs).unwrap_or(runs);
-    selection::note(msg.0, bi, t.text.clone(), &[]);
-    let runs = selection::highlight(msg.0, bi, 0, t.text.len(), runs);
+    let sel_bi = selection::BODY_BASE + bi;
+    selection::note(msg.0, sel_bi, t.text.clone(), &[]);
+    let runs = selection::highlight(msg.0, sel_bi, 0, t.text.len(), runs);
     let styled = StyledText::new(text).with_runs(runs);
-    let probe = selection::probe(styled.layout().clone(), msg.0, bi, 0, t.text.len());
+    let probe = selection::probe(styled.layout().clone(), msg.0, sel_bi, 0, t.text.len());
     let overlay = edited.map(|_| edited_overlay(styled.layout().clone(), t.text.len() + edited_gap()));
     let lh = gpui::relative(1.375);
     let edited_tip = edited.map(|at| {
