@@ -2451,7 +2451,7 @@ fn main() -> anyhow::Result<()> {
                                     e.links = Some(phoenix_app::ui::modals::server_settings::roles::add_link(&g, "twitch"));
                                 }
                                 "drafts" => {
-                                    if let Some(next) = roles.iter().filter(|o| o.get("id") != r.get("id") && o.get("managed").and_then(|m| m.as_bool()) != Some(true)).next() {
+                                    if let Some(next) = roles.iter().find(|o| o.get("id") != r.get("id") && o.get("managed").and_then(|m| m.as_bool()) != Some(true)) {
                                         e.hoist = !e.hoist;
                                         s.role_drafts.push(e);
                                         e = Editor::new(next, false);
