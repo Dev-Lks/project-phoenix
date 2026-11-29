@@ -395,10 +395,11 @@ fn main() -> anyhow::Result<()> {
                         app.parity.incoming_call = app.dms.first().copied();
                     }
                     "voice-elsewhere" => {
-                        let id = app.channels.values().filter(|c| c.kind == phoenix_app::model::ChannelKind::Voice && c.guild.is_some()).map(|c| c.id).min();
-                        if let Some(id) = id {
+                        if let Some(id) = app.voice_channel {
+                            let guild = app.channels.get(&id).and_then(|c| c.guild);
+                            let me = app.me.id;
                             app.select_channel(id, cx);
-                            app.voice_taken_elsewhere = Some(id);
+                            app.apply_voice_state(guild, Some(id), me, false);
                         }
                     }
                     "join" => {
