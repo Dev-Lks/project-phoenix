@@ -641,6 +641,9 @@ impl Backend for ReadOnly {
     fn directory_get(&self, path: String) -> BoxFuture<serde_json::Value> {
         self.0.directory_get(path)
     }
+    fn emoji_source(&self, emoji: Id) -> BoxFuture<serde_json::Value> {
+        self.0.emoji_source(emoji)
+    }
     fn shop_storefront(&self) -> BoxFuture<serde_json::Value> {
         self.0.shop_storefront()
     }
