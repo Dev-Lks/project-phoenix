@@ -161,12 +161,10 @@ pub fn measure_ahead(entity: Entity<PhoenixApp>, render: RenderRow) -> AnyElemen
             order.sort_by_key(|ix| ix.abs_diff(top.item_ix));
             let space = size(AvailableSpace::Definite(view.size.width), AvailableSpace::MinContent);
             let started = Instant::now();
-            let mut measured = 0usize;
-            for ix in order.iter().copied() {
-                if measured > 0 && started.elapsed() > MEASURE_BUDGET {
+            for (n, ix) in order.iter().copied().enumerate() {
+                if n > 0 && started.elapsed() > MEASURE_BUDGET {
                     break;
                 }
-                measured += 1;
                 let h = f32::from(render(&entity, ix, cx).layout_as_root(space, window, cx).height);
                 remember(keys[ix], width, generation, h);
                 if ix != top.item_ix && list.bounds_for_item(ix).is_none() {
