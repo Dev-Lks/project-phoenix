@@ -148,3 +148,14 @@ No real-data compare ran for this pass: the user's Discord was on a guild channe
 | ⋯ menu | `eQ.C` with `showShareLink` | the Quest Home tile menu (`extra_menus::Target::QuestMore`) | ✅ |
 | Promoted quests | `GET /quests/decision?placement=1`, `creative_type` 1 = quest | `Backend::quest_decision`, read only | ✅ |
 
+
+## Sweep 29/11 (wt/sweep-home, dumps of 23/11 vs real_shots 1280×700 @1.5)
+
+| item | client | Phoenix | status |
+|---|---|---|---|
+| Quick switcher input text inset | `.input_a1DYes` padding 0 12 (`599266.cba75ff055c36c9a.css`) | the Input added its own inner padding (text 11 px too far right) | ✅ inner padding removed |
+| Quick switcher `@ # ! * $` chips | `.autocompleteQuerySymbol_a1DYes` padding 2 all sides, base-lowest, radius 4 | horizontal padding only, chips barely visible | ✅ |
+| Quick switcher protip divider | `.protip_a1DYes.hasContent_a1DYes` border-top 1px `--border-subtle` | missing | ✅ |
+| Add Friend note textarea | `friendNoteTextArea_jF-DiS` letter-spacing 0.64px, weight 500 | no letter spacing (GPUI text has no tracking) | ❌ needs renderer support |
+| Friends Online / All / Pending / Add, inbox tabs | dumps vanilla-friends-*, vanilla-inbox-* | same layout and tokens at the dump's sidebar width (336) | ✅ |
+| Live CDP pass | the user was using the client (focused, guild route changing): not driven | — | ⚠ not verified live |

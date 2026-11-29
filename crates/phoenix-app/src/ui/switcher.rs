@@ -856,7 +856,7 @@ pub fn render(app: &PhoenixApp, sw: &Switcher, cx: &mut Context<PhoenixApp>) -> 
     let sym = |s: &'static str| {
         div()
             .mx(px(1.))
-            .px(px(2.))
+            .p(px(2.))
             .rounded(px(4.))
             .bg(tk(idx::BACKGROUND_BASE_LOWEST))
             .font_family(crate::theme::FONT_MONO())
@@ -864,6 +864,8 @@ pub fn render(app: &PhoenixApp, sw: &Switcher, cx: &mut Context<PhoenixApp>) -> 
     };
     let protip = div()
         .pt(px(10.))
+        .border_t_1()
+        .border_color(tk(idx::BORDER_SUBTLE))
         .flex()
         .items_center()
         .flex_wrap()
@@ -918,7 +920,7 @@ pub fn render(app: &PhoenixApp, sw: &Switcher, cx: &mut Context<PhoenixApp>) -> 
                         .items_center()
                         .text_size(px(22.))
                         .text_color(tk(idx::TEXT_DEFAULT))
-                        .child(Input::new(&sw.input).appearance(false).bordered(false).text_size(px(22.))),
+                        .child(Input::new(&sw.input).appearance(false).bordered(false).px(px(0.)).text_size(px(22.))),
                 )
                 .child(div().h(px(262.)).flex_none().child(crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::Auto).mr(px(-17.)).child(rows).children(crate::ui::chat::scrollbar::bar_for("switcher-results", crate::ui::chat::scrollbar::Bar::Auto))))
                 .child(protip.pb(px(1.))),
