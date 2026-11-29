@@ -79,7 +79,6 @@ fn reply_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<impl Into
 }
 
 pub(super) fn upload_tray_for(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
-    app.start_upload_previews(cx);
     upload_tray(app, Tray::Chat, cx).map(IntoElement::into_any_element)
 }
 
@@ -88,6 +87,7 @@ pub(super) fn thread_upload_tray(app: &PhoenixApp, cx: &mut Context<PhoenixApp>)
 }
 
 fn upload_tray(app: &PhoenixApp, which: Tray, cx: &mut Context<PhoenixApp>) -> Option<impl IntoElement + use<>> {
+    app.start_upload_previews(cx);
     let hero_ch = if which == Tray::Chat { super::announce::channel(app) } else { None };
     let files = app.tray(which);
     if files.iter().all(|f| super::announce::is_hero(hero_ch, f)) {
