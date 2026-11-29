@@ -360,6 +360,9 @@ impl PhoenixApp {
     }
 
     pub fn chat_on_scroll(&mut self, ev: &ListScrollEvent, cx: &mut Context<Self>) {
+        if super::emoji_popout::close() {
+            cx.notify();
+        }
         let bottom = ev.visible_range.end >= ev.count || ev.is_following_tail;
         let loaded = self.selected_channel.and_then(|c| self.messages.get(&c)).map_or(0, |e| e.msgs.len());
         let more_after = keeps_more_after(self.chat.more_after, bottom, loaded);
