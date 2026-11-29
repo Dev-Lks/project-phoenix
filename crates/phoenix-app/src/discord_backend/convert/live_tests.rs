@@ -148,6 +148,23 @@ fn ack_from_the_official_client_clears_unread() {
 }
 
 #[test]
+fn manual_unread_from_the_official_client_restores_unread_and_mentions() {
+    let (cache, mut a) = setup();
+    feed(&cache, &mut a, &msg(700000000000000061, CH, true, 200000000000000003, true));
+    let read = parse_dispatch("MESSAGE_ACK", &format!(r#"{{"channel_id":"{CH}","message_id":"700000000000000061","version":4}}"#));
+    feed(&cache, &mut a, &read);
+    let manual = parse_dispatch(
+        "MESSAGE_ACK",
+        &format!(r#"{{"channel_id":"{CH}","message_id":"700000000000000055","version":5,"manual":true,"mention_count":1}}"#),
+    );
+    let out = feed(&cache, &mut a, &manual);
+    assert_eq!(channel_unread(&out, CH), Some((true, 1)));
+    assert_eq!(a.prefs.reads[&CH], ReadMark { last_read: 700000000000000055, mentions: 1 });
+    let g = out.iter().find_map(|x| match x { AppEvent::GuildUnread { mentions, unread, .. } => Some((*unread, *mentions)), _ => None });
+    assert_eq!(g, Some((true, 1)));
+}
+
+#[test]
 fn guild_update_renames_the_guild() {
     let (cache, mut a) = setup();
     let mut g = fixture("guild_create.json");
