@@ -350,7 +350,7 @@ impl PhoenixApp {
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
-                if this.update(cx, |this, cx| { this.expire_typing(cx); crate::ui::burst::tick(cx); if crate::voice::start_time::ticking() || crate::ui::chat::composer::cooling() { cx.notify(); } }).is_err() {
+                if this.update(cx, |this, cx| { this.expire_typing(cx); crate::ui::burst::tick(cx); if crate::voice::start_time::ticking() { cx.notify(); } }).is_err() {
                     break;
                 }
             }
@@ -1830,6 +1830,7 @@ impl Render for PhoenixApp {
         crate::perf::on_render(self.selected_channel.map(|c| c.0), self.selected_channel.and_then(|c| self.messages.get(&c)).is_some_and(|e| e.loaded_once));
         ui::context_menu::begin_frame();
         ui::states::begin_frame();
+        crate::voice::start_time::begin_frame();
         ui::chat::selection::begin_frame(self.selected_channel.map(|c| c.0));
         ui::a11y::sync(window);
         crate::auth::ensure_qr(self, cx);
