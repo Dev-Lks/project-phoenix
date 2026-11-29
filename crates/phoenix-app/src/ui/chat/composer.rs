@@ -680,15 +680,18 @@ fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
 fn open_upload_edit(app: &mut PhoenixApp, which: Tray, ix: usize, cx: &mut Context<PhoenixApp>) {
     use crate::ui::modals::{Field, Form, Modal};
     let Some(f) = app.tray(which).get(ix) else { return };
-    let preview = f.thumb.clone().zip(f.source).map(|(im, (w, h))| (gpui::ImageSource::from(im), w, h));
+    let media = matches!(f.kind, super::upload_preview::Kind::Image | super::upload_preview::Kind::Gif | super::upload_preview::Kind::Video);
+    let still = matches!(f.kind, super::upload_preview::Kind::Image | super::upload_preview::Kind::Gif);
+    let preview = f.thumb.clone().zip(f.source).filter(|_| still).map(|(im, (w, h))| (gpui::ImageSource::from(im), w, h));
+    let mut fields = vec![Field::new(crate::t!("upload.filename"), "".into(), f.name.to_string())];
+    if media {
+        fields.push(Field::new(crate::t!("upload.description"), crate::t!("upload.description_ph"), f.description.clone()).rows(3).max_len(1024));
+    }
     crate::actions::open_modal(
         Modal::Form(Form {
             title: crate::t!("upload.modify"),
             subtitle: None,
-            fields: vec![
-                Field::new(crate::t!("upload.filename"), "".into(), f.name.to_string()),
-                Field::new(crate::t!("upload.description"), crate::t!("upload.description_ph"), f.description.clone()).rows(3).max_len(1024),
-            ],
+            fields,
             choices: Vec::new(),
             choice: None,
             check: Some((crate::t!("upload.mark_spoiler"), f.spoiler)),
@@ -698,7 +701,9 @@ fn open_upload_edit(app: &mut PhoenixApp, which: Tray, ix: usize, cx: &mut Conte
             width: 480.,
             on_submit: std::rc::Rc::new(move |a: &mut PhoenixApp, v: Vec<String>, _, cx: &mut Context<PhoenixApp>| {
                 let mut v = v.into_iter();
-                let (name, description, spoiler) = (v.next().unwrap_or_default(), v.next().unwrap_or_default(), v.next().is_some_and(|s| s == "1"));
+                let name = v.next().unwrap_or_default();
+                let description = if media { v.next().unwrap_or_default() } else { String::new() };
+                let spoiler = v.next().is_some_and(|s| s == "1") || name.trim().starts_with("SPOILER_");
                 let toggle = if let Some(u) = a.tray_mut(which).and_then(|t| t.get_mut(ix)) {
                     if !name.trim().is_empty() {
                         u.name = name.trim().to_string().into();
