@@ -93,8 +93,20 @@ pub fn set_channel_status(channel: u64, status: Option<&str>) {
     }
 }
 
+thread_local! {
+    static SHOWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub fn begin_frame() {
+    SHOWN.set(false);
+}
+
+pub fn mark_shown() {
+    SHOWN.set(true);
+}
+
 pub fn ticking() -> bool {
-    STORE.lock().is_ok_and(|s| !s.start.is_empty())
+    SHOWN.get()
 }
 
 pub fn set(channel: u64, start: Option<i64>) {
@@ -107,6 +119,7 @@ pub fn set(channel: u64, start: Option<i64>) {
 }
 
 pub fn format(elapsed_s: i64) -> String {
+    mark_shown();
     let e = elapsed_s.max(0);
     let (h, m, s) = (e / 3600, e / 60 % 60, e % 60);
     if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }

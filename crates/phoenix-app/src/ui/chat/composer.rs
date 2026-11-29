@@ -774,10 +774,6 @@ pub fn note_sent(ch: crate::model::Id) {
     });
 }
 
-pub fn cooling() -> bool {
-    LAST_SENT.with(|m| m.borrow().values().any(|t| t.elapsed().as_secs() < 6 * 3600))
-}
-
 pub fn format_cooldown(secs: u64) -> String {
     let (h, m, s) = (secs / 3600, secs / 60 % 60, secs % 60);
     if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
@@ -829,6 +825,7 @@ pub fn slowmode_label(app: &PhoenixApp, ch: crate::model::Id) -> Option<SharedSt
     Some(if x.bypass_slowmode {
         crate::t!("chat.slowmode_immune")
     } else if left > 0 {
+        crate::voice::start_time::mark_shown();
         format_cooldown(left).into()
     } else {
         crate::t!("chat.slowmode_on")

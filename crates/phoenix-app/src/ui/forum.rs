@@ -1734,6 +1734,9 @@ fn compose_card(app: &PhoenixApp, forum: Id, comp: &ForumCompose, tags: &[ForumT
     let can_preview = !title_text.trim().is_empty() && !body_text.trim().is_empty();
     let previewing = comp.previewing && can_preview;
     let held = crate::ui::chat::composer::cooldown_left(app, forum) > 0;
+    if held {
+        crate::voice::start_time::mark_shown();
+    }
     let (more_tags, more_left) = TAG_ROW.with(|r| r.get());
     let postable = ready && !comp.sending && !held;
     let full = comp.tags.len() >= 5;
