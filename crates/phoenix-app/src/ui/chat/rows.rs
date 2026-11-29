@@ -18,7 +18,7 @@ struct Keep {
 }
 
 const ESTIMATE: f32 = 56.;
-const MEASURE_BUDGET: Duration = Duration::from_millis(8);
+const MEASURE_BUDGET: Duration = Duration::from_millis(4);
 const HEIGHTS_CAP: usize = 20_000;
 
 type HeightKey = (u64, u32, u32);
