@@ -336,11 +336,31 @@ pub fn active(app: &PhoenixApp) -> bool {
         && !crate::ui::call_popout::is_open()
 }
 
+thread_local! {
+    static PREFERRED: std::cell::Cell<Option<Id>> = const { std::cell::Cell::new(None) };
+}
+
+pub fn watched_streams(app: &PhoenixApp, ch_id: Id) -> Vec<Id> {
+    let Some(ch) = app.channels.get(&ch_id) else { return Vec::new() };
+    ch.voice_users
+        .iter()
+        .copied()
+        .filter(|&u| u != app.me.id && crate::ui::voice_panel::flags(u).stream && crate::ui::call_view::stream_key(app, u).is_some_and(|k| app.voice.watching.contains(&k)))
+        .collect()
+}
+
+pub fn prefer_stream(user: Id) {
+    PREFERRED.with(|p| p.set(Some(user)));
+}
+
 pub fn select_subject(app: &PhoenixApp, ch_id: Id) -> Option<(Id, bool)> {
     let ch = app.channels.get(&ch_id)?;
     let users = &ch.voice_users;
     if users.is_empty() {
         return Some((app.me.id, false));
+    }
+    if let Some(u) = PREFERRED.with(std::cell::Cell::get).filter(|u| watched_streams(app, ch_id).contains(u)) {
+        return Some((u, true));
     }
     if let Some(&u) = users.iter().find(|&&u| crate::ui::voice_panel::flags(u).stream && crate::ui::call_view::stream_key(app, u).is_some_and(|k| app.voice.watching.contains(&k))) {
         return Some((u, true));
@@ -600,6 +620,25 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                                 .flex()
                                 .items_center()
                                 .gap(z(4.))
+                                .when(watched_streams(app, ch_id).len() >= 2, |d| {
+                                    d.child(
+                                        div()
+                                            .id("pip-switch")
+                                            .size(z(28.))
+                                            .rounded(z(6.))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
+                                            .hover(|s| s.bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER)))
+                                            .cursor_pointer()
+                                            .child(gpui::svg().path("icons/more-vertical.svg").size(z(20.)).text_color(white))
+                                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                            .on_click(move |ev, w, _| {
+                                                crate::ui::extra_menus::open(crate::ui::extra_menus::Target::PipSwitch { channel: ch_id, shown: user_id }, ev.position(), w)
+                                            }),
+                                    )
+                                })
                                 .child(
                                     div()
                                         .id("pip-return")
