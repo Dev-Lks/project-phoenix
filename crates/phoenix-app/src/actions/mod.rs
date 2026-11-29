@@ -53,6 +53,7 @@ pub enum ActionRequest {
     SaveFolders(Vec<crate::ui::home::data::GuildFolder>),
     FavoriteEmoji { key: String, on: bool },
     FavoriteSticker { id: u64, on: bool },
+    FavoriteSound { id: u64, on: bool },
     FavoriteGif { url: String, add: Option<phoenix_api::rest::frecency::NewFavoriteGif> },
     Stage(phoenix_api::rest::stage::StageCall),
 }

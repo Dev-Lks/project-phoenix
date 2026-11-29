@@ -120,6 +120,8 @@ pub struct FavoriteStickers {
 
 pub const FAVORITE_GIFS_TAG: u32 = 2;
 pub const FAVORITE_STICKERS_TAG: u32 = 3;
+pub const FAVORITE_SOUNDS_TAG: u32 = 8;
+pub const FAVORITE_SOUNDS_MAX: usize = 250;
 pub const FAVORITE_GIFS_MAX_BYTES: usize = 762_880;
 pub const GIF_FORMAT_IMAGE: i32 = 1;
 pub const GIF_FORMAT_VIDEO: i32 = 2;
@@ -280,6 +282,23 @@ pub fn with_favorite_sticker(raw: &[u8], id: u64, on: bool) -> Vec<u8> {
         fav.sticker_ids.push(id);
     }
     super::settings::replace_field(raw, FAVORITE_STICKERS_TAG, &prost::Message::encode_to_vec(&fav))
+}
+
+pub fn with_favorite_sound(raw: &[u8], id: u64, on: bool) -> Vec<u8> {
+    let mut fav: FavoriteSoundboardSounds = last_field(raw, FAVORITE_SOUNDS_TAG).and_then(|b| prost::Message::decode(b).ok()).unwrap_or_default();
+    if on {
+        if fav.sound_ids.contains(&id) || fav.sound_ids.len() >= FAVORITE_SOUNDS_MAX {
+            return raw.to_vec();
+        }
+        fav.sound_ids.push(id);
+    } else {
+        if !fav.sound_ids.contains(&id) && !fav.ordered_sound_ids.contains(&id) {
+            return raw.to_vec();
+        }
+        fav.sound_ids.retain(|k| *k != id);
+        fav.ordered_sound_ids.retain(|k| *k != id);
+    }
+    super::settings::replace_field(raw, FAVORITE_SOUNDS_TAG, &prost::Message::encode_to_vec(&fav))
 }
 
 #[derive(Clone, PartialEq, prost::Message)]
@@ -598,6 +617,10 @@ impl RestClient {
         self.edit_frecency_proto(move |raw| with_favorite_sticker(&raw, id, on)).await
     }
 
+    pub async fn set_favorite_sound(&self, id: u64, on: bool) -> Result<Vec<u8>> {
+        self.edit_frecency_proto(move |raw| with_favorite_sound(&raw, id, on)).await
+    }
+
     pub async fn get_frecency_settings_ordered(&self) -> Result<(FrecencyUserSettings, FrecencyOrder)> {
         let b: ProtoBody = self.call(Method::GET, "/users/@me/settings-proto/2", Body::None).await?;
         FrecencyUserSettings::decode_base64_ordered(&b.settings)
@@ -607,6 +630,29 @@ impl RestClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn favorite_sound_follows_the_client_updaters() {
+        let start = prost::Message::encode_to_vec(&FrecencyUserSettings {
+            favorite_soundboard_sounds: Some(FavoriteSoundboardSounds { sound_ids: vec![1], ordered_sound_ids: vec![1, 2] }),
+            ..Default::default()
+        });
+        let decode = |raw: &[u8]| -> FavoriteSoundboardSounds {
+            <FrecencyUserSettings as prost::Message>::decode(raw).unwrap().favorite_soundboard_sounds.unwrap_or_default()
+        };
+        let added = with_favorite_sound(&start, 5, true);
+        assert_eq!(decode(&added).sound_ids, vec![1, 5]);
+        assert_eq!(decode(&added).ordered_sound_ids, vec![1, 2]);
+        assert_eq!(with_favorite_sound(&added, 5, true), added);
+        let removed = with_favorite_sound(&added, 1, false);
+        assert_eq!(decode(&removed).sound_ids, vec![5]);
+        assert_eq!(decode(&removed).ordered_sound_ids, vec![2]);
+        let full = prost::Message::encode_to_vec(&FrecencyUserSettings {
+            favorite_soundboard_sounds: Some(FavoriteSoundboardSounds { sound_ids: (0..FAVORITE_SOUNDS_MAX as u64).collect(), ordered_sound_ids: vec![] }),
+            ..Default::default()
+        });
+        assert_eq!(with_favorite_sound(&full, 9999, true), full);
+    }
 
     #[test]
     fn favorite_gif_add_and_remove_keep_other_gifs_and_fields() {

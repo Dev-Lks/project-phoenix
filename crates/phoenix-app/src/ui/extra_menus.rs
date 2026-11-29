@@ -37,6 +37,7 @@ pub enum Target {
     AttachmentLink { url: SharedString, name: SharedString },
     PipSwitch { channel: Id, shown: Id },
     Sound { id: Id, guild: Option<Id> },
+    SoundboardVolume(Option<Id>),
     RoleMention { guild: Id, role: u64 },
     SearchResult { channel: Id, msg: Id, author: Id, pinned: bool, kind: u8, link: Option<SharedString> },
 }
@@ -551,6 +552,58 @@ fn copy_text(label: SharedString, text: String) -> MenuItem {
     MenuItem::action(label, None, move |_, _, cx: &mut App| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
 }
 
+thread_local! {
+    static SB_VOLUME_DRAG: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
+}
+
+pub fn soundboard_volume_items(app: &PhoenixApp, e: &Ent, guild: Option<Id>, cx: &mut Context<PhoenixApp>) -> Vec<MenuItem> {
+    use crate::theme::{c, generated::idx, tok, z};
+    use gpui::{IntoElement as _, ParentElement as _, Styled as _, div};
+    let volume = SB_VOLUME_DRAG.with(|d| d.get()).unwrap_or_else(|| crate::voice::soundboard::setting_volume(app));
+    let on_slide: crate::ui::settings::voice::OnSlide = Rc::new(|app, fraction, done, cx| {
+        let volume = (fraction * 100.).round();
+        SB_VOLUME_DRAG.with(|d| d.set((!done).then_some(volume)));
+        if done {
+            crate::ui::settings::save(app, crate::ui::settings::SettingsPatch::Proto("sb-volume", u64::from(volume.to_bits())), cx);
+        }
+        cx.notify();
+    });
+    let mut items = vec![MenuItem::Custom(
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .p(z(8.))
+                    .text_size(z(14.))
+                    .line_height(z(18.))
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_color(c(tok(idx::TEXT_STRONG)))
+                    .child(crate::t!("soundboard.volume")),
+            )
+            .child(div().px(z(8.)).mt(z(-4.)).child(crate::ui::settings::voice::slider(
+                "menu-soundboard-volume",
+                volume / 100.,
+                format!("{volume:.0}%").into(),
+                Some((tok(idx::SLIDER_INDICATOR_BACKGROUND), tok(idx::SLIDER_TRACK_BACKGROUND))),
+                on_slide,
+                cx,
+            )))
+            .pb(z(4.))
+            .into_any_element(),
+    )];
+    if let Some(g) = guild.filter(|g| g.0 != 0)
+        && crate::ui::inbox::has_perm(app.backend.guild_permissions(g), crate::ui::modals::server_settings::MANAGE_GUILD_EXPRESSIONS)
+    {
+        let section = crate::ui::modals::server_settings::section_index("menu.gs.soundboard");
+        items.push(act(e, crate::t!("menu.server_settings"), move |a, _, cx| {
+            crate::ui::pickers::soundboard::close(cx);
+            a.open_server_settings(g, section, cx)
+        }));
+    }
+    items
+}
+
 pub fn sound_items(app: &PhoenixApp, e: &Ent, sound: Id, guild: Option<Id>) -> Vec<MenuItem> {
     use phoenix_api::rest::settings::JoinSound;
     let mut items = Vec::new();
@@ -664,6 +717,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             search_result_items(app, &e, *channel, *msg, *author, *pinned, *kind, link.clone())
         }
         Target::Sound { id, guild } => sound_items(app, &e, *id, *guild),
+        Target::SoundboardVolume(guild) => soundboard_volume_items(app, &e, *guild, cx),
         Target::PipSwitch { channel, shown } => crate::ui::pip::watched_streams(app, *channel)
             .into_iter()
             .filter(|u| u != shown)

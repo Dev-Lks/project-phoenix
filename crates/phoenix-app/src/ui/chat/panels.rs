@@ -104,6 +104,12 @@ fn apply_favorite(req: &crate::actions::ActionRequest, undo: bool, cx: &mut gpui
                 f.favorite_stickers.push(*id);
             }
         }
+        crate::actions::ActionRequest::FavoriteSound { id, on } => {
+            f.favorite_sounds.retain(|k| k != id);
+            if *on != undo {
+                f.favorite_sounds.push(*id);
+            }
+        }
         crate::actions::ActionRequest::FavoriteGif { url, add } => {
             let key = phoenix_api::rest::frecency::favorite_gif_key(url);
             let gone: Vec<crate::ui::pickers::types::GifItem> = f.favorite_gifs.iter().filter(|g| &*g.url == url.as_str() || &*g.url == key.as_str()).cloned().collect();
@@ -130,6 +136,7 @@ impl PhoenixApp {
         self.action(req, cx, move |a, r, cx| {
             if let Err(e) = r {
                 apply_favorite(&back, true, cx);
+                crate::ui::pickers::soundboard::refresh(a, cx);
                 a.parity_toast(e.0, cx);
             }
             cx.notify();

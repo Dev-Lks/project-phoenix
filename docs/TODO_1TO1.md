@@ -1,7 +1,7 @@
 # Road to 1:1: the todo list
 
-**Progress: 72%** of a 1:1 match with the official Discord client (2026).
-Last updated: 2026-11-29.
+**Progress: 74%** of a 1:1 match with the official Discord client (2026).
+Last updated: 2026-11-30.
 
 ## How the percentage is computed
 
@@ -9,7 +9,7 @@ We listed everything the 2026 client offers: pages, views, modals, popouts, menu
 
 - Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
 - Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 75.2 / 104 = 72%.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 77.0 / 104 = 74%.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -69,7 +69,7 @@ A box is checked only after the full path below. No shortcuts.
 - [x] Window chrome, title bar
 - [x] Quick switcher (Ctrl+K)
 - [ ] 🟢 Keyboard shortcuts (85%). Files: `shortcuts.rs`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
-  - [ ] Soundboard shortcut (opens a placeholder today)
+  - [x] Soundboard shortcut (Ctrl+Shift+B toggles the picker in a call, like `SEARCH_SOUNDBOARD` → `TOGGLE_SOUNDBOARD`)
   - [ ] Voice message shortcut (opens a placeholder today)
   - [ ] Easter eggs
 - [ ] 🟡 Add a server (40%). Files: `ui/server_bar.rs`, `ui/invite.rs`, `actions/admin.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
@@ -145,10 +145,10 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Speakers and audience
   - [ ] Raise hand
   - [ ] Stage moderation
-- [ ] 🔴 Soundboard (10%). Files: `ui/voice_panel.rs`, `phoenix-voice`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
+- [x] 🔴 Soundboard (100%). Files: `ui/pickers/soundboard.rs`, `voice/soundboard.rs`, `ui/voice_effects.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md#soundboard-lot-1-wtvoice-2026-11-24)
   - [x] Soundboard messages shown
-  - [ ] Picker
-  - [ ] Playback
+  - [x] Picker (default, server, favourite and frequent sounds, search, preview, volume menu, favourite toggle)
+  - [x] Playback (send, VOICE_CHANNEL_EFFECT_SEND, soundboard volume and per-user mute, tile ring and emoji effect)
 - [ ] 🔴 Embedded activities and voice effects (0%). Files: `phoenix-voice`, new view. Parity: [docs/parity/call-view.md](parity/call-view.md)
 
 ### Settings (80%)

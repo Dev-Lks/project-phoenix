@@ -582,7 +582,10 @@ pub fn sound_button(app: &PhoenixApp, s: &SoundboardSound, locked: bool, key: (u
         .id(SharedString::from(format!("sb-fav-{}-{}", key.0, key.1)))
         .flex()
         .cursor_pointer()
-        .on_click(|_, _, cx| cx.stop_propagation())
+        .on_click(move |_, w, cx| {
+            cx.stop_propagation();
+            with_app(cx, w, move |app, _, cx| toggle_favorite(app, sid, cx));
+        })
         .tip(if fav {
             crate::t!("soundboard.unfavorite", name = label)
         } else {
@@ -660,6 +663,26 @@ pub fn sound_button(app: &PhoenixApp, s: &SoundboardSound, locked: bool, key: (u
             });
         });
     div().w(px(BUTTON_W)).h(px(BUTTON_H)).flex_none().rounded(px(8.)).bg(tk(idx::BACKGROUND_BASE_LOWER)).child(button).into_any_element()
+}
+
+pub fn toggle_favorite(app: &mut PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
+    use phoenix_api::rest::frecency::FAVORITE_SOUNDS_MAX;
+    let favs = cx.global::<Pickers>().frecency.as_ref().map(|f| f.favorite_sounds.clone()).unwrap_or_default();
+    let on = !favs.contains(&id.0);
+    if on && favs.len() >= FAVORITE_SOUNDS_MAX {
+        app.parity_toast(crate::t!("fav.limit", count = FAVORITE_SOUNDS_MAX), cx);
+        return;
+    }
+    FAVORITES.with(|f| {
+        let mut f = f.borrow_mut();
+        if on {
+            f.insert(id.0);
+        } else {
+            f.remove(&id.0);
+        }
+    });
+    app.set_favorite_expression(crate::actions::ActionRequest::FavoriteSound { id: id.0, on }, cx);
+    rebuild(app, cx);
 }
 
 fn cx_favorite(_app: &PhoenixApp, id: Id) -> bool {
@@ -779,6 +802,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
             .children(crate::ui::chat::scrollbar::thin_list_scrollbar("soundboard", &st.list))
             .into_any_element()
     };
+    let volume_guild = voice_guild(app);
     let header = div()
         .h(px(HEADER_H))
         .flex_none()
@@ -799,6 +823,10 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                 .cursor_pointer()
                 .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
                 .tip(crate::t!("soundboard.volume"))
+                .on_mouse_down(gpui::MouseButton::Left, move |ev, w, cx| {
+                    cx.stop_propagation();
+                    crate::ui::extra_menus::open(crate::ui::extra_menus::Target::SoundboardVolume(volume_guild), ev.position, w);
+                })
                 .child(named("speaker", 24., tk(idx::INTERACTIVE_TEXT_DEFAULT))),
         );
     let panel = div()

@@ -31,7 +31,7 @@ Source: the live 2026 client's shortcuts modal (Ctrl+/), read on 2026-11-24, plu
 | Ctrl+Enter | Answer an incoming call | ✅ `ui::incoming_call` (popup `root_dcNks8` while CALL_CREATE/UPDATE rings us; joins the call) |
 | Esc | Decline an incoming call | ✅ POST `call/stop-ringing`, like the client keydown handler |
 | Ctrl+' | Start a call in a DM or group DM | ✅ (1:1 DM: opens our call UI) |
-| Ctrl+Shift+B | Toggle the soundboard | ✅ outside a call: the live client does nothing (synthetic keydown over CDP, 2026-11-24, no popout or dialog appeared; the same method opens Ctrl+/), and Phoenix now ignores it too. ➖ in a call — **besoin utilisateur**: the popout only exists while connected to voice, and joining a call is forbidden on the real account; Phoenix opens the voice panel's placeholder there. The picker itself is tracked in `pickers.md` |
+| Ctrl+Shift+B | Toggle the soundboard | ✅ keybind `SEARCH_SOUNDBOARD` `binds:["mod+shift+b"]` dispatches `TOGGLE_SOUNDBOARD` (web bundle); outside a call the live client does nothing (synthetic keydown over CDP, 2026-11-24) and Phoenix ignores it too; in a call it toggles `pickers::soundboard` (30/11) |
 
 ## Chat
 | Shortcut | Action | Status |

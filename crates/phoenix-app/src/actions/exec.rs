@@ -73,6 +73,10 @@ pub(crate) async fn request_with(allowed: bool, rest: RestClient, req: ActionReq
             rest.set_favorite_sticker(id, on).await.map_err(e)?;
             ActionReply::Done
         }
+        R::FavoriteSound { id, on } => {
+            rest.set_favorite_sound(id, on).await.map_err(e)?;
+            ActionReply::Done
+        }
         R::SaveFolders(folders) => {
             rest.save_guild_folders(&folder_protos(&folders)).await.map_err(e)?;
             ActionReply::Done
