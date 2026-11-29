@@ -887,12 +887,13 @@ fn channel_head_with(app: &PhoenixApp, ch: Id, buttons: Vec<gpui::Stateful<gpui:
                         .line_height(z(20.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(tk(idx::TEXT_DEFAULT))
+                        .group("inbox-head-name")
                         .child(named(glyph, 12., tk(idx::INTERACTIVE_ICON_DEFAULT)))
-                        .child(div().min_w_0().whitespace_nowrap().overflow_hidden().text_ellipsis().child(name))
+                        .child(div().min_w_0().whitespace_nowrap().overflow_hidden().text_ellipsis().group_hover("inbox-head-name", |s| s.underline()).child(name))
                         .when(mentions > 0, |d| d.child(div().flex_none().ml(z(4.)).child(crate::ui::badge(mentions)))),
                 )
                 .when_some(guild_name, |d, g| {
-                    d.child(div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::TEXT_DEFAULT)).whitespace_nowrap().overflow_hidden().text_ellipsis().child(g))
+                    d.child(div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::TEXT_DEFAULT)).hover(|s| s.underline()).whitespace_nowrap().overflow_hidden().text_ellipsis().child(g))
                 }),
         )
         .child(div().flex().flex_none().items_center().gap(z(8.)).children(buttons))
@@ -1240,11 +1241,11 @@ fn unread_card(app: &PhoenixApp, card: &crate::commands::state::UnreadCard, ix: 
             div().relative().group(group.clone()).child(row).child(
                 div()
                     .absolute()
-                    .top(z(0.))
-                    .right(z(12.))
+                    .top(z(8.))
+                    .right(z(24.))
                     .opacity(0.)
                     .group_hover(group, |s| s.opacity(1.))
-                    .child(sm_text_button(("inbox-unread-jump", id.0), crate::t!("inbox.jump"), false).on_click(cx.listener(move |a, _, _, cx| a.jump_from_inbox(ch, id, cx)))),
+                    .child(unread_jump_button(id).on_click(cx.listener(move |a, _, _, cx| a.jump_from_inbox(ch, id, cx)))),
             ),
         );
         prev = Some(m);
@@ -1256,14 +1257,51 @@ fn unread_card(app: &PhoenixApp, card: &crate::commands::state::UnreadCard, ix: 
         && let Some(last) = card.msgs.last().map(|m| m.id)
     {
         body = body.child(
-            div()
-                .pt(z(8.))
-                .flex()
-                .justify_center()
-                .child(sm_text_button(("inbox-unread-all", ch.0), crate::t!("inbox.view_all"), true).on_click(cx.listener(move |a, _, _, cx| a.jump_from_inbox(ch, last, cx)))),
+            div().py(z(8.)).pl(z(16.)).flex().child(
+                div()
+                    .id(("inbox-unread-all", ch.0))
+                    .flex_none()
+                    .cursor_pointer()
+                    .whitespace_nowrap()
+                    .text_size(z(16.))
+                    .line_height(z(20.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(tk(idx::TEXT_BRAND))
+                    .hover(|s| s.underline())
+                    .child(crate::t!("inbox.view_all"))
+                    .on_click(cx.listener(move |a, _, _, cx| a.jump_from_inbox(ch, last, cx))),
+            ),
         );
     }
     inbox_box().flex_col_reverse().child(body).child(head).into_any_element()
+}
+
+fn unread_jump_button(id: Id) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(("inbox-unread-jump", id.0))
+        .group("inbox-unread-jump")
+        .flex()
+        .items_center()
+        .py(z(4.))
+        .px(z(8.))
+        .rounded(z(4.))
+        .border_1()
+        .border_color(tk(idx::BORDER_SUBTLE))
+        .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
+        .shadow(shadow_medium())
+        .hover(|s| s.bg(tk(idx::BACKGROUND_SURFACE_HIGHER)))
+        .cursor_pointer()
+        .child(
+            div()
+                .text_size(z(12.))
+                .line_height(z(16.))
+                .font_weight(FontWeight::MEDIUM)
+                .whitespace_nowrap()
+                .text_color(tk(idx::TEXT_DEFAULT))
+                .group_hover("inbox-unread-jump", |s| s.text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
+                .group_active("inbox-unread-jump", |s| s.text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)))
+                .child(crate::t!("inbox.jump")),
+        )
 }
 
 fn day_divider(label: SharedString) -> gpui::Div {
