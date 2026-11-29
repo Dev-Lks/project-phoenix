@@ -2450,6 +2450,13 @@ fn main() -> anyhow::Result<()> {
                                     let g = phoenix_app::ui::modals::server_settings::roles::add_link(&serde_json::json!([]), "steam");
                                     e.links = Some(phoenix_app::ui::modals::server_settings::roles::add_link(&g, "twitch"));
                                 }
+                                "links-rules" => {
+                                    use phoenix_app::ui::modals::server_settings::roles as r;
+                                    e.tab = Tab::Links;
+                                    let g = r::add_link(&r::add_link(&serde_json::json!([]), "steam"), "twitter");
+                                    let g = r::set_rule(&g, "steam:", "game_count", Some((4, "9".into())));
+                                    e.links = Some(r::set_rule(&g, "twitter:", "verified", Some((1, "1".into()))));
+                                }
                                 "drafts" => {
                                     if let Some(next) = roles.iter().find(|o| o.get("id") != r.get("id") && o.get("managed").and_then(|m| m.as_bool()) != Some(true)) {
                                         e.hoist = !e.hoist;

@@ -311,6 +311,14 @@ pub fn set_flag(guild: Id, key: &str, v: bool) {
     });
 }
 
+pub fn cached(guild: Id, call: &ServerCall) -> Option<Value> {
+    let k = (guild, phoenix_api::rest::guild_server::build(call).path);
+    with(|s| match s.data.get(&k) {
+        Some(Load::Ready(v)) => Some(v.clone()),
+        _ => None,
+    })
+}
+
 pub fn fetch(app: &PhoenixApp, guild: Id, call: ServerCall, cx: &mut Context<PhoenixApp>) -> Option<Value> {
     debug_assert!(call.is_read());
     let key = phoenix_api::rest::guild_server::build(&call).path;

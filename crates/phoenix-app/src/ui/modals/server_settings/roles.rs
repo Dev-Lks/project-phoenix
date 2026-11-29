@@ -106,6 +106,7 @@ pub struct Editor {
     pub icon_too_big: bool,
     pub links: Option<Value>,
     pub links_modal: bool,
+    pub link_inputs: std::collections::HashMap<String, Entity<InputState>>,
 }
 
 impl Editor {
@@ -135,6 +136,7 @@ impl Editor {
             icon_too_big: false,
             links: None,
             links_modal: false,
+            link_inputs: std::collections::HashMap::new(),
         }
     }
 
@@ -150,6 +152,7 @@ impl Editor {
         self.name = None;
         self.icon = None;
         self.links = None;
+        self.link_inputs.clear();
     }
 
     pub fn commit(&mut self) {
@@ -159,6 +162,7 @@ impl Editor {
         self.mention0 = self.mention;
         self.icon = None;
         self.links = None;
+        self.link_inputs.clear();
     }
 
     pub fn edit(&self, cx: &gpui::App) -> Option<RoleEdit> {
@@ -255,6 +259,16 @@ pub fn add_link(groups: &Value, kind: &str) -> Value {
     let mut items = link_items(groups);
     items.push(serde_json::json!({ "connection_type": kind }));
     regroup(&items, links_or(groups))
+}
+
+pub fn add_app_link(groups: &Value, app: &str) -> Value {
+    let mut items = link_items(groups);
+    items.push(serde_json::json!({ "connection_type": super::role_links::APPLICATION, "application_id": app }));
+    regroup(&items, links_or(groups))
+}
+
+pub fn set_rule(groups: &Value, key: &str, field: &str, rule: Option<(i64, String)>) -> Value {
+    regroup(&super::role_links::set_rule(&link_items(groups), key, field, rule), links_or(groups))
 }
 
 pub fn remove_link(groups: &Value, key: &str) -> Value {
@@ -1537,6 +1551,159 @@ fn open_grid(off: bool, cx: &mut Cx) -> impl Fn(&gpui::ClickEvent, &mut gpui::Wi
     })
 }
 
+fn integrations_call(guild: crate::model::Id) -> phoenix_api::rest::guild_server::ServerCall {
+    phoenix_api::rest::guild_server::ServerCall::Integrations { guild: sf(guild) }
+}
+
+fn link_base(guild: crate::model::Id, role: u64) -> Value {
+    crate::ui::server_pages::cached(guild, &links_call(guild.0, role)).filter(Value::is_array).unwrap_or_else(|| serde_json::json!([]))
+}
+
+fn split_link_key(key: &str) -> (&str, &str) {
+    key.split_once(':').unwrap_or((key, ""))
+}
+
+struct RuleView {
+    field: String,
+    title: SharedString,
+    text: SharedString,
+    hook: bool,
+    flag: bool,
+    op: i64,
+}
+
+fn rule_views(key: &str, ints: &Value) -> Vec<RuleView> {
+    use super::role_links as rl;
+    let (kind, app) = split_link_key(key);
+    if kind == rl::APPLICATION {
+        return rl::integration_for(ints, app)
+            .map(rl::app_rules)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| RuleView { field: r.field, title: r.name.into(), text: r.description.into(), hook: false, flag: r.flag, op: r.op })
+            .collect();
+    }
+    rl::rules(kind)
+        .iter()
+        .map(|r| RuleView {
+            field: r.field.to_owned(),
+            title: match r.game {
+                Some(g) => crate::t!(r.title, gameName = crate::t!(g)),
+                None => crate::t!(r.title),
+            },
+            text: if r.flag { crate::t!(r.text) } else { SharedString::new_static(r.text) },
+            hook: !r.flag,
+            flag: r.flag,
+            op: r.op,
+        })
+        .collect()
+}
+
+pub fn prepare_links(s: &mut State, window: &mut gpui::Window, cx: &mut Cx) {
+    use super::role_links as rl;
+    use gpui_component::input::InputEvent;
+    let guild = s.guild;
+    let Some(role) = s.role.as_ref().map(|e| e.id) else { return };
+    let ints = crate::ui::server_pages::cached(guild, &integrations_call(guild)).unwrap_or(Value::Null);
+    let Some(e) = s.role.as_ref() else { return };
+    let groups = e.links.clone().unwrap_or_else(|| link_base(guild, role));
+    let items = link_items(&groups);
+    let mut want = Vec::new();
+    for key in link_kinds(&groups) {
+        for r in rule_views(&key, &ints).into_iter().filter(|r| !r.flag) {
+            let k = rl::input_key(&key, &r.field);
+            if !e.link_inputs.contains_key(&k) {
+                let init = rl::shown(rl::value_of(&items, &key, &r.field).as_deref(), r.op);
+                want.push((k, key.clone(), r.field, r.op, init));
+            }
+        }
+    }
+    for (k, key, field, op, init) in want {
+        let i = cx.new(|cx| InputState::new(window, cx));
+        i.update(cx, |st, cx| st.set_value(init.to_string(), window, cx));
+        let sub = cx.subscribe_in(&i, window, move |_, st, ev: &InputEvent, _, cx| {
+            if !matches!(ev, InputEvent::Change) {
+                return;
+            }
+            let Ok(n) = st.read(cx).value().trim().parse::<i64>() else { return };
+            let n = n.max(rl::min_for(op));
+            with_state(|s| {
+                let base = link_base(s.guild, s.role.as_ref().map_or(0, |e| e.id));
+                if let Some(e) = s.role.as_mut() {
+                    let cur = e.links.clone().unwrap_or(base);
+                    if rl::rule_of(&link_items(&cur), &key, &field).is_some() {
+                        e.links = Some(set_rule(&cur, &key, &field, Some((op, rl::stored(n, op)))));
+                    }
+                }
+            });
+            cx.notify();
+        });
+        s.subs.push(sub);
+        if let Some(e) = s.role.as_mut() {
+            e.link_inputs.insert(k, i);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rule_row(ix: usize, last: bool, key: &str, r: &RuleView, items: &[Value], input: Option<&Entity<InputState>>, lock: bool, base: Value, cx: &mut Cx) -> AnyElement {
+    use super::role_links as rl;
+    let on = rl::rule_of(items, key, &r.field).is_some();
+    let typed = input.and_then(|i| i.read(cx).value().trim().parse::<i64>().ok()).map(|n| n.max(rl::min_for(r.op)));
+    let shown = typed.unwrap_or_else(|| rl::shown(rl::value_of(items, key, &r.field).as_deref(), r.op));
+    let body: AnyElement = if r.hook {
+        let raw = crate::i18n::t(&r.text, &[("n", &shown.to_string())]);
+        let (plain, ranges) = crate::ui::modals::strong_ranges(&raw);
+        div()
+            .child(gpui::StyledText::new(plain).with_highlights(ranges.into_iter().map(|g| (g, gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() }))))
+            .into_any_element()
+    } else {
+        div().flex_1().pl(z(4.)).child(r.text.clone()).into_any_element()
+    };
+    let label = div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .text_color(c(tok(idx::TEXT_DEFAULT)))
+        .child(text(r.title.clone(), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT))
+        .child(div().w_full().flex().text_size(z(16.)).line_height(z(20.)).child(body));
+    let field = r.field.clone();
+    let key_s = key.to_owned();
+    let (op, flag) = (r.op, r.flag);
+    let toggle = crate::ui::controls::switch(SharedString::from(format!("ss-role-rule-{ix}-{}", r.field)), on).when(lock, |d| d.opacity(0.5)).on_click(cx.listener(move |_, _, _, cx| {
+        if lock {
+            return;
+        }
+        let rule = (!on).then(|| if flag { (rl::EQUAL, "1".to_owned()) } else { (op, rl::stored(shown, op)) });
+        let (key, field) = (key_s.clone(), field.clone());
+        set_links(move |g| set_rule(g, &key, &field, rule), base.clone());
+        cx.notify();
+    }));
+    div()
+        .w_full()
+        .pt(z(16.))
+        .when(!last, |d| d.pb(z(16.)))
+        .border_t_1()
+        .border_color(c(tok(idx::BORDER_SUBTLE)))
+        .flex()
+        .items_center()
+        .child(label)
+        .when(!r.flag, |d| {
+            d.child(
+                div()
+                    .mx(z(16.))
+                    .w(z(50.))
+                    .flex_none()
+                    .relative()
+                    .children(input.map(|i| super::super::input_box(i).px(z(8.))))
+                    .when(lock || !on, |d| d.opacity(0.5).child(div().absolute().inset_0().cursor(gpui::CursorStyle::OperationNotAllowed).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()))),
+            )
+        })
+        .child(toggle)
+        .into_any_element()
+}
+
 fn links(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
     let role = s.list("roles").iter().find(|r| kit::n(r, "id") == e.id).cloned().unwrap_or(Value::Null);
     let lock = locked(app, s, &role);
@@ -1613,43 +1780,51 @@ fn links(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
     if lock || !can_or {
         select = select.opacity(0.5);
     }
-    let rows = kinds
-        .iter()
-        .enumerate()
-        .map(|(i, key)| {
-            let kind = key.split(':').next().unwrap_or_default().to_owned();
-            let label = crate::ui::settings::connections::platform_label(&kind);
-            let key = key.clone();
-            let b3 = base.clone();
+    let ints = crate::ui::server_pages::fetch(app, s.guild, integrations_call(s.guild), cx).unwrap_or(Value::Null);
+    let items = link_items(&groups);
+    let mut rows: Vec<AnyElement> = Vec::new();
+    for (i, key) in kinds.iter().enumerate() {
+        let (kind, app_id) = split_link_key(key);
+        let integration = (kind == super::role_links::APPLICATION).then(|| super::role_links::integration_for(&ints, app_id)).flatten();
+        if kind == super::role_links::APPLICATION && integration.is_none() && !ints.is_null() {
+            continue;
+        }
+        let (label, icon): (SharedString, AnyElement) = match integration.and_then(|i| i.get("application")) {
+            Some(a) => (kit::s(a, "name").into(), a.get("bot").map_or_else(|| div().size(z(24.)).into_any_element(), |b| kit::avatar(kit::user_avatar(b, 48), 24.))),
+            None => (crate::ui::settings::connections::platform_label(kind).into(), platform_icon(kind, 24.)),
+        };
+        let views = rule_views(key, &ints);
+        let rm_key = key.clone();
+        let b3 = base.clone();
+        let mut card = div().mb(z(8.)).p(z(16.)).rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))).flex().flex_col().child(
             div()
-                .mb(z(8.))
-                .p(z(16.))
-                .rounded(z(8.))
-                .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-                .child(
-                    div()
-                        .w_full()
-                        .flex()
-                        .items_center()
-                        .child(div().mr(z(4.)).child(platform_icon(&kind, 24.)))
-                        .child(text(crate::t!("gs.role.links_must", platformName = label), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).flex_1())
-                        .child(disabled_when(kit::icon_btn(("ss-role-link-rm", i), "close-small", 32., 16., false), lock).on_click(cx.listener(move |_, _, _, cx| {
-                            if lock {
-                                return;
-                            }
-                            set_links(|g| remove_link(g, &key), b3.clone());
-                            cx.notify();
-                        }))),
-                )
-                .into_any_element()
-        })
-        .collect::<Vec<_>>();
+                .w_full()
+                .flex()
+                .items_center()
+                .when(!views.is_empty(), |d| d.mb(z(16.)))
+                .child(div().mr(z(4.)).child(icon))
+                .child(text(crate::t!("gs.role.links_must", platformName = label), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).flex_1())
+                .child(disabled_when(kit::icon_btn(("ss-role-link-rm", i), "close-small", 32., 16., false), lock).tooltip(crate::ui::tooltip::tip(crate::t!("gs.link.remove"))).on_click(cx.listener(move |_, _, _, cx| {
+                    if lock {
+                        return;
+                    }
+                    set_links(|g| remove_link(g, &rm_key), b3.clone());
+                    cx.notify();
+                }))),
+        );
+        let last = views.len().saturating_sub(1);
+        for (j, r) in views.iter().enumerate() {
+            let input = e.link_inputs.get(&super::role_links::input_key(key, &r.field));
+            card = card.child(rule_row(i * 16 + j, j == last, key, r, &items, input, lock, base.clone(), cx));
+        }
+        rows.push(card.into_any_element());
+    }
     out = out
         .child(div().mb(z(8.)).flex().items_center().child(div().flex_1().child(text(crate::t!("gs.role.links_title"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG))).child(clear))
         .child(text(crate::t!("gs.role.links_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).whitespace_normal())
         .child(div().mt(z(16.)).flex().flex_col().gap(z(8.)).child(text(crate::t!("gs.role.links_requirements"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(select))
         .child(div().mt(z(16.)).flex().flex_col().children(rows));
-    if kinds.len() < LINKS_MAX {
+    if items.len() < LINKS_MAX {
         out = out.child(disabled_when(crate::ui::controls::button_icon("ss-role-link-more", "plus-circle", crate::t!("gs.role.links_add"), BtnKind::Secondary).w_full(), lock).on_click(open_grid(lock, cx)));
     }
     out.into_any_element()
@@ -1697,7 +1872,61 @@ pub fn links_modal(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyE
             }))
             .into_any_element()
     });
-    let body = div().mt(z(16.)).mb(z(8.)).mr(z(-8.)).flex().flex_wrap().justify_center().children(tiles);
+    let ints = crate::ui::server_pages::fetch(app, s.guild, integrations_call(s.guild), cx).unwrap_or(Value::Null);
+    let apps: Vec<AnyElement> = super::role_links::linkable_apps(&ints)
+        .iter()
+        .enumerate()
+        .filter_map(|(i, int)| {
+            let a = int.get("application")?;
+            let id = kit::s(a, "id");
+            let base = fetched.clone();
+            let desc = kit::s(a, "description");
+            Some(
+                div()
+                    .id(("ss-role-link-app", i))
+                    .w(z(184.))
+                    .p(z(16.))
+                    .gap(z(12.))
+                    .rounded(z(8.))
+                    .flex()
+                    .items_center()
+                    .cursor_pointer()
+                    .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
+                    .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
+                    .children(a.get("bot").map(|b| kit::avatar(kit::user_avatar(b, 64), 32.)))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_shrink()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .child(text(kit::s(a, "name"), 12., 16., FontWeight::SEMIBOLD, idx::TEXT_STRONG).truncate())
+                            .when(!desc.is_empty(), |d| d.child(text(desc, 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT).truncate())),
+                    )
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        let id = id.clone();
+                        set_links(|g| add_app_link(g, &id), base.clone());
+                        with_state(|s| {
+                            if let Some(e) = s.role.as_mut() {
+                                e.links_modal = false;
+                            }
+                        });
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            )
+        })
+        .collect();
+    let has_apps = !apps.is_empty();
+    let body = div()
+        .flex()
+        .flex_col()
+        .child(div().mt(z(16.)).mb(z(8.)).mr(z(-8.)).flex().flex_wrap().justify_center().children(tiles))
+        .when(has_apps, |d| {
+            d.child(text(crate::t!("gs.link.apps"), 14., 18., FontWeight::MEDIUM, idx::INTERACTIVE_TEXT_DEFAULT).mt(z(16.)))
+                .child(div().mt(z(12.)).mb(z(16.)).mr(z(-8.)).flex().flex_wrap().gap(z(8.)).children(apps))
+        });
     crate::ui::modals::card_with(440., crate::t!("gs.role.links_modal_title"), None, body.into_any_element(), None, close)
 }
 

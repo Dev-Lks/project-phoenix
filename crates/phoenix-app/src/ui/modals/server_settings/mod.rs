@@ -5,6 +5,7 @@ mod expression;
 pub mod kit;
 pub mod people;
 mod profile;
+pub mod role_links;
 pub mod roles;
 
 use std::collections::{HashMap, HashSet};
@@ -490,6 +491,9 @@ pub fn prepare(s: &mut State, window: &mut Window, cx: &mut Context<PhoenixApp>)
         q.update(cx, |st, cx| st.focus(window, cx));
         s.subs.push(cx.observe(&q, |_, _, cx| cx.notify()));
         a.search = Some(q);
+    }
+    if s.role.as_ref().is_some_and(|r| r.tab == roles::Tab::Links) {
+        roles::prepare_links(s, window, cx);
     }
     if let Some(r) = s.role.as_mut()
         && r.name.is_none()
