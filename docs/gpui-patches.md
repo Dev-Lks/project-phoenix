@@ -836,13 +836,19 @@ without presenting kept every copy.
   nothing on screen changes. `remove_asset` forgets the entry too.
 - `draw` flushes the atlas uploads before asking the surface for a frame.
 
-Caveat: an image is marked as painted only when `img` runs its paint. A cached view
-(`AnyView::cached`) that replays an old paint does not mark it, so with cached views an
-image could be evicted while its replay is on screen and reload when the view repaints.
-Phoenix has no cached view yet; whoever adds one must keep this in mind.
+An image referenced by a frame is never evicted, whatever its age: each `img` paint records
+its asset in `Frame::used_image_assets`, `reuse_paint` copies the slice of a cached view
+(`AnyView::cached`, used by `ui/region.rs`) into the next frame, and eviction skips every
+asset in the rendered and next frame of every window. An image on screen in a cached view
+or in a window that has not redrawn for minutes therefore stays; only images that left
+every presented frame and were not painted for 5 s go. Their atlas tiles are dropped in
+every window, the current one included.
 
 Tests: `app::image_asset_lru_tests` (only images idle past the grace go, only down to the
-budget; painted images stay).
+budget; painted images stay; images of a presented frame stay after 10 min;
+`an_image_in_a_replayed_cached_view_stays_protected_from_eviction` draws a cached view with
+an image, redraws the root without re-rendering it, and checks the image is still
+referenced and survives an eviction 10 min later).
 
 ## Running the vendored tests
 

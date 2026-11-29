@@ -532,10 +532,11 @@ impl StatefulInteractiveElement for Img {}
 fn touch_image_asset<A: 'static, S: std::hash::Hash>(
     source: &S,
     out: &Option<Result<Arc<RenderImage>, ImageCacheError>>,
+    window: &mut Window,
     cx: &mut App,
 ) {
     if let Some(Ok(image)) = out {
-        cx.touch_image_asset((std::any::TypeId::of::<A>(), crate::hash(source)), image);
+        cx.touch_image_asset((std::any::TypeId::of::<A>(), crate::hash(source)), image, window);
     }
 }
 
@@ -552,7 +553,7 @@ impl ImageSource {
                     cache.load(resource, window, cx)
                 } else {
                     let out = window.use_asset::<ImgResourceLoader>(resource, cx);
-                    touch_image_asset::<ImgResourceLoader, _>(resource, &out, cx);
+                    touch_image_asset::<ImgResourceLoader, _>(resource, &out, window, cx);
                     out
                 }
             }
@@ -560,7 +561,7 @@ impl ImageSource {
             ImageSource::Render(data) => Some(Ok(data.to_owned())),
             ImageSource::Image(data) => {
                 let out = window.use_asset::<AssetLogger<ImageDecoder>>(data, cx);
-                touch_image_asset::<AssetLogger<ImageDecoder>, _>(data, &out, cx);
+                touch_image_asset::<AssetLogger<ImageDecoder>, _>(data, &out, window, cx);
                 out
             }
         }
@@ -578,7 +579,7 @@ impl ImageSource {
                     cache.load(resource, window, cx)
                 } else {
                     let out = window.get_asset::<ImgResourceLoader>(resource, cx);
-                    touch_image_asset::<ImgResourceLoader, _>(resource, &out, cx);
+                    touch_image_asset::<ImgResourceLoader, _>(resource, &out, window, cx);
                     out
                 }
             }
@@ -586,7 +587,7 @@ impl ImageSource {
             ImageSource::Render(data) => Some(Ok(data.to_owned())),
             ImageSource::Image(data) => {
                 let out = window.get_asset::<AssetLogger<ImageDecoder>>(data, cx);
-                touch_image_asset::<AssetLogger<ImageDecoder>, _>(data, &out, cx);
+                touch_image_asset::<AssetLogger<ImageDecoder>, _>(data, &out, window, cx);
                 out
             }
         }
