@@ -49,6 +49,40 @@ fn candidates(dir: &Path) -> Vec<String> {
     out
 }
 
+#[derive(Default)]
+pub struct Scanner {
+    seen: std::collections::HashMap<u32, bool>,
+    passes: u32,
+}
+
+impl Scanner {
+    pub fn count(&mut self, proc_root: &Path) -> usize {
+        let Ok(entries) = std::fs::read_dir(proc_root) else {
+            self.seen.clear();
+            return 0;
+        };
+        if self.passes.is_multiple_of(FULL_EVERY) {
+            self.seen.clear();
+        }
+        self.passes = self.passes.wrapping_add(1);
+        let mut next = std::collections::HashMap::with_capacity(self.seen.len());
+        for e in entries.flatten() {
+            let Some(pid) = e.file_name().to_str().filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).and_then(|n| n.parse::<u32>().ok()) else {
+                continue;
+            };
+            let hit = match self.seen.get(&pid) {
+                Some(h) => *h,
+                None => candidates(&e.path()).iter().any(|c| is_streamer_tool(c)),
+            };
+            next.insert(pid, hit);
+        }
+        self.seen = next;
+        self.seen.values().filter(|h| **h).count()
+    }
+}
+
+const FULL_EVERY: u32 = 12;
+
 pub fn scan(proc_root: &Path) -> usize {
     let Ok(entries) = std::fs::read_dir(proc_root) else { return 0 };
     entries
@@ -155,8 +189,21 @@ pub fn watch(app: WeakEntity<PhoenixApp>, cx: &mut App) {
     }
     cx.spawn(async move |cx| {
         let mut last = 0;
+        let mut scanner = Scanner::default();
         loop {
-            let count = cx.background_executor().spawn(async { scan(Path::new("/proc")) }).await;
+            let Ok(auto) = app.read_with(cx, |a, _| a.prefs.local.flag("streamer-auto", true)) else { break };
+            if !auto {
+                cx.background_executor().timer(POLL).await;
+                continue;
+            }
+            let (s, count) = cx
+                .background_executor()
+                .spawn(async move {
+                    let n = scanner.count(Path::new("/proc"));
+                    (scanner, n)
+                })
+                .await;
+            scanner = s;
             if count != last {
                 last = count;
                 if app.update(cx, |a, cx| on_tools_changed(a, count, cx)).is_err() {
@@ -206,7 +253,14 @@ mod tests {
         let exe = proc_dir("13", b"");
         std::os::unix::fs::symlink("/opt/obs/bin/obs", exe.join("exe")).unwrap();
         assert_eq!(scan(&root), 3);
+        let mut s = Scanner::default();
+        assert_eq!(s.count(&root), 3);
+        proc_dir("14", b"obs64.exe\0");
+        assert_eq!(s.count(&root), 4);
+        std::fs::remove_dir_all(root.join("10")).unwrap();
+        assert_eq!(s.count(&root), 3);
         std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(s.count(&root), 0);
         assert_eq!(scan(&root), 0);
     }
 
