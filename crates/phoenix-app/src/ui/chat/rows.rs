@@ -18,7 +18,7 @@ struct Keep {
 }
 
 const ESTIMATE: f32 = 56.;
-const MEASURE_BUDGET: Duration = Duration::from_millis(3);
+const MEASURE_BUDGET: Duration = Duration::from_millis(8);
 const HEIGHTS_CAP: usize = 20_000;
 
 type HeightKey = (u64, u32, u32);
@@ -161,10 +161,12 @@ pub fn measure_ahead(entity: Entity<PhoenixApp>, render: RenderRow) -> AnyElemen
             order.sort_by_key(|ix| ix.abs_diff(top.item_ix));
             let space = size(AvailableSpace::Definite(view.size.width), AvailableSpace::MinContent);
             let started = Instant::now();
+            let mut measured = 0usize;
             for ix in order.iter().copied() {
-                if started.elapsed() > MEASURE_BUDGET {
+                if measured > 0 && started.elapsed() > MEASURE_BUDGET {
                     break;
                 }
+                measured += 1;
                 let h = f32::from(render(&entity, ix, cx).layout_as_root(space, window, cx).height);
                 remember(keys[ix], width, generation, h);
                 if ix != top.item_ix && list.bounds_for_item(ix).is_none() {
