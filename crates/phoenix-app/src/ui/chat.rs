@@ -1516,6 +1516,15 @@ pub(crate) fn message(
             }
         })
         .on_mouse_down(gpui::MouseButton::Right, message_ext::on_right_click(entity, msg))
+        .on_mouse_down(gpui::MouseButton::Left, {
+            let (e, ch) = (entity.clone(), msg.channel);
+            move |ev: &gpui::MouseDownEvent, _, cx| {
+                if ev.modifiers.alt && !ev.modifiers.control && !ev.modifiers.platform {
+                    cx.stop_propagation();
+                    e.update(cx, |a, cx| a.mark_unread_from(ch, id, cx));
+                }
+            }
+        })
         .relative()
         .pr(z(space::xl()))
         .map(|d| {
