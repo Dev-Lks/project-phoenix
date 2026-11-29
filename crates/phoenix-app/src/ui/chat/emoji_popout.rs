@@ -154,19 +154,17 @@ pub fn toggle(app: &mut PhoenixApp, key: SharedString, token: SharedString, cx: 
     let premium = app.backend.has_premium();
     let current = app.selected_guild;
     let mut st = Open { key: key.clone(), token, name, custom: custom.clone(), loading: false, source: None, joined: false, from_current: false, premium, more: false };
-    let mut fetch = false;
     if let Some(e) = &custom {
         let joined = joined_guild(app, e.id);
         st.joined = joined.is_some();
         st.from_current = joined.is_some() && joined == current;
         let local = joined.and_then(|g| local_source(app, g));
-        fetch = local.as_ref().is_none_or(|g| g.discoverable);
+        st.loading = local.is_none();
         st.source = local.map(Source::Guild);
-        st.loading = fetch;
     }
     OPEN.with_borrow_mut(|o| *o = Some(st));
     cx.notify();
-    let Some(e) = custom.filter(|_| fetch) else { return };
+    let Some(e) = custom else { return };
     let fut = app.backend.emoji_source(Id(e.id));
     cx.spawn(async move |this, cx| {
         let v = fut.await.ok();
