@@ -389,17 +389,24 @@ fn main() -> anyhow::Result<()> {
                         }
                     }
                     "drop-chat" | "drop-thread" => {
-                        let g = app.guilds.first().map(|g| g.id);
-                        app.select_guild(g, cx);
-                        let text: Vec<_> = g
-                            .and_then(|g| app.guild_channels.get(&g))
-                            .map(|v| v.iter().copied().filter(|c| app.channels[c].kind == phoenix_app::model::ChannelKind::Text).collect())
-                            .unwrap_or_default();
-                        if let Some(&ch) = text.first() {
+                        use phoenix_app::ui::chat::file_drop::accepts;
+                        let gids: Vec<_> = app.guilds.iter().map(|g| g.id).collect();
+                        let pick = gids.into_iter().find_map(|g| {
+                            let text: Vec<_> = app
+                                .guild_channels
+                                .get(&g)?
+                                .iter()
+                                .copied()
+                                .filter(|c| app.channels[c].kind == phoenix_app::model::ChannelKind::Text && accepts(app, *c))
+                                .collect();
+                            (text.len() >= 2).then_some((g, text))
+                        });
+                        if let Some((g, text)) = pick {
+                            app.select_guild(Some(g), cx);
+                            let ch = text[0];
                             app.select_channel(ch, cx);
                             if scene == "drop-thread" {
-                                let thread = app.nav.threads.get(&ch).and_then(|t| t.first()).map(|t| (t.id, t.name.clone()));
-                                let (id, name) = thread.or_else(|| text.get(1).map(|c| (*c, app.channels[c].name.clone()))).unwrap_or((ch, "fil".into()));
+                                let (id, name) = (text[1], app.channels[&text[1]].name.clone());
                                 app.open_thread(phoenix_app::model::ThreadRef { id, name, message_count: 0 }, window, cx);
                             }
                         }
