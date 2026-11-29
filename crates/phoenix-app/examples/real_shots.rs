@@ -2572,6 +2572,18 @@ fn main() -> anyhow::Result<()> {
         });
         pump(&mut cx, 300);
     }
+    if let Some((x, y)) = std::env::var("PHX_HOVER").ok().and_then(|v| {
+        let (a, b) = v.split_once(',')?;
+        Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?))
+    }) {
+        cx.update_window(win.into(), |_, window, cx| {
+            window.dispatch_event(
+                gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent { position: gpui::point(px(x), px(y)), pressed_button: None, modifiers: gpui::Modifiers::default() }),
+                cx,
+            );
+        })?;
+        pump(&mut cx, 300);
+    }
     let shoot = |cx: &mut HeadlessAppContext, path: &str| -> anyhow::Result<()> {
         let mut img = None;
         for _ in 0..2 {
