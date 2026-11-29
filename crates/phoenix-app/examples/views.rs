@@ -583,10 +583,23 @@ fn main() -> anyhow::Result<()> {
         pump(&mut cx, 4);
     }
     if scene.starts_with("pills-") {
-        for _ in 0..3 {
-            std::thread::sleep(Duration::from_millis(300));
+        let frames: usize = std::env::var("PHX_PILL_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        for f in 0..frames.max(3) {
+            std::thread::sleep(Duration::from_millis(if frames > 0 { 16 } else { 300 }));
             cx.update_window(win.into(), |_, window, _| window.refresh())?;
-            pump(&mut cx, 4);
+            pump(&mut cx, 1);
+            if frames > 0 {
+                if std::env::var_os("PHX_PILL_REBUILD").is_some() {
+                    let v = view.borrow().clone().expect("view");
+                    cx.update_window(win.into(), |_, _, cx| {
+                        v.update(cx, |app, cx| {
+                            app.rebuild_sidebar();
+                            cx.notify();
+                        });
+                    })?;
+                }
+                eprintln!("frame {f} {}", phoenix_app::ui::channel_unread_bar::trace());
+            }
         }
     }
     if scene.starts_with("rtip-") {
@@ -752,6 +765,13 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
         "unread-bottom" => {
             set(text.last(), true, 0);
             false
+        }
+        "both" => {
+            set(text.first(), false, 2);
+            set(text.last(), true, 0);
+            phoenix_app::ui::sidebar::build_rows(app);
+            app.sidebar_list.scroll_to(gpui::ListOffset { item_ix: 4, offset_in_item: px(0.) });
+            return;
         }
         "none" => {
             set(text.first(), true, 1);

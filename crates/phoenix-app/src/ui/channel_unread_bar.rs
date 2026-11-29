@@ -42,6 +42,7 @@ const LEGACY_H: f32 = 24.;
 const LEGACY_IN_DELAY: Duration = Duration::from_millis(100);
 const LEGACY_GONE_AFTER: Duration = Duration::from_millis(200);
 const LEGACY_DEBOUNCE: Duration = Duration::from_millis(200);
+const STORE_THROTTLE: Duration = Duration::from_millis(200);
 const JUMP_PAD: f32 = 32.;
 const JUMP_PAD_NEAR: f32 = 8.;
 
@@ -57,6 +58,7 @@ struct Slot {
     animate: bool,
     legacy: bool,
     pending: Option<(Bar, Instant)>,
+    applied: Option<Instant>,
 }
 
 impl Slot {
@@ -88,10 +90,20 @@ impl Slot {
         }
         self.shown = want;
         self.pending = None;
+        self.applied = Some(now);
     }
 
     fn update(&mut self, want: Bar, now: Instant, animate: bool) -> Option<Instant> {
         if !self.legacy {
+            if want == self.shown {
+                self.pending = None;
+                return None;
+            }
+            let ready = self.applied.map_or(now, |at| at + STORE_THROTTLE);
+            if now < ready {
+                self.pending = Some((want, now));
+                return Some(ready);
+            }
             self.apply(want, now, animate);
             return None;
         }
@@ -217,11 +229,11 @@ fn bars(app: &PhoenixApp) -> Option<(Bar, Bar)> {
     app.sidebar_list.item_is_above_viewport(0)?;
     let hide_muted = app.nav.hide_muted.contains(&g.id);
     let rows = rows(app, hide_muted);
-    if !g.community {
-        return Some(legacy(&rows));
-    }
     if !rows.iter().any(|r| r.place == Place::Visible) {
         return None;
+    }
+    if !g.community {
+        return Some(legacy(&rows));
     }
     let items: Vec<Item> = rows
         .iter()
@@ -404,6 +416,10 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Vec<gpui::AnyEl
         .flatten()
         .map(|s| if s.legacy { legacy_el(app, s, view) } else { store_el(app, s, view) })
         .collect()
+}
+
+pub fn trace() -> String {
+    SLOTS.with_borrow(|(_, top, bottom)| format!("top={:?} bottom={:?}", top.shown.map(|b| b.0), bottom.shown.map(|b| b.0)))
 }
 
 #[derive(Clone, Copy)]
@@ -835,6 +851,21 @@ mod tests {
         s.update(None, t0 + LEGACY_DEBOUNCE * 3, true);
         assert_eq!(s.delay(), Duration::ZERO);
         assert!(s.gone(t0 + LEGACY_DEBOUNCE * 3 + LEGACY_GONE_AFTER));
+    }
+
+    #[test]
+    fn community_pills_follow_the_store_throttle() {
+        let t0 = Instant::now();
+        let mut s = Slot::default();
+        let a = Some((3, Mode::Mentions(1)));
+        let b = Some((9, Mode::Unread));
+        assert_eq!(s.update(a, t0, true), None);
+        assert_eq!(s.update(b, t0 + Duration::from_millis(16), true), Some(t0 + STORE_THROTTLE));
+        assert_eq!(s.shown, a);
+        assert_eq!(s.update(a, t0 + Duration::from_millis(32), true), None);
+        assert_eq!(s.shown, a);
+        assert_eq!(s.update(b, t0 + STORE_THROTTLE, true), None);
+        assert_eq!(s.shown, b);
     }
 
     #[test]
