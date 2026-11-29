@@ -398,11 +398,14 @@ fn channel_chip(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, ch
         .id(("automod-ch", msg.id.0))
         .flex()
         .items_center()
+        .px(z(2.))
+        .rounded(z(3.))
+        .bg(crate::theme::ca(Palette::MENTION_BG))
         .font_weight(FontWeight::MEDIUM)
         .text_color(tk(idx::TEXT_LINK))
         .cursor_pointer()
-        .hover(|s| s.underline())
-        .child(svg().path(crate::icons::path("hash")).flex_none().size(z(16.)).mr(z(2.)).text_color(tk(idx::TEXT_LINK)))
+        .hover(|s| s.bg(tk(idx::BRAND_500)).text_color(tk(idx::WHITE)))
+        .child(svg().path(crate::icons::path("hash")).flex_none().size(z(16.)).mr(z(4.)).text_color(tk(idx::TEXT_LINK)))
         .child(name)
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
@@ -471,7 +474,7 @@ fn flagged_message(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message,
     let row: Vec<AnyElement> = footer_row
         .into_iter()
         .map(|f| match f {
-            Foot::Text(t) => small(t, idx::TEXT_MUTED).into_any_element(),
+            Foot::Text(t) => small(t, idx::TEXT_MUTED).min_w_0().into_any_element(),
             Foot::Dot => dot().mx(z(8.)).into_any_element(),
         })
         .collect();
@@ -484,15 +487,17 @@ fn flagged_message(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message,
         .child(
             div()
                 .relative()
-                .ml(z(-8.))
-                .pl(z(72.))
+                .ml(z(-4.))
+                .pl(z(76.))
                 .pr(z(48.))
                 .py(z(2.))
                 .min_h(z(44.))
                 .child(div().absolute().left(z(16.)).top(z(2.)).size(z(40.)).child(crate::ui::avatar(user, avatar_px)))
-                .child(div().flex().items_center().h(z(22.)).line_height(z(22.)).child(author))
+                .child(div().flex().items_center().h(z(22.)).line_height(z(22.)).child(author).when_some(user.and_then(|u| u.tag.clone()), |d, tg| {
+                    d.child(crate::ui::tag_popout::clickable(super::server_tag_chip(&tg, false), ("automod-tag", msg.id.0), user.and_then(|u| u.tag_guild), &tg, entity.clone()))
+                }))
                 .child(div().text_color(tk(idx::TEXT_DEFAULT)).children(content))
-                .when(!row.is_empty(), |el| el.child(div().flex().items_center().flex_wrap().mt(z(2.)).children(row)))
+                .when(!row.is_empty(), |el| el.child(div().flex().items_center().mt(z(2.)).children(row)))
                 .children(reason.map(|r| {
                     div().mt(z(4.)).px(z(8.)).pt(z(4.)).pb(z(6.)).rounded(z(4.)).line_height(z(20.)).bg(tk(idx::BACKGROUND_MOD_NORMAL)).child(small(r, idx::TEXT_DEFAULT))
                 })),

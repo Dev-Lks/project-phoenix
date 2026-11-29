@@ -242,3 +242,13 @@ GPUI does not clip children to a parent's border radius (content masks are recta
 | AutoMod notification footer | `--background-mod-normal` footer clipped by the radius-8 card | `rounded_b(8)` | ✅ |
 | Interaction modal footer | footer clipped by the radius-8 modal | `rounded_b(8)` | ✅ |
 | Attachments, audio, file cards, invite embeds, forwards | already carry their own radii (invite banner `rounded_t`, forward spine is a separate rounded bar) | | ✅ checked |
+
+## AutoMod blocked message, second pass (29/11, user screenshots of #général / #honeypot)
+
+| Item | Client | Phoenix | Status |
+|---|---|---|---|
+| Channel in the header | channel mention pill (`--mention-background`, radius 3, px 2, icon mr 4; hover brand-500 / white) | `automod::channel_chip` | ✅ (plain blue text before) |
+| Server tag of the flagged author | `nB` is a regular `BaseMessage` header, so the primary guild tag follows the name | `server_tag_chip` + tag popout in `flagged_message` | ✅ |
+| Keyword / Rule row | `centeredRowContainer_` `display:flex` row, no wrap: each `body-xs/medium` span shrinks and wraps inside its own column, dots (`dot_` 4px, `dotMargin_` 8) stay between | row without `flex_wrap`, spans `min_w_0` | ✅ (the rule was pushed under the keyword) |
+| Avatar / content inset | measured on the user's screenshots at the same zoom: avatar +4 px, content +8 px against Phoenix (ml −8 / pl 72) | ml −4, pl 76 | ✅ measured; vertical spacing measured equal (header→name 61, name→content 30–32 screen px on both) |
+| Font sizes | keyword row `body-xs/medium` 12/16, actions `textButton_` body-xs/normal 12/16 | unchanged, already 12/16 | ✅ checked |
