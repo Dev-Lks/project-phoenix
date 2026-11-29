@@ -242,4 +242,4 @@ Offscreen render of the Voice & Video settings page to a PNG.
 `cargo run -p phoenix-app --example voice_settings -- out.png`
 
 
-`PHX_SOAK=<steps>` (real_shots) runs a long read-only navigation: it cycles through channels and DMs that have nothing unread, scrolls up, opens the author's profile and the last image, and writes RSS, live heap and cache sizes to `PHX_SOAK_CSV` (default `soak.csv`) every `PHX_SOAK_EVERY` steps (5). `PHX_SOAK_GUILDS` (12), `PHX_SOAK_PER_GUILD` (4) and `PHX_SOAK_DMS` (12) size the channel set.
+`PHX_SOAK=<steps>` (real_shots) runs a long read-only navigation: it cycles through channels and DMs that have nothing unread, scrolls up, opens the author's profile and the last image, and writes RSS, live heap and cache sizes to `PHX_SOAK_CSV` (default `soak.csv`) every `PHX_SOAK_EVERY` steps (5). `PHX_SOAK_GUILDS` (12), `PHX_SOAK_PER_GUILD` (4) and `PHX_SOAK_DMS` (12) size the channel set. `PHX_SOAK_SITES=1` samples one allocation per 256 KiB from the second lap on and prints the call sites of what is still alive at the end.

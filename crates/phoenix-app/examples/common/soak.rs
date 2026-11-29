@@ -54,8 +54,12 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
     if plan.is_empty() {
         return;
     }
+    let track = std::env::var_os("PHX_SOAK_SITES").is_some();
     let t0 = Instant::now();
     for step in 0..=steps {
+        if track && step == plan.len().min(steps) {
+            sites::start();
+        }
         if step > 0 {
             let id = plan[(step - 1) % plan.len()];
             cx.update(|cx| {
@@ -149,5 +153,114 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             println!("soak {line}");
             let _ = writeln!(csv, "{line}");
         }
+    }
+    if track {
+        sites::report("end");
+    }
+}
+
+pub mod sites {
+    use std::backtrace::Backtrace;
+    use std::cell::Cell;
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+
+    const EVERY: i64 = 256 * 1024;
+    static ON: AtomicBool = AtomicBool::new(false);
+    static BUDGET: AtomicI64 = AtomicI64::new(EVERY);
+    static LIVE: Mutex<Option<HashMap<usize, Backtrace>>> = Mutex::new(None);
+
+    thread_local! {
+        static BUSY: Cell<bool> = const { Cell::new(false) };
+    }
+
+    fn guarded(f: impl FnOnce()) {
+        let _ = BUSY.try_with(|b| {
+            if b.replace(true) {
+                return;
+            }
+            f();
+            b.set(false);
+        });
+    }
+
+    pub fn start() {
+        guarded(|| {
+            if let Ok(mut m) = LIVE.lock() {
+                *m = Some(HashMap::new());
+            }
+        });
+        ON.store(true, Ordering::Release);
+    }
+
+    pub fn on_alloc(p: *mut u8, size: usize) {
+        if p.is_null() || !ON.load(Ordering::Relaxed) {
+            return;
+        }
+        if BUDGET.fetch_sub(size as i64, Ordering::Relaxed) - size as i64 > 0 {
+            return;
+        }
+        BUDGET.store(EVERY, Ordering::Relaxed);
+        guarded(|| {
+            let bt = Backtrace::force_capture();
+            if let Ok(mut m) = LIVE.lock()
+                && let Some(m) = m.as_mut()
+            {
+                m.insert(p as usize, bt);
+            }
+        });
+    }
+
+    pub fn on_free(p: *mut u8) {
+        if !ON.load(Ordering::Relaxed) {
+            return;
+        }
+        guarded(|| {
+            if let Ok(mut m) = LIVE.lock()
+                && let Some(m) = m.as_mut()
+            {
+                m.remove(&(p as usize));
+            }
+        });
+    }
+
+    fn key(bt: &Backtrace) -> String {
+        let text = format!("{bt}");
+        let mut frames: Vec<&str> = Vec::new();
+        for line in text.lines().map(str::trim) {
+            let Some((_, name)) = line.split_once(": ") else { continue };
+            if !line.starts_with(|c: char| c.is_ascii_digit()) {
+                continue;
+            }
+            let skip = ["std::", "core::", "alloc::", "real_shots::soak", "<real_shots::LiveHeap", "__rust", "hashbrown::", "<alloc::", "<core::", "<std::"];
+            if skip.iter().any(|s| name.starts_with(s)) {
+                continue;
+            }
+            frames.push(name);
+            if frames.len() == 7 {
+                break;
+            }
+        }
+        frames.join(" <- ")
+    }
+
+    pub fn report(label: &str) {
+        guarded(|| {
+            let snapshot: Vec<String> = match LIVE.lock() {
+                Ok(m) => m.as_ref().map(|m| m.values().map(key).collect()).unwrap_or_default(),
+                Err(_) => return,
+            };
+            let mut by: HashMap<String, i64> = HashMap::new();
+            for k in snapshot {
+                *by.entry(k).or_default() += EVERY;
+            }
+            let mut v: Vec<(String, i64)> = by.into_iter().collect();
+            v.sort_by_key(|b| std::cmp::Reverse(b.1));
+            println!("sites {label} total_mib={:.1}", v.iter().map(|x| x.1).sum::<i64>() as f64 / 1048576.);
+            for (k, b) in v.iter().take(40) {
+                println!("site {label} {:.1}MiB {k}", *b as f64 / 1048576.);
+            }
+        });
     }
 }

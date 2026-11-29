@@ -12,15 +12,21 @@ static LIVE: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0)
 unsafe impl std::alloc::GlobalAlloc for LiveHeap {
     unsafe fn alloc(&self, l: std::alloc::Layout) -> *mut u8 {
         LIVE.fetch_add(l.size() as i64, std::sync::atomic::Ordering::Relaxed);
-        unsafe { std::alloc::System.alloc(l) }
+        let p = unsafe { std::alloc::System.alloc(l) };
+        soak::sites::on_alloc(p, l.size());
+        p
     }
     unsafe fn dealloc(&self, p: *mut u8, l: std::alloc::Layout) {
         LIVE.fetch_sub(l.size() as i64, std::sync::atomic::Ordering::Relaxed);
+        soak::sites::on_free(p);
         unsafe { std::alloc::System.dealloc(p, l) }
     }
     unsafe fn realloc(&self, p: *mut u8, l: std::alloc::Layout, n: usize) -> *mut u8 {
         LIVE.fetch_add(n as i64 - l.size() as i64, std::sync::atomic::Ordering::Relaxed);
-        unsafe { std::alloc::System.realloc(p, l, n) }
+        soak::sites::on_free(p);
+        let q = unsafe { std::alloc::System.realloc(p, l, n) };
+        soak::sites::on_alloc(q, n);
+        q
     }
 }
 
