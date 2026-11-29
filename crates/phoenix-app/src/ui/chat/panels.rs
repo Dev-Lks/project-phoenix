@@ -1341,6 +1341,7 @@ pub fn drop_overlay(app: &PhoenixApp, zone: super::file_drop::Zone, channel: Opt
             .left_0()
             .size_full()
             .invisible()
+            .drag_over::<gpui::ExternalPaths>(|s, _, _, _| s)
             .group_drag_over::<gpui::ExternalPaths>(group, |s| s.visible())
             .bg(super::tk(idx::OPACITY_BLACK_80))
             .flex()
