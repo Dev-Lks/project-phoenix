@@ -1545,7 +1545,7 @@ pub(crate) fn message(
             let e = entity.clone();
             move |h, _, cx| {
                 if crate::ui::avatar_deco::set_hover(crate::ui::avatar_deco::hover_key(2, id.0), *h, cx) {
-                    e.update(cx, |_, cx| cx.notify());
+                    crate::ui::region::notify_pane(&e, cx);
                 }
             }
         })
@@ -1749,7 +1749,7 @@ fn system_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, sys:
             let e = entity.clone();
             move |h, _, cx| {
                 if crate::ui::avatar_deco::set_hover(key, *h, cx) {
-                    e.update(cx, |_, cx| cx.notify());
+                    crate::ui::region::notify_pane(&e, cx);
                 }
             }
         })
