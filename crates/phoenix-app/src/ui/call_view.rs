@@ -1536,6 +1536,7 @@ fn header_viewers(app: &PhoenixApp, owner: Id) -> Option<AnyElement> {
                     .justify_center()
                     .text_size(z(12.))
                     .font_weight(FontWeight::BOLD)
+                    .letter_spacing(z(0.5))
                     .text_color(t(idx::PRIMARY_300))
                     .child(format!("+{n}"))
             }))

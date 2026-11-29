@@ -842,7 +842,7 @@ mod tests {
     }
 
     fn run(text: &str, font: gpui::Font) -> gpui::TextRun {
-        gpui::TextRun { len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None }
+        gpui::TextRun { letter_spacing: Default::default(), len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None }
     }
 
     #[test]
@@ -887,6 +887,14 @@ mod tests {
                 assert_eq!(r.font_id, id, "{}: part of the FR/EN text left the face", f.key);
             }
         }
+        let gg = font("gg sans", 400., false, &fallbacks);
+        let plain = wts.layout_line("AVA", gpui::px(16.), &[run("AVA", gg.clone())], None);
+        let spaced_run = gpui::TextRun { letter_spacing: gpui::px(2.), ..run("AVA", gg.clone()) };
+        let spaced = wts.layout_line("AVA", gpui::px(16.), &[spaced_run], None);
+        assert_eq!(spaced.width, plain.width + gpui::px(6.));
+        assert_eq!(spaced.x_for_index(1), plain.x_for_index(1) + gpui::px(2.));
+        assert_eq!(spaced.x_for_index(2), plain.x_for_index(2) + gpui::px(4.));
+        assert_eq!(spaced.index_for_x(spaced.x_for_index(2) + gpui::px(0.5)), Some(2));
         if web.is_some() {
             let text = "1\u{202f}234";
             let gg = font("gg sans", 400., false, &fallbacks);

@@ -895,7 +895,7 @@ fn add_friend(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -
                         .line_height(z(20.))
                         .font_weight(field_weight)
                         .text_color(c(tok(idx::TEXT_DEFAULT)))
-                        .when_some(input, |d, i| d.child(Input::new(&i).appearance(false).bordered(false).pl(z(0.)).text_size(z(16.)).line_height(z(20.)))),
+                        .when_some(input, |d, i| d.child(Input::new(&i).appearance(false).bordered(false).pl(z(0.)).text_size(z(16.)).line_height(z(20.)).letter_spacing(z(16. * 0.04)))),
                 )
                 .child(send),
         )
@@ -921,7 +921,8 @@ fn add_friend(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -
                                     .bordered(false)
                                     .xsmall()
                                     .text_size(z(16.))
-                                    .line_height(z(20.)),
+                                    .line_height(z(20.))
+                                    .letter_spacing(z(16. * 0.04)),
                             )
                         }),
                 )

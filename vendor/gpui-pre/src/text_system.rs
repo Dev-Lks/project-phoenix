@@ -452,7 +452,7 @@ impl TextSystem {
             .layout_line(
                 buffer,
                 font_size,
-                &[FontRun {
+                &[FontRun { letter_spacing: Default::default(),
                     len: buffer.len(),
                     font_id,
                 }],
@@ -911,11 +911,12 @@ impl WindowTextSystem {
                 let font_id = self.resolve_font(&run.font);
                 if let Some(font_run) = font_runs.last_mut()
                     && font_id == font_run.font_id
+                    && font_run.letter_spacing == run.letter_spacing
                     && !decoration_changed
                 {
                     font_run.len += run_len_within_line;
                 } else {
-                    font_runs.push(FontRun {
+                    font_runs.push(FontRun { letter_spacing: run.letter_spacing,
                         len: run_len_within_line,
                         font_id,
                     });
@@ -1026,11 +1027,12 @@ impl WindowTextSystem {
             let font_id = self.resolve_font(&run.font);
             if let Some(font_run) = font_runs.last_mut()
                 && font_id == font_run.font_id
+                && font_run.letter_spacing == run.letter_spacing
                 && !decoration_changed
             {
                 font_run.len += run.len;
             } else {
-                font_runs.push(FontRun {
+                font_runs.push(FontRun { letter_spacing: run.letter_spacing,
                     len: run.len,
                     font_id,
                 });
@@ -1057,7 +1059,7 @@ impl WindowTextSystem {
             .layout_line(
                 buffer,
                 font_size,
-                &[FontRun {
+                &[FontRun { letter_spacing: Default::default(),
                     len: buffer.len(),
                     font_id,
                 }],
@@ -1229,6 +1231,8 @@ pub struct TextRun {
     pub underline: Option<UnderlineStyle>,
     /// The strikethrough style (if any)
     pub strikethrough: Option<StrikethroughStyle>,
+    /// Extra advance added after each character, like CSS `letter-spacing`.
+    pub letter_spacing: Pixels,
 }
 
 #[cfg(all(target_os = "macos", test))]

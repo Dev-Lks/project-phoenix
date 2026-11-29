@@ -28,7 +28,7 @@ fn label_run(
 ) -> TextRun {
     let mut font = window.text_style().font();
     font.weight = font_weight;
-    TextRun {
+    TextRun { letter_spacing: Default::default(),
         len: text.len(),
         font,
         color,

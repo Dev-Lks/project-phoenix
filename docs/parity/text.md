@@ -64,3 +64,23 @@ Client rule for buttons (`button_F7qvhY` in the live stylesheet): `width: min-co
 | `$p` hooks (202 fr messages, e.g. `kMBzFj` in the Access health modal) | `intl.format` uses the React formatter, `$p` → `<p>` (web bundle module 698610), and the global reset gives `p` no margin: paragraphs stack with no gap. `intl.string` joins them with nothing (string formatter), `formatToMarkdownString` with `\n\n` | i18n/messages.rs: a `$p` after text starts on a new line; local en/fr tables carry both paragraphs | ✅ (`semaine.Observe` fixed) |
 | literal `\n` in a message | kept as a text node: a break only where the element has `white-space: pre*` (`body_6bgemo` pins empty state `pre`, `imageUploaderHint_zIVMHF` `pre`), a space in a plain `Text` | kept as a break by default; `^flat` in discord.yml joins it with a space (`gs.eng.afk_desc`, `Text` body-sm without class in 8097dc7c) | ✅ for the mapped keys checked; ⚠ `nick.warning`, `cs.vis_age_desc`, `cs.user_limit_help`, `cs.user_limit_stage_help`, `gs.eng.widget_channel_desc` keep the client's break in fr (remote AST) but not in en (local text), the white-space of their containers (Notice, Slider helper, Select description) was not traced |
 
+## Letter-spacing (29/11)
+
+GPUI text runs carry `letter_spacing` (`TextStyle::letter_spacing`, `Styled::letter_spacing`, `TextRun::letter_spacing`, `FontRun::letter_spacing`). After shaping, `apply_letter_spacing_to_layout` (vendor/gpui-pre line_layout.rs) moves every glyph cluster right by the spacing of all the clusters before it and adds the spacing of every cluster to the line width, like CSS. Wrap boundaries, `x_for_index`, `index_for_x`, cursor, selection and end ellipsis all read those positions. Not covered: the per-character width cache of `LineWrapper` (start and middle truncation, editor soft wrap), so these ignore the spacing.
+
+Every non-zero `letter-spacing` of the 2026 client CSS (`current-client/css`, 48 rules) and where Phoenix uses it:
+
+| client rule | value | Phoenix |
+|---|---|---|
+| `.inputText_jF-DiS` (Add Friend username and note) | .04em | ui/home/friends.rs ✅ |
+| `.spoilerWarning_0_7_Rr` | .5px | chat::spoiler_pill ✅ |
+| `.overflow_Xa_Vtp` (stream viewers "+N") | .5px | call_view::header_viewers ✅ |
+| display name font classes `_OAgVZM` | .01 to .04em | fonts::name_paint (own layout) ✅ |
+| `.header_E4U_PW` content warning popout | .6px | not drawn by Phoenix |
+| `.header_hm_rAU` | .025em | not drawn by Phoenix |
+| `.sectionHeader_GNnVEO`, `.text_kRH1UI`, `.questName_clpvxq`, `.tierPeriod_AWLkYu`, `.confirmationSectionLabel_V1nvOI` | .02em | role subscription, quests, billing: not drawn |
+| `.h4_csPsk2` legacy form title | .3px | not used by the 2026 screens Phoenix draws |
+| `.title_yu1aEm` upload conflict, `.statusTag_dlyOyM` billing, `.title_97cZH-`, marketing headings (−1px to −1.28px, .96px), Adyen checkout | various | not drawn |
+
+Channel category headers, placeholders of the composer and search, mention pills and tags have `letter-spacing: normal` in the 2026 CSS: no change there.
+
