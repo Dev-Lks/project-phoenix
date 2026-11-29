@@ -59,6 +59,24 @@ Contributions written with the help of AI tools are welcome. The same rules appl
 
 PRs that skip these checks will be sent back.
 
+## Road to 1:1: what to work on
+
+The list of what is left before Phoenix matches the official client 1:1 is in [docs/TODO_1TO1.md](docs/TODO_1TO1.md), with a difficulty tag on each task (🟢 beginner, 🟡 intermediate, 🔴 advanced), the files involved and the parity file to read.
+
+A box there is checked only after the full path:
+
+1. claim the task in an issue;
+2. implement it from `docs/parity/`, quoting the source in the official client's CSS or JS;
+3. write the unit tests;
+4. attach before/after screenshots, and a GIF if it moves;
+5. run the benchmark: no frame time or RAM regression;
+6. make sure nothing else changed visually;
+7. open a PR with these proofs;
+8. pass review and get merged;
+9. check the box and update the percentage with a link to the PR, in the same PR or right after.
+
+The rule for recomputing the percentage is in the same file.
+
 ## Pull requests
 
 - Keep PRs focused; one topic each.

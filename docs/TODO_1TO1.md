@@ -1,0 +1,203 @@
+# Road to 1:1: the todo list
+
+**Progress: 72%** of a 1:1 match with the official Discord client (2026).
+Last updated: 2026-11-29.
+
+## How the percentage is computed
+
+We listed everything the 2026 client offers: pages, views, modals, popouts, menus and features. That gives 55 items: 22 done, 23 partial, 10 missing.
+
+- Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
+- Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 75.2 / 104 = 72%.
+
+The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
+
+### Progress by area
+
+| Area | Progress |
+|---|---|
+| States | 100% |
+| Account | 90% |
+| Profiles | 87% |
+| Chat | 85% |
+| Menus | 80% |
+| Settings | 80% |
+| Themes | 80% |
+| Navigation | 74% |
+| Voice | 65% |
+| Server | 53% |
+| Home | 46% |
+
+## Difficulty
+
+- 🟢 beginner: small, local change, good first contribution
+- 🟡 intermediate: a full view or flow, some API work
+- 🔴 advanced: new subsystem, voice/media, or a large editor
+
+## Definition of done
+
+A box is checked only after the full path below. No shortcuts.
+
+1. **Claim it.** Say you are taking the task in an issue on <https://github.com/RoxasYTB/project-phoenix/issues>, so two people do not work on the same thing.
+2. **Implement it from `docs/parity/`**, and quote the source in the official client's CSS or JS (selector, rule, module) in the parity file of the area.
+3. **Write the unit tests.**
+4. **Take before/after screenshots** at the same window size and zoom as the official client, plus a before/after GIF if anything moves.
+5. **Run the benchmark**: no regression in frame time or RAM.
+6. **Zero unintended visual change** elsewhere.
+7. **Open a PR** with the proofs (screenshots, GIF, benchmark numbers, sources).
+8. **Pass review and get merged.**
+9. **Check the box and update the percentage**, in the same PR or right after it, with a link to the PR next to the box.
+
+## Updating the percentage
+
+- When a box is checked, recompute the item's completion: 100% only when every sub-task of the item is checked; otherwise the share of its checked sub-tasks.
+- Recompute the score with the formula above, round to the nearest integer, and update the total at the top, the area table and the date.
+- Weights do not change in a PR that checks a box. A weight change needs its own PR with a reason.
+- A box that turns out to be wrong (a regression, a missed state) is unchecked again and the percentage goes down. That is fine.
+
+## The list
+
+### Navigation (74%)
+
+- [x] Server bar, folders, drag and drop
+- [x] Channel list, categories, unreads
+- [x] Window chrome, title bar
+- [x] Quick switcher (Ctrl+K)
+- [ ] 🟢 Keyboard shortcuts (85%). Files: `shortcuts.rs`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
+  - [ ] Soundboard shortcut (opens a placeholder today)
+  - [ ] Voice message shortcut (opens a placeholder today)
+  - [ ] Easter eggs
+- [ ] 🟡 Add a server (40%). Files: `ui/server_bar.rs`, `ui/invite.rs`, `actions/admin.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+  - [x] Join with an invite
+  - [ ] Create a server
+  - [ ] Server templates
+- [ ] 🔴 Discovery: servers, apps, games (0%, the Discover button is a stub). Files: `ui/server_bar.rs`, new view, `phoenix-api`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+
+### Home (46%)
+
+- [x] Friends (tabs, add, requests)
+- [x] DM list and group DMs
+- [ ] 🟡 Nitro page `/store` (0%, stub overlay). Files: `ui/home`, `ui/settings/boost.rs`. Parity: [docs/parity/home.md](parity/home.md)
+- [ ] 🟡 Shop page `/shop` (0%, stub overlay). Files: `ui/home`. Parity: [docs/parity/home.md](parity/home.md)
+- [ ] 🟡 Quests page `/quest-home` (0%). Files: `ui/home`. Parity: [docs/parity/home.md](parity/home.md)
+- [ ] 🟢 Family Center `/family-center` (0%, only the submenu entry exists). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
+- [ ] 🔴 Activities shelf (0%). Files: new view. Parity: [docs/parity/home.md](parity/home.md)
+
+### Chat (85%)
+
+- [x] Messages: grouping, markdown, embeds, system messages
+- [x] Attachments, mosaic, spoilers, viewer
+- [x] Composer: text, upload, slash commands, autocomplete
+- [x] Typing indicator
+- [x] Forward, pins, inbox
+- [x] Search and filters
+- [x] Threads
+- [ ] 🟡 Reactions (90%). Files: `ui/chat.rs`, `ui/modals/reactions.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
+  - [x] Reactions and reaction list
+  - [ ] Super reactions: check against the client
+- [ ] 🟡 Polls (60%). Files: `ui/components.rs`, `ui/chat/composer.rs`. Parity: [docs/parity/message-content.md](parity/message-content.md)
+  - [x] Display
+  - [ ] Create a poll from the composer
+- [ ] 🔴 Voice messages: recording with Alt+R (0%, placeholder). Files: `ui/chat/composer.rs`, `phoenix-voice`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
+- [ ] 🟡 Forums (70%). Files: `ui/forum.rs`. Parity: [docs/parity/forum.md](parity/forum.md)
+  - [ ] Follow a post
+  - [ ] Action bar reactions
+  - [ ] Open a post from a link
+  - [ ] Thread toolbar
+- [ ] 🟡 Media channels, type 16 (20%): check against a real channel. Files: `ui/forum.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
+- [ ] 🟢 Emoji, GIF and sticker pickers (85%). Files: `ui/pickers/gif.rs`. Parity: [docs/parity/pickers.md](parity/pickers.md)
+  - [ ] Empty "Trending" GIF tile on real data
+
+### Profiles (87%)
+
+- [x] Profile popout, full profile, effects and decorations
+- [ ] 🟡 Profile widgets, game collection and others (30%): `GET /users/{id}/profile` widgets not wired. Files: `ui/profile_board.rs`, `phoenix-api`. Parity: [docs/parity/popouts.md](parity/popouts.md)
+- [ ] 🟢 Badges (90%). Files: `presence.rs`. Parity: [docs/parity/popouts.md](parity/popouts.md)
+  - [ ] Account age badge
+- [ ] 🟡 Account menu and status (95%). Files: `ui/user_menu.rs`, `ui/status_picker.rs`. Parity: [docs/parity/popouts.md](parity/popouts.md)
+  - [ ] Switch account (stub today)
+
+### Menus (80%)
+
+- [ ] 🟢 Context menus: message, member, server, channel (80%). Files: `ui/context_menu.rs`, `ui/nav_menus.rs`. Parity: [docs/parity/context-menus.md](parity/context-menus.md)
+  - [ ] "View interaction info"
+  - [ ] Check the thread menu
+  - [ ] Check the emoji menu
+  - [ ] Check the link menu
+  - [ ] Report a raid (stub today)
+
+### Voice (65%)
+
+- [x] Voice connection (gateway v8, DAVE, Opus)
+- [ ] 🟡 Call view, DM calls, incoming call (95%). Files: `ui/call_view.rs`, `ui/dm_call.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
+  - [ ] Lottie animations on the mic and camera buttons
+- [ ] 🔴 Go Live and camera (60%). Files: `phoenix-voice/media`, `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
+  - [x] Stream preview
+  - [ ] Full parity of sending
+  - [ ] Stream settings
+- [ ] 🟡 Stage channels (60%). Files: `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
+  - [x] Speakers and audience
+  - [ ] Raise hand
+  - [ ] Stage moderation
+- [ ] 🔴 Soundboard (10%). Files: `ui/voice_panel.rs`, `phoenix-voice`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
+  - [x] Soundboard messages shown
+  - [ ] Picker
+  - [ ] Playback
+- [ ] 🔴 Embedded activities and voice effects (0%). Files: `phoenix-voice`, new view. Parity: [docs/parity/call-view.md](parity/call-view.md)
+
+### Settings (80%)
+
+- [x] User settings: pages and visuals
+- [x] Profile editor and collections
+- [ ] 🟡 User settings that really apply (55%): 29 options save without effect, 13 are never synced. Files: `ui/settings`, `ui/settings/synced_map.rs`. Parity: [docs/parity/settings-wiring.md](parity/settings-wiring.md)
+  - [ ] Streamer mode
+  - [ ] High contrast
+  - [ ] Reduced motion
+  - [ ] Startup options
+  - [ ] Email preferences
+  - [ ] The other options listed in the parity file
+- [ ] 🟡 Billing, subscriptions, gifts (50%): billing API not called. Files: `ui/settings/billing.rs`, `ui/settings/gift.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
+  - [ ] Payment methods
+  - [ ] Transactions
+  - [ ] Subscriptions
+- [ ] 🟢 Connections, linked accounts (85%). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
+  - [ ] Nitro promo card
+
+### Server (53%)
+
+- [x] Create a channel or category
+- [x] Server notifications and privacy
+- [x] Member list
+- [ ] 🔴 Server settings, 21 sections (15%, read-only today). Files: `ui/modals/server_settings/`, `actions/admin.rs`, `phoenix-api`. Parity: [docs/parity/settings.md](parity/settings.md)
+  - [ ] 🔴 Roles and permissions editor
+  - [ ] 🟡 Emoji, stickers and soundboard management
+  - [ ] 🟡 Members, invites, bans
+  - [ ] 🔴 AutoMod rules
+  - [ ] 🟡 Audit log
+  - [ ] 🟡 Community, onboarding
+- [ ] 🟡 Channel settings (50%). Files: `ui/modals/channel_settings.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
+  - [x] Overview and permissions
+  - [ ] Full editing
+  - [ ] Webhooks
+  - [ ] Integrations
+- [ ] 🟡 Member moderation: kick, ban, timeout (70%): modals exist, check the flows against the client. Files: `ui/modals/member.rs`, `actions/admin.rs`. Parity: [docs/parity/context-menus.md](parity/context-menus.md)
+- [ ] 🟡 Onboarding, rules, membership screen (0%). Files: new modal. Parity: [docs/parity/navigation.md](parity/navigation.md)
+- [ ] 🟡 Scheduled events (0%). Files: new view, `phoenix-api`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+
+### Themes (80%)
+
+- [x] Dark, Onyx, Midnight
+- [ ] 🟡 Light and high contrast (60%): about 34 high contrast rules and 369 `.theme-light` rules not audited. Files: `theme/`, `ui/*`. Parity: [docs/parity/themes.md](parity/themes.md)
+
+### States (100%)
+
+- [x] Empty, loading and error states
+
+### Account (90%)
+
+- [ ] 🟡 Login: password, 2FA, QR (90%). Files: `ui/login.rs`. Parity: [docs/parity/states.md](parity/states.md)
+  - [ ] Check the QR flow again
+  - [ ] Check the error states again
+
+File paths are relative to `crates/phoenix-app/src/` unless they name another crate.
