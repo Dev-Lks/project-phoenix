@@ -1656,19 +1656,29 @@ pub fn mirrored_image(frame: Option<phoenix_voice::media::VideoFrame>) -> Option
         return Some(img);
     }
     let (w, h) = (f.width / 2, f.height / 2);
-    let mut buf = Vec::with_capacity((w * h * 4) as usize);
-    for y in 0..h {
-        let row = (y * 2 * f.width * 4) as usize;
-        for x in (0..w).rev() {
-            let i = row + (x * 2 * 4) as usize;
-            let p = f.data.get(i..i + 4)?;
-            buf.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
-        }
-    }
-    let frame = image::Frame::new(image::RgbaImage::from_raw(w, h, buf)?);
+    let frame = image::Frame::new(image::RgbaImage::from_raw(w, h, sample_swapped(&f, 2, true)?)?);
     let img = std::sync::Arc::new(gpui::RenderImage::new(vec![frame]));
     retire(CAMERA_FRAME.with(|c| c.borrow_mut().replace((f.pts_us, img.clone()))));
     Some(img)
+}
+
+pub fn sample_swapped(f: &phoenix_voice::media::VideoFrame, step: u32, mirror: bool) -> Option<Vec<u8>> {
+    let (sw, w, h) = (f.width as usize, (f.width / step) as usize, (f.height / step) as usize);
+    let step = step as usize;
+    if w == 0 || h == 0 {
+        return Some(Vec::new());
+    }
+    let src = f.data.get(..((h - 1) * step * sw + (w - 1) * step + 1) * 4)?;
+    let mut buf = vec![0u8; w * h * 4];
+    for (y, out) in buf.chunks_exact_mut(w * 4).enumerate() {
+        let row = &src[y * step * sw * 4..];
+        for (x, o) in out.chunks_exact_mut(4).enumerate() {
+            let sx = if mirror { w - 1 - x } else { x };
+            let p = &row[sx * step * 4..sx * step * 4 + 4];
+            o.copy_from_slice(&[p[2], p[1], p[0], p[3]]);
+        }
+    }
+    Some(buf)
 }
 
 const SOLO_ART: &str = "https://discord.com/assets/664390de11a80444.svg";
@@ -1919,17 +1929,7 @@ pub fn stream_image(owner: Id, own: bool) -> Option<std::sync::Arc<gpui::RenderI
     }
     let rgba = if own {
         let step = if f.width > 1280 { 2 } else { 1 };
-        let (w, h) = (f.width / step, f.height / step);
-        let mut buf = Vec::with_capacity((w * h * 4) as usize);
-        for y in 0..h {
-            let row = (y * step * f.width * 4) as usize;
-            for x in 0..w {
-                let i = row + (x * step * 4) as usize;
-                let p = f.data.get(i..i + 4)?;
-                buf.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
-            }
-        }
-        image::RgbaImage::from_raw(w, h, buf)?
+        image::RgbaImage::from_raw(f.width / step, f.height / step, sample_swapped(&f, step, false)?)?
     } else {
         image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?
     };
@@ -2696,6 +2696,26 @@ mod overlay_click_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn sampled_previews_match_the_per_pixel_reference() {
+        for (fw, fh) in [(7u32, 5u32), (8, 6), (1, 1), (1281, 721)] {
+            let data: Vec<u8> = (0..fw * fh * 4).map(|i| (i * 31 % 251) as u8).collect();
+            let f = phoenix_voice::media::VideoFrame { width: fw, height: fh, pts_us: 1, data: data.into() };
+            for (step, mirror) in [(2, true), (1, false), (2, false)] {
+                let (w, h) = (fw / step, fh / step);
+                let mut want = Vec::new();
+                for y in 0..h {
+                    for x in 0..w {
+                        let sx = if mirror { w - 1 - x } else { x };
+                        let i = ((y * step * fw + sx * step) * 4) as usize;
+                        want.extend_from_slice(&[f.data[i + 2], f.data[i + 1], f.data[i], f.data[i + 3]]);
+                    }
+                }
+                assert_eq!(super::sample_swapped(&f, step, mirror), Some(want), "{fw}x{fh} {step} {mirror}");
+            }
+        }
+    }
+
     #[test]
     fn chat_drawer_state_is_kept_per_channel_and_starts_closed() {
         use super::{chat_open, set_chat_open, toggle_chat};
