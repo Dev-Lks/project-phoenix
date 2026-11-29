@@ -43,16 +43,19 @@ struct Settle {
 
 impl Settle {
     fn pass(&mut self, scope: u64, n: usize, vh: f32, max: f32) -> bool {
-        let reloaded = self.done && n != self.n && (max - self.max).abs() > vh;
+        let reloaded = self.done && max > 0. && n != self.n && (max - self.max).abs() > vh;
         if scope != self.scope || reloaded {
             *self = Settle { scope, n, max, ..Settle::default() };
             return false;
         }
-        self.n = n;
         if self.done {
-            self.max = max;
+            if max > 0. {
+                self.n = n;
+                self.max = max;
+            }
             return true;
         }
+        self.n = n;
         if self.done {
             return true;
         }
@@ -611,6 +614,7 @@ mod tests {
         assert!(s.pass(7, 50, 550., 8200.));
         assert!(s.pass(7, 51, 550., 8260.));
         assert!(s.pass(7, 51, 550., 8000.));
+        assert!(s.pass(7, 0, 550., 0.));
         assert!(!s.pass(7, 100, 550., 36818.));
         assert!(!s.pass(8, 50, 550., 3000.));
         let mut grow = Settle::default();
