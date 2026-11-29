@@ -44,7 +44,7 @@ pub fn composer_button_full(id: &'static str, i: Icon, glyph: f32, hover_bg: boo
     };
     let el = track(div().id(id), k)
         .relative()
-        .when(hover_bg, |d| d.child(fade_layer(k, gpui::transparent_black(), c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED)), 200, 8.)))
+        .when(hover_bg, |d| d.child(fade_layer(k, gpui::transparent_black(), c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED)), 200, EASE, 8.)))
         .group(id)
         .size(z(32.))
         .flex_none()
@@ -223,8 +223,8 @@ pub fn mix(a: gpui::Hsla, b: gpui::Hsla, t: f32) -> gpui::Hsla {
     gpui::Rgba { r: l(a.r, b.r), g: l(a.g, b.g), b: l(a.b, b.b), a: l(a.a, b.a) }.into()
 }
 
-pub fn fade_layer(key: u64, rest: gpui::Hsla, hover: gpui::Hsla, ms: u64, radius: f32) -> gpui::AnyElement {
-    fade_layer_pressed(key, rest, hover, None, ms, radius)
+pub fn fade_layer(key: u64, rest: gpui::Hsla, hover: gpui::Hsla, ms: u64, curve: gpui::CubicBezier, radius: f32) -> gpui::AnyElement {
+    fade_layer_pressed(key, rest, hover, None, ms, curve, radius)
 }
 
 pub fn fade_layer_pressed(
@@ -233,6 +233,7 @@ pub fn fade_layer_pressed(
     hover: gpui::Hsla,
     pressed: Option<(&'static str, gpui::Hsla)>,
     ms: u64,
+    curve: gpui::CubicBezier,
     radius: f32,
 ) -> gpui::AnyElement {
     use gpui::{IntoElement, PresentTransitionExt};
@@ -245,7 +246,7 @@ pub fn fade_layer_pressed(
     }
     let t = state.and_then(|(_, at)| {
         (at.elapsed().as_millis() < ms as u128)
-            .then(|| gpui::Transition::ease(std::time::Duration::from_millis(ms), EASE_OUT_QUAD).start(at).background(from, to))
+            .then(|| gpui::Transition::ease(std::time::Duration::from_millis(ms), curve).start(at).background(from, to))
     });
     layer.present_transition(gpui::ElementId::NamedInteger("fade-pt".into(), key), t).into_any_element()
 }
@@ -253,6 +254,8 @@ pub fn fade_layer_pressed(
 pub const EASE_OUT_QUAD: gpui::CubicBezier = gpui::CubicBezier(0.25, 0.46, 0.45, 0.94);
 
 pub const EASE: gpui::CubicBezier = gpui::CubicBezier(0.25, 0.1, 0.25, 1.);
+
+pub const EASE_OUT: gpui::CubicBezier = gpui::CubicBezier(0., 0., 0.58, 1.);
 
 pub fn opacity_fade(key: u64, ms: u64, el: Div) -> gpui::AnyElement {
     use gpui::{IntoElement, PresentTransitionExt};
@@ -351,7 +354,7 @@ pub fn header_button_disabled(id: &'static str, path: gpui::SharedString, label:
         .map(|d| hide_tip_on_click(d, k))
 }
 
-pub fn fade_to(key: u64, on: bool, rest: gpui::Hsla, hover: gpui::Hsla, ms: u64, radius: f32) -> gpui::AnyElement {
+pub fn fade_to(key: u64, on: bool, rest: gpui::Hsla, hover: gpui::Hsla, ms: u64, curve: gpui::CubicBezier, radius: f32) -> gpui::AnyElement {
     HOVER.with(|h| {
         let mut h = h.borrow_mut();
         match h.get(&key) {
@@ -364,7 +367,7 @@ pub fn fade_to(key: u64, on: bool, rest: gpui::Hsla, hover: gpui::Hsla, ms: u64,
             }
         }
     });
-    fade_layer(key, rest, hover, ms, radius)
+    fade_layer(key, rest, hover, ms, curve, radius)
 }
 
 pub fn tip_transition(origin: (f32, f32)) -> gpui::Transition {

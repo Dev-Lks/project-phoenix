@@ -187,7 +187,7 @@ pub fn panel_button(id: impl Into<gpui::ElementId>, glyph: AnyElement, red: bool
     };
     crate::ui::states::track(div().id(id), key)
         .relative()
-        .child(crate::ui::states::fade_layer(key, rest, hover, 200, 8.))
+        .child(crate::ui::states::fade_layer(key, rest, hover, 200, crate::ui::states::EASE, 8.))
         .size(z(32.))
         .flex_none()
         .rounded(z(8.))

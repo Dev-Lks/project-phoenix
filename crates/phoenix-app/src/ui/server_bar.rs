@@ -1050,6 +1050,7 @@ fn home(app: &PhoenixApp, entity: &Entity<PhoenixApp>) -> AnyElement {
                     c(Palette::GUILD_ICON_BG),
                     c(Palette::BLURPLE),
                     150,
+                    crate::ui::states::EASE_OUT,
                     ICON_RADIUS,
                 ))
                 .child(svg().path(crate::icons::path("discord-logo")).size(z(24.)).flex_none().text_color(if selected || hover { gpui::white() } else { c(Palette::TEXT_NORMAL) })),
@@ -1091,6 +1092,7 @@ fn favorites(app: &PhoenixApp, entity: &Entity<PhoenixApp>) -> Option<AnyElement
                         c(Palette::GUILD_ICON_BG),
                         c(Palette::BLURPLE),
                         150,
+                        crate::ui::states::EASE_OUT,
                         ICON_RADIUS,
                     ))
                     .child(svg().path(crate::icons::path("star")).size(z(20.)).flex_none().text_color(if selected || hover { gpui::white() } else { c(Palette::TEXT_NORMAL) })),
@@ -1461,6 +1463,7 @@ fn action(entity: &Entity<PhoenixApp>, id: &'static str, i: Icon, label: SharedS
                     c(Palette::GUILD_ICON_BG),
                     c(Palette::BLURPLE),
                     150,
+                    crate::ui::states::EASE_OUT,
                     ICON_RADIUS,
                 ))
                 .flex()

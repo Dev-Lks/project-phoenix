@@ -390,6 +390,7 @@ fn normal_pill(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, ix:
                 tk(idx::REACTION_BACKGROUND_HOVER),
                 Some(("reaction", tk(idx::REACTION_BACKGROUND_ACTIVE))),
                 100,
+                crate::ui::states::EASE,
                 8.,
             ))
             .border_color(if hc { tk(idx::BORDER_SUBTLE) } else { gpui::transparent_black() })

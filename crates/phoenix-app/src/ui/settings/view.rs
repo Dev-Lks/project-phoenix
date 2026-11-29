@@ -391,6 +391,7 @@ fn nav_item(id: impl Into<String>, icon: &str, label: impl Into<SharedString>, s
                 c(tok(idx::BACKGROUND_MOD_MUTED)),
                 c(tok(idx::BACKGROUND_MOD_NORMAL)),
                 300,
+                crate::ui::states::EASE,
                 8.,
             ))
         })

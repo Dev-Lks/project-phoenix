@@ -140,47 +140,142 @@ pub fn nearest(values: &[f32], value: f32) -> usize {
 
 pub const SWITCH_ROW: &str = "phx-switch-row";
 
-pub fn switch(id: impl Into<ElementId>, on: bool) -> gpui::Stateful<Div> {
-    let (bg, border, hbg, hborder) = if on {
-        (
-            idx::SWITCH_BACKGROUND_SELECTED_DEFAULT,
-            idx::SWITCH_BORDER_SELECTED_DEFAULT,
-            idx::SWITCH_BACKGROUND_SELECTED_HOVER,
-            idx::SWITCH_BORDER_SELECTED_HOVER,
-        )
+thread_local! {
+    static SWITCH_STATE: std::cell::RefCell<std::collections::HashMap<u64, (bool, u64)>> = Default::default();
+}
+
+const SWITCH_GROUP: &str = "phx-switch";
+
+const SWITCH_STOPS: [f32; 4] = [0., 0.1, 0.9, 1.];
+
+fn switch_stop<T: Copy>(stops: &[f32], out: &[T], p: f32, lerp: impl Fn(T, T, f32) -> T) -> T {
+    let p = p.clamp(0., 1.);
+    for w in 0..stops.len() - 1 {
+        if p <= stops[w + 1] {
+            let span = stops[w + 1] - stops[w];
+            let t = if span > 0. { (p - stops[w]) / span } else { 1. };
+            return lerp(out[w], out[w + 1], t);
+        }
+    }
+    out[out.len() - 1]
+}
+
+pub fn switch_thumb_rect(on: bool, p: f32, reduced: bool) -> [f32; 5] {
+    if reduced {
+        return [4., 4., 16., 16., 8.];
+    }
+    let frames: [[f32; 6]; 5] = [
+        [4., 4., 2.5, 1., 2.5, 4.],
+        [4., 7., 2.5, 7., 2.5, 4.],
+        [16., 16., 19., 22., 19., 16.],
+        [16., 10., 19., 10., 19., 16.],
+        [8., 5., 9.5, 5., 9.5, 8.],
+    ];
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    let mut out = [0.; 5];
+    for (k, f) in frames.iter().enumerate() {
+        out[k] = if on {
+            let mut r = *f;
+            r.reverse();
+            switch_stop(&[0., 0.3, 0.5, 0.8, 0.9, 1.], &r, p, lerp)
+        } else {
+            switch_stop(&[0., 0.1, 0.2, 0.5, 0.7, 1.], f, p, lerp)
+        };
+    }
+    out
+}
+
+pub fn switch_thumb_left(p: f32, reduced: bool) -> f32 {
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    if reduced {
+        switch_stop(&SWITCH_STOPS, &[1., 1., 24., 24.], p, lerp)
     } else {
-        (idx::SWITCH_BACKGROUND_DEFAULT, idx::SWITCH_BORDER_DEFAULT, idx::SWITCH_BACKGROUND_HOVER, idx::SWITCH_BORDER_HOVER)
+        switch_stop(&[0., 0.1, 0.4, 0.6, 0.9, 1.], &[1., 1., 1., 24., 24., 24.], p, lerp)
+    }
+}
+
+fn switch_body(on: bool, p: f32, reduced: bool) -> Div {
+    use crate::ui::states::mix;
+    let col = |i| c(tok(i));
+    let at_rest = p <= 0. || p >= 1.;
+    let bg = switch_stop(
+        &SWITCH_STOPS,
+        &[
+            col(idx::SWITCH_BACKGROUND_DEFAULT),
+            col(idx::SWITCH_BACKGROUND_DEFAULT),
+            col(idx::SWITCH_BACKGROUND_ACTIVE),
+            col(idx::SWITCH_BACKGROUND_SELECTED_DEFAULT),
+        ],
+        p,
+        mix,
+    );
+    let border = switch_stop(
+        &SWITCH_STOPS,
+        &[
+            col(idx::SWITCH_BORDER_DEFAULT),
+            col(idx::SWITCH_BORDER_DEFAULT),
+            col(idx::SWITCH_BORDER_SELECTED_DEFAULT),
+            col(idx::SWITCH_BORDER_SELECTED_DEFAULT),
+        ],
+        p,
+        mix,
+    );
+    let thumb = switch_stop(
+        &SWITCH_STOPS,
+        &[
+            col(idx::SWITCH_THUMB_BACKGROUND_DEFAULT),
+            col(idx::SWITCH_THUMB_BACKGROUND_DEFAULT),
+            col(idx::SWITCH_THUMB_BACKGROUND_SELECTED_DEFAULT),
+            col(idx::SWITCH_THUMB_BACKGROUND_SELECTED_DEFAULT),
+        ],
+        p,
+        mix,
+    );
+    let selected = p >= 0.5;
+    let [x, y, w, h, r] = switch_thumb_rect(on, p, reduced);
+    let [px, py, pw, ph, pr] = switch_thumb_rect(on, if on { 0.9 } else { 0.1 }, reduced);
+    let (hbg, hborder) = if selected {
+        (idx::SWITCH_BACKGROUND_SELECTED_HOVER, idx::SWITCH_BORDER_SELECTED_HOVER)
+    } else {
+        (idx::SWITCH_BACKGROUND_HOVER, idx::SWITCH_BORDER_HOVER)
     };
     div()
-        .id(id.into())
-        .relative()
-        .flex_none()
-        .w(z(48.))
-        .h(z(24.))
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
         .rounded(z(16.))
         .border_1()
-        .border_color(c(tok(border)))
-        .bg(c(tok(bg)))
-        .cursor_pointer()
-        .hover(move |d| d.bg(c(tok(hbg))).border_color(c(tok(hborder))))
-        .when(on, |d| {
-            d.active(|d| d.bg(c(tok(idx::SWITCH_BACKGROUND_ACTIVE))))
-                .group_active(SWITCH_ROW, |d| d.bg(c(tok(idx::SWITCH_BACKGROUND_ACTIVE))))
+        .border_color(border)
+        .bg(bg)
+        .when(at_rest, |d| {
+            d.group_hover(SWITCH_GROUP, move |d| d.bg(c(tok(hbg))).border_color(c(tok(hborder))))
+                .when(selected, |d| {
+                    d.group_active(SWITCH_GROUP, |d| d.bg(c(tok(idx::SWITCH_BACKGROUND_ACTIVE))))
+                        .group_active(SWITCH_ROW, |d| d.bg(c(tok(idx::SWITCH_BACKGROUND_ACTIVE))))
+                })
+                .when(!selected, |d| d.group_active(SWITCH_GROUP, |d| d.bg(c(tok(idx::SWITCH_BACKGROUND_DEFAULT)))))
         })
         .child(
             div()
                 .absolute()
                 .top(z(-1.))
-                .left(z(if on { 23. } else { 0. }))
+                .left(z(switch_thumb_left(p, reduced) - 1.))
                 .size(z(24.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(div().size(z(16.)).rounded_full().bg(c(tok(if on {
-                    idx::SWITCH_THUMB_BACKGROUND_SELECTED_DEFAULT
-                } else {
-                    idx::SWITCH_THUMB_BACKGROUND_DEFAULT
-                }))))
+                .child(
+                    div()
+                        .absolute()
+                        .left(z(x))
+                        .top(z(y))
+                        .w(z(w))
+                        .h(z(h))
+                        .rounded(z(r))
+                        .bg(thumb)
+                        .when(at_rest && !reduced, |d| {
+                            d.group_active(SWITCH_GROUP, move |d| d.left(z(px)).top(z(py)).w(z(pw)).h(z(ph)).rounded(z(pr)))
+                                .group_active(SWITCH_ROW, move |d| d.left(z(px)).top(z(py)).w(z(pw)).h(z(ph)).rounded(z(pr)))
+                        }),
+                )
                 .when(crate::ui::settings::effects::switch_icons(), |d| {
                     d.child(
                         gpui::svg()
@@ -188,11 +283,49 @@ pub fn switch(id: impl Into<ElementId>, on: bool) -> gpui::Stateful<Div> {
                             .top_0()
                             .left_0()
                             .size(z(24.))
-                            .path(if on { crate::ui::status_svg::SWITCH_ON } else { crate::ui::status_svg::SWITCH_OFF })
-                            .text_color(c(tok(if on { idx::SWITCH_THUMB_ICON_ACTIVE } else { idx::SWITCH_THUMB_ICON_DEFAULT }))),
+                            .path(if selected { crate::ui::status_svg::SWITCH_ON } else { crate::ui::status_svg::SWITCH_OFF })
+                            .text_color(c(tok(if selected { idx::SWITCH_THUMB_ICON_ACTIVE } else { idx::SWITCH_THUMB_ICON_DEFAULT }))),
                     )
                 }),
         )
+}
+
+pub fn switch(id: impl Into<ElementId>, on: bool) -> gpui::Stateful<Div> {
+    use gpui::AnimationExt;
+    let id: ElementId = id.into();
+    let k = crate::ui::states::key(("phx-switch", &id));
+    let generation = SWITCH_STATE.with(|m| {
+        let mut m = m.borrow_mut();
+        match m.get(&k).copied() {
+            Some((was, g)) if was != on => {
+                m.insert(k, (on, g + 1));
+                Some(g + 1)
+            }
+            Some((_, g)) => Some(g),
+            None => {
+                m.insert(k, (on, 0));
+                None
+            }
+        }
+    });
+    let reduced = crate::ui::settings::effects::reduced_motion();
+    let body = match generation {
+        Some(g) if g > 0 => {
+            let ms = if reduced { 200 } else { 300 };
+            let (from, to) = if on { (0., 1.) } else { (1., 0.) };
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .with_animation(("phx-switch-anim", g as usize), gpui::Animation::new(std::time::Duration::from_millis(ms)), move |d, t| {
+                    d.child(switch_body(on, from + (to - from) * t, reduced))
+                })
+                .into_any_element()
+        }
+        _ => switch_body(on, if on { 1. } else { 0. }, reduced).into_any_element(),
+    };
+    div().id(id).group(SWITCH_GROUP).relative().flex_none().w(z(48.)).h(z(24.)).cursor_pointer().child(body)
 }
 
 pub fn radio_indicator(selected: bool) -> Div {
@@ -291,6 +424,10 @@ pub enum BtnKind {
     Expressive,
 }
 
+const MANA_HOVER_MS: u64 = 150;
+
+const MANA_GROUP: &str = "mana-btn";
+
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: BtnKind) -> gpui::Stateful<Div> {
     use idx::*;
     let [bg, fg, border, hbg, hfg, hborder, abg, afg, aborder] = match kind {
@@ -362,8 +499,28 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
         ],
     };
     let label: SharedString = label.into();
-    crate::ui::a11y::named(div().id(id.into()), gpui::Role::Button, || label.clone())
-        .flex()
+    let id: ElementId = id.into();
+    let k = crate::ui::states::key(("mana-btn", &id));
+    let fading = crate::ui::states::state(k).is_some_and(|(on, at)| on && at.elapsed() < std::time::Duration::from_millis(MANA_HOVER_MS));
+    let root = crate::ui::states::track(crate::ui::a11y::named(div().id(id), gpui::Role::Button, || label.clone()), k).relative();
+    let root = if fading {
+        root.bg(gpui::transparent_black())
+            .text_color(c(tok(hfg)))
+            .border_color(c(tok(hborder)))
+            .group(MANA_GROUP)
+            .child(crate::ui::states::fade_layer_pressed(
+                k,
+                c(tok(bg)),
+                c(tok(hbg)),
+                Some((MANA_GROUP, c(tok(abg)))),
+                MANA_HOVER_MS,
+                crate::ui::states::EASE_OUT,
+                8.,
+            ))
+    } else {
+        root.bg(c(tok(bg))).border_color(c(tok(border))).text_color(c(tok(fg))).hover(move |s| s.bg(c(tok(hbg))).text_color(c(tok(hfg))).border_color(c(tok(hborder))))
+    };
+    root.flex()
         .flex_none()
         .items_center()
         .justify_center()
@@ -372,18 +529,14 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
         .px(z(16.))
         .rounded(z(8.))
         .border_1()
-        .border_color(c(tok(border)))
-        .bg(c(tok(bg)))
-        .hover(move |s| s.bg(c(tok(hbg))).text_color(c(tok(hfg))).border_color(c(tok(hborder))))
         .active(move |s| s.bg(c(tok(abg))).text_color(c(tok(afg))).border_color(c(tok(aborder))))
         .cursor_pointer()
         .text_size(z(16.))
         .line_height(z(20.))
         .font_weight(FontWeight::MEDIUM)
-        .text_color(c(tok(fg)))
         .whitespace_nowrap()
         .max_w_full()
-        .child(div().min_w_0().truncate().child(label))
+        .child(div().relative().min_w_0().truncate().child(label))
 }
 
 pub fn button_icon(id: impl Into<ElementId>, icon: &'static str, label: impl Into<SharedString>, kind: BtnKind) -> gpui::Stateful<Div> {

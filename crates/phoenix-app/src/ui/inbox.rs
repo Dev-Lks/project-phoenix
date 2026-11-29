@@ -596,7 +596,7 @@ fn tab_bar(sel: InboxTab, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .pb(z(16.))
                 .flex()
                 .justify_center()
-                .cursor_pointer()
+                .when(!on, |d| d.cursor_pointer())
                 .text_size(z(14.))
                 .line_height(z(20.))
                 .font_weight(FontWeight::SEMIBOLD)
@@ -2164,6 +2164,7 @@ fn group_dm(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement
                     gpui::transparent_black(),
                     tk(idx::BACKGROUND_MOD_SUBTLE),
                     200,
+                    crate::ui::states::EASE,
                     8.,
                 ))
                 .h(z(48.))
