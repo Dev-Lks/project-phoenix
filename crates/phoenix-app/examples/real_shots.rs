@@ -2450,6 +2450,20 @@ fn main() -> anyhow::Result<()> {
                                     let g = phoenix_app::ui::modals::server_settings::roles::add_link(&serde_json::json!([]), "steam");
                                     e.links = Some(phoenix_app::ui::modals::server_settings::roles::add_link(&g, "twitch"));
                                 }
+                                "drafts" => {
+                                    if let Some(next) = roles.iter().filter(|o| o.get("id") != r.get("id") && o.get("managed").and_then(|m| m.as_bool()) != Some(true)).next() {
+                                        e.hoist = !e.hoist;
+                                        s.role_drafts.push(e);
+                                        e = Editor::new(next, false);
+                                        e.mention = !e.mention;
+                                    }
+                                }
+                                "drag" => {
+                                    let id = |v: &serde_json::Value| v.get("id").and_then(|i| i.as_str()).and_then(|i| i.parse::<u64>().ok()).unwrap_or(0);
+                                    if let Some(last) = roles.iter().rev().find(|o| o.get("managed").and_then(|m| m.as_bool()) != Some(true)) {
+                                        s.drag = Some(phoenix_app::ui::modals::server_settings::roles::Drag { id: id(last), over: 1 });
+                                    }
+                                }
                                 _ => {}
                             }
                             s.role = Some(e);
@@ -2460,6 +2474,11 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 phoenix_app::ui::modals::server_settings::with_state(|s| match which.as_str() {
+                    "roles-empty" => {
+                        let everyone = s.guild.0.to_string();
+                        let only: Vec<serde_json::Value> = s.list("roles").iter().filter(|r| r.get("id").and_then(|i| i.as_str()) == Some(everyone.as_str())).cloned().collect();
+                        s.data.insert("roles", serde_json::Value::Array(only));
+                    }
                     "prune" => s.prune = Some(phoenix_app::ui::modals::server_settings::people::Prune::default()),
                     "prune-open" => {
                         s.prune = Some(phoenix_app::ui::modals::server_settings::people::Prune { roles_open: true, ..Default::default() })
