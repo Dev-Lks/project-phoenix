@@ -450,7 +450,7 @@ pub(crate) fn roles_section(app: &PhoenixApp, guild: Option<Id>, uid: Id, cx: &m
             .flex_col()
             .gap(z(4.))
             .child(section_heading(if roles.len() == 1 { crate::t!("profile.role") } else { crate::t!("profile.roles") }))
-            .child(roles_block(app, guild, uid, roles, cx))
+            .child(roles_block(app, guild, uid, roles, true, cx))
     })
 }
 
@@ -731,6 +731,7 @@ fn guild_tag_pill(
 }
 
 const ROLE_ROW_W: f32 = 268.;
+const FULL_ROLE_ROW_W: f32 = 336.;
 
 fn role_text_w(cx: &gpui::App, s: &str) -> f32 {
     let ts = cx.text_system();
@@ -773,7 +774,7 @@ fn roles_fit(widths: &[f32], second_row: f32) -> (usize, usize) {
     (shown, row2)
 }
 
-fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::model::Role>, cx: &mut Context<PhoenixApp>) -> Div {
+fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::model::Role>, all: bool, cx: &mut Context<PhoenixApp>) -> Div {
     let entity = cx.entity();
     let removable: Vec<bool> = roles.iter().map(|r| guild.is_some_and(|g| role_removable(app, g, uid, r))).collect();
     let widths: Vec<f32> = roles
@@ -790,8 +791,8 @@ fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::m
     let add_w = if can_add { 28. } else { 0. };
     let expand_w = 2. + 6. + 8. + role_text_w(cx, &format!("+{total}")) + 4.;
     let second_row = (ROLE_ROW_W - expand_w - add_w).max(60.);
-    let (shown, row2) = if expanded { (total, total) } else { roles_fit(&widths, second_row) };
-    let toggle = (shown < total || expanded).then(|| {
+    let (shown, row2) = if expanded || all { (total, total) } else { roles_fit(&widths, second_row) };
+    let toggle = (!all && (shown < total || expanded)).then(|| {
         let label = if expanded { crate::t!("profile.roles_collapse") } else { crate::t!("profile.roles_view_all") };
         div()
             .id(("profile-roles-toggle", uid.0))
@@ -856,7 +857,7 @@ fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::m
             )
     });
     div().mt(z(2.)).flex().flex_wrap().gap(z(4.)).children(roles.into_iter().take(shown).enumerate().map(|(i, r)| {
-        let cap = if !expanded && shown < total && i >= row2 { second_row } else { ROLE_ROW_W };
+        let cap = if all { FULL_ROLE_ROW_W } else if !expanded && shown < total && i >= row2 { second_row } else { ROLE_ROW_W };
         let clipped = widths.get(i).is_some_and(|w| *w > cap);
         let remove = guild.filter(|g| role_removable(app, *g, uid, &r)).map(|g| {
             let e = entity.clone();
@@ -1324,7 +1325,7 @@ fn popout_card_inner(
         body = body.child(div().pb(z(8.)).child(s));
     }
     if guild.is_some() && !i.roles.is_empty() {
-        body = body.child(roles_block(app, guild, uid, i.roles.clone(), cx));
+        body = body.child(roles_block(app, guild, uid, i.roles.clone(), false, cx));
     }
 
     let footer = if uid == app.me.id {
@@ -1759,6 +1760,22 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
         .children(crate::ui::profile_toolbar::toast(uid, BANNER))
         .child(div().h(z(220. - BANNER)).flex_none())
         .child(pbody);
+    let effect = i
+        .prof
+        .and_then(|p| p.effect_sku)
+        .and_then(|s| crate::ui::profile_fx::product(app, s, cx))
+        .and_then(|c| crate::ui::profile_fx::effect(app, &c, pw, cx));
+    let profile = match effect {
+        None => profile.into_any_element(),
+        Some(e) => div()
+            .relative()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .child(profile.flex_1().min_h_0())
+            .child(div().absolute().top_0().left_0().w(z(pw)).bottom_0().rounded_t(z(16.)).overflow_hidden().child(e))
+            .into_any_element(),
+    };
 
     let mutual_f = i.prof.map(|p| p.mutual_friends_count).unwrap_or(0);
     let shared_servers: Vec<_> = i.prof.into_iter().flat_map(|p| p.mutual_guild_ids.iter())
@@ -1782,7 +1799,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
             .id(("profile-modal-tab", n as u64))
             .group(SharedString::from(format!("profile-modal-tab-{n}")))
             .relative()
-            .map(|d| if n == TAB_SERVERS { d.flex_shrink(1.).min_w_0().overflow_hidden().text_ellipsis() } else { d.flex_none() })
+            .flex_none()
             .whitespace_nowrap()
             .when(n != first, |d| d.ml(z(30.)))
             .pb(z(16.))
@@ -1938,11 +1955,12 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
         .pt(z(20.))
         .child(
             div()
+                .id("profile-modal-tabs")
                 .flex()
                 .ml(z(GUTTER))
                 .mr(z(16.))
                 .mt(z(4.))
-                .overflow_hidden()
+                .overflow_x_scroll()
                 .border_b_1()
                 .border_color(c(tok(idx::BORDER_SUBTLE)))
                 .children(has_board.then(|| tab(TAB_BOARD, crate::t!("pe.tab.board"))))
