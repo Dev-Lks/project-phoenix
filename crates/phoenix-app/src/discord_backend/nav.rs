@@ -709,9 +709,13 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
         NavRequest::Relationship { user, action } => {
             let (m, path, body) = rel_request(user.0, &action);
             if matches!(action, RelAction::AddByTag { .. } | RelAction::Accept) {
-                return match rest.request_json(m, &path, body).await {
+                let context = rel_context(&action);
+                return match send_with_captcha(rest, m, &path, body, &context).await {
                     Ok(_) => Ok(NavReply::Done),
-                    Err(e) => Err(BackendError(add_friend_failure(&e).encode())),
+                    Err(e) => {
+                        tracing::warn!(path, error = %e, "relationship request failed");
+                        Err(BackendError(add_friend_failure(&e).encode()))
+                    }
                 };
             }
             call(m, path, body).await?;
@@ -811,6 +815,39 @@ pub(crate) fn reject_batches(ids: &[Id]) -> Vec<(Method, String, Option<Value>)>
         .collect()
 }
 
+pub(crate) fn rel_context(action: &RelAction) -> Vec<(&'static str, String)> {
+    let location = match action {
+        RelAction::AddByTag { .. } => "Add Friend",
+        _ => "Friends",
+    };
+    let raw = serde_json::to_string(&json!({ "location": location })).unwrap_or_default();
+    vec![("x-context-properties", base64::engine::general_purpose::STANDARD.encode(raw))]
+}
+
+async fn send_with_captcha(
+    rest: &phoenix_api::rest::RestClient,
+    m: Method,
+    path: &str,
+    body: Option<Value>,
+    context: &[(&'static str, String)],
+) -> Result<Value, phoenix_api::Error> {
+    let solver = super::account::captcha_solver();
+    let mut extra = context.to_vec();
+    for _ in 0..3 {
+        match rest.request_json_with(m.clone(), path, body.clone(), &extra).await {
+            Err(phoenix_api::Error::CaptchaRequired { body: challenge, sitekey }) => match solver((*challenge).clone()).await {
+                Some(s) => {
+                    extra = context.to_vec();
+                    extra.extend(s.headers());
+                }
+                None => return Err(phoenix_api::Error::CaptchaRequired { body: challenge, sitekey }),
+            },
+            other => return other,
+        }
+    }
+    rest.request_json_with(m, path, body, &extra).await
+}
+
 fn add_friend_failure(e: &phoenix_api::Error) -> crate::ui::home::add_friend::Failure {
     use crate::ui::home::add_friend::Failure;
     match e {
@@ -820,6 +857,7 @@ fn add_friend_failure(e: &phoenix_api::Error) -> crate::ui::home::add_friend::Fa
             note_rejected: serde_json::from_str::<Value>(raw).ok().is_some_and(|v| v.get("note").is_some_and(|n| !n.is_null())),
         },
         phoenix_api::Error::RateLimited { .. } => Failure { status: 429, code: None, note_rejected: false },
+        phoenix_api::Error::CaptchaRequired { .. } => Failure { status: 400, code: Some(crate::ui::home::add_friend::CAPTCHA_FAILED), note_rejected: false },
         _ => Failure { status: 0, code: None, note_rejected: false },
     }
 }
@@ -895,6 +933,16 @@ mod rel_tests {
         assert_eq!((f.status, f.code, f.note_rejected), (400, Some(80007), false));
         let e = phoenix_api::Error::Api { status: 400, body: Box::default(), raw: r#"{"note":["bad"]}"#.into() };
         assert!(add_friend_failure(&e).note_rejected);
+        let e = phoenix_api::Error::CaptchaRequired { sitekey: None, body: Box::default() };
+        assert_eq!(add_friend_failure(&e).code, Some(crate::ui::home::add_friend::CAPTCHA_FAILED));
+    }
+
+    #[test]
+    fn add_friend_sends_the_client_context() {
+        let h = rel_context(&RelAction::AddByTag { tag: "wumpus".into(), note: None });
+        assert_eq!(h[0].0, "x-context-properties");
+        let raw = base64::engine::general_purpose::STANDARD.decode(&h[0].1).unwrap();
+        assert_eq!(raw, br#"{"location":"Add Friend"}"#);
     }
 }
 
