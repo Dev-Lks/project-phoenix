@@ -262,6 +262,23 @@ thread_local! {
     static ATTACH_BTN: std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { std::cell::Cell::new(None) };
 }
 
+fn can_attach(app: &PhoenixApp) -> bool {
+    let guild = app.selected_channel.and_then(|ch| app.channels.get(&ch)).and_then(|c| c.guild);
+    guild.is_none() || (crate::actions::has(app, guild, 1 << 15) && crate::actions::has(app, guild, 1 << 11))
+}
+
+fn attach_click(a: &mut PhoenixApp, ev: &gpui::ClickEvent, cx: &mut Context<PhoenixApp>) {
+    if ev.click_count() >= 2 {
+        a.chat.attach_menu = false;
+        if can_attach(a) {
+            a.prompt_attach(cx);
+        }
+    } else {
+        a.chat.attach_menu = !a.chat.attach_menu;
+    }
+    cx.notify();
+}
+
 fn attach_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
     use crate::ui::context_menu::{self, MenuItem};
     if !app.chat.attach_menu {
@@ -284,8 +301,12 @@ fn attach_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::A
         .channels
         .get(&ch)
         .is_some_and(|c| c.guild.is_some() && matches!(c.kind, crate::model::ChannelKind::Text | crate::model::ChannelKind::Announcement));
-    let mut items = vec![MenuItem::action(crate::t!("attach.upload"), Some(crate::icons::path("attach/file-up")), act(|a, _, _, cx| a.prompt_attach(cx)))];
-    if !app.composer.read(cx).value().trim().is_empty() {
+    let attach_ok = can_attach(app);
+    let mut items = Vec::new();
+    if attach_ok {
+        items.push(MenuItem::action(crate::t!("attach.upload"), Some(crate::icons::path("attach/file-up")), act(|a, _, _, cx| a.prompt_attach(cx))));
+    }
+    if attach_ok && !app.composer.read(cx).value().trim().is_empty() {
         items.push(MenuItem::action(crate::t!("attach.text_file"), Some(crate::icons::path("attach/file-up")), act(|a, _, w, cx| a.upload_text_as_file(w, cx))));
     }
     if thread_ok {
@@ -309,6 +330,21 @@ fn attach_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::A
         items.push(MenuItem::submenu_with_icon(crate::t!("attach.schedule"), "inbox/schedule", super::scheduled::menu_items(&me, ch)));
     }
     items.push(MenuItem::action(crate::t!("attach.voice"), Some(crate::icons::path("mic")), act(|a, _, _, cx| super::voice_message::start(a, cx))));
+    let toggle = {
+        let e = e.clone();
+        move |ev: &gpui::MouseDownEvent, _: &mut Window, cx: &mut gpui::App| {
+            cx.stop_propagation();
+            let count = ev.click_count;
+            let _ = e.update(cx, |a, cx| {
+                a.chat.attach_menu = false;
+                context_menu::reset_state();
+                if count >= 2 && can_attach(a) {
+                    a.prompt_attach(cx);
+                }
+                cx.notify();
+            });
+        }
+    };
     let dismiss: context_menu::Dismiss = std::rc::Rc::new(move |_, cx| {
         let _ = e.update(cx, |a, cx| {
             a.chat.attach_menu = false;
@@ -316,7 +352,18 @@ fn attach_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::A
         });
     });
     let pos = gpui::point(b.origin.x, b.origin.y - z(8.));
-    Some(context_menu::render_anchored(pos, gpui::Anchor::BottomLeft, items, dismiss))
+    let hit = gpui::deferred(
+        gpui::anchored()
+            .position(b.origin)
+            .child(div().id("attach-menu-toggle").w(b.size.width).h(b.size.height).occlude().on_mouse_down(gpui::MouseButton::Left, toggle)),
+    )
+    .with_priority(11);
+    Some(
+        div()
+            .child(context_menu::render_anchored(pos, gpui::Anchor::BottomLeft, items, dismiss))
+            .child(hit)
+            .into_any_element(),
+    )
 }
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> gpui::AnyElement {
@@ -474,10 +521,7 @@ fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
                                         .ml(z(-16.))
                                         .mr(z(10.))
                                         .child(
-                                            crate::ui::states::composer_button("attach", Icon::Plus).on_click(cx.listener(|a, _, _, cx| {
-                                                a.chat.attach_menu = !a.chat.attach_menu;
-                                                cx.notify();
-                                            })),
+                                            crate::ui::states::composer_button("attach", Icon::Plus).on_click(cx.listener(|a, ev, _, cx| attach_click(a, ev, cx))),
                                         )
                                         .child(
                                             gpui::canvas(|b, _, _| ATTACH_BTN.with(|c| c.set(Some(b))), |_, _, _, _| ())
