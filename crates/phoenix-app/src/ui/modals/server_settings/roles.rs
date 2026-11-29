@@ -1898,7 +1898,7 @@ pub fn links_modal(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyE
                         div()
                             .flex()
                             .flex_col()
-                            .flex_shrink()
+                            .flex_shrink(1.)
                             .min_w_0()
                             .overflow_hidden()
                             .child(text(kit::s(a, "name"), 12., 16., FontWeight::SEMIBOLD, idx::TEXT_STRONG).truncate())
