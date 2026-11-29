@@ -10,7 +10,7 @@ use crate::{
     media::emoji::CustomEmoji,
     model::Id,
     theme::{c, generated::idx, tok, z},
-    ui::controls::{BtnKind, button_icon, button_sm},
+    ui::controls::{BtnKind, button_sm},
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -167,9 +167,19 @@ pub fn toggle(app: &mut PhoenixApp, key: SharedString, token: SharedString, cx: 
     let Some(e) = custom else { return };
     let fut = app.backend.emoji_source(Id(e.id));
     cx.spawn(async move |this, cx| {
-        let v = fut.await.ok();
+        let v = match fut.await {
+            Ok(v) => Some(v),
+            Err(err) => {
+                tracing::debug!(emoji = e.id, error = %err.0, "emoji source failed");
+                None
+            }
+        };
         let _ = this.update(cx, |a, cx| {
             let src = v.as_ref().and_then(parse_source);
+            match &src {
+                Some(Source::Guild(g)) => tracing::debug!(emoji = e.id, guild = g.id, discoverable = g.discoverable, presence = ?g.presence, emojis = g.emojis.len(), "emoji source"),
+                other => tracing::debug!(emoji = e.id, ok = v.is_some(), raw = ?v.as_ref().and_then(|v| v.get("type")), parsed = ?other, "emoji source"),
+            }
             let joined_ids: Vec<Id> = a.guilds.iter().map(|g| g.id).collect();
             OPEN.with_borrow_mut(|o| {
                 let Some(o) = o.as_mut().filter(|o| o.key == key) else { return };
@@ -337,11 +347,10 @@ fn guild_row(entity: &Entity<PhoenixApp>, g: &SourceGuild, joined: bool, join_in
 fn cta_button(entity: &Entity<PhoenixApp>, kind: Cta, guild: Option<u64>) -> Option<AnyElement> {
     let e = entity.clone();
     let b = match kind {
-        Cta::GetPremium => button_icon("emoji-pop-nitro", "nitro", crate::t!("emoji.popout.get_nitro"), BtnKind::Expressive)
-            .h(z(32.))
-            .px(z(12.))
-            .text_size(z(14.))
-            .line_height(z(18.))
+        Cta::GetPremium => button_sm("emoji-pop-nitro", SharedString::default(), BtnKind::Expressive)
+            .gap(z(4.))
+            .child(gpui::svg().path(crate::icons::path("nitro")).flex_none().size(z(16.)).text_color(c(tok(idx::CONTROL_EXPRESSIVE_TEXT_DEFAULT))))
+            .child(crate::t!("emoji.popout.get_nitro"))
             .on_click(move |_, _, cx: &mut App| {
                 e.update(cx, |a, cx| {
                     close();
@@ -359,22 +368,23 @@ fn cta_button(entity: &Entity<PhoenixApp>, kind: Cta, guild: Option<u64>) -> Opt
     Some(div().mt(z(16.)).w_full().child(b.w_full()).into_any_element())
 }
 
-fn learn_more(entity: &Entity<PhoenixApp>) -> AnyElement {
+fn learn_more(entity: &Entity<PhoenixApp>, desc: SharedString) -> AnyElement {
     let e = entity.clone();
+    let link = crate::t!("emoji.popout.learn_more");
+    let start = desc.len() + 1;
+    let range = start..start + link.len();
+    let style = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
+    let styled = gpui::StyledText::new(format!("{desc} {link}")).with_highlights(vec![(range.clone(), style)]);
     div()
-        .id("emoji-pop-learn-more")
-        .cursor_pointer()
         .text_size(z(14.))
         .line_height(z(18.))
-        .text_color(c(tok(idx::TEXT_LINK)))
-        .hover(|s| s.underline())
-        .child(crate::t!("emoji.popout.learn_more"))
-        .on_click(move |_, _, cx: &mut App| {
+        .text_color(c(tok(idx::TEXT_DEFAULT)))
+        .child(gpui::InteractiveText::new("emoji-pop-learn-more", styled).on_click(vec![range], move |_, _, cx| {
             e.update(cx, |a, cx| {
                 close();
                 crate::ui::modals::burst_upsell::open_nitro(a, cx);
             });
-        })
+        }))
         .into_any_element()
 }
 
@@ -395,7 +405,11 @@ fn body(entity: &Entity<PhoenixApp>, o: &Open) -> AnyElement {
         Some(Source::Pack) => (Cta::Unavailable, None),
         _ => (cta(o.premium, o.joined, discoverable), Some(description(o.premium, o.joined, o.from_current, discoverable))),
     };
-    let link = (!o.premium && !o.joined && !discoverable && !matches!(o.source, Some(Source::Application(_)) | Some(Source::Pack))).then(|| learn_more(entity));
+    let inline = !o.premium && !o.joined && !discoverable && !matches!(o.source, Some(Source::Application(_)) | Some(Source::Pack));
+    let (desc, link) = match desc {
+        Some(d) if inline => (None, Some(learn_more(entity, d))),
+        d => (d, None),
+    };
     let top = emoji_section(&o.token, o.name.clone(), desc, link, cta_button(entity, kind, guild.map(|g| g.id)));
     let show_guild = discoverable || (o.joined && !o.from_current) || guild.is_some();
     let mut card = container().child(top);
