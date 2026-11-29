@@ -80,7 +80,8 @@ fn v4l2_capture_nodes(sysfs: &std::path::Path) -> Vec<(bool, u32, String)> {
             let index = std::fs::read_to_string(e.path().join("index")).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
             let name = std::fs::read_to_string(e.path().join("name")).ok()?.trim().to_string();
             let virtual_node = !e.path().join("device").exists();
-            (index == 0).then_some((virtual_node, n, name))
+            let idle_loopback = std::fs::read_to_string(e.path().join("state")).is_ok_and(|s| s.trim() != "capture");
+            (index == 0 && !idle_loopback).then_some((virtual_node, n, name))
         })
         .collect();
     nodes.sort();
@@ -116,6 +117,33 @@ fn v4l2_node(sysfs: &std::path::Path, label: &str) -> Option<String> {
         })
         .min()
         .map(|n| format!("/dev/video{n}"))
+}
+
+#[cfg(not(windows))]
+fn mjpeg_size(dev: &str, width: u32, height: u32) -> Option<String> {
+    let out = super::ffmpeg::ffmpeg_command()
+        .args(["-hide_banner", "-f", "v4l2", "-list_formats", "compressed", "-i", dev])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .output()
+        .ok()?;
+    pick_mjpeg_size(&String::from_utf8_lossy(&out.stderr), width, height)
+}
+
+pub fn pick_mjpeg_size(listing: &str, width: u32, height: u32) -> Option<String> {
+    let line = listing.lines().find(|l| l.contains("Compressed:") && l.contains("mjpeg"))?;
+    let sizes: Vec<(u32, u32)> = line
+        .rsplit(':')
+        .next()?
+        .split_whitespace()
+        .filter_map(|t| {
+            let (w, h) = t.split_once('x')?;
+            Some((w.parse().ok()?, h.parse().ok()?))
+        })
+        .collect();
+    let fits = sizes.iter().filter(|&&(w, h)| w >= width && h >= height).min_by_key(|&&(w, h)| w * h);
+    let (w, h) = fits.or_else(|| sizes.iter().max_by_key(|&&(w, h)| w * h))?;
+    Some(format!("{w}x{h}"))
 }
 
 #[cfg(windows)]
@@ -201,7 +229,13 @@ impl DeviceReader {
             cmd.args(["-f", "dshow", "-i", &format!("video={name}")]);
         }
         #[cfg(not(windows))]
-        cmd.args(["-f", "v4l2", "-framerate", &fps.to_string(), "-i", dev]);
+        {
+            cmd.args(["-f", "v4l2", "-framerate", &fps.to_string()]);
+            if let Some(size) = mjpeg_size(dev, width, height) {
+                cmd.args(["-input_format", "mjpeg", "-video_size", &size]);
+            }
+            cmd.args(["-i", dev]);
+        }
         let fit = format!("scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}");
         #[cfg(windows)]
         let filter = format!("fps={fps},{fit}");
@@ -484,6 +518,37 @@ mod tests {
         assert_eq!(v4l2_cameras(&root), vec!["USB Camera", "OBS Virtual Camera"]);
         assert_eq!(v4l2_default(&root).as_deref(), Some("/dev/video1"));
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn mjpeg_size_prefers_the_smallest_mode_covering_the_target() {
+        let l = "[in#0 @ 0x5] Compressed:       mjpeg :          Motion-JPEG : 1280x720 320x240 640x360 640x480 1920x1080";
+        assert_eq!(pick_mjpeg_size(l, 640, 360).as_deref(), Some("640x360"));
+        assert_eq!(pick_mjpeg_size(l, 1280, 720).as_deref(), Some("1280x720"));
+        assert_eq!(pick_mjpeg_size(l, 3840, 2160).as_deref(), Some("1920x1080"));
+        assert_eq!(pick_mjpeg_size("[in#0] Raw: yuyv422 : 640x480", 640, 480), None);
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn idle_loopback_nodes_are_hidden_until_a_producer_starts() {
+        let root = std::env::temp_dir().join(format!("phx-v4l2-loop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for (node, name, state) in [("video0", "OBS Virtual Camera", Some("output")), ("video1", "USB Camera", None)] {
+            let d = root.join(node);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("name"), format!("{name}\n")).unwrap();
+            std::fs::write(d.join("index"), "0\n").unwrap();
+            if let Some(s) = state {
+                std::fs::write(d.join("state"), format!("{s}\n")).unwrap();
+            } else {
+                std::fs::create_dir_all(d.join("device")).unwrap();
+            }
+        }
+        assert_eq!(v4l2_cameras(&root), vec!["USB Camera"]);
+        std::fs::write(root.join("video0/state"), "capture\n").unwrap();
+        assert_eq!(v4l2_cameras(&root), vec!["USB Camera", "OBS Virtual Camera"]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
