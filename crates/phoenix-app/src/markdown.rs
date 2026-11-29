@@ -841,6 +841,13 @@ pub fn is_single_link(src: &str) -> bool {
     at == i.text.len()
 }
 
+pub fn has_spoiler_link(src: &str) -> bool {
+    parse(src, &NoResolve)
+        .iter()
+        .filter_map(Block::inline)
+        .any(|i| i.spans.iter().any(|s| s.spoiler.is_some() && s.link.is_some()))
+}
+
 pub fn clickable(inline: &Inline) -> impl Iterator<Item = &Span> {
     inline
         .spans
@@ -1163,6 +1170,14 @@ mod tests {
         let Block::Paragraph(i) = &b[0] else { panic!() };
         let ids: Vec<_> = i.spans.iter().filter_map(|s| s.spoiler).collect();
         assert_eq!(ids, vec![0, 1]);
+    }
+
+    #[test]
+    fn spoiler_with_a_link_hides_the_embeds() {
+        assert!(has_spoiler_link("look ||https://youtu.be/x||"));
+        assert!(has_spoiler_link("||[clip](https://youtu.be/x)||"));
+        assert!(!has_spoiler_link("||secret|| https://youtu.be/x"));
+        assert!(!has_spoiler_link("https://youtu.be/x"));
     }
 
     #[test]

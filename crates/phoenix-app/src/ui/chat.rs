@@ -1241,8 +1241,10 @@ pub(crate) fn message(
             }
         }
     }
+    let spoilered = !msg.embeds.is_empty() && msg.content.contains("||") && crate::markdown::has_spoiler_link(&msg.content);
     for (ei, e) in msg.embeds.iter().filter(show_embed).enumerate() {
-        content = content.child(embed_for_msg(app, entity, e, Some((id.0, selection::EMBED_BASE + ei * selection::EMBED_STRIDE)), cx));
+        let spoiler = spoilered.then(|| SharedString::from(format!("embed-{}-{ei}", id.0)));
+        content = content.child(embed_for_msg(app, entity, e, Some((id.0, selection::EMBED_BASE + ei * selection::EMBED_STRIDE)), spoiler, cx));
     }
     if has_media {
         media::set_current_author(None);
@@ -2554,10 +2556,11 @@ fn embed_player(v: &crate::model::EmbedMedia, poster: SharedString, size: (f32, 
 }
 
 pub(crate) fn embed(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, cx: &App) -> AnyElement {
-    embed_for_msg(app, entity, e, None, cx)
+    embed_for_msg(app, entity, e, None, None, cx)
 }
 
-fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: Option<(u64, usize)>, cx: &App) -> AnyElement {
+fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: Option<(u64, usize)>, spoiler: Option<SharedString>, cx: &App) -> AnyElement {
+    let spoiler = spoiler.filter(|k| !media::is_revealed(k, cx));
     let has_text = e.title.is_some() || e.description.is_some() || e.author.is_some() || !e.fields.is_empty();
     let media_only = e.kind.as_deref() == Some("gifv") || (e.kind.as_deref() == Some("image") && !has_text);
     if media_only && let Some(m) = e.thumbnail.as_ref().or(e.image.as_ref()) {
@@ -2565,6 +2568,11 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
         let size = media::fit(m.width, m.height, media::MAX_W, max_h);
         let original = e.url.clone().unwrap_or_else(|| m.url.clone());
         let gifv = e.kind.as_deref() == Some("gifv");
+        if let Some(key) = spoiler.clone()
+            && let Some(cover) = spoiler_cover(key, &m.url, false, size, cx)
+        {
+            return div().mt(z(4.)).child(cover).into_any_element();
+        }
         if gifv
             && video_player::supported()
             && let Some(v) = e.video.as_ref().filter(|v| v.url.starts_with("https://"))
@@ -2611,6 +2619,7 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
     }
     let side_thumb = e.image.is_none() && !matches!(e.kind.as_deref(), Some("video" | "article"));
     let thumb = e.thumbnail.clone().filter(|_| side_thumb);
+    let has_thumb = thumb.is_some();
     let big = e.image.clone().or_else(|| e.thumbnail.clone().filter(|_| !side_thumb));
     let gallery: Vec<crate::model::Attachment> = e
         .images
@@ -2735,18 +2744,21 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
             .when_some(url, |d, u| d.cursor_pointer().on_click(move |_, _, cx| cx.open_url(&u)))
     });
 
+    let (footer_in, footer_out) = if has_thumb { (None, footer) } else { (footer, None) };
+    let hidden = spoiler.is_some();
     div()
         .mt(z(4.))
         .max_w(z(embed_rules::max_width(e).map_or(521., |w| w.min(521.))))
+        .relative()
         .flex()
         .rounded(z(4.))
         .overflow_hidden()
         .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-        .border_l(z(4.))
-        .border_color(embed_rules::border_color(e).map(c).unwrap_or_else(|| tk(idx::BORDER_NORMAL)))
+        .when(!hidden, |d| d.border_l(z(4.)).border_color(embed_rules::border_color(e).map(c).unwrap_or_else(|| tk(idx::BORDER_NORMAL))))
         .child(
             div()
                 .rounded_r(z(4.))
+                .when(hidden, |d| d.rounded_l(z(4.)))
                 .border_t_1()
                 .border_r_1()
                 .border_b_1()
@@ -2758,8 +2770,12 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
                 .pb(z(16.))
                 .pl(z(12.))
                 .flex()
-                .gap(z(16.))
+                .flex_col()
                 .child(
+                    div()
+                        .flex()
+                        .gap(z(16.))
+                        .child(
                     div()
                         .flex_1()
                         .min_w_0()
@@ -2768,7 +2784,20 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
                         .gap(z(8.))
                         .pt(z(8.))
                         .when_some(e.provider.clone(), |d, p| {
-                            d.child(div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)).child(crate::ui::emoji_text::label(p, 12.)))
+                            let url = e.provider_url.clone();
+                            d.child(
+                                div()
+                                    .id(gpui::ElementId::Name(format!("embed-provider-{p}").into()))
+                                    .text_size(z(12.))
+                                    .line_height(z(16.))
+                                    .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
+                                    .when_some(url, |d, u| {
+                                        d.cursor_pointer()
+                                            .hover(|s| s.underline().text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
+                                            .on_click(move |_, _, cx| cx.open_url(&u))
+                                    })
+                                    .child(crate::ui::emoji_text::label(p, 12.)),
+                            )
                         })
                         .children(author)
                         .children(title)
@@ -2802,23 +2831,46 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
                             let size = media::fit(v.width, v.height, mw, mh);
                             d.child(embed_player(&v, media::video_poster(&v.url, (size.0 * 2.) as u32, (size.1 * 2.) as u32), size, cx))
                         })
-                        .when(gallery.len() >= 2, |d| {
+                        .when(gallery.len() >= 2 && !has_thumb, |d| {
                             let refs: Vec<&crate::model::Attachment> = gallery.iter().collect();
                             d.child(div().mt(z(4.)).child(mosaic::render(&refs, cx)))
                         })
-                        .children(footer),
+                        .children(footer_in),
+                        )
+                        .when_some(thumb, |d, m| {
+                            let size = media::fit(m.width, m.height, 80., 80.);
+                            let original = m.url.clone();
+                            d.child(
+                                div()
+                                    .flex_none()
+                                    .pt(z(8.))
+                                    .child(media_image(&m.url, original, "".into(), (m.width, m.height), size).rounded(z(4.))),
+                            )
+                        }),
                 )
-                .when_some(thumb, |d, m| {
-                    let size = media::fit(m.width, m.height, 80., 80.);
-                    let original = m.url.clone();
-                    d.child(
-                        div()
-                            .flex_none()
-                            .pt(z(8.))
-                            .child(media_image(&m.url, original, "".into(), (m.width, m.height), size).rounded(z(4.))),
-                    )
-                }),
+                .when(gallery.len() >= 2 && has_thumb, |d| {
+                    let refs: Vec<&crate::model::Attachment> = gallery.iter().collect();
+                    d.child(div().mt(z(16.)).child(mosaic::render(&refs, cx)))
+                })
+                .children(footer_out.map(|f| f.mt(z(8.)))),
         )
+        .when_some(spoiler, |d, key| {
+            let group: SharedString = format!("embed-spoiler-{key}").into();
+            d.child(
+                div()
+                    .id(gpui::ElementId::Name(group.clone()))
+                    .absolute()
+                    .inset_0()
+                    .cursor_pointer()
+                    .bg(tk(idx::SPOILER_BACKGROUND_COLOR_HIDDEN))
+                    .group(group.clone())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(spoiler_pill(group))
+                    .on_click(move |_, _, cx| media::reveal(key.clone(), cx)),
+            )
+        })
         .into_any_element()
 }
 

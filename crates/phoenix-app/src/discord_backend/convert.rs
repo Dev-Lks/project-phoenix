@@ -191,6 +191,7 @@ pub fn message(m: &api::Message) -> model::Message {
             .map(|e| model::Embed {
                 color: e.color,
                 provider: e.provider.as_ref().and_then(|p| p.name.clone()).map(Into::into),
+                provider_url: e.provider.as_ref().and_then(|p| p.url.clone()).filter(|u| u.starts_with("http")).map(Into::into),
                 title: e.title.clone().map(Into::into),
                 description: e.description.clone().map(Into::into),
                 url: e.url.clone().map(Into::into),

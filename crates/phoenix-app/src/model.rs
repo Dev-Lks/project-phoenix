@@ -98,6 +98,7 @@ pub struct EmbedMedia {
 pub struct Embed {
     pub color: Option<u32>,
     pub provider: Option<SharedString>,
+    pub provider_url: Option<SharedString>,
     pub title: Option<SharedString>,
     pub description: Option<SharedString>,
     pub url: Option<SharedString>,
