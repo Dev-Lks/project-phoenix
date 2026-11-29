@@ -362,6 +362,22 @@ pub fn auto_scrollbar_div(scroll: &ScrollHandle) -> Option<AnyElement> {
     )
 }
 
+fn trace(kind: &str, target: &Target, vh: f32, max: f32, off: f32, geom: Option<Geom>) {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*ON.get_or_init(|| std::env::var_os("PHX_SCROLLBAR_TRACE").is_some()) {
+        return;
+    }
+    let at = match target {
+        Target::Handle(h) => h.bounds().origin,
+        Target::List(l) | Target::Estimated(l, ..) => l.viewport_bounds().origin,
+    };
+    let key: &str = if let Target::Estimated(_, key, _) = target { key } else { "-" };
+    match geom {
+        Some(g) => eprintln!("scrollbar {kind} {key} at={:.0},{:.0} vh={vh:.1} max={max:.1} off={off:.1} thumb={:.0} top={:.0}", f32::from(at.x), f32::from(at.y), g.thumb.round(), g.top.round()),
+        None => eprintln!("scrollbar {kind} {key} at={:.0},{:.0} vh={vh:.1} max={max:.1} off={off:.1} hidden", f32::from(at.x), f32::from(at.y)),
+    }
+}
+
 fn auto(target: Target, vh: f32, max: f32, off: f32, track_margin_bottom: f32) -> Option<AnyElement> {
     if vh <= 0. {
         return None;
@@ -385,9 +401,11 @@ fn auto(target: Target, vh: f32, max: f32, off: f32, track_margin_bottom: f32) -
                 .bg(c(tok(idx::SCROLLBAR_AUTO_TRACK))),
         );
     if max <= 0. {
+        trace("auto", &target, vh, max, off, None);
         return Some(bar.into_any_element());
     }
     let geom = Geom::new(vh, track, max, off);
+    trace("auto", &target, vh, max, off, Some(geom));
     let thumb_el = div()
         .absolute()
         .top(px(geom.top.round() + border))
@@ -420,7 +438,10 @@ pub fn thin_list_scrollbar(key: &'static str, state: &ListState) -> Option<AnyEl
 }
 
 fn thin_estimated(key: &'static str, state: &ListState, fade: bool) -> Option<AnyElement> {
-    let (vh, max, off) = estimated_geometry(key, state)?;
+    let Some((vh, max, off)) = estimated_geometry(key, state) else {
+        trace("thin", &Target::Estimated(state.clone(), key, 0.), f32::from(state.viewport_bounds().size.height), f32::from(state.max_offset_for_scrollbar().y), 0., None);
+        return None;
+    };
     thin(Target::Estimated(state.clone(), key, max), vh, max, off, fade)
 }
 
@@ -436,9 +457,13 @@ pub fn thin_fade_scrollbar_div(scroll: &ScrollHandle) -> Option<AnyElement> {
 
 fn thin(target: Target, vh: f32, max: f32, off: f32, fade: bool) -> Option<AnyElement> {
     if vh <= 0. || max <= 0. {
+        if vh > 0. {
+            trace("thin", &target, vh, max, off, None);
+        }
         return None;
     }
     let geom = Geom::new(vh, vh, max, off);
+    trace("thin", &target, vh, max, off, Some(geom));
     let bar = div().absolute().top_0().right_0().bottom_0().w(z(8.)).bg(c(tok(idx::SCROLLBAR_THIN_TRACK)));
     let bar = if fade { bar.opacity(0.).group_hover(THIN_FADE_GROUP, |s| s.opacity(1.)) } else { bar };
     Some(
