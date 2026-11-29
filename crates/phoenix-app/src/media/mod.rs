@@ -140,7 +140,7 @@ pub fn avatar_image(url: SharedString, size: f32) -> AnyElement {
     if !is_animated(&url) {
         return lru::cached(img(url)).size(px(size)).rounded_full().flex_none().into_any_element();
     }
-    let hovered = emoji::window_focused() && HOVERED_AVATAR.with(|h| h.borrow().as_ref() == Some(&url));
+    let hovered = emoji::window_focused() && avatar_hovered(&url);
     let src = if hovered { url.clone() } else { static_variant(&url) };
     let mut im = img(src);
     if hovered && let Some(cache) = lru::chat() {
@@ -171,6 +171,29 @@ thread_local! {
     static HOVERED_AVATAR: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
     static HOVERED_GIF: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
     static HOVERED_STICKER: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
+}
+
+pub fn clear_hover() {
+    HOVERED_AVATAR.with(|h| h.borrow_mut().take());
+    HOVERED_GIF.with(|h| h.borrow_mut().take());
+    HOVERED_STICKER.with(|h| h.borrow_mut().take());
+}
+
+pub fn avatar_hovered(url: &SharedString) -> bool {
+    HOVERED_AVATAR.with(|h| h.borrow().as_ref() == Some(url))
+}
+
+#[cfg(test)]
+mod hover_blur_tests {
+    #[test]
+    fn blur_resets_the_hovered_avatar_so_refocus_shows_the_first_frame() {
+        let url: gpui::SharedString = "https://cdn.discordapp.com/avatars/1/a_ff.gif?size=64".into();
+        super::HOVERED_AVATAR.with(|h| *h.borrow_mut() = Some(url.clone()));
+        assert!(super::avatar_hovered(&url));
+        crate::ui::states::blur_all();
+        assert!(!super::avatar_hovered(&url));
+        super::HOVERED_GIF.with(|h| assert!(h.borrow().is_none()));
+    }
 }
 
 pub fn gif_plays(key: &SharedString) -> bool {
