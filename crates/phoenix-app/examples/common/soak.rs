@@ -17,6 +17,8 @@ fn rss_kib() -> u64 {
 fn draw(cx: &mut HeadlessAppContext, win: AnyWindowHandle) {
     cx.update_window(win, |_, w, _| w.refresh()).ok();
     cx.run_until_parked();
+    cx.simulate_frame_request(win);
+    cx.run_until_parked();
 }
 
 fn frames(cx: &mut HeadlessAppContext, win: AnyWindowHandle, ms: u64) {
