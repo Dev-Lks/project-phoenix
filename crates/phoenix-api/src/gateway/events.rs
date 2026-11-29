@@ -199,6 +199,10 @@ pub struct MessageAck {
     pub message_id: MessageId,
     #[serde(default)]
     pub version: Option<u64>,
+    #[serde(default)]
+    pub manual: bool,
+    #[serde(default)]
+    pub mention_count: Option<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

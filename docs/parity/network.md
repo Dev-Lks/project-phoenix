@@ -52,3 +52,10 @@ The client relies on server buckets. Phoenix keeps its bucket limiter (`X-RateLi
 | thread | agent | 10 s | 60 s | 2 | 2 |
 
 Requests wait in order instead of failing.
+
+## Read acks and cross-client read state (29/11)
+Source: `ReadStateStore` in the cached web bundle (`web.b63d846b329d6470.js`).
+- ✅ `ack()` keeps one outgoing ack per channel, fired after 3000 ms, or at once when the channel has mentions (`o||a?0:3e3`). Phoenix: `ACK_DEBOUNCE` 3000 ms, `ack_delay(mentioned)` 0 ms, one pending ack per channel; opening a channel goes through the same timer instead of an immediate POST.
+- ✅ `_ack` posts `{token, last_viewed, flags}` and stores `body.token` from the response for the next ack. Phoenix sends `{token}` and cycles the token the same way (`last_viewed`/`flags` not sent yet ❌).
+- ✅ `MESSAGE_ACK` from another client: non-manual acks clear the channel; `manual: true` calls `rebuildChannelState(messageId, true, mention_count)` and drops the pending local ack. Phoenix sets `last_read = message_id`, `mentions = mention_count`, re-emits the channel and guild unread state, and the pending ack sees an older `last_read` and stays quiet.
+- ✅ Channel `last_message_id` updates for lazy guilds arrive as `PASSIVE_UPDATE_V2.updated_channels` (the bundle has no `CHANNEL_UNREAD_UPDATE` handler any more); Phoenix maps them to `ChannelUnreads`.

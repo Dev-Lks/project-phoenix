@@ -48,7 +48,7 @@ use store::{KeyringStore, Secret, TokenStore};
 
 const READY_TIMEOUT: Duration = Duration::from_secs(45);
 const TYPING_INTERVAL: Duration = Duration::from_secs(8);
-const ACK_DEBOUNCE: Duration = Duration::from_millis(1500);
+const ACK_DEBOUNCE: Duration = Duration::from_millis(3000);
 
 fn err(s: impl Into<String>) -> BackendError {
     BackendError(s.into())
@@ -542,17 +542,30 @@ fn ack_allowed(channel: u64) -> bool {
 }
 
 
+fn ack_delay(mentioned: bool) -> Duration {
+    if mentioned {
+        Duration::ZERO
+    } else {
+        ACK_DEBOUNCE
+    }
+}
+
 fn schedule_ack(s: &Arc<Session>, channel: api::Snowflake, msg: api::Snowflake) {
     if !ack_allowed(channel.0) {
         return;
     }
-    s.adapter.lock().mark_read(channel.0, msg.0);
+    let mentioned = {
+        let mut a = s.adapter.lock();
+        let m = a.prefs.reads.get(&channel.0).is_some_and(|r| r.mentions > 0);
+        a.mark_read(channel.0, msg.0);
+        m
+    };
     if !s.pending_acks.lock().insert(channel.0) {
         return;
     }
     let s = s.clone();
     tokio::spawn(async move {
-        tokio::time::sleep(ACK_DEBOUNCE).await;
+        tokio::time::sleep(ack_delay(mentioned)).await;
         s.pending_acks.lock().remove(&channel.0);
         if s.adapter.lock().prefs.reads.get(&channel.0).is_some_and(|r| r.last_read < msg.0) {
             return;
@@ -994,15 +1007,12 @@ impl Backend for DiscordBackend {
             let shown = s.adapter.lock().show_list(&s.cache, ch);
             shown.into_iter().for_each(|e| inner.emit(e));
             if let Some(last) = c.and_then(|c| c.last_message_id) {
-                let was_unread = {
-                    let mut a = s.adapter.lock();
-                    let unread = a.prefs.reads.get(&ch.0).is_none_or(|r| r.last_read < last.0 || r.mentions > 0);
-                    a.mark_read(ch.0, last.0);
-                    unread
-                };
-                if was_unread && ack_allowed(ch.0) {
-                    s.rest.ack_message(ch, last).await.map_err(api_err)?;
+                let was_unread =
+                    s.adapter.lock().prefs.reads.get(&ch.0).is_none_or(|r| r.last_read < last.0 || r.mentions > 0);
+                if was_unread {
+                    schedule_ack(&s, ch, last);
                 }
+                s.adapter.lock().mark_read(ch.0, last.0);
             }
             Ok(())
         })
@@ -1321,7 +1331,7 @@ impl Backend for DiscordBackend {
 
     fn mark_unread(&self, channel: Id, last_read: Id) -> BoxFuture<()> {
         self.with_session(move |_, s| async move {
-            s.adapter.lock().prefs.reads.entry(channel.0).or_default().last_read = last_read.0;
+            s.adapter.lock().mark_unread(channel.0, last_read.0, 0);
             if !ack_allowed(channel.0) {
                 return Ok(());
             }
@@ -1622,6 +1632,8 @@ mod ack_tests {
         assert!(super::acks_off(false, true));
         assert!(super::acks_off(true, false));
         assert!(!super::acks_off(false, false));
+        assert_eq!(super::ack_delay(true), std::time::Duration::ZERO);
+        assert_eq!(super::ack_delay(false), std::time::Duration::from_millis(3000));
         assert!(!super::ack_allowed(1507838362562859119));
         if phoenix_api::rest::guard::agent_session() {
             assert!(!super::ack_allowed(1403447573389381652));
