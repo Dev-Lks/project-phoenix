@@ -13,6 +13,11 @@ pub mod video;
 use crate::codec::{Codec, VideoEncoderConfig};
 use crate::Result;
 
+pub fn clock_us() -> u64 {
+    static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    EPOCH.get_or_init(std::time::Instant::now).elapsed().as_micros() as u64
+}
+
 #[derive(Debug, Clone)]
 pub struct VideoFrame {
     pub width: u32,
@@ -33,6 +38,9 @@ pub trait VideoEncoder: Send {
     fn codec(&self) -> Codec;
     fn encode(&mut self, frame: &VideoFrame, force_keyframe: bool) -> Result<Option<EncodedVideo>>;
     fn set_bitrate(&mut self, bps: u32) -> Result<()>;
+    fn drain(&mut self) -> Vec<EncodedVideo> {
+        Vec::new()
+    }
 }
 
 pub trait VideoEncoderFactory: Send + Sync {

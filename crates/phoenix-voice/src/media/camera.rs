@@ -358,12 +358,13 @@ impl Camera {
                 let mut pattern = TestPattern::new(width, height, fps);
                 let live = !matches!(input, Input::TestPattern);
                 let mut device = initial_reader;
-                let started = Instant::now();
                 let mut period = Duration::from_micros(1_000_000 / u64::from(fps.max(1)));
                 let mut next = Instant::now();
                 let mut first = true;
                 let mut last_key = Instant::now();
                 let mut warmup_key = true;
+                let trace = std::env::var_os("PHOENIX_VOICE_TRACE").is_some();
+                let mut meter = (Instant::now(), 0u32, 0u32, Duration::ZERO, 0u64, 0u32);
                 while !s2.load(Ordering::Relaxed) {
                     if let Some(target) = r2.lock().ok().and_then(|mut slot| slot.take())
                         && target != current
@@ -389,7 +390,7 @@ impl Camera {
                     }
                     let frame = match (live, device.as_mut()) {
                         (true, Some(d)) => match d.frame((current.width * current.height * 4) as usize) {
-                            Some(data) => VideoFrame { width: current.width, height: current.height, pts_us: started.elapsed().as_micros() as u64, data: Arc::from(data) },
+                            Some(data) => VideoFrame { width: current.width, height: current.height, pts_us: super::clock_us(), data: Arc::from(data) },
                             None => break,
                         },
                         #[cfg(windows)]
@@ -398,10 +399,10 @@ impl Camera {
                                 std::thread::sleep(period);
                                 continue;
                             };
-                            VideoFrame { width: current.width, height: current.height, pts_us: started.elapsed().as_micros() as u64, data: Arc::from(data) }
+                            VideoFrame { width: current.width, height: current.height, pts_us: super::clock_us(), data: Arc::from(data) }
                         }
                         (true, None) => break,
-                        (false, _) => pattern.frame(),
+                        (false, _) => VideoFrame { pts_us: super::clock_us(), ..pattern.frame() },
                     };
                     if let Ok(mut p) = p2.lock() {
                         *p = Some(frame.clone());
@@ -415,13 +416,37 @@ impl Camera {
                         k2.store(false, Ordering::Relaxed);
                         last_key = Instant::now();
                     }
-                    match enc.encode(&frame, force) {
-                        Ok(Some(e)) => on_frame(e),
-                        Ok(None) => {}
+                    let encode_start = Instant::now();
+                    let mut out = match enc.encode(&frame, force) {
+                        Ok(first) => first.into_iter().collect::<Vec<_>>(),
                         Err(e) => {
                             tracing::warn!(error = %e, "camera: encoder failed");
                             break;
                         }
+                    };
+                    out.extend(enc.drain());
+                    meter.1 += 1;
+                    meter.3 += encode_start.elapsed();
+                    for e in out {
+                        meter.2 += 1;
+                        meter.4 += super::clock_us().saturating_sub(e.pts_us);
+                        meter.5 = meter.5.max(u32::from(e.keyframe));
+                        on_frame(e);
+                    }
+                    if trace && meter.0.elapsed() >= Duration::from_secs(5) {
+                        let secs = meter.0.elapsed().as_secs_f64();
+                        eprintln!(
+                            "video-send: {}x{} target {} fps, captured {:.1} fps, sent {:.1} fps, encode {:.1} ms/frame, capture to send {:.1} ms, keyframe {}",
+                            current.width,
+                            current.height,
+                            current.fps,
+                            f64::from(meter.1) / secs,
+                            f64::from(meter.2) / secs,
+                            meter.3.as_secs_f64() * 1000.0 / f64::from(meter.1.max(1)),
+                            meter.4 as f64 / 1000.0 / f64::from(meter.2.max(1)),
+                            meter.5 == 1
+                        );
+                        meter = (Instant::now(), 0, 0, Duration::ZERO, 0, 0);
                     }
                     first = false;
                     if !needs_reader {
