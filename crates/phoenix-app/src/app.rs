@@ -485,7 +485,7 @@ impl PhoenixApp {
             sidebar_rows_guild: None,
             member_rows: Vec::new(),
             guild_list: ListState::new(0, ListAlignment::Top, px(200.)),
-            sidebar_list: ListState::new(0, ListAlignment::Top, px(300.)),
+            sidebar_list: ListState::new(0, ListAlignment::Top, px(300.)).measure_all(),
             message_list,
             member_list: ListState::new(0, ListAlignment::Top, px(300.)),
             composer,
