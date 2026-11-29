@@ -107,3 +107,19 @@ Module `767143` of `web.b63d846b329d6470.js` (`MV` Unicode, `iP`/`ee` custom, `Z
 | "Learn more" link inside `U6vLcA` | inline `InteractiveText` run, opens Nitro settings | ✅ |
 | Close on scroll (`scrollBehavior: close`) and Escape | `chat_on_scroll`, `close_popouts` | ✅ |
 | Get Nitro button | module 465794: Mana button `variant: expressive`, `NitroWheelIcon`, size sm, icon size map `{sm: "xs"}` = 16 px | ✅ |
+
+## Sticker tooltip and details popout (29/11)
+
+Module `r$` of `2420b0c09d1ff9a5.js` (message sticker): `Popout align=center animation=TRANSLATE`, child wrapped in tooltip `tB.m` with `rC.Uk` (delay 300, top) whose text is `span.stickerName_y33UtT` (inline-flex, gap 4) = `StickerSmallIcon` xs (16, margin-inline-end 2) + sticker name; the tooltip is hidden while the popout is open. Popout chooser `rZ`: the sticker is fetched with `GET /stickers/{id}` (`rj.Zq`), then pack sticker → `rK`, guild sticker → `rW`, unknown → `rJ`. CSS: same `*_Gl3WZ2` module as the emoji popout (`844749`) plus `665055` (`popoutContent_pWj3yQ` padding 16, `stickersList_pWj3yQ` flex space-between, margin 8/0, `packActions_pWj3yQ` column gap 8, `nonInteractingSticker_pWj3yQ` opacity .5).
+
+| Item | Phoenix | Status |
+|---|---|---|
+| Hover tooltip: sticker icon 16 + name, 300 ms, top | `sticker_popout::wrap`, `tooltip::Body::Icon` | ✅ |
+| Click toggles the popout (right of the sticker, 8 px, centred) | `sticker_popout::toggle`, `emoji_popout::anchor_right` | ✅ |
+| Guild sticker: sticker 48, name, description by Nitro / joined / current guild / guild data found (`fZ0DiG`, `1f6D9m`, `yHmoR9`, `vZaScH`, `jNphpt`, `lyD5ZW`, `IuXYch`, soft upsell `hGWuxU` with Learn more) | `guild_description` (unit test) | ✅ |
+| Guild data `GET /stickers/{id}/guild` only when the guild is not joined or is discoverable | `fetch_guild` | ✅ |
+| CTA Get Nitro / Join Server (`riu2R5`, `R = !S && !joined && found && premium`) | `emoji_popout::cta_button` | ✅ (join never run in tests) |
+| Guild section "This sticker is from" / "Get this sticker from", guild row shared with emoji | `guild_row` | ✅ |
+| Show More Stickers (not joined): up to 12 other stickers 32 px, the others dim to .5 on hover | `more_stickers` | ✅ (no 2× enlarge on hover) |
+| Pack sticker: name heading-sm, "This is a **pack** sticker." (`auckXz`), 3 other stickers 80 px, View More Stickers (`GPy3Ar`) opens the sticker picker | `pack_body` | ✅ (picker opens on its first category) |
+| Pack not in the loaded Nitro packs (`OzB6e3`) | falls back to the unknown sticker card | ⚠ |

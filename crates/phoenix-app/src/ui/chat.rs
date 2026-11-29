@@ -40,6 +40,7 @@ pub mod selection;
 pub mod scrollbar;
 pub mod alt_text;
 pub mod emoji_popout;
+pub mod sticker_popout;
 pub mod state;
 pub mod thread_banner;
 pub mod video_player;
@@ -1259,12 +1260,12 @@ pub(crate) fn message(
         let visual: Vec<&Attachment> = msg.attachments.iter().filter(|a| mosaic::is_visual(a)).collect();
         if visual.len() >= 2 && crate::ui::settings::effects::inline_attachments() {
             content = content.child(mosaic::render(&visual, cx));
-            for a in msg.attachments.iter().filter(|a| !mosaic::is_visual(a)) {
-                content = content.child(div().mt(z(4.)).child(attachment(a, cx)));
+            for (i, a) in msg.attachments.iter().enumerate().filter(|(_, a)| !mosaic::is_visual(a)) {
+                content = content.child(div().mt(z(4.)).child(message_attachment(a, entity, msg.id, i, cx)));
             }
         } else {
-            for a in &msg.attachments {
-                content = content.child(attachment(a, cx));
+            for (i, a) in msg.attachments.iter().enumerate() {
+                content = content.child(message_attachment(a, entity, msg.id, i, cx));
             }
         }
         media_actions::set_owner(None);
@@ -2256,6 +2257,16 @@ fn still_sticker(u: SharedString, fmt: media::StickerFormat) -> SharedString {
     }
     let sep = if u.contains('?') { '&' } else { '?' };
     format!("{u}{sep}passthrough=false").into()
+}
+
+fn message_attachment(a: &Attachment, entity: &Entity<PhoenixApp>, msg: crate::model::Id, i: usize, cx: &App) -> AnyElement {
+    match (&a.kind, panels::sticker_id(&a.url)) {
+        (AttachmentKind::Sticker(fmt), Some(id)) => {
+            let key: SharedString = format!("{}-{i}", msg.0).into();
+            div().self_start().child(sticker_popout::wrap(entity, key, id, a.filename.clone(), *fmt, attachment(a, cx))).into_any_element()
+        }
+        _ => attachment(a, cx),
+    }
 }
 
 pub(crate) fn attachment(a: &Attachment, cx: &App) -> AnyElement {

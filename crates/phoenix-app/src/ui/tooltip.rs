@@ -84,6 +84,7 @@ pub enum Body {
     Rich(SharedString, SharedString),
     Badge(BadgeTip),
     Asset(SharedString, SharedString, SharedString),
+    Icon(SharedString, SharedString),
 }
 
 #[derive(Clone)]
@@ -204,6 +205,10 @@ fn card(body: Body) -> gpui::Div {
         Body::Badge(b) => (200., badge_card(b)),
         Body::Asset(token, title, body) => (272., asset_card(token, title, body)),
         Body::Plain(text) => (200., div().child(text)),
+        Body::Icon(icon, text) => (
+            200.,
+            div().flex().items_center().gap(z(4.)).child(gpui::svg().path(icon).size(z(16.)).mr(z(2.)).flex_none().text_color(c(tok(idx::TEXT_DEFAULT)))).child(text),
+        ),
         Body::Rich(title, note) => (
             272.,
             div()
@@ -410,6 +415,7 @@ pub trait Tipped: ParentElement + Styled + Sized {
     fn tip_delayed(self, text: Body, side: Side, delay: u64) -> Self {
         let id = match &text {
             Body::Plain(t) => t.to_string(),
+            Body::Icon(i, t) => format!("{i}\n{t}"),
             Body::Rich(t, n) => format!("{t}\n{n}"),
             Body::Badge(b) => format!("{}\n{}\n{}", b.icon, b.title, b.body.as_deref().unwrap_or_default()),
             Body::Asset(a, t, n) => format!("{a}\n{t}\n{n}"),

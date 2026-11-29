@@ -21,6 +21,7 @@ pub struct SourceGuild {
     pub discoverable: bool,
     pub presence: Option<u64>,
     pub emojis: Vec<CustomEmoji>,
+    pub stickers: Vec<crate::ui::pickers::types::StickerData>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -60,44 +61,44 @@ pub fn is_open(key: &str) -> bool {
 }
 
 pub fn close() -> bool {
-    OPEN.with_borrow_mut(|o| o.take().is_some())
+    let sticker = super::sticker_popout::close();
+    OPEN.with_borrow_mut(|o| o.take().is_some()) || sticker
 }
 
 pub fn parse_source(v: &serde_json::Value) -> Option<Source> {
     match v.get("type")?.as_str()? {
-        "GUILD" => {
-            let g = v.get("guild")?;
-            let id: u64 = g.get("id")?.as_str()?.parse().ok()?;
-            let icon = g.get("icon").and_then(|i| i.as_str()).map(|h| SharedString::from(format!("https://cdn.discordapp.com/icons/{id}/{h}.webp?size=64")));
-            let discoverable = g.get("features").and_then(|f| f.as_array()).is_some_and(|f| f.iter().any(|x| x.as_str() == Some("DISCOVERABLE")));
-            let emojis = g
-                .get("emojis")
-                .and_then(|e| e.as_array())
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|e| {
-                            Some(CustomEmoji {
-                                name: e.get("name")?.as_str()?.to_owned().into(),
-                                id: e.get("id")?.as_str()?.parse().ok()?,
-                                animated: e.get("animated").and_then(|x| x.as_bool()).unwrap_or(false),
-                            })
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            Some(Source::Guild(SourceGuild {
-                id,
-                name: g.get("name")?.as_str()?.to_owned().into(),
-                icon,
-                discoverable,
-                presence: g.get("approximate_presence_count").and_then(|p| p.as_u64()),
-                emojis,
-            }))
-        }
+        "GUILD" => parse_guild(v.get("guild")?).map(Source::Guild),
         "APPLICATION" => Some(Source::Application(v.get("application")?.get("name")?.as_str()?.to_owned().into())),
         "PACK" => Some(Source::Pack),
         _ => None,
     }
+}
+
+pub fn parse_guild(g: &serde_json::Value) -> Option<SourceGuild> {
+    let id: u64 = g.get("id")?.as_str()?.parse().ok()?;
+    let icon = g.get("icon").and_then(|i| i.as_str()).map(|h| SharedString::from(format!("https://cdn.discordapp.com/icons/{id}/{h}.webp?size=64")));
+    let discoverable = g.get("features").and_then(|f| f.as_array()).is_some_and(|f| f.iter().any(|x| x.as_str() == Some("DISCOVERABLE")));
+    let list = |k: &str| g.get(k).and_then(|e| e.as_array()).cloned().unwrap_or_default();
+    let emojis = list("emojis")
+        .iter()
+        .filter_map(|e| {
+            Some(CustomEmoji {
+                name: e.get("name")?.as_str()?.to_owned().into(),
+                id: e.get("id")?.as_str()?.parse().ok()?,
+                animated: e.get("animated").and_then(|x| x.as_bool()).unwrap_or(false),
+            })
+        })
+        .collect();
+    let stickers = list("stickers").iter().filter_map(super::sticker_popout::parse_sticker).collect();
+    Some(SourceGuild {
+        id,
+        name: g.get("name")?.as_str()?.to_owned().into(),
+        icon,
+        discoverable,
+        presence: g.get("approximate_presence_count").and_then(|p| p.as_u64()),
+        emojis,
+        stickers,
+    })
 }
 
 pub fn cta(premium: bool, joined: bool, discoverable: bool) -> Cta {
@@ -128,7 +129,7 @@ fn joined_guild(app: &PhoenixApp, emoji: u64) -> Option<Id> {
     app.guilds.iter().map(|g| g.id).find(|g| app.backend.guild_emojis(*g).iter().any(|e| e.id.0 == emoji))
 }
 
-fn local_source(app: &PhoenixApp, gid: Id) -> Option<SourceGuild> {
+pub(super) fn local_source(app: &PhoenixApp, gid: Id) -> Option<SourceGuild> {
     let g = app.guilds.iter().find(|g| g.id == gid)?;
     Some(SourceGuild {
         id: gid.0,
@@ -140,6 +141,7 @@ fn local_source(app: &PhoenixApp, gid: Id) -> Option<SourceGuild> {
         discoverable: g.discoverable,
         presence: None,
         emojis: Vec::new(),
+        stickers: Vec::new(),
     })
 }
 
@@ -200,11 +202,11 @@ pub fn toggle(app: &mut PhoenixApp, key: SharedString, token: SharedString, cx: 
     .detach();
 }
 
-fn text(size: f32, line: f32, weight: FontWeight, color: usize, s: impl Into<SharedString>) -> gpui::Div {
+pub(super) fn text(size: f32, line: f32, weight: FontWeight, color: usize, s: impl Into<SharedString>) -> gpui::Div {
     div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(s.into())
 }
 
-fn container() -> gpui::Stateful<gpui::Div> {
+pub(super) fn container() -> gpui::Stateful<gpui::Div> {
     let mut bg = c(tok(idx::BACKGROUND_SURFACE_HIGHEST));
     bg.a *= 0.9;
     let mut shadow = crate::ui::inbox::shadow_border();
@@ -222,7 +224,7 @@ fn container() -> gpui::Stateful<gpui::Div> {
         .shadow(shadow)
 }
 
-fn skeleton() -> gpui::Div {
+pub(super) fn skeleton() -> gpui::Div {
     let bar = |x: f32, y: f32, w: f32, h: f32| div().absolute().left(z(x)).top(z(y)).w(z(w)).h(z(h)).rounded(z(4.)).bg(c(tok(idx::PRIMARY_600)));
     div()
         .relative()
@@ -236,9 +238,13 @@ fn skeleton() -> gpui::Div {
 }
 
 fn emoji_section(token: &SharedString, name: SharedString, desc: Option<SharedString>, link: Option<AnyElement>, cta: Option<AnyElement>) -> gpui::Div {
+    asset_section(crate::media::emoji::emoji_element(token, f32::from(z(48.))), name, desc, link, cta)
+}
+
+pub(super) fn asset_section(asset: AnyElement, name: SharedString, desc: Option<SharedString>, link: Option<AnyElement>, cta: Option<AnyElement>) -> gpui::Div {
     let row = div()
         .flex()
-        .child(div().mt(z(4.)).mr(z(10.)).size(z(48.)).flex_none().child(crate::media::emoji::emoji_element(token, f32::from(z(48.)))))
+        .child(div().mt(z(4.)).mr(z(10.)).size(z(48.)).flex_none().child(asset))
         .child(
             div()
                 .flex()
@@ -279,7 +285,7 @@ fn join(app: &mut PhoenixApp, g: u64, cx: &mut Context<PhoenixApp>) {
     cx.notify();
 }
 
-fn guild_row(entity: &Entity<PhoenixApp>, g: &SourceGuild, joined: bool, join_in_top: bool) -> gpui::Div {
+pub(super) fn guild_row(entity: &Entity<PhoenixApp>, g: &SourceGuild, joined: bool, join_in_top: bool) -> gpui::Div {
     let clickable = joined || g.discoverable;
     let (gid, disc) = (g.id, g.discoverable);
     let icon = match &g.icon {
@@ -344,7 +350,7 @@ fn guild_row(entity: &Entity<PhoenixApp>, g: &SourceGuild, joined: bool, join_in
         .child(div().ml(z(8.)).flex().flex_col().min_w_0().flex_1().child(div().flex().items_center().min_w_0().child(name)).child(status))
 }
 
-fn cta_button(entity: &Entity<PhoenixApp>, kind: Cta, guild: Option<u64>) -> Option<AnyElement> {
+pub(super) fn cta_button(entity: &Entity<PhoenixApp>, kind: Cta, guild: Option<u64>) -> Option<AnyElement> {
     let e = entity.clone();
     let b = match kind {
         Cta::GetPremium => button_sm("emoji-pop-nitro", SharedString::default(), BtnKind::Expressive)
@@ -369,17 +375,21 @@ fn cta_button(entity: &Entity<PhoenixApp>, kind: Cta, guild: Option<u64>) -> Opt
 }
 
 fn learn_more(entity: &Entity<PhoenixApp>, desc: SharedString) -> AnyElement {
+    inline_link(entity, "emoji-pop-learn-more", format!("{desc} "), "")
+}
+
+pub(super) fn inline_link(entity: &Entity<PhoenixApp>, id: &'static str, pre: String, post: &str) -> AnyElement {
     let e = entity.clone();
     let link = crate::t!("emoji.popout.learn_more");
-    let start = desc.len() + 1;
+    let start = pre.len();
     let range = start..start + link.len();
     let style = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
-    let styled = gpui::StyledText::new(format!("{desc} {link}")).with_highlights(vec![(range.clone(), style)]);
+    let styled = gpui::StyledText::new(format!("{pre}{link}{post}")).with_highlights(vec![(range.clone(), style)]);
     div()
         .text_size(z(14.))
         .line_height(z(18.))
         .text_color(c(tok(idx::TEXT_DEFAULT)))
-        .child(gpui::InteractiveText::new("emoji-pop-learn-more", styled).on_click(vec![range], move |_, _, cx| {
+        .child(gpui::InteractiveText::new(id, styled).on_click(vec![range], move |_, _, cx| {
             e.update(cx, |a, cx| {
                 close();
                 crate::ui::modals::burst_upsell::open_nitro(a, cx);
@@ -478,32 +488,31 @@ fn body(entity: &Entity<PhoenixApp>, o: &Open) -> AnyElement {
 
 pub fn popout(entity: &Entity<PhoenixApp>, key: &str) -> Option<AnyElement> {
     let o = OPEN.with_borrow(|o| o.clone()).filter(|o| o.key.as_ref() == key)?;
-    let card = div()
-        .id("emoji-popout-wrap")
-        .child(body(entity, &o))
-        .on_mouse_down_out(move |_, window, _| {
-            if close() {
-                window.refresh();
-            }
-        });
-    Some(
-        div()
-            .absolute()
-            .left(gpui::relative(1.))
-            .top(gpui::relative(0.5))
-            .child(
-                deferred(
-                    anchored()
-                        .position_mode(AnchoredPositionMode::Local)
-                        .anchor(Anchor::LeftCenter)
-                        .position(point(z(8.), z(0.)))
-                        .snap_to_window_with_margin(z(8.))
-                        .child(card),
-                )
-                .with_priority(2),
+    Some(anchor_right(body(entity, &o)))
+}
+
+pub(super) fn anchor_right(content: AnyElement) -> AnyElement {
+    let card = div().id("emoji-popout-wrap").child(content).on_mouse_down_out(move |_, window, _| {
+        if close() {
+            window.refresh();
+        }
+    });
+    div()
+        .absolute()
+        .left(gpui::relative(1.))
+        .top(gpui::relative(0.5))
+        .child(
+            deferred(
+                anchored()
+                    .position_mode(AnchoredPositionMode::Local)
+                    .anchor(Anchor::LeftCenter)
+                    .position(point(z(8.), z(0.)))
+                    .snap_to_window_with_margin(z(8.))
+                    .child(card),
             )
-            .into_any_element(),
-    )
+            .with_priority(2),
+        )
+        .into_any_element()
 }
 
 #[cfg(test)]

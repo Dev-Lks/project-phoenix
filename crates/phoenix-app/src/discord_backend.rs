@@ -1475,6 +1475,10 @@ impl Backend for DiscordBackend {
             s.rest.request_json(reqwest::Method::GET, &path, None).await.map_err(api_err)
         })
     }
+    fn sticker_json(&self, sticker: Id, guild: bool) -> BoxFuture<serde_json::Value> {
+        let path = if guild { format!("/stickers/{}/guild", sticker.0) } else { format!("/stickers/{}", sticker.0) };
+        self.with_session(move |_, s| async move { s.rest.request_json(reqwest::Method::GET, &path, None).await.map_err(api_err) })
+    }
     fn emoji_source(&self, emoji: Id) -> BoxFuture<serde_json::Value> {
         self.with_session(move |_, s| async move { s.rest.request_json(reqwest::Method::GET, &format!("/emojis/{}/source", emoji.0), None).await.map_err(api_err) })
     }

@@ -456,6 +456,9 @@ pub trait Backend: Send + Sync + 'static {
     fn emoji_source(&self, _emoji: Id) -> BoxFuture<serde_json::Value> {
         Box::pin(async { Ok(serde_json::Value::Null) })
     }
+    fn sticker_json(&self, _sticker: Id, _guild: bool) -> BoxFuture<serde_json::Value> {
+        Box::pin(async { Ok(serde_json::Value::Null) })
+    }
     fn webauthn_credentials(&self) -> BoxFuture<serde_json::Value> {
         Box::pin(async { Ok(serde_json::json!([])) })
     }
