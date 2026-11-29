@@ -24,6 +24,47 @@ thread_local! {
     static DRAG: RefCell<Option<Drag>> = const { RefCell::new(None) };
     static PRESS: RefCell<Option<Press>> = const { RefCell::new(None) };
     static ESTIMATES: RefCell<std::collections::HashMap<&'static str, Estimate>> = RefCell::new(std::collections::HashMap::new());
+    static HELD: RefCell<std::collections::HashMap<&'static str, Held>> = RefCell::new(std::collections::HashMap::new());
+}
+
+const HOLD_FRAMES: u8 = 3;
+
+#[derive(Clone, Copy, Default)]
+struct Held {
+    n: usize,
+    vh: f32,
+    geom: Option<(f32, f32, f32)>,
+    misses: u8,
+}
+
+impl Held {
+    fn pass(&mut self, n: usize, vh: f32, now: Option<(f32, f32, f32)>) -> Option<(f32, f32, f32)> {
+        let same = n == self.n && (vh - self.vh).abs() < 0.5;
+        let out = match now {
+            Some(g) => {
+                self.misses = 0;
+                self.geom = Some(g);
+                Some(g)
+            }
+            None if same && self.misses < HOLD_FRAMES && self.geom.is_some() => {
+                self.misses += 1;
+                self.geom
+            }
+            None => {
+                self.geom = None;
+                None
+            }
+        };
+        self.n = n;
+        self.vh = vh;
+        out
+    }
+}
+
+fn held(key: &'static str, state: &ListState, now: Option<(f32, f32, f32)>) -> Option<(f32, f32, f32)> {
+    let vh = f32::from(state.viewport_bounds().size.height);
+    let n = state.item_count();
+    HELD.with_borrow_mut(|all| all.entry(key).or_default().pass(n, vh, now))
 }
 
 #[derive(Default)]
@@ -329,10 +370,11 @@ pub fn host(bar: Bar) -> gpui::Div {
 }
 
 pub fn auto_scrollbar(state: &ListState) -> Option<AnyElement> {
-    let view = state.viewport_bounds();
-    let vh = f32::from(view.size.height);
+    let vh = f32::from(state.viewport_bounds().size.height);
     let max = f32::from(state.max_offset_for_scrollbar().y);
     let off = -f32::from(state.scroll_px_offset_for_scrollbar().y);
+    let now = (vh > 0. && max > 0.).then_some((vh, max, off));
+    let (vh, max, off) = held("auto-list", state, now).unwrap_or((vh, max, off));
     auto(Target::List(state.clone()), vh, max, off, f32::from(z(36.)))
 }
 
@@ -438,7 +480,7 @@ pub fn thin_list_scrollbar(key: &'static str, state: &ListState) -> Option<AnyEl
 }
 
 fn thin_estimated(key: &'static str, state: &ListState, fade: bool) -> Option<AnyElement> {
-    let Some((vh, max, off)) = estimated_geometry(key, state) else {
+    let Some((vh, max, off)) = held(key, state, estimated_geometry(key, state)) else {
         trace("thin", &Target::Estimated(state.clone(), key, 0.), f32::from(state.viewport_bounds().size.height), f32::from(state.max_offset_for_scrollbar().y), 0., None);
         return None;
     };
@@ -484,7 +526,7 @@ fn thin(target: Target, vh: f32, max: f32, off: f32, fade: bool) -> Option<AnyEl
 
 #[cfg(test)]
 mod tests {
-    use super::{Estimate, Geom};
+    use super::{Estimate, Geom, HOLD_FRAMES, Held};
 
     fn row_height(ix: usize) -> f32 {
         if ix.is_multiple_of(9) { 40. } else if ix.is_multiple_of(5) { 92. } else { 44. }
@@ -515,6 +557,19 @@ mod tests {
             assert!((w[1].0 - w[0].0).abs() < 0.5, "frame {i}: the thumb went from {} to {} px", w[0].0, w[1].0);
             assert!(w[1].1 >= w[0].1 - 0.01, "frame {i}: the thumb moved back from {} to {} while scrolling down", w[0].1, w[1].1);
         }
+    }
+
+    #[test]
+    fn a_reset_list_keeps_its_bar_until_it_is_measured_again() {
+        let mut h = Held::default();
+        let g = (572., 3248.7, 0.);
+        assert_eq!(h.pass(80, 572., Some(g)), Some(g));
+        for _ in 0..HOLD_FRAMES {
+            assert_eq!(h.pass(80, 572., None), Some(g));
+        }
+        assert_eq!(h.pass(80, 572., None), None);
+        assert_eq!(h.pass(80, 572., Some(g)), Some(g));
+        assert_eq!(h.pass(81, 572., None), None);
     }
 
     #[test]
