@@ -2527,6 +2527,7 @@ call.hide_members: "Hide Members"
 call.show_members: "Show Members"
 chat.placeholder_thread_quoted: "Message \"{name}\""
 channels.unread_bar: "New Unreads"
+channels.voice_bar: "{n} in Voice"
 channels.mentions_bar: "{n} New Mentions"
 
 shortcuts.title: "Keyboard Combos"

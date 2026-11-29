@@ -12,6 +12,7 @@ use crate::theme::{c, generated::idx, tok, z};
 enum Mode {
     Unread,
     Mentions(u32),
+    Voice(u32),
 }
 
 type Bar = Option<(usize, Mode)>;
@@ -101,6 +102,7 @@ fn bars(app: &PhoenixApp) -> Option<(Bar, Bar)> {
     }
     let hide_muted = app.nav.hide_muted.contains(&g.id);
     let mut items = Vec::new();
+    let (mut voice_seen, mut voice_users, mut voice_ix) = (false, 0u32, None);
     for (r, row) in app.sidebar_rows.iter().enumerate() {
         let id = match *row {
             SidebarRow::Channel(id) | SidebarRow::Thread(id) => id,
@@ -109,13 +111,11 @@ fn bars(app: &PhoenixApp) -> Option<(Bar, Bar)> {
         let Some(ch) = app.channels.get(&id) else {
             continue;
         };
-        if matches!(
+        let ix = r + 1;
+        let vocal = matches!(
             ch.kind,
             crate::model::ChannelKind::Voice | crate::model::ChannelKind::Stage
-        ) {
-            continue;
-        }
-        let ix = r + 1;
+        );
         let place = match (list.item_is_above_viewport(ix), list.bounds_for_item(ix)) {
             (Some(true), _) => Place::Above,
             (_, Some(b)) => {
@@ -129,6 +129,14 @@ fn bars(app: &PhoenixApp) -> Option<(Bar, Bar)> {
             }
             _ => Place::Below,
         };
+        if vocal {
+            voice_seen |= place == Place::Visible;
+            if !ch.muted && !ch.voice_users.is_empty() {
+                voice_users += ch.voice_users.len() as u32;
+                voice_ix.get_or_insert(ix);
+            }
+            continue;
+        }
         let unread = counts_as_unread(ch.unread, ch.muted, app.backend.unreads_all(id));
         let mentions = counted_mentions(ch.mentions, ch.muted, hide_muted);
         if unread || mentions > 0 {
@@ -140,7 +148,8 @@ fn bars(app: &PhoenixApp) -> Option<(Bar, Bar)> {
             });
         }
     }
-    let out = pick(&items);
+    let voice = voice_ix.filter(|_| !voice_seen).map(|ix| (ix, voice_users));
+    let out = pick(&items, voice);
     tracing::debug!(target: "phoenix::unread_bar", top = ?out.0, bottom = ?out.1);
     Some(out)
 }
@@ -155,13 +164,16 @@ fn place_of(top: f32, bottom: f32, view_top: f32, view_bottom: f32) -> Place {
     }
 }
 
-fn side(items: &[&Item], no_mention_seen: bool, no_unread_seen: bool) -> Bar {
+fn side(items: &[&Item], no_mention_seen: bool, no_unread_seen: bool, voice: Option<(usize, u32)>) -> Bar {
     let mentions: u32 = items.iter().map(|i| i.mentions).sum();
     if no_mention_seen && mentions > 0 {
         return items
             .iter()
             .find(|i| i.mentions > 0)
             .map(|i| (i.ix, Mode::Mentions(mentions)));
+    }
+    if let Some((ix, n)) = voice {
+        return Some((ix, Mode::Voice(n)));
     }
     if no_unread_seen {
         return items
@@ -172,22 +184,20 @@ fn side(items: &[&Item], no_mention_seen: bool, no_unread_seen: bool) -> Bar {
     None
 }
 
-fn pick(items: &[Item]) -> (Bar, Bar) {
+fn pick(items: &[Item], voice: Option<(usize, u32)>) -> (Bar, Bar) {
     let no_unread_seen = !items.iter().any(|i| i.place == Place::Visible && i.unread);
     let no_mention_seen = !items
         .iter()
         .any(|i| i.place == Place::Visible && i.mentions > 0);
-    if !no_unread_seen && !no_mention_seen {
-        return (None, None);
-    }
+    let walk = no_unread_seen || no_mention_seen;
     let above: Vec<&Item> = items
         .iter()
         .rev()
         .filter(|i| i.place == Place::Above)
         .collect();
     let below: Vec<&Item> = items.iter().filter(|i| i.place == Place::Below).collect();
-    let top = side(&above, no_mention_seen, no_unread_seen);
-    let bottom = side(&below, no_mention_seen, no_unread_seen);
+    let top = if walk { side(&above, no_mention_seen, no_unread_seen, None) } else { None };
+    let bottom = if walk { side(&below, no_mention_seen, no_unread_seen, voice) } else { voice.map(|(ix, n)| (ix, Mode::Voice(n))) };
     let is_mention = |b: Bar| matches!(b, Some((_, Mode::Mentions(_))));
     let show_top = top.is_some() && (bottom.is_none() || (!is_mention(bottom) && is_mention(top)));
     let show_bottom = bottom.is_some() && (is_mention(bottom) || !show_top);
@@ -283,9 +293,28 @@ fn bar_el(
     });
     let still = toggled.is_none().then(|| z(travel * target));
     let mention = matches!(shown, Some((_, Mode::Mentions(_))));
+    let voice = matches!(shown, Some((_, Mode::Voice(_))));
+    let faces: Vec<crate::model::Id> = if voice {
+        app.sidebar_rows
+            .iter()
+            .filter_map(|r| match *r {
+                SidebarRow::Channel(id) => app.channels.get(&id),
+                _ => None,
+            })
+            .filter(|ch| {
+                !ch.muted
+                    && matches!(ch.kind, crate::model::ChannelKind::Voice | crate::model::ChannelKind::Stage)
+            })
+            .flat_map(|ch| ch.voice_users.iter().copied())
+            .take(4)
+            .collect()
+    } else {
+        Vec::new()
+    };
     let label = match shown {
         Some((_, Mode::Unread)) => Some(crate::t!("channels.unread_bar")),
         Some((_, Mode::Mentions(n))) => Some(crate::t!("channels.mentions_bar", n = n)),
+        Some((_, Mode::Voice(n))) => Some(crate::t!("channels.voice_bar", n = n)),
         None => None,
     };
     let pill = div()
@@ -305,7 +334,11 @@ fn bar_el(
         .gap(z(4.))
         .border_1()
         .map(|d| {
-            if mention {
+            if voice {
+                d.bg(c(tok(idx::NOTICE_BACKGROUND_POSITIVE)))
+                    .border_color(c(tok(idx::BORDER_NORMAL)))
+                    .shadow(crate::ui::inbox::shadow_medium())
+            } else if mention {
                 d.bg(c(tok(idx::BACKGROUND_FEEDBACK_NOTIFICATION)))
                     .border_color(c(tok(idx::BORDER_SUBTLE)))
                     .shadow(crate::ui::inbox::shadow_medium())
@@ -324,12 +357,23 @@ fn bar_el(
         .text_size(z(12.))
         .line_height(z(16.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(c(tok(if mention {
+        .text_color(c(tok(if voice {
+            idx::NOTICE_TEXT_POSITIVE
+        } else if mention {
             idx::TEXT_OVERLAY_LIGHT
         } else {
             idx::INTERACTIVE_TEXT_DEFAULT
         })))
         .when(label.is_none(), |d| d.w(z(80.)).h(z(16. + 8. + 2.)))
+        .when(voice, |d| {
+            d.child(
+                gpui::svg()
+                    .path(crate::icons::path("speaker"))
+                    .size(z(14.))
+                    .flex_none()
+                    .text_color(c(tok(idx::NOTICE_TEXT_POSITIVE))),
+            )
+        })
         .when(matches!(shown, Some((_, Mode::Unread))), |d| {
             d.child(
                 gpui::svg()
@@ -344,6 +388,12 @@ fn bar_el(
             )
         })
         .children(label.map(|l| l.to_uppercase()))
+        .when(!faces.is_empty(), |d| {
+            let n = faces.len();
+            d.child(div().ml(z(4.)).flex().flex_none().items_center().children(faces.iter().enumerate().map(|(k, u)| {
+                div().when(k + 1 < n, |d| d.mr(z(-3.))).child(crate::ui::avatar(app.users.get(u), 16.))
+            })))
+        })
         .when_some(shown, |d, (ix, _)| {
             d.cursor_pointer()
                 .on_click(move |_, w, _| jump(&list, ix, view, w))
@@ -393,23 +443,23 @@ mod tests {
     #[test]
     fn one_pill_at_a_time_like_the_channel_list_store() {
         let above = it(2, Place::Above, true, 0);
-        assert_eq!(pick(&[above]), (Some((2, Mode::Unread)), None));
-        assert_eq!(pick(&[above, it(5, Place::Visible, true, 0)]), (None, None));
+        assert_eq!(pick(&[above], None), (Some((2, Mode::Unread)), None));
+        assert_eq!(pick(&[above, it(5, Place::Visible, true, 0)], None), (None, None));
         assert_eq!(
-            pick(&[above, it(9, Place::Below, true, 0)]),
+            pick(&[above, it(9, Place::Below, true, 0)], None),
             (None, Some((9, Mode::Unread)))
         );
         assert_eq!(
-            pick(&[above, it(5, Place::Visible, false, 1)]),
+            pick(&[above, it(5, Place::Visible, false, 1)], None),
             (Some((2, Mode::Unread)), None)
         );
     }
 
     #[test]
     fn pills_jump_to_the_nearest_channel() {
-        let r = pick(&[it(1, Place::Above, true, 0), it(3, Place::Above, true, 0)]);
+        let r = pick(&[it(1, Place::Above, true, 0), it(3, Place::Above, true, 0)], None);
         assert_eq!(r, (Some((3, Mode::Unread)), None));
-        let r = pick(&[it(8, Place::Below, true, 0), it(12, Place::Below, true, 0)]);
+        let r = pick(&[it(8, Place::Below, true, 0), it(12, Place::Below, true, 0)], None);
         assert_eq!(r, (None, Some((8, Mode::Unread))));
     }
 
@@ -427,16 +477,16 @@ mod tests {
             it(1, Place::Above, false, 2),
             it(2, Place::Above, true, 3),
             it(9, Place::Below, true, 0),
-        ]);
+        ], None);
         assert_eq!(r, (Some((2, Mode::Mentions(5))), None));
-        let r = pick(&[it(2, Place::Above, true, 1), it(9, Place::Below, false, 4)]);
+        let r = pick(&[it(2, Place::Above, true, 1), it(9, Place::Below, false, 4)], None);
         assert_eq!(r, (None, Some((9, Mode::Mentions(4)))));
         let r = pick(&[
             it(4, Place::Visible, true, 0),
             it(9, Place::Below, false, 1),
-        ]);
+        ], None);
         assert_eq!(r, (None, Some((9, Mode::Mentions(1)))));
-        let r = pick(&[it(4, Place::Visible, true, 1), it(9, Place::Below, true, 1)]);
+        let r = pick(&[it(4, Place::Visible, true, 1), it(9, Place::Below, true, 1)], None);
         assert_eq!(r, (None, None));
     }
 
@@ -445,7 +495,7 @@ mod tests {
         let r = pick(&[
             it(4, Place::Visible, false, 1),
             it(9, Place::Below, true, 0),
-        ]);
+        ], None);
         assert_eq!(r, (None, Some((9, Mode::Unread))));
     }
 
@@ -476,5 +526,18 @@ mod tests {
         s.update(Some((3, Mode::Unread)), t0, false);
         s.update(None, t0, false);
         assert!(s.gone(t0));
+    }
+
+    #[test]
+    fn voice_pill_shows_below_when_the_voice_channels_are_out_of_view() {
+        assert_eq!(pick(&[], Some((20, 3))), (None, Some((20, Mode::Voice(3)))));
+        let seen = [it(2, Place::Visible, true, 1)];
+        assert_eq!(pick(&seen, Some((20, 3))), (None, Some((20, Mode::Voice(3)))));
+        let r = pick(&[it(9, Place::Below, false, 2)], Some((20, 3)));
+        assert_eq!(r, (None, Some((9, Mode::Mentions(2)))));
+        let r = pick(&[it(9, Place::Below, true, 0)], Some((20, 3)));
+        assert_eq!(r, (None, Some((20, Mode::Voice(3)))));
+        let r = pick(&[it(2, Place::Above, false, 1)], Some((20, 3)));
+        assert_eq!(r, (Some((2, Mode::Mentions(1))), None));
     }
 }

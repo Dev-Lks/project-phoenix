@@ -113,6 +113,7 @@ pub struct ChatState {
     pub attach_menu: bool,
     pub new_messages: Option<NewMessages>,
     pub at_bottom: bool,
+    pub more_after: bool,
     pub unread_marker: Option<(Id, Id)>,
     pub emoji_target: Option<EmojiTarget>,
     pub error: Option<SharedString>,
@@ -158,6 +159,7 @@ impl Default for ChatState {
             attach_menu: false,
             new_messages: None,
             at_bottom: true,
+            more_after: false,
             unread_marker: None,
             emoji_target: None,
             error: None,
@@ -306,6 +308,7 @@ impl PhoenixApp {
         self.chat.attach_menu = false;
         self.chat.new_messages = None;
         self.chat.at_bottom = true;
+        self.chat.more_after = false;
         self.chat.emoji_target = None;
         self.chat.error = None;
         if self.chat.pins.as_ref().is_some_and(|p| p.channel != channel) {
@@ -320,6 +323,12 @@ impl PhoenixApp {
 
     pub fn chat_on_scroll(&mut self, ev: &ListScrollEvent, cx: &mut Context<Self>) {
         let bottom = ev.visible_range.end >= ev.count || ev.is_following_tail;
+        let loaded = self.selected_channel.and_then(|c| self.messages.get(&c)).map_or(0, |e| e.msgs.len());
+        let more_after = keeps_more_after(self.chat.more_after, bottom, loaded);
+        if more_after != self.chat.more_after {
+            self.chat.more_after = more_after;
+            cx.notify();
+        }
         if bottom != self.chat.at_bottom {
             self.chat.at_bottom = bottom;
             if bottom {
@@ -345,6 +354,7 @@ impl PhoenixApp {
         }
         self.message_list.scroll_to_end();
         self.chat.at_bottom = true;
+        self.chat.more_after = false;
         self.chat.new_messages = None;
         cx.notify();
     }
@@ -1310,8 +1320,22 @@ impl<T: Send + 'static> DetachChat for crate::backend::BoxFuture<T> {
     }
 }
 
+pub const STORE_LIMIT: usize = 120;
+
+pub fn keeps_more_after(was: bool, bottom: bool, loaded: usize) -> bool {
+    !bottom && (was || loaded > STORE_LIMIT)
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn jump_bar_needs_the_store_to_drop_newer_messages() {
+        assert!(!keeps_more_after(false, false, 120));
+        assert!(keeps_more_after(false, false, 121));
+        assert!(keeps_more_after(true, false, 50));
+        assert!(!keeps_more_after(true, true, 500));
+    }
     use super::*;
 
     #[gpui::test]
