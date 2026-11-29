@@ -1053,7 +1053,7 @@ fn home(app: &PhoenixApp, entity: &Entity<PhoenixApp>) -> AnyElement {
                     crate::ui::states::EASE_OUT,
                     ICON_RADIUS,
                 ))
-                .child(svg().path(crate::icons::path("discord-logo")).size(z(24.)).flex_none().text_color(if selected || hover { gpui::white() } else { c(Palette::TEXT_NORMAL) })),
+                .child(crate::ui::states::eased_fade(crate::ui::states::key(("rail-tile", HOME_KEY)), 150, crate::ui::states::EASE_OUT, svg().path(crate::icons::path("discord-logo")).size(z(24.)).flex_none(), |s, t| s.text_color(crate::ui::states::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)))),
             None,
             count(pending),
         ))
@@ -1095,7 +1095,7 @@ fn favorites(app: &PhoenixApp, entity: &Entity<PhoenixApp>) -> Option<AnyElement
                         crate::ui::states::EASE_OUT,
                         ICON_RADIUS,
                     ))
-                    .child(svg().path(crate::icons::path("star")).size(z(20.)).flex_none().text_color(if selected || hover { gpui::white() } else { c(Palette::TEXT_NORMAL) })),
+                    .child(crate::ui::states::eased_fade(crate::ui::states::key(("rail-tile", FAVORITES_KEY)), 150, crate::ui::states::EASE_OUT, svg().path(crate::icons::path("star")).size(z(20.)).flex_none(), |s, t| s.text_color(crate::ui::states::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)))),
                 None,
                 count(mentions),
             ))
@@ -1347,7 +1347,16 @@ fn folder(
                     .flex()
                     .items_center()
                     .justify_center()
-                    .when(hover, |d| d.bg(c(Palette::GUILD_ICON_BG)))
+                    .relative()
+                    .child(crate::ui::states::fade_to(
+                        crate::ui::states::key(("rail-folder-icon", id)),
+                        hover,
+                        gpui::transparent_black(),
+                        c(crate::theme::tok(crate::theme::generated::idx::BACKGROUND_MOD_SUBTLE)),
+                        150,
+                        crate::ui::states::EASE_OUT,
+                        ICON_RADIUS,
+                    ))
                     .child(
                         div()
                             .w(z(15.))
@@ -1469,7 +1478,7 @@ fn action(entity: &Entity<PhoenixApp>, id: &'static str, i: Icon, label: SharedS
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon(i, 20. * crate::theme::zoom(), if hover || selected { gpui::white() } else { c(Palette::TEXT_NORMAL) })),
+                .child(crate::ui::states::eased_fade(crate::ui::states::key(("rail-tile", key)), 150, crate::ui::states::EASE_OUT, icon(i, 20. * crate::theme::zoom(), c(Palette::TEXT_NORMAL)), |s, t| s.text_color(crate::ui::states::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)))),
         )
         .when(hover, |d| d.child(right_tooltip(label, ICON)))
 }

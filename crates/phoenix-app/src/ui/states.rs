@@ -257,6 +257,37 @@ pub const EASE: gpui::CubicBezier = gpui::CubicBezier(0.25, 0.1, 0.25, 1.);
 
 pub const EASE_OUT: gpui::CubicBezier = gpui::CubicBezier(0., 0., 0.58, 1.);
 
+pub fn eased_fade<E: gpui::IntoElement + 'static>(
+    key: u64,
+    ms: u64,
+    curve: gpui::CubicBezier,
+    el: E,
+    animate: impl Fn(E, f32) -> E + 'static,
+) -> gpui::AnyElement {
+    use gpui::{AnimationExt, IntoElement};
+    static BASE: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let base = *BASE.get_or_init(std::time::Instant::now);
+    match state(key) {
+        Some((on, at)) if (at.elapsed().as_millis() as u64) < ms => {
+            let elapsed = at.elapsed().as_millis() as u64;
+            let done = elapsed as f32 / ms as f32;
+            let ease = cubic_bezier(curve.0, curve.1, curve.2, curve.3);
+            let start = at.saturating_duration_since(base).as_nanos() as u64;
+            el.with_animation(
+                gpui::ElementId::NamedInteger("eased-fade".into(), key ^ start),
+                gpui::Animation::new(std::time::Duration::from_millis(ms - elapsed)),
+                move |e, t| {
+                    let y = ease(done + (1. - done) * t);
+                    animate(e, if on { y } else { 1. - y })
+                },
+            )
+            .into_any_element()
+        }
+        Some((on, _)) => animate(el, if on { 1. } else { 0. }).into_any_element(),
+        None => animate(el, 0.).into_any_element(),
+    }
+}
+
 pub fn opacity_fade(key: u64, ms: u64, el: Div) -> gpui::AnyElement {
     use gpui::{IntoElement, PresentTransitionExt};
     let state = state(key);
