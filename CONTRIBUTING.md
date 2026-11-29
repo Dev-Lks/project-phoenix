@@ -79,6 +79,10 @@ The rule for recomputing the percentage is in the same file.
 
 ## Pull requests
 
+Code written with AI is fine. We don't care how the code was produced. You are responsible for what you submit, though: you need to understand it, test it, and be able to answer questions about it in review.
+
+Every contribution goes through a pull request, no exceptions. Each one is reviewed and QA'd: screenshots, before/after, and checks against the official client.
+
 - Keep PRs focused; one topic each.
 - Visible changes need before/after screenshots, and before/after GIFs when something moves, made with demo data (see [Screenshots and GIFs](#screenshots-and-gifs)).
 - CI (fmt, clippy with `-D warnings`, tests on Linux/Windows/macOS) must pass.
