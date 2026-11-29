@@ -22,6 +22,12 @@ static ENABLED: AtomicBool = AtomicBool::new(true);
 pub fn set_enabled(on: bool) {
     ENABLED.store(on, Ordering::Relaxed);
 }
+static LIVE: AtomicBool = AtomicBool::new(false);
+
+pub fn go_live() {
+    LIVE.store(true, Ordering::Relaxed);
+}
+
 pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
@@ -806,6 +812,9 @@ pub fn sync_focus(focused: bool, selected: Option<u64>) {
 }
 
 pub fn show(t: Toast) {
+    if !LIVE.load(Ordering::Relaxed) {
+        return;
+    }
     #[cfg(target_os = "linux")]
     let _ = dbus::send(dbus::Cmd::Show(t));
     #[cfg(not(target_os = "linux"))]

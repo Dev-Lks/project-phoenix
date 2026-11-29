@@ -62,6 +62,7 @@ fn main() {
         phoenix_app::deeplink::serve(incoming, cx);
         phoenix_app::ui::boot::enable();
         phoenix_app::sounds::init();
+        phoenix_app::notifications::go_live();
         let splash = phoenix_app::splash::open(cx);
         phoenix_app::perf::mark("splash_opened");
         let backend: Arc<dyn Backend> = if mock {

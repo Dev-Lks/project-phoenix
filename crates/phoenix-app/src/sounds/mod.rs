@@ -83,7 +83,11 @@ fn effective_volume(volume: f32) -> f32 {
     scaled(crate::voice::prefs::prefs().lock().output_volume, volume)
 }
 
-static MUTED_FOR_TESTS: AtomicBool = AtomicBool::new(cfg!(test));
+static MUTED: AtomicBool = AtomicBool::new(true);
+
+pub fn audible() -> bool {
+    !MUTED.load(Ordering::Relaxed)
+}
 
 fn log(name: &str, volume: f32, looped: bool) {
     if std::env::var_os("PHOENIX_SOUND_LOG").is_some() {
@@ -109,7 +113,7 @@ fn pcm(name: &str) -> Option<Arc<Pcm>> {
 
 fn start(name: &str, volume: f32, looped: bool) -> Option<Handle> {
     log(name, volume, looped);
-    if MUTED_FOR_TESTS.load(Ordering::Relaxed) {
+    if !audible() {
         return None;
     }
     let h = Handle::new(volume);
@@ -150,7 +154,7 @@ pub fn play(name: &str, volume: f32) -> Option<Handle> {
 }
 
 pub fn play_pcm(pcm: Arc<Pcm>, volume: f32) -> Option<Handle> {
-    if MUTED_FOR_TESTS.load(Ordering::Relaxed) || streamer_mutes() {
+    if !audible() || streamer_mutes() {
         return None;
     }
     let h = Handle::new(effective_volume(volume));
@@ -184,6 +188,7 @@ pub fn warm(names: &'static [&'static str]) {
 
 pub fn init() {
     assets::init();
+    MUTED.store(cfg!(test), Ordering::Relaxed);
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -256,6 +261,12 @@ pub fn on_message(prefs: &crate::notifications::NotifyPrefs, cache: &phoenix_api
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn headless_builds_stay_silent_until_the_app_opts_in() {
+        assert!(!audible());
+        assert!(play("message1", 1.0).is_none());
+    }
     use crate::notifications::MessageFacts;
     use std::cell::RefCell;
 
