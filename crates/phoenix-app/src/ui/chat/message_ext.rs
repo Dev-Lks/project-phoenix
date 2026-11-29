@@ -1111,7 +1111,7 @@ pub fn rich_with_emoji_scaled(
             Some(e) => Some(super::panels::MenuItemTarget { sticker: false, id: e.id, image: Some(e.url(44)), fav: None }),
             None => super::panels::unicode_fav_key(token).map(|k| super::panels::MenuItemTarget { sticker: false, id: 0, image: None, fav: Some(k) }),
         };
-        let tip = crate::ui::tooltip::Body::Asset(token.clone().into(), crate::ui::emoji_text::emoji_tip(token), crate::t!("emoji.click_to_learn"));
+        let tip = crate::ui::tooltip::Body::Asset(token.clone(), crate::ui::emoji_text::emoji_tip(token), crate::t!("emoji.click_to_learn"));
         row = row.child(
             div()
                 .relative()
