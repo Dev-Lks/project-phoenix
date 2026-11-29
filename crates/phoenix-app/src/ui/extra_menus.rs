@@ -33,6 +33,8 @@ pub enum Target {
     SecurityKey { id: String, name: SharedString, last: bool },
     BoostBar(Id),
     Role { guild: Id, role: u64 },
+    ChannelMention(Id),
+    RoleMention { guild: Id, role: u64 },
     SearchResult { channel: Id, msg: Id, author: Id, pinned: bool, kind: u8, link: Option<SharedString> },
 }
 
@@ -530,6 +532,57 @@ pub fn viewer_items(e: &Ent, v: &crate::media::ViewerImage, dev: bool) -> Vec<Me
     items
 }
 
+fn insert_mention(e: &Ent, raw: String) -> MenuItem {
+    act(e, crate::t!("menu.mention"), move |a, w, cx| {
+        let raw = raw.clone();
+        a.composer.update(cx, |s, cx| {
+            let v = s.value().to_string();
+            let sep = if v.is_empty() || v.ends_with(' ') { "" } else { " " };
+            crate::ui::chat::rich_input::set_value_at_end(s, format!("{v}{sep}{raw} "), w, cx);
+            s.focus(w, cx);
+        })
+    })
+}
+
+fn copy_text(label: SharedString, text: String) -> MenuItem {
+    MenuItem::action(label, None, move |_, _, cx: &mut App| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
+}
+
+pub fn channel_mention_items(app: &PhoenixApp, e: &Ent, channel: Id) -> Vec<MenuItem> {
+    let mut items = Vec::new();
+    if app.selected_channel.is_some() {
+        items.push(insert_mention(e, format!("<#{}>", channel.0)));
+        items.push(MenuItem::Separator);
+    }
+    let scope = app.channel_guild(channel).map_or_else(|| "@me".to_owned(), |g| g.0.to_string());
+    items.push(copy_text(crate::t!("menu.copy_link"), format!("https://discord.com/channels/{scope}/{}", channel.0)));
+    if app.prefs.synced.developer_mode {
+        items.push(copy_text(crate::t!("menu.copy_channel_id"), channel.0.to_string()));
+    }
+    items
+}
+
+pub fn role_mention_items(app: &PhoenixApp, e: &Ent, guild: Id, role: u64) -> Vec<MenuItem> {
+    let mut groups: Vec<Vec<MenuItem>> = Vec::new();
+    if app.selected_channel.is_some() {
+        groups.push(vec![insert_mention(e, format!("<@&{role}>"))]);
+    }
+    if crate::ui::inbox::has_perm(app.backend.guild_permissions(guild), 1 << 28) {
+        groups.push(vec![act(e, crate::t!("menu.role_open_settings"), move |a, _, cx| a.open_role_settings(guild, role, cx))]);
+    }
+    if app.prefs.synced.developer_mode {
+        groups.push(vec![copy_text(crate::t!("gs.role.copy_id"), role.to_string())]);
+    }
+    let mut items = Vec::new();
+    for g in groups {
+        if !items.is_empty() {
+            items.push(MenuItem::Separator);
+        }
+        items.extend(g);
+    }
+    items
+}
+
 pub fn attachment_id(url: &str) -> Option<u64> {
     let path = url.split('?').next()?;
     let mut it = path.split('/').skip_while(|s| *s != "attachments");
@@ -575,6 +628,8 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         Target::SearchResult { channel, msg, author, pinned, kind, link } => {
             search_result_items(app, &e, *channel, *msg, *author, *pinned, *kind, link.clone())
         }
+        Target::ChannelMention(ch) => channel_mention_items(app, &e, *ch),
+        Target::RoleMention { guild, role } => role_mention_items(app, &e, *guild, *role),
         Target::Role { guild, role } => {
             let items = crate::ui::modals::server_settings::roles::menu_items(app, &e, *guild, *role);
             if items.is_empty() {
@@ -583,6 +638,9 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             items
         }
     };
+    if items.is_empty() {
+        return None;
+    }
     let dismiss: context_menu::Dismiss = Rc::new(|w, _| {
         close();
         w.refresh();

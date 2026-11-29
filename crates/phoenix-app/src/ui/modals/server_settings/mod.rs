@@ -208,6 +208,7 @@ pub struct State {
     pub ban_open: Option<u64>,
     pub security: Option<super::privacy::Security>,
     pub confirm: Option<Confirm>,
+    pub pending_role: Option<u64>,
     pub subs: Vec<gpui::Subscription>,
 }
 
@@ -279,6 +280,7 @@ impl State {
             ban_open: None,
             security: None,
             confirm: None,
+            pending_role: None,
             subs: Vec::new(),
         }
     }
@@ -391,6 +393,11 @@ pub fn load(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
                     s.data.insert(k, r.unwrap_or(Value::Null));
                 }
             });
+            if k == "roles"
+                && let Some(role) = with_state(|s| s.pending_role.take()).flatten()
+            {
+                roles::open_role(role, a, cx);
+            }
             load(a, cx);
             cx.notify();
         });

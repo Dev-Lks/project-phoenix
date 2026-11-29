@@ -172,3 +172,22 @@ Still not done: the members table of Server Settings (client `member-safety-guil
 | ✕ on a pinned message in the pins popout | `5de20f764ef64522.js` (`XSmallIcon`, `aria-label Bse+F/`, `onClick: e.shiftKey ? unpinMessage : confirmUnpin`) | same Unpin confirmation as the menu, Shift unpins directly. Before 28/11 Phoenix unpinned at once | ✅ `inbox.rs` pins popout calls `request_pin_message` |
 | Pin from the search menu when the message is not loaded | `d5b297eb0233cd09.js` (`pinned === false ? confirmPin(channel, message) : confirmUnpin`, the message object comes from the search result) | the modal opens with the search hit as preview. Before 28/11 Phoenix pinned without confirmation when the channel was not loaded | ✅ `chat.search_menu_msg` kept on right-click, `request_pin_message` |
 | « Profil » on yourself (member menu) | module 243949 has no self branch: `openUserProfileModal` for every user, own or not | full profile modal (with its edit button), not the profile editor | ✅ unchanged, same `open_profile_modal` |
+
+## Full inventory pass (29/11, wt/ctx-all)
+
+Source: the 183 distinct `navId:"…"` found in the cached and live client JS (`/mnt/windata/project-phoenix/{js-live,js-live-1127,cdn-chunks,ref-cache,dumps}`), each checked against `docs/` and `crates/`. French labels resolved from `discord-phoenix-ref/jsref/fr.js`. No live CDP pass (Discord writes paused on 29/11). 125 navIds were already covered above or are n/a; the right-click ones still open are below.
+
+| element | client navId (chunk) | items, order, separators | Phoenix | status |
+|---|---|---|---|---|
+| channel mention in a message | `channel-mention-context` (`2aaf9de2e91b970d.js` 223816) | Mentionner (inserts `<#id>` in the composer, only when a composer is open) / Copier le lien, Copier l'identifiant du salon (Developer Mode) | opened the message menu | ✅ 29/11 `extra_menus::channel_mention_items` |
+| role mention in a message | `role-mention-context` (`bbf81ade4c13510a.js` 179589) | Mentionner / « Open in Server Settings » (Manage Roles; opens Roles and selects the role) / Copier l'identifiant du rôle (Developer Mode); no menu when every group is empty | opened the message menu | ✅ 29/11 `role_mention_items`, `open_role_settings` ⚠ fr label of `Ln7OND` not in the cached fr bundle, « Ouvrir dans les paramètres du serveur » to check |
+| attachment link in text | `attachment-link-context` (`aa92eaebecd99db7.js` 740024, from the markdown rule `attachmentLink`) | Copier le lien du média, Copier le texte (file name) | the `attachmentLink` markdown rule (paperclip + file name) is not rendered | ❌ renderer missing first |
+| Voice Connected panel | `rtc-channel` (`07be1642c83eb0cc.js` 576701) | (debug group) / Invite, Copy Link (guild voice only) / Passer en lecteur réduit (when no call popout), ☐ Afficher les utilisateurs en vocal | no menu | ❌ needs the « show voice states » setting |
+| watched stream / Go Live tile | `stream-context` (`afcac6394dfda62e.js`) | minimal (fixed): Watch/Go Live / volume, mute / popout / … > Plus d'options (☐ Atténuation du stream + strength slider, pause preview when unfocused, report). Flexible: same plus full user rows | `call_view` tiles open `user_menu` | ⚠ stream rows missing |
+| notifications inbox item | `notifications-inbox-message-context` (`d15d05339bb3bf16.js` 594005) | Marquer comme lu / Marquer comme non lu / mute > , notification > (channel or thread) | none | n/a: new inbox experiment, not active on the account (no menu on the inbox rows in the 27/11 CDP pass) |
+| PiP | `pip-menu` (`web.*.js`) | Passer à l'activité / Passer à {activityName} / Passer sur Go Live | none | ❌ |
+| text selection outside messages | `text-context` (`f58a85377dd6e4e9.js`) | Copier | none | ❌ |
+| unknown user | `unknown-user-context` | Copy ID only | none | ❌ |
+| soundboard sound | `sound-button-context` | favorite / copy | none | ❌ |
+
+Counts: 183 client navIds; right-click menus for the element types of the 29/11 brief: 41; before this pass 33 ✅, 8 ❌/⚠; after: 35 ✅, 6 ❌/⚠.

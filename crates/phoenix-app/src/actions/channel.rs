@@ -168,6 +168,18 @@ impl PhoenixApp {
         server_settings::load(self, cx);
         cx.notify();
     }
+
+    pub fn open_role_settings(&mut self, guild: Id, role: u64, cx: &mut Context<Self>) {
+        self.open_server_settings(guild, server_settings::section_index("menu.gs.roles"), cx);
+        let loaded = server_settings::with_state(|s| {
+            s.pending_role = Some(role);
+            s.data.contains_key("roles")
+        });
+        if loaded == Some(true) {
+            server_settings::with_state(|s| s.pending_role = None);
+            server_settings::roles::open_role(role, self, cx);
+        }
+    }
 }
 
 type Ent = gpui::Entity<PhoenixApp>;

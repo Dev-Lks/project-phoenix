@@ -1938,6 +1938,17 @@ fn rich_k(entity: &Entity<PhoenixApp>, msg: Id, bi: usize, t: &RichText, edited:
                     cx.stop_propagation();
                     let g = re.read(cx).selected_guild;
                     crate::ui::user_menu::open(Id(u), g, ev.position, w);
+                } else if let Some((role, id)) = mention::hovered_tag(msg, bi, 0) {
+                    let g = re.read(cx).selected_guild;
+                    let target = match (role, g) {
+                        (true, Some(guild)) => Some(crate::ui::extra_menus::Target::RoleMention { guild, role: id }),
+                        (false, _) => Some(crate::ui::extra_menus::Target::ChannelMention(Id(id))),
+                        _ => None,
+                    };
+                    if let Some(t) = target {
+                        cx.stop_propagation();
+                        crate::ui::extra_menus::open(t, ev.position, w);
+                    }
                 } else if let Some(url) = mention::hovered_link(msg, bi, 0) {
                     panels::set_menu_link(url);
                 }

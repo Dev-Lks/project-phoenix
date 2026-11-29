@@ -659,6 +659,10 @@ pub fn icon_modal(e: &Editor, tab: IconTab, cx: &mut Cx) -> AnyElement {
     crate::ui::modal::frame("ss-role-icon-backdrop", close, card)
 }
 
+pub fn open_role(id: u64, a: &mut PhoenixApp, cx: &mut Cx) {
+    open_editor(id, false, false, a, cx);
+}
+
 fn open_editor(id: u64, everyone: bool, members_tab: bool, a: &mut PhoenixApp, cx: &mut Cx) {
     let need = with_state(|s| {
         let r = s.list("roles").iter().find(|r| kit::n(r, "id") == id).cloned()?;
