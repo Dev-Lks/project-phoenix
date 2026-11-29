@@ -82,13 +82,6 @@ pub fn measure_everything() -> bool {
     *ON.get_or_init(|| std::env::var_os("PHX_MEASURE_ALL").is_some_and(|v| !v.is_empty() && v != "0"))
 }
 
-fn row_key(app: &PhoenixApp, channel: Id, ix: usize) -> Option<u64> {
-    if ix == 0 {
-        return Some(!channel.0);
-    }
-    app.messages.get(&channel)?.msgs.get(ix - 1).map(|m| m.id.0)
-}
-
 fn set_hint(list: &ListState, ix: usize, height: f32) {
     list.splice(ix..ix + 1, 1);
     let _ = list.clone().with_uniform_item_height(px(height));
@@ -129,7 +122,8 @@ pub fn measure_ahead(entity: Entity<PhoenixApp>, render: RenderRow) -> AnyElemen
             let top = list.logical_scroll_top();
             let keys: Vec<Option<u64>> = {
                 let app = entity.read(cx);
-                (0..count).map(|ix| row_key(app, channel, ix)).collect()
+                let msgs = app.messages.get(&channel).map_or(&[][..], |e| &e.msgs[..]);
+                (0..count).map(|ix| if ix == 0 { Some(!channel.0) } else { msgs.get(ix - 1).map(|m| m.id.0) }).collect()
             };
             for (ix, key) in keys.iter().enumerate().skip(top.item_ix) {
                 if let Some(b) = list.bounds_for_item(ix) {
