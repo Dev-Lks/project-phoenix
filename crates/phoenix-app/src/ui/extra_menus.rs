@@ -34,6 +34,7 @@ pub enum Target {
     BoostBar(Id),
     Role { guild: Id, role: u64 },
     ChannelMention(Id),
+    Sound { id: Id, guild: Option<Id> },
     RoleMention { guild: Id, role: u64 },
     SearchResult { channel: Id, msg: Id, author: Id, pinned: bool, kind: u8, link: Option<SharedString> },
 }
@@ -548,6 +549,38 @@ fn copy_text(label: SharedString, text: String) -> MenuItem {
     MenuItem::action(label, None, move |_, _, cx: &mut App| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
 }
 
+pub fn sound_items(app: &PhoenixApp, e: &Ent, sound: Id, guild: Option<Id>) -> Vec<MenuItem> {
+    use phoenix_api::rest::settings::JoinSound;
+    let mut items = Vec::new();
+    if let Some(g) = guild.filter(|g| g.0 != 0)
+        && crate::ui::inbox::has_perm(app.backend.guild_permissions(g), crate::ui::modals::server_settings::MANAGE_GUILD_EXPRESSIONS)
+    {
+        let section = crate::ui::modals::server_settings::section_index("menu.gs.soundboard");
+        items.push(act(e, crate::t!("soundboard.menu_edit"), move |a, _, cx| a.open_server_settings(g, section, cx)));
+    }
+    if app.backend.premium_tier2() {
+        let source_guild = guild.map_or(0, |g| g.0);
+        let js = JoinSound { sound: sound.0, source_guild };
+        if let Some(here) = app.selected_guild {
+            items.push(act(e, crate::t!("soundboard.menu_entrance_server"), move |a, _, cx| {
+                crate::ui::settings::save(a, crate::ui::settings::SettingsPatch::JoinSound(here.0, Some(js)), cx)
+            }));
+        }
+        items.push(act(e, crate::t!("soundboard.menu_entrance_global"), move |a, _, cx| {
+            crate::ui::settings::save(a, crate::ui::settings::SettingsPatch::JoinSound(0, Some(js)), cx)
+        }));
+    }
+    if guild.is_some_and(|g| g.0 != 0) {
+        let url: SharedString = crate::voice::soundboard::sound_url(sound).into();
+        let name = format!("{}.mp3", sound.0);
+        items.push(act(e, crate::t!("soundboard.menu_download"), move |a, _, cx| a.save_file_as(url.clone(), name.clone(), cx)));
+    }
+    if app.prefs.synced.developer_mode {
+        items.push(copy_text(crate::t!("soundboard.menu_copy_id"), sound.0.to_string()));
+    }
+    items
+}
+
 pub fn channel_mention_items(app: &PhoenixApp, e: &Ent, channel: Id) -> Vec<MenuItem> {
     let mut items = Vec::new();
     if app.selected_channel.is_some() {
@@ -628,6 +661,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         Target::SearchResult { channel, msg, author, pinned, kind, link } => {
             search_result_items(app, &e, *channel, *msg, *author, *pinned, *kind, link.clone())
         }
+        Target::Sound { id, guild } => sound_items(app, &e, *id, *guild),
         Target::ChannelMention(ch) => channel_mention_items(app, &e, *ch),
         Target::RoleMention { guild, role } => role_mention_items(app, &e, *guild, *role),
         Target::Role { guild, role } => {
@@ -917,6 +951,10 @@ impl PhoenixApp {
 
     pub fn save_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
         let name = file_name(&url);
+        self.save_file_as(url, name, cx);
+    }
+
+    pub fn save_file_as(&mut self, url: SharedString, name: String, cx: &mut Context<Self>) {
         let dir = dirs_download();
         let rx = cx.prompt_for_new_path(&dir, Some(&name));
         let http = cx.http_client();

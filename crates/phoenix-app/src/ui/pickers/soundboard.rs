@@ -534,6 +534,7 @@ pub fn sound_button(app: &PhoenixApp, s: &SoundboardSound, locked: bool, key: (u
     let emoji = emoji_of(s);
     let has_emoji = emoji.is_some();
     let sound = s.clone();
+    let (sid, sguild) = (s.id, s.guild);
     let preview = s.clone();
     let can = !locked && crate::voice::soundboard::can_play(app, s);
     let info = div()
@@ -647,6 +648,10 @@ pub fn sound_button(app: &PhoenixApp, s: &SoundboardSound, locked: bool, key: (u
                 .child(div().absolute().inset_0().flex().items_center().justify_center().child(named("lock", 20., tk(idx::INTERACTIVE_TEXT_ACTIVE))))
         })
         .child(hover_layer)
+        .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
+            cx.stop_propagation();
+            crate::ui::extra_menus::open(crate::ui::extra_menus::Target::Sound { id: sid, guild: sguild }, ev.position, w);
+        })
         .on_click(move |_, w, cx| {
             let s = sound.clone();
             with_app(cx, w, move |app, _, cx| {
