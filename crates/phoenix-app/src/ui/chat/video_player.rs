@@ -1708,16 +1708,16 @@ fn view(cx: &App, key: &SharedString, cfg: Config, plan: Plan, fullscreen: bool)
     })
 }
 
-fn frame_layer(cx: &App, key: &SharedString, poster: Option<SharedString>, active: bool) -> AnyElement {
+fn frame_layer(cx: &App, key: &SharedString, poster: Option<SharedString>, active: bool, radius: f32) -> AnyElement {
     let image = cx.try_global::<Store>().and_then(|s| s.players.get(key)).and_then(|p| p.image.clone());
     match (image, poster) {
-        (Some(i), _) if active => img(gpui::ImageSource::Render(i)).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Contain).into_any_element(),
+        (Some(i), _) if active => img(gpui::ImageSource::Render(i)).absolute().inset_0().size_full().rounded(z(radius)).object_fit(gpui::ObjectFit::Contain).into_any_element(),
         (_, Some(p)) => {
             let mut im = img(p);
             if let Some(cache) = crate::media::lru::chat() {
                 im = im.image_cache(&cache);
             }
-            im.absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover).into_any_element()
+            im.absolute().inset_0().size_full().rounded(z(radius)).object_fit(gpui::ObjectFit::Cover).into_any_element()
         }
         _ => div().into_any_element(),
     }
@@ -1746,7 +1746,7 @@ fn dvp_attachment(spec: Spec, cx: &App) -> AnyElement {
         .rounded(z(spec.radius))
         .overflow_hidden()
         .bg(if active { gpui::black() } else { tk(idx::BACKGROUND_BASE_LOWER) })
-        .child(frame_layer(cx, &key, (!active || p.is_none_or(|p| p.image.is_none())).then(|| spec.poster.clone()), active))
+        .child(frame_layer(cx, &key, (!active || p.is_none_or(|p| p.image.is_none())).then(|| spec.poster.clone()), active, spec.radius))
         .when(active, |d| d.child(scrim(ATTACHMENT.scrim_h, v.as_ref().map_or(0., |v| v.controls))))
         .when(!active, |d| d.child(inactive_button()))
         .when(active && loading, |d| d.child(spinner()))
@@ -1806,8 +1806,8 @@ pub fn gifv(key: SharedString, src: SharedString, poster: SharedString, plays: b
         .relative()
         .size_full()
         .child(tracker(key.clone(), src, true, Some(plays && !failed), false).absolute().inset_0())
-        .child(frame_layer(cx, &key, Some(poster), false))
-        .when_some(image.filter(|_| !failed), |d, i| d.child(img(gpui::ImageSource::Render(i)).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover)))
+        .child(frame_layer(cx, &key, Some(poster), false, 8.))
+        .when_some(image.filter(|_| !failed), |d, i| d.child(img(gpui::ImageSource::Render(i)).absolute().inset_0().size_full().rounded(z(8.)).object_fit(gpui::ObjectFit::Cover)))
         .into_any_element()
 }
 
@@ -1847,7 +1847,7 @@ fn dvp_fullscreen_layer(cx: &App) -> Option<AnyElement> {
             })
             .bg(gpui::black())
             .child(tracker(key.clone(), src.clone(), false, None, true).absolute().inset_0())
-            .child(frame_layer(cx, &key, None, true))
+            .child(frame_layer(cx, &key, None, true, 0.))
             .child(scrim(FULLSCREEN.scrim_h, v.as_ref().map_or(0., |v| v.controls)))
             .when(loading, |d| d.child(spinner()))
             .when_some(pop, |d, (s, t)| d.child(play_pop(s, t)))
@@ -2185,7 +2185,7 @@ fn legacy_attachment(spec: Spec, cx: &App) -> AnyElement {
         .bg(tk(idx::BACKGROUND_BASE_LOWER))
         .cursor_pointer()
         .child(tracker(key.clone(), spec.src.clone(), false, None, false).absolute().inset_0())
-        .child(frame_layer(cx, &key, (!show_frame).then(|| spec.poster.clone()), show_frame))
+        .child(frame_layer(cx, &key, (!show_frame).then(|| spec.poster.clone()), show_frame, spec.radius))
         .when(!clicked, |d| d.child(inactive_button()))
         .when_some(bar, |d, b| d.child(legacy_controls(b, cx)))
         .when_some(pop.filter(|(_, t)| clicked && *t < 450.), |d, (s, t)| d.child(legacy_pop(s, t)))
@@ -2210,7 +2210,7 @@ fn legacy_fullscreen_layer(cx: &App) -> Option<AnyElement> {
             .bg(gpui::black())
             .overflow_hidden()
             .child(tracker(key.clone(), src, false, None, true).absolute().inset_0())
-            .child(frame_layer(cx, &key, None, true))
+            .child(frame_layer(cx, &key, None, true, 0.))
             .when_some(bar, |d, b| d.child(legacy_controls(b, cx)))
             .when_some(pop.filter(|(_, t)| *t < 450.), |d, (s, t)| d.child(legacy_pop(s, t)))
             .into_any_element(),

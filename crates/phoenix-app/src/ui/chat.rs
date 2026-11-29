@@ -2938,7 +2938,10 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
                                 div()
                                     .mt(z(8.))
                                     .relative()
-                                    .child(media_image(&m.url, original, "".into(), (m.width, m.height), size).rounded(z(4.)))
+                                    .w(z(size.0))
+                                    .max_w_full()
+                                    .aspect_ratio(size.0 / size.1.max(1.))
+                                    .child(media_image(&m.url, original, "".into(), (m.width, m.height), size).size_full().rounded(z(4.)))
                                     .children(video.map(attach::video_embed_actions)),
                             )
                         })
