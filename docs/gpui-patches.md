@@ -851,3 +851,7 @@ zed@d2a4fb6 (the snapshot named in `[package.metadata.gpui-pre]`):
 
 `vendor/Cargo.toml` does not affect the main build. A git dependency on a rev that contains it
 still resolves (checked with `cargo metadata` against a `file://` rev).
+
+## Letter spacing (`src/text_system/line_layout.rs`, `apply_letter_spacing_to_layout`)
+
+`TextStyle`, `TextRun` and `FontRun` carry `letter_spacing`. After shaping, every glyph cluster moves right by the spacing of the clusters before it and the line width grows by the spacing of every cluster, like CSS `letter-spacing`. The pinned rev is kept on the `gpui-letter-spacing` branch of origin. Details and client values: `docs/parity/text.md`.
