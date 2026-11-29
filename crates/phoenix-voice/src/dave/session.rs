@@ -459,7 +459,7 @@ pub(crate) mod tests {
 
     #[test]
     fn server_cannot_extend_plaintext_window() {
-        let (mut a, mut b) = paired_sessions();
+        let (_, mut b) = paired_sessions();
         let plain = [0x78u8, 0x01, 0x02, 0x03];
         b.passthrough_until = Some(Instant::now());
         assert!(b.decrypt(1, &plain).is_err());
@@ -468,7 +468,7 @@ pub(crate) mod tests {
         b.handle(&DaveServerMessage::PrepareTransition { transition_id: 7, protocol_version: 1 });
         b.handle(&DaveServerMessage::ExecuteTransition { transition_id: 7 });
         assert!(b.decrypt(1, &plain).is_err());
-        let (_, mut c) = paired_sessions();
+        let (mut a, mut c) = paired_sessions();
         assert!(c.decrypt(1, &plain).is_ok());
         let f = a.encrypt(Codec::Opus, &[0x78, 9]).unwrap();
         assert_eq!(c.decrypt(1, &f).unwrap(), [0x78, 9]);

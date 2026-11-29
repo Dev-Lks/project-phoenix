@@ -1348,6 +1348,7 @@ mod receive_tests {
             for p in held {
                 r.deliver(1, p, &mut bob, &mut *sink, &etx);
             }
+            let e2ee = alice.encrypt(Codec::Opus, &opus).unwrap();
             let p = unwrap_wire(&rxc, &wire(&mut tx, 77, 11, &e2ee));
             r.deliver(r.user_for(77).unwrap(), p, &mut bob, &mut *sink, &etx);
             let mut bad = e2ee.clone();
@@ -1356,10 +1357,12 @@ mod receive_tests {
             r.deliver(1, p, &mut bob, &mut *sink, &etx);
             let p = unwrap_wire(&rxc, &wire(&mut tx, 77, 13, &opus));
             r.deliver(1, p, &mut bob, &mut *sink, &etx);
+            let p = unwrap_wire(&rxc, &wire(&mut tx, 77, 14, &e2ee));
+            r.deliver(1, p, &mut bob, &mut *sink, &etx);
         }
         let got = got.lock().unwrap();
         assert!(got.iter().all(|a| a.opus == [0x78u8, 9, 8, 7, 6, 5, 4, 3, 2, 1] && a.user_id == 1 && a.ssrc == 77));
-        assert_eq!(got.iter().map(|a| a.sequence).collect::<Vec<_>>(), [10, 11, 13, 10, 11, 13]);
+        assert_eq!(got.iter().map(|a| a.sequence).collect::<Vec<_>>(), [10, 11, 10, 11]);
         for _ in 0..2 {
             assert_eq!(erx.try_recv().ok(), Some(VoiceEvent::Speaking { user_id: 1, speaking: true }));
         }
