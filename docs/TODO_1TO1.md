@@ -97,7 +97,7 @@ A box is checked only after the full path below. No shortcuts.
 - [x] Forward, pins, inbox
 - [x] Search and filters
 - [x] Threads
-- [ ] Reply preview placeholders: attachment-only, embed-only, Tenor GIF, sticker, deleted and system messages show the client italic label and trailing icon. Files: `ui/chat.rs`, `ui/call_toasts.rs`
+- [x] Reply preview placeholders: attachment-only, embed-only, Tenor GIF, sticker, deleted and system messages show the client italic label and trailing icon. Files: `ui/chat.rs`, `ui/call_toasts.rs`
 - [ ] 🟡 Reactions (90%). Files: `ui/chat.rs`, `ui/modals/reactions.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
   - [x] Reactions and reaction list
   - [ ] Super reactions: check against the client
