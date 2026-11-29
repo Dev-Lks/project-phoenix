@@ -20,6 +20,14 @@ pub fn forward_body(channel: ChannelId, message: MessageId, guild: Option<GuildI
     json!({ "message_reference": r, "nonce": nonce.to_string(), "content": "", "flags": 0, "tts": false })
 }
 
+pub fn greet_body(sticker: Snowflake, channel: ChannelId, message: MessageId, guild: Option<GuildId>) -> Value {
+    let mut r = json!({ "channel_id": channel, "message_id": message });
+    if let Some(g) = guild {
+        r["guild_id"] = json!(g);
+    }
+    json!({ "sticker_ids": [sticker], "message_reference": r })
+}
+
 pub fn thread_body(name: &str) -> Value {
     let name: String = name.trim().chars().take(100).collect();
     json!({ "name": if name.is_empty() { "New Thread".to_owned() } else { name }, "auto_archive_duration": 4320, "location": "Message" })
@@ -75,6 +83,10 @@ impl RestClient {
         self.call(Method::POST, &format!("/channels/{to}/messages"), Body::Json(forward_body(from, message, guild, nonce << 22))).await
     }
 
+    pub async fn greet(&self, sticker: Snowflake, channel: ChannelId, message: MessageId, guild: Option<GuildId>) -> Result<Message> {
+        self.call(Method::POST, &format!("/channels/{channel}/greet"), Body::Json(greet_body(sticker, channel, message, guild))).await
+    }
+
     pub async fn create_thread_from_message(&self, channel: ChannelId, message: MessageId, name: &str) -> Result<Channel> {
         self.call(Method::POST, &format!("/channels/{channel}/messages/{message}/threads"), Body::Json(thread_body(name))).await
     }
@@ -116,6 +128,13 @@ pub fn reactions_path(channel: ChannelId, message: MessageId, emoji: Option<&Rea
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn greet_replies_to_the_welcome_message() {
+        let v = greet_body(Snowflake(7), Snowflake(1), Snowflake(2), Some(Snowflake(3)));
+        assert_eq!(v, json!({ "sticker_ids": ["7"], "message_reference": { "channel_id": "1", "message_id": "2", "guild_id": "3" } }));
+        assert!(v.get("allowed_mentions").is_none());
+    }
 
     #[test]
     fn forward() {

@@ -566,7 +566,6 @@ fn generic_line(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r:
         .text_size(z(16.))
         .line_height(z(22.))
         .text_color(text_color)
-        .hover(|s| s.bg(c(Palette::BG_MSG_HOVER)))
         .child(icon_el(g.icon))
         .children(children)
         .child(div().ml(z(6.)).text_size(z(12.)).text_color(c(Palette::TEXT_MUTED)).child(r.time_full.clone()))
@@ -601,7 +600,6 @@ fn automod_line(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r:
         .flex_col()
         .text_size(z(16.))
         .line_height(z(22.))
-        .hover(|s| s.bg(c(Palette::BG_MSG_HOVER)))
         .child(div().absolute().left(z(24.)).top(z(2.)).child(gpui::img(SharedString::new_static(AUTOMOD_AVATAR)).size(z(40.)).rounded_full()))
         .child(header)
         .child(div().flex().flex_wrap().items_center().line_height(z(24.)).text_color(c(tok(idx::TEXT_DEFAULT))).children(children))
@@ -640,7 +638,6 @@ fn nitro_notification(msg: &Message, r: &RenderedMessage) -> AnyElement {
         .pr(z(48.))
         .py(z(2.))
         .mt(z(if r.group_start { 17. } else { 0. }))
-        .hover(|s| s.bg(c(Palette::BG_MSG_HOVER)))
         .child(div().absolute().left(z(36.)).top(z(14.)).child(gpui::svg().path(crate::icons::path("bell")).size(z(16.)).text_color(pink)))
         .child(
             div().pt(z(12.)).flex().child(
@@ -743,6 +740,13 @@ pub fn ctx_of<'a>(app: &'a PhoenixApp, msg: &'a Message) -> SysCtx<'a> {
 
 pub fn is_system(kind: MessageKind) -> bool {
     !matches!(kind, MessageKind::Default | MessageKind::Reply)
+}
+
+pub fn hidden(app: &PhoenixApp, msg: &Message) -> bool {
+    msg.kind == MessageKind::OtherSystem
+        && !matches!(msg.type_id, 24 | 48)
+        && (msg.content.is_empty() || !FALLBACK_TYPES.contains(&msg.type_id))
+        && generic_in(crate::i18n::locale(), &ctx_of(app, msg)).is_none()
 }
 
 pub fn render(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: &RenderedMessage) -> Option<AnyElement> {
@@ -853,7 +857,6 @@ pub fn render(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: &
         .text_size(z(16.))
         .line_height(z(22.))
         .text_color(c(Palette::TEXT_MUTED))
-        .hover(|s| s.bg(c(Palette::BG_MSG_HOVER)))
         .child(icon_el(glyph))
         .children(flow(before))
         .child(author_el(app, entity, msg))
@@ -980,6 +983,8 @@ pub fn render(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: &
     })
 }
 
+const SUPPRESS_JOIN_NOTIFICATION_REPLIES: u64 = 1 << 3;
+
 const WAVE_STICKERS: [(u64, bool); 6] = [
     (749054660769218631, false),
     (751606379340365864, false),
@@ -996,7 +1001,9 @@ fn wave_sticker(me: u64, msg: u64) -> (u64, bool) {
 fn welcome_cta(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message) -> Option<AnyElement> {
     let bot = app.users.get(&msg.author).is_some_and(|u| u.bot);
     let blocked = app.nav.extras.get(&msg.channel).is_some_and(|x| x.send_blocked);
-    if bot || blocked || msg.author == app.me.id {
+    let guild = app.channels.get(&msg.channel).and_then(|c| c.guild)?;
+    let suppressed = app.guilds.iter().find(|g| g.id == guild).is_none_or(|g| g.system_channel_flags & SUPPRESS_JOIN_NOTIFICATION_REPLIES != 0);
+    if bot || blocked || suppressed {
         return None;
     }
     let (sticker, apng) = wave_sticker(app.me.id.0, msg.id.0);
@@ -1013,7 +1020,7 @@ fn welcome_cta(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message) -> 
         .gap(z(4.))
         .child(icon.flex_none().size(z(20.)))
         .child(label);
-    let (e, channel) = (entity.clone(), msg.channel);
+    let (e, channel, target) = (entity.clone(), msg.channel, msg.id);
     Some(
         div()
             .flex()
@@ -1021,7 +1028,7 @@ fn welcome_cta(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message) -> 
             .pt(z(4.))
             .mb(z(2.))
             .child(button.on_click(move |_, _, cx| {
-                e.update(cx, |a, cx| crate::ui::pickers::detach(a.backend.send_sticker(channel, crate::model::Id(sticker)), cx));
+                e.update(cx, |a, cx| crate::ui::pickers::detach(a.backend.greet(channel, Some(guild), target, crate::model::Id(sticker)), cx));
             }))
             .into_any_element(),
     )

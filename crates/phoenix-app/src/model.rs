@@ -58,6 +58,7 @@ pub struct Guild {
     pub boost_tier: u8,
     pub afk_channel: Option<Id>,
     pub system_channel: Option<Id>,
+    pub system_channel_flags: u64,
     pub rules_channel: Option<Id>,
     pub member_count: Option<u32>,
 }

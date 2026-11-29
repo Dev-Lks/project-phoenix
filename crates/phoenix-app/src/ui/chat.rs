@@ -1165,8 +1165,20 @@ pub(crate) fn message(
     let (author_role_color, author_role_gradient) = app.author_role_style(msg.author);
     let color = author_role_color.map(c).unwrap_or_else(|| tk(idx::TEXT_STRONG));
     let id = msg.id;
-    if let Some(sys) = system::render(app, entity, msg, r) {
-        return row_wrapper().child(sys).into_any_element();
+    if system::is_system(msg.kind) {
+        let mut flat = r.clone();
+        flat.group_start = false;
+        flat.day_divider = None;
+        if let Some(sys) = system::render(app, entity, msg, &flat) {
+            let new_marker = app.chat.unread_marker.is_some_and(|(_, m)| m == id);
+            let hidden = system::hidden(app, msg);
+            return row_wrapper()
+                .when_some(r.day_divider.clone(), |d, label| d.child(day_divider(label)))
+                .when(!hidden && new_marker && r.day_divider.is_none(), |d| d.child(message_ext::new_divider(r.group_start)))
+                .when(!hidden && r.group_start, |d| d.child(div().h(z(17.))))
+                .child(if hidden { sys } else { system_row(app, entity, msg, sys) })
+                .into_any_element();
+        }
     }
     let compact = app.prefs.synced.compact;
     let editing = app.chat.edit.as_ref().is_some_and(|e| e.id == id);
@@ -1700,6 +1712,33 @@ pub(crate) fn message(
         .when_some(r.day_divider.clone(), |d, label| d.child(dated_divider(label, new_marker)))
         .when(new_marker && r.day_divider.is_none(), |d| d.child(message_ext::new_divider(r.group_start)))
         .child(div().pt(z(gap)).child(body))
+        .into_any_element()
+}
+
+fn system_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, sys: AnyElement) -> AnyElement {
+    let id = msg.id;
+    let key = crate::ui::avatar_deco::hover_key(2, id.0);
+    let selected = app.chat.menu.is_some_and(|m| m.msg == id) || crate::shortcuts::message::focused().is_some_and(|f| f.1 == id);
+    let show_toolbar = selected || crate::ui::avatar_deco::hovered(key);
+    div()
+        .id(("sysrow", id.0))
+        .group("msg")
+        .relative()
+        .child(crate::ui::avatar_deco::guard(key))
+        .on_hover({
+            let e = entity.clone();
+            move |h, _, cx| {
+                if crate::ui::avatar_deco::set_hover(key, *h, cx) {
+                    e.update(cx, |_, cx| cx.notify());
+                }
+            }
+        })
+        .on_mouse_down(gpui::MouseButton::Right, message_ext::on_right_click(entity, msg))
+        .when(selected, |d| d.bg(tk(idx::MESSAGE_BACKGROUND_HOVER)))
+        .hover(|s| s.bg(tk(idx::MESSAGE_BACKGROUND_HOVER)))
+        .when_some(app.chat.flash.filter(|f| *f == id), |d, f| d.child(flash_overlay(f)))
+        .child(sys)
+        .when(show_toolbar, |d| d.child(message_ext::toolbar(app, entity, msg, app.chat.shift_held)))
         .into_any_element()
 }
 

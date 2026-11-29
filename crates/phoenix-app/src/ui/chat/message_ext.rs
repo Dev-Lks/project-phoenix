@@ -92,6 +92,8 @@ pub struct ToolbarCaps {
     pub can_delete: bool,
     pub can_publish: bool,
     pub can_configure_join: bool,
+    pub can_reply: bool,
+    pub can_forward: bool,
 }
 
 pub fn toolbar_layout(k: ToolbarCaps) -> Vec<ToolbarButton> {
@@ -112,20 +114,22 @@ pub fn toolbar_layout(k: ToolbarCaps) -> Vec<ToolbarButton> {
         if k.can_start_thread {
             v.push(Thread);
         }
-        if k.own {
+        if k.own && k.can_reply {
             v.push(ReplySelf);
         }
     } else {
         v.push(Quick);
     }
     v.push(AddReaction);
-    if !k.own {
+    if !k.own && k.can_reply {
         v.push(Reply);
     }
     if k.can_edit {
         v.push(Edit);
     }
-    v.push(Forward);
+    if k.can_forward {
+        v.push(Forward);
+    }
     if !k.can_start_thread && k.can_view_thread {
         v.push(ViewThread);
     }
@@ -184,17 +188,21 @@ pub fn toolbar(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, shi
     let manage = crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES);
     let announcement = channel.is_some_and(|c| c.kind == crate::model::ChannelKind::Announcement);
     let crossposted = msg.flags & CROSSPOSTED != 0;
+    let rules = super::panels::type_rules(super::panels::wire_type(msg));
+    let voice = msg.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0;
     let caps = ToolbarCaps {
         expanded: shift,
         dev: app.prefs.synced.developer_mode,
         own,
         can_edit: app.can_edit(msg),
-        can_pin: guild.is_none() || crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES | (1 << 51)),
-        can_start_thread: guild.is_some() && msg.thread.is_none(),
+        can_pin: rules.pin && (guild.is_none() || crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES | (1 << 51))),
+        can_start_thread: rules.thread && guild.is_some() && msg.thread.is_none(),
         can_view_thread: msg.thread.is_some(),
-        can_delete: own || manage,
+        can_delete: rules.delete && (own || manage),
         can_publish: announcement && (own || manage) && guild.is_some_and(|g| app.backend.guild_features(g).iter().any(|f| f == "NEWS")),
-        can_configure_join: guild.is_some() && msg.kind == crate::model::MessageKind::Join && crate::actions::has(app, guild, crate::actions::MANAGE_GUILD),
+        can_configure_join: guild.is_some() && rules.configure && crate::actions::has(app, guild, crate::actions::MANAGE_GUILD),
+        can_reply: rules.reply,
+        can_forward: rules.forward && !voice,
     };
     let bookmarked = app.parity.inbox.saved.iter().any(|m| m.id == id);
     for b in toolbar_layout(caps) {
@@ -1216,7 +1224,7 @@ mod tests {
     #[test]
     fn toolbar_follows_the_client_hover_bar() {
         use ToolbarButton::*;
-        let other = ToolbarCaps { can_pin: true, can_start_thread: true, ..Default::default() };
+        let other = ToolbarCaps { can_pin: true, can_start_thread: true, can_reply: true, can_forward: true, ..Default::default() };
         assert_eq!(toolbar_layout(other), [Quick, AddReaction, Reply, Forward, More]);
         let own = ToolbarCaps { own: true, can_edit: true, can_delete: true, ..other };
         assert_eq!(toolbar_layout(own), [Quick, AddReaction, Edit, Forward, More]);
@@ -1230,5 +1238,8 @@ mod tests {
         let join = ToolbarCaps { expanded: true, can_configure_join: true, ..other };
         assert_eq!(&toolbar_layout(join)[..3], [CopyLink, Configure, MarkUnread]);
         assert!(!toolbar_layout(ToolbarCaps { can_configure_join: true, ..other }).contains(&Configure));
+        let welcome = ToolbarCaps { can_reply: true, ..Default::default() };
+        assert_eq!(toolbar_layout(welcome), [Quick, AddReaction, Reply, More]);
+        assert_eq!(toolbar_layout(ToolbarCaps::default()), [Quick, AddReaction, More]);
     }
 }

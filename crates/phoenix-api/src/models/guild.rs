@@ -64,6 +64,8 @@ pub struct GuildProperties {
     #[serde(default)]
     pub system_channel_id: Option<ChannelId>,
     #[serde(default)]
+    pub system_channel_flags: Option<u64>,
+    #[serde(default)]
     pub rules_channel_id: Option<ChannelId>,
     #[serde(default)]
     pub premium_tier: Option<u8>,

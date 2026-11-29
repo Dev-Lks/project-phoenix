@@ -384,7 +384,6 @@ fn frame(msg: &Message, r: &RenderedMessage, group: SharedString, body: Vec<AnyE
         .text_size(z(16.))
         .line_height(z(24.))
         .text_color(tk(idx::TEXT_DEFAULT))
-        .hover(|s| s.bg(c(Palette::BG_MSG_HOVER)))
         .child(div().absolute().left(z(8.)).top(z(2.)).w(z(72.)).h(z(40.)).flex().items_center().justify_center().child(avatar(group)))
         .children(body)
         .into_any_element()
