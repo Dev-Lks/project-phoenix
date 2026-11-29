@@ -61,6 +61,10 @@ fn draft<R>(guild: Id, f: impl FnOnce(&mut Draft) -> R) -> R {
     })
 }
 
+pub fn set_badge(guild: Id, badge: u32) {
+    draft(guild, |d| d.badge = Some(badge));
+}
+
 pub fn set_colors(guild: Id, primary: Option<String>, secondary: Option<String>) {
     draft(guild, |d| d.colors = Some((primary, secondary)));
 }
