@@ -168,6 +168,42 @@ pub fn connect(
 }
 
 const RECEIVER_REPORT_TICKS: u32 = 50;
+const SENDER_REPORT_TICKS: u32 = 10;
+
+pub fn audio_advance(since_last: Option<Duration>) -> u32 {
+    let frame = crate::FRAME_SAMPLES as u32;
+    let Some(gap) = since_last.filter(|g| *g >= Duration::from_millis(100)) else { return frame };
+    let frames = ((gap.as_micros() + 10_000) / 20_000).clamp(1, 60 * 50) as u32;
+    frame * frames
+}
+
+pub fn audio_rtp_now(s: &RtpSender, now: Instant) -> u32 {
+    let Some(at) = s.last_sent else { return s.last_timestamp };
+    let ticks = now.saturating_duration_since(at).as_micros() * 48 / 1000;
+    s.last_timestamp.wrapping_add(ticks as u32)
+}
+
+pub fn video_rtp_now(base: u32, clock_us: u64) -> u32 {
+    base.wrapping_add((clock_us.wrapping_mul(90) / 1000) as u32)
+}
+
+async fn send_sender_reports(m: &mut Media) {
+    let now = Instant::now();
+    let wall = std::time::SystemTime::now();
+    let fresh = |s: &RtpSender| s.last_sent.is_some_and(|t| now.saturating_duration_since(t) < Duration::from_secs(5));
+    let mut packets = Vec::new();
+    if fresh(&m.sender) {
+        packets.push(rtp::rtcp::SenderReport::at(&m.sender, audio_rtp_now(&m.sender, now), wall).to_bytes());
+    }
+    if let Some(vt) = m.video.as_ref().filter(|vt| fresh(&vt.sender)) {
+        packets.push(rtp::rtcp::SenderReport::at(&vt.sender, video_rtp_now(vt.base, crate::media::clock_us()), wall).to_bytes());
+    }
+    for p in packets {
+        if let Err(e) = m.socket.send_rtcp(&p).await {
+            tracing::debug!(error = %e, "voice: sender report failed");
+        }
+    }
+}
 
 pub fn retryable(e: &Error) -> bool {
     match e {
@@ -867,7 +903,7 @@ async fn run(
                     }
                 };
                 let Ok(payload) = dave.encrypt(Codec::Opus, &opus) else { continue };
-                m.timestamp = m.timestamp.wrapping_add(crate::FRAME_SAMPLES as u32);
+                m.timestamp = m.timestamp.wrapping_add(audio_advance(m.sender.last_sent.map(|t| t.elapsed())));
                 for p in m.sender.wrap(vec![payload], m.timestamp) {
                     match m.socket.send_rtp(&p).await {
                         Ok(()) => stats.packets_sent += 1,
@@ -894,6 +930,12 @@ async fn run(
                     }
                 }
                 ticks += 1;
+                if connected
+                    && ticks.is_multiple_of(SENDER_REPORT_TICKS)
+                    && let Some(m) = media.as_mut()
+                {
+                    send_sender_reports(m).await;
+                }
                 if connected
                     && ticks.is_multiple_of(RECEIVER_REPORT_TICKS)
                     && let Some(m) = media.as_mut()
@@ -928,13 +970,14 @@ async fn run(
                         );
                         if media.as_ref().is_some_and(|m| m.video.is_some()) {
                             eprintln!(
-                                "voice-send: stream={} video_packets_sent={} keyframes_sent={} keyframe_requests_received={} nacks_received={} rtx_sent={}",
+                                "voice-send: stream={} video_packets_sent={} keyframes_sent={} keyframe_requests_received={} nacks_received={} rtx_sent={} video_bytes_sent={}",
                                 cfg.info.stream,
                                 stats.video_packets_sent,
                                 stats.video_keyframes_sent,
                                 stats.video_keyframe_requests_received,
                                 stats.video_nacks_received,
-                                stats.video_rtx_sent
+                                stats.video_rtx_sent,
+                                media.as_ref().and_then(|m| m.video.as_ref()).map_or(0, |v| v.sender.octets_sent)
                             );
                         }
                     }
@@ -1001,7 +1044,7 @@ async fn run(
                             let au = vt.packetizer.prepare_access_unit(&e.data);
                             let Ok(au) = dave.encrypt(Codec::H264, &au) else { continue };
                             let Ok(payloads) = vt.packetizer.packetize_prepared(&au, rtp::DEFAULT_MAX_PAYLOAD) else { continue };
-                            let ts = vt.base.wrapping_add((e.pts_us.wrapping_mul(90) / 1000) as u32);
+                            let ts = video_rtp_now(vt.base, e.pts_us);
                             if e.keyframe {
                                 stats.video_keyframes_sent += 1;
                             }
@@ -1030,6 +1073,26 @@ async fn run(
 #[cfg(test)]
 mod video_tests {
     use super::*;
+
+    #[test]
+    fn audio_timestamps_follow_the_wall_clock_across_pauses() {
+        assert_eq!(audio_advance(None), 960);
+        assert_eq!(audio_advance(Some(Duration::from_millis(3))), 960);
+        assert_eq!(audio_advance(Some(Duration::from_millis(45))), 960);
+        assert_eq!(audio_advance(Some(Duration::from_millis(1000))), 48_000);
+        assert_eq!(audio_advance(Some(Duration::from_secs(3600))), 960 * 3000);
+    }
+
+    #[test]
+    fn sender_reports_map_both_streams_to_the_same_clock() {
+        let mut s = RtpSender::new(7, 120);
+        assert_eq!(audio_rtp_now(&s, Instant::now()), 0);
+        let _ = s.wrap(vec![vec![1]], 1000);
+        let at = s.last_sent.unwrap();
+        assert_eq!(audio_rtp_now(&s, at + Duration::from_millis(500)), 1000 + 24_000);
+        assert_eq!(video_rtp_now(10, 1_000_000), 90_010);
+        assert_eq!(video_rtp_now(u32::MAX, 1000), 89);
+    }
 
     #[test]
     fn go_live_uses_its_media_session_for_dave() {

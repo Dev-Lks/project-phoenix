@@ -117,16 +117,18 @@ pub struct RtpSender {
     pub packets_sent: u32,
     pub octets_sent: u32,
     pub last_timestamp: u32,
+    pub last_sent: Option<std::time::Instant>,
 }
 
 impl RtpSender {
     pub fn new(ssrc: u32, payload_type: u8) -> Self {
-        Self { ssrc, payload_type, sequence: rand::random(), packets_sent: 0, octets_sent: 0, last_timestamp: 0 }
+        Self { ssrc, payload_type, sequence: rand::random(), packets_sent: 0, octets_sent: 0, last_timestamp: 0, last_sent: None }
     }
 
     pub fn wrap(&mut self, payloads: Vec<Vec<u8>>, timestamp: u32) -> Vec<Vec<u8>> {
         let n = payloads.len();
         self.last_timestamp = timestamp;
+        self.last_sent = Some(std::time::Instant::now());
         payloads
             .into_iter()
             .enumerate()

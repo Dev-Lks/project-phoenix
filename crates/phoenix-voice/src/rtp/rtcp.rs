@@ -29,10 +29,14 @@ impl SenderReport {
     }
 
     pub fn from_sender(s: &super::RtpSender, now: std::time::SystemTime) -> Self {
+        Self::at(s, s.last_timestamp, now)
+    }
+
+    pub fn at(s: &super::RtpSender, rtp_timestamp: u32, now: std::time::SystemTime) -> Self {
         Self {
             ssrc: s.ssrc,
             ntp_timestamp: ntp_time(now),
-            rtp_timestamp: s.last_timestamp,
+            rtp_timestamp,
             packet_count: s.packets_sent,
             octet_count: s.octets_sent,
         }

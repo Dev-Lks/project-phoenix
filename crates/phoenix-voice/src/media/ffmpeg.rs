@@ -74,6 +74,18 @@ impl AccessUnitQueue {
         let pts_us = self.pts.pop_front().unwrap_or(fallback_pts);
         Some(EncodedVideo { codec: Codec::H264, keyframe: h264::is_keyframe(&data), data, pts_us })
     }
+
+    pub fn drain(&mut self) -> Vec<EncodedVideo> {
+        let mut out = Vec::new();
+        while let Some(e) = self.next(0) {
+            out.push(e);
+        }
+        out
+    }
+}
+
+pub fn x264_threads(width: u32, height: u32, fps: u32) -> u32 {
+    if u64::from(width) * u64::from(height) * u64::from(fps) <= 1920 * 1080 * 60 { 1 } else { 2 }
 }
 
 impl FfmpegH264 {
@@ -89,7 +101,8 @@ impl FfmpegH264 {
             .args(["-r", &config.fps.to_string(), "-i", "-", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", profile])
             .args(["-pix_fmt", "yuv420p", "-bf", "0", "-g", &config.keyframe_interval.max(1).to_string()])
             .args(["-b:v", &format!("{kbps}k"), "-maxrate", &format!("{kbps}k"), "-bufsize", &format!("{}k", kbps * 2)])
-            .args(["-x264-params", "aud=1:repeat-headers=1:sliced-threads=0", "-f", "h264", "-"])
+            .args(["-x264-params", &format!("aud=1:repeat-headers=1:sliced-threads=0:threads={}", x264_threads(config.width, config.height, config.fps))])
+            .args(["-f", "h264", "-"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -153,6 +166,13 @@ impl VideoEncoder for FfmpegH264 {
             self.pending.received(au);
         }
         Ok(self.pending.next(frame.pts_us))
+    }
+
+    fn drain(&mut self) -> Vec<EncodedVideo> {
+        while let Ok(au) = self.rx.try_recv() {
+            self.pending.received(au);
+        }
+        self.pending.drain()
     }
 
     fn set_bitrate(&mut self, bps: u32) -> Result<()> {
@@ -507,6 +527,21 @@ impl Drop for FfmpegDecoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pending_access_units_all_leave_with_their_capture_time() {
+        let mut q = AccessUnitQueue::default();
+        for pts in [10, 20, 30, 40] {
+            q.submitted(pts);
+        }
+        for _ in 0..3 {
+            q.received(vec![0, 0, 0, 1, 0x41]);
+        }
+        assert_eq!(q.next(0).map(|e| e.pts_us), Some(10));
+        assert_eq!(q.drain().iter().map(|e| e.pts_us).collect::<Vec<_>>(), vec![20, 30]);
+        assert!(q.drain().is_empty());
+        assert_eq!((x264_threads(1280, 720, 30), x264_threads(1920, 1080, 60), x264_threads(2560, 1440, 60)), (1, 1, 2));
+    }
 
     #[test]
     fn splits_on_access_unit_delimiters() {
