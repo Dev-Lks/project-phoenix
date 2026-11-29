@@ -132,8 +132,18 @@ impl AtlasBackend for WgpuAtlasTextures {
         size: Size<DevicePixels>,
         bytes: &[u8],
     ) -> Result<AtlasTile> {
-        let tile = self.allocate(size, kind).context("failed to allocate")?;
-        self.upload_texture(tile.texture_id, tile.bounds, bytes);
+        if kind != AtlasTextureKind::Polychrome || size.width.0 <= 0 || size.height.0 <= 0 {
+            let tile = self.allocate(size, kind).context("failed to allocate")?;
+            self.upload_texture(tile.texture_id, tile.bounds, bytes);
+            return Ok(tile);
+        }
+        let padded = Size { width: DevicePixels(size.width.0 + 2), height: DevicePixels(size.height.0 + 2) };
+        let mut tile = self.allocate(padded, kind).context("failed to allocate")?;
+        let data = pad_polychrome(bytes, size.width.0 as usize, size.height.0 as usize);
+        self.upload_texture(tile.texture_id, tile.bounds, &data);
+        tile.bounds.origin.x.0 += 1;
+        tile.bounds.origin.y.0 += 1;
+        tile.bounds.size = size;
         Ok(tile)
     }
 
@@ -379,6 +389,48 @@ impl WgpuAtlasTexture {
     }
 }
 
+fn pad_polychrome(bytes: &[u8], w: usize, h: usize) -> Vec<u8> {
+    let mut src = bytes[..w * h * 4].to_vec();
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) * 4;
+            if bytes[i + 3] != 0 {
+                continue;
+            }
+            let (mut sum, mut n) = ([0u32; 3], 0u32);
+            for (dx, dy) in [(-1i32, -1i32), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+                let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+                    continue;
+                }
+                let j = (ny as usize * w + nx as usize) * 4;
+                if bytes[j + 3] != 0 {
+                    for (acc, v) in sum.iter_mut().zip(&bytes[j..j + 3]) {
+                        *acc += *v as u32;
+                    }
+                    n += 1;
+                }
+            }
+            if n > 0 {
+                for (dst, acc) in src[i..i + 3].iter_mut().zip(sum) {
+                    *dst = (acc / n) as u8;
+                }
+            }
+        }
+    }
+    let pw = w + 2;
+    let mut out = vec![0u8; pw * (h + 2) * 4];
+    for py in 0..h + 2 {
+        let sy = py.saturating_sub(1).min(h - 1);
+        for px in 0..pw {
+            let sx = px.saturating_sub(1).min(w - 1);
+            let (o, i) = ((py * pw + px) * 4, (sy * w + sx) * 4);
+            out[o..o + 4].copy_from_slice(&src[i..i + 4]);
+        }
+    }
+    out
+}
+
 fn swizzle_upload_data(bytes: &[u8], format: wgpu::TextureFormat) -> Vec<u8> {
     match format {
         wgpu::TextureFormat::Rgba8Unorm => {
@@ -456,6 +508,25 @@ mod tests {
         atlas.remove(&key);
         atlas.before_frame();
         Ok(())
+    }
+
+    #[test]
+    fn polychrome_edges_clamp_to_their_own_pixels() {
+        let (w, h) = (3usize, 2usize);
+        let mut px = vec![0u8; w * h * 4];
+        px[(w + 1) * 4..(w + 1) * 4 + 4].copy_from_slice(&[200, 100, 50, 255]);
+        let out = pad_polychrome(&px, w, h);
+        let pw = w + 2;
+        let at = |x: usize, y: usize| &out[(y * pw + x) * 4..(y * pw + x) * 4 + 4];
+        assert_eq!(out.len(), pw * (h + 2) * 4);
+        for x in 0..pw {
+            assert_eq!(at(x, 0)[3], 0);
+            assert_eq!(at(x, h + 1)[3], 0);
+        }
+        assert_eq!(at(2, 3), &[200, 100, 50, 255]);
+        assert_eq!(at(2, 0), &[200, 100, 50, 0]);
+        assert_eq!(at(0, 0), &[200, 100, 50, 0]);
+        assert_eq!(at(4, 2), &[200, 100, 50, 0]);
     }
 
     #[test]
