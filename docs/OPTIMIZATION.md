@@ -128,3 +128,73 @@ Une ligne par problème, dans la bonne section :
 - les pistes.
 
 Ne corrige pas pendant la phase de parité, sauf si le problème casse la parité elle-même.
+
+## Audit du 29/11 : mesures avant et plan priorisé
+
+### Conditions
+- Machine chargée pendant tout l'audit (charge 14 à 18 : build release LTO en cours, autres rendus d'agents). Les temps de frame absolus sont gonflés ; les rapports entre scénarios et les comptes d'allocations restent valables.
+- Profil dev : processus réel de l'utilisateur (binaire 7680ebe4, crates phoenix en opt-level 0), lu en lecture seule par `/proc` et `eu-stack` (40 échantillons de la pile du thread principal, 0,5 s d'écart), plus `int-bin/frames` (mock, hors écran, 1280×800) sous `phoenix-nice`.
+- Profil release : installé à 18 h 51 (9d6de98c, 86 Mo, LTO fat, codegen-units 1, panic abort). Le processus de l'utilisateur tournait encore sur l'ancien binaire dev (inode supprimé) : les mesures release sur le vrai compte restent à faire au prochain lancement, avec les mêmes commandes.
+- perf et heaptrack ne sont pas installés. Les piles viennent de `eu-stack`, les allocations de l'allocateur compteur de `examples/frames`.
+
+### Mesures avant (dev)
+
+| mesure | valeur |
+|---|---|
+| CPU au repos apparent, processus réel (20 s, deux relevés) | 9 % puis 22 % d'un cœur, dont 10,8 % sur le seul thread principal |
+| part des échantillons du thread principal dans un tracé (prepaint/layout de toute la fenêtre) | 18 % (7/40), le reste en attente dans `Poller::wait` |
+| RSS / pic (VmHWM) / PSS | 649 Mo puis 329 Mo / 705 Mo / 289 Mo |
+| threads | 38 |
+| `frames` idle : p50 / p95 / allocations / octets par frame | 52 / 140 ms, 12 095, 7,0 Mo |
+| défilement du chat à la molette | p50 78 ms, p95 243 ms, 22 136 allocations, 10,6 Mo par frame, 300/300 frames au-dessus de 16 ms |
+| défilement par crans | p50 25 ms, p95 90 ms, CPU 58 % |
+| page par page | p50 17 ms, p95 24 ms |
+| survol du rail | p50 0,02 ms, p95 18,8 ms, max 57 ms |
+| survol du micro (Lottie) | p50 0,6 ms, p95 12,6 ms, max 125 ms |
+| Lottie au repos | p95 0,05 ms (rien ne se redessine : correct) |
+
+Les mesures vocales (plusieurs caméras, un stream), gateway et réseau n'ont pas pu être prises : le PC était saturé et l'utilisateur a demandé d'arrêter les mesures lourdes. Elles restent à faire avec `PHX_VOICE_*` de real_shots dans le salon vocal de test.
+
+### Causes trouvées dans le code
+
+1. **Une seule vue pour toute l'app.** `PhoenixApp` est la seule entité qui implémente `Render` (avec Splash, Tip et DraggedGuild). Les 1 293 `cx.notify()` du crate, dont le survol d'un message (`ui/chat.rs`, `avatar_deco::set_hover` puis `e.update(cx, |_, cx| cx.notify())`), reconstruisent donc le rail, la liste des salons, les membres, le chat et le compositeur. C'est ce que montrent les piles : 18 % du temps dans `Div::prepaint`/`request_layout` de la fenêtre entière, avec `members::member_row` et `server_bar::guild` dans des frames où seul le chat bouge. GPUI sait mettre une vue en cache (`AnyView::cached`, présent dans `vendor/gpui-pre/src/view.rs`).
+2. **Travail fixe à chaque frame dans `PhoenixApp::render`** (`app.rs`) : une quinzaine de `sync` (thème, a11y, notifications, sons, effets, TTS, rich_input, auth), payés même quand rien n'a changé.
+3. **Mesure des hauteurs de lignes** (`ui/chat/rows.rs`) : tant qu'il reste des lignes non mesurées, chaque frame en mesure pendant 3 ms puis appelle `request_animation_frame`, ce qui redessine toute la fenêtre jusqu'à la fin. À l'ouverture d'un long salon ou après un redimensionnement (la clé dépend de la largeur), ce sont des dizaines de frames complets.
+4. **Minuterie de 1 s** (`app.rs`) : `cx.notify()` de toute l'app chaque seconde tant qu'un minuteur d'appel ou un cooldown de slowmode est actif. En vocal, c'est un rendu complet par seconde pour une ligne de texte.
+5. **Scrutations** : la barre des tâches relit l'état de l'app toutes les 500 ms (`tray.rs`), le détecteur d'outils de stream lit tout `/proc` toutes les 5 s (`streamer.rs`).
+6. **Vidéo** (`ui/call_view.rs`) : ffmpeg décode (hwaccel `auto`), mais la mise à l'échelle et la conversion en BGRA se font en logiciel dans ffmpeg (`scale…,format=bgra`), chaque image traverse un tube en BMP, puis le thread UI la recopie (`f.data.to_vec()`, ou une boucle par pixel pour l'aperçu caméra), crée un `RenderImage` neuf et le téléverse dans l'atlas. Chaque nouvelle image demande aussi un tracé de toute la fenêtre.
+7. **Listes non virtualisées** : le chat et les membres sont des `list` GPUI ; la liste des salons (`ui/sidebar.rs`), le rail (`ui/server_bar.rs`) et les listes d'amis ne le sont pas. Sur un compte avec beaucoup de serveurs ou de salons, tous les éléments sont construits à chaque frame. `voice_sort_key` alloue deux `String` par membre vocal par frame.
+8. **Profil de build** : l'utilisateur tournait jusqu'ici sur le profil dev (opt-level 0 pour phoenix), soit des temps de frame 5 à 10 fois plus longs que le release. C'est la première cause du ressenti « ça lague ». Pas d'allocateur dédié (`System`), alors que l'app fait 12 000 à 22 000 allocations par frame.
+
+### Liste priorisée
+
+Gain estimé sur le temps de frame en release, sauf mention. Risque visuel : nul si le pixel à pixel avant/après est identique.
+
+| # | changement | gain | risque | effort |
+|---|---|---|---|---|
+| 1 | Toujours tourner en release (fait, 18 h 51) ; `[profile.bench]` (opt-level 2, sans LTO) pour int-bin et les mesures | ×5 à ×10 sur chaque frame | nul | faible |
+| 2 | Découper `PhoenixApp` en vues cachées : rail, liste des salons, panneaux du bas, membres, en-tête, chat, compositeur ; notifier la seule vue concernée (survol d'un message → vue du chat) | −60 à −80 % du coût d'un frame de survol ou de défilement | moyen (état partagé à faire passer) | élevé, par étapes, une vue par commit |
+| 3 | Notifier seulement quand l'état change vraiment (survol, minuterie 1 s → minuterie unique, `focus_ring::sync`) | CPU au repos vers 0 % | faible | faible |
+| 4 | Mesure des lignes : sur l'exécuteur de fond ou dans un frame sans tracé complet, sinon budget par frame plus petit hors du défilement | supprime les rafales de frames à l'ouverture d'un salon et au redimensionnement | faible | moyen |
+| 5 | Allocateur mimalloc dans le binaire | −10 à −20 % du temps de frame (12 à 22 k allocations par frame) | faible (RSS à surveiller) | faible |
+| 6 | Garder les entrées des lignes de message (auteur, texte mis en forme, réactions) dans `RenderedMessage` ; `SharedString` au lieu de `String` | −50 % d'allocations par frame de défilement | faible | moyen |
+| 7 | Vidéo : conversion sur l'exécuteur de fond, tampon réutilisé, sortie `rawvideo` au lieu de BMP, puis texture mise à jour en place (patch GPUI) ou YUV→RGB dans un shader | −1 copie pleine taille par image et par tuile, thread UI libéré | moyen | moyen à élevé |
+| 8 | Virtualiser la liste des salons, le rail et les amis (`list`/`uniform_list` avec hauteurs connues) | coût fixe par frame indépendant de la taille du compte | moyen (défilement à recomparer) | moyen |
+| 9 | Barre des tâches poussée au lieu de scrutée ; scan `/proc` par inotify ou toutes les 30 s | −2 réveils/s | nul | faible |
+| 10 | Throttling hors focus : pas d'animation ni de vidéo plus vite que 1 i/s quand la fenêtre est cachée ou masquée | CPU fenêtre en arrière-plan | faible | faible |
+| 11 | Pistes déjà chiffrées dans `docs/perf.md` (cibles 4 à 8 : un runtime, un client HTTP, snapshot binaire, budget médias 64 Mio, dépendances lourdes) | RSS −50 à −100 Mo, démarrage −200 ms | faible | moyen |
+| 12 | PGO (cargo-pgo) sur un parcours enregistré ; mold pour le lien | −10 % CPU / lien plus court | nul | moyen |
+
+`panic = "abort"`, LTO fat et `codegen-units = 1` sont déjà dans `[profile.release]`.
+
+### Garde-fous
+- Chaque commit d'optimisation passe un pixel à pixel avant/après : mêmes vues `real_shots` (dpr 1,5, mêmes dimensions, même salon, mêmes états de survol et de menu) et `views`/`content_shots` en démo, différence exigée nulle (`scripts/compare/compare.py`, seuil 0). Une différence non nulle bloque le commit.
+- Les tests GPUI existants (`chat_list_tests.rs`, etc.) doivent passer sans changement d'attente.
+- Mesure avant et après, en release ou `profile.bench`, sur une machine au repos (charge < 2), une seule mesure à la fois. Les chiffres vont dans `docs/perf.md`.
+- Une seule optimisation par commit.
+
+### Mesures restant à faire (mêmes commandes, release)
+- `/proc` + `eu-stack` sur le processus release de l'utilisateur au repos, fenêtre visible puis masquée.
+- `frames` et `bench` en `profile.bench`.
+- real_shots `PHX_VOICE_CAMERA`, `PHX_VOICE_STREAM`, `PHX_STREAM_WATCH` dans le salon vocal de test : temps de frame et CPU par tuile.
+- `PHX_TIMINGS=1` : gateway, REST, médias, changement de salon.
