@@ -617,3 +617,34 @@ Changes:
 1. **Lazy chat rows enabled by default (`ui/chat/rows.rs`, `ui/chat_list_tests.rs`)**: `measure_everything()` is now `false` by default (opt-in via `PHX_MEASURE_ALL=1`). The older-page test now scrolls so both the bottom of the placeholder skeleton and the first message are in the viewport (matching real scrolling), and the thumb-stability test waits for `measure_ahead` to settle before asserting scroll range stability.
 2. **Tighter profile effect streaming (`ui/profile_fx.rs`)**: reduced `AHEAD` buffer from 4 to 2 frames per active layer, capped `streams` (4), `bytes` (8) and metadata caches (128) with `cx.drop_image` on stream eviction, and routed profile frame `img()` calls through `media::lru::cached`.
 3. **Deferred popouts & modals in `LruImageCache` (`media/lru.rs` + popout/modal call sites)**: added `lru::deferred` and `lru::deferred_full` so images rendered inside `gpui::deferred(...)` layers (modals, settings, boost layer, pickers, profile toolbar, context menus, autocomplete, voice/quest/burst popouts) use the shared LRU cache instead of GPUI's unbounded asset cache.
+
+## Memory split and allocator choice (2026-11-29)
+
+Live release process (9d6de98cf, real account, `/proc/<pid>/smaps`): RSS 424 MB, peak (VmHWM) 479 MB. Anonymous 254 MB (main heap 141 MB, the second glibc arena 65 MB, other anonymous 30 MB), file backed 180 MB (binary 64 MB, NVIDIA libraries 65 MB, fonts under 10 MB, all mapped and shared). 37 threads, `MALLOC_ARENA_MAX` already 2 (`main.rs`).
+
+Heap profile of `int-bin/frames 200` (mock, dev build) with the system jemalloc preloaded (`MALLOC_CONF=prof:true,lg_prof_sample:16,lg_prof_interval:31`), symbols from `nm`, sampling corrected, 297 MB live at the last dump:
+
+| owner | MB |
+|---|---|
+| decoded images (`gpui::platform::decode_static_image`, counted under `image::animation::Frame::clone`) | 49 |
+| atlas CPU side (`WgpuAtlasTextures::insert`) | 47 |
+| SVG rasterisation kept by gpui (`svg_renderer::rasterize_tree`) | 23 |
+| session snapshot load (READY read buffer, transient) | 21 |
+| Vulkan pipelines and driver | 18 |
+| presence events replayed from the journal (`presence::parse_activities`) | 13 |
+| hover icon sheets (`hover_icon::build_sheet`) and Lottie data | 18 |
+| fonts decoded (`fonts::load_decoded`) | 5 |
+
+Messages: 2000 against 200 mock messages adds 15 MB, about 8.6 KB per loaded message (message, parsed blocks and rendered blocks).
+
+The journal replay kept one event per `PRESENCE_UPDATE`: the user's 2 h 20 journal (43 MB) has 16 737 presence updates for 112 distinct users. `snapshot::compact_people` now keeps the last state per user (×150 fewer events, no rebuild of the member list per stale event).
+
+Allocators, same `int-bin/frames 2000` run under `phoenix-nice`, one after the other (dev build, so times only compare between rows):
+
+| allocator | RSS after load | RSS end | idle p50 | hover p50 / p95 | guild switch p50 / p95 |
+|---|---|---|---|---|---|
+| glibc, 2 arenas (shipping) | 461 MB | **519 MB** | 15.7 ms | **15.8 / 33.4 ms** | **46.7 / 278 ms** |
+| mimalloc 2 (`LD_PRELOAD`, built from `libmimalloc-sys` 0.1.49) | 479 MB | 557 MB | 23.8 ms | 20.6 / 46.6 ms | 109 / 388 ms |
+| jemalloc 5 (Debian) | 450 MB | 543 MB | 28.2 ms | 17.2 / 36.4 ms | 56.3 / 346 ms |
+
+glibc with two arenas stays: lowest RSS at the end and the fastest frames. mimalloc is not added.
