@@ -100,11 +100,7 @@ fn reward_art(q: &Quest) -> &'static str {
 }
 
 pub fn visible(app: &PhoenixApp) -> bool {
-    app.selected_guild.is_none()
-        && !app.favorites_view
-        && app.nav.home == crate::ui::home::data::HomeView::Friends
-        && app.voice_channel.is_none()
-        && !app.clips.active()
+    app.voice_channel.is_none() && !app.clips.active()
 }
 
 pub fn force_expanded(on: bool) {

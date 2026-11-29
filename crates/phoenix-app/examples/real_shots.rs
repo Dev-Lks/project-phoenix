@@ -623,6 +623,9 @@ impl Backend for ReadOnly {
     fn quests(&self) -> BoxFuture<serde_json::Value> {
         self.0.quests()
     }
+    fn quest_decision(&self) -> BoxFuture<serde_json::Value> {
+        self.0.quest_decision()
+    }
     fn quest_home_hero(&self) -> BoxFuture<serde_json::Value> {
         self.0.quest_home_hero()
     }

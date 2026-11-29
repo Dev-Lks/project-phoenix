@@ -271,3 +271,7 @@ written to the account; the write path is covered by unit tests only.
 | element | client (live CDP, hover on a guild) | Phoenix | status |
 |---|---|---|---|
 | `tooltip_ZDdyhE` | border-box max-width 200, padding 8/12, no border: the ring is `box-shadow: 0 0 0 1px inset` `--border-subtle`, so the text column is 176 (`guildNameTextLimitedSize__-eZlF` 16/20 semibold, clamp 2) | server_bar.rs `right_tooltip_el`: max 200, 1px border plus 7/11 padding = same 176 column and 56 px two-line box | ✅ (was 196 with border + 8/12, 170 column, names wrapped one word early) |
+## Quest bar placement (29/11)
+| element | source | Phoenix | status |
+|---|---|---|---|
+| quest bar above the account panel on every route | client module 201805 `K`/`Y` (`isQuestBarVisible` only depends on the quest: null, claimed, expired, dismissed `QUEST_BAR`), module 920690 wrapper rendered from the panels section on every route; live: Aperture Sciences guild route shows `containerQuestBarVisible_g6VwXp` with the 70 px bar | quest_bar.rs `visible` no longer limited to Friends | ✅ guild routes; kept hidden in voice and clips (not checked live) |
