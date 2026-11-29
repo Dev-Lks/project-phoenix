@@ -857,19 +857,7 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 }
             }))
             .on_mouse_up(gpui::MouseButton::Left, cx.listener(move |_, _, _, cx| {
-                with_state(|s| {
-                    if let Some(d) = s.drag.take()
-                        && d.id != id
-                    {
-                        let next = move_role(&order2, d.id, d.over);
-                        let base: Vec<u64> = {
-                            let mut v: Vec<&Value> = s.list("roles").iter().filter(|r| kit::n(r, "id") != s.guild.0).collect();
-                            v.sort_by_key(|r| -(r.get("position").and_then(Value::as_i64).unwrap_or(0)));
-                            v.iter().map(|r| kit::n(r, "id")).collect()
-                        };
-                        s.role_order = (next != base).then_some(next);
-                    }
-                });
+                with_state(|s| drop_role(s, &order2));
                 cx.notify();
             }))
             .on_click(cx.listener(move |a, _, _, cx| open_editor(id, false, false, a, cx)));
@@ -887,6 +875,18 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .into_any_element()
 }
 
+fn drop_role(s: &mut State, order: &[u64]) {
+    let Some(d) = s.drag.take() else { return };
+    let next = move_role(order, d.id, d.over);
+    if next == order {
+        return;
+    }
+    let mut v: Vec<&Value> = s.list("roles").iter().filter(|r| kit::n(r, "id") != s.guild.0).collect();
+    v.sort_by_key(|r| -(r.get("position").and_then(Value::as_i64).unwrap_or(0)));
+    let base: Vec<u64> = v.iter().map(|r| kit::n(r, "id")).collect();
+    s.role_order = (next != base).then_some(next);
+}
+
 fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
     let roles = sorted_roles(s);
     let mut list = div().flex().flex_col();
@@ -895,14 +895,19 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
         all.push(e.clone());
     }
     let guild = s.guild;
-    for r in all {
+    let drag = s.drag.as_ref().map(|d| (d.id, d.over));
+    let order: Vec<u64> = all.iter().map(|r| kit::n(r, "id")).filter(|id| *id != s.guild.0).collect();
+    for (i, r) in all.into_iter().enumerate() {
         let id = kit::n(&r, "id");
         let on = id == cur;
         let lock = id != s.guild.0 && locked(app, s, &r);
         let everyone = id == s.guild.0;
+        let movable = !everyone && !lock;
+        let order2 = order.clone();
         list = list.child(
             div()
                 .id(("ss-role-side", id as usize))
+                .relative()
                 .h(z(34.))
                 .mb(z(4.))
                 .ml(z(-6.))
@@ -917,6 +922,32 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
                 .child(div().mx(z(4.)).child(circle(&colors_of(&r), 12.)))
                 .when(lock, |d| d.child(gpui::svg().path(crate::icons::path("lock")).flex_none().size(z(16.)).text_color(c(tok(idx::TEXT_SUBTLE)))))
                 .child(text(kit::s(&r, "name"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG).truncate().min_w_0())
+                .when(!everyone && drag.is_some_and(|(_, over)| over == i), |d| d.child(div().absolute().top(z(-3.)).left_0().right_0().h(z(2.)).bg(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW)))))
+                .when(movable, |d| {
+                    d.on_mouse_down(gpui::MouseButton::Left, cx.listener(move |_, _, _, cx| {
+                        with_state(|s| s.drag = Some(Drag { id, over: i }));
+                        cx.notify();
+                    }))
+                })
+                .when(!everyone, |d| {
+                    d.on_mouse_move(cx.listener(move |_, _, _, cx| {
+                        let changed = with_state(|s| match s.drag.as_mut() {
+                            Some(d) if d.over != i => {
+                                d.over = i;
+                                true
+                            }
+                            _ => false,
+                        })
+                        .unwrap_or(false);
+                        if changed {
+                            cx.notify();
+                        }
+                    }))
+                })
+                .on_mouse_up(gpui::MouseButton::Left, cx.listener(move |_, _, _, cx| {
+                    with_state(|s| drop_role(s, &order2));
+                    cx.notify();
+                }))
                 .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
                     cx.stop_propagation();
                     open_role_menu(guild, id, ev.position, w)
@@ -959,7 +990,24 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
                             cx.notify();
                         })),
                 )
-                .child(gpui::svg().path(crate::icons::path("plus")).size(z(20.)).text_color(c(tok(idx::TEXT_STRONG)))),
+                .child(
+                    div()
+                        .id("ss-role-side-create")
+                        .cursor_pointer()
+                        .tooltip(crate::ui::tooltip::tip(crate::t!("gs.roles.create")))
+                        .child(gpui::svg().path(crate::icons::path("plus")).size(z(20.)).text_color(c(tok(idx::TEXT_STRONG))))
+                        .on_click(cx.listener(move |a, _, _, cx| {
+                            with_state(|s| {
+                                if let Some(e) = s.role.as_mut()
+                                    && !e.everyone
+                                {
+                                    e.tab = Tab::Display;
+                                }
+                            });
+                            let w = crate::actions::guard::GuardedWrite::create_role(guild.0, &crate::t!("gs.roles.new_name"));
+                            a.blocked_write(w, cx);
+                        })),
+                ),
         )
         .child(div().pl(z(40.)).pr(z(16.)).pb(z(96.)).child(list))
         .into_any_element()
@@ -1829,6 +1877,22 @@ mod tests {
         assert_eq!(move_role(&order, 4, 0), vec![4, 1, 2, 3]);
         assert_eq!(move_role(&order, 1, 9), vec![2, 3, 4, 1]);
         assert_eq!(positions(&[7, 8]), vec![(Snowflake(7), 2), (Snowflake(8), 1)]);
+    }
+
+    #[test]
+    fn dropping_a_role_keeps_earlier_moves_and_ignores_a_click() {
+        let mut s = State::new(crate::model::Id(1), 0);
+        s.data.insert("roles", json!([{ "id": "1", "position": 0 }, { "id": "2", "position": 3 }, { "id": "3", "position": 2 }, { "id": "4", "position": 1 }]));
+        s.drag = Some(Drag { id: 4, over: 0 });
+        drop_role(&mut s, &[2, 3, 4]);
+        assert_eq!(s.role_order, Some(vec![4, 2, 3]));
+        s.drag = Some(Drag { id: 2, over: 1 });
+        drop_role(&mut s, &[4, 2, 3]);
+        assert_eq!(s.role_order, Some(vec![4, 2, 3]));
+        assert!(s.drag.is_none());
+        s.drag = Some(Drag { id: 4, over: 2 });
+        drop_role(&mut s, &[4, 2, 3]);
+        assert_eq!(s.role_order, None);
     }
 
     #[test]
