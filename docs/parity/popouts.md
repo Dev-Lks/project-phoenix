@@ -480,3 +480,6 @@ Limites : l'opacité d'un groupe est appliquée à chaque primitive, alors que C
 | Sidebar voice card | guild voice channel + server, not the DM channel (DM voice_users = recipients) | ✅ |
 | Display name font on plain author / intro title | client capture | ✅ |
 | Avatar decoration masks, nameplates | not re-measured | ❌ open |
+| Selected DM row activity line | client capture (midnight): (212,213,216) = --text-default onyx #D4D5D8, unselected stays --text-muted | ✅ members.rs `dm_sub_text(selected)` |
+| DM list top rows (Friends, Nitro, Shop, Quests) | real_shots 29/11 | ✅ present (the earlier capture was scrolled) |
+| Sidebar voice card "…" | client capture shows none; condition not found in the bundle | ❌ unverified |
