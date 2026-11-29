@@ -63,9 +63,20 @@ fn cell(a: &Attachment, frame: (f32, f32), k: Corners, cx: &App) -> gpui::Div {
         im = im.image_cache(&cache);
     }
     let im = im.id("frames");
+    let fav = (!video && !spoiler && a.width > 0 && a.height > 0 && super::gif_favorite::animated_attachment(&a.url)).then(|| phoenix_api::rest::frecency::NewFavoriteGif {
+        url: if a.original.is_empty() { a.url.to_string() } else { a.original.to_string() },
+        src: a.url.to_string(),
+        gif_src: None,
+        width: a.width,
+        height: a.height,
+        format: phoenix_api::rest::frecency::GIF_FORMAT_IMAGE,
+    });
+    let fav_group: gpui::SharedString = format!("gif-fav-cell-{}", a.url).into();
+    let fav_id = a.url.clone();
     div()
         .relative()
         .when(video, |d| d.group(group.clone()))
+        .when(fav.is_some(), |d| d.group(fav_group.clone()))
         .overflow_hidden()
         .rounded_tl(radius(k.tl))
         .rounded_tr(radius(k.tr))
@@ -107,6 +118,7 @@ fn cell(a: &Attachment, frame: (f32, f32), k: Corners, cx: &App) -> gpui::Div {
         .children(alt.map(|t| {
             if video { super::alt_text::video_badge(alt_key, t, group.clone()) } else { super::alt_text::badge(alt_key, t) }
         }))
+        .when_some(fav, |d, g| d.child(super::gif_favorite::in_media(fav_id, g, fav_group, cx)))
         .when(video && !spoiler && player, |d| {
             d.child(
                 div().absolute().inset_0().child(super::video_player::attachment(

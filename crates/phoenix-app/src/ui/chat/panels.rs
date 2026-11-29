@@ -104,6 +104,21 @@ fn apply_favorite(req: &crate::actions::ActionRequest, undo: bool, cx: &mut gpui
                 f.favorite_stickers.push(*id);
             }
         }
+        crate::actions::ActionRequest::FavoriteGif { url, add } => {
+            let key = phoenix_api::rest::frecency::favorite_gif_key(url);
+            let gone: Vec<crate::ui::pickers::types::GifItem> = f.favorite_gifs.iter().filter(|g| &*g.url == url.as_str() || &*g.url == key.as_str()).cloned().collect();
+            f.favorite_gifs.retain(|g| &*g.url != url.as_str() && &*g.url != key.as_str());
+            match (add, undo) {
+                (Some(g), false) => f.favorite_gifs.insert(0, crate::ui::pickers::types::GifItem { url: key.into(), preview: g.src.clone().into(), width: g.width, height: g.height }),
+                (None, true) => {
+                    if let Some(prev) = REMOVED_GIF.with(|r| r.borrow_mut().take()) {
+                        f.favorite_gifs.insert(0, prev);
+                    }
+                }
+                (None, false) => REMOVED_GIF.with(|r| *r.borrow_mut() = gone.into_iter().next()),
+                (Some(_), true) => {}
+            }
+        }
         _ => {}
     }
 }
@@ -124,6 +139,7 @@ impl PhoenixApp {
 }
 
 thread_local! {
+    static REMOVED_GIF: std::cell::RefCell<Option<crate::ui::pickers::types::GifItem>> = const { std::cell::RefCell::new(None) };
     static MENU_ITEM: std::cell::RefCell<(Option<MenuItemTarget>, Option<MenuItemTarget>)> = const { std::cell::RefCell::new((None, None)) };
 }
 

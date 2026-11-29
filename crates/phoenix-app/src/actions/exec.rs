@@ -65,6 +65,10 @@ pub(crate) async fn request_with(allowed: bool, rest: RestClient, req: ActionReq
             rest.set_favorite_emoji(key, on).await.map_err(e)?;
             ActionReply::Done
         }
+        R::FavoriteGif { url, add } => {
+            rest.set_favorite_gif(url, add).await.map_err(e)?;
+            ActionReply::Done
+        }
         R::FavoriteSticker { id, on } => {
             rest.set_favorite_sticker(id, on).await.map_err(e)?;
             ActionReply::Done

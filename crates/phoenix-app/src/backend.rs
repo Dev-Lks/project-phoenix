@@ -93,6 +93,7 @@ pub enum AppEvent {
     Connection(bool),
     Nav(crate::ui::home::data::NavEvent),
     SettingsChanged,
+    FrecencyChanged,
     SoundboardSounds { guild: Id, sounds: Vec<crate::model::SoundboardSound> },
     VoiceEffect(crate::voice::soundboard::Effect),
     MemberListRows { guild: Id, rows: Vec<crate::presence::ListEntry> },

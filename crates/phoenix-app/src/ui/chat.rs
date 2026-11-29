@@ -18,6 +18,7 @@ pub mod announce;
 pub mod app_launcher;
 pub mod attach;
 pub mod automod;
+pub mod gif_favorite;
 pub mod plaintext;
 pub mod composer;
 pub mod icons;
@@ -2596,6 +2597,30 @@ fn embed_player(v: &crate::model::EmbedMedia, poster: SharedString, size: (f32, 
         .into_any_element()
 }
 
+fn embed_favorite(e: &Embed) -> Option<phoenix_api::rest::frecency::NewFavoriteGif> {
+    let m = e.image.as_ref().or(e.video.as_ref())?;
+    let animated = e.kind.as_deref() == Some("gifv") || gif_favorite::animated_attachment(&m.url);
+    if !animated || m.width == 0 || m.height == 0 {
+        return None;
+    }
+    let gif_src = e.thumbnail.as_ref().filter(|_| e.provider.as_deref() == Some("Klipy")).map(|t| t.url.to_string());
+    Some(phoenix_api::rest::frecency::NewFavoriteGif {
+        url: e.url.as_ref().filter(|u| !u.is_empty()).unwrap_or(&m.url).to_string(),
+        src: m.url.to_string(),
+        gif_src,
+        width: m.width,
+        height: m.height,
+        format: if e.video.is_some() { phoenix_api::rest::frecency::GIF_FORMAT_VIDEO } else { phoenix_api::rest::frecency::GIF_FORMAT_IMAGE },
+    })
+}
+
+fn with_gif_favorite(fav: Option<phoenix_api::rest::frecency::NewFavoriteGif>, width: f32, child: impl IntoElement, cx: &App) -> AnyElement {
+    let Some(g) = fav else { return child.into_any_element() };
+    let group: SharedString = format!("gif-fav-embed-{}", g.url).into();
+    let id: SharedString = format!("embed-{}", g.url).into();
+    div().relative().w(z(width)).max_w_full().group(group.clone()).child(child).child(gif_favorite::in_media(id, g, group, cx)).into_any_element()
+}
+
 pub(crate) fn embed(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, cx: &App) -> AnyElement {
     embed_for_msg(app, entity, e, None, None, cx)
 }
@@ -2609,6 +2634,7 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
         let size = media::fit(m.width, m.height, media::MAX_W, max_h);
         let original = e.url.clone().unwrap_or_else(|| m.url.clone());
         let gifv = e.kind.as_deref() == Some("gifv");
+        let fav = embed_favorite(e);
         if let Some(key) = spoiler.clone()
             && let Some(cover) = spoiler_cover(key, &m.url, false, size, cx)
         {
@@ -2622,15 +2648,20 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
             let plays = media::gif_plays(&original);
             return div()
                 .mt(z(4.))
-                .child(media::gif_hover(
-                    original,
-                    div()
-                        .w(z(size.0))
-                        .max_w_full()
-                        .aspect_ratio(size.0 / size.1.max(1.))
-                        .rounded(z(8.))
-                        .overflow_hidden()
-                        .child(video_player::gifv(v.url.clone(), v.url.clone(), poster, plays, cx)),
+                .child(with_gif_favorite(
+                    fav,
+                    size.0,
+                    media::gif_hover(
+                        original,
+                        div()
+                            .w(z(size.0))
+                            .max_w_full()
+                            .aspect_ratio(size.0 / size.1.max(1.))
+                            .rounded(z(8.))
+                            .overflow_hidden()
+                            .child(video_player::gifv(v.url.clone(), v.url.clone(), poster, plays, cx)),
+                    ),
+                    cx,
                 ))
                 .into_any_element();
         }
@@ -2639,13 +2670,11 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
             .flatten();
         let Some(src) = animated else {
             let still = media_image_with(&m.url, original.clone(), "".into(), (m.width, m.height), size, !media::gif_plays(&original));
-            return div().mt(z(4.)).child(media::gif_hover(original, still)).into_any_element();
+            return div().mt(z(4.)).child(with_gif_favorite(fav, size.0, media::gif_hover(original, still), cx)).into_any_element();
         };
         let still = media::video_poster(&m.url, (size.0 * 2.) as u32, (size.1 * 2.) as u32);
         let key = original.clone();
-        return div()
-            .mt(z(4.))
-            .child(media::gif_hover(key, media_image(&src, original, "".into(), (m.width, m.height), size).with_loading(move || {
+        let hovered = media::gif_hover(key, media_image(&src, original, "".into(), (m.width, m.height), size).with_loading(move || {
                 let mut im = img(still.clone());
                 if let Some(cache) = media::lru::chat() {
                     im = im.image_cache(&cache);
@@ -2655,7 +2684,10 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
                     .object_fit(gpui::ObjectFit::Cover)
                     .with_loading(|| div().size_full().rounded(z(8.)).bg(c(Palette::BG_SECONDARY)).into_any_element())
                     .into_any_element()
-            })))
+            }));
+        return div()
+            .mt(z(4.))
+            .child(with_gif_favorite(fav, size.0, hovered, cx))
             .into_any_element();
     }
     let side_thumb = e.image.is_none() && !matches!(e.kind.as_deref(), Some("video" | "article"));
