@@ -58,6 +58,10 @@ A box is checked only after the full path below. No shortcuts.
 
 ## The list
 
+### Across all settings
+
+- [ ] 🟡 Unsaved changes bar (**in progress**). In every settings page, user and server, the client collects changes and shows the "Careful, you have unsaved changes!" bar at the bottom with Reset and Save Changes. The bar shakes if you try to leave, and everything is saved at once. Phoenix saves on each click today. Files: `ui/settings`, `ui/modals/server_settings/`. Parity: [docs/parity/settings.md](parity/settings.md)
+
 ### Navigation (74%)
 
 - [x] Server bar, folders, drag and drop
@@ -176,6 +180,7 @@ A box is checked only after the full path below. No shortcuts.
   - [ ] 🔴 AutoMod rules
   - [ ] 🟡 Audit log
   - [ ] 🟡 Community, onboarding
+  - [ ] 🟡 Server Tag screen: unfinished. The input text size is wrong and the whole screen needs a pass against the client
 - [ ] 🟡 Channel settings (50%). Files: `ui/modals/channel_settings.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [x] Overview and permissions
   - [ ] Full editing
