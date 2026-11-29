@@ -528,6 +528,17 @@ impl IntoElement for Img {
 
 impl StatefulInteractiveElement for Img {}
 
+// PHOENIX PATCH: marks a decoded image as painted for the bounded asset cache (`App::touch_image_asset`).
+fn touch_image_asset<A: 'static, S: std::hash::Hash>(
+    source: &S,
+    out: &Option<Result<Arc<RenderImage>, ImageCacheError>>,
+    cx: &mut App,
+) {
+    if let Some(Ok(image)) = out {
+        cx.touch_image_asset((std::any::TypeId::of::<A>(), crate::hash(source)), image);
+    }
+}
+
 impl ImageSource {
     pub(crate) fn use_data(
         &self,
@@ -540,12 +551,18 @@ impl ImageSource {
                 if let Some(cache) = cache {
                     cache.load(resource, window, cx)
                 } else {
-                    window.use_asset::<ImgResourceLoader>(resource, cx)
+                    let out = window.use_asset::<ImgResourceLoader>(resource, cx);
+                    touch_image_asset::<ImgResourceLoader, _>(resource, &out, cx);
+                    out
                 }
             }
             ImageSource::Custom(loading_fn) => loading_fn(window, cx),
             ImageSource::Render(data) => Some(Ok(data.to_owned())),
-            ImageSource::Image(data) => window.use_asset::<AssetLogger<ImageDecoder>>(data, cx),
+            ImageSource::Image(data) => {
+                let out = window.use_asset::<AssetLogger<ImageDecoder>>(data, cx);
+                touch_image_asset::<AssetLogger<ImageDecoder>, _>(data, &out, cx);
+                out
+            }
         }
     }
 
@@ -560,12 +577,18 @@ impl ImageSource {
                 if let Some(cache) = cache {
                     cache.load(resource, window, cx)
                 } else {
-                    window.get_asset::<ImgResourceLoader>(resource, cx)
+                    let out = window.get_asset::<ImgResourceLoader>(resource, cx);
+                    touch_image_asset::<ImgResourceLoader, _>(resource, &out, cx);
+                    out
                 }
             }
             ImageSource::Custom(loading_fn) => loading_fn(window, cx),
             ImageSource::Render(data) => Some(Ok(data.to_owned())),
-            ImageSource::Image(data) => window.get_asset::<AssetLogger<ImageDecoder>>(data, cx),
+            ImageSource::Image(data) => {
+                let out = window.get_asset::<AssetLogger<ImageDecoder>>(data, cx);
+                touch_image_asset::<AssetLogger<ImageDecoder>, _>(data, &out, cx);
+                out
+            }
         }
     }
 

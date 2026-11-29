@@ -947,6 +947,7 @@ pub struct App {
 
     // assets
     pub(crate) loading_assets: FxHashMap<(TypeId, u64), Box<dyn Any>>,
+    pub(crate) image_assets: ImageAssetLru,
     asset_source: Arc<dyn AssetSource>,
     pub(crate) svg_renderer: SvgRenderer,
     http_client: Arc<dyn HttpClient>,
@@ -1037,6 +1038,7 @@ impl App {
                 hang_monitor: None,
                 svg_renderer: SvgRenderer::new(asset_source.clone()),
                 loading_assets: Default::default(),
+                image_assets: Default::default(),
                 asset_source,
                 http_client,
                 globals_by_type: Default::default(),
@@ -3124,6 +3126,22 @@ impl App {
     pub fn remove_asset<A: Asset>(&mut self, source: &A::Source) {
         let asset_id = (TypeId::of::<A>(), hash(source));
         self.loading_assets.remove(&asset_id);
+        self.image_assets.forget(&asset_id);
+    }
+
+    // PHOENIX PATCH: images loaded without an image cache used to stay in
+    // `loading_assets` for the whole process. Each paint marks its image as used;
+    // once the decoded images pass the budget, those not painted for a few seconds
+    // are dropped (asset entry and atlas tiles) and reload if they come back.
+    pub(crate) fn touch_image_asset(&mut self, asset_id: (TypeId, u64), image: &Arc<RenderImage>) {
+        let now = Instant::now();
+        if !self.image_assets.touch(asset_id, image, now) {
+            return;
+        }
+        for (id, image) in self.image_assets.evict(now) {
+            self.loading_assets.remove(&id);
+            self.drop_image(image, None);
+        }
     }
 
     /// Check whether an asset is present in GPUI's cache (loading or loaded),
@@ -3886,5 +3904,104 @@ mod test {
 
     fn missing_glyph(grapheme: &'static str) -> MissingGlyph {
         MissingGlyph::new(grapheme.into(), FallbackFontClass::Proportional)
+    }
+}
+
+// PHOENIX PATCH: bounded cache of the images GPUI decodes for `img` sources that
+// have no image cache of their own.
+const IMAGE_ASSET_BUDGET: u64 = 64 * 1024 * 1024;
+const IMAGE_ASSET_GRACE: Duration = Duration::from_secs(5);
+const IMAGE_ASSET_SWEEP: Duration = Duration::from_secs(1);
+
+#[derive(Default)]
+pub(crate) struct ImageAssetLru {
+    entries: FxHashMap<(TypeId, u64), (Instant, u64, Arc<RenderImage>)>,
+    bytes: u64,
+    next_sweep: Option<Instant>,
+}
+
+impl ImageAssetLru {
+    fn touch(&mut self, id: (TypeId, u64), image: &Arc<RenderImage>, now: Instant) -> bool {
+        match self.entries.get_mut(&id) {
+            Some(entry) if Arc::ptr_eq(&entry.2, image) => entry.0 = now,
+            _ => {
+                let bytes = image.byte_len();
+                if let Some(old) = self.entries.insert(id, (now, bytes, image.clone())) {
+                    self.bytes -= old.1;
+                }
+                self.bytes += bytes;
+            }
+        }
+        self.bytes > IMAGE_ASSET_BUDGET && self.next_sweep.is_none_or(|t| now >= t)
+    }
+
+    fn forget(&mut self, id: &(TypeId, u64)) {
+        if let Some(old) = self.entries.remove(id) {
+            self.bytes -= old.1;
+        }
+    }
+
+    fn evict(&mut self, now: Instant) -> Vec<((TypeId, u64), Arc<RenderImage>)> {
+        self.next_sweep = Some(now + IMAGE_ASSET_SWEEP);
+        let mut idle: Vec<_> = self
+            .entries
+            .iter()
+            .filter(|(_, entry)| now.saturating_duration_since(entry.0) >= IMAGE_ASSET_GRACE)
+            .map(|(id, entry)| (entry.0, *id))
+            .collect();
+        idle.sort_unstable_by_key(|(used, _)| *used);
+        let mut out = Vec::new();
+        for (_, id) in idle {
+            if self.bytes <= IMAGE_ASSET_BUDGET {
+                break;
+            }
+            if let Some((_, bytes, image)) = self.entries.remove(&id) {
+                self.bytes -= bytes;
+                out.push((id, image));
+            }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod image_asset_lru_tests {
+    use super::*;
+
+    fn decoded(side: u32) -> Arc<RenderImage> {
+        Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(side, side))]))
+    }
+
+    #[test]
+    fn only_images_idle_past_the_grace_are_evicted_and_only_down_to_the_budget() {
+        let mut lru = ImageAssetLru::default();
+        let t0 = Instant::now();
+        let big = 2048;
+        let ids: Vec<(TypeId, u64)> = (0..10).map(|i| (TypeId::of::<u8>(), i)).collect();
+        for id in &ids[..5] {
+            lru.touch(*id, &decoded(big), t0);
+        }
+        let later = t0 + IMAGE_ASSET_GRACE + Duration::from_secs(1);
+        let mut evict = false;
+        for id in &ids[5..8] {
+            evict |= lru.touch(*id, &decoded(big), later);
+        }
+        assert!(evict);
+        let out = lru.evict(later);
+        assert!(lru.bytes <= IMAGE_ASSET_BUDGET);
+        assert!(out.iter().all(|(id, _)| ids[..5].contains(id)));
+        assert!(ids[5..8].iter().all(|id| lru.entries.contains_key(id)));
+        assert_eq!(out.len(), 4);
+    }
+
+    #[test]
+    fn painted_images_are_never_evicted() {
+        let mut lru = ImageAssetLru::default();
+        let t0 = Instant::now();
+        for i in 0..10 {
+            lru.touch((TypeId::of::<u8>(), i), &decoded(2048), t0);
+        }
+        assert!(lru.evict(t0).is_empty());
+        assert_eq!(lru.entries.len(), 10);
     }
 }

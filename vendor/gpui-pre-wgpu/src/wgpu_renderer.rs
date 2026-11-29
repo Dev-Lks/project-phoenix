@@ -1262,6 +1262,9 @@ impl WgpuRenderer {
             self.failed_frame_count = 0;
         }
 
+        // PHOENIX PATCH: flush the pending atlas uploads even when the surface has no
+        // frame to give (occluded, timeout, lost), so their CPU copies never pile up.
+        self.atlas.before_frame();
         let frame = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
             wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
