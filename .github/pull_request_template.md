@@ -17,6 +17,33 @@ See CONTRIBUTING.md, "Screenshots and GIFs". If nothing visible changes, write "
 
 GIFs:
 
+## QA
+
+<!-- Required on every PR. See CONTRIBUTING.md, "Pull requests". -->
+
+### Tests
+
+<!-- Unit tests added or changed, and the result of `cargo test --workspace`. -->
+
+### Benchmarks (before → after)
+
+<!--
+Run on main and on this branch, same machine:
+  scripts/bench/run.sh --no-window
+or, headless numbers only:
+  cargo run --profile bench -p phoenix-app --example bench
+No frame time or RAM regression. See docs/BENCHMARKS.md.
+-->
+
+| Metric | Before | After |
+| --- | --- | --- |
+| Full-window frame time |  |  |
+| RSS, main view |  |  |
+
+### Check against the official client
+
+<!-- Same view, same window size and zoom. What matches, what still differs. -->
+
 ## Testing
 
 <!-- How did you test it? OS / GPU if relevant. -->
@@ -24,7 +51,9 @@ GIFs:
 ## Checklist
 
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings` passes, and unrelated code is not reformatted
-- [ ] `cargo test --workspace` passes
+- [ ] `cargo test --workspace` passes, and new behaviour has unit tests
+- [ ] Before/after benchmarks are in the QA section, with no frame time or RAM regression
+- [ ] I compared the result with the official client at the same window size and zoom
 - [ ] Parity values cite their source (CSS rule, dump or live measurement); no Discord binary assets committed, since they load from the local install (see CONTRIBUTING.md)
 - [ ] No tokens, credentials or personal data in code, tests, fixtures or logs
 - [ ] I ran the app and tested the change myself; UI changes include before/after screenshots (same view and size, demo data) compared with the official client, and before/after GIFs for anything that moves
