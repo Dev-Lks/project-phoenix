@@ -1475,6 +1475,9 @@ impl Backend for DiscordBackend {
     fn storefront_pricing(&self, skus: Vec<u64>) -> BoxFuture<serde_json::Value> {
         self.with_session(move |_, s| async move { s.rest.get_storefront_pricing(&skus).await.map_err(api_err) })
     }
+    fn shop_search(&self, query: String) -> BoxFuture<serde_json::Value> {
+        self.with_session(move |_, s| async move { s.rest.get_shop_search(&query).await.map_err(api_err) })
+    }
     fn authorized_apps(&self) -> BoxFuture<Option<Vec<crate::ui::settings::authorized_apps::AuthorizedApp>>> {
         self.authorized_apps_impl()
     }

@@ -154,6 +154,10 @@ impl RestClient {
         self.call(Method::GET, &storefront_pricing_path(skus), Body::None).await
     }
 
+    pub async fn get_shop_search(&self, query: &str) -> Result<Value> {
+        self.call(Method::GET, &format!("/shop/search?{query}"), Body::None).await
+    }
+
     pub async fn get_collectibles_purchases(&self) -> Result<Value> {
         self.call(Method::GET, PURCHASES, Body::None).await
     }

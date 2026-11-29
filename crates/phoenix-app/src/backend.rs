@@ -464,6 +464,9 @@ pub trait Backend: Send + Sync + 'static {
     fn storefront_pricing(&self, _skus: Vec<u64>) -> BoxFuture<serde_json::Value> {
         Box::pin(async { Ok(serde_json::Value::Null) })
     }
+    fn shop_search(&self, _query: String) -> BoxFuture<serde_json::Value> {
+        Box::pin(async { Ok(serde_json::Value::Null) })
+    }
     fn set_status(&self, _status: Presence, _custom: Option<String>) -> BoxFuture<()> {
         Box::pin(async { Ok(()) })
     }

@@ -118,6 +118,7 @@ pub mod boost_layer;
 pub mod app_profile;
 pub mod discovery;
 pub mod quests_page;
+pub mod shop_catalog;
 pub mod shop_page;
 pub mod emoji_text;
 pub mod file_pick;

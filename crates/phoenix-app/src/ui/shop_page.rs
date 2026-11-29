@@ -561,6 +561,10 @@ pub fn categories_loaded() -> std::rc::Rc<Vec<crate::ui::shop_collection::Catego
     CATEGORIES.with(|c| c.borrow().clone())
 }
 
+pub fn cards_by_sku(skus: &[u64]) -> Vec<ShopCard> {
+    CARDS.with(|c| c.borrow().as_ref().map(|v| crate::ui::shop_catalog::shown_cards(v, skus)).unwrap_or_default())
+}
+
 pub fn home_loaded() -> Option<std::rc::Rc<Home>> {
     HOME.with(|h| h.borrow().clone())
 }
@@ -1552,7 +1556,8 @@ pub fn render(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoeni
             if last < rows {
                 grid = grid.child(div().flex_none().h(z((rows - last) as f32 * ROW_H - CARD_GAP)));
             }
-            grid.into_any_element()
+            let grid = grid.into_any_element();
+            if tab == 1 && q.trim().is_empty() { crate::ui::shop_catalog::render(app, width - FEED_GUTTER, window, grid, cx) } else { grid }
         }
     };
     div()
