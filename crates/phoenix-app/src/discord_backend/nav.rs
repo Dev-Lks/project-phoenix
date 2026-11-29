@@ -707,7 +707,7 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             let (m, path, body) = rel_request(user.0, &action);
             if matches!(action, RelAction::AddByTag { .. } | RelAction::Accept) {
                 let context = rel_context(&action);
-                return match send_with_captcha(rest, m, &path, body, &context).await {
+                return match send_with_captcha(&rest, m, &path, body, &context).await {
                     Ok(_) => Ok(NavReply::Done),
                     Err(e) => {
                         tracing::warn!(path, error = %e, "relationship request failed");
