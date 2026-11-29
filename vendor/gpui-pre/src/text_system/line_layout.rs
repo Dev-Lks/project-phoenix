@@ -495,6 +495,15 @@ struct WrapScratch {
 struct LineLayoutCacheState {
     previous_frame: FrameCache,
     current_frame: FrameCache,
+    retired: RetiredCache,
+}
+
+const RETIRED_CAP: usize = 4096;
+
+#[derive(Default)]
+struct RetiredCache {
+    lines: FxHashMap<Arc<CacheKey>, Arc<LineLayout>>,
+    wrapped_lines: FxHashMap<Arc<CacheKey>, Arc<WrappedLineLayout>>,
 }
 
 #[derive(Default)]
@@ -549,6 +558,7 @@ impl LineLayoutCache {
         let LineLayoutCacheState {
             previous_frame,
             current_frame,
+            ..
         } = &mut *state;
 
         for key in &previous_frame.used_lines[range.start.lines_index..range.end.lines_index] {
@@ -586,10 +596,17 @@ impl LineLayoutCache {
         let LineLayoutCacheState {
             previous_frame,
             current_frame,
+            retired,
         } = &mut *self.state.borrow_mut();
         std::mem::swap(previous_frame, current_frame);
-        current_frame.lines.clear();
-        current_frame.wrapped_lines.clear();
+        if retired.lines.len() + current_frame.lines.len() > RETIRED_CAP {
+            retired.lines.clear();
+        }
+        if retired.wrapped_lines.len() + current_frame.wrapped_lines.len() > RETIRED_CAP {
+            retired.wrapped_lines.clear();
+        }
+        retired.lines.extend(current_frame.lines.drain());
+        retired.wrapped_lines.extend(current_frame.wrapped_lines.drain());
         current_frame.used_lines.clear();
         current_frame.used_wrapped_lines.clear();
     }
@@ -622,7 +639,11 @@ impl LineLayoutCache {
         drop(state);
 
         let mut state = self.state.borrow_mut();
-        let previous_frame_entry = state.previous_frame.wrapped_lines.remove_entry(key);
+        let previous_frame_entry = state
+            .previous_frame
+            .wrapped_lines
+            .remove_entry(key)
+            .or_else(|| state.retired.wrapped_lines.remove_entry(key));
         if let Some((key, layout)) = previous_frame_entry {
             state
                 .current_frame
@@ -698,8 +719,13 @@ impl LineLayoutCache {
         let LineLayoutCacheState {
             previous_frame,
             current_frame,
+            retired,
         } = &mut *state;
-        if let Some((key, layout)) = previous_frame.lines.remove_entry(key) {
+        if let Some((key, layout)) = previous_frame
+            .lines
+            .remove_entry(key)
+            .or_else(|| retired.lines.remove_entry(key))
+        {
             current_frame.lines.insert(key.clone(), layout.clone());
             current_frame.used_lines.push(key);
             layout
