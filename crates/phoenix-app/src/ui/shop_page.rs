@@ -577,7 +577,7 @@ fn header(width: f32, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl
     let compact = width < 980.;
     let collapsed = search_collapsed(width, SEARCH_OPEN.with(Cell::get), &search.read(cx).value());
     let search_focus = search.clone();
-    let mut nav = div().flex_shrink().min_w_0().overflow_hidden().flex().items_center().gap(z(if compact { 16. } else { 32. })).ml(z(if compact { 16. } else { 44. }));
+    let mut nav = div().min_w_0().overflow_hidden().flex().items_center().gap(z(if compact { 16. } else { 32. })).ml(z(if compact { 16. } else { 44. }));
     for (i, (label, caret)) in tabs.into_iter().zip(carets).enumerate() {
         nav = nav.child(
             div()
@@ -657,7 +657,6 @@ fn header(width: f32, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl
                 } else {
                     div()
                         .w(z(256.))
-                        .flex_shrink()
                         .min_w(z(120.))
                         .h(z(32.))
                         .pl(z(4.))
