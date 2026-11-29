@@ -236,6 +236,18 @@ impl PhoenixApp {
             }
             return false;
         }
+        if at_root && (m.control || m.platform) && !m.shift && !m.alt && ks.key == "v" && self.selected_channel.is_some() && crate::actions::with_modal(|m| m.is_none()) {
+            set_focused(None);
+            let item = cx.read_from_clipboard();
+            self.composer.update(cx, |s, cx| s.focus(window, cx));
+            if let Some(item) = item
+                && !self.paste_clipboard(&item, cx)
+                && let Some(text) = item.text().filter(|t| !t.is_empty())
+            {
+                self.composer.update(cx, |s, cx| gpui::EntityInputHandler::replace_text_in_range(s, None, &text, window, cx));
+            }
+            return true;
+        }
         if at_root && !m.control && !m.alt && !m.platform && self.selected_channel.is_some() && !(on_ring && ks.key == "space")
             && let Some(ch) = ks.key_char.as_ref().filter(|c| !c.chars().any(char::is_control))
         {

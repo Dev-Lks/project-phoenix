@@ -239,12 +239,21 @@ impl PhoenixApp {
                 let id = ch.id;
                 this.channels.entry(id).or_insert(ch);
                 if !this.dms.contains(&id) {
-                    this.dms.insert(0, id);
+                    this.place_dm(id);
                 }
                 this.rebuild_sidebar();
                 this.select_channel(id, cx);
             }
         });
+    }
+
+    pub fn place_dm(&mut self, id: Id) {
+        self.dms.retain(|d| *d != id);
+        let backend = &self.backend;
+        let key = |d: Id| backend.channel_last_message(d).unwrap_or(d).0;
+        let own = key(id);
+        let at = self.dms.iter().position(|d| key(*d) < own).unwrap_or(self.dms.len());
+        self.dms.insert(at, id);
     }
 
     pub fn close_dm(&mut self, id: Id, cx: &mut Context<Self>) {
