@@ -398,8 +398,9 @@ fn main() -> anyhow::Result<()> {
                         if let Some(id) = app.voice_channel {
                             let guild = app.channels.get(&id).and_then(|c| c.guild);
                             let me = app.me.id;
-                            app.select_channel(id, cx);
                             app.apply_voice_state(guild, Some(id), me, false);
+                            app.selected_guild = guild;
+                            app.selected_channel = Some(id);
                         }
                     }
                     "join" => {
