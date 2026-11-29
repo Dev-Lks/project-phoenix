@@ -99,7 +99,7 @@ async fn hello_identify_ready_heartbeat_reconnect_resume() {
     let (handle, mut rx) = Gateway::spawn(cfg);
 
     let mut c = Conn::accept(&listener).await;
-    assert!(c.query.contains("v=10") && c.query.contains("compress=zlib-stream"), "{}", c.query);
+    assert!(c.query.contains("v=9") && c.query.contains("compress=zlib-stream"), "{}", c.query);
     c.hello(150).await;
     let ident = c.recv_non_heartbeat(true).await;
     assert_eq!(ident["op"], 2);

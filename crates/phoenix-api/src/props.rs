@@ -2,9 +2,9 @@ use base64::Engine;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub const DEFAULT_ELECTRON_VERSION: &str = "44.10.2";
-pub const DEFAULT_CLIENT_VERSION: &str = "1.0.170";
-pub const DEFAULT_BUILD_NUMBER: u64 = 679_055;
+pub const DEFAULT_ELECTRON_VERSION: &str = "44.11.4";
+pub const DEFAULT_CLIENT_VERSION: &str = "1.0.171";
+pub const DEFAULT_BUILD_NUMBER: u64 = 681_709;
 pub const DEFAULT_CHROME_VERSION: &str = "152.0.7977.169";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -29,6 +29,7 @@ pub struct ClientProperties {
     pub client_build_number: u64,
     pub native_build_number: Option<u64>,
     pub client_event_source: Option<String>,
+    pub launch_signature: String,
     pub client_heartbeat_session_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub design_id: Option<u32>,
@@ -65,6 +66,17 @@ pub fn connect_reasons(cold_start: bool, app_skeleton: bool) -> &'static str {
 
 pub fn gateway_connect_reasons() -> &'static str {
     connect_reasons(COLD_START.load(Ordering::Relaxed), APP_SKELETON.load(Ordering::Relaxed))
+}
+
+pub const LAUNCH_SIGNATURE_MASK: u128 = (1 << 119) | (1 << 108) | (1 << 100) | (1 << 91) | (1 << 84) | (1 << 75) | (1 << 61) | (1 << 55) | (1 << 48) | (1 << 38) | (1 << 24) | (1 << 11);
+
+pub fn launch_signature(seed: uuid::Uuid) -> uuid::Uuid {
+    uuid::Uuid::from_u128(seed.as_u128() & !LAUNCH_SIGNATURE_MASK)
+}
+
+pub fn sec_ch_ua(chrome_version: &str) -> String {
+    let major = chrome_version.split('.').next().unwrap_or("0");
+    format!("\"Not?A_Brand\";v=\"24\", \"Chromium\";v=\"{major}\"")
 }
 
 fn env_or(key: &str, fallback: &str) -> String {
@@ -159,6 +171,7 @@ impl ClientProperties {
             client_build_number: b.build_number,
             native_build_number: b.native_build_number,
             client_event_source: None,
+            launch_signature: launch_signature(uuid::Uuid::new_v4()).to_string(),
             client_heartbeat_session_id: uuid::Uuid::new_v4().to_string(),
             design_id: None,
         }
@@ -282,9 +295,26 @@ mod tests {
                 "os", "browser", "release_channel", "client_version", "os_version", "os_version_is_release", "os_arch",
                 "app_arch", "system_locale", "has_client_mods", "client_launch_id", "browser_user_agent", "browser_version",
                 "window_manager", "distro", "runtime_environment", "display_server", "client_build_number",
-                "native_build_number", "client_event_source", "client_heartbeat_session_id", "client_app_state",
+                "native_build_number", "client_event_source", "launch_signature", "client_heartbeat_session_id", "client_app_state",
             ]
         );
+    }
+
+    #[test]
+    fn launch_signature_clears_the_client_bits() {
+        let sig = launch_signature(uuid::Uuid::from_u128(u128::MAX));
+        assert_eq!(sig.as_u128().count_zeros(), 12);
+        assert_eq!(sig.as_u128() & LAUNCH_SIGNATURE_MASK, 0);
+        let p = ClientProperties::default();
+        let parsed: uuid::Uuid = p.launch_signature.parse().unwrap();
+        assert_eq!(parsed.as_u128() & LAUNCH_SIGNATURE_MASK, 0);
+        assert_eq!(parsed.get_version_num(), 4);
+        assert_ne!(p.launch_signature, p.client_launch_id);
+    }
+
+    #[test]
+    fn client_hints_follow_chromium() {
+        assert_eq!(sec_ch_ua("152.0.7977.169"), "\"Not?A_Brand\";v=\"24\", \"Chromium\";v=\"152\"");
     }
 
     #[test]

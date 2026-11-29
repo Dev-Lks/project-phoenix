@@ -4,7 +4,9 @@ pub mod form;
 pub mod auth;
 pub mod profile;
 pub mod settings;
+pub mod cookies;
 pub mod ratelimit;
+pub mod science;
 pub mod search;
 pub mod commands;
 pub mod inbox;
@@ -44,7 +46,9 @@ use crate::models::*;
 use crate::props::ClientProperties;
 use ratelimit::{RateLimitInfo, RateLimiter, major_param, route_key};
 
-pub const API_BASE: &str = "https://discord.com/api/v10";
+pub const API_BASE: &str = "https://discord.com/api/v9";
+const ORIGIN: &str = "https://discord.com";
+const REFERER: &str = "https://discord.com/channels/@me";
 
 #[derive(Debug, Clone, Default)]
 pub struct FileUpload {
@@ -210,6 +214,9 @@ struct Inner {
     notes: parking_lot::Mutex<std::collections::HashMap<u64, Arc<tokio::sync::OnceCell<String>>>>,
     proto_writer: settings::ProtoWriter,
     fingerprint: parking_lot::RwLock<Option<String>>,
+    sec_ch_ua: String,
+    cookies: cookies::CookieJar,
+    pacer: ratelimit::SendPacer,
 }
 
 #[derive(Clone, Default)]
@@ -272,6 +279,7 @@ impl RestClient {
             .use_rustls_tls()
             .build()
             .expect("reqwest client");
+        let chrome = props.user_agent().split("Chrome/").nth(1).and_then(|r| r.split(' ').next()).unwrap_or(crate::props::DEFAULT_CHROME_VERSION).to_owned();
         let super_props = [props.to_header_with("focused"), props.to_header_with("unfocused")];
         Self {
             inner: Arc::new(Inner { http, base, token, props, super_props, limiter: RateLimiter::new(), max_retries: 3,
@@ -280,6 +288,9 @@ impl RestClient {
                 notes: Default::default(),
                 proto_writer: Default::default(),
                 fingerprint: Default::default(),
+                sec_ch_ua: crate::props::sec_ch_ua(&chrome),
+                cookies: Default::default(),
+                pacer: ratelimit::SendPacer::new(guard::agent_session()),
             }),
         }
     }
@@ -302,36 +313,55 @@ impl RestClient {
         self.inner.locale.read().clone()
     }
 
-    fn headers(&self) -> HeaderMap {
+    fn headers(&self, method: &Method) -> HeaderMap {
         let mut h = HeaderMap::new();
+        h.insert("sec-ch-ua-platform", HeaderValue::from_static("\"Linux\""));
         if let Some(t) = &self.inner.token
             && let Ok(v) = HeaderValue::from_str(t)
         {
             h.insert(reqwest::header::AUTHORIZATION, v);
         }
-        let state = usize::from(crate::props::client_app_state() != "focused");
-        if let Ok(v) = HeaderValue::from_str(&self.inner.super_props[state]) {
-            h.insert("x-super-properties", v);
-        }
+        h.insert(reqwest::header::REFERER, HeaderValue::from_static(REFERER));
+        h.insert("x-debug-options", HeaderValue::from_static("bugReporterEnabled"));
         let locale = self.inner.locale.read().clone();
         if let Ok(v) = HeaderValue::from_str(&crate::props::accept_language(&locale, &crate::props::os_locale_tag()))
         {
             h.insert(reqwest::header::ACCEPT_LANGUAGE, v);
         }
-        if let Ok(v) = HeaderValue::from_str(&locale) {
-            h.insert("x-discord-locale", v);
+        if let Ok(v) = HeaderValue::from_str(&self.inner.sec_ch_ua) {
+            h.insert("sec-ch-ua", v);
         }
+        h.insert("sec-ch-ua-mobile", HeaderValue::from_static("?0"));
         if let Some(tz) = &self.inner.timezone
             && let Ok(v) = HeaderValue::from_str(tz)
         {
             h.insert("x-discord-timezone", v);
+        }
+        let state = usize::from(crate::props::client_app_state() != "focused");
+        if let Ok(v) = HeaderValue::from_str(&self.inner.super_props[state]) {
+            h.insert("x-super-properties", v);
+        }
+        if let Ok(v) = HeaderValue::from_str(&locale) {
+            h.insert("x-discord-locale", v);
         }
         if let Some(fp) = self.inner.fingerprint.read().as_deref()
             && let Ok(v) = HeaderValue::from_str(fp)
         {
             h.insert("x-fingerprint", v);
         }
-        h.insert("x-debug-options", HeaderValue::from_static("bugReporterEnabled"));
+        h.insert(reqwest::header::ACCEPT, HeaderValue::from_static("*/*"));
+        if *method != Method::GET && *method != Method::HEAD {
+            h.insert(reqwest::header::ORIGIN, HeaderValue::from_static(ORIGIN));
+        }
+        h.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
+        h.insert("sec-fetch-mode", HeaderValue::from_static("cors"));
+        h.insert("sec-fetch-dest", HeaderValue::from_static("empty"));
+        h.insert("priority", HeaderValue::from_static("u=1, i"));
+        if let Some(c) = self.inner.cookies.header()
+            && let Ok(v) = HeaderValue::from_str(&c)
+        {
+            h.insert(reqwest::header::COOKIE, v);
+        }
         h
     }
 
@@ -363,12 +393,18 @@ impl RestClient {
         let url = format!("{}{}", self.inner.base, path);
         let mut attempt = 0;
         let mut backoff = backoff::Backoff::default();
+        if let Some(kind) = ratelimit::paced_kind(method.as_str(), path) {
+            while let Some(wait) = self.inner.pacer.acquire(kind, &major, Instant::now()) {
+                tracing::debug!(%route, ?wait, "send pacer: waiting");
+                tokio::time::sleep(wait).await;
+            }
+        }
         loop {
             while let Some(wait) = self.inner.limiter.acquire(&route, &major, Instant::now()) {
                 tracing::debug!(%route, ?wait, "rate limit: waiting");
                 tokio::time::sleep(wait).await;
             }
-            let mut req = self.inner.http.request(method.clone(), &url).headers(self.headers());
+            let mut req = self.inner.http.request(method.clone(), &url).headers(self.headers(&method));
             let retried = failed + backoff.fails();
             if retried > 0 {
                 req = req.header("x-failed-requests", retried.to_string());
@@ -397,6 +433,7 @@ impl RestClient {
                 }
             };
             let status = resp.status();
+            self.inner.cookies.store(resp.headers());
             let info = RateLimitInfo::from_headers(resp.headers());
             let now = Instant::now();
             self.inner.limiter.update(&route, &major, &info, now);

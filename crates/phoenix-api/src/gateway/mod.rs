@@ -240,7 +240,7 @@ impl GatewayConfig {
 
     fn connect_url(&self, base: &str) -> String {
         let base = base.trim_end_matches('/');
-        let mut u = format!("{base}/?encoding=json&v=10");
+        let mut u = format!("{base}/?encoding=json&v=9");
         if self.compress {
             u.push_str("&compress=zlib-stream");
         }
@@ -937,7 +937,7 @@ mod tests {
     #[test]
     fn url_building() {
         let c = GatewayConfig::new("t");
-        assert_eq!(c.connect_url("wss://gateway.discord.gg/"), "wss://gateway.discord.gg/?encoding=json&v=10&compress=zlib-stream");
+        assert_eq!(c.connect_url("wss://gateway.discord.gg/"), "wss://gateway.discord.gg/?encoding=json&v=9&compress=zlib-stream");
     }
 
     #[test]

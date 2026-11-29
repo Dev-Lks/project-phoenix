@@ -178,6 +178,83 @@ impl RateLimiter {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PacedKind {
+    Message,
+    Reaction,
+    Thread,
+}
+
+pub fn paced_kind(method: &str, path: &str) -> Option<PacedKind> {
+    let path = path.split('?').next().unwrap_or(path);
+    let segs: Vec<&str> = path.trim_matches('/').split('/').collect();
+    match (method, segs.as_slice()) {
+        ("POST", ["channels", _, "messages"]) => Some(PacedKind::Message),
+        ("PUT" | "DELETE", ["channels", _, "messages", _, "reactions", ..]) => Some(PacedKind::Reaction),
+        ("POST", ["channels", _, "threads"] | ["channels", _, "messages", _, "threads"]) => Some(PacedKind::Thread),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PaceRule {
+    pub min_gap: Duration,
+    pub window: Duration,
+    pub per_window: usize,
+    pub per_channel: usize,
+}
+
+pub fn pace_rule(kind: PacedKind, agent: bool) -> PaceRule {
+    let ms = Duration::from_millis;
+    match (kind, agent) {
+        (PacedKind::Message, false) => PaceRule { min_gap: ms(300), window: ms(10_000), per_window: 10, per_channel: 5 },
+        (PacedKind::Message, true) => PaceRule { min_gap: ms(5_000), window: ms(60_000), per_window: 6, per_channel: 6 },
+        (PacedKind::Reaction, false) => PaceRule { min_gap: ms(250), window: ms(10_000), per_window: 20, per_channel: 20 },
+        (PacedKind::Reaction, true) => PaceRule { min_gap: ms(2_000), window: ms(60_000), per_window: 10, per_channel: 10 },
+        (PacedKind::Thread, false) => PaceRule { min_gap: ms(1_000), window: ms(60_000), per_window: 5, per_channel: 5 },
+        (PacedKind::Thread, true) => PaceRule { min_gap: ms(10_000), window: ms(60_000), per_window: 2, per_channel: 2 },
+    }
+}
+
+#[derive(Debug)]
+pub struct SendPacer {
+    agent: bool,
+    sent: Mutex<HashMap<PacedKind, std::collections::VecDeque<(Instant, String)>>>,
+}
+
+impl SendPacer {
+    pub fn new(agent: bool) -> Self {
+        Self { agent, sent: Mutex::default() }
+    }
+
+    pub fn acquire(&self, kind: PacedKind, channel: &str, now: Instant) -> Option<Duration> {
+        let rule = pace_rule(kind, self.agent);
+        let mut sent = self.sent.lock();
+        let log = sent.entry(kind).or_default();
+        while log.front().is_some_and(|(t, _)| now.saturating_duration_since(*t) >= rule.window) {
+            log.pop_front();
+        }
+        let mut wait = Duration::ZERO;
+        if let Some((last, _)) = log.back() {
+            wait = wait.max((*last + rule.min_gap).saturating_duration_since(now));
+        }
+        if log.len() >= rule.per_window
+            && let Some((first, _)) = log.front()
+        {
+            wait = wait.max((*first + rule.window).saturating_duration_since(now));
+        }
+        let mine: Vec<Instant> = log.iter().filter(|(_, c)| c == channel).map(|(t, _)| *t).collect();
+        if mine.len() >= rule.per_channel {
+            wait = wait.max((mine[mine.len() - rule.per_channel] + rule.window).saturating_duration_since(now));
+        }
+        if wait > Duration::ZERO {
+            return Some(wait);
+        }
+        log.push_back((now, channel.to_owned()));
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -339,5 +416,48 @@ mod tests {
         assert_eq!(rl.acquire("GET /b", "", t0), None);
         rl.on_429("GET /b", "", Duration::from_secs(1), false, t0);
         assert!(rl.acquire("GET /b", "", t0).is_some());
+    }
+
+    #[test]
+    fn paced_routes() {
+        assert_eq!(paced_kind("POST", "/channels/1/messages"), Some(PacedKind::Message));
+        assert_eq!(paced_kind("POST", "/channels/1/messages/2/ack"), None);
+        assert_eq!(paced_kind("POST", "/channels/1/typing"), None);
+        assert_eq!(paced_kind("GET", "/channels/1/messages?limit=50"), None);
+        assert_eq!(paced_kind("PUT", "/channels/1/messages/2/reactions/%F0%9F%91%8D/@me"), Some(PacedKind::Reaction));
+        assert_eq!(paced_kind("POST", "/channels/1/messages/2/threads"), Some(PacedKind::Thread));
+    }
+
+    #[test]
+    fn pacer_spaces_and_caps_bursts() {
+        let p = SendPacer::new(false);
+        let t0 = Instant::now();
+        assert_eq!(p.acquire(PacedKind::Message, "1", t0), None);
+        assert_eq!(p.acquire(PacedKind::Message, "1", t0), Some(Duration::from_millis(300)));
+        let mut t = t0;
+        for _ in 0..4 {
+            t += Duration::from_millis(300);
+            assert_eq!(p.acquire(PacedKind::Message, "1", t), None);
+        }
+        t += Duration::from_millis(300);
+        assert_eq!(p.acquire(PacedKind::Message, "1", t), Some(t0 + Duration::from_secs(10) - t));
+        assert_eq!(p.acquire(PacedKind::Message, "2", t), None);
+        assert_eq!(p.acquire(PacedKind::Reaction, "1", t), None);
+        assert_eq!(p.acquire(PacedKind::Message, "1", t0 + Duration::from_secs(10)), None);
+    }
+
+    #[test]
+    fn agent_sessions_are_paced_harder() {
+        let p = SendPacer::new(true);
+        let t0 = Instant::now();
+        assert_eq!(p.acquire(PacedKind::Message, "1", t0), None);
+        assert_eq!(p.acquire(PacedKind::Message, "2", t0 + Duration::from_secs(1)), Some(Duration::from_secs(4)));
+        let mut t = t0;
+        for c in 0..5 {
+            t += Duration::from_secs(5);
+            assert_eq!(p.acquire(PacedKind::Message, &c.to_string(), t), None);
+        }
+        t += Duration::from_secs(5);
+        assert_eq!(p.acquire(PacedKind::Message, "9", t), Some(t0 + Duration::from_secs(60) - t));
     }
 }
