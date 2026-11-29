@@ -1804,6 +1804,15 @@ pub trait PlatformAtlas {
     ) -> Result<Option<AtlasTile>>;
     fn remove(&self, key: &AtlasKey);
 
+    fn get_or_replace_stream<'a>(
+        &self,
+        _stream: u64,
+        key: AtlasKey,
+        build: &mut dyn FnMut() -> Result<Option<(Size<DevicePixels>, Cow<'a, [u8]>)>>,
+    ) -> Result<Option<AtlasTile>> {
+        self.get_or_insert_with(key, build)
+    }
+
     #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
     fn contains(&self, _key: &AtlasKey) -> bool {
         false
@@ -1820,11 +1829,16 @@ pub trait AtlasBackend {
     ) -> Result<AtlasTile>;
 
     fn remove(&mut self, tile: AtlasTile);
+
+    fn update(&mut self, _tile: &AtlasTile, _size: Size<DevicePixels>, _bytes: &[u8]) -> bool {
+        false
+    }
 }
 
 #[doc(hidden)]
 pub struct AtlasState<Backend> {
     tiles_by_key: FxHashMap<AtlasKey, AtlasTile>,
+    streams: FxHashMap<u64, AtlasKey>,
     pub backend: Backend,
 }
 
@@ -1832,6 +1846,7 @@ impl<Backend> AtlasState<Backend> {
     pub fn new(backend: Backend) -> Self {
         Self {
             tiles_by_key: FxHashMap::default(),
+            streams: FxHashMap::default(),
             backend,
         }
     }
@@ -1842,6 +1857,7 @@ impl<Backend> AtlasState<Backend> {
 
     pub fn clear(&mut self, reset_backend: impl FnOnce(&mut Backend)) {
         self.tiles_by_key.clear();
+        self.streams.clear();
         reset_backend(&mut self.backend);
     }
 }
@@ -1876,8 +1892,37 @@ impl<Backend: AtlasBackend> AtlasState<Backend> {
 
     pub fn remove(&mut self, key: &AtlasKey) {
         if let Some(tile) = self.tiles_by_key.remove(key) {
+            self.streams.retain(|_, k| k != key);
             self.backend.remove(tile);
         }
+    }
+
+    pub fn get_or_replace_stream<'a>(
+        &mut self,
+        stream: u64,
+        key: AtlasKey,
+        build: &mut dyn FnMut() -> Result<Option<(Size<DevicePixels>, Cow<'a, [u8]>)>>,
+    ) -> Result<Option<AtlasTile>> {
+        if let Some(tile) = self.tiles_by_key.get(&key) {
+            return Ok(Some(*tile));
+        }
+        let previous = self.streams.get(&stream).and_then(|k| self.tiles_by_key.get(k).map(|t| (k.clone(), *t)));
+        let Some((size, bytes)) = build()? else {
+            return Ok(None);
+        };
+        if let Some((old, tile)) = previous
+            && old.texture_kind() == key.texture_kind()
+            && self.backend.update(&tile, size, &bytes)
+        {
+            self.tiles_by_key.remove(&old);
+            self.tiles_by_key.insert(key.clone(), tile);
+            self.streams.insert(stream, key);
+            return Ok(Some(tile));
+        }
+        let tile = self.backend.insert(key.texture_kind(), size, &bytes)?;
+        self.tiles_by_key.insert(key.clone(), tile);
+        self.streams.insert(stream, key);
+        Ok(Some(tile))
     }
 }
 
@@ -3724,6 +3769,7 @@ mod atlas_tests {
         insert_calls: u32,
         fail_next_insert: bool,
         removed_tiles: Vec<AtlasTile>,
+        updates: u32,
     }
 
     impl AtlasBackend for RecordingAtlasBackend {
@@ -3751,6 +3797,14 @@ mod atlas_tests {
         fn remove(&mut self, tile: AtlasTile) {
             self.removed_tiles.push(tile);
         }
+
+        fn update(&mut self, tile: &AtlasTile, size: Size<DevicePixels>, _bytes: &[u8]) -> bool {
+            if tile.bounds.size != size {
+                return false;
+            }
+            self.updates += 1;
+            true
+        }
     }
 
     fn image_key(image_id: usize) -> AtlasKey {
@@ -3762,6 +3816,28 @@ mod atlas_tests {
 
     fn build_tile() -> Result<Option<(Size<DevicePixels>, Cow<'static, [u8]>)>> {
         Ok(Some((TILE_SIZE, Cow::Borrowed(&[0, 0, 0, 255]))))
+    }
+
+    #[test]
+    fn stream_frames_reuse_the_previous_tile_when_the_size_matches() -> Result<()> {
+        let mut state = AtlasState::new(RecordingAtlasBackend::default());
+        let first = state.get_or_replace_stream(7, image_key(1), &mut build_tile)?.context("first")?;
+        let second = state.get_or_replace_stream(7, image_key(2), &mut build_tile)?.context("second")?;
+        assert_eq!(first, second);
+        assert_eq!((state.backend.insert_calls, state.backend.updates), (1, 1));
+        assert!(!state.contains(&image_key(1)) && state.contains(&image_key(2)));
+        state.remove(&image_key(1));
+        assert!(state.backend.removed_tiles.is_empty());
+        let other = state.get_or_replace_stream(8, image_key(3), &mut build_tile)?.context("other stream")?;
+        assert_ne!(other, second);
+        let bigger = Size { width: DevicePixels(TILE_SIZE.width.0 * 2), height: TILE_SIZE.height };
+        let resized = state.get_or_replace_stream(7, image_key(4), &mut || Ok(Some((bigger, Cow::Borrowed(&[0u8; 0][..])))))?.context("resized")?;
+        assert_ne!(resized, second);
+        assert_eq!(state.backend.insert_calls, 3);
+        assert!(state.contains(&image_key(2)));
+        state.remove(&image_key(2));
+        assert_eq!(state.backend.removed_tiles, vec![second]);
+        Ok(())
     }
 
     #[test]

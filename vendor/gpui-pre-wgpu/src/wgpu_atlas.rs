@@ -123,6 +123,15 @@ impl PlatformAtlas for WgpuAtlas {
     fn remove(&self, key: &AtlasKey) {
         self.0.lock().remove(key);
     }
+
+    fn get_or_replace_stream<'a>(
+        &self,
+        stream: u64,
+        key: AtlasKey,
+        build: &mut dyn FnMut() -> Result<Option<(Size<DevicePixels>, Cow<'a, [u8]>)>>,
+    ) -> Result<Option<AtlasTile>> {
+        self.0.lock().get_or_replace_stream(stream, key, build)
+    }
 }
 
 impl AtlasBackend for WgpuAtlasTextures {
@@ -134,17 +143,33 @@ impl AtlasBackend for WgpuAtlasTextures {
     ) -> Result<AtlasTile> {
         if kind != AtlasTextureKind::Polychrome || size.width.0 <= 0 || size.height.0 <= 0 {
             let tile = self.allocate(size, kind).context("failed to allocate")?;
-            self.upload_texture(tile.texture_id, tile.bounds, bytes);
+            self.upload_texture(tile.texture_id, tile.bounds, Cow::Borrowed(bytes));
             return Ok(tile);
         }
         let padded = Size { width: DevicePixels(size.width.0 + 2), height: DevicePixels(size.height.0 + 2) };
         let mut tile = self.allocate(padded, kind).context("failed to allocate")?;
         let data = pad_polychrome(bytes, size.width.0 as usize, size.height.0 as usize);
-        self.upload_texture(tile.texture_id, tile.bounds, &data);
+        self.upload_texture(tile.texture_id, tile.bounds, Cow::Owned(data));
         tile.bounds.origin.x.0 += 1;
         tile.bounds.origin.y.0 += 1;
         tile.bounds.size = size;
         Ok(tile)
+    }
+
+    fn update(&mut self, tile: &AtlasTile, size: Size<DevicePixels>, bytes: &[u8]) -> bool {
+        if tile.texture_id.kind != AtlasTextureKind::Polychrome || tile.bounds.size != size || size.width.0 <= 0 || size.height.0 <= 0 {
+            return false;
+        }
+        if self.storage.get(tile.texture_id).is_none() {
+            return false;
+        }
+        let data = pad_polychrome(bytes, size.width.0 as usize, size.height.0 as usize);
+        let bounds = Bounds {
+            origin: Point { x: DevicePixels(tile.bounds.origin.x.0 - 1), y: DevicePixels(tile.bounds.origin.y.0 - 1) },
+            size: Size { width: DevicePixels(size.width.0 + 2), height: DevicePixels(size.height.0 + 2) },
+        };
+        self.upload_texture(tile.texture_id, bounds, Cow::Owned(data));
+        true
     }
 
     fn remove(&mut self, tile: AtlasTile) {
@@ -264,12 +289,11 @@ impl WgpuAtlasTextures {
         }
     }
 
-    fn upload_texture(&mut self, id: AtlasTextureId, bounds: Bounds<DevicePixels>, bytes: &[u8]) {
-        let data = self
-            .storage
-            .get(id)
-            .map(|texture| swizzle_upload_data(bytes, texture.format))
-            .unwrap_or_else(|| bytes.to_vec());
+    fn upload_texture(&mut self, id: AtlasTextureId, bounds: Bounds<DevicePixels>, bytes: Cow<'_, [u8]>) {
+        let mut data = bytes.into_owned();
+        if self.storage.get(id).is_some_and(|texture| texture.format == wgpu::TextureFormat::Rgba8Unorm) {
+            swizzle_in_place(&mut data);
+        }
 
         self.pending_uploads
             .push(PendingUpload { id, bounds, data });
@@ -439,17 +463,19 @@ fn bleed_transparent(bytes: &[u8], w: usize, h: usize) -> Cow<'_, [u8]> {
     Cow::Owned(src)
 }
 
-fn swizzle_upload_data(bytes: &[u8], format: wgpu::TextureFormat) -> Vec<u8> {
-    match format {
-        wgpu::TextureFormat::Rgba8Unorm => {
-            let mut data = bytes.to_vec();
-            for pixel in data.chunks_exact_mut(4) {
-                pixel.swap(0, 2);
-            }
-            data
-        }
-        _ => bytes.to_vec(),
+fn swizzle_in_place(data: &mut [u8]) {
+    for pixel in data.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
     }
+}
+
+#[cfg(test)]
+fn swizzle_upload_data(bytes: &[u8], format: wgpu::TextureFormat) -> Vec<u8> {
+    let mut data = bytes.to_vec();
+    if format == wgpu::TextureFormat::Rgba8Unorm {
+        swizzle_in_place(&mut data);
+    }
+    data
 }
 
 #[cfg(all(test, not(target_family = "wasm")))]

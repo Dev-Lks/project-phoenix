@@ -5690,18 +5690,20 @@ impl Window {
             frame_index,
         };
 
-        let tile = self
-            .sprite_atlas
-            .get_or_insert_with(params.into(), &mut || {
-                Ok(Some((
-                    data.size(frame_index),
-                    Cow::Borrowed(
-                        data.as_bytes(frame_index)
-                            .expect("It's the caller's job to pass a valid frame index"),
-                    ),
-                )))
-            })?
-            .expect("Callback above only returns Some");
+        let mut build = || {
+            Ok(Some((
+                data.size(frame_index),
+                Cow::Borrowed(
+                    data.as_bytes(frame_index)
+                        .expect("It's the caller's job to pass a valid frame index"),
+                ),
+            )))
+        };
+        let tile = match data.stream {
+            Some(stream) => self.sprite_atlas.get_or_replace_stream(stream, params.into(), &mut build)?,
+            None => self.sprite_atlas.get_or_insert_with(params.into(), &mut build)?,
+        }
+        .expect("Callback above only returns Some");
 
         let visible_bounds_snapped = self.snap_bounds(visible_bounds);
 
