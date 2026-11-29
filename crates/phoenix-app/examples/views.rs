@@ -600,6 +600,25 @@ fn main() -> anyhow::Result<()> {
             pump(&mut cx, 4);
         }
     }
+    if let Some((x, y)) = std::env::var("PHX_CLICK").ok().and_then(|v| {
+        let (x, y) = v.split_once(',')?;
+        Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))
+    }) {
+        let position = gpui::point(px(x), px(y));
+        let modifiers = gpui::Modifiers::default();
+        let evs = [
+            gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent { position, pressed_button: None, modifiers }),
+            gpui::PlatformInput::MouseDown(gpui::MouseDownEvent { button: gpui::MouseButton::Left, position, modifiers, click_count: 1, first_mouse: false }),
+            gpui::PlatformInput::MouseUp(gpui::MouseUpEvent { button: gpui::MouseButton::Left, position, modifiers, click_count: 1 }),
+        ];
+        for ev in evs {
+            cx.update_window(win.into(), |_, window, cx| {
+                window.dispatch_event(ev, cx);
+            })?;
+            pump(&mut cx, 4);
+        }
+        pump(&mut cx, 40);
+    }
     if let Some((x, y, shift)) = std::env::var("PHX_FILE_DRAG").ok().and_then(|v| {
         let mut it = v.split(',');
         let x = it.next()?.trim().parse::<f32>().ok()?;
