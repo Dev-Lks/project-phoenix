@@ -1189,8 +1189,9 @@ fn style_card(i: usize, style: Style, label: SharedString, e: &Editor, cx: &mut 
     };
     div()
         .id(("ss-role-style", i))
-        .flex_1()
-        .min_w_0()
+        .w(z(142.))
+        .flex_none()
+        .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
         .rounded(z(8.))
         .border_2()
         .border_color(if on { c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW)) } else { gpui::transparent_black() })
@@ -1201,14 +1202,30 @@ fn style_card(i: usize, style: Style, label: SharedString, e: &Editor, cx: &mut 
         .flex_col()
         .child(
             div()
+                .relative()
                 .h(z(86.8))
                 .py(z(8.))
                 .px(z(4.))
-                .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
-                .flex()
-                .gap(z(8.))
-                .child(div().size(z(40.)).flex_none().rounded_full().bg(c(tok(idx::BACKGROUND_BRAND))))
-                .child(div().flex_1().min_w_0().flex().flex_col().child(name).child(text(crate::t!("gs.role.preview_msg"), 16., 22., FontWeight::NORMAL, idx::TEXT_DEFAULT))),
+                .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
+                .overflow_hidden()
+                .child(
+                    div()
+                        .w(z(255.))
+                        .flex_none()
+                        .flex()
+                        .gap(z(8.))
+                        .child(div().size(z(40.)).flex_none().rounded_full().bg(c(tok(idx::BACKGROUND_BRAND))))
+                        .child(div().flex_1().min_w_0().flex().flex_col().child(name).child(text(crate::t!("gs.role.preview_msg"), 16., 22., FontWeight::NORMAL, idx::TEXT_DEFAULT).whitespace_nowrap())),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .right_0()
+                        .w(z(40.))
+                        .bg(gpui::linear_gradient(90., gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWEST)).opacity(0.), 0.), gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWEST)), 1.))),
+                ),
         )
         .child(
             div()
@@ -1216,8 +1233,8 @@ fn style_card(i: usize, style: Style, label: SharedString, e: &Editor, cx: &mut 
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(c(tok(if on { idx::BACKGROUND_MOD_SUBTLE } else { idx::BACKGROUND_BASE_LOWER })))
-                .child(text(label, 13.3, 16., FontWeight::MEDIUM, if on { idx::TEXT_STRONG } else { idx::TEXT_SUBTLE })),
+                .bg(c(tok(if on { idx::BACKGROUND_MOD_SUBTLE } else { idx::BACKGROUND_SURFACE_HIGHER })))
+                .child(text(label, 13.3, 16., FontWeight::MEDIUM, if on { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::TEXT_SUBTLE })),
         )
         .on_click(cx.listener(move |_, _, _, cx| {
             with_state(|s| {
