@@ -34,6 +34,7 @@ const SETTLE_LIMIT: u8 = 30;
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Settle {
     scope: u64,
+    n: usize,
     max: f32,
     stable: u8,
     frames: u8,
@@ -41,10 +42,16 @@ struct Settle {
 }
 
 impl Settle {
-    fn pass(&mut self, scope: u64, max: f32) -> bool {
-        if scope != self.scope {
-            *self = Settle { scope, max, ..Settle::default() };
+    fn pass(&mut self, scope: u64, n: usize, vh: f32, max: f32) -> bool {
+        let reloaded = self.done && n != self.n && (max - self.max).abs() > vh;
+        if scope != self.scope || reloaded {
+            *self = Settle { scope, n, max, ..Settle::default() };
             return false;
+        }
+        self.n = n;
+        if self.done {
+            self.max = max;
+            return true;
         }
         if self.done {
             return true;
@@ -73,7 +80,7 @@ struct Held {
 
 impl Held {
     fn pass(&mut self, n: usize, vh: f32, now: Option<(f32, f32, f32)>) -> Option<(f32, f32, f32)> {
-        let same = n == self.n && (vh - self.vh).abs() < 0.5;
+        let same = (vh - self.vh).abs() < 0.5;
         let out = match now {
             Some(g) => {
                 self.misses = 0;
@@ -409,7 +416,7 @@ pub fn auto_scrollbar(state: &ListState, scope: u64) -> Option<AnyElement> {
     let off = -f32::from(state.scroll_px_offset_for_scrollbar().y);
     let now = (vh > 0. && max > 0.).then_some((vh, max, off));
     let (vh, max, off) = held("auto-list", state, now).unwrap_or((vh, max, off));
-    let settled = SETTLE.with_borrow_mut(|s| s.pass(scope, max));
+    let settled = SETTLE.with_borrow_mut(|s| s.pass(scope, state.item_count(), vh, max));
     auto(Target::List(state.clone()), vh, if settled { max } else { 0. }, off, f32::from(z(36.)))
 }
 
@@ -597,15 +604,17 @@ mod tests {
     #[test]
     fn the_chat_thumb_waits_for_the_opened_channel_to_be_measured() {
         let mut s = Settle::default();
-        assert!(!s.pass(7, 9000.));
-        assert!(!s.pass(7, 8600.));
-        assert!(!s.pass(7, 8200.));
-        assert!(!s.pass(7, 8200.));
-        assert!(s.pass(7, 8200.));
-        assert!(s.pass(7, 12000.));
-        assert!(!s.pass(8, 3000.));
+        assert!(!s.pass(7, 50, 550., 9000.));
+        assert!(!s.pass(7, 50, 550., 8600.));
+        assert!(!s.pass(7, 50, 550., 8200.));
+        assert!(!s.pass(7, 50, 550., 8200.));
+        assert!(s.pass(7, 50, 550., 8200.));
+        assert!(s.pass(7, 51, 550., 8260.));
+        assert!(s.pass(7, 51, 550., 8000.));
+        assert!(!s.pass(7, 100, 550., 36818.));
+        assert!(!s.pass(8, 50, 550., 3000.));
         let mut grow = Settle::default();
-        let shown = (0..40).map(|i| grow.pass(1, 1000. + i as f32 * 10.)).position(|v| v);
+        let shown = (0..40).map(|i| grow.pass(1, 50, 550., 1000. + i as f32 * 10.)).position(|v| v);
         assert_eq!(shown, Some(SETTLE_LIMIT as usize));
     }
 
@@ -619,7 +628,8 @@ mod tests {
         }
         assert_eq!(h.pass(80, 572., None), None);
         assert_eq!(h.pass(80, 572., Some(g)), Some(g));
-        assert_eq!(h.pass(81, 572., None), None);
+        assert_eq!(h.pass(81, 572., None), Some(g));
+        assert_eq!(h.pass(81, 600., None), None);
     }
 
     #[test]
