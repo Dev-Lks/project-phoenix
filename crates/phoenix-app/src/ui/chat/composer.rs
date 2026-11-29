@@ -171,27 +171,35 @@ fn upload_tray(app: &PhoenixApp, which: Tray, cx: &mut Context<PhoenixApp>) -> O
     Some(tray)
 }
 
-fn upload_tag(text: SharedString) -> gpui::Div {
+fn blend_tag(under: gpui::Hsla) -> (gpui::Hsla, gpui::Hsla) {
+    let (t, u) = (super::tk(idx::TEXT_DEFAULT).to_rgb(), under.to_rgb());
+    let mix = |a: f32, b: f32| if crate::theme::is_light() { a * b } else { 1. - (1. - a) * (1. - b) };
+    let bg = gpui::Rgba { r: mix(t.r, u.r), g: mix(t.g, u.g), b: mix(t.b, u.b), a: 1. };
+    (bg.into(), under)
+}
+
+fn upload_tag(text: SharedString, under: gpui::Hsla) -> gpui::Div {
+    let (bg, fg) = blend_tag(under);
     div()
         .mr(z(4.))
         .p(z(3.))
         .rounded(z(3.))
-        .bg(super::tk(idx::TEXT_DEFAULT))
-        .text_color(super::tk(idx::BACKGROUND_BASE_LOWEST))
+        .bg(bg)
+        .text_color(fg)
         .text_size(z(10.))
         .line_height(z(12.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(text)
 }
 
-fn upload_tags(alt: bool, spoiler: bool) -> gpui::Div {
+fn upload_tags(alt: bool, spoiler: bool, under: gpui::Hsla) -> gpui::Div {
     div()
         .absolute()
         .bottom(z(6.))
         .left(z(3.))
         .flex()
-        .when(alt, |d| d.child(upload_tag(crate::t!("chat.alt_badge"))))
-        .when(spoiler, |d| d.child(upload_tag(crate::t!("chat.spoiler").to_uppercase().into())))
+        .when(alt, |d| d.child(upload_tag(crate::t!("chat.alt_badge"), under)))
+        .when(spoiler, |d| d.child(upload_tag(crate::t!("chat.spoiler").to_uppercase().into(), under)))
 }
 
 fn upload_preview_media(f: &super::state::PendingFile, ix: usize) -> gpui::AnyElement {
@@ -228,7 +236,7 @@ fn upload_preview_media(f: &super::state::PendingFile, ix: usize) -> gpui::AnyEl
                         .child(crate::ui::chat::spoiler_pill("up-spoiler".into())),
                 )
             })
-            .child(upload_tags(alt, false))
+            .child(upload_tags(alt, false, f.under.map_or(super::tk(idx::BACKGROUND_SURFACE_HIGH), |[r, g, b]| gpui::Rgba { r: r as f32 / 255., g: g as f32 / 255., b: b as f32 / 255., a: 1. }.into())))
             .into_any_element();
     }
     if f.kind.is_media() && f.decode.get() != super::state::PreviewState::Done {
@@ -246,7 +254,7 @@ fn upload_preview_media(f: &super::state::PendingFile, ix: usize) -> gpui::AnyEl
         .items_center()
         .justify_center()
         .child(img(SharedString::new_static(super::attach::file_icon_url(class))).w(z(ICON_SIZE.0)).h(z(ICON_SIZE.1)))
-        .child(upload_tags(false, f.spoiler))
+        .child(upload_tags(false, f.spoiler, super::tk(idx::BACKGROUND_SURFACE_HIGH)))
         .into_any_element()
 }
 

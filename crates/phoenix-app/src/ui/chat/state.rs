@@ -57,6 +57,7 @@ pub struct PendingFile {
     pub spoiler: bool,
     pub blurred: Option<Arc<gpui::RenderImage>>,
     pub source: Option<(u32, u32)>,
+    pub under: Option<[u8; 3]>,
     pub decode: std::cell::Cell<PreviewState>,
     pub description: String,
     pub pre: Option<u64>,
@@ -127,6 +128,7 @@ pub struct ChatState {
     pub thread: Option<ThreadPanel>,
     pub(crate) create_thread: Option<crate::ui::thread_create::CreateThread>,
     pub uploads: Vec<PendingFile>,
+    pub stale_previews: std::cell::RefCell<Vec<Arc<gpui::RenderImage>>>,
     pub sending: Vec<Sending>,
     pub attach_menu: bool,
     pub new_messages: Option<NewMessages>,
@@ -173,6 +175,7 @@ impl Default for ChatState {
             thread: None,
             create_thread: None,
             uploads: Vec::new(),
+            stale_previews: Default::default(),
             sending: Vec::new(),
             attach_menu: false,
             new_messages: None,
@@ -295,6 +298,7 @@ pub fn pending_file(name: String, bytes: Vec<u8>) -> PendingFile {
         spoiler: false,
         blurred: None,
         source: None,
+        under: None,
         decode,
         description: String::new(),
         pre: None,
@@ -1007,6 +1011,7 @@ impl PhoenixApp {
     pub fn drop_thread_panel(&mut self) {
         if let Some(t) = self.chat.thread.take() {
             for f in t.uploads {
+                self.chat.stale_previews.get_mut().extend([f.thumb.clone(), f.blurred.clone()].into_iter().flatten());
                 if let Some(k) = f.pre {
                     self.backend.drop_preupload(k);
                 }
@@ -1243,6 +1248,9 @@ impl PhoenixApp {
     }
 
     pub fn start_upload_previews(&self, cx: &mut Context<Self>) {
+        for i in self.chat.stale_previews.take() {
+            cx.drop_image(i, None);
+        }
         for f in self.tray(Tray::Chat).iter().chain(self.tray(Tray::Thread)).filter(|f| f.decode.get() == PreviewState::Idle) {
             f.decode.set(PreviewState::Running);
             let (kind, name, bytes, spoiler) = (f.kind, f.name.to_string(), f.bytes.clone(), f.spoiler);
@@ -1266,6 +1274,7 @@ impl PhoenixApp {
                         }
                         u.thumb = Some(d.image);
                         u.source = Some(d.source);
+                        u.under = d.under;
                     }
                     cx.notify();
                 });
