@@ -568,7 +568,7 @@ fn thin(target: Target, vh: f32, max: f32, off: f32, fade: bool) -> Option<AnyEl
 
 #[cfg(test)]
 mod tests {
-    use super::{Estimate, Geom, HOLD_FRAMES, Held};
+    use super::{Estimate, Geom, HOLD_FRAMES, Held, SETTLE_LIMIT, Settle};
 
     fn row_height(ix: usize) -> f32 {
         if ix.is_multiple_of(9) { 40. } else if ix.is_multiple_of(5) { 92. } else { 44. }
