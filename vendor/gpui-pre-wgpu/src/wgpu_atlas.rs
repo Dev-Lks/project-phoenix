@@ -390,7 +390,25 @@ impl WgpuAtlasTexture {
 }
 
 fn pad_polychrome(bytes: &[u8], w: usize, h: usize) -> Vec<u8> {
-    let mut src = bytes[..w * h * 4].to_vec();
+    let src = bleed_transparent(bytes, w, h);
+    let (row, pw) = (w * 4, (w + 2) * 4);
+    let mut out = vec![0u8; pw * (h + 2)];
+    for (py, o) in out.chunks_exact_mut(pw).enumerate() {
+        let sy = py.saturating_sub(1).min(h - 1);
+        let s = &src[sy * row..sy * row + row];
+        o[..4].copy_from_slice(&s[..4]);
+        o[4..4 + row].copy_from_slice(s);
+        o[4 + row..].copy_from_slice(&s[row - 4..]);
+    }
+    out
+}
+
+fn bleed_transparent(bytes: &[u8], w: usize, h: usize) -> Cow<'_, [u8]> {
+    let bytes = &bytes[..w * h * 4];
+    if bytes.chunks_exact(4).all(|p| p[3] != 0) {
+        return Cow::Borrowed(bytes);
+    }
+    let mut src = bytes.to_vec();
     for y in 0..h {
         for x in 0..w {
             let i = (y * w + x) * 4;
@@ -418,17 +436,7 @@ fn pad_polychrome(bytes: &[u8], w: usize, h: usize) -> Vec<u8> {
             }
         }
     }
-    let pw = w + 2;
-    let mut out = vec![0u8; pw * (h + 2) * 4];
-    for py in 0..h + 2 {
-        let sy = py.saturating_sub(1).min(h - 1);
-        for px in 0..pw {
-            let sx = px.saturating_sub(1).min(w - 1);
-            let (o, i) = ((py * pw + px) * 4, (sy * w + sx) * 4);
-            out[o..o + 4].copy_from_slice(&src[i..i + 4]);
-        }
-    }
-    out
+    Cow::Owned(src)
 }
 
 fn swizzle_upload_data(bytes: &[u8], format: wgpu::TextureFormat) -> Vec<u8> {
