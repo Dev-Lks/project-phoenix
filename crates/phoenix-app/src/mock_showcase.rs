@@ -318,3 +318,19 @@ fn media(name: &str) -> SharedString {
         _ => format!("https://example.invalid/{name}").into(),
     }
 }
+
+pub fn emoji_source(emoji: u64) -> serde_json::Value {
+    let kanna = |a: bool| {
+        serde_json::json!([
+            {"id": "1572196395941892188", "name": "a_Kanna1", "animated": a},
+            {"id": "1572196427612815391", "name": "a_Kanna2", "animated": a},
+            {"id": "1572196459565158461", "name": "a_Kanna3", "animated": a},
+        ])
+    };
+    match emoji {
+        1572196395941892188 => serde_json::json!({"type": "GUILD", "guild": {"id": "102", "name": "Discord Phoenix", "icon": null, "features": [], "emojis": kanna(true)}}),
+        1572196427612815391 => serde_json::json!({"type": "GUILD", "guild": {"id": "9001", "name": "Kanna Club", "icon": null, "features": ["DISCOVERABLE", "COMMUNITY"], "approximate_presence_count": 1284, "approximate_member_count": 9120, "emojis": kanna(true)}}),
+        1572196459565158461 => serde_json::json!({"type": "GUILD", "guild": {"id": "9002", "name": "Secret Garden", "icon": null, "features": [], "emojis": kanna(true)}}),
+        _ => serde_json::Value::Null,
+    }
+}

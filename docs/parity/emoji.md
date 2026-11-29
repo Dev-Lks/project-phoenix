@@ -89,4 +89,20 @@ and the window is active, so an unfocused or idle window costs nothing.
 |---|---|---|
 | Jumbo emoji tile with no gap | CDP on a live message: `img.emoji.jumboable` 48×48, `margin: 0`, `display: inline`, `vertical-align: bottom`, x step 48 px; line-height 22px so each line box is exactly 48 px. Phoenix dropped the 1 px side margin and the 4 px vertical padding on jumbo emoji (custom and Unicode, across `\n`) | ✅ |
 | Hover tooltip on message emoji | `web.b63d846b329d6470.js` module 767143/`H`: rich tooltip `o.u` (683063) with `asset` = emoji at jumbo size, `title` = `:name:` (line clamp 1), `body` = `515vjG` "Click to learn more"; defaults `Uk = {delay: 300, position: "top"}`. CSS `.richTooltipContent_xlDuA-` flex, gap 8, padding 8/12, max-width 272; asset width 48; title body-sm/medium, body body-sm/normal `text-subtle` | ✅ |
-| Click opens the emoji details popout | module 767143 `ee`/`Z` (source guild, join/discover CTA, premium states) | ❌ not built yet |
+| Click opens the emoji details popout | see section below | ✅ |
+
+## Emoji details popout (29/11)
+
+Module `767143` of `web.b63d846b329d6470.js` (`MV` Unicode, `iP`/`ee` custom, `Z` guild row, `et` more emoji), CTA and text logic `450707` (`O`), source fetch `695282`/`624793` (`GET /emojis/{id}/source`, timeout 5 s, only when the emoji is not in a joined guild or that guild is discoverable). CSS `281342.199743bfbcaa0188.css` (`*_Gl3WZ2`) and container `popoutContainer_j9Vvzj` (surface-highest at 90 %, radius 8, shadow border + low, width 288 = 256 + 2×16). Placement `Popout position=right align=center`, 8 px gap. CDP on the live client (Unicode 🔥): popout 288×106, emoji 48 at (16, 20), text column at x 74, name body-md/semibold, description body-sm/normal, both `text-default`.
+
+| Item | Phoenix | Status |
+|---|---|---|
+| Unicode: jumbo emoji, `:name:`, "A default emoji…" (`sXdH8c`) | `emoji_popout::body` | ✅ |
+| Custom: loading skeleton (78 px, four bars of the mask) | `skeleton` | ✅ |
+| Description and CTA by Nitro / joined / current guild / discoverable (`hU4kIe`, `GM0xaX`, `xE9WGt`, `0LMpW+`, `ICPhqa`, `jQy3aM`, `FJ6Z01`, `U6vLcA`, app `uERlTd`) | `description`, `cta` (unit test) | ✅ |
+| CTA: Get Nitro (opens Nitro settings) or Join Server (`joinGuild` then route, guarded write) | `cta_button` | ✅ (join never run in tests) |
+| Guild section: "This emoji is from" / "Get this emoji from", icon 32, name heading-sm, "N Online" • "Join Server" link or "Discoverable Server", else "Invite-only server" | `guild_row` | ✅ |
+| Show More Emoji (discoverable, not joined, >1 emoji): chevron rotated −90° when collapsed, up to 12 other emoji 32 px | `body` | ✅ |
+| Pack emoji (Nitro packs) | no CTA, no pack card | ❌ pack card not built |
+| "Learn more" link inside `U6vLcA` | plain text | ⚠ not a link yet |
+| Close on scroll (`scrollBehavior: close`) | closes on outside click only | ⚠ |
