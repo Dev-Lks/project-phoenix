@@ -1153,6 +1153,11 @@ pub fn jump_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEle
         return None;
     }
     use crate::theme::{generated::idx, tok};
+    let reply = app.chat.reply_return.filter(|(ch, _)| Some(*ch) == app.selected_channel);
+    let go = move |a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| match reply {
+        Some((ch, msg)) => a.jump_to_message(ch, msg, cx),
+        None => a.jump_to_present(cx),
+    };
     Some(
         div()
             .absolute()
@@ -1177,7 +1182,7 @@ pub fn jump_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEle
                     .flex()
                     .items_center()
                     .text_color(c(tok(idx::TEXT_DEFAULT)))
-                    .on_click(cx.listener(|a, _, _, cx| a.jump_to_present(cx)))
+                    .on_click(cx.listener(move |a, _, _, cx| go(a, cx)))
                     .child(
                         div()
                             .flex_1()
@@ -1190,11 +1195,15 @@ pub fn jump_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEle
                             .whitespace_nowrap()
                             .overflow_hidden()
                             .text_ellipsis()
-                            .child(crate::t!("chat.older")),
+                            .child(if reply.is_some() { crate::t!("chat.viewing_reply") } else { crate::t!("chat.older") }),
                     )
                     .child(
-                        crate::ui::controls::button_sm("jump-present-btn", crate::t!("chat.jump_present"), crate::ui::controls::BtnKind::Primary)
-                            .on_click(cx.listener(|a, _, _, cx| a.jump_to_present(cx))),
+                        crate::ui::controls::button_sm(
+                            "jump-present-btn",
+                            if reply.is_some() { crate::t!("chat.jump_original") } else { crate::t!("chat.jump_present") },
+                            crate::ui::controls::BtnKind::Primary,
+                        )
+                        .on_click(cx.listener(move |a, _, _, cx| go(a, cx))),
                     ),
             )
             .into_any_element(),

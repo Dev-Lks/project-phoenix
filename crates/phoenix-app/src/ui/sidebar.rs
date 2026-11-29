@@ -90,10 +90,11 @@ pub fn build_rows(app: &mut PhoenixApp) {
                     .filter(|t| all_threads || (t.unread && !t.muted) || Some(t.id) == app.selected_channel)
                     .map(|t| t.id)
                     .collect();
-                if collapsed && !selected && threads.is_empty() && !(ch.unread && !ch.muted) && ch.voice_users.is_empty() {
+                let mentioned = ch.mentions > 0;
+                if collapsed && !selected && !mentioned && threads.is_empty() && !(ch.unread && !ch.muted) && ch.voice_users.is_empty() {
                     continue;
                 }
-                if hide_muted && ch.muted && !selected && threads.is_empty() {
+                if hide_muted && ch.muted && !selected && !mentioned && threads.is_empty() {
                     continue;
                 }
                 rows.push(SidebarRow::Channel(id));
