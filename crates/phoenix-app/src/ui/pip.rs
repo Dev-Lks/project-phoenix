@@ -6,7 +6,6 @@ use gpui::{
 };
 
 use crate::app::PhoenixApp;
-use crate::assets::Icon;
 use crate::model::Id;
 use crate::theme::{DEFAULT_AVATAR, c, generated::idx, tok, z, zoom};
 use crate::ui::tooltip::Tipped as _;
@@ -385,34 +384,88 @@ fn tile_color(app: &PhoenixApp, user: Id) -> Hsla {
     }
 }
 
-fn pip_btn(id: &'static str, icon: Icon, danger: bool, active_state: bool, tip: SharedString) -> gpui::Stateful<gpui::Div> {
-    let bg = if danger {
-        t(idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT)
-    } else if active_state {
-        t(idx::OPACITY_RED_16)
-    } else {
-        t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT)
-    };
-    let hover = if danger {
-        t(idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_HOVER)
-    } else if active_state {
-        t(idx::OPACITY_RED_12)
-    } else {
-        t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER)
-    };
-    let fg = if active_state && !danger { t(idx::RED_400) } else { t(idx::WHITE) };
+const IDLE_MS: i64 = 1800;
+const FADE_MS: f32 = 200.;
+
+#[derive(Clone, Copy, Default)]
+struct Controls {
+    hovered: bool,
+    last_active: i64,
+    shown: bool,
+    changed: i64,
+    from: f32,
+    timer_at: i64,
+}
+
+thread_local! {
+    static CONTROLS: Cell<Controls> = Cell::new(Controls::default());
+}
+
+fn controls_activity(active: bool, cx: &mut Context<PhoenixApp>) {
+    let now = now_ms();
+    let mut c = CONTROLS.with(Cell::get);
+    c.hovered = active;
+    if active {
+        c.last_active = now;
+        if now - c.timer_at > 200 {
+            c.timer_at = now;
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(std::time::Duration::from_millis(IDLE_MS as u64 + 20)).await;
+                let _ = this.update(cx, |_, cx| cx.notify());
+            })
+            .detach();
+        }
+    }
+    CONTROLS.with(|s| s.set(c));
+    cx.notify();
+}
+
+pub fn controls_visible(hovered: bool, idle_for_ms: i64) -> bool {
+    hovered && idle_for_ms < IDLE_MS
+}
+
+pub fn fade_at(from: f32, shown: bool, elapsed_ms: i64) -> Option<f32> {
+    let to = if shown { 1. } else { 0. };
+    let t = elapsed_ms as f32 / FADE_MS;
+    (t < 1.).then(|| from + (to - from) * crate::ui::states::cubic_bezier(0.42, 0., 0.58, 1.)(t.max(0.)))
+}
+
+fn controls_fade(window: &mut Window) -> f32 {
+    let now = now_ms();
+    let mut c = CONTROLS.with(Cell::get);
+    let shown = controls_visible(c.hovered, now - c.last_active);
+    if shown != c.shown {
+        c.from = fade_at(c.from, c.shown, now - c.changed).unwrap_or(if c.shown { 1. } else { 0. });
+        c.shown = shown;
+        c.changed = now;
+    }
+    CONTROLS.with(|s| s.set(c));
+    match fade_at(c.from, c.shown, now - c.changed) {
+        Some(v) => {
+            window.request_animation_frame();
+            v
+        }
+        None if c.shown => 1.,
+        None => 0.,
+    }
+}
+
+fn tray_icon(id: &'static str, path: SharedString, tip: SharedString) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
-        .size(z(32.))
-        .rounded_full()
+        .ml(z(16.))
         .flex()
-        .items_center()
-        .justify_center()
-        .bg(bg)
-        .hover(move |s| s.bg(hover))
         .cursor_pointer()
+        .group(id)
         .tip(tip)
-        .child(crate::ui::icon(icon, 16. * zoom(), fg))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(
+            gpui::svg()
+                .path(path)
+                .size(z(24.))
+                .text_color(t(idx::INTERACTIVE_TEXT_DEFAULT))
+                .group_hover(id, |s| s.text_color(t(idx::INTERACTIVE_TEXT_ACTIVE))),
+        )
 }
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
@@ -511,8 +564,10 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         crate::voice::call::set_stream_view(&key, pw, ph);
     }
 
-    let muted = app.mic_muted || app.deafened;
     let white = t(idx::WHITE);
+    let black = t(idx::BLACK);
+    let show_name = ch.guild.is_some();
+    let fade = controls_fade(window);
     let channel_name = ch.name.clone();
 
     let card = div()
@@ -571,55 +626,71 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                     .child(crate::t!("voice.live")),
             )
         })
-        .child(
-            div()
-                .absolute()
-                .left(z(8.))
-                .bottom(z(8.))
-                .px(z(8.))
-                .py(z(4.))
-                .rounded(z(6.))
-                .bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
-                .text_color(white)
-                .text_size(z(12.))
-                .line_height(z(16.))
-                .font_weight(FontWeight::MEDIUM)
-                .group_hover("pip-card", |s| s.opacity(0.))
-                .child(name),
-        )
+        .on_hover(cx.listener(|_, h: &bool, _, cx| {
+            controls_activity(*h, cx);
+        }))
+        .on_mouse_move(cx.listener(|_, _: &MouseMoveEvent, _, cx| {
+            controls_activity(true, cx);
+        }))
         .child(
             div()
                 .absolute()
                 .inset_0()
-                .p(z(8.))
-                .flex()
-                .flex_col()
-                .justify_between()
-                .bg(gpui::hsla(0., 0., 0., 0.45))
-                .opacity(0.)
-                .group_hover("pip-card", |s| s.opacity(1.))
+                .opacity(fade)
+                .child(div().absolute().top_0().left_0().right_0().h(gpui::relative(0.3)).bg(gpui::linear_gradient(
+                    180.,
+                    gpui::linear_color_stop(black, 0.),
+                    gpui::linear_color_stop(black.opacity(0.), 1.),
+                )))
+                .child(div().absolute().bottom_0().left_0().right_0().h(gpui::relative(0.4)).bg(gpui::linear_gradient(
+                    180.,
+                    gpui::linear_color_stop(black.opacity(0.), 0.),
+                    gpui::linear_color_stop(black, 1.),
+                )))
                 .child(
                     div()
+                        .absolute()
+                        .inset_0()
+                        .p(z(8.))
                         .flex()
-                        .items_center()
+                        .flex_col()
                         .justify_between()
-                        .gap(z(6.))
                         .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .text_size(z(13.))
-                                .line_height(z(18.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(white)
-                                .text_ellipsis()
-                                .child(channel_name),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(z(4.))
+                            div().pt(z(4.)).mt(z(-8. * (1. - fade))).flex().justify_between().gap(z(4.)).overflow_hidden().child(
+                                div()
+                                    .id("pip-title")
+                                    .flex()
+                                    .items_center()
+                                    .min_w_0()
+                                    .border_b_1()
+                                    .border_color(gpui::transparent_black())
+                                    .hover(move |s| s.border_color(white).cursor_pointer())
+                                    .child(
+                                        div()
+                                            .flex_shrink_0()
+                                            .mr(z(2.))
+                                            .child(
+                                                gpui::svg()
+                                                    .path(crate::icons::path("title/back"))
+                                                    .size(z(20.))
+                                                    .text_color(t(idx::PRIMARY_300))
+                                                    .group_hover("pip-title-row", move |s| s.text_color(white)),
+                                            ),
+                                    )
+                                    .group("pip-title-row")
+                                    .child(
+                                        div()
+                                            .min_w_0()
+                                            .text_size(z(16.))
+                                            .line_height(z(20.))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(white)
+                                            .text_ellipsis()
+                                            .child(channel_name),
+                                    )
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                    .on_click(cx.listener(|a, _, _, cx| a.jump_to_call(cx))),
+                            )
                                 .when(watched_streams(app, ch_id).len() >= 2, |d| {
                                     d.child(
                                         div()
@@ -638,84 +709,65 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                                                 crate::ui::extra_menus::open(crate::ui::extra_menus::Target::PipSwitch { channel: ch_id, shown: user_id }, ev.position(), w)
                                             }),
                                     )
-                                })
+                                }),
+                        )
+                        .child(
+                            div()
+                                .mb(z(-8. * (1. - fade)))
+                                .flex()
+                                .items_center()
                                 .child(
                                     div()
-                                        .id("pip-return")
-                                        .size(z(28.))
-                                        .rounded(z(6.))
+                                        .flex_basis(gpui::relative(0.5))
+                                        .flex_shrink()
+                                        .min_w_0()
                                         .flex()
                                         .items_center()
-                                        .justify_center()
-                                        .bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
-                                        .hover(|s| s.bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER)))
-                                        .cursor_pointer()
-                                        .tip(crate::t!("pip.return_to_call"))
-                                        .child(gpui::svg().path("icons/call/fullscreen.svg").size(z(16.)).text_color(white))
-                                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                        .on_click(cx.listener(|a, _, _, cx| a.jump_to_call(cx))),
+                                        .when_some(show_name.then_some(name), |d, name| {
+                                            d.child(
+                                                div()
+                                                    .ml(z(8.))
+                                                    .min_w_0()
+                                                    .text_size(z(16.))
+                                                    .line_height(z(20.))
+                                                    .text_color(white)
+                                                    .text_ellipsis()
+                                                    .child(name),
+                                            )
+                                        }),
                                 )
                                 .child(
                                     div()
-                                        .id("pip-popout")
-                                        .size(z(28.))
-                                        .rounded(z(6.))
+                                        .flex_basis(gpui::relative(0.5))
+                                        .flex_shrink()
                                         .flex()
                                         .items_center()
-                                        .justify_center()
-                                        .bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
-                                        .hover(|s| s.bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER)))
-                                        .cursor_pointer()
-                                        .tip(crate::t!("call.popout"))
-                                        .child(gpui::svg().path("icons/call/popout.svg").size(z(16.)).text_color(white))
-                                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                        .on_click(cx.listener(|_, _, _, cx| {
-                                            let app_entity = cx.entity();
-                                            cx.defer(move |cx| crate::ui::call_popout::open(app_entity, cx));
-                                        })),
+                                        .justify_end()
+                                        .when(is_stream && !me, |d| {
+                                            d.child(tray_icon("pip-popout", crate::icons::path("call/popout"), crate::t!("call.popout")).on_click(cx.listener(|_, _, _, cx| {
+                                                let app_entity = cx.entity();
+                                                cx.defer(move |cx| crate::ui::call_popout::open(app_entity, cx));
+                                            })))
+                                        })
+                                        .when(is_stream, |d| {
+                                            let label = if me { crate::t!("call.stop_streaming") } else { crate::t!("voice.stop_watching") };
+                                            let key = crate::ui::call_view::stream_key(app, user_id);
+                                            d.child(tray_icon("pip-stop-stream", crate::icons::path("voice/screen-x"), label).on_click(cx.listener(move |a, _, _, cx| {
+                                                let c = if me {
+                                                    Some(crate::voice::VoiceControl::StopStream)
+                                                } else {
+                                                    key.clone().map(crate::voice::VoiceControl::StopWatching)
+                                                };
+                                                if let Some(c) = c {
+                                                    drop(a.backend.voice_control(c));
+                                                }
+                                                cx.notify();
+                                            })))
+                                        })
+                                        .when(!is_stream, |d| {
+                                            d.child(tray_icon("pip-hangup", crate::icons::path("phone-hangup"), crate::t!("voice.disconnect")).on_click(cx.listener(|a, _, _, cx| a.join_voice(None, cx))))
+                                        }),
                                 ),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .gap(z(8.))
-                        .child(
-                            pip_btn(
-                                "pip-mic",
-                                if muted { Icon::MicOff } else { Icon::Mic },
-                                false,
-                                muted,
-                                if muted { crate::t!("voice.unmute") } else { crate::t!("voice.mute") },
-                            )
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_click(cx.listener(|a, _, _, cx| {
-                                a.mic_muted = !a.mic_muted;
-                                crate::voice::sync_self_state(a);
-                                cx.notify();
-                            })),
-                        )
-                        .child(
-                            pip_btn(
-                                "pip-deafen",
-                                if app.deafened { Icon::HeadphonesOff } else { Icon::Headphones },
-                                false,
-                                app.deafened,
-                                if app.deafened { crate::t!("voice.undeafen") } else { crate::t!("voice.deafen") },
-                            )
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_click(cx.listener(|a, _, _, cx| {
-                                a.deafened = !a.deafened;
-                                crate::voice::sync_self_state(a);
-                                cx.notify();
-                            })),
-                        )
-                        .child(
-                            pip_btn("pip-hangup", Icon::PhoneHangup, true, false, crate::t!("voice.disconnect"))
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .on_click(cx.listener(|a, _, _, cx| a.join_voice(None, cx))),
                         ),
                 ),
         );
@@ -828,7 +880,9 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                             MOTION.with(|m| m.set(st));
                         } else {
                             MOTION.with(|m| m.set(st));
-                            a.jump_to_call(cx);
+                            if ev.click_count >= 2 {
+                                a.jump_to_call(cx);
+                            }
                         }
                         cx.notify();
                     }),
@@ -845,7 +899,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
 mod tests {
     use super::{
         Corner, EDGE_BOTTOM, EDGE_LEFT, EDGE_RIGHT, EDGE_TOP, FOLLOW, PIP_H, PIP_W, SETTLE, Spring, corner_position, height_for, parse_saved,
-        release_corner, saved_json, snap_width, translate, width_at,
+        controls_visible, fade_at, release_corner, saved_json, snap_width, translate, width_at,
     };
 
     fn run(origami: (f64, f64), samples: &[i64]) -> Vec<f64> {
@@ -953,6 +1007,18 @@ mod tests {
         let early = width_at(300., 340., 40).unwrap();
         assert!(early > 300. && early < 304.);
         assert_eq!(width_at(300., 340., 200), None);
+    }
+
+    #[test]
+    fn controls_hide_after_idle_and_fade_in_200_ms() {
+        assert!(controls_visible(true, 0));
+        assert!(controls_visible(true, 1799));
+        assert!(!controls_visible(true, 1800));
+        assert!(!controls_visible(false, 0));
+        assert_eq!(fade_at(0., true, 0), Some(0.));
+        assert!((fade_at(0., true, 100).unwrap() - 0.5).abs() < 1e-3);
+        assert_eq!(fade_at(0., true, 200), None);
+        assert!((fade_at(1., false, 100).unwrap() - 0.5).abs() < 1e-3);
     }
 
     #[test]

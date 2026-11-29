@@ -416,3 +416,17 @@ Source: `web.b63d846b329d6470.js` module 457864 (`Draggable` class `E`, `Picture
 
 
 Speaking ring, all or nothing (user decision, 28/11): the client fades the ring (`transition: box-shadow .1s ease-out` in `401425`/`655282`, 50 ms in module 556525) and the account panel ring grows with `voiceDb` (`r = 0.5 + 3.5 / (1 + e^(−0.03 (dB + 45)))`). Phoenix deliberately shows a fixed 2 px ring (`SELF_SPEAKING_INSET`) on the panel avatar and a full-opacity ring on tiles, voice rows, PiP and the popout as soon as `is_speaking` is true, and removes it on the next frame when it turns false. Test `speaking_ring_is_all_or_nothing`.
+## Picture-in-Picture: controls (29/11)
+
+Source: `web.b63d846b329d6470.js` modules 806911 (`PictureInPictureVideo` content), 271195 (controls frame), 693409 (tray icon button), CSS `898957.9a5180cd7980e51f.css` (`*_qOjco6`), `808616` module 211269 (`rightTrayIcon_ScIiLS` margin-inline-start 16, `participantName_ScIiLS` margin-inline-start 8), `491899` module 609142 (`controlIcon_K9Xq13` 24 × 24, `--interactive-text-default`, hover `--interactive-text-active`).
+
+| item | client | Phoenix | status |
+|---|---|---|---|
+| idle | idle wrapper `timeout: 1800`; mouse move / down wake the controls, mouse leave forces idle | `controls_activity`, `controls_visible` (timer at 1.8 s) | ✅ |
+| fade | `.videoControls` `transition: opacity .2s ease-in-out`; idle: opacity 0, top row `translate3d(0,-8px,0)`, bottom row `translate3d(0,8px,0)` | `fade_at` (cubic-bezier 0.42/0/0.58/1), rows offset by 8 × (1 − fade) | ✅ |
+| backdrop | `linear-gradient(var(--black) 0, transparent 30%, transparent 60%, var(--black) 100%)`, padding 8 | two gradients (top 30 %, bottom 40 %) | ✅ |
+| header | `headerBar` padding 4 0 0; back arrow `ArrowSmallLeftIcon` 20 px `--primary-300` (white on hover), margin-end 2; title `heading-sm/medium` (16 / 1.25 / 500) white, `border-bottom: 1px` transparent → white on hover; click = jump to the call | `pip-title` | ✅ ➖ the PiP switch menu (other streams) is not shown |
+| bottom left | participant name `body-md/normal` (16 / 1.25 / 400) `text-overlay-light`, one line, hidden in DMs | same | ✅ |
+| bottom right, camera | disconnect only | `pip-hangup` | ✅ |
+| bottom right, stream | viewers (compact), settings (own stream), popout (not own), stop streaming / stop watching | popout + stop | ✅ ➖ viewers and stream settings not shown |
+| click | single click does nothing; `onDoubleClick` = jump to the call | double click (`click_count ≥ 2`) | ✅ (was single click) |
