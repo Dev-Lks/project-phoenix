@@ -22,6 +22,7 @@ struct Open {
     user: Id,
     guild: Option<Id>,
     pos: Point<Pixels>,
+    tile: bool,
 }
 
 thread_local! {
@@ -37,7 +38,12 @@ pub fn close() -> bool {
 }
 
 pub fn open(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window) {
-    OPEN.with(|o| *o.borrow_mut() = Some(Open { user, guild, pos }));
+    OPEN.with(|o| *o.borrow_mut() = Some(Open { user, guild, pos, tile: false }));
+    window.refresh();
+}
+
+pub fn open_tile(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window) {
+    OPEN.with(|o| *o.borrow_mut() = Some(Open { user, guild, pos, tile: true }));
     window.refresh();
 }
 
@@ -60,9 +66,13 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         });
         return Some(context_menu::render(o.pos, vec![copy], dismiss));
     }
-    let mut items = vec![
-        act(crate::t!("menu.profile"), Rc::new(move |a, _, _, cx| a.open_profile_modal(u, cx))),
-    ];
+    let voice = crate::actions::user::voice_items(app, u, g, &e);
+    let mut items = Vec::new();
+    if let Some(w) = voice.watch {
+        items.push(w);
+        items.push(MenuItem::Separator);
+    }
+    items.push(act(crate::t!("menu.profile"), Rc::new(move |a, _, _, cx| a.open_profile_modal(u, cx))));
     if app.selected_channel.is_some() {
         items.push(act(
             crate::t!("menu.mention"),
@@ -92,8 +102,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
                 .with_subtext(crate::t!("menu.note_subtext")),
         );
     }
-    let voice = crate::actions::user::voice_items(app, u, g, &e);
-    items.extend(voice.watch);
     if !me && friend {
         let has = app.nav.relationship(u).is_some_and(|r| r.nickname.is_some());
         items.push(act(crate::ui::modals::nickname::friend_title(has), Rc::new(move |a, _, _, cx| a.open_friend_nickname(u, cx))));
@@ -101,7 +109,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     let in_voice = app.channels.values().any(|c| c.kind != crate::model::ChannelKind::Category && c.voice_users.contains(&u));
     items.push(MenuItem::Separator);
     if in_voice {
-        let local = crate::ui::voice_panel::user_menu_items(app, u, cx);
+        let local = crate::ui::voice_panel::user_menu_items(app, u, o.tile, cx);
         if me {
             items.extend(local.into_iter().take(2));
         } else {
@@ -206,12 +214,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             items.push(MenuItem::Separator);
             items.push(MenuItem::submenu(crate::t!("menu.roles"), rows));
         }
-    }
-    if let Some(mv) = voice.move_to {
-        if !matches!(items.last(), Some(MenuItem::Submenu { .. })) {
-            items.push(MenuItem::Separator);
-        }
-        items.push(mv);
     }
     let mut moderation = crate::ui::inbox::moderation_items(app, u, g, &e);
     if !voice.mods.is_empty() {

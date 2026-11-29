@@ -1120,7 +1120,7 @@ fn check_row(label: SharedString, on: bool, f: impl Fn(&mut PhoenixApp) + 'stati
     })
 }
 
-pub fn user_menu_items(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> Vec<MenuItem> {
+pub fn user_menu_items(app: &PhoenixApp, user: Id, tile: bool, cx: &mut Context<PhoenixApp>) -> Vec<MenuItem> {
     let mut items = Vec::new();
     if user == app.me.id {
         items.push(check_row(
@@ -1230,16 +1230,18 @@ pub fn user_menu_items(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>)
                 entity.update(cx, |_, cx| cx.notify());
             }));
         }
-        let entity = cx.entity();
-        items.push(MenuItem::action(crate::t!("voice.focus_participant"), None, move |_, _, cx| {
-            entity.update(cx, |app, cx| {
-                if app.voice_channel == Some(channel) {
-                    app.select_channel(channel, cx);
-                    crate::ui::call_view::show(channel);
-                    crate::ui::call_view::set_focus(crate::ui::call_view::Focus::Tile(user, false));
-                }
-            });
-        }));
+        if tile {
+            let entity = cx.entity();
+            items.push(MenuItem::action(crate::t!("voice.focus_participant"), None, move |_, _, cx| {
+                entity.update(cx, |app, cx| {
+                    if app.voice_channel == Some(channel) {
+                        app.select_channel(channel, cx);
+                        crate::ui::call_view::show(channel);
+                        crate::ui::call_view::set_focus(crate::ui::call_view::Focus::Tile(user, false));
+                    }
+                });
+            }));
+        }
     }
     items
 }
@@ -1250,7 +1252,7 @@ fn user_menu(app: &PhoenixApp, user: Id, pos: Point<Pixels>, cx: &mut Context<Ph
         USER_MENU.with(|m| m.set(None));
         e.update(cx, |_, cx| cx.notify());
     });
-    context_menu::render(pos, user_menu_items(app, user, cx), dismiss)
+    context_menu::render(pos, user_menu_items(app, user, false, cx), dismiss)
 }
 
 fn ping_graph(history: &[u32]) -> impl IntoElement {
