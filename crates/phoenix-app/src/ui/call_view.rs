@@ -1637,7 +1637,11 @@ thread_local! {
 }
 
 pub fn camera_image() -> Option<std::sync::Arc<gpui::RenderImage>> {
-    let Some(f) = crate::voice::call::camera_preview() else {
+    mirrored_image(crate::voice::call::camera_preview())
+}
+
+pub fn mirrored_image(frame: Option<phoenix_voice::media::VideoFrame>) -> Option<std::sync::Arc<gpui::RenderImage>> {
+    let Some(f) = frame else {
         retire(CAMERA_FRAME.with(|c| c.borrow_mut().take()));
         return None;
     };

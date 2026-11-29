@@ -47,6 +47,7 @@ impl Default for StreamAudio {
 pub struct VoicePrefs {
     pub input_device: Option<String>,
     pub output_device: Option<String>,
+    pub camera_device: Option<String>,
     pub input_volume: u32,
     pub output_volume: u32,
     pub input_mode: InputMode,
@@ -90,6 +91,7 @@ impl Default for VoicePrefs {
         Self {
             input_device: None,
             output_device: None,
+            camera_device: None,
             input_volume: 100,
             output_volume: 100,
             input_mode: InputMode::VoiceActivity,
@@ -157,6 +159,7 @@ impl VoicePrefs {
         Self {
             input_device: s("input_device"),
             output_device: s("output_device"),
+            camera_device: s("camera_device"),
             input_volume: n("input_volume").map(|x| x.clamp(0., 100.) as u32).unwrap_or(d.input_volume),
             output_volume: n("output_volume").map(|x| x.clamp(0., 200.) as u32).unwrap_or(d.output_volume),
             input_mode: if s("input_mode").as_deref() == Some("ptt") { InputMode::PushToTalk } else { InputMode::VoiceActivity },
@@ -206,6 +209,7 @@ impl VoicePrefs {
         json!({
             "input_device": self.input_device,
             "output_device": self.output_device,
+            "camera_device": self.camera_device,
             "input_volume": self.input_volume,
             "output_volume": self.output_volume,
             "input_mode": if self.input_mode == InputMode::PushToTalk { "ptt" } else { "vad" },

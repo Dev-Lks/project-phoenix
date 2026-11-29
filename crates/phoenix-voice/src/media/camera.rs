@@ -48,8 +48,11 @@ impl Input {
             #[cfg(not(windows))]
             Some(d) if d.starts_with("/dev/video") => Self::Device(d.to_owned()),
             #[cfg(target_os = "linux")]
-            Some(label) => Self::Device(v4l2_node(std::path::Path::new("/sys/class/video4linux"), label).unwrap_or_else(|| "/dev/video0".into())),
-            #[cfg(not(windows))]
+            other => {
+                let sysfs = std::path::Path::new(V4L2_SYSFS);
+                Self::Device(other.and_then(|l| v4l2_node(sysfs, l)).or_else(|| v4l2_default(sysfs)).unwrap_or_else(|| "/dev/video0".into()))
+            }
+            #[cfg(all(not(windows), not(target_os = "linux")))]
             _ => Self::Device("/dev/video0".into()),
         }
     }
@@ -61,6 +64,43 @@ impl Input {
         }
         !matches!(self, Self::TestPattern)
     }
+}
+
+#[cfg(target_os = "linux")]
+pub const V4L2_SYSFS: &str = "/sys/class/video4linux";
+
+#[cfg(target_os = "linux")]
+fn v4l2_capture_nodes(sysfs: &std::path::Path) -> Vec<(bool, u32, String)> {
+    let mut nodes: Vec<(bool, u32, String)> = std::fs::read_dir(sysfs)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let n: u32 = e.file_name().to_str()?.strip_prefix("video")?.parse().ok()?;
+            let index = std::fs::read_to_string(e.path().join("index")).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
+            let name = std::fs::read_to_string(e.path().join("name")).ok()?.trim().to_string();
+            let virtual_node = !e.path().join("device").exists();
+            (index == 0).then_some((virtual_node, n, name))
+        })
+        .collect();
+    nodes.sort();
+    nodes
+}
+
+#[cfg(target_os = "linux")]
+pub fn v4l2_cameras(sysfs: &std::path::Path) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (_, _, name) in v4l2_capture_nodes(sysfs) {
+        if !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+#[cfg(target_os = "linux")]
+fn v4l2_default(sysfs: &std::path::Path) -> Option<String> {
+    v4l2_capture_nodes(sysfs).first().map(|(_, n, _)| format!("/dev/video{n}"))
 }
 
 #[cfg(target_os = "linux")]
@@ -403,7 +443,7 @@ mod tests {
     fn input_names() {
         assert_eq!(Input::from_name(Some(TEST_PATTERN)), Input::TestPattern);
         assert_eq!(Input::from_name(Some("/dev/video2")), Input::Device("/dev/video2".into()));
-        #[cfg(not(windows))]
+        #[cfg(all(not(windows), not(target_os = "linux")))]
         assert_eq!(Input::from_name(None), Input::Device("/dev/video0".into()));
         #[cfg(windows)]
         {
@@ -425,6 +465,24 @@ mod tests {
         assert_eq!(v4l2_node(&root, "USB Camera").as_deref(), Some("/dev/video2"));
         assert_eq!(v4l2_node(&root, "Integrated Camera").as_deref(), Some("/dev/video0"));
         assert_eq!(v4l2_node(&root, "Missing"), None);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn real_cameras_come_before_loopback_nodes() {
+        let root = std::env::temp_dir().join(format!("phoenix-v4l2-order-{}", std::process::id()));
+        for (node, name, index, physical) in [("video0", "OBS Virtual Camera", 0, false), ("video1", "USB Camera", 0, true), ("video2", "USB Camera", 1, true)] {
+            let dir = root.join(node);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("name"), format!("{name}\n")).unwrap();
+            std::fs::write(dir.join("index"), format!("{index}\n")).unwrap();
+            if physical {
+                std::fs::create_dir_all(dir.join("device")).unwrap();
+            }
+        }
+        assert_eq!(v4l2_cameras(&root), vec!["USB Camera", "OBS Virtual Camera"]);
+        assert_eq!(v4l2_default(&root).as_deref(), Some("/dev/video1"));
         std::fs::remove_dir_all(&root).unwrap();
     }
 
