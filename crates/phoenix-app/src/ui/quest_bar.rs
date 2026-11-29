@@ -139,15 +139,29 @@ fn set_expanded(on: bool, cx: &mut Context<PhoenixApp>) {
     }
 }
 
+pub const REFRESH_SECS: u64 = 30;
+
+pub fn ttl(v: &Value) -> std::time::Duration {
+    std::time::Duration::from_secs(v["response_ttl_seconds"].as_u64().unwrap_or(REFRESH_SECS))
+}
+
 fn ensure_decision(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if DECISION_REQUESTED.with(|r| r.replace(true)) {
         return;
     }
-    let fut = app.backend.quest_decision();
+    let backend = app.backend.clone();
     cx.spawn(async move |this, cx| {
-        let v = fut.await.unwrap_or(Value::Null);
-        DECISION.with(|d| *d.borrow_mut() = Some(parse_decision(&v, Utc::now())));
-        let _ = this.update(cx, |_, cx| cx.notify());
+        loop {
+            let v = backend.quest_decision().await.unwrap_or(Value::Null);
+            let next = std::time::Instant::now() + ttl(&v);
+            DECISION.with(|d| *d.borrow_mut() = Some(parse_decision(&v, Utc::now())));
+            if this.update(cx, |_, cx| cx.notify()).is_err() {
+                return;
+            }
+            while std::time::Instant::now() < next {
+                cx.background_executor().timer(std::time::Duration::from_secs(REFRESH_SECS)).await;
+            }
+        }
     })
     .detach();
 }
@@ -155,14 +169,9 @@ fn ensure_decision(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 pub fn current(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<Quest> {
     quests_page::ensure_loaded(app, cx);
     ensure_decision(app, cx);
-    let now = Utc::now();
-    let enrolled = quests_page::all_quests().and_then(|l| pick(&l, now));
-    let decided = DECISION.with(|d| d.borrow().clone().flatten());
-    match (enrolled, decided) {
-        (_, Some(d)) if d.enrolled => Some(quests_page::quest(d.id).unwrap_or(d)),
-        (Some(e), _) => Some(e),
-        (None, d) => d,
-    }
+    let d = DECISION.with(|d| d.borrow().clone().flatten())?;
+    let q = quests_page::quest(d.id).unwrap_or(d);
+    eligible(&q, Utc::now()).then_some(q)
 }
 
 fn ring(q: &Quest) -> AnyElement {
@@ -505,6 +514,12 @@ mod tests {
         let q = quest(|_| {});
         assert_eq!(collapsed_height(&q), 70.);
         assert!(can_expand(&q));
+    }
+
+    #[test]
+    fn decision_ttl_defaults_to_the_refresh_interval() {
+        assert_eq!(ttl(&serde_json::json!({"response_ttl_seconds": 300})).as_secs(), 300);
+        assert_eq!(ttl(&Value::Null).as_secs(), REFRESH_SECS);
     }
 
     #[test]
