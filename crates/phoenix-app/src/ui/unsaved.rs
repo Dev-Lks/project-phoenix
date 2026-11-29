@@ -10,10 +10,34 @@ use gpui::{
 use crate::theme::{c, generated::idx, tok, z};
 
 pub const EMPHASIS: Duration = Duration::from_millis(1000);
+pub const PROFILE_EMPHASIS: Duration = Duration::from_millis(2500);
 pub const COLOR_FADE: Duration = Duration::from_millis(200);
 pub const SHAKE: Duration = Duration::from_millis(300);
 pub const SHAKE_INTENSITY: f32 = 1.4;
-pub const SLIDE: Duration = Duration::from_millis(200);
+pub const SLIDE: Duration = Duration::from_millis(600);
+pub const SLIDE_PX: f32 = 80.;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Kind {
+    #[default]
+    Settings,
+    Profile,
+}
+
+impl Kind {
+    pub fn emphasis(self) -> Duration {
+        match self {
+            Kind::Settings => EMPHASIS,
+            Kind::Profile => PROFILE_EMPHASIS,
+        }
+    }
+}
+
+pub fn spring(p: f32) -> f32 {
+    let w = (170f32).sqrt();
+    let f = |t: f32| 1. - (1. + w * t) * (-w * t).exp();
+    f(p * SLIDE.as_secs_f32()) / f(SLIDE.as_secs_f32())
+}
 
 #[derive(Default)]
 struct Guard {
@@ -24,6 +48,7 @@ struct Guard {
     emphasis: Option<Instant>,
     serial: usize,
     message: Option<SharedString>,
+    kind: Kind,
 }
 
 thread_local! {
@@ -35,7 +60,12 @@ fn with<R>(f: impl FnOnce(&mut Guard) -> R) -> R {
 }
 
 pub fn mark(message: SharedString) {
+    mark_kind(message, Kind::Settings)
+}
+
+pub fn mark_kind(message: SharedString, kind: Kind) {
     with(|g| {
+        g.kind = kind;
         if !g.present && !g.seen {
             g.shown = Some(Instant::now());
             g.hidden = None;
@@ -79,7 +109,7 @@ pub fn block() -> bool {
 
 #[cfg(test)]
 fn emphasized_at(now: Instant) -> bool {
-    with(|g| g.present && g.emphasis.is_some_and(|t| now.duration_since(t) < EMPHASIS))
+    with(|g| g.present && g.emphasis.is_some_and(|t| now.duration_since(t) < g.kind.emphasis()))
 }
 
 fn reduced() -> bool {
@@ -95,10 +125,10 @@ pub fn shake_offset(frame: u32, intensity: f32) -> (f32, f32) {
     (dir * intensity, (h * 2. - 1.) * intensity)
 }
 
-pub fn emphasis_mix(elapsed: Duration) -> f32 {
+pub fn emphasis_mix(elapsed: Duration, hold: Duration) -> f32 {
     let fade = COLOR_FADE.as_secs_f32();
     let e = elapsed.as_secs_f32();
-    let total = EMPHASIS.as_secs_f32();
+    let total = hold.as_secs_f32();
     if e >= total + fade {
         0.
     } else if e >= total {
@@ -125,83 +155,56 @@ pub struct Palette {
     pub text: Hsla,
 }
 
-pub fn palette(t: f32, critical_text: bool) -> Palette {
-    let text = c(tok(if critical_text {
-        idx::TEXT_FEEDBACK_CRITICAL
-    } else {
-        idx::WHITE
-    }));
-    Palette {
-        bg: lerp(
-            c(tok(idx::BACKGROUND_SURFACE_HIGHEST)),
-            c(tok(idx::NOTICE_BACKGROUND_CRITICAL)),
-            t,
-        ),
-        border: lerp(
-            c(tok(idx::BORDER_SUBTLE)),
-            c(tok(idx::BORDER_FEEDBACK_CRITICAL)),
-            t,
-        ),
-        text: lerp(text, c(tok(idx::NOTICE_TEXT_CRITICAL)), t),
+pub fn palette(t: f32, critical_text: bool, kind: Kind) -> Palette {
+    let base = c(tok(idx::BACKGROUND_SURFACE_HIGHEST));
+    match kind {
+        Kind::Settings => Palette {
+            bg: lerp(base, c(tok(idx::NOTICE_BACKGROUND_CRITICAL)), t),
+            border: lerp(c(tok(idx::BORDER_SUBTLE)), c(tok(idx::BORDER_FEEDBACK_CRITICAL)), t),
+            text: lerp(c(tok(if critical_text { idx::TEXT_FEEDBACK_CRITICAL } else { idx::WHITE })), c(tok(idx::NOTICE_TEXT_CRITICAL)), t),
+        },
+        Kind::Profile => {
+            let overlay = c(tok(idx::BACKGROUND_FEEDBACK_MOD_CRITICAL));
+            let over = lerp(base, Hsla { a: 1., ..overlay }, overlay.a);
+            Palette {
+                bg: lerp(base, over, t),
+                border: lerp(c(tok(idx::BORDER_SUBTLE)), c(tok(idx::BORDER_FEEDBACK_CRITICAL)), t),
+                text: lerp(c(tok(if critical_text { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_STRONG })), c(tok(idx::TEXT_FEEDBACK_CRITICAL)), t),
+            }
+        }
     }
 }
 
 pub type Paint = std::rc::Rc<dyn Fn(Palette) -> AnyElement>;
 
 pub fn animate(paint: Paint, critical_text: bool) -> AnyElement {
-    let (serial, shown, emphasis) = with(|g| (g.serial, g.shown, g.emphasis));
+    let (serial, shown, emphasis, kind) = with(|g| (g.serial, g.shown, g.emphasis, g.kind));
     let now = Instant::now();
-    let slide = (!reduced())
-        .then_some(shown)
-        .flatten()
-        .filter(|t| now.duration_since(*t) < SLIDE);
-    let emphasis = emphasis.filter(|t| now.duration_since(*t) < EMPHASIS + COLOR_FADE);
     let reduced = reduced();
-    match emphasis {
-        Some(start) => {
-            let span = EMPHASIS + COLOR_FADE;
-            div()
-                .relative()
-                .with_animation(
-                    ("unsaved-emphasis", serial),
-                    gpui::Animation::new(span),
-                    move |d, _| {
-                        let el = start.elapsed();
-                        let t = emphasis_mix(el);
-                        let (x, y) = if reduced || el >= SHAKE {
-                            (0., 0.)
-                        } else {
-                            shake_offset((el.as_millis() / 16) as u32, SHAKE_INTENSITY)
-                        };
-                        d.left(z(x))
-                            .top(z(y))
-                            .child(paint(palette(t, critical_text)))
-                    },
-                )
-                .into_any_element()
-        }
-        None => match slide {
-            Some(_) => div()
-                .relative()
-                .with_animation(
-                    ("unsaved-enter", serial),
-                    gpui::Animation::new(SLIDE).with_easing(gpui::ease_out_quint()),
-                    move |d, t| {
-                        d.top(z(80. * (1. - t)))
-                            .opacity(t)
-                            .child(paint(palette(0., critical_text)))
-                    },
-                )
-                .into_any_element(),
-            None => paint(palette(0., critical_text)),
-        },
+    let hold = kind.emphasis();
+    let slide = shown.filter(|t| !reduced && now.duration_since(*t) < SLIDE);
+    let emphasis = emphasis.filter(|t| now.duration_since(*t) < hold + COLOR_FADE);
+    match (emphasis, slide) {
+        (Some(start), _) => div()
+            .relative()
+            .with_animation(("unsaved-emphasis", serial), gpui::Animation::new(hold + COLOR_FADE), move |d, _| {
+                let el = start.elapsed();
+                let (x, y) = if reduced || el >= SHAKE { (0., 0.) } else { shake_offset((el.as_millis() / 16) as u32, SHAKE_INTENSITY) };
+                d.left(z(x)).top(z(y)).child(paint(palette(emphasis_mix(el, hold), critical_text, kind)))
+            })
+            .into_any_element(),
+        (None, Some(_)) => div()
+            .relative()
+            .with_animation(("unsaved-enter", serial), gpui::Animation::new(SLIDE).with_easing(spring), move |d, t| {
+                d.top(z(SLIDE_PX * (1. - t))).opacity(t).child(paint(palette(0., critical_text, kind)))
+            })
+            .into_any_element(),
+        (None, None) => paint(palette(0., critical_text, kind)),
     }
 }
 
-pub fn ghost(
-    paint_ghost: impl Fn(SharedString, Palette) -> AnyElement + 'static,
-) -> Option<AnyElement> {
-    let (serial, hidden, message) = with(|g| (g.serial, g.hidden, g.message.clone()));
+pub fn ghost(paint_ghost: impl Fn(SharedString, Palette) -> AnyElement + 'static) -> Option<AnyElement> {
+    let (serial, hidden, message, kind) = with(|g| (g.serial, g.hidden, g.message.clone(), g.kind));
     hidden.filter(|t| t.elapsed() < SLIDE)?;
     if reduced() {
         return None;
@@ -210,15 +213,9 @@ pub fn ghost(
     Some(
         div()
             .relative()
-            .with_animation(
-                ("unsaved-leave", serial),
-                gpui::Animation::new(SLIDE).with_easing(gpui::ease_in_out),
-                move |d, t| {
-                    d.top(z(80. * t))
-                        .opacity(1. - t)
-                        .child(paint_ghost(message.clone(), palette(0., false)))
-                },
-            )
+            .with_animation(("unsaved-leave", serial), gpui::Animation::new(SLIDE).with_easing(spring), move |d, t| {
+                d.top(z(SLIDE_PX * t)).opacity(1. - t).child(paint_ghost(message.clone(), palette(0., false, kind)))
+            })
             .into_any_element(),
     )
 }
@@ -243,11 +240,20 @@ mod tests {
 
     #[test]
     fn emphasis_holds_one_second_then_fades() {
-        assert_eq!(emphasis_mix(Duration::ZERO), 0.);
-        assert_eq!(emphasis_mix(Duration::from_millis(200)), 1.);
-        assert_eq!(emphasis_mix(Duration::from_millis(999)), 1.);
-        assert!(emphasis_mix(Duration::from_millis(1100)) < 0.6);
-        assert_eq!(emphasis_mix(Duration::from_millis(1300)), 0.);
+        assert_eq!(emphasis_mix(Duration::ZERO, EMPHASIS), 0.);
+        assert_eq!(emphasis_mix(Duration::from_millis(200), EMPHASIS), 1.);
+        assert_eq!(emphasis_mix(Duration::from_millis(999), EMPHASIS), 1.);
+        assert!(emphasis_mix(Duration::from_millis(1100), EMPHASIS) < 0.6);
+        assert_eq!(emphasis_mix(Duration::from_millis(1300), EMPHASIS), 0.);
+    }
+
+    #[test]
+    fn profile_bar_stays_red_longer_and_springs_in() {
+        assert_eq!(emphasis_mix(Duration::from_millis(2400), PROFILE_EMPHASIS), 1.);
+        assert_eq!(emphasis_mix(Duration::from_millis(2800), PROFILE_EMPHASIS), 0.);
+        assert_eq!(spring(0.), 0.);
+        assert!((spring(1.) - 1.).abs() < 1e-6);
+        assert!(spring(0.4) > 0.8);
     }
 
     #[test]
