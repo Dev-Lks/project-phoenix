@@ -161,3 +161,28 @@ Channel mentions of a thread that is not loaded yet (28/11): the client renders 
 and loads unknown threads with a read-only `GET /channels/{id}`. Phoenix now also looks the id up in the
 sidebar's active threads and, for a page whose mentions are still unknown, sends the same GET (at most five
 per page, once per id), then re-renders the messages that mention it. ✅ (was "# inconnu")
+
+## Size sweep, 940×500 to 2560×1440 (2026-11-29)
+
+Sources: every `@media` and `@container` rule with a width or height query in the cached CSS
+(`~/discord-phoenix-ref/current-client/css`, 851 files) and every `matchMedia`, `innerWidth` and
+`ResizeObserver` threshold in the cached JS. Only rules that can apply between the 940 × 500 window
+minimum and 2560 × 1440 at 100 % are listed; the `max-width: 485px` / `456px` / `max-height: 450px`
+rules are the mobile layout and never apply to a desktop window at 100 % (they do at 200 % zoom on a
+small window, see "How zoom works"). Demo renders at the six sizes (`views`, dpr 1) are in
+`/mnt/windata/project-phoenix/compare/resize-sweep` (private).
+
+| Area | Client | Phoenix | State |
+|---|---|---|---|
+| Window minimum | `core.asar`: 940 × 500 DIP | `lib.rs window_options` | ✅ (unchanged) |
+| User settings modal | `409495.*.css` `.modal__F9ieB`: `--custom-viewport-padding: calc(var(--space-40) + var(--custom-app-top-bar-height))`, width and height `calc(100% - 2 × padding)`, `max-width: 1400px`; `@container outer-container (max-width: 1600px)` padding `var(--space-40)`; `(max-width: 1080px)`: `border: none; border-radius: 0; height: 100%; width: 100%; padding-top: var(--custom-app-top-bar-height)`. The outer container is `100vw × 100dvh`, so the queries follow the window CSS width | `settings::view::modal_inset`: full screen with the title bar height as top padding at ≤ 1080, inset 40 up to 1600, 40 + 32 above | ✅ (was inset 40 at every width) |
+| Responsive density | proto `ui_density` 1 COMPACT, 2 COZY, 3 RESPONSIVE, 4 DEFAULT; module 418842 / 157146: RESPONSIVE = `matchMedia("(min-width: 1024px) and (min-height: 820px)")` ? cozy : compact, updated on change | `theme::effective_density`, `SyncedSettings::responsive_density` (proto 3); picking a density in the settings clears it | ✅ (3 was read as default) |
+| Shop header search | `6b4565136c5e825f.js` `em`: `ResizeObserver` on the header bar, `isNarrow = contentRect.width < 800`; narrow and not opened: only the 32 × 32 `searchIcon_AV6l5m` button (mod-subtle, 1px `--border-muted`, `--radius-sm`); a click opens the field (`searchFloating_AV6l5m`) and focuses it; blur with an empty query folds it back; a query keeps it open | `shop_page::search_collapsed`, `SEARCH_OPEN`; header width = window − channel list − rail | ✅ (the field stayed open and squeezed at 940 / 1024) |
+| Shop filter bar | same chunk `nI`: `isSmallScreen = innerWidth < 1400`; CSS `42bc2dd43e5503d6.css` `@media (max-width:1400px){.divider_4Qm5zV,.filterBar_4Qm5zV{display:none}}`: the catalog's side filter bar is docked at ≥ 1400 only, otherwise opened as an overlay | Phoenix has no catalog filter bar yet | ❌ (feature missing, not a resize bug) |
+| Shop product grid | `406322.*.css` `.productSection_OnNQXM` 287 px columns: 1 / 2 / 3 / 4 at < 760 / 760 / 1220 / 1600 | the Nitro product section is not built | ➖ |
+| Guild shop | `533781.*.css` `@media (max-width:1439px){.container_U1qmfF{flex-direction:column-reverse;max-width:var(--custom-guild-shop-content-width-reduced)}}`; `2420b0c09d1ff9a5.js` `(max-width: 1439px)` clamps the description to 2 lines | no guild shop page | ➖ |
+| Profile modal v2 | `f4f30bf79660bbe0.css` `.root_ZhNJfE`: 100vw × 100vh below 929 wide, 962 (max `100vw − 96`) above; height `min(800, 100vh − 96)` from 785 tall, else 100vh with the title bar as top padding; radius only when ≥ 929 × 785; edit panel docked from 1169 | `profile.rs` `MODAL_W`, `tall = vh >= 785`, edit panel | ✅ (already matched, checked again) |
+| Friends | Active Now hidden ≤ 1200, invite toolbar hidden ≤ 940 | `title_bar::active_now_shown`, `friends_invite_shown` | ✅ (unchanged) |
+| DM profile panel | `innerWidth >= 1132` | `title_bar::dm_profile_fits` | ✅ (render at 940: header button disabled, no panel; 1280: panel shown) |
+| Chat column | composer buttons at 450, header search clamp, member list never auto-hidden, thread floating ≤ 765 | see the tables above | ✅ (renders at 940 × 500 and 1280 × 720 follow them) |
+| Dead rules | `.mutualGuilds_nByiE3` (`max-width: 1040px`) is not exported by any loaded JS module; `.newTopicsBarCompact_j9Vvzj` (914), `.marketingRefreshTier1Graphic_pMt7p-` (920) sit below the window minimum at 100 % | — | ➖ |
