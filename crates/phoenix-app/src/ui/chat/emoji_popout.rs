@@ -120,7 +120,7 @@ pub fn description(premium: bool, joined: bool, from_current: bool, discoverable
         (false, true) if from_current => crate::t!("emoji.popout.desc_current"),
         (false, true) => crate::t!("emoji.popout.desc_joined"),
         (false, false) if discoverable => crate::t!("emoji.popout.desc_join_nitro"),
-        (false, false) => crate::t!("emoji.popout.desc_private_nitro"),
+        (false, false) => crate::t!("emoji.popout.desc_private"),
     }
 }
 
@@ -227,7 +227,7 @@ fn skeleton() -> gpui::Div {
         .child(bar(74., 60., 121., 18.))
 }
 
-fn emoji_section(token: &SharedString, name: SharedString, desc: Option<SharedString>, cta: Option<AnyElement>) -> gpui::Div {
+fn emoji_section(token: &SharedString, name: SharedString, desc: Option<SharedString>, link: Option<AnyElement>, cta: Option<AnyElement>) -> gpui::Div {
     let row = div()
         .flex()
         .child(div().mt(z(4.)).mr(z(10.)).size(z(48.)).flex_none().child(crate::media::emoji::emoji_element(token, f32::from(z(48.)))))
@@ -239,7 +239,8 @@ fn emoji_section(token: &SharedString, name: SharedString, desc: Option<SharedSt
                 .flex_1()
                 .min_w_0()
                 .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT, name))
-                .when_some(desc, |d, t| d.child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, t))),
+                .when_some(desc, |d, t| d.child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, t)))
+                .children(link),
         );
     div().p(z(16.)).child(row).children(cta)
 }
@@ -360,9 +361,28 @@ fn cta_button(entity: &Entity<PhoenixApp>, kind: Cta, guild: Option<u64>) -> Opt
     Some(div().mt(z(16.)).w_full().child(b.w_full()).into_any_element())
 }
 
+fn learn_more(entity: &Entity<PhoenixApp>) -> AnyElement {
+    let e = entity.clone();
+    div()
+        .id("emoji-pop-learn-more")
+        .cursor_pointer()
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .text_color(c(tok(idx::TEXT_LINK)))
+        .hover(|s| s.underline())
+        .child(crate::t!("emoji.popout.learn_more"))
+        .on_click(move |_, _, cx: &mut App| {
+            e.update(cx, |a, cx| {
+                close();
+                crate::ui::modals::burst_upsell::open_nitro(a, cx);
+            });
+        })
+        .into_any_element()
+}
+
 fn body(entity: &Entity<PhoenixApp>, o: &Open) -> AnyElement {
     if o.custom.is_none() {
-        return container().child(emoji_section(&o.token, o.name.clone(), Some(crate::t!("emoji.popout.default")), None)).into_any_element();
+        return container().child(emoji_section(&o.token, o.name.clone(), Some(crate::t!("emoji.popout.default")), None, None)).into_any_element();
     }
     if o.loading {
         return container().child(skeleton()).into_any_element();
@@ -377,7 +397,8 @@ fn body(entity: &Entity<PhoenixApp>, o: &Open) -> AnyElement {
         Some(Source::Pack) => (Cta::Unavailable, None),
         _ => (cta(o.premium, o.joined, discoverable), Some(description(o.premium, o.joined, o.from_current, discoverable))),
     };
-    let top = emoji_section(&o.token, o.name.clone(), desc, cta_button(entity, kind, guild.map(|g| g.id)));
+    let link = (!o.premium && !o.joined && !discoverable && !matches!(o.source, Some(Source::Application(_)) | Some(Source::Pack))).then(|| learn_more(entity));
+    let top = emoji_section(&o.token, o.name.clone(), desc, link, cta_button(entity, kind, guild.map(|g| g.id)));
     let show_guild = discoverable || (o.joined && !o.from_current) || guild.is_some();
     let mut card = container().child(top);
     if let Some(g) = guild.filter(|_| show_guild) {

@@ -60,6 +60,9 @@ fn close_modals(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
 }
 
 fn close_popouts(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
+    if ui::chat::emoji_popout::close() {
+        return true;
+    }
     if app.people.tag_popout.take().is_some() {
         return true;
     }

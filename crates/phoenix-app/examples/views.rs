@@ -404,6 +404,14 @@ fn main() -> anyhow::Result<()> {
                             app.selected_channel = Some(id);
                         }
                     }
+                    "emoji-pop" => {
+                        let g = app.guilds.first().map(|g| g.id);
+                        app.select_guild(g, cx);
+                        let id = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "showcase").map(|c| c.id);
+                        if let Some(id) = id {
+                            app.select_channel(id, cx);
+                        }
+                    }
                     "join" => {
                         let id = app.channels.values().find(|c| c.name.as_ref() == "showcase").map(|c| c.id);
                         if let Some(id) = id {
