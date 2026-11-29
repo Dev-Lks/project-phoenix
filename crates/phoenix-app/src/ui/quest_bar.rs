@@ -19,6 +19,7 @@ pub const STROKE: f32 = 3.;
 pub const PAD_Y: f32 = 14.;
 pub const PAD_X: f32 = 12.;
 pub const HEIGHT: f32 = RING + 2. * PAD_Y;
+pub const COMPLETED_EXTRA: f32 = 78.;
 pub const EXPANDED_PAD: f32 = 12.;
 pub const HERO_DETAILS_TOP: f32 = 74.;
 
@@ -26,6 +27,9 @@ thread_local! {
     static EXPANDED: Cell<bool> = const { Cell::new(false) };
     static DECISION: RefCell<Option<Option<Quest>>> = const { RefCell::new(None) };
     static DECISION_REQUESTED: Cell<bool> = const { Cell::new(false) };
+    static BAR_BOTTOM: Cell<Option<f32>> = const { Cell::new(None) };
+    static HOST_BOTTOM: Cell<Option<f32>> = const { Cell::new(None) };
+    static HOVER_GEN: Cell<u64> = const { Cell::new(0) };
 }
 
 fn tk(i: usize) -> gpui::Hsla {
@@ -99,8 +103,26 @@ fn reward_art(q: &Quest) -> &'static str {
     if q.orbs.unwrap_or(0) >= 700 { quests_page::REWARD_ART_LARGE } else { quests_page::REWARD_ART_SMALL }
 }
 
-pub fn visible(app: &PhoenixApp) -> bool {
-    app.voice_channel.is_none() && !app.clips.active()
+pub fn collapsed_height(q: &Quest) -> f32 {
+    if q.completed { HEIGHT + COMPLETED_EXTRA } else { HEIGHT }
+}
+
+pub fn can_expand(q: &Quest) -> bool {
+    !q.completed
+}
+
+fn probe(slot: &'static std::thread::LocalKey<Cell<Option<f32>>>) -> AnyElement {
+    gpui::canvas(move |b, _, _| slot.with(|c| c.set(Some(f32::from(b.bottom())))), |_, _, _, _| {}).absolute().inset_0().into_any_element()
+}
+
+pub fn host_probe() -> AnyElement {
+    probe(&HOST_BOTTOM)
+}
+
+fn measured_bottom() -> Option<f32> {
+    let host = HOST_BOTTOM.with(Cell::get)?;
+    let bar = BAR_BOTTOM.with(Cell::get)?;
+    Some((host - bar).max(0.))
 }
 
 pub fn force_expanded(on: bool) {
@@ -131,9 +153,6 @@ fn ensure_decision(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 pub fn current(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<Quest> {
-    if !visible(app) {
-        return None;
-    }
     quests_page::ensure_loaded(app, cx);
     ensure_decision(app, cx);
     let now = Utc::now();
@@ -248,7 +267,10 @@ fn more_button(q: &Quest) -> AnyElement {
         .opacity(0.9)
         .hover(|s| s.opacity(1.))
         .active(|s| s.opacity(0.7))
-        .on_click(move |ev, w, _| crate::ui::extra_menus::open(target.clone(), ev.position(), w))
+        .on_click(move |ev, w, cx| {
+            cx.stop_propagation();
+            crate::ui::extra_menus::open(target.clone(), ev.position(), w)
+        })
         .child(gpui::svg().path(crate::icons::path("more-horizontal")).size(z(24.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)))
         .into_any_element()
 }
@@ -314,8 +336,44 @@ fn promo_content(q: &Quest, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .into_any_element()
 }
 
+fn claim_footer(q: &Quest, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let id = q.id;
+    div()
+        .mt(z(12.))
+        .child(
+            crate::ui::controls::button(("quest-bar-claim", id), crate::t!("quests.bar_claim"), crate::ui::controls::BtnKind::Primary)
+                .w_full()
+                .on_click(cx.listener(move |a, _, _, cx| {
+                    cx.stop_propagation();
+                    a.blocked_write(crate::actions::guard::GuardedWrite::quest_claim(id, QUEST_BAR_V2), cx)
+                })),
+        )
+        .into_any_element()
+}
+
+pub const EXPAND_DELAY_MS: u64 = 75;
+
+fn hover_bar(on: bool, cx: &mut Context<PhoenixApp>) {
+    let generation = HOVER_GEN.with(|g| {
+        g.set(g.get().wrapping_add(1));
+        g.get()
+    });
+    if !on {
+        return;
+    }
+    cx.spawn(async move |this, cx| {
+        cx.background_executor().timer(std::time::Duration::from_millis(EXPAND_DELAY_MS)).await;
+        if HOVER_GEN.with(Cell::get) == generation {
+            let _ = this.update(cx, |_, cx| set_expanded(true, cx));
+        }
+    })
+    .detach();
+}
+
 fn collapsed(q: &Quest, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let body = if q.enrolled {
+    let body = if q.completed {
+        div().flex().flex_col().child(accepted_content(q)).child(claim_footer(q, cx)).into_any_element()
+    } else if q.enrolled {
         progress_row(q, false)
     } else {
         div()
@@ -338,9 +396,9 @@ fn collapsed(q: &Quest, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .id("quest-bar")
         .relative()
         .flex_none()
-        .h(z(HEIGHT))
-        .px(z(PAD_X))
-        .py(z(PAD_Y))
+        .h(z(collapsed_height(q)))
+        .when(q.completed, |d| d.p(z(EXPANDED_PAD)))
+        .when(!q.completed, |d| d.px(z(PAD_X)).py(z(PAD_Y)))
         .bg(tk(idx::BACKGROUND_BASE_LOWER))
         .when(q.enrolled, |d| {
             d.rounded_t(z(8.)).overflow_hidden().child(
@@ -362,12 +420,9 @@ fn collapsed(q: &Quest, cx: &mut Context<PhoenixApp>) -> AnyElement {
         })
         .flex()
         .flex_col()
-        .justify_center()
-        .on_hover(cx.listener(|_, h: &bool, _, cx| {
-            if *h {
-                set_expanded(true, cx);
-            }
-        }))
+        .when(!q.completed, |d| d.justify_center())
+        .when(can_expand(q), |d| d.on_hover(cx.listener(|_, h: &bool, _, cx| hover_bar(*h, cx))))
+        .child(probe(&BAR_BOTTOM))
         .child(div().relative().child(body))
         .into_any_element()
 }
@@ -382,6 +437,10 @@ pub fn overlay(app: &PhoenixApp, bottom: f32, inset: f32, cx: &mut Context<Phoen
         return None;
     }
     let q = current(app, cx)?;
+    if !can_expand(&q) {
+        return None;
+    }
+    let bottom = measured_bottom().map(gpui::px).unwrap_or_else(|| z(bottom));
     let content = if q.enrolled { accepted_content(&q) } else { promo_content(&q, cx) };
     Some(
         div()
@@ -389,7 +448,7 @@ pub fn overlay(app: &PhoenixApp, bottom: f32, inset: f32, cx: &mut Context<Phoen
             .absolute()
             .left(z(inset))
             .right(z(inset))
-            .bottom(z(bottom))
+            .bottom(bottom)
             .min_h(z(HEIGHT))
             .p(z(EXPANDED_PAD))
             .rounded_t(z(8.))
@@ -434,6 +493,18 @@ mod tests {
         assert!(pick(std::slice::from_ref(&q), Utc::now()).is_some());
         assert_eq!(percent(&q), 84);
         assert_eq!(subtitle(&q, false), crate::t!("quests.bar_start"));
+    }
+
+    #[test]
+    fn completed_quest_grows_by_the_claim_footer_and_stays_collapsed() {
+        let q = quest(|v| v["user_status"]["completed_at"] = "2026-11-21T00:00:00+00:00".into());
+        assert!(q.completed);
+        assert_eq!(collapsed_height(&q), 148.);
+        assert!(!can_expand(&q));
+        assert_eq!(title(&q), crate::t!("quests.bar_done"));
+        let q = quest(|_| {});
+        assert_eq!(collapsed_height(&q), 70.);
+        assert!(can_expand(&q));
     }
 
     #[test]

@@ -277,6 +277,10 @@ impl GuardedWrite {
         write(Method::POST, format!("/quests/{quest}/enroll"), Some(json!({ "location": location, "metadata_sealed": null, "traffic_metadata_sealed": null })))
     }
 
+    pub fn quest_claim(quest: u64, location: u8) -> Self {
+        write(Method::POST, format!("/quests/{quest}/claim-reward"), Some(json!({ "platform": 0, "location": location, "metadata_sealed": null, "traffic_metadata_sealed": null })))
+    }
+
     pub fn quest_dismiss(quest: u64, content: u8) -> Self {
         write(Method::POST, format!("/quests/{quest}/dismissible-content/{content}/dismiss"), Some(json!({ "traffic_metadata_sealed": null })))
     }
@@ -420,6 +424,7 @@ mod tests {
             GuardedWrite::create_sound(5, &super::super::form::tests::sound()),
             GuardedWrite::report_raid(5),
             GuardedWrite::quest_enroll(8, 11),
+            GuardedWrite::quest_claim(8, 10),
             GuardedWrite::ring_call(9),
             GuardedWrite::add_recipient(9, 2),
             GuardedWrite::disable_account("pw"),
@@ -493,6 +498,11 @@ mod tests {
         assert_eq!(
             (quest.method, quest.path.as_str(), quest.body),
             (Method::POST, "/quests/8/enroll", Some(json!({ "location": 11, "metadata_sealed": null, "traffic_metadata_sealed": null })))
+        );
+        let claim = GuardedWrite::quest_claim(8, 10);
+        assert_eq!(
+            (claim.method, claim.path.as_str(), claim.body),
+            (Method::POST, "/quests/8/claim-reward", Some(json!({ "platform": 0, "location": 10, "metadata_sealed": null, "traffic_metadata_sealed": null })))
         );
         let ring = GuardedWrite::ring_call(9);
         assert_eq!((ring.method, ring.path.as_str(), ring.body), (Method::POST, "/channels/9/call/ring", Some(json!({ "recipients": null }))));
