@@ -554,6 +554,9 @@ fn schedule_ack(s: &Arc<Session>, channel: api::Snowflake, msg: api::Snowflake) 
     tokio::spawn(async move {
         tokio::time::sleep(ACK_DEBOUNCE).await;
         s.pending_acks.lock().remove(&channel.0);
+        if s.adapter.lock().prefs.reads.get(&channel.0).is_some_and(|r| r.last_read < msg.0) {
+            return;
+        }
         let last = s.cache.channel(channel).and_then(|c| c.last_message_id).unwrap_or(msg);
         let _ = s.rest.ack_message(channel, last).await;
     });
