@@ -73,9 +73,9 @@ pub fn tip_shown(key: u64) -> bool {
 }
 
 fn hide_tip_on_click(el: gpui::Stateful<Div>, key: u64) -> gpui::Stateful<Div> {
-    el.on_mouse_down(gpui::MouseButton::Left, move |_, window, _| {
+    el.on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
         hide_tip_until_leave(key);
-        window.refresh();
+        redraw(key, window, cx);
     })
 }
 
@@ -131,9 +131,9 @@ pub fn set_hover(key: u64, over: bool) -> bool {
 }
 
 pub fn track(el: gpui::Stateful<Div>, key: u64) -> gpui::Stateful<Div> {
-    el.child(hover_guard(key)).on_hover(move |over, window, _| {
+    el.child(hover_guard(key)).on_hover(move |over, window, cx| {
         if set_hover(key, *over) {
-            window.refresh();
+            redraw(key, window, cx);
         }
     })
 }
@@ -141,6 +141,14 @@ pub fn track(el: gpui::Stateful<Div>, key: u64) -> gpui::Stateful<Div> {
 thread_local! {
     static FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static PAINTED: std::cell::RefCell<std::collections::HashMap<u64, u64>> = Default::default();
+    static PAINTED_IN: std::cell::RefCell<std::collections::HashMap<u64, gpui::EntityId>> = Default::default();
+}
+
+fn redraw(key: u64, window: &mut gpui::Window, cx: &mut gpui::App) {
+    match PAINTED_IN.with(|p| p.borrow().get(&key).copied()).filter(|v| crate::ui::region::kept(*v)) {
+        Some(view) => cx.notify(view),
+        None => window.refresh(),
+    }
 }
 
 fn mark_painted(key: u64) {
@@ -172,6 +180,7 @@ fn sweep(frame: u64) -> Vec<u64> {
         for k in &gone {
             p.remove(k);
         }
+        PAINTED_IN.with(|v| v.borrow_mut().retain(|k, _| p.contains_key(k)));
         gone.into_iter().filter(|k| hovered(*k)).collect()
     })
 }
@@ -426,6 +435,8 @@ pub fn hover_guard(key: u64) -> gpui::AnyElement {
         |bounds, window, _| window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal),
         move |_, hitbox, window, _| {
             mark_painted(key);
+            let view = window.current_view();
+            PAINTED_IN.with(|p| p.borrow_mut().insert(key, view));
             if hovered(key) && !hitbox.is_hovered(window) {
                 forget(key);
                 window.refresh();
