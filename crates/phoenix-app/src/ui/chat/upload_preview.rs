@@ -37,6 +37,7 @@ pub struct Decoded {
     pub image: Arc<RenderImage>,
     pub blurred: Option<Arc<RenderImage>>,
     pub source: (u32, u32),
+    pub under: Option<[u8; 3]>,
 }
 
 pub fn target_px() -> (u32, u32) {
@@ -81,9 +82,32 @@ fn blur(thumb: &RgbaImage) -> Arc<RenderImage> {
 }
 
 pub fn blur_render(img: &RenderImage) -> Option<Arc<RenderImage>> {
-    let size = img.size(0);
-    let bgra = RgbaImage::from_raw(size.width.0 as u32, size.height.0 as u32, img.as_bytes(0)?.to_vec())?;
-    Some(Arc::new(RenderImage::new(vec![image::Frame::new(blurred(&bgra))])))
+    let mut frames = Vec::with_capacity(img.frame_count());
+    for i in 0..img.frame_count() {
+        let size = img.size(i);
+        let bgra = RgbaImage::from_raw(size.width.0 as u32, size.height.0 as u32, img.as_bytes(i)?.to_vec())?;
+        frames.push(image::Frame::from_parts(blurred(&bgra), 0, 0, img.delay(i)));
+    }
+    (!frames.is_empty()).then(|| Arc::new(RenderImage::new(frames)))
+}
+
+pub fn under_tags(thumb: &RgbaImage) -> Option<[u8; 3]> {
+    let (w, h) = thumb.dimensions();
+    let (pw, ph) = (w.min((60. * DECODE_SCALE) as u32), h.min((24. * DECODE_SCALE) as u32));
+    if pw == 0 || ph == 0 {
+        return None;
+    }
+    let mut sum = [0u64; 3];
+    for y in h - ph..h {
+        for x in 0..pw {
+            let p = thumb.get_pixel(x, y).0;
+            for (acc, v) in sum.iter_mut().zip(p) {
+                *acc += v as u64;
+            }
+        }
+    }
+    let n = (pw * ph) as u64;
+    Some(sum.map(|v| (v / n) as u8))
 }
 
 fn still(src: RgbaImage, spoiler: bool) -> Decoded {
@@ -91,11 +115,12 @@ fn still(src: RgbaImage, spoiler: bool) -> Decoded {
     let thumb = shrink(&src, target_px());
     drop(src);
     let blurred = spoiler.then(|| blur(&thumb));
-    Decoded { image: Arc::new(RenderImage::new(vec![image::Frame::new(to_bgra(thumb))])), blurred, source }
+    let under = under_tags(&thumb);
+    Decoded { image: Arc::new(RenderImage::new(vec![image::Frame::new(to_bgra(thumb))])), blurred, source, under }
 }
 
 pub fn decode_image(bytes: &[u8], spoiler: bool) -> Option<Decoded> {
-    let src = image::load_from_memory(bytes).ok()?;
+    let Ok(src) = image::load_from_memory(bytes) else { return ffmpeg_still("avif", bytes, spoiler) };
     let source = (src.width(), src.height());
     let (w, h) = fit(source.0, source.1, target_px());
     let thumb = if (w, h) == source { src.into_rgba8() } else { src.thumbnail_exact(w, h).into_rgba8() };
@@ -111,7 +136,8 @@ pub fn decode_gif(bytes: &[u8], spoiler: bool) -> Option<Decoded> {
     let mut frames: Vec<(RgbaImage, image::Delay)> = Vec::new();
     let mut total = 0usize;
     let mut source = (0, 0);
-    let mut blurred = None;
+    let mut blurred_frames: Vec<image::Frame> = Vec::new();
+    let mut under = None;
     for f in dec.into_frames() {
         let Ok(f) = f else { break };
         let delay = f.delay();
@@ -121,8 +147,11 @@ pub fn decode_gif(bytes: &[u8], spoiler: bool) -> Option<Decoded> {
         }
         let thumb = shrink(&buf, max);
         drop(buf);
-        if spoiler && blurred.is_none() {
-            blurred = Some(blur(&thumb));
+        if spoiler {
+            blurred_frames.push(image::Frame::from_parts(to_bgra(blurred(&thumb)), 0, 0, delay));
+        }
+        if under.is_none() {
+            under = under_tags(&thumb);
         }
         total += thumb.as_raw().len();
         frames.push((thumb, delay));
@@ -139,16 +168,21 @@ pub fn decode_gif(bytes: &[u8], spoiler: bool) -> Option<Decoded> {
         return None;
     }
     let frames: Vec<image::Frame> = frames.into_iter().map(|(img, d)| image::Frame::from_parts(to_bgra(img), 0, 0, d)).collect();
-    Some(Decoded { image: Arc::new(RenderImage::new(frames)), blurred, source })
+    let blurred = (!blurred_frames.is_empty()).then(|| Arc::new(RenderImage::new(blurred_frames)));
+    Some(Decoded { image: Arc::new(RenderImage::new(frames)), blurred, source, under })
 }
 
 pub fn decode_video(name: &str, bytes: &[u8], spoiler: bool) -> Option<Decoded> {
+    let ext = name.rsplit_once('.').map_or("mp4", |(_, e)| e);
+    ffmpeg_still(ext, bytes, spoiler)
+}
+
+fn ffmpeg_still(ext: &str, bytes: &[u8], spoiler: bool) -> Option<Decoded> {
     if !crate::media::video_file::available() {
         return None;
     }
     let dir = crate::media::video_file::temp_dir();
     std::fs::create_dir_all(&dir).ok()?;
-    let ext = name.rsplit_once('.').map_or("mp4", |(_, e)| e);
     let path = dir.join(format!("upload-{:x}.{ext}", bytes.as_ptr() as usize));
     std::fs::write(&path, bytes).ok()?;
     let max = target_px();
@@ -239,6 +273,7 @@ mod tests {
         assert!(s.blurred.is_some());
         let b = blur_render(&d.image).unwrap();
         assert_eq!(b.size(0).width.0, 64);
+        assert!(d.under.is_some());
     }
 
     #[test]
@@ -248,6 +283,15 @@ mod tests {
         assert_eq!(d.source, (800, 600));
         assert!(d.image.size(0).width.0 <= 368 && d.image.size(0).height.0 <= 312);
         assert!(render_bytes(&d.image) <= 6 * 368 * 312 * 4);
+        let s = decode_gif(&gif(80, 60, 4), true).unwrap();
+        assert_eq!(s.blurred.as_ref().unwrap().frame_count(), 4, "a spoilered GIF stays animated under the blur");
+        assert_eq!(blur_render(&s.image).unwrap().frame_count(), 4);
+    }
+
+    #[test]
+    fn tags_read_the_colour_under_them() {
+        let img = RgbaImage::from_fn(200, 100, |x, y| if x < 120 && y >= 52 { image::Rgba([200, 10, 20, 255]) } else { image::Rgba([0, 0, 0, 255]) });
+        assert_eq!(under_tags(&img), Some([200, 10, 20]));
     }
 
     #[test]
