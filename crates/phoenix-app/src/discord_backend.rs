@@ -1084,6 +1084,14 @@ impl Backend for DiscordBackend {
         })
     }
 
+    fn patch_attachments(&self, channel: Id, msg: Id, attachments: Vec<crate::backend::AttachmentPatch>) -> BoxFuture<Message> {
+        self.with_session(move |_, s| async move {
+            let body = crate::backend::attachment_patch_body(&attachments);
+            let m = s.rest.patch_message_attachments(sf(channel), sf(msg), body).await.map_err(api_err)?;
+            Ok(convert::message(&m))
+        })
+    }
+
     fn delete_message(&self, channel: Id, msg: Id) -> BoxFuture<()> {
         self.with_session(move |_, s| async move { s.rest.delete_message(sf(channel), sf(msg)).await.map_err(api_err) })
     }

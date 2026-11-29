@@ -254,3 +254,23 @@ GPUI does not clip children to a parent's border radius (content masks are recta
 | Font sizes | keyword row `body-xs/medium` 12/16, actions `textButton_` body-xs/normal 12/16 | unchanged, already 12/16 | ✅ checked |
 - ✅ AutoMod « a bloqué un message dans # salon » : le salon est rendu par la mention de salon commune du contenu des messages (markdown `<#id>`, `.mention` : fond `--mention-background`, couleur `--mention-foreground`, survol et clic identiques). Le point entre « Mot-clé » et « Règle » s'aligne sur la première ligne (`align-items: flex-start`). Source : capture du client officiel du 29/11.
 - ✅ AutoMod « Mot-clé • Règle » (29/11) : `centeredRowContainer_` = `display:flex; flex-direction:row; align-items:center`, les deux `span` gardent `flex: 0 1 auto` (aucune classe), `dot_` 4×4 + `dotMargin_` `margin-inline: 8px` (768071.aad702a892d77b96.css). Le rétrécissement se fait donc au prorata de la largeur max-content de chaque texte (regex long ≈ 60 %, règle ≈ 40 %). Cause de la colonne Règle étroite : le cache de mesure du texte GPUI renvoyait, à une sonde max-content, la taille déjà repliée de l'image précédente ; la base flex de la Règle rétrécissait donc d'image en image. Le cache n'est plus réutilisé que pour la même largeur de retour à la ligne (`vendor/gpui-pre/src/elements/text.rs`).
+
+## Media hover actions (29/11)
+
+Source: web chunk `dd476ff1959306ee.js` (mosaic item hover group, function `T`), `2420b0c09d1ff9a5.js` (`renderAttachments`, `handleEditAttachment`, `renderRemoveAttachmentConfirmModal`), CDN chunk `f893afe5bb6d0cfb.js` (`ModifyMosaicAttachmentModal`), CSS `306968.b9ff7ea1eb434151.css` (`hoverButtonGroup_n2rO26`, `hoverButton_n2rO26`, `nonMediaMosaicItem_n2rO26`, `removeMosaicItemHoverButton_BwHv05`).
+
+| Item | State |
+|---|---|
+| Group top 4 / right 4, radius 5, `--background-base-low`, opacity 0 → 1 when the media or the group is hovered | ✅ |
+| Non-media items (files, audio): group at top -8 / right -8 with a 1px `--background-base-lower` outline | ✅ |
+| Buttons 6px padding + 20px icon (32px), hover `--interactive-background-hover`, active `--interactive-background-active` | ✅ |
+| Own message: pencil "Modify Attachment" (`Y8ujqr`) then trash "Delete" (`/XT3ij`, critical hover) when the message has more than one attachment or some text | ✅ |
+| Download (`1WjMbC`) only for video, clip, audio and generic files; never for images | ✅ |
+| Other people's messages: no edit or remove; embeds never get the group (only the GIF favourite star) | ✅ |
+| Button count capped at floor((width - 8) / 32), keeping the last ones | ✅ |
+| Pencil opens the Modify Attachment modal: filename disabled, description (images and videos, 1024 max), Mark as spoiler, Save; submit sends `PATCH /channels/{c}/messages/{m}` with every `{id}` plus `description` and `is_spoiler` on the edited one | ✅ |
+| Trash asks "Are you sure?" / "This will remove this attachment from this message permanently." / Remove Attachment, then PATCHes the remaining attachments | ✅ |
+| Disabled input look (opacity 0.5) | ❌ not measured against the client yet |
+| Single CLIP item hides edit and download (`"CLIP"===type&&isSingleMosaicItem`) | ❌ clips are not a separate kind in Phoenix |
+
+Note: the 2026 client has no image editor behind this pencil. It edits the attachment's alt text and spoiler flag on the sent message. "Edit Image" (`DxAYCF`, crop/rotate) exists only in the composer upload preview.

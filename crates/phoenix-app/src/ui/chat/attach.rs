@@ -35,33 +35,6 @@ fn named_icon(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
     svg().path(crate::icons::path(name)).flex_none().size(z(size)).text_color(color)
 }
 
-fn hover_download(group: SharedString, url: SharedString) -> AnyElement {
-    div()
-        .absolute()
-        .top(z(-8.))
-        .right(z(-8.))
-        .rounded(z(5.))
-        .overflow_hidden()
-        .bg(tk(idx::BACKGROUND_BASE_LOW))
-        .border_1()
-        .border_color(tk(idx::BACKGROUND_BASE_LOWER))
-        .opacity(0.)
-        .group_hover(group, |s| s.opacity(1.))
-        .child(
-            div()
-                .id(gpui::ElementId::Name(format!("dl-{url}").into()))
-                .p(z(6.))
-                .flex()
-                .cursor_pointer()
-                .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
-                .hover(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)).text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
-                .active(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_ACTIVE)).text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)))
-                .child(named_icon("download", 20., tk(idx::INTERACTIVE_TEXT_DEFAULT)))
-                .on_click(move |_, _, cx| cx.open_url(&url)),
-        )
-        .into_any_element()
-}
-
 const FILE_RULES: [(&str, &[&str]); 12] = [
     ("acrobat", &["pdf"]),
     ("sketch", &["sketch"]),
@@ -155,7 +128,7 @@ pub fn file_card(a: &Attachment) -> AnyElement {
                         .child(div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::TEXT_MUTED)).child(human_size(a.size))),
                 ),
         )
-        .when(remote, |d| d.child(hover_download(group.clone(), url.clone())))
+        .when(remote, |d| d.children(super::media_actions::bar(a, group.clone(), 432., false)))
         .into_any_element()
 }
 

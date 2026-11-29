@@ -182,6 +182,7 @@ pub enum AttachmentKind {
 
 #[derive(Clone, Debug, Default)]
 pub struct Attachment {
+    pub id: Id,
     pub filename: SharedString,
     pub url: SharedString,
     pub width: u32,

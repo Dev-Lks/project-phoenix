@@ -238,6 +238,7 @@ pub fn message(m: &api::Message) -> model::Message {
                 };
                 let proxy = if a.proxy_url.starts_with("https://") { &a.proxy_url } else { &a.url };
                 model::Attachment {
+                    id: id(a.id),
                     filename: a.filename.clone().into(),
                     url: if matches!(kind, model::AttachmentKind::File | model::AttachmentKind::Audio) { a.url.clone() } else { proxy.clone() }.into(),
                     width: a.width.unwrap_or(0),

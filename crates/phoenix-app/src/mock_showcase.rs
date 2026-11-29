@@ -5,6 +5,7 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
     let push = |author: u64, m: Message, out: &mut Vec<(u64, Message)>| out.push((author, m));
     let text = |s: &str| Message { content: s.to_owned().into(), ..Default::default() };
     let at = |kind: AttachmentKind, name: &str, w: u32, h: u32, size: u64| Attachment {
+        id: Default::default(),
         filename: name.to_owned().into(),
         url: media(name),
         width: w,

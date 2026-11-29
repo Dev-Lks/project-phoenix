@@ -28,6 +28,7 @@ pub mod mention;
 pub mod forward;
 pub mod list_message;
 pub mod message_ext;
+pub mod media_actions;
 pub mod mosaic;
 pub mod panels;
 pub mod page_scroll;
@@ -1243,6 +1244,12 @@ pub(crate) fn message(
     }
     content = content.children(invite_embed::render(app, entity, msg.author, &msg.content, cx));
     if !msg.attachments.is_empty() {
+        media_actions::set_owner((msg.author == app.me.id).then(|| media_actions::Owner {
+            channel: msg.channel,
+            message: msg.id,
+            attachments: msg.attachments.clone(),
+            has_content: !msg.content.is_empty(),
+        }));
         let visual: Vec<&Attachment> = msg.attachments.iter().filter(|a| mosaic::is_visual(a)).collect();
         if visual.len() >= 2 && crate::ui::settings::effects::inline_attachments() {
             content = content.child(mosaic::render(&visual, cx));
@@ -1254,6 +1261,7 @@ pub(crate) fn message(
                 content = content.child(attachment(a, cx));
             }
         }
+        media_actions::set_owner(None);
     }
     let spoilered = !msg.embeds.is_empty() && msg.content.contains("||") && crate::markdown::has_spoiler_link(&msg.content);
     for (ei, e) in msg.embeds.iter().filter(show_embed).enumerate() {
@@ -2290,22 +2298,27 @@ fn attachment_inner(a: &Attachment, cx: &App) -> AnyElement {
             }
             if a.kind == AttachmentKind::Video {
                 let alt = alt_text::description(a, false);
+                let hover: SharedString = format!("mhover-{}", a.url).into();
                 return div()
                     .mt(z(4.))
                     .w(z(size.0))
                     .max_w_full()
                     .relative()
+                    .group(hover.clone())
                     .child(attach::video_card(a, size, cx))
+                    .children(media_actions::bar(a, hover, size.0, true))
                     .children(alt.map(|t| alt_text::video_badge(a.url.clone(), t, attach::video_group(&a.url))))
                     .into_any_element();
             }
             let link = if a.original.is_empty() { a.url.clone() } else { a.original.clone() };
             let alt = alt_text::description(a, false);
+            let hover: SharedString = format!("mhover-{}", a.url).into();
             return div()
                 .mt(z(4.))
                 .w(z(size.0))
                 .max_w_full()
                 .relative()
+                .group(hover.clone())
                 .on_mouse_down(gpui::MouseButton::Right, move |_, _, _| panels::set_menu_media(link.clone()))
                 .child({
                     let gif = media::is_animated(&a.filename) || media::is_animated(&a.url) || media::is_animated(&a.original);
@@ -2314,13 +2327,23 @@ fn attachment_inner(a: &Attachment, cx: &App) -> AnyElement {
                     if gif { media::gif_hover(a.url.clone(), im).into_any_element() } else { im.into_any_element() }
                 })
                 .children(alt.map(|t| alt_text::badge(a.url.clone(), t)))
+                .children(media_actions::bar(a, hover, size.0, true))
                 .into_any_element();
         }
         AttachmentKind::Audio => {
             if let Some(meta) = a.voice.as_ref() {
                 return voice_message::player(&a.url, meta, cx);
             }
-            return div().mt(z(4.)).child(attach::audio_card(a, cx)).into_any_element();
+            let hover: SharedString = format!("mhover-{}", a.url).into();
+            return div()
+                .mt(z(4.))
+                .w(z(432.))
+                .max_w_full()
+                .relative()
+                .group(hover.clone())
+                .child(attach::audio_card(a, cx))
+                .children(media_actions::bar(a, hover, 432., false))
+                .into_any_element();
         }
         AttachmentKind::File if a.url.starts_with("https://") && inline && plaintext::previewable(&a.filename) => {
             if let Some(el) = plaintext::render(a, cx) {

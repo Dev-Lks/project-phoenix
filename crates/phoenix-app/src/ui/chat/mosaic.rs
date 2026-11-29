@@ -73,10 +73,19 @@ fn cell(a: &Attachment, frame: (f32, f32), k: Corners, cx: &App) -> gpui::Div {
     });
     let fav_group: gpui::SharedString = format!("gif-fav-cell-{}", a.url).into();
     let fav_id = a.url.clone();
+    let hover: gpui::SharedString = if spoiler {
+        format!("mosaic-spoiler-{}", a.url).into()
+    } else if video {
+        group.clone()
+    } else if fav.is_some() {
+        fav_group.clone()
+    } else {
+        format!("mhover-{}", a.url).into()
+    };
+    let actions = super::media_actions::bar(a, hover.clone(), frame.0, true);
     div()
         .relative()
-        .when(video, |d| d.group(group.clone()))
-        .when(fav.is_some(), |d| d.group(fav_group.clone()))
+        .group(hover)
         .overflow_hidden()
         .rounded_tl(radius(k.tl))
         .rounded_tr(radius(k.tr))
@@ -136,6 +145,7 @@ fn cell(a: &Attachment, frame: (f32, f32), k: Corners, cx: &App) -> gpui::Div {
                 )),
             )
         })
+        .children(actions)
         .when(video && !spoiler && !player, |d| {
             d.child(
                 div().absolute().inset_0().flex().items_center().justify_center().child(

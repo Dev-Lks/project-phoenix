@@ -148,6 +148,9 @@ pub trait Backend: Send + Sync + 'static {
     }
     fn send_message(&self, channel: Id, content: String, reply_to: Option<Id>) -> BoxFuture<Message>;
     fn edit_message(&self, channel: Id, id: Id, content: String) -> BoxFuture<Message>;
+    fn patch_attachments(&self, _channel: Id, _id: Id, _attachments: Vec<AttachmentPatch>) -> BoxFuture<Message> {
+        Box::pin(async { Err(BackendError("attachment edits are not supported by this backend".into())) })
+    }
     fn send_tts_message(&self, channel: Id, content: String) -> BoxFuture<Message> {
         let fut = self.send_message(channel, content, None);
         Box::pin(async move {
@@ -573,4 +576,29 @@ pub trait Backend: Send + Sync + 'static {
     fn stream_preview(&self, _stream_key: String) -> BoxFuture<Option<String>> {
         Box::pin(async { Ok(None) })
     }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AttachmentPatch {
+    pub id: Id,
+    pub description: Option<String>,
+    pub spoiler: Option<bool>,
+}
+
+pub fn attachment_patch_body(list: &[AttachmentPatch]) -> serde_json::Value {
+    serde_json::Value::Array(
+        list.iter()
+            .map(|p| {
+                let mut o = serde_json::Map::new();
+                o.insert("id".into(), serde_json::Value::String(p.id.0.to_string()));
+                if let Some(d) = &p.description {
+                    o.insert("description".into(), serde_json::Value::String(d.clone()));
+                }
+                if let Some(s) = p.spoiler {
+                    o.insert("is_spoiler".into(), serde_json::Value::Bool(s));
+                }
+                serde_json::Value::Object(o)
+            })
+            .collect(),
+    )
 }

@@ -62,16 +62,22 @@ pub struct Field {
     pub rows: usize,
     pub area: Option<Entity<TextareaState>>,
     pub max_len: Option<usize>,
+    pub disabled: bool,
     limit: Option<gpui::Subscription>,
 }
 
 impl Field {
     pub fn new(label: SharedString, placeholder: SharedString, initial: impl Into<String>) -> Self {
-        Self { label, placeholder, initial: initial.into(), input: None, rows: 1, area: None, max_len: None, limit: None }
+        Self { label, placeholder, initial: initial.into(), input: None, rows: 1, area: None, max_len: None, disabled: false, limit: None }
     }
 
     pub fn rows(mut self, rows: usize) -> Self {
         self.rows = rows.max(1);
+        self
+    }
+
+    pub fn disabled(mut self) -> Self {
+        self.disabled = true;
         self
     }
 
@@ -228,7 +234,7 @@ pub fn prepare(window: &mut Window, cx: &mut Context<PhoenixApp>) {
         Some(Modal::Form(f)) => {
             for (n, fl) in f.fields.iter_mut().enumerate() {
                 if fl.rows == 1 && fl.input.is_none() {
-                    fl.input = Some(mk(fl.placeholder.clone(), &fl.initial, n == 0));
+                    fl.input = Some(mk(fl.placeholder.clone(), &fl.initial, n == 0 && !fl.disabled));
                 }
             }
         }
@@ -482,6 +488,10 @@ pub fn input_box(i: &Entity<InputState>) -> gpui::Div {
         .child(Input::new(i).appearance(false).bordered(false).px(z(0.)).text_size(z(16.)).line_height(z(20.)))
 }
 
+fn disabled_input_box(i: &Entity<InputState>) -> gpui::Div {
+    input_box(i).opacity(0.5).child(div().absolute().inset_0().cursor(gpui::CursorStyle::OperationNotAllowed).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())).relative()
+}
+
 fn area_box(a: &Entity<TextareaState>, rows: usize) -> gpui::Div {
     div()
         .h(z(rows as f32 * 20.8 + 24.))
@@ -529,7 +539,7 @@ fn form(f: &Form, cx: &mut Context<PhoenixApp>) -> AnyElement {
         if let Some(a) = &fl.area {
             col = col.child(area_box(a, fl.rows));
         } else if let Some(i) = &fl.input {
-            col = col.child(input_box(i));
+            col = col.child(if fl.disabled { disabled_input_box(i) } else { input_box(i) });
         }
         body = body.child(col);
     }

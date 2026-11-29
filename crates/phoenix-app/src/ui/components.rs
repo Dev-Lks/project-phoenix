@@ -700,6 +700,7 @@ fn as_attachment(m: &api::UnfurledMedia, name: Option<&str>, size: u64, spoiler:
     });
     let (w, h) = m.size().unwrap_or((0, 0));
     crate::model::Attachment {
+        id: Default::default(),
         filename: base.into(),
         url: if matches!(kind, K::Image | K::Video) { m.fetch_url().to_owned() } else { m.url.clone() }.into(),
         width: w,
