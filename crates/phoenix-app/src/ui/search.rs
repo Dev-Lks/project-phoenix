@@ -893,8 +893,7 @@ fn results_panel(
                 }),
         );
     let results_scroll = crate::ui::chat::scrollbar::handle("search-results");
-    let gutter = if f32::from(results_scroll.max_offset().y) > 0. { 8. } else { 0. };
-    let mut body = div().flex().flex_col().pt(z(16.)).pl(z(16.)).pr(z(16. + gutter));
+    let mut body = div().flex().flex_col().pt(z(16.)).pl(z(16.)).pr(z(24.));
     if let Some(e) = error.filter(|_| !loading) {
         body = body.child(empty_state(e, true));
     } else if page.indexing.is_some() && page.messages.is_empty() && !loading {
