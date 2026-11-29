@@ -136,7 +136,6 @@ fn item(e: &Ent, label: gpui::SharedString, f: impl Fn(&mut PhoenixApp, &mut Con
 #[derive(Default)]
 pub struct VoiceItems {
     pub watch: Option<MenuItem>,
-    pub move_to: Option<MenuItem>,
     pub mods: Vec<MenuItem>,
 }
 
@@ -177,28 +176,6 @@ pub fn voice_items(app: &PhoenixApp, user: Id, guild: Option<Id>, e: &Ent) -> Vo
         );
     }
     let mover = has(app, Some(g), MOVE_MEMBERS);
-    if me || mover {
-        let targets: Vec<MenuItem> = app
-            .guild_channels
-            .get(&g)
-            .into_iter()
-            .flatten()
-            .filter_map(|id| app.channels.get(id))
-            .filter(|c| matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage) && c.id != vc.0)
-            .map(|c| {
-                let to = c.id;
-                if me {
-                    item(e, c.name.clone(), move |a, cx| a.join_voice(Some(to), cx))
-                } else {
-                    let to = sf(to);
-                    item(e, c.name.clone(), move |a, cx| a.voice_moderate(g, user, VoiceMod::Move(Some(to)), cx))
-                }
-            })
-            .collect();
-        if !targets.is_empty() {
-            out.move_to = Some(MenuItem::submenu(crate::t!("voice.move_to"), targets));
-        }
-    }
     if mover && !me {
         let e2 = e.clone();
         out.mods.push(MenuItem::danger(crate::t!("menu.disconnect_member"), None, move |_, _, cx: &mut App| {

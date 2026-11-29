@@ -1979,7 +1979,7 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
             gpui::MouseButton::Right,
             move |ev: &gpui::MouseDownEvent, window, cx| {
                 cx.stop_propagation();
-                crate::ui::user_menu::open(owner, tile_guild, ev.position, window);
+                crate::ui::user_menu::open_tile(owner, tile_guild, ev.position, window);
             },
         )
     };
@@ -2190,7 +2190,7 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
                                     .on_click(move |ev, window, cx| {
                                         cx.stop_propagation();
                                         MORE_USER.with(|m| m.set(Some(user)));
-                                        crate::ui::user_menu::open(user, tile_guild, ev.position(), window);
+                                        crate::ui::user_menu::open_tile(user, tile_guild, ev.position(), window);
                                     }),
                             )
                         }),

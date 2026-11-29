@@ -431,3 +431,11 @@ Source: `web.b63d846b329d6470.js` modules 806911 (`PictureInPictureVideo` conten
 | bottom right, camera | disconnect only | `pip-hangup` | ✅ |
 | bottom right, stream | viewers (compact), settings (own stream), popout (not own), stop streaming / stop watching | popout + stop | ✅ ➖ viewers and stream settings not shown |
 | click | single click does nothing; `onDoubleClick` = jump to the call | double click (`click_count ≥ 2`) | ✅ (was single click) |
+
+## Voice participant context menu (CDP, official client in a live call, 29/11)
+- ✅ Sidebar participant menu (other member, mod): `Ask to stream` / `Watch stream` first, then a separator, Profile, Mention, Message, Call, Note, Friend nickname, separator, User volume, separator, Mute, Mute soundboard, Disable video, Show verification code, Change nickname, Apps, Invite, Remove friend, Ignore, Block, separator, Roles, separator, Moderator view, Server mute, Server deafen, Disconnect, Timeout, Kick, Ban, separator, Copy ID.
+- ✅ No "Move to" submenu in the participant menu, neither for self nor for others (official 2026 client, user with MOVE_MEMBERS).
+- ✅ "Focus this participant" only from call tiles, never from the sidebar.
+- ✅ Self menu: Profile, Mention, separator, Mute, Deafen, Edit server profile, Apps, separator, Roles, separator, Moderator view, Server mute, Server deafen, separator, Copy ID.
+- ✅ Mic button right-click: Input device (subtext), Input profile (subtext), separator, Input volume, Input level, separator, Voice settings. Headset: Output device, separator, Output volume, separator, Voice settings. Soundboard: Soundboard input volume, Server settings.
+- ❌ "Ask to stream <activity>" (sent to a member who is not streaming): protocol not captured, not implemented.
