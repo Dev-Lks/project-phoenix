@@ -13,7 +13,11 @@ use phoenix_api::{
     gateway::{RawDispatchHook, ResumeState, events::Ready, expand, parse_dispatch},
 };
 
-use crate::backend::{AppEvent, ReadyData};
+use crate::{
+    backend::{AppEvent, ReadyData},
+    model::Id,
+    ui::home::data::NavEvent,
+};
 
 use super::{
     convert::{self, Adapter},
@@ -23,6 +27,7 @@ use super::{
 const NAMES: [&str; 2] = ["READY", "READY_SUPPLEMENTAL"];
 const RESUME_WINDOW: Duration = Duration::from_secs(150);
 const JOURNAL_CAP: u64 = 48 * 1024 * 1024;
+const COMPACT_AT: usize = 8192;
 
 pub fn dir() -> Option<PathBuf> {
     Some(crate::paths::cache_dir()?.join("session"))
@@ -205,6 +210,7 @@ fn load() -> Option<(Ui, Core)> {
     let ev = GatewayEvent::Ready(ready);
     cache.apply(&ev);
     let GatewayEvent::Ready(ready) = ev else { return None };
+    let me = convert::id(ready.user.id);
     let mut adapter = Adapter::new(ready.user.id, convert::Prefs::from_ready(&ready));
     let mut people = Vec::new();
     if let Some(sup) = file("READY_SUPPLEMENTAL").and_then(|p| fs::read_to_string(p).ok()) {
@@ -215,7 +221,8 @@ fn load() -> Option<(Ui, Core)> {
             people.extend(presence_events(adapter.map(&cache, &ev)));
         }
     }
-    let (last_seq, fresh) = replay(&cache, &mut adapter, &mut people);
+    let (last_seq, fresh) = replay(&cache, &mut adapter, &mut people, me);
+    compact_people(&mut people, me);
     crate::perf::span("snapshot_replayed", t0);
     let data = convert::build_ready(&cache, &ready, &adapter.prefs);
     crate::perf::span("snapshot_built", t0);
@@ -233,11 +240,31 @@ fn load() -> Option<(Ui, Core)> {
 
 fn presence_events(events: Vec<AppEvent>) -> impl Iterator<Item = AppEvent> {
     events.into_iter().filter(|e| {
-        matches!(e, AppEvent::PresenceReset | AppEvent::PresenceUpdate { .. } | AppEvent::Activities { .. } | AppEvent::Nav(crate::ui::home::data::NavEvent::Activity { .. }))
+        matches!(e, AppEvent::PresenceReset | AppEvent::PresenceUpdate { .. } | AppEvent::Activities { .. } | AppEvent::Nav(NavEvent::Activity { .. }))
     })
 }
 
-fn replay(cache: &Cache, adapter: &mut Adapter, people: &mut Vec<AppEvent>) -> (Option<u64>, bool) {
+fn compact_people(people: &mut Vec<AppEvent>, me: Id) {
+    let reset = people.iter().rposition(|e| matches!(e, AppEvent::PresenceReset));
+    let key = |e: &AppEvent| match e {
+        AppEvent::PresenceUpdate { user, .. } if *user != me => Some((0u8, *user)),
+        AppEvent::Activities { user, .. } if *user != me => Some((1, *user)),
+        AppEvent::Nav(NavEvent::Activity { user, .. }) if *user != me => Some((2, *user)),
+        _ => None,
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut keep = vec![true; people.len()];
+    for (i, e) in people.iter().enumerate().rev() {
+        if let Some(k) = key(e) {
+            keep[i] = seen.insert(k) && !(k.0 < 2 && reset.is_some_and(|r| i < r));
+        }
+    }
+    let mut keep = keep.into_iter();
+    people.retain(|_| keep.next().unwrap_or(true));
+    people.shrink_to_fit();
+}
+
+fn replay(cache: &Cache, adapter: &mut Adapter, people: &mut Vec<AppEvent>, me: Id) -> (Option<u64>, bool) {
     let Some(jp) = journal_path() else { return (None, false) };
     let Ok(f) = fs::File::open(&jp) else { return (None, false) };
     let fresh = f
@@ -247,6 +274,7 @@ fn replay(cache: &Cache, adapter: &mut Adapter, people: &mut Vec<AppEvent>) -> (
         .and_then(|t| SystemTime::now().duration_since(t).ok())
         .is_some_and(|age| age < RESUME_WINDOW);
     let mut last = None;
+    let mut compact_at = COMPACT_AT;
     for line in std::io::BufReader::new(f).lines() {
         let Ok(line) = line else { break };
         let mut parts = line.splitn(3, '\t');
@@ -257,6 +285,10 @@ fn replay(cache: &Cache, adapter: &mut Adapter, people: &mut Vec<AppEvent>) -> (
             if matches!(ev, GatewayEvent::PresenceUpdate(_)) {
                 people.extend(presence_events(nav::on_gateway(cache, &ev)));
                 people.extend(presence_events(mapped));
+                if people.len() >= compact_at {
+                    compact_people(people, me);
+                    compact_at = (people.len() * 2).max(COMPACT_AT);
+                }
             }
         }
         if let Ok(s) = seq.parse::<u64>()
@@ -322,6 +354,39 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn replayed_presence_keeps_only_the_last_state_per_user() {
+        use crate::model::Presence;
+        let me = Id(1);
+        let pu = |u: u64, presence| AppEvent::PresenceUpdate { user: Id(u), presence };
+        let acts = |u: u64| AppEvent::Activities { user: Id(u), activities: Vec::new() };
+        let nav = |u: u64, a: Option<&'static str>| AppEvent::Nav(NavEvent::Activity { user: Id(u), activity: a.map(Into::into) });
+        let mut people = vec![
+            pu(2, Presence::Online),
+            acts(2),
+            nav(2, Some("a")),
+            pu(1, Presence::Idle),
+            pu(3, Presence::Online),
+            AppEvent::PresenceReset,
+            pu(2, Presence::Dnd),
+            pu(1, Presence::Online),
+            nav(2, None),
+            pu(2, Presence::Idle),
+        ];
+        compact_people(&mut people, me);
+        let got: Vec<String> = people
+            .iter()
+            .map(|e| match e {
+                AppEvent::PresenceUpdate { user, presence } => format!("p{}:{presence:?}", user.0),
+                AppEvent::Activities { user, .. } => format!("a{}", user.0),
+                AppEvent::Nav(NavEvent::Activity { user, activity }) => format!("n{}:{activity:?}", user.0),
+                AppEvent::PresenceReset => "reset".into(),
+                _ => "other".into(),
+            })
+            .collect();
+        assert_eq!(got, ["p1:Idle", "reset", "p1:Online", "n2:None", "p2:Idle"]);
     }
 
     #[test]
