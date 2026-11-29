@@ -118,8 +118,7 @@ fn button(act: Action, a: &Attachment, owner: Option<Rc<Owner>>, url: SharedStri
                 .flex_none()
                 .size(z(20.))
                 .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
-                .group_hover(group.clone(), |s| s.text_color(tk(if critical { idx::CONTROL_CRITICAL_PRIMARY_TEXT_DEFAULT } else { idx::INTERACTIVE_TEXT_HOVER })))
-                .group_active(group, |s| s.text_color(if critical { gpui::white() } else { tk(idx::INTERACTIVE_TEXT_ACTIVE) })),
+                .group_hover(group, |s| s.text_color(tk(if critical { idx::CONTROL_CRITICAL_PRIMARY_TEXT_DEFAULT } else { idx::INTERACTIVE_TEXT_HOVER }))),
         )
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(move |_, _, cx| {
