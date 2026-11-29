@@ -223,3 +223,17 @@ Sources: the parser table of the 2026 client (`current-client/js/8b652774957c7cc
 | Channel names (sidebar, header, thread parent in the header), categories, roles, server and folder names | plain text | system colour font | `emoji_text::label` (thread parent added) | ✅ |
 | Notifications, search, inbox titles, thread titles | plain text (see f8bcd4e8) | font glyph | unchanged | ✅ |
 | Voice channel status | `parseVoiceChannelStatus` = `VOICE_CHANNEL_STATUS_RULES` (web bundle: the message rules minus inlineCode, codeBlock, br, blockQuote, autolink, url, attachmentLink, mention, roleMention, channelMention, channelOrMessageUrl, mediaPostLink, subtext, soundboard, gameMention; emoji click off) | images | sidebar status line, call header and profile voice cards: `markdown::parse_voice_status` (flag on the message parser that turns off inline code, user/role/@everyone mentions, autolinks, bare URLs and soundboard; masked links, `<#id>`, timestamps and emphasis stay) rendered by `emoji_text::voice_status` (one line, `StyledText::with_highlights` so the row hover colour still applies, emoji as images, click on a masked link = leave-link flow, click on a hidden spoiler reveals it, keyed by channel in `revealed`) | ✅ bold, italic, underline, strike, spoiler, masked links, channel mentions and timestamps (test `voice_status_keeps_styles_links_and_timestamps_only`); ✅ an emoji inside a hidden spoiler is covered by a `--spoiler-hidden-background` box of the emoji size, and a click on it reveals the spoiler like the text; ⚠ no live compare (no status set in the user's guilds on 27/11) |
+
+## Rounded corners of chat containers (29/11)
+
+GPUI does not clip children to a parent's border radius (content masks are rectangles), while the client clips every child to the `border-radius` of its container (`overflow: hidden`). Each child touching a rounded corner now carries the radius itself.
+
+| Container | Client | Phoenix | Status |
+|---|---|---|---|
+| Embed colour bar | `embedFull_` `border-inline-start: 4px` on the radius-4 article, so the bar follows the rounded top-left and bottom-left corners | ui/chat.rs `embed`: the bar is the article's own 4px start border, the 1px subtle borders sit on the inner grid (`rounded_r` 4) | ✅ (the bar was a square 4px strip sticking out of the rounded frame) |
+| Components V2 container accent | `container_rc97-L.withAccentColor_:before` 4px absolute strip clipped by the radius-8 container | ui/components.rs `container`: accent = 4px start border of the inner body (radius 7, pl 12) | ✅ |
+| Media gallery thumbnail | image clipped by the radius-8 tile | `rounded(8)` on the image | ✅ |
+| Poll answer results fill | fill clipped by the answer radius (`--radius-sm`) | fill `rounded_l`, and `rounded_r` from 99 % | ✅ |
+| AutoMod notification footer | `--background-mod-normal` footer clipped by the radius-8 card | `rounded_b(8)` | ✅ |
+| Interaction modal footer | footer clipped by the radius-8 modal | `rounded_b(8)` | ✅ |
+| Attachments, audio, file cards, invite embeds, forwards | already carry their own radii (invite banner `rounded_t`, forward spine is a separate rounded bar) | | ✅ checked |
