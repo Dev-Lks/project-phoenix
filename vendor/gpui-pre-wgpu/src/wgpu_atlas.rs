@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn polychrome_edges_clamp_to_their_own_pixels() {
-        let (w, h) = (3usize, 2usize);
+        let (w, h) = (3usize, 3usize);
         let mut px = vec![0u8; w * h * 4];
         px[(w + 1) * 4..(w + 1) * 4 + 4].copy_from_slice(&[200, 100, 50, 255]);
         let out = pad_polychrome(&px, w, h);
@@ -523,7 +523,7 @@ mod tests {
             assert_eq!(at(x, 0)[3], 0);
             assert_eq!(at(x, h + 1)[3], 0);
         }
-        assert_eq!(at(2, 3), &[200, 100, 50, 255]);
+        assert_eq!(at(2, 2), &[200, 100, 50, 255]);
         assert_eq!(at(2, 0), &[200, 100, 50, 0]);
         assert_eq!(at(0, 0), &[200, 100, 50, 0]);
         assert_eq!(at(4, 2), &[200, 100, 50, 0]);
