@@ -112,8 +112,8 @@ pub fn topic(ch: &Channel) -> Option<String> {
     crate::guild_live::stage_topic(ch.guild?.0, ch.id.0).filter(|t| !t.is_empty())
 }
 
-pub fn tile_users(ch: &Channel) -> Vec<Id> {
-    if ch.kind == ChannelKind::Stage { speakers(ch) } else { ch.voice_users.clone() }
+pub fn tile_users(app: &PhoenixApp, ch: &Channel) -> Vec<Id> {
+    if ch.kind == ChannelKind::Stage { speakers(ch) } else { crate::ui::call_view::members(app, ch).to_vec() }
 }
 
 pub fn show_start(app: &PhoenixApp, ch: &Channel) -> bool {

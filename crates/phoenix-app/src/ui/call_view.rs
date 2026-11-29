@@ -85,6 +85,10 @@ pub const SPLIT_VOICE_H: f32 = 240.;
 pub const SPLIT_POPPED_H: f32 = 154.;
 pub const SPLIT_CHAT_RESERVE: f32 = 200.;
 
+pub fn members<'a>(app: &'a PhoenixApp, ch: &'a crate::model::Channel) -> &'a [Id] {
+    if ch.guild.is_none() { app.parity.call_users.get(&ch.id).map_or(&[][..], Vec::as_slice) } else { &ch.voice_users }
+}
+
 pub fn private_split(app: &PhoenixApp) -> bool {
     active(app) && app.voice_channel.and_then(|c| app.channels.get(&c)).is_some_and(|c| c.guild.is_none())
 }
@@ -334,8 +338,8 @@ fn render_lobby(app: &PhoenixApp, ch_id: Id, window: &mut Window, cx: &mut Conte
     let ch = app.channels.get(&ch_id)?;
     let zoom = crate::theme::zoom();
     let name = crate::ui::dm_profile_panel::channel_name(app, ch);
-    let names: Vec<String> = ch.voice_users.iter().map(|&u| crate::ui::sidebar::voice_user_name(app, u).to_string()).collect();
-    let preview: Vec<Id> = ch.voice_users.iter().copied().take(5).collect();
+    let names: Vec<String> = members(app, ch).iter().map(|&u| crate::ui::sidebar::voice_user_name(app, u).to_string()).collect();
+    let preview: Vec<Id> = members(app, ch).iter().copied().take(5).collect();
     let can_connect = lobby_can_connect(app, ch_id);
     let tiles_el = (!preview.is_empty()).then(|| {
         let row = |slice: &[Id], cx: &mut Context<PhoenixApp>| {
@@ -602,7 +606,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     let zoom = crate::theme::zoom();
 
     let stage = ch.kind == ChannelKind::Stage;
-    let mut tiles = call_tiles(app, ch_id, &crate::ui::stage::tile_users(ch));
+    let mut tiles = call_tiles(app, ch_id, &crate::ui::stage::tile_users(app, ch));
     if stage {
         tiles.retain(|t| !t.invite);
     }
@@ -636,7 +640,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     } else {
         grid_layer(app, &tiles, gw, gh, fade, cx)
     };
-    report_video_view(app, &ch.voice_users, focused.and_then(|i| tiles.get(i)), zoom * window.scale_factor());
+    report_video_view(app, members(app, ch), focused.and_then(|i| tiles.get(i)), zoom * window.scale_factor());
 
     let toasts = crate::ui::call_toasts::render(app, ch_id, window, cx);
     let call = div()
@@ -715,7 +719,7 @@ pub fn render_private(app: &PhoenixApp, header: gpui::Div, window: &mut Window, 
     let column_h = f32::from(vp.height) / zoom - 32.;
     let w = (f32::from(vp.width) / zoom - crate::theme::m::SERVER_BAR_W - crate::ui::sidebar_resize::width() - 16.).max(100.);
     let popped = crate::ui::call_popout::is_open();
-    let tiles = call_tiles(app, ch_id, &ch.voice_users);
+    let tiles = call_tiles(app, ch_id, members(app, ch));
     let video = tiles.iter().any(|tile| tile.stream || crate::ui::voice_panel::flags(tile.user).video);
     let max = (column_h - SPLIT_CHAT_RESERVE).max(SPLIT_MIN_H);
     let h = if popped { SPLIT_POPPED_H } else { split_height(stored_split_height(), column_h, video) };
@@ -744,7 +748,7 @@ pub fn render_private(app: &PhoenixApp, header: gpui::Div, window: &mut Window, 
             .children(tiles.iter().map(|tile| render_tile(app, tile, tw, th, tw, fade, cx)))
             .into_any_element()
     } else {
-        let users: Vec<Id> = ch.voice_users.clone();
+        let users: Vec<Id> = members(app, ch).to_vec();
         let size = voice_avatar_size(users.len(), w);
         div()
             .flex_1()
@@ -1879,7 +1883,7 @@ pub fn stream_image(owner: Id, own: bool) -> Option<std::sync::Arc<gpui::RenderI
 }
 
 pub fn stream_key_in(app: &PhoenixApp, owner: Id) -> Option<String> {
-    let (id, ch) = app.channels.iter().find(|(_, c)| c.voice_users.contains(&owner))?;
+    let (id, ch) = app.channels.iter().find(|(_, c)| members(app, c).contains(&owner))?;
     Some(crate::voice::stream::key(ch.guild.map(|g| g.0), id.0, owner.0))
 }
 

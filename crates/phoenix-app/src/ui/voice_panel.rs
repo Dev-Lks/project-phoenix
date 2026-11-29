@@ -773,7 +773,7 @@ pub fn voice_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoE
     const OK: (usize, usize) = (idx::TEXT_FEEDBACK_POSITIVE, idx::BACKGROUND_FEEDBACK_MOD_POSITIVE);
     const WARN: (usize, usize) = (idx::TEXT_FEEDBACK_WARNING, idx::BACKGROUND_FEEDBACK_MOD_WARNING);
     const BAD: (usize, usize) = (idx::TEXT_FEEDBACK_CRITICAL, idx::BACKGROUND_FEEDBACK_MOD_CRITICAL);
-    let (key, kind) = v.status.label(channel_has_video(ch.map_or(&[][..], |c| &c.voice_users[..])));
+    let (key, kind) = v.status.label(channel_has_video(ch.map_or(&[][..], |c| crate::ui::call_view::members(app, c))));
     let title = crate::t!(key);
     let (fg, bg) = match kind {
         crate::voice::StatusKind::Connected => match v.quality() {
@@ -963,7 +963,7 @@ pub fn server_tag(tag: &(SharedString, Option<SharedString>), size: f32) -> AnyE
 pub fn voice_user_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, user: Id) -> AnyElement {
     let u = app.users.get(&user);
     let me = user == app.me.id;
-    let in_call = app.voice_channel.is_some_and(|ch| app.channels.get(&ch).is_some_and(|c| c.voice_users.contains(&user)));
+    let in_call = app.voice_channel.is_some_and(|ch| app.channels.get(&ch).is_some_and(|c| crate::ui::call_view::members(app, c).contains(&user)));
     let local_muted = !me && prefs().lock().user(user).muted;
     let speaking = app.voice.is_speaking(user) && !local_muted;
     let mut f = flags(user);

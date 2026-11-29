@@ -408,6 +408,26 @@ mod tests {
     }
 
     #[gpui::test]
+    fn dm_call_lists_ourselves_next_to_the_peer(cx: &mut gpui::TestAppContext) {
+        use crate::backend::AppEvent;
+        let window = voice_app(cx);
+        window
+            .update(cx, |app, _, cx| {
+                let dm = app.channels.values().find(|c| c.guild.is_none() && !c.voice_users.is_empty()).unwrap();
+                let (dm, peer) = (dm.id, dm.voice_users[0]);
+                let me = app.me.id;
+                app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: Some(dm), user: peer, own: false }, cx);
+                app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: Some(dm), user: me, own: true }, cx);
+                assert_eq!(app.voice_channel, Some(dm));
+                assert_eq!(crate::ui::call_view::members(app, &app.channels[&dm]), [peer, me]);
+                assert_eq!(app.channels[&dm].voice_users, [peer], "the DM recipient was overwritten");
+                app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: None, user: me, own: true }, cx);
+                assert_eq!(crate::ui::call_view::members(app, &app.channels[&dm]), [peer]);
+            })
+            .unwrap();
+    }
+
+    #[gpui::test]
     fn leaving_voice_in_another_guild_or_a_dm_keeps_the_member(cx: &mut gpui::TestAppContext) {
         use crate::backend::AppEvent;
         use crate::model::Id;

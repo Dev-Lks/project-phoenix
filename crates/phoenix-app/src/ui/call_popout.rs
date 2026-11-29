@@ -232,7 +232,7 @@ impl gpui::Render for CallPopoutView {
         let ch_name = app.channels.get(&ch_id).map(|c| crate::ui::dm_profile_panel::channel_name(app, c)).unwrap_or_else(|| crate::t!("call.title"));
         let mut tiles = Vec::new();
         if let Some(ch) = app.channels.get(&ch_id) {
-            for &u in &ch.voice_users {
+            for &u in crate::ui::call_view::members(app, ch) {
                 if crate::ui::voice_panel::flags(u).stream {
                     tiles.push((u, true));
                 }
