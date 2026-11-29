@@ -1148,6 +1148,16 @@ fn changelog_modal(cx: &mut Cx) -> AnyElement {
     crate::ui::modal::frame("settings-changelog", close, card)
 }
 
+pub fn modal_inset(css_w: f32) -> Option<f32> {
+    if css_w <= 1080. {
+        None
+    } else if css_w <= 1600. {
+        Some(40.)
+    } else {
+        Some(40. + crate::theme::m::TITLE_BAR_H)
+    }
+}
+
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> Option<AnyElement> {
     let s = app.settings.as_ref()?;
     if s.page == Page::Profiles {
@@ -1202,12 +1212,12 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> Option<AnyE
                 })
                 .child(page(app, cx)),
         );
+    let inset = modal_inset(f32::from(window.viewport_size().width) / crate::theme::zoom());
     let card = crate::ui::a11y::named(div().id("user-settings-card"), gpui::Role::Dialog, || crate::t!("a11y.user_settings"))
         .size_full()
         .max_w(z(1400.))
-        .rounded(z(12.))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
+        .when(inset.is_some(), |d| d.rounded(z(12.)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))))
+        .when(inset.is_none(), |d| d.pt(z(crate::theme::m::TITLE_BAR_H)))
         .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
         .overflow_hidden()
         .occlude()
@@ -1239,7 +1249,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> Option<AnyE
                 "user-settings",
                 div()
                     .absolute()
-                    .inset(z(40.))
+                    .inset(z(inset.unwrap_or(0.)))
                     .flex()
                     .justify_center()
                     .child(card.on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())),
@@ -1250,4 +1260,18 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> Option<AnyE
             .when_some(hwaccel, |d, on| d.child(hwaccel_modal(on, cx)))
             .into_any_element(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::modal_inset;
+
+    #[test]
+    fn settings_modal_follows_the_client_container_queries() {
+        assert_eq!(modal_inset(940.), None);
+        assert_eq!(modal_inset(1080.), None);
+        assert_eq!(modal_inset(1081.), Some(40.));
+        assert_eq!(modal_inset(1600.), Some(40.));
+        assert_eq!(modal_inset(1920.), Some(40. + crate::theme::m::TITLE_BAR_H));
+    }
 }
