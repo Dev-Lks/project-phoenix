@@ -101,6 +101,29 @@ fn main() -> anyhow::Result<()> {
                     "account" => page(app, settings::Page::MyAccount, cx),
                     "status" => app.toggle_status_picker(window, cx),
                     "switcher" => app.open_switcher(window, cx),
+                    m if m.starts_with("ctx-") => {
+                        use phoenix_app::{model::Id, ui::extra_menus::{Target, open}};
+                        let g = app.guilds.first().map(|g| g.id);
+                        app.select_guild(g, cx);
+                        if let Some(general) = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "general").map(|c| c.id) {
+                            app.select_channel(general, cx);
+                        }
+                        app.prefs.synced.developer_mode = true;
+                        let at = gpui::point(px(560.), px(260.));
+                        let ch = app.selected_channel.unwrap_or_default();
+                        match &m["ctx-".len()..] {
+                            "channel-mention" => open(Target::ChannelMention(ch), at, window),
+                            "role-mention" => open(Target::RoleMention { guild: g.unwrap_or_default(), role: 1 }, at, window),
+                            "unknown-user" => phoenix_app::ui::user_menu::open(Id(424242424242), g, at, window),
+                            "sound" => open(Target::Sound { id: Id(1), guild: g }, at, window),
+                            "attachment-link" => open(
+                                Target::AttachmentLink { url: "https://cdn.discordapp.com/attachments/1/2/notes.txt".into(), name: "notes.txt".into() },
+                                at,
+                                window,
+                            ),
+                            _ => {}
+                        }
+                    }
                     "emoji" => pickers::open(app, pickers::Tab::Emoji, pickers::EmojiTarget::Composer, window, cx),
                     "reaction" => {
                         let g = app.guilds.first().map(|g| g.id);
