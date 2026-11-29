@@ -87,10 +87,10 @@ fn reduced() -> bool {
 }
 
 pub fn shake_offset(frame: u32, intensity: f32) -> (f32, f32) {
-    if frame % 2 == 0 {
+    if frame.is_multiple_of(2) {
         return (0., 0.);
     }
-    let dir = if (frame / 2) % 2 == 0 { 1. } else { -1. };
+    let dir = if (frame / 2).is_multiple_of(2) { 1. } else { -1. };
     let h = frame.wrapping_mul(2_654_435_761).rotate_left(13) as f32 / u32::MAX as f32;
     (dir * intensity, (h * 2. - 1.) * intensity)
 }
