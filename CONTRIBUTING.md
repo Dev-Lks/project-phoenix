@@ -79,9 +79,16 @@ The rule for recomputing the percentage is in the same file.
 
 ## Pull requests
 
-Code written with AI is fine. We don't care how the code was produced. You are responsible for what you submit, though: you need to understand it, test it, and be able to answer questions about it in review.
+Using AI to save time is fine. The maintainer uses it too, and we don't care how the code was produced. But you have to master what you write and what you submit: understand it, test it, and be able to answer questions about it in review. Code quality has to be good, and verified.
 
-Every contribution goes through a pull request, no exceptions. Each one is reviewed and QA'd: screenshots, before/after, and checks against the official client.
+Every contribution goes through a pull request, no exceptions. Each PR includes a QA section, filled in by you, in the PR itself (the [PR template](.github/pull_request_template.md) has it):
+
+- **Tests**: the unit tests you added, and `cargo test --workspace` run.
+- **Before/after screenshots**, mandatory for anything visual, plus a GIF when something moves.
+- **Before/after benchmarks**: frame time and RAM, no regression, and a reasonable effort to optimise. Run `scripts/bench/run.sh --no-window` on `main` and on your branch (or `cargo run --profile bench -p phoenix-app --example bench` for the headless numbers only) and paste both results. See [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+- **A check against the official client**: same view, same window size and zoom.
+
+The maintainer then reviews every PR personally before it is merged. The goal is simple: ship the best client we can to the people using it.
 
 - Keep PRs focused; one topic each.
 - Visible changes need before/after screenshots, and before/after GIFs when something moves, made with demo data (see [Screenshots and GIFs](#screenshots-and-gifs)).
