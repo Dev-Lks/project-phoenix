@@ -1005,6 +1005,14 @@ pub(crate) fn mutual_guild_stack(guilds: &[&crate::model::Guild]) -> Option<Div>
     })))
 }
 
+pub(crate) fn mutual_guilds_in_rail_order<'a>(p: &Profile, app: &'a PhoenixApp) -> Vec<&'a crate::model::Guild> {
+    crate::ui::server_bar::flat_guild_order(app)
+        .into_iter()
+        .filter(|id| p.mutual_guild_ids.contains(id))
+        .filter_map(|id| app.guilds.iter().find(|g| g.id == id))
+        .collect()
+}
+
 pub(crate) fn mutuals_row(p: &Profile, uid: Id, app: &PhoenixApp, e: &gpui::Entity<PhoenixApp>) -> Option<Div> {
     let friends = p.mutual_friends_count;
     let servers = p.mutual_guilds;
@@ -1028,7 +1036,7 @@ pub(crate) fn mutuals_row(p: &Profile, uid: Id, app: &PhoenixApp, e: &gpui::Enti
             .hover(|s| s.underline())
             .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_profile_modal_at(uid, tab, cx)))
     };
-    let guilds: Vec<&crate::model::Guild> = p.mutual_guild_ids.iter().filter_map(|id| app.guilds.iter().find(|g| g.id == *id)).collect();
+    let guilds = mutual_guilds_in_rail_order(p, app);
     let stack = div().flex().children(p.mutual_friends.iter().take(3).enumerate().map(|(n, u)| {
         div().when(n < 2.min(p.mutual_friends.len().saturating_sub(1)), |d| d.mr(z(-3.))).child(crate::ui::avatar(Some(u), 16.))
     }));
@@ -1515,6 +1523,7 @@ pub const TAB_WISHLIST: u8 = 4;
 thread_local! {
     static ROLES_EXPANDED: std::cell::RefCell<std::collections::HashSet<Id>> = std::cell::RefCell::new(std::collections::HashSet::new());
     static PANEL_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
+    static TABS_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
     static MODAL_TAB: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
 }
 
@@ -1778,9 +1787,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
     };
 
     let mutual_f = i.prof.map(|p| p.mutual_friends_count).unwrap_or(0);
-    let shared_servers: Vec<_> = i.prof.into_iter().flat_map(|p| p.mutual_guild_ids.iter())
-        .filter_map(|id| app.guilds.iter().find(|guild| guild.id == *id))
-        .collect();
+    let shared_servers = i.prof.map(|p| mutual_guilds_in_rail_order(p, app)).unwrap_or_default();
     let mutual_s = shared_servers.len();
     let board = crate::ui::profile_board::get(app, uid, cx);
     let has_board = !board.is_empty();
@@ -1953,22 +1960,55 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
         .flex()
         .flex_col()
         .pt(z(20.))
-        .child(
+        .child({
+            let th = TABS_SCROLL.with(|h| h.clone());
+            let vw = f32::from(th.bounds().size.width);
+            let max = f32::from(th.max_offset().x);
+            let thumb = (vw > 0. && max > 0.).then(|| {
+                let off = (-f32::from(th.offset().x)).clamp(0., max);
+                let len = (vw * vw / (vw + max)).max(f32::from(z(40.))).min(vw);
+                let left = (vw - len) * off / max;
+                div()
+                    .absolute()
+                    .bottom(z(2.))
+                    .h(z(4.))
+                    .left(gpui::px(left) + z(2.))
+                    .w(gpui::px(len) - z(4.))
+                    .rounded(z(4.))
+                    .group_hover("profile-modal-tabbar", |s| s.bg(c(tok(idx::SCROLLBAR_THIN_THUMB))))
+            });
             div()
-                .id("profile-modal-tabs")
-                .flex()
-                .ml(z(GUTTER))
-                .mr(z(16.))
-                .mt(z(4.))
-                .overflow_x_scroll()
-                .border_b_1()
-                .border_color(c(tok(idx::BORDER_SUBTLE)))
-                .children(has_board.then(|| tab(TAB_BOARD, crate::t!("pe.tab.board"))))
-                .child(tab(0, crate::t!("profile.activity")))
-                .children(has_wishlist.then(|| tab(TAB_WISHLIST, crate::t!("pe.tab.wishlist"))))
-                .children((!me).then(|| tab(TAB_FRIENDS, if i.prof.is_some() { mutual_tab_label(mutual_f, "profile.tab_no_mutual_friends", "profile.mutual_friends") } else { crate::t!("profile.shared_friends") })))
-                .children((!me).then(|| tab(TAB_SERVERS, if i.prof.is_some() { mutual_tab_label(mutual_s, "profile.tab_no_mutual_servers", "profile.mutual_servers") } else { crate::t!("profile.shared_servers") }))),
-        )
+                .group("profile-modal-tabbar")
+                .relative()
+                .flex_none()
+                .ml(z(GUTTER - 4.))
+                .mr(z(-4.))
+                .mt(z(-4.))
+                .mb(z(-14.))
+                .child(
+                    div()
+                        .id("profile-modal-tabbar")
+                        .overflow_x_scroll()
+                        .track_scroll(&th)
+                        .pt(z(4.))
+                        .pl(z(4.))
+                        .pr(z(20.))
+                        .pb(z(12.))
+                        .child(
+                            div()
+                                .flex()
+                                .min_w_full()
+                                .border_b_1()
+                                .border_color(c(tok(idx::BORDER_SUBTLE)))
+                                .children(has_board.then(|| tab(TAB_BOARD, crate::t!("pe.tab.board"))))
+                                .child(tab(0, crate::t!("profile.activity")))
+                                .children(has_wishlist.then(|| tab(TAB_WISHLIST, crate::t!("pe.tab.wishlist"))))
+                                .children((!me).then(|| tab(TAB_FRIENDS, if i.prof.is_some() { mutual_tab_label(mutual_f, "profile.tab_no_mutual_friends", "profile.mutual_friends") } else { crate::t!("profile.shared_friends") })))
+                                .children((!me).then(|| tab(TAB_SERVERS, if i.prof.is_some() { mutual_tab_label(mutual_s, "profile.tab_no_mutual_servers", "profile.mutual_servers") } else { crate::t!("profile.shared_servers") }))),
+                        ),
+                )
+                .children(thumb)
+        })
         .child({
             let h = PANEL_SCROLL.with(|h| h.clone());
             let vh = f32::from(h.bounds().size.height);

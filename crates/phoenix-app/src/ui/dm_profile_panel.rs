@@ -22,6 +22,7 @@ thread_local! {
     static REVEALED: Cell<Option<Id>> = const { Cell::new(None) };
     static TICK_WANTED: Cell<Option<Instant>> = const { Cell::new(None) };
     static TICKING: Cell<bool> = const { Cell::new(false) };
+    static PANEL_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
 }
 
 pub fn is_group_dm(app: &PhoenixApp, channel: Id) -> bool {
@@ -764,7 +765,6 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
             .h(z(144.))
             .mb(z(8.))
             .child(banner_gated(&i, 105., 6., !crate::ui::states::hovered(panel_hover)))
-            .child(banner_buttons(app, uid, None, 8., cx))
             .child(div().absolute().left(z(avatar_x)).top(z(avatar_y)).child(avatar_block(&i, 80., 6., ring_bg)))
             .children(
                 crate::ui::profile_toolbar::status(app, uid, None, crate::ui::profile_toolbar::Layout::Sidebar, theme.is_some(), i.custom.clone(), cx)
@@ -863,7 +863,7 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
                 .child(crate::t!("profile.view_full")),
         );
         vec![
-            div().id("dm-panel-scroll").flex_1().min_h_0().overflow_y_scroll().child(header).child(body).into_any_element(),
+            div().id("dm-panel-scroll").flex_1().min_h_0().overflow_y_scroll().track_scroll(&PANEL_SCROLL.with(|h| h.clone())).child(header).child(body).into_any_element(),
             footer.into_any_element(),
         ]
     };
@@ -887,6 +887,10 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
                 .flex_col()
                 .children(content)
                 .children(effect)
+                .children((!hidden).then(|| {
+                    let dy = PANEL_SCROLL.with(|h| h.offset().y);
+                    div().absolute().top(dy).left_0().right_0().child(banner_buttons(app, uid, None, 8., cx))
+                }))
                 .children(if hidden { None } else { crate::ui::profile_toolbar::scrim(uid, crate::ui::profile_toolbar::Layout::Sidebar) })
                 .children(if hidden { None } else { crate::ui::profile_toolbar::toast(uid, 105.) }),
         );
