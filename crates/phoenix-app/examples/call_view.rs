@@ -95,6 +95,7 @@ fn main() -> anyhow::Result<()> {
                     app.channels.values().find(|c| c.name.as_ref() == "Lounge").map(|c| c.id)
                 };
                 let Some(lounge) = target else { return };
+                let recipients = app.channels.get(&lounge).map(|c| c.voice_users.clone()).unwrap_or_default();
                 if dm && let Some(ch) = app.channels.get_mut(&lounge) {
                     ch.voice_users = vec![me, Id(3), Id(4), Id(5), Id(6), Id(7)];
                 }
@@ -114,6 +115,12 @@ fn main() -> anyhow::Result<()> {
                     && let Some(ch) = app.channels.get_mut(&lounge)
                 {
                     ch.voice_users = std::iter::once(me).chain((3..).map(Id).take(n.saturating_sub(1) as usize)).collect();
+                }
+                if dm && let Some(ch) = app.channels.get_mut(&lounge) {
+                    let users = std::mem::replace(&mut ch.voice_users, recipients);
+                    for user in users {
+                        app.handle_event(phoenix_app::backend::AppEvent::VoiceStateUpdate { guild: None, channel: Some(lounge), user, own: user == me }, cx);
+                    }
                 }
                 phoenix_app::voice::start_time::set_channel_status(lounge.0, vc_status.as_deref());
                 app.voice_channel = Some(lounge);
