@@ -83,6 +83,7 @@ thread_local! {
     static ORBS: Cell<Option<u64>> = const { Cell::new(None) };
     static SALES: RefCell<std::collections::HashMap<u64, (i64, u32, String)>> = RefCell::new(std::collections::HashMap::new());
     static BALANCE_ASKED: Cell<bool> = const { Cell::new(false) };
+    static SEARCH_OPEN: Cell<bool> = const { Cell::new(false) };
     static SEARCH: RefCell<Option<gpui::Entity<gpui_component::input::InputState>>> = const { RefCell::new(None) };
     static WISHED: RefCell<Vec<crate::ui::profile_wishlist::WishItem>> = const { RefCell::new(Vec::new()) };
     static WISH_HOVER: RefCell<Option<SharedString>> = const { RefCell::new(None) };
@@ -520,8 +521,13 @@ fn search_input(window: &mut Window, cx: &mut Context<PhoenixApp>) -> gpui::Enti
     let i = cx.new(|cx| gpui_component::input::InputState::new(window, cx).placeholder(crate::t!(SEARCH_PLACEHOLDER)));
     crate::ui::locale_inputs::keep_placeholder(&i, SEARCH_PLACEHOLDER, window, cx);
     cx.subscribe_in(&i, window, |_: &mut PhoenixApp, _, ev: &gpui_component::input::InputEvent, _, cx| {
-        if let gpui_component::input::InputEvent::Change = ev {
-            cx.notify();
+        match ev {
+            gpui_component::input::InputEvent::Change => cx.notify(),
+            gpui_component::input::InputEvent::Blur => {
+                SEARCH_OPEN.with(|o| o.set(false));
+                cx.notify();
+            }
+            _ => {}
         }
     })
     .detach();
@@ -530,6 +536,12 @@ fn search_input(window: &mut Window, cx: &mut Context<PhoenixApp>) -> gpui::Enti
 }
 
 pub const ORBS_TAB: usize = 2;
+
+pub const NARROW_HEADER_W: f32 = 800.;
+
+pub fn search_collapsed(header_w: f32, open: bool, query: &str) -> bool {
+    header_w < NARROW_HEADER_W && !open && query.is_empty()
+}
 
 pub fn select_tab(i: usize) {
     TAB.with(|t| t.set(i));
@@ -559,6 +571,8 @@ fn header(width: f32, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl
     let carets = [false, true, false, true];
     let sel = TAB.with(Cell::get);
     let compact = width < 980.;
+    let collapsed = search_collapsed(width, SEARCH_OPEN.with(Cell::get), &search.read(cx).value());
+    let search_focus = search.clone();
     let mut nav = div().flex_none().flex().items_center().gap(z(if compact { 16. } else { 32. })).ml(z(if compact { 16. } else { 44. }));
     for (i, (label, caret)) in tabs.into_iter().zip(carets).enumerate() {
         nav = nav.child(
@@ -624,7 +638,19 @@ fn header(width: f32, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl
                 .items_center()
                 .justify_end()
                 .gap(z(if compact { 8. } else { 10. }))
-                .child(
+                .child(if collapsed {
+                    pill("shop-search-icon")
+                        .w(z(32.))
+                        .border_1()
+                        .border_color(tk(idx::BORDER_MUTED))
+                        .on_click(cx.listener(move |_, _, window, cx| {
+                            SEARCH_OPEN.with(|o| o.set(true));
+                            search_focus.update(cx, |s, cx| s.focus(window, cx));
+                            cx.notify();
+                        }))
+                        .child(glyph("search", 16., tk(idx::INTERACTIVE_TEXT_DEFAULT)))
+                        .into_any_element()
+                } else {
                     div()
                         .flex_1()
                         .min_w(z(120.))
@@ -645,8 +671,9 @@ fn header(width: f32, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl
                             div().flex_1().min_w_0().child(
                                 gpui_component::input::Input::new(&search).appearance(false).bordered(false).pl(z(0.)).text_size(z(14.)),
                             ),
-                        ),
-                )
+                        )
+                        .into_any_element()
+                })
                 .child(pill("shop-wishlist").w(z(32.)).child(glyph("heart", 16., tk(idx::INTERACTIVE_TEXT_DEFAULT))))
                 .child(
                     pill("shop-orbs")
@@ -1547,7 +1574,16 @@ pub fn render(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoeni
 
 #[cfg(test)]
 mod tests {
-    use super::{discount, parse, wish_click_pink, wish_click_scale, wish_pulse_scale};
+    use super::{discount, parse, search_collapsed, wish_click_pink, wish_click_scale, wish_pulse_scale};
+
+    #[test]
+    fn shop_search_folds_into_an_icon_below_800px() {
+        assert!(search_collapsed(628., false, ""));
+        assert!(search_collapsed(799., false, ""));
+        assert!(!search_collapsed(800., false, ""));
+        assert!(!search_collapsed(628., true, ""));
+        assert!(!search_collapsed(628., false, "deco"));
+    }
 
     #[test]
     fn wishlist_heart_follows_the_client_keyframes() {
