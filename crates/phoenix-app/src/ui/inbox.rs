@@ -1293,6 +1293,7 @@ fn unread_jump_button(id: Id) -> gpui::Stateful<gpui::Div> {
         .cursor_pointer()
         .child(
             div()
+                .id(("inbox-unread-jump-text", id.0))
                 .text_size(z(12.))
                 .line_height(z(16.))
                 .font_weight(FontWeight::MEDIUM)
