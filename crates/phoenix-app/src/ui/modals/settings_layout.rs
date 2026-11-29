@@ -132,7 +132,9 @@ pub fn close_tools(cx: &mut Context<PhoenixApp>) -> gpui::Div {
                 .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))).border_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))).text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
                 .active(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_ACTIVE))).border_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))).text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))))
                 .on_click(cx.listener(|_, _, _, cx| {
-                    close_modal();
+                    if !crate::ui::unsaved::block() {
+                        close_modal();
+                    }
                     cx.notify();
                 }))
                 .child(gpui::svg().path(crate::icons::path("close-small")).size(z(18.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).group_hover("settings-close", |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))),
@@ -187,6 +189,9 @@ fn overlay_ex(
     fixed: bool,
     cx: &mut Context<PhoenixApp>,
 ) -> AnyElement {
+    let pick = guarded_pick(pick);
+    crate::ui::unsaved::end();
+    let notice = notice.or_else(leaving_bar);
     let mut side = div().flex_1().min_w_0().overflow_hidden().flex().flex_col();
     for (n, it) in side_items.into_iter().enumerate() {
         side = side.child(match it {
@@ -307,8 +312,46 @@ pub struct BarText {
 pub fn unsaved_bar_with(text: BarText, reset: Act, save: Option<Act>, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let critical = text.error.is_some();
     let message = text.error.or(text.message).unwrap_or_else(|| crate::t!("admin.unsaved"));
+    crate::ui::unsaved::mark(message.clone());
     let save_label = text.save.unwrap_or_else(|| crate::t!("admin.save_changes"));
     let save_disabled = text.save_disabled;
+    type Click = Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App)>;
+    let on_reset: Click = Rc::new(cx.listener(move |a, _, w, cx| {
+        reset(a, w, cx);
+        cx.notify();
+    }));
+    let on_save: Option<Click> = save.map(|save| {
+        Rc::new(cx.listener(move |a, _, w, cx| {
+            save(a, w, cx);
+            cx.notify();
+        })) as Click
+    });
+    let paint: crate::ui::unsaved::Paint = Rc::new(move |p| {
+        let on_reset = on_reset.clone();
+        bar_frame(message.clone(), p)
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .justify_end()
+                    .gap(z(10.))
+                    .child(reset_link().id("unsaved-reset").cursor_pointer().hover(|s| s.underline()).on_click(move |e, w, cx| on_reset(e, w, cx)))
+                    .children(on_save.clone().map(|on_save| {
+                        save_button(save_label.clone())
+                            .id("unsaved-save")
+                            .cursor_pointer()
+                            .hover(|s| s.bg(c(tok(idx::CONTROL_CONNECTED_BACKGROUND_HOVER))))
+                            .active(|s| s.bg(c(tok(idx::CONTROL_CONNECTED_BACKGROUND_ACTIVE))))
+                            .when(save_disabled, |d| d.opacity(0.5).cursor_not_allowed())
+                            .when(!save_disabled, |d| d.on_click(move |e, w, cx| on_save(e, w, cx)))
+                    })),
+            )
+            .into_any_element()
+    });
+    crate::ui::unsaved::animate(paint, critical)
+}
+
+fn bar_frame(message: SharedString, p: crate::ui::unsaved::Palette) -> gpui::Div {
     div()
         .pt(z(10.))
         .pb(z(10.))
@@ -316,77 +359,49 @@ pub fn unsaved_bar_with(text: BarText, reset: Act, save: Option<Act>, cx: &mut C
         .pr(z(10.))
         .rounded(z(8.))
         .border_1()
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
+        .border_color(p.border)
         .overflow_hidden()
-        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGHEST)))
+        .bg(p.bg)
         .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.2), offset: gpui::point(z(0.), z(2.)), blur_radius: z(10.), spread_radius: z(0.), inset: false }])
         .flex()
         .items_center()
         .justify_between()
-        .child(
-            div()
-                .flex_shrink(1.)
-                .min_w_0()
-                .truncate()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(c(tok(if critical { idx::TEXT_FEEDBACK_CRITICAL } else { idx::WHITE })))
-                .child(message),
-        )
-        .child(
-            div()
-                .flex_none()
-                .flex()
-                .justify_end()
-                .gap(z(10.))
-                .child(
-                    div()
-                        .id("unsaved-reset")
-                        .h(z(32.))
-                        .flex()
-                        .items_center()
-                        .text_size(z(14.))
-                        .line_height(z(18.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(c(tok(idx::BRAND_360)))
-                        .cursor_pointer()
-                        .hover(|s| s.underline())
-                        .on_click(cx.listener(move |a, _, w, cx| {
-                            reset(a, w, cx);
-                            cx.notify();
-                        }))
-                        .child(crate::t!("admin.reset")),
-                )
-                .children(save.map(|save| {
-                    div()
-                        .id("unsaved-save")
-                        .h(z(32.))
-                        .px(z(12.))
-                        .rounded(z(8.))
-                        .border_1()
-                        .border_color(c(tok(idx::CONTROL_CONNECTED_BORDER_DEFAULT)))
-                        .bg(c(tok(idx::CONTROL_CONNECTED_BACKGROUND_DEFAULT)))
-                        .hover(|s| s.bg(c(tok(idx::CONTROL_CONNECTED_BACKGROUND_HOVER))))
-                        .active(|s| s.bg(c(tok(idx::CONTROL_CONNECTED_BACKGROUND_ACTIVE))))
-                        .flex()
-                        .items_center()
-                        .cursor_pointer()
-                        .text_size(z(14.))
-                        .line_height(z(18.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(c(tok(idx::WHITE)))
-                        .when(save_disabled, |d| d.opacity(0.5).cursor_not_allowed())
-                        .when(!save_disabled, |d| {
-                            d.on_click(cx.listener(move |a, _, w, cx| {
-                                save(a, w, cx);
-                                cx.notify();
-                            }))
-                        })
-                        .child(save_label)
-                })),
-        )
-        .into_any_element()
+        .child(div().flex_shrink(1.).min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(p.text).child(message))
+}
+
+fn reset_link() -> gpui::Div {
+    div().h(z(32.)).flex().items_center().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::BRAND_360))).child(crate::t!("admin.reset"))
+}
+
+fn save_button(label: SharedString) -> gpui::Div {
+    div()
+        .h(z(32.))
+        .px(z(12.))
+        .rounded(z(8.))
+        .border_1()
+        .border_color(c(tok(idx::CONTROL_CONNECTED_BORDER_DEFAULT)))
+        .bg(c(tok(idx::CONTROL_CONNECTED_BACKGROUND_DEFAULT)))
+        .flex()
+        .items_center()
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(c(tok(idx::WHITE)))
+        .child(label)
+}
+
+fn leaving_bar() -> Option<AnyElement> {
+    crate::ui::unsaved::ghost(|message, p| bar_frame(message, p).child(div().flex_none().flex().justify_end().gap(z(10.)).child(reset_link()).child(save_button(crate::t!("admin.save_changes")))).into_any_element())
+}
+
+pub fn guarded_pick(pick: Pick) -> Pick {
+    Rc::new(move |i, a, cx| {
+        if crate::ui::unsaved::block() {
+            cx.notify();
+            return;
+        }
+        pick(i, a, cx)
+    })
 }
 
 pub fn eyebrow(t: SharedString) -> gpui::Div {

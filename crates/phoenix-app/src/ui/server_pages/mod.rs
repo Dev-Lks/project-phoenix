@@ -209,12 +209,23 @@ pub fn prepare(window: &mut Window, cx: &mut Context<PhoenixApp>) {
         return;
     }
     for (g, k, init) in want {
-        let e = cx.new(|cx| InputState::new(window, cx).masked(k == "delete-mfa-code"));
+        let e = cx.new(|cx| {
+            let st = InputState::new(window, cx).masked(k == "delete-mfa-code");
+            if k == "tag" { st.placeholder(tag::PLACEHOLDER) } else { st }
+        });
         if !init.is_empty() {
             e.update(cx, |s, cx| s.set_value(init, window, cx));
         }
         let enter_key = (g, k.clone());
         let sub = cx.subscribe_in(&e, window, move |_, st, ev: &gpui_component::input::InputEvent, w, cx| match ev {
+            gpui_component::input::InputEvent::Change if enter_key.1 == "tag" => {
+                let v = st.read(cx).value().to_string();
+                let clamped = tag::clamp_tag(&v);
+                if clamped != v {
+                    st.update(cx, |s, cx| s.set_value(clamped, w, cx));
+                }
+                cx.notify();
+            }
             gpui_component::input::InputEvent::Change => cx.notify(),
             gpui_component::input::InputEvent::PressEnter { .. } if enter_key.1.starts_with("am-rx:") => {
                 let v = st.read(cx).value().trim().to_owned();
@@ -364,6 +375,7 @@ pub fn content(app: &PhoenixApp, guild: Id, key: &str, cx: &mut Context<PhoenixA
 pub fn notice(app: &PhoenixApp, guild: Id, key: &str, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     match key {
         "menu.gs.onboarding" => onboarding::notice(app, guild, cx),
+        "menu.gs.tag" => tag::notice(app, guild, cx),
         _ => None,
     }
 }

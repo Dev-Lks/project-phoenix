@@ -84,6 +84,7 @@ pub fn open_modal(m: Modal, window: Option<&mut Window>) {
 
 pub fn close_modal() {
     MODAL.with(|s| *s.borrow_mut() = None);
+    crate::ui::unsaved::clear();
 }
 
 pub fn with_modal<R>(f: impl FnOnce(&mut Option<Modal>) -> R) -> R {
