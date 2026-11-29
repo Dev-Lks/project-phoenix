@@ -198,3 +198,13 @@ Gain estimé sur le temps de frame en release, sauf mention. Risque visuel : nul
 - `frames` et `bench` en `profile.bench`.
 - real_shots `PHX_VOICE_CAMERA`, `PHX_VOICE_STREAM`, `PHX_STREAM_WATCH` dans le salon vocal de test : temps de frame et CPU par tuile.
 - `PHX_TIMINGS=1` : gateway, REST, médias, changement de salon.
+
+## Profil `bench` et réglages du release (29/11)
+
+- `[profile.bench]` hérite du release (opt-level 3, `panic = "abort"`) avec LTO thin, 16 unités de code et les tables de lignes (`debug = "line-tables-only"`, `strip = "none"`) : binaire optimisé que `perf`, `eu-stack` et les piles de panique savent lire, compilé bien plus vite que le release (LTO fat, une unité). Commande : `cargo build --profile bench -p phoenix-app --example frames` (sortie dans `target/bench/`), lancée par l'intégrateur ou sous `phoenix-nice`, un seul target.
+- `[profile.release]` a déjà LTO fat, `codegen-units = 1`, `panic = "abort"` et opt-level 3. Le seul `catch_unwind` du dépôt est dans `examples/real_probe.rs` : avec `panic = "abort"` (release et bench) il ne rattrape plus rien, à compiler en dev si on en a besoin.
+- Non changé faute de mesure : LTO fat contre thin sur le binaire final, `target-cpu`. Un `target-cpu=x86-64-v3` exclurait les CPU sans AVX2 (Phoenix est distribué en binaire) ; `x86-64-v2` reste portable sur tout x86-64 depuis 2009. Ces drapeaux passent par `RUSTFLAGS`/`.cargo/config.toml`, donc ils touchent aussi l'intégrateur : à mesurer d'abord avec `frames` en profil bench (p50/p95 ms par image, mêmes scènes), puis à proposer seulement si le gain dépasse le bruit. PGO après.
+
+## Rail des serveurs : lignes hors vue (29/11)
+
+La liste des salons et la liste des membres sont des `list` GPUI (seules les lignes visibles sont construites). Le rail restait une colonne complète : chaque frame construisait tous les serveurs et dossiers (icône, masque, pastilles, badge vocal, cibles de glisser-déposer). Maintenant, une ligne de serveur ou un dossier fermé situé à plus d'une hauteur de vue au-dessus ou au-dessous de la zone visible est remplacé par une cale vide de même hauteur (`ICON` ou `FOLDER`). Les index des enfants, la hauteur du contenu, la barre de défilement et les pilules de mentions hors vue restent identiques. Pas de cale pendant un glisser-déposer, avec l'accessibilité active, au premier frame (pas encore de positions) ni pour les dossiers ouverts.
