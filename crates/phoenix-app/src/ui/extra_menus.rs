@@ -34,6 +34,7 @@ pub enum Target {
     BoostBar(Id),
     Role { guild: Id, role: u64 },
     ChannelMention(Id),
+    PipSwitch { channel: Id, shown: Id },
     Sound { id: Id, guild: Option<Id> },
     RoleMention { guild: Id, role: u64 },
     SearchResult { channel: Id, msg: Id, author: Id, pinned: bool, kind: u8, link: Option<SharedString> },
@@ -662,6 +663,17 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             search_result_items(app, &e, *channel, *msg, *author, *pinned, *kind, link.clone())
         }
         Target::Sound { id, guild } => sound_items(app, &e, *id, *guild),
+        Target::PipSwitch { channel, shown } => crate::ui::pip::watched_streams(app, *channel)
+            .into_iter()
+            .filter(|u| u != shown)
+            .map(|u| {
+                let name = app.users.get(&u).map(|x| x.display_name.to_string()).unwrap_or_default();
+                MenuItem::action(crate::t!("pip.switch_stream", username = name), None, move |_, w, _| {
+                    crate::ui::pip::prefer_stream(u);
+                    w.refresh();
+                })
+            })
+            .collect(),
         Target::ChannelMention(ch) => channel_mention_items(app, &e, *ch),
         Target::RoleMention { guild, role } => role_mention_items(app, &e, *guild, *role),
         Target::Role { guild, role } => {
