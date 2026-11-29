@@ -577,6 +577,7 @@ fn store_el(app: &PhoenixApp, s: Shown, view: gpui::EntityId) -> gpui::AnyElemen
         })
         .when_some(s.bar, |d, (ix, mode)| {
             d.cursor_pointer()
+                .occlude()
                 .on_click(move |_, w, _| jump(&list, ix, jump_pad(mode), view, w))
         });
     div()
@@ -636,6 +637,7 @@ fn legacy_el(app: &PhoenixApp, s: Shown, view: gpui::EntityId) -> gpui::AnyEleme
         )
         .when_some(s.bar, |d, (ix, mode)| {
             d.cursor_pointer()
+                .occlude()
                 .when(mention, |d| d.active(|st| st.top(z(1.)).bg(c(tok(idx::RED_430)))))
                 .when(!mention, |d| d.active(|st| st.top(z(1.))))
                 .on_click(move |_, w, _| jump(&list, ix, jump_pad(mode), view, w))

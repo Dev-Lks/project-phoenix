@@ -653,8 +653,11 @@ pub struct ReadCtx<'a> {
 
 impl ReadCtx<'_> {
     pub fn unread(&self, c: &api::Channel) -> (bool, u32) {
-        if c.kind.is_voice() || c.kind == api::ChannelType::GuildCategory || c.is_guild_resource() {
+        if c.kind == api::ChannelType::GuildCategory || c.is_guild_resource() {
             return (false, 0);
+        }
+        if c.kind.is_voice() {
+            return (false, self.reads.get(&c.id.0).map_or(0, |r| r.mentions));
         }
         let last = c.last_message_id.map(|m| m.0).unwrap_or(0);
         match self.reads.get(&c.id.0) {

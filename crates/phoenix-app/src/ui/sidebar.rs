@@ -1980,6 +1980,8 @@ fn guild_top(app: &PhoenixApp, entity: Entity<PhoenixApp>, cx: &App) -> impl Int
         None
     };
     let guide = has("COMMUNITY") && crate::ui::guide::has_guide(&features);
+    let member_safety = mods
+        && (has("COMMUNITY") || has("ENABLED_MODERATION_EXPERIENCE_FOR_NON_COMMUNITY") || has("MEMBER_VERIFICATION_MANUAL_APPROVAL"));
     let (guide_on, page_on) = (crate::ui::guide::is_open(app, cx), crate::ui::community::is_open(app, cx));
     let item = |id: &'static str, glyph: &'static str, label: SharedString, on: bool| {
         div().pl(z(10.)).pr(z(8.)).py(z(1.)).child(
@@ -2059,7 +2061,7 @@ fn guild_top(app: &PhoenixApp, entity: Entity<PhoenixApp>, cx: &App) -> impl Int
                     .child(item("g-browse", "channel-browse", label, page_on)),
             )
         })
-        .when(mods, |d| d.child(item("g-members", "members", crate::t!("guild.top.members"), false)))
+        .when(member_safety, |d| d.child(item("g-members", "members", crate::t!("guild.top.members"), false)))
         .child(
             div()
                 .id("g-boosts-open")

@@ -89,6 +89,20 @@ fn guild_resource_channels_are_listed_but_not_unread() {
 }
 
 #[test]
+fn voice_channel_chat_keeps_its_mentions_but_never_reads_as_unread() {
+    let (cache, r) = ready_cache();
+    let g = r.guilds.iter().find(|g| !g.unavailable).unwrap().id;
+    let raw = format!(r#"{{"id":"700000000000000078","type":2,"guild_id":"{g}","name":"campfire","position":0,"last_message_id":"700000000000000099"}}"#);
+    cache.apply(&parse_dispatch("CHANNEL_CREATE", &raw));
+    let mut prefs = Prefs::from_ready(&r);
+    prefs.reads.insert(700000000000000078, ReadMark { last_read: 700000000000000090, mentions: 1 });
+    let ch = cache.channel(api::Snowflake(700000000000000078)).expect("voice channel cached");
+    assert_eq!(prefs.ctx().unread(&ch), (false, 1));
+    prefs.reads.insert(700000000000000078, ReadMark { last_read: 700000000000000090, mentions: 0 });
+    assert_eq!(prefs.ctx().unread(&ch), (false, 0));
+}
+
+#[test]
 fn opt_in_channel_overrides_are_followed() {
     let v = serde_json::json!([{
         "guild_id": "1",
