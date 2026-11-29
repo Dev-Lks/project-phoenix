@@ -20,6 +20,7 @@ pub enum DaveAction {
 struct UserDecryptor {
     current: FrameDecryptor,
     previous: Option<(FrameDecryptor, Instant)>,
+    encrypted_seen: bool,
 }
 
 fn dave_message_name(m: &DaveServerMessage) -> String {
@@ -44,6 +45,7 @@ pub struct DaveSession {
     encryptor: Option<FrameEncryptor>,
     decryptors: HashMap<u64, UserDecryptor>,
     passthrough_until: Option<Instant>,
+    installed_epoch: Option<Vec<u8>>,
 }
 
 impl DaveSession {
@@ -58,6 +60,7 @@ impl DaveSession {
             encryptor: None,
             decryptors: HashMap::new(),
             passthrough_until: None,
+            installed_epoch: None,
         }
     }
 
@@ -111,18 +114,21 @@ impl DaveSession {
         self.active_version == 0 || self.passthrough_until.is_some_and(|t| Instant::now() < t)
     }
 
-    fn install_keys(&mut self) {
+    fn install_keys(&mut self) -> bool {
+        let epoch = self.mls.epoch_authenticator().ok();
+        if self.encryptor.is_some() && epoch.is_some() && epoch == self.installed_epoch {
+            tracing::debug!("dave: transition without a new epoch, keeping keys");
+            return false;
+        }
         let ratchet = match sender_ratchet(self.mls.as_ref(), self.self_id) {
             Ok(r) => r,
             Err(e) => {
                 tracing::warn!(error = %e, member = self.mls.is_member(), "dave: no sender key, staying in passthrough");
-                return;
+                return false;
             }
         };
-        match &mut self.encryptor {
-            Some(enc) => enc.set_ratchet(Box::new(ratchet)),
-            None => self.encryptor = Some(FrameEncryptor::new(Box::new(ratchet))),
-        }
+        self.encryptor = Some(FrameEncryptor::new(Box::new(ratchet)));
+        self.installed_epoch = epoch;
         let now = Instant::now();
         let members: Vec<u64> = {
             let m = self.mls.member_ids();
@@ -133,14 +139,14 @@ impl DaveSession {
             let fresh = FrameDecryptor::new(Box::new(r));
             match self.decryptors.remove(&uid) {
                 Some(old) => {
-                    self.decryptors.insert(uid, UserDecryptor { current: fresh, previous: Some((old.current, now + KEY_RETENTION)) });
+                    self.decryptors.insert(uid, UserDecryptor { current: fresh, previous: Some((old.current, now + KEY_RETENTION)), encrypted_seen: old.encrypted_seen });
                 }
                 None => {
-                    self.decryptors.insert(uid, UserDecryptor { current: fresh, previous: None });
+                    self.decryptors.insert(uid, UserDecryptor { current: fresh, previous: None, encrypted_seen: false });
                 }
             }
         }
-        self.passthrough_until = Some(now + KEY_RETENTION);
+        true
     }
 
     fn execute(&mut self, version: u16) {
@@ -149,9 +155,13 @@ impl DaveSession {
             self.encryptor = None;
             self.decryptors.clear();
             self.passthrough_until = None;
+            self.installed_epoch = None;
         } else {
+            let upgrading = self.active_version == 0;
             self.active_version = version;
-            self.install_keys();
+            if self.install_keys() && upgrading {
+                self.passthrough_until = Some(Instant::now() + KEY_RETENTION);
+            }
         }
         tracing::info!(version, keys = ?self.key_users(), encryptor = self.encryptor.is_some(), "dave: transition executed");
     }
@@ -248,9 +258,9 @@ impl DaveSession {
     }
 
     pub fn decrypt(&mut self, user_id: u64, frame: &[u8]) -> Result<Vec<u8>> {
-        let passthrough = self.passthrough_allowed();
         if !is_encrypted(frame) {
-            if passthrough || frame == super::frame::OPUS_SILENCE {
+            let sender_encrypts = self.decryptors.get(&user_id).is_some_and(|d| d.encrypted_seen);
+            if frame == super::frame::OPUS_SILENCE || (self.passthrough_allowed() && !sender_encrypts) {
                 return Ok(frame.to_vec());
             }
             return Err(crate::Error::Crypto("unencrypted frame while E2EE required"));
@@ -258,18 +268,21 @@ impl DaveSession {
         let Some(d) = self.decryptors.get_mut(&user_id) else {
             return Err(crate::Error::Crypto("no key for sender"));
         };
-        match d.current.decrypt(frame) {
+        let result = match d.current.decrypt(frame) {
             Ok(f) => Ok(f),
-            Err(e) => {
-                if let Some((prev, until)) = &mut d.previous {
-                    if Instant::now() < *until {
-                        return prev.decrypt(frame);
-                    }
+            Err(e) => match &mut d.previous {
+                Some((prev, until)) if Instant::now() < *until => prev.decrypt(frame),
+                Some(_) => {
                     d.previous = None;
+                    Err(e)
                 }
-                Err(e)
-            }
+                None => Err(e),
+            },
+        };
+        if result.is_ok() {
+            d.encrypted_seen = true;
         }
+        result
     }
 }
 
@@ -423,5 +436,51 @@ pub(crate) mod tests {
         assert_ne!(&enc[..], &frame[..]);
         assert_eq!(b.decrypt(1, &enc).unwrap(), frame);
         assert!(b.decrypt(3, &enc).is_err());
+    }
+
+    fn footer_nonce(f: &[u8]) -> u32 {
+        crate::dave::frame::parse_footer(f).unwrap().truncated_nonce
+    }
+
+    #[test]
+    fn transition_without_new_epoch_keeps_nonce_counter() {
+        let (mut a, mut b) = paired_sessions();
+        let f1 = a.encrypt(Codec::Opus, &[0x78, 0x11, 0x22]).unwrap();
+        for _ in 0..3 {
+            a.handle(&DaveServerMessage::PrepareTransition { transition_id: 0, protocol_version: 1 });
+            b.handle(&DaveServerMessage::PrepareTransition { transition_id: 0, protocol_version: 1 });
+        }
+        let f2 = a.encrypt(Codec::Opus, &[0x78, 0xa0, 0xb0]).unwrap();
+        assert_eq!(footer_nonce(&f1), 0);
+        assert_eq!(footer_nonce(&f2), 1);
+        assert_eq!(b.decrypt(1, &f1).unwrap(), [0x78, 0x11, 0x22]);
+        assert_eq!(b.decrypt(1, &f2).unwrap(), [0x78, 0xa0, 0xb0]);
+    }
+
+    #[test]
+    fn server_cannot_extend_plaintext_window() {
+        let (mut a, mut b) = paired_sessions();
+        let plain = [0x78u8, 0x01, 0x02, 0x03];
+        b.passthrough_until = Some(Instant::now());
+        assert!(b.decrypt(1, &plain).is_err());
+        b.handle(&DaveServerMessage::PrepareTransition { transition_id: 0, protocol_version: 1 });
+        assert!(b.decrypt(1, &plain).is_err());
+        b.handle(&DaveServerMessage::PrepareTransition { transition_id: 7, protocol_version: 1 });
+        b.handle(&DaveServerMessage::ExecuteTransition { transition_id: 7 });
+        assert!(b.decrypt(1, &plain).is_err());
+        let (_, mut c) = paired_sessions();
+        assert!(c.decrypt(1, &plain).is_ok());
+        let f = a.encrypt(Codec::Opus, &[0x78, 9]).unwrap();
+        assert_eq!(c.decrypt(1, &f).unwrap(), [0x78, 9]);
+        assert!(c.decrypt(1, &plain).is_err());
+        assert_eq!(c.decrypt(1, &crate::dave::frame::OPUS_SILENCE).unwrap(), crate::dave::frame::OPUS_SILENCE);
+    }
+
+    #[test]
+    fn replayed_frame_is_rejected() {
+        let (mut a, mut b) = paired_sessions();
+        let f = a.encrypt(Codec::Opus, &[0x78, 0x42, 0x42]).unwrap();
+        assert!(b.decrypt(1, &f).is_ok());
+        assert!(b.decrypt(1, &f).is_err());
     }
 }

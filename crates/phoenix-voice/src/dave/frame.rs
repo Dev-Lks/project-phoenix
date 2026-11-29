@@ -32,6 +32,9 @@ pub const TAG_LEN: usize = 8;
 pub const OPUS_SILENCE: [u8; 3] = [0xF8, 0xFF, 0xFE];
 const GENERATION_SHIFT: u32 = 24;
 const MAX_START_CODE_RETRIES: usize = 16;
+const MAX_GENERATION_GAP: u32 = 2;
+const MAX_MISSING_NONCES: u32 = 1000;
+const MAX_CACHED_GENERATIONS: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Range {
@@ -186,7 +189,7 @@ fn emulates_start_code(data: &[u8], clear: &[Range]) -> bool {
 
 pub struct FrameEncryptor {
     ratchet: Box<dyn KeyRatchet>,
-    nonce: u32,
+    nonce: u64,
     key: Option<(u32, Aes128Gcm8)>,
 }
 
@@ -221,8 +224,8 @@ impl FrameEncryptor {
         let (clear, plain) = split(frame, &ranges);
         let check_sc = matches!(codec, Codec::H264 | Codec::H265);
         for _ in 0..MAX_START_CODE_RETRIES {
-            let truncated = self.nonce;
-            self.nonce = self.nonce.wrapping_add(1);
+            let truncated = u32::try_from(self.nonce).map_err(|_| Error::Crypto("dave nonce exhausted"))?;
+            self.nonce += 1;
             let generation = truncated >> GENERATION_SHIFT;
             let cipher = self.cipher(generation)?;
             let mut body = plain.clone();
@@ -294,20 +297,54 @@ pub fn parse_footer(frame: &[u8]) -> Result<FrameFooter> {
     Ok(FrameFooter { tag, truncated_nonce, ranges, body_len })
 }
 
+#[derive(Default)]
+struct ReplayWindow {
+    highest: Option<u32>,
+    missing: std::collections::BTreeSet<u32>,
+}
+
+impl ReplayWindow {
+    fn check(&self, nonce: u32) -> Result<()> {
+        match self.highest {
+            Some(h) if nonce <= h && !self.missing.contains(&nonce) => Err(Error::Crypto("dave replayed frame")),
+            _ => Ok(()),
+        }
+    }
+
+    fn record(&mut self, nonce: u32) {
+        match self.highest {
+            Some(h) if nonce <= h => {
+                self.missing.remove(&nonce);
+            }
+            h => {
+                let first = h.map_or(nonce, |h| h + 1).max(nonce.saturating_sub(MAX_MISSING_NONCES));
+                self.missing.extend(first..nonce);
+                self.highest = Some(nonce);
+            }
+        }
+        let floor = nonce.saturating_sub(MAX_MISSING_NONCES);
+        self.missing = self.missing.split_off(&floor);
+    }
+}
+
 pub struct FrameDecryptor {
     ratchet: Box<dyn KeyRatchet>,
     keys: std::collections::BTreeMap<u32, Aes128Gcm8>,
+    newest_generation: Option<u32>,
+    replay: ReplayWindow,
     pub allow_passthrough: bool,
 }
 
 impl FrameDecryptor {
     pub fn new(ratchet: Box<dyn KeyRatchet>) -> Self {
-        Self { ratchet, keys: Default::default(), allow_passthrough: false }
+        Self { ratchet, keys: Default::default(), newest_generation: None, replay: ReplayWindow::default(), allow_passthrough: false }
     }
 
     pub fn set_ratchet(&mut self, ratchet: Box<dyn KeyRatchet>) {
         self.ratchet = ratchet;
         self.keys.clear();
+        self.newest_generation = None;
+        self.replay = ReplayWindow::default();
     }
 
     pub fn decrypt(&mut self, frame: &[u8]) -> Result<Vec<u8>> {
@@ -325,18 +362,35 @@ impl FrameDecryptor {
         let body = &frame[..f.body_len];
         let (clear, mut enc) = split(body, &f.ranges);
         let generation = f.truncated_nonce >> GENERATION_SHIFT;
-        if !self.keys.contains_key(&generation) {
-            let k = self.ratchet.key_for_generation(generation)?;
-            let c = Aes128Gcm8::new_from_slice(&k).map_err(|_| Error::Crypto("dave key"))?;
-            self.keys.insert(generation, c);
-            while self.keys.len() > 4 {
+        self.replay.check(f.truncated_nonce)?;
+        if generation > self.newest_generation.unwrap_or(0) + MAX_GENERATION_GAP {
+            return Err(Error::Crypto("dave generation too far ahead"));
+        }
+        let nonce = nonce_bytes(f.truncated_nonce);
+        let advanced = match self.keys.get(&generation) {
+            Some(cipher) => {
+                open(cipher, &nonce, &clear, &mut enc, &f.tag)?;
+                None
+            }
+            None => {
+                let mut ratchet = self.ratchet.boxed_clone();
+                let k = ratchet.key_for_generation(generation)?;
+                let cipher = Aes128Gcm8::new_from_slice(&k).map_err(|_| Error::Crypto("dave key"))?;
+                open(&cipher, &nonce, &clear, &mut enc, &f.tag)?;
+                Some((ratchet, cipher))
+            }
+        };
+        if let Some((ratchet, cipher)) = advanced {
+            self.ratchet = ratchet;
+            self.keys.insert(generation, cipher);
+            while self.keys.len() > MAX_CACHED_GENERATIONS {
                 if let Some((&g, _)) = self.keys.iter().next() {
                     self.keys.remove(&g);
                 }
             }
         }
-        let cipher = self.keys.get(&generation).ok_or(Error::Crypto("dave key"))?;
-        open(cipher, &nonce_bytes(f.truncated_nonce), &clear, &mut enc, &f.tag)?;
+        self.newest_generation = Some(self.newest_generation.map_or(generation, |g| g.max(generation)));
+        self.replay.record(f.truncated_nonce);
         interleave(&clear, &enc, &f.ranges, f.body_len)
     }
 }
@@ -460,5 +514,70 @@ mod tests {
         assert!(d.decrypt(b"plain").is_err());
         d.allow_passthrough = true;
         assert_eq!(d.decrypt(b"plain").unwrap(), b"plain");
+    }
+
+    fn forged(generation: u32) -> Vec<u8> {
+        let mut out = vec![0x55u8; 20];
+        let mut footer = vec![0u8; TAG_LEN];
+        leb128::write((generation as u64) << GENERATION_SHIFT, &mut footer);
+        let supp = footer.len() + 1 + MAGIC.len();
+        footer.push(supp as u8);
+        footer.extend_from_slice(&MAGIC);
+        out.extend_from_slice(&footer);
+        out
+    }
+
+    #[test]
+    fn forged_generations_do_not_mute_sender() {
+        let (mut e, mut d) = pair();
+        let frame = b"genuine opus frame".to_vec();
+        let a = e.encrypt(Codec::Opus, &frame).unwrap();
+        assert_eq!(d.decrypt(&a).unwrap(), frame);
+        for g in [1u32, 2, 200, 201, 202, 203] {
+            assert!(d.decrypt(&forged(g)).is_err());
+        }
+        let b = e.encrypt(Codec::Opus, &frame).unwrap();
+        assert_eq!(d.decrypt(&b).unwrap(), frame);
+        e.nonce = (1 << 24) - 1;
+        let c = e.encrypt(Codec::Opus, &frame).unwrap();
+        let next = e.encrypt(Codec::Opus, &frame).unwrap();
+        assert_eq!(d.decrypt(&c).unwrap(), frame);
+        assert_eq!(d.decrypt(&next).unwrap(), frame);
+    }
+
+    #[test]
+    fn replayed_frames_are_rejected() {
+        let (mut e, mut d) = pair();
+        let f0 = e.encrypt(Codec::Opus, b"zero").unwrap();
+        let f1 = e.encrypt(Codec::Opus, b"one").unwrap();
+        let f2 = e.encrypt(Codec::Opus, b"two").unwrap();
+        assert_eq!(d.decrypt(&f0).unwrap(), b"zero");
+        assert!(d.decrypt(&f0).is_err());
+        assert_eq!(d.decrypt(&f2).unwrap(), b"two");
+        assert_eq!(d.decrypt(&f1).unwrap(), b"one");
+        assert!(d.decrypt(&f1).is_err());
+        assert!(d.decrypt(&f2).is_err());
+        let mut tampered = e.encrypt(Codec::Opus, b"three").unwrap();
+        let good = tampered.clone();
+        tampered[0] ^= 1;
+        assert!(d.decrypt(&tampered).is_err());
+        assert_eq!(d.decrypt(&good).unwrap(), b"three");
+    }
+
+    #[test]
+    fn replay_window_forgets_very_old_nonces() {
+        let (mut e, mut d) = pair();
+        let old = e.encrypt(Codec::Opus, b"old").unwrap();
+        e.nonce = u64::from(MAX_MISSING_NONCES) + 10;
+        let recent = e.encrypt(Codec::Opus, b"new").unwrap();
+        assert_eq!(d.decrypt(&recent).unwrap(), b"new");
+        assert!(d.decrypt(&old).is_err());
+    }
+
+    #[test]
+    fn encryptor_refuses_to_wrap_its_nonce() {
+        let (mut e, _) = pair();
+        e.nonce = u64::from(u32::MAX) + 1;
+        assert!(e.encrypt(Codec::Opus, b"x").is_err());
     }
 }
