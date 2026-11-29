@@ -388,6 +388,22 @@ fn main() -> anyhow::Result<()> {
                             }
                         }
                     }
+                    "drop-chat" | "drop-thread" => {
+                        let g = app.guilds.first().map(|g| g.id);
+                        app.select_guild(g, cx);
+                        let text: Vec<_> = g
+                            .and_then(|g| app.guild_channels.get(&g))
+                            .map(|v| v.iter().copied().filter(|c| app.channels[c].kind == phoenix_app::model::ChannelKind::Text).collect())
+                            .unwrap_or_default();
+                        if let Some(&ch) = text.first() {
+                            app.select_channel(ch, cx);
+                            if scene == "drop-thread" {
+                                let thread = app.nav.threads.get(&ch).and_then(|t| t.first()).map(|t| (t.id, t.name.clone()));
+                                let (id, name) = thread.or_else(|| text.get(1).map(|c| (*c, app.channels[c].name.clone()))).unwrap_or((ch, "fil".into()));
+                                app.open_thread(phoenix_app::model::ThreadRef { id, name, message_count: 0 }, window, cx);
+                            }
+                        }
+                    }
                     "forum" | "post" => {
                         let id = app.channels.values().find(|c| c.kind == phoenix_app::model::ChannelKind::Forum).map(|c| c.id);
                         if let Some(id) = id {
