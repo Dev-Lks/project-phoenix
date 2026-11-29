@@ -17,7 +17,7 @@ thread_local! {
     static HOVER: Cell<Option<(u64, usize, u64, usize)>> = const { Cell::new(None) };
     static HOVER_LINK: std::cell::RefCell<Option<(u64, usize, u64, gpui::SharedString)>> = const { std::cell::RefCell::new(None) };
     static HOVER_USER: Cell<Option<(u64, usize, u64, u64)>> = const { Cell::new(None) };
-    static HOVER_TAG: Cell<Option<(u64, usize, u64, bool, u64)>> = const { Cell::new(None) };
+    static HOVER_TAG: Cell<Option<TagHover>> = const { Cell::new(None) };
     static HOVER_PILL: Cell<Option<(u64, usize, usize, u64)>> = const { Cell::new(None) };
     static ANCHOR: std::cell::RefCell<Option<Anchor>> = const { std::cell::RefCell::new(None) };
 }
@@ -148,6 +148,8 @@ pub fn any_hovered_link(msg: Id) -> Option<gpui::SharedString> {
 pub fn hovered_user(msg: Id, bi: usize, seed: u64) -> Option<u64> {
     HOVER_USER.with(Cell::get).filter(|(m, b, s, _)| *m == msg.0 && *b == bi && *s == seed).map(|(_, _, _, u)| u)
 }
+
+type TagHover = (u64, usize, u64, bool, u64);
 
 pub fn hovered_tag(msg: Id, bi: usize, seed: u64) -> Option<(bool, u64)> {
     HOVER_TAG.with(Cell::get).filter(|(m, b, s, _, _)| *m == msg.0 && *b == bi && *s == seed).map(|(_, _, _, role, id)| (role, id))
