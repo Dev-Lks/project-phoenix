@@ -74,6 +74,7 @@ pub struct SyncedSettings {
     pub allow_server_dms: bool,
     pub proto: std::collections::HashMap<&'static str, u64>,
     pub density: crate::theme::Density,
+    pub responsive_density: bool,
     pub rest: std::collections::HashMap<&'static str, bool>,
     pub favorites: phoenix_api::rest::favorites::Favorites,
     pub custom_theme: Option<crate::theme::client_theme::CustomTheme>,
@@ -95,6 +96,7 @@ impl Default for SyncedSettings {
             favorites: Default::default(),
             custom_theme: None,
             raid_alerts: Default::default(),
+            responsive_density: false,
             join_sounds: Default::default(),
         }
     }
@@ -138,7 +140,10 @@ impl SyncedSettings {
                     self.favorites.guild_visible = Some(phoenix_api::rest::settings::BoolValue { value: *v != 0 });
                 }
             }
-            SettingsPatch::Density(d) => self.density = *d,
+            SettingsPatch::Density(d) => {
+                self.density = *d;
+                self.responsive_density = false;
+            }
             SettingsPatch::Favorites(f) => self.favorites = (**f).clone(),
             SettingsPatch::RaidAlerts(g, a) => {
                 self.raid_alerts.insert(*g, *a);

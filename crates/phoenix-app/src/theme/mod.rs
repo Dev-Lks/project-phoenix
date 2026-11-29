@@ -262,13 +262,23 @@ pub fn is_light() -> bool {
     active() == AppTheme::Light
 }
 
+pub fn effective_density(set: Density, responsive: bool, css_w: f32, css_h: f32) -> Density {
+    match responsive {
+        false => set,
+        true if css_w >= 1024. && css_h >= 820. => Density::Cozy,
+        true => Density::Compact,
+    }
+}
+
 pub fn sync(prefs: &crate::ui::settings::Prefs, window: &mut Window, cx: &mut App) {
     let os_dark = matches!(window.appearance(), gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark);
     let t = theme_index(crate::ui::settings::effective_theme(prefs, os_dark));
     let prev = THEME.swap(t, Ordering::Relaxed);
     let pz = ZOOM.swap(prefs.local.zoom.clamp(50, 200), Ordering::Relaxed);
     let pf = FONT_PX.swap(prefs.local.font_size.round().clamp(12., 24.) as u32, Ordering::Relaxed);
-    let pd = DENSITY.swap(prefs.synced.density as u8, Ordering::Relaxed);
+    let vp = window.viewport_size();
+    let density = effective_density(prefs.synced.density, prefs.synced.responsive_density, f32::from(vp.width), f32::from(vp.height));
+    let pd = DENSITY.swap(density as u8, Ordering::Relaxed);
     let ps = SATURATION.swap(prefs.local.saturation.min(100), Ordering::Relaxed);
     let uc = prefs.local.flag("sat-custom", false);
     if USER_COLORS.swap(uc, Ordering::Relaxed) != uc {
@@ -287,7 +297,7 @@ pub fn sync(prefs: &crate::ui::settings::Prefs, window: &mut Window, cx: &mut Ap
     static LOCALE: std::sync::Mutex<&str> = std::sync::Mutex::new("");
     let locale = crate::i18n::locale();
     let locale_changed = LOCALE.lock().map(|mut l| std::mem::replace(&mut *l, locale) != locale).unwrap_or(false);
-    if locale_changed || prev != t || pz != zoom_raw() || pf != FONT_PX.load(Ordering::Relaxed) || pd != prefs.synced.density as u8 {
+    if locale_changed || prev != t || pz != zoom_raw() || pf != FONT_PX.load(Ordering::Relaxed) || pd != density as u8 {
         STYLE_GEN.fetch_add(1, Ordering::Relaxed);
     }
     window.set_page_zoom(page_zoom());
@@ -383,6 +393,14 @@ pub mod m {
 mod tests {
     use super::generated::{self, global, idx, shadow};
     use super::*;
+
+    #[test]
+    fn responsive_density_follows_the_window_size() {
+        assert_eq!(effective_density(Density::Default, false, 940., 500.), Density::Default);
+        assert_eq!(effective_density(Density::Default, true, 1024., 820.), Density::Cozy);
+        assert_eq!(effective_density(Density::Default, true, 1023., 900.), Density::Compact);
+        assert_eq!(effective_density(Density::Default, true, 1920., 819.), Density::Compact);
+    }
 
     #[test]
     fn generated_tokens_parse_known_values() {

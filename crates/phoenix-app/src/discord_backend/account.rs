@@ -245,6 +245,7 @@ pub fn synced(p: &PreloadedUserSettings) -> SyncedSettings {
         custom_theme: None,
         join_sounds: Default::default(),
         raid_alerts: Default::default(),
+        responsive_density: p.ui_density() == 3,
     }
 }
 
