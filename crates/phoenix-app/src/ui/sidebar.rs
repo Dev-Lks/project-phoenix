@@ -206,6 +206,11 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                         crate::ui::nav_menus::open(crate::ui::nav_menus::Target::FavoritesAdd, ev.position, w)
                     })
                 })
+                .when_some(app.selected_guild.filter(|_| !app.favorites_view), |d, g| {
+                    d.on_mouse_down(gpui::MouseButton::Right, move |ev, w, _| {
+                        crate::ui::nav_menus::open(crate::ui::nav_menus::Target::SidebarBlank(g), ev.position, w)
+                    })
+                })
                 .child(list(app.sidebar_list.clone(), move |ix, _w, cx| row(&entity, ix, cx)).size_full())
                 .children(crate::ui::chat::scrollbar::thin_fade_scrollbar("sidebar", &app.sidebar_list))
                 .children(crate::ui::channel_unread_bar::render(app, cx)),

@@ -27,6 +27,7 @@ pub enum Target {
     FavoritesAdd,
     RtcChannel(Id),
     ChannelHeader(Id),
+    SidebarBlank(Id),
 }
 
 type Scope = (Option<Id>, Option<Id>);
@@ -662,6 +663,27 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                 }
             }
         }
+        Target::SidebarBlank(g) => {
+            items.push(MenuItem::check(crate::t!("menu.hide_muted"), app.nav.hide_muted.contains(&g), {
+                let e = e.clone();
+                move |_, _, cx: &mut App| {
+                    e.update(cx, |a, cx| {
+                        if !a.nav.hide_muted.remove(&g) {
+                            a.nav.hide_muted.insert(g);
+                        }
+                        a.rebuild_sidebar();
+                        a.save_nav_prefs();
+                        cx.notify();
+                    })
+                }
+            }));
+            items.push(MenuItem::Separator);
+            if perms(app, g, MANAGE_CHANNELS) {
+                items.push(act(&e, crate::t!("menu.create_channel"), move |a, _, cx| a.open_create_channel(g, None, ChannelKind::Text, cx)));
+                items.push(act(&e, crate::t!("menu.create_category"), move |a, _, cx| a.open_create_channel(g, None, ChannelKind::Category, cx)));
+            }
+            items.push(act(&e, crate::t!("menu.invite_to_server"), move |a, _, cx| a.open_invite_people(g, cx)));
+        }
         Target::ChannelHeader(id) => {
             let ch = app.channels.get(&id)?;
             let (guild, muted) = (ch.guild, ch.muted);
@@ -882,7 +904,7 @@ impl PhoenixApp {
                 }
                 NavRequest::AckChannel(id)
             }
-            Target::Folder(_) | Target::Favorites | Target::FavoritesAdd | Target::RtcChannel(_) | Target::ChannelHeader(_) => return,
+            Target::Folder(_) | Target::Favorites | Target::FavoritesAdd | Target::RtcChannel(_) | Target::ChannelHeader(_) | Target::SidebarBlank(_) => return,
             Target::Guild(g) => {
                 for id in self.guild_channels.get(&g).cloned().unwrap_or_default() {
                     if let Some(ch) = self.channels.get_mut(&id) {
