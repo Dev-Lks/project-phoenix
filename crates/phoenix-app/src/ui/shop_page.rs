@@ -1538,7 +1538,8 @@ pub fn render(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoeni
         (None, None, None) => div().p(z(32.)).text_color(tk(idx::TEXT_MUTED)).child(crate::t!("common.loading")).into_any_element(),
         (None, None, Some(v)) => {
             let shown: Vec<&ShopCard> = v.iter().filter(|k| q.is_empty() || k.name.to_lowercase().contains(q.trim())).collect();
-            let cols = grid_columns(width);
+            let reserved = if tab == 1 { crate::ui::shop_catalog::reserved_width(f32::from(window.viewport_size().width)) } else { 0. };
+            let cols = grid_columns(width - reserved);
             let rows = shown.len().div_ceil(cols);
             let (first, last) = visible_rows(rows, offset, view_h);
             let mut grid = div().p(z(GRID_PAD)).flex().flex_col().gap(z(CARD_GAP));
