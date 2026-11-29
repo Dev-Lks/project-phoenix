@@ -89,6 +89,45 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
         },
         &mut out,
     );
+    push(
+        7,
+        Message {
+            embeds: vec![Embed {
+                color: Some(0xF0B232),
+                provider: Some("Status page".into()),
+                provider_url: Some("https://example.com".into()),
+                title: Some("Embed with a thumbnail and a footer".into()),
+                description: Some("The footer spans the whole embed, under the thumbnail.".into()),
+                kind: Some("rich".into()),
+                thumbnail: Some(EmbedMedia { url: media("thumb.png"), width: 400, height: 400 }),
+                fields: vec![
+                    EmbedField { name: "Uptime".into(), value: "99.9 %".into(), inline: true },
+                    EmbedField { name: "Region".into(), value: "Europe".into(), inline: true },
+                ],
+                footer: Some(EmbedFooter { text: "Checked every minute".into(), icon: None }),
+                timestamp: Some(now),
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+        &mut out,
+    );
+    push(
+        6,
+        Message {
+            content: "spoiler link ||https://example.com/ending||".into(),
+            embeds: vec![Embed {
+                provider: Some("Example News".into()),
+                title: Some("The ending, explained".into()),
+                description: Some("A link sent inside a spoiler hides its embed until it is clicked.".into()),
+                url: Some("https://example.com/ending".into()),
+                kind: Some("article".into()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+        &mut out,
+    );
     let post = |img: &str, text: bool| Embed {
         color: Some(0x1D9BF0),
         provider: text.then(|| "SocialSite".into()),

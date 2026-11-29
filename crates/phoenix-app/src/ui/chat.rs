@@ -2861,6 +2861,7 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
                     .id(gpui::ElementId::Name(group.clone()))
                     .absolute()
                     .inset_0()
+                    .rounded(z(4.))
                     .cursor_pointer()
                     .bg(tk(idx::SPOILER_BACKGROUND_COLOR_HIDDEN))
                     .group(group.clone())
