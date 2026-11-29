@@ -100,7 +100,69 @@ pub struct Target(pub WeakEntity<crate::app::PhoenixApp>);
 impl Global for Target {}
 
 pub fn set_target(cx: &mut App, app: WeakEntity<crate::app::PhoenixApp>) {
-    cx.set_global(Target(app));
+    cx.set_global(Target(app.clone()));
+    if let Some(e) = app.upgrade() {
+        cx.observe(&e, |_, cx| schedule(cx)).detach();
+    }
+    schedule(cx);
+}
+
+struct Feed {
+    tx: mpsc::UnboundedSender<TrayState>,
+    last: Option<TrayState>,
+    queued: bool,
+    polling: bool,
+}
+
+impl Global for Feed {}
+
+fn schedule(cx: &mut App) {
+    let Some(f) = cx.try_global::<Feed>() else { return };
+    if f.queued {
+        return;
+    }
+    cx.global_mut::<Feed>().queued = true;
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_millis(250)).await;
+        cx.update(push);
+    })
+    .detach();
+}
+
+fn push(cx: &mut App) {
+    let st = cx.try_global::<Target>().and_then(|t| t.0.upgrade()).map(|t| TrayState::from_app(t.read(cx)));
+    let Some(f) = cx.try_global::<Feed>() else { return };
+    let changed = st.is_some() && f.last != st;
+    let poll = st.is_some_and(|s| s.connected) && !f.polling;
+    let f = cx.global_mut::<Feed>();
+    f.queued = false;
+    if changed {
+        f.last = st;
+        if let Some(st) = st {
+            let _ = f.tx.unbounded_send(st);
+        }
+    }
+    if poll {
+        f.polling = true;
+        cx.spawn(async move |cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(500)).await;
+                let on = cx.update(|cx| {
+                    push(cx);
+                    cx.try_global::<Feed>().and_then(|f| f.last).is_some_and(|s| s.connected)
+                });
+                if !on {
+                    break;
+                }
+            }
+            cx.update(|cx| {
+                if cx.has_global::<Feed>() {
+                    cx.global_mut::<Feed>().polling = false;
+                }
+            });
+        })
+        .detach();
+    }
 }
 
 pub const ICON_NAMES: [&str; 6] = ["tray", "tray-unread", "tray-connected", "tray-speaking", "tray-muted", "tray-deafened"];
@@ -214,25 +276,8 @@ pub fn spawn(cx: &mut App) {
         }
     })
     .detach();
-    cx.spawn(async move |cx| {
-        let mut last: Option<TrayState> = None;
-        loop {
-            cx.background_executor().timer(Duration::from_millis(500)).await;
-            let st = cx.update(|cx| {
-                let t = cx.try_global::<Target>()?.0.upgrade()?;
-                Some(TrayState::from_app(t.read(cx)))
-            });
-            if let Some(st) = st
-                && last != Some(st)
-            {
-                last = Some(st);
-                if state_tx.unbounded_send(st).is_err() {
-                    break;
-                }
-            }
-        }
-    })
-    .detach();
+    cx.set_global(Feed { tx: state_tx, last: None, queued: false, polling: false });
+    schedule(cx);
 }
 
 pub fn activate(cx: &mut App) {
