@@ -283,24 +283,28 @@ fn container(app: &PhoenixApp, k: &Ctx, ct: &api::Container, ix: usize, cx: &App
         return div().into_any_element();
     }
     let k = &Ctx { reduced: true, ..k.clone() };
-    let mut card = div()
-        .relative()
+    let mut body = div()
         .flex()
         .flex_col()
         .min_w_0()
         .gap(z(8.))
         .p(z(16.))
+        .rounded(z(7.))
+        .when_some(ct.accent_color, |d, a| d.pl(z(12.)).border_l(z(4.)).border_color(c(a)));
+    for (j, ch) in ct.components.iter().enumerate() {
+        body = body.child(comp_el(app, k, ch, ix * 16 + j, cx));
+    }
+    let mut card = div()
+        .relative()
+        .flex()
+        .flex_col()
+        .min_w_0()
         .rounded(z(8.))
         .overflow_hidden()
         .bg(t(idx::BACKGROUND_SURFACE_HIGH))
         .border_1()
-        .border_color(t(idx::BORDER_SUBTLE));
-    for (j, ch) in ct.components.iter().enumerate() {
-        card = card.child(comp_el(app, k, ch, ix * 16 + j, cx));
-    }
-    if let Some(a) = ct.accent_color {
-        card = card.child(div().absolute().top_0().left_0().bottom_0().w(z(4.)).bg(c(a)));
-    }
+        .border_color(t(idx::BORDER_SUBTLE))
+        .child(body);
     let key: SharedString = format!("component-spoiler-{}-{ix}", k.message.0).into();
     if ct.spoiler && !crate::media::is_revealed(&key, cx) {
         card = card.child(spoiler_cover(key, true).top(z(-1.)).left(z(-1.)).right(z(-1.)).bottom(z(-1.)));
@@ -742,7 +746,7 @@ fn thumbnail(th: &api::Thumbnail, msg: Id, ix: usize, cx: &App) -> AnyElement {
         .bg(t(idx::BACKGROUND_MOD_NORMAL))
         .when(image, |d| {
             d.cursor_pointer()
-                .child(img(crate::media::resized(&a.url, 170, 170)).size_full().object_fit(gpui::ObjectFit::Cover))
+                .child(img(crate::media::resized(&a.url, 170, 170)).size_full().rounded(z(8.)).object_fit(gpui::ObjectFit::Cover))
                 .on_click(move |_, _, cx| crate::media::open_viewer(viewer.clone(), cx))
         })
         .into_any_element()
@@ -916,7 +920,18 @@ pub fn render_poll(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message)
             .bg(c(tok(idx::BACKGROUND_MOD_MUTED)))
             .text_color(c(tok(idx::TEXT_DEFAULT)));
         if results {
-            inner = inner.child(div().absolute().top_0().left_0().h_full().w(gpui::relative(pct as f32 / 100.)).bg(c(tok(fill))));
+            let r = px(crate::theme::generated::global::RADIUS_SM);
+            inner = inner.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .h_full()
+                    .w(gpui::relative(pct as f32 / 100.))
+                    .rounded_l(r)
+                    .when(pct >= 99, |d| d.rounded_r(r))
+                    .bg(c(tok(fill))),
+            );
         }
         inner = inner
             .when_some(a.emoji.as_ref(), |d, em| d.child(div().mr(px(2.)).flex_none().child(emoji_el(em, 24.))))
@@ -1369,6 +1384,7 @@ fn modal_el(app: &PhoenixApp, cx: &mut gpui::Context<PhoenixApp>) -> Option<AnyE
         .child(
             div()
                 .p(px(16.))
+                .rounded_b(px(8.))
                 .bg(c(Palette::BG_SECONDARY))
                 .flex()
                 .justify_end()

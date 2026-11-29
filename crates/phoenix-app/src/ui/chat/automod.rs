@@ -593,7 +593,7 @@ fn card(header: AnyElement, subheader: Option<AnyElement>, content: Option<AnyEl
                 .child(div().flex().flex_col().items_start().gap(z(2.)).child(header).children(subheader.map(|s| div().flex().items_center().gap(z(8.)).child(s))))
                 .children(content),
         )
-        .children(footer.map(|f| div().flex().items_center().p(z(4.)).bg(tk(idx::BACKGROUND_MOD_NORMAL)).child(f)))
+        .children(footer.map(|f| div().flex().items_center().p(z(4.)).rounded_b(z(8.)).bg(tk(idx::BACKGROUND_MOD_NORMAL)).child(f)))
         .into_any_element()
 }
 
