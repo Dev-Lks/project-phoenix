@@ -1198,6 +1198,48 @@ fn stream_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElem
                 ))
                 .into_any_element(),
         ));
+        let p = crate::voice::prefs::prefs().lock().clone();
+        let e = cx.entity();
+        items.push(MenuItem::Separator);
+        items.push(MenuItem::Check {
+            label: crate::t!("sp.vo.stream_att"),
+            checked: p.attenuate_others,
+            radio: false,
+            subtext: Some(crate::t!("sp.vo.stream_att_d")),
+            icon: None,
+            danger: false,
+            disabled: false,
+            dot: None,
+            on_click: std::rc::Rc::new(move |_, _, cx| {
+                crate::voice::prefs::update(|p| p.attenuate_others = !p.attenuate_others, true);
+                e.update(cx, |_, cx| cx.notify());
+            }),
+        });
+        if p.attenuate_others {
+            let force = p.attenuation;
+            items.push(MenuItem::Custom(
+                div()
+                    .px(z(8.))
+                    .py(z(6.))
+                    .flex()
+                    .flex_col()
+                    .gap(z(8.))
+                    .child(div().text_size(z(14.)).font_weight(FontWeight::MEDIUM).text_color(t(idx::INTERACTIVE_TEXT_DEFAULT)).child(crate::t!("sp.vo.stream_att_force")))
+                    .child(crate::ui::settings::voice::slider(
+                        "stream-attenuation",
+                        force as f32 / 100.,
+                        format!("{force}%").into(),
+                        None,
+                        std::rc::Rc::new(move |_: &mut PhoenixApp, f: f32, done: bool, cx: &mut Context<PhoenixApp>| {
+                            let v = (f.clamp(0., 1.) * 100.).round() as _;
+                            crate::voice::prefs::update(move |p| p.attenuation = v, done);
+                            cx.notify();
+                        }),
+                        cx,
+                    ))
+                    .into_any_element(),
+            ));
+        }
     }
     if watching {
         items.push(MenuItem::Separator);
