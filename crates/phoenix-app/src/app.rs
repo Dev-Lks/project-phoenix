@@ -1292,8 +1292,7 @@ impl PhoenixApp {
                     ch.mentions = 0;
                 }
                 self.channels.insert(id, ch);
-                self.dms.retain(|d| *d != id);
-                self.dms.insert(0, id);
+                self.place_dm(id);
                 if self.selected_guild.is_none() {
                     self.rebuild_sidebar();
                 }
