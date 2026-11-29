@@ -1668,9 +1668,13 @@ pub fn mirrored_image(frame: Option<phoenix_voice::media::VideoFrame>) -> Option
 const CAMERA_SLOT: (bool, u64) = (false, u64::MAX);
 const OWN_STREAM_SLOT: (bool, u64) = (true, u64::MAX);
 
-fn sampled_image(f: &phoenix_voice::media::VideoFrame, step: u32, mirror: bool) -> Option<VideoImage> {
+pub fn stream_id(slot: (bool, u64)) -> u64 {
+    slot.1.rotate_left(1) ^ u64::from(slot.0)
+}
+
+fn sampled_image(slot: (bool, u64), f: &phoenix_voice::media::VideoFrame, step: u32, mirror: bool) -> Option<VideoImage> {
     let rgba = image::RgbaImage::from_raw(f.width / step, f.height / step, sample_swapped(f, step, mirror)?)?;
-    Some(std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)])))
+    Some(std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]).with_stream(stream_id(slot))))
 }
 
 type PreviewJob = ((bool, u64), phoenix_voice::media::VideoFrame, u32, bool);
@@ -1683,7 +1687,7 @@ fn preview_worker() -> Option<&'static std::sync::mpsc::SyncSender<PreviewJob>> 
             .name("phoenix-video-preview".into())
             .spawn(move || {
                 for (slot, f, step, mirror) in rx {
-                    if let Some(img) = sampled_image(&f, step, mirror) {
+                    if let Some(img) = sampled_image(slot, &f, step, mirror) {
                         let old = prepared().lock().insert(slot, (f.pts_us, img));
                         drop(old);
                     }
@@ -1704,7 +1708,7 @@ fn preview_image(slot: (bool, u64), f: phoenix_voice::media::VideoFrame, step: u
         return Some((img, true));
     }
     let Some(previous) = previous else {
-        return sampled_image(&f, step, mirror).map(|img| (img, true));
+        return sampled_image(slot, &f, step, mirror).map(|img| (img, true));
     };
     let pts = f.pts_us;
     let fresh = PREVIEW_PENDING.with(|p| p.borrow_mut().insert(slot, pts) != Some(pts));
@@ -1909,7 +1913,7 @@ pub fn frame_sink(stream: bool, user: u64) -> phoenix_voice::media::ffmpeg::Fram
             (f.width, f.height, buf)
         };
         let Some(rgba) = image::RgbaImage::from_raw(w, h, data) else { return };
-        let img = std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]));
+        let img = std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]).with_stream(stream_id((stream, user))));
         let old = prepared().lock().insert((stream, user), (key, img));
         drop(old);
     })
@@ -1933,7 +1937,7 @@ pub fn remote_image(user: Id) -> Option<std::sync::Arc<gpui::RenderImage>> {
         None => {
             let f = phoenix_voice::media::rotate_frame(&f, rotation);
             let frame = image::Frame::new(image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?);
-            std::sync::Arc::new(gpui::RenderImage::new(vec![frame]))
+            std::sync::Arc::new(gpui::RenderImage::new(vec![frame]).with_stream(stream_id((false, user.0))))
         }
     };
     retire(REMOTE_FRAMES.with(|c| c.borrow_mut().insert(user.0, (key, img.clone()))));
@@ -1990,7 +1994,7 @@ pub fn stream_image(owner: Id, own: bool) -> Option<std::sync::Arc<gpui::RenderI
         img
     } else {
         let rgba = image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?;
-        std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]))
+        std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]).with_stream(stream_id((true, owner.0))))
     };
     retire(STREAM_FRAMES.with(|c| c.borrow_mut().insert(owner.0, (pts, img.clone()))));
     Some(img)
