@@ -601,6 +601,10 @@ impl Backend for MockBackend {
         });
         Box::pin(async move { Ok(v.unwrap_or(serde_json::Value::Null)) })
     }
+    fn emoji_source(&self, emoji: Id) -> BoxFuture<serde_json::Value> {
+        let v = crate::mock_showcase::emoji_source(emoji.0);
+        Box::pin(async move { Ok(v) })
+    }
     fn premium_tier2(&self) -> bool {
         std::env::var_os("PHX_NO_PREMIUM").is_none()
     }

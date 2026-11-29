@@ -37,6 +37,7 @@ pub mod scheduled;
 pub mod selection;
 pub mod scrollbar;
 pub mod alt_text;
+pub mod emoji_popout;
 pub mod state;
 pub mod thread_banner;
 pub mod video_player;
