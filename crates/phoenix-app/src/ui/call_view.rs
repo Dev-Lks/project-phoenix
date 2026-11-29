@@ -1647,6 +1647,7 @@ pub fn camera_image() -> Option<std::sync::Arc<gpui::RenderImage>> {
 
 pub fn mirrored_image(frame: Option<phoenix_voice::media::VideoFrame>) -> Option<std::sync::Arc<gpui::RenderImage>> {
     let Some(f) = frame else {
+        prepared().lock().remove(&CAMERA_SLOT);
         retire(CAMERA_FRAME.with(|c| c.borrow_mut().take()));
         return None;
     };
@@ -1655,11 +1656,62 @@ pub fn mirrored_image(frame: Option<phoenix_voice::media::VideoFrame>) -> Option
     {
         return Some(img);
     }
-    let (w, h) = (f.width / 2, f.height / 2);
-    let frame = image::Frame::new(image::RgbaImage::from_raw(w, h, sample_swapped(&f, 2, true)?)?);
-    let img = std::sync::Arc::new(gpui::RenderImage::new(vec![frame]));
-    retire(CAMERA_FRAME.with(|c| c.borrow_mut().replace((f.pts_us, img.clone()))));
+    let previous = CAMERA_FRAME.with(|c| c.borrow().as_ref().map(|(_, img)| img.clone()));
+    let pts = f.pts_us;
+    let (img, fresh) = preview_image(CAMERA_SLOT, f, 2, true, previous)?;
+    if fresh {
+        retire(CAMERA_FRAME.with(|c| c.borrow_mut().replace((pts, img.clone()))));
+    }
     Some(img)
+}
+
+const CAMERA_SLOT: (bool, u64) = (false, u64::MAX);
+const OWN_STREAM_SLOT: (bool, u64) = (true, u64::MAX);
+
+fn sampled_image(f: &phoenix_voice::media::VideoFrame, step: u32, mirror: bool) -> Option<VideoImage> {
+    let rgba = image::RgbaImage::from_raw(f.width / step, f.height / step, sample_swapped(f, step, mirror)?)?;
+    Some(std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)])))
+}
+
+type PreviewJob = ((bool, u64), phoenix_voice::media::VideoFrame, u32, bool);
+
+fn preview_worker() -> Option<&'static std::sync::mpsc::SyncSender<PreviewJob>> {
+    static W: std::sync::OnceLock<Option<std::sync::mpsc::SyncSender<PreviewJob>>> = std::sync::OnceLock::new();
+    W.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<PreviewJob>(2);
+        std::thread::Builder::new()
+            .name("phoenix-video-preview".into())
+            .spawn(move || {
+                for (slot, f, step, mirror) in rx {
+                    if let Some(img) = sampled_image(&f, step, mirror) {
+                        let old = prepared().lock().insert(slot, (f.pts_us, img));
+                        drop(old);
+                    }
+                }
+            })
+            .ok()
+            .map(|_| tx)
+    })
+    .as_ref()
+}
+
+thread_local! {
+    static PREVIEW_PENDING: std::cell::RefCell<std::collections::HashMap<(bool, u64), u64>> = Default::default();
+}
+
+fn preview_image(slot: (bool, u64), f: phoenix_voice::media::VideoFrame, step: u32, mirror: bool, previous: Option<VideoImage>) -> Option<(VideoImage, bool)> {
+    if let Some(img) = take_prepared(slot.0, slot.1, f.pts_us) {
+        return Some((img, true));
+    }
+    let Some(previous) = previous else {
+        return sampled_image(&f, step, mirror).map(|img| (img, true));
+    };
+    let pts = f.pts_us;
+    let fresh = PREVIEW_PENDING.with(|p| p.borrow_mut().insert(slot, pts) != Some(pts));
+    if fresh && preview_worker().is_none_or(|w| w.try_send((slot, f, step, mirror)).is_err()) {
+        PREVIEW_PENDING.with(|p| p.borrow_mut().remove(&slot));
+    }
+    Some((previous, false))
 }
 
 pub fn sample_swapped(f: &phoenix_voice::media::VideoFrame, step: u32, mirror: bool) -> Option<Vec<u8>> {
@@ -1914,7 +1966,7 @@ pub fn demo_still(owner: Id) -> Option<std::sync::Arc<gpui::RenderImage>> {
 pub fn stream_image(owner: Id, own: bool) -> Option<std::sync::Arc<gpui::RenderImage>> {
     let f = if own { crate::voice::call::own_stream_frame() } else { crate::voice::call::stream_frame(owner.0) };
     let Some(f) = f else {
-        prepared().lock().remove(&(true, owner.0));
+        prepared().lock().remove(&if own { OWN_STREAM_SLOT } else { (true, owner.0) });
         retire(STREAM_FRAMES.with(|c| c.borrow_mut().remove(&owner.0)));
         return None;
     };
@@ -1927,14 +1979,20 @@ pub fn stream_image(owner: Id, own: bool) -> Option<std::sync::Arc<gpui::RenderI
         retire(STREAM_FRAMES.with(|c| c.borrow_mut().insert(owner.0, (f.pts_us, img.clone()))));
         return Some(img);
     }
-    let rgba = if own {
+    let pts = f.pts_us;
+    let img = if own {
         let step = if f.width > 1280 { 2 } else { 1 };
-        image::RgbaImage::from_raw(f.width / step, f.height / step, sample_swapped(&f, step, false)?)?
+        let previous = STREAM_FRAMES.with(|c| c.borrow().get(&owner.0).map(|(_, img)| img.clone()));
+        let (img, fresh) = preview_image(OWN_STREAM_SLOT, f, step, false, previous)?;
+        if !fresh {
+            return Some(img);
+        }
+        img
     } else {
-        image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?
+        let rgba = image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?;
+        std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]))
     };
-    let img = std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]));
-    retire(STREAM_FRAMES.with(|c| c.borrow_mut().insert(owner.0, (f.pts_us, img.clone()))));
+    retire(STREAM_FRAMES.with(|c| c.borrow_mut().insert(owner.0, (pts, img.clone()))));
     Some(img)
 }
 
