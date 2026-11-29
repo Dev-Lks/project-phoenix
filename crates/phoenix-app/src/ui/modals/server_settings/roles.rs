@@ -550,6 +550,8 @@ fn browse_role_icon(cx: &mut Cx) {
     });
 }
 
+const EMPTY_ROLES_ART: &str = "https://cdn.discordapp.com/assets/content/b79820f6ba221c996b84565cae31b15b94dc23c5449e50f978369d2d82ac6355.svg";
+
 const SPARKLES_ART: &str = "https://discord.com/assets/4c12db677c616b52.svg";
 
 pub fn icon_modal(e: &Editor, tab: IconTab, cx: &mut Cx) -> AnyElement {
@@ -731,6 +733,30 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         )
         .child(gpui::svg().path(crate::icons::path("chevron-right")).size(z(24.)).text_color(c(tok(idx::ICON_SUBTLE))))
         .on_click(cx.listener(move |a, _, _, cx| open_editor(everyone, true, false, a, cx)));
+    if roles.is_empty() {
+        return div()
+            .flex()
+            .flex_col()
+            .pb(z(80.))
+            .child(kit::h2(crate::t!("modview.roles")))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .text_center()
+                    .child(gpui::img(EMPTY_ROLES_ART).mt(z(12.)).mb(z(32.)).w(z(288.)).h(z(192.)))
+                    .child(text(crate::t!("gs.roles.empty_title"), 24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG))
+                    .child(text(crate::t!("gs.roles.desc"), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT).mt(z(8.)))
+                    .child(crate::ui::controls::button("ss-role-create-empty", crate::t!("gs.roles.create"), BtnKind::Primary).mt(z(16.)).on_click(cx.listener(move |a, _, _, cx| {
+                        let w = crate::actions::guard::GuardedWrite::create_role(guild, &crate::t!("gs.roles.new_name"));
+                        a.blocked_write(w, cx);
+                    }))),
+            )
+            .child(div().my(z(32.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))))
+            .child(default_card)
+            .into_any_element();
+    }
     let search = div()
         .mt(z(32.))
         .flex()
