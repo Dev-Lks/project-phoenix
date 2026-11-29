@@ -38,7 +38,6 @@ thread_local! {
     static AUDIO_FULL: Cell<bool> = const { Cell::new(false) };
     static AUDIO_GROUP: Cell<[Option<gpui::Bounds<Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static CAMERA_MENU: RefCell<Option<(Point<Pixels>, Vec<String>)>> = const { RefCell::new(None) };
-    static CAMERA_PICK: RefCell<Option<String>> = const { RefCell::new(None) };
     static FLAGS: RefCell<HashMap<Id, VoiceFlags>> = RefCell::new(HashMap::new());
 }
 
@@ -469,7 +468,7 @@ fn camera_menu(pos: Point<Pixels>, cams: Vec<String>, cx: &mut Context<PhoenixAp
         CAMERA_MENU.with(|m| *m.borrow_mut() = None);
         e.update(cx, |_, cx| cx.notify());
     });
-    let current = CAMERA_PICK.with(|p| p.borrow().clone());
+    let current = prefs().lock().camera_device.clone();
     let on = picked_camera(&cams, current.as_deref());
     let mut items: Vec<MenuItem> = Vec::new();
     if cams.is_empty() {
@@ -479,9 +478,9 @@ fn camera_menu(pos: Point<Pixels>, cams: Vec<String>, cx: &mut Context<PhoenixAp
         let e = cx.entity();
         let pick = name.clone();
         items.push(MenuItem::radio(name, on == Some(i), move |_, _, cx: &mut App| {
-            CAMERA_PICK.with(|p| *p.borrow_mut() = Some(pick.clone()));
             CAMERA_MENU.with(|m| *m.borrow_mut() = None);
             let pick = pick.clone();
+            update(|p| p.camera_device = Some(pick.clone()), true);
             e.update(cx, |a, cx| {
                 drop(a.backend.voice_control(crate::voice::VoiceControl::SetCameraDevice(Some(pick))));
                 cx.notify();

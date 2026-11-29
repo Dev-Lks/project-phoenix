@@ -1157,20 +1157,40 @@ fn ptt_row(_: &PhoenixApp, cx: &mut Cx) -> AnyElement {
         .into_any_element()
 }
 
-fn camera_preview(_: &PhoenixApp, _: &mut Cx) -> AnyElement {
+fn camera_preview(_: &PhoenixApp, cx: &mut Cx) -> AnyElement {
+    if let Some(f) = crate::voice::call::take_video_test_failure() {
+        crate::ui::voice_panel::media_failure_modal(&f, false);
+    }
+    let live = crate::voice::call::camera_preview();
+    let testing = live.is_none() && crate::voice::call::video_test_running();
+    let frame = live.or_else(|| testing.then(crate::voice::call::video_test_frame).flatten());
+    let showing = testing || frame.is_some();
+    let image = crate::ui::call_view::mirrored_image(frame);
+    let body = match image {
+        Some(img) => gpui::img(gpui::ImageSource::Render(img)).size_full().object_fit(gpui::ObjectFit::Contain).into_any_element(),
+        None if showing => div().into_any_element(),
+        None => crate::ui::controls::button("vo-test-video", crate::t!("sp.vo.test_video"), crate::ui::controls::BtnKind::Primary)
+            .on_click(cx.listener(|_, _, _, cx| {
+                crate::voice::call::start_video_test();
+                cx.notify();
+            }))
+            .into_any_element(),
+    };
     div()
         .py(z(10.))
         .child(
             div()
                 .h(z(220.))
                 .rounded(z(4.))
+                .overflow_hidden()
                 .border_1()
                 .border_color(gpui::black())
                 .bg(gpui::black())
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(crate::ui::controls::button("vo-test-video", crate::t!("sp.vo.test_video"), crate::ui::controls::BtnKind::Primary)),
+                .child(body)
+                .when(showing, |d| d.child(gpui::canvas(|_, _, _| {}, |_, _, w, _| w.request_animation_frame()).size_0())),
         )
         .into_any_element()
 }
@@ -1180,44 +1200,35 @@ pub(crate) fn cameras() -> Vec<String> {
     phoenix_voice::media::camera::windows_cameras()
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub(crate) fn cameras() -> Vec<String> {
-    let mut nodes: Vec<(u32, String)> = std::fs::read_dir("/sys/class/video4linux")
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| {
-            let n: u32 = e.file_name().to_str()?.strip_prefix("video")?.parse().ok()?;
-            let index = std::fs::read_to_string(e.path().join("index")).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
-            let name = std::fs::read_to_string(e.path().join("name")).ok()?.trim().to_string();
-            (index == 0).then_some((n, name))
-        })
-        .collect();
-    nodes.sort();
-    let mut out: Vec<String> = Vec::new();
-    for (_, n) in nodes {
-        if !out.contains(&n) {
-            out.push(n);
-        }
-    }
-    out
+    phoenix_voice::media::camera::v4l2_cameras(std::path::Path::new(phoenix_voice::media::camera::V4L2_SYSFS))
+}
+
+#[cfg(all(not(windows), not(target_os = "linux")))]
+pub(crate) fn cameras() -> Vec<String> {
+    Vec::new()
 }
 
 fn camera_select(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
-    thread_local!(static CAMS: RefCell<Option<Vec<String>>> = const { RefCell::new(None) });
-    let cams = CAMS.with(|c| c.borrow_mut().get_or_insert_with(cameras).clone());
+    let cams = cameras();
+    let picked = prefs().lock().camera_device.clone();
+    let cur = crate::ui::voice_panel::picked_camera(&cams, picked.as_deref()).unwrap_or(0);
     let opts: Vec<SharedString> =
-        if cams.is_empty() { vec![crate::t!("voice.no_video")] } else { cams.into_iter().map(SharedString::from).collect() };
-    let cur = app.settings.as_ref().and_then(|s| s.picks.get("vo-camera").copied()).unwrap_or(0).min(opts.len() - 1);
+        if cams.is_empty() { vec![crate::t!("voice.no_video")] } else { cams.iter().cloned().map(SharedString::from).collect() };
     let dd = super::pages::dropdown(
         app,
         "vo-camera",
         opts,
         cur,
         696.,
-        |a, i, cx| {
+        move |a, i, cx| {
+            if let Some(name) = cams.get(i).cloned() {
+                update(|p| p.camera_device = Some(name.clone()), true);
+                drop(a.backend.voice_control(crate::voice::VoiceControl::SetCameraDevice(Some(name))));
+                crate::voice::call::restart_video_test();
+            }
             if let Some(s) = a.settings.as_mut() {
-                s.picks.insert("vo-camera", i);
                 s.open_select = None;
             }
             cx.notify();

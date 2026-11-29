@@ -372,6 +372,134 @@ pub fn camera_active() -> bool {
     manager().state.lock().camera.is_some()
 }
 
+struct PreviewOnly;
+
+impl phoenix_voice::media::VideoEncoder for PreviewOnly {
+    fn codec(&self) -> phoenix_voice::codec::Codec {
+        phoenix_voice::codec::Codec::H264
+    }
+
+    fn encode(&mut self, _: &phoenix_voice::media::VideoFrame, _: bool) -> phoenix_voice::Result<Option<phoenix_voice::media::EncodedVideo>> {
+        Ok(None)
+    }
+
+    fn set_bitrate(&mut self, _: u32) -> phoenix_voice::Result<()> {
+        Ok(())
+    }
+}
+
+enum VideoTest {
+    Idle,
+    Running { camera: phoenix_voice::media::camera::Camera, seen: std::time::Instant, started: std::time::Instant },
+    Failed(super::MediaFailure),
+}
+
+fn video_test() -> &'static Mutex<VideoTest> {
+    static T: OnceLock<Mutex<VideoTest>> = OnceLock::new();
+    T.get_or_init(|| Mutex::new(VideoTest::Idle))
+}
+
+const VIDEO_TEST_IDLE: std::time::Duration = std::time::Duration::from_millis(1500);
+
+pub fn start_video_test() {
+    let mut t = video_test().lock();
+    if matches!(*t, VideoTest::Running { .. }) {
+        return;
+    }
+    if !phoenix_voice::media::ffmpeg::available() {
+        *t = VideoTest::Failed(super::MediaFailure::NoFfmpeg);
+        return;
+    }
+    let device = super::prefs::prefs().lock().camera_device.clone();
+    let input = phoenix_voice::media::camera::Input::from_name(device.as_deref());
+    #[cfg(not(windows))]
+    if let phoenix_voice::media::camera::Input::Device(dev) = &input
+        && !std::path::Path::new(dev).exists()
+    {
+        *t = VideoTest::Failed(super::MediaFailure::NoDevice);
+        return;
+    }
+    let (width, height, fps) = CAMERA_SIZE;
+    let params = phoenix_voice::media::camera::CaptureParams { width, height, fps, bitrate: 0 };
+    match phoenix_voice::media::camera::Camera::start_with_factory(input, params, false, |_| Ok(Box::new(PreviewOnly) as Box<dyn phoenix_voice::media::VideoEncoder>), |_| {}) {
+        Ok(camera) => {
+            let now = std::time::Instant::now();
+            *t = VideoTest::Running { camera, seen: now, started: now };
+            drop(t);
+            watch_video_test();
+        }
+        Err(e) => {
+            *t = VideoTest::Failed(if e.to_string().contains("no video capture device") { super::MediaFailure::NoDevice } else { super::MediaFailure::Other(e.to_string()) });
+        }
+    }
+}
+
+fn watch_video_test() {
+    let spawned = std::thread::Builder::new().name("phoenix-video-test".into()).spawn(|| {
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let mut t = video_test().lock();
+            let VideoTest::Running { camera, seen, started } = &*t else { return };
+            let has_frame = camera.preview.lock().is_ok_and(|p| p.is_some());
+            let next = if seen.elapsed() > VIDEO_TEST_IDLE {
+                VideoTest::Idle
+            } else if !has_frame && started.elapsed() > CAMERA_FIRST_FRAME {
+                VideoTest::Failed(super::MediaFailure::NoDevice)
+            } else {
+                continue;
+            };
+            if let VideoTest::Running { camera, .. } = std::mem::replace(&mut *t, next) {
+                std::thread::spawn(move || camera.stop());
+            }
+            return;
+        }
+    });
+    if let Err(e) = spawned {
+        tracing::warn!(error = %e, "video test watch thread");
+    }
+}
+
+pub fn restart_video_test() {
+    let running = {
+        let mut t = video_test().lock();
+        match std::mem::replace(&mut *t, VideoTest::Idle) {
+            VideoTest::Running { camera, .. } => {
+                std::thread::spawn(move || camera.stop());
+                true
+            }
+            other => {
+                *t = other;
+                false
+            }
+        }
+    };
+    if running {
+        start_video_test();
+    }
+}
+
+pub fn video_test_running() -> bool {
+    matches!(*video_test().lock(), VideoTest::Running { .. })
+}
+
+pub fn take_video_test_failure() -> Option<super::MediaFailure> {
+    let mut t = video_test().lock();
+    if !matches!(*t, VideoTest::Failed(_)) {
+        return None;
+    }
+    match std::mem::replace(&mut *t, VideoTest::Idle) {
+        VideoTest::Failed(f) => Some(f),
+        _ => None,
+    }
+}
+
+pub fn video_test_frame() -> Option<phoenix_voice::media::VideoFrame> {
+    let mut t = video_test().lock();
+    let VideoTest::Running { camera, seen, .. } = &mut *t else { return None };
+    *seen = std::time::Instant::now();
+    camera.preview.lock().ok()?.clone()
+}
+
 fn stop_camera(st: &mut State) {
     if let Some(c) = st.camera.take() {
         std::thread::spawn(move || c.stop());
@@ -403,7 +531,8 @@ fn start_camera(st: &mut State) {
     }
     let Some(r) = st.running.as_ref() else { return };
     let conn = r.conn.clone();
-    let input = phoenix_voice::media::camera::Input::from_name(st.camera_device.as_deref());
+    let device = st.camera_device.clone().or_else(|| super::prefs::prefs().lock().camera_device.clone());
+    let input = phoenix_voice::media::camera::Input::from_name(device.as_deref());
     if !phoenix_voice::media::ffmpeg::available() {
         camera_failed(st, super::MediaFailure::NoFfmpeg);
         return;
@@ -776,7 +905,18 @@ impl VoiceManager {
             }
             VoiceControl::SetPrioritySpeaker(u, on) => self.control.set_priority_speaker(u.0, on),
             VoiceControl::SetPttDelay(ms) => self.control.set_ptt_release_ms(ms),
-            VoiceControl::SetCameraDevice(d) => st.camera_device = d,
+            VoiceControl::SetCameraDevice(d) => {
+                let changed = st.camera_device != d;
+                st.camera_device = d;
+                if changed && st.camera.is_some() {
+                    stop_camera(&mut st);
+                    start_camera(&mut st);
+                    if st.camera.is_none() {
+                        st.camera_on = false;
+                        resend = true;
+                    }
+                }
+            }
             VoiceControl::SetCamera(on) => {
                 st.camera_on = on && st.target.is_some();
                 if st.camera_on {
