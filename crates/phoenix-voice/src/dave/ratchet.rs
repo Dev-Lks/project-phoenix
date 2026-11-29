@@ -6,6 +6,7 @@ use crate::{Error, Result};
 pub trait KeyRatchet: Send {
     fn key_for_generation(&mut self, generation: u32) -> Result<[u8; 16]>;
     fn erase_before(&mut self, _generation: u32) {}
+    fn boxed_clone(&self) -> Box<dyn KeyRatchet>;
 }
 
 pub fn expand_with_label(secret: &[u8], label: &str, context: &[u8], len: usize) -> Result<Vec<u8>> {
@@ -52,6 +53,7 @@ fn write_varint_vec(out: &mut Vec<u8>, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
+#[derive(Clone)]
 pub struct HashRatchet {
     next_generation: u32,
     next_secret: Vec<u8>,
@@ -97,13 +99,22 @@ impl KeyRatchet for HashRatchet {
     fn erase_before(&mut self, generation: u32) {
         self.cache.retain(|g, _| *g >= generation);
     }
+
+    fn boxed_clone(&self) -> Box<dyn KeyRatchet> {
+        Box::new(self.clone())
+    }
 }
 
+#[derive(Clone)]
 pub struct StaticRatchet(pub [u8; 16]);
 
 impl KeyRatchet for StaticRatchet {
     fn key_for_generation(&mut self, _generation: u32) -> Result<[u8; 16]> {
         Ok(self.0)
+    }
+
+    fn boxed_clone(&self) -> Box<dyn KeyRatchet> {
+        Box::new(self.clone())
     }
 }
 
