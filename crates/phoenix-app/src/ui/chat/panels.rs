@@ -1275,6 +1275,7 @@ fn drop_inner(title: SharedString, ms: Option<f32>) -> Div {
     let (io, iy) = ms.map_or((1., 0.), |ms| text_pose(ms, 185., 1250.));
     div()
         .flex_1()
+        .min_w_0()
         .rounded(z(6.))
         .border_2()
         .border_dashed()
@@ -1286,6 +1287,7 @@ fn drop_inner(title: SharedString, ms: Option<f32>) -> Div {
         .child(upload_icons_at(ms))
         .child(
             div()
+                .w_full()
                 .relative()
                 .top(z(ty))
                 .opacity(to)
@@ -1298,6 +1300,7 @@ fn drop_inner(title: SharedString, ms: Option<f32>) -> Div {
         )
         .child(
             div()
+                .w_full()
                 .relative()
                 .top(z(iy))
                 .opacity(io)
