@@ -274,3 +274,9 @@ Source: web chunk `dd476ff1959306ee.js` (mosaic item hover group, function `T`),
 | Single CLIP item hides edit and download (`"CLIP"===type&&isSingleMosaicItem`) | ❌ clips are not a separate kind in Phoenix |
 
 Note: the 2026 client has no image editor behind this pencil. It edits the attachment's alt text and spoiler flag on the sent message. "Edit Image" (`DxAYCF`, crop/rotate) exists only in the composer upload preview.
+
+## Embeds vidéo portrait (Shorts) — 29/11
+- ✅ Taille : `fit(video.width, video.height, 400, 450)` pour YouTube portrait. Mesure CDP (RtLOZTtOCZA, vidéo 492×720, miniature 1280×720) : `img.embedVideoImageComponentInner` 307,3×449 px, style `max-width:308px; max-height:450px; aspect-ratio:308/450`, `object-fit: cover`, `border-radius: 4px` ; article `max-width: 340px`.
+- ✅ La miniature paysage est recadrée (cover) dans une boîte au ratio de la vidéo ; avant, la hauteur suivait le ratio de l'image et la carte coupait la miniature.
+- ✅ Boutons lecture/ouvrir : `centerContent` 78×48 centré, `wrapper_lj7V-K` fond rgba(0,0,0,.6), rayon 24 px.
+- ✅ Lecteur vidéo (pièces jointes et embeds directs) et gifv : l'affiche et l'image vidéo portent elles-mêmes l'arrondi, GPUI ne découpant pas les enfants au rayon du parent.
