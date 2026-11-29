@@ -194,7 +194,7 @@ pub fn switch_thumb_left(p: f32, reduced: bool) -> f32 {
     }
 }
 
-fn switch_body(on: bool, p: f32, reduced: bool) -> Div {
+fn switch_body(on: bool, p: f32, reduced: bool) -> gpui::Stateful<Div> {
     use crate::ui::states::mix;
     let col = |i| c(tok(i));
     let at_rest = p <= 0. || p >= 1.;
@@ -240,6 +240,7 @@ fn switch_body(on: bool, p: f32, reduced: bool) -> Div {
         (idx::SWITCH_BACKGROUND_HOVER, idx::SWITCH_BORDER_HOVER)
     };
     div()
+        .id("phx-switch-track")
         .absolute()
         .top_0()
         .left_0()
@@ -264,6 +265,7 @@ fn switch_body(on: bool, p: f32, reduced: bool) -> Div {
                 .size(z(24.))
                 .child(
                     div()
+                        .id("phx-switch-thumb")
                         .absolute()
                         .left(z(x))
                         .top(z(y))
