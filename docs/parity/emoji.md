@@ -82,3 +82,11 @@ and the window is active, so an unfocused or idle window costs nothing.
 - The DM profile panel of the real account showed no custom status bubble in the offscreen
   render (client: "🔨 …" bubble); profile loading is outside this branch.
 - Picker shortcodes are CLDR names, not the client's.
+
+## Jumbo mosaic and message emoji tooltip (29/11)
+
+| Item | Reference | Status |
+|---|---|---|
+| Jumbo emoji tile with no gap | CDP on a live message: `img.emoji.jumboable` 48×48, `margin: 0`, `display: inline`, `vertical-align: bottom`, x step 48 px; line-height 22px so each line box is exactly 48 px. Phoenix dropped the 1 px side margin and the 4 px vertical padding on jumbo emoji (custom and Unicode, across `\n`) | ✅ |
+| Hover tooltip on message emoji | `web.b63d846b329d6470.js` module 767143/`H`: rich tooltip `o.u` (683063) with `asset` = emoji at jumbo size, `title` = `:name:` (line clamp 1), `body` = `515vjG` "Click to learn more"; defaults `Uk = {delay: 300, position: "top"}`. CSS `.richTooltipContent_xlDuA-` flex, gap 8, padding 8/12, max-width 272; asset width 48; title body-sm/medium, body body-sm/normal `text-subtle` | ✅ |
+| Click opens the emoji details popout | module 767143 `ee`/`Z` (source guild, join/discover CTA, premium states) | ❌ not built yet |

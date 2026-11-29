@@ -291,6 +291,8 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
     push(6, sys(51, SysData { app_name: Some("Phoenix Quest".into()), ..Default::default() }), &mut out);
     push(7, sys(65, SysData::default()), &mut out);
     push(7, Message { call: Some(CallInfo { participants: vec![Id(7), Id(3), Id(4), Id(5)], duration_ms: Some(95 * 60_000) }), ..sys(65, SysData::default()) }, &mut out);
+    push(2, text("<a:a_Kanna1:1572196395941892188><a:a_Kanna2:1572196427612815391><a:a_Kanna3:1572196459565158461>\n<a:a_Kanna1:1572196395941892188><a:a_Kanna2:1572196427612815391><a:a_Kanna3:1572196459565158461>\n<a:a_Kanna1:1572196395941892188><a:a_Kanna2:1572196427612815391><a:a_Kanna3:1572196459565158461>"), &mut out);
+    push(2, text("🟦🟦🟦\n🟦🟨🟦\n🟦🟦🟦"), &mut out);
     push(3, text("<https://example.com/no-embed> · [docs **Phoenix**](https://example.com/docs) · https://en.wikipedia.org/wiki/Rust_(programming_language)"), &mut out);
     out.into_iter()
         .enumerate()
