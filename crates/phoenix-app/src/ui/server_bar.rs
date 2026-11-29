@@ -666,9 +666,9 @@ fn right_tooltip_with(text: SharedString, extra: Option<gpui::Div>, item_h: f32)
 
 fn right_tooltip_el(head: AnyElement, extra: Option<gpui::Div>, item_h: f32) -> AnyElement {
     let card = div()
-        .max_w(z(196.))
-        .px(z(12.))
-        .py(z(8.))
+        .max_w(z(200.))
+        .px(z(11.))
+        .py(z(7.))
         .rounded(z(8.))
         .bg(c(crate::theme::tok(crate::theme::generated::idx::BACKGROUND_SURFACE_HIGH)))
         .border_1()
