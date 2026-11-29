@@ -329,8 +329,47 @@ struct SheetKey {
 }
 
 const MAX_SHEETS: usize = 48;
+const SHEET_IDLE: Duration = Duration::from_secs(10);
+const SHEET_SWEEP: Duration = Duration::from_secs(2);
 
-type SheetCache = (HashMap<SheetKey, Option<Arc<RenderImage>>>, VecDeque<SheetKey>);
+#[derive(Default)]
+struct SheetCache {
+    sheets: HashMap<SheetKey, Option<Arc<RenderImage>>>,
+    order: VecDeque<SheetKey>,
+    used: HashMap<SheetKey, Instant>,
+    next_sweep: Option<Instant>,
+}
+
+impl SheetCache {
+    fn take(&mut self, key: &SheetKey) -> Option<Arc<RenderImage>> {
+        self.order.retain(|k| k != key);
+        self.used.remove(key);
+        self.sheets.remove(key).flatten()
+    }
+
+    fn evict(&mut self, now: Instant) -> Vec<Arc<RenderImage>> {
+        let mut out = Vec::new();
+        while self.order.len() > MAX_SHEETS {
+            let Some(old) = self.order.pop_front() else { break };
+            self.used.remove(&old);
+            out.extend(self.sheets.remove(&old).flatten());
+        }
+        if self.next_sweep.is_some_and(|t| now < t) {
+            return out;
+        }
+        self.next_sweep = Some(now + SHEET_SWEEP);
+        let idle: Vec<SheetKey> = self
+            .used
+            .iter()
+            .filter(|(k, at)| now.saturating_duration_since(**at) >= SHEET_IDLE && self.sheets.get(*k).is_some_and(Option::is_some))
+            .map(|(k, _)| *k)
+            .collect();
+        for k in idle {
+            out.extend(self.take(&k));
+        }
+        out
+    }
+}
 
 thread_local! {
     static SHEETS: RefCell<SheetCache> = RefCell::new(Default::default());
@@ -343,13 +382,26 @@ fn per_frame() -> bool {
 
 fn sheet(kind: Lottie, anim: &Arc<Anim>, frames: (i32, i32), px_size: u32, color: Hsla, cx: &mut App) -> Option<Arc<RenderImage>> {
     let key = SheetKey { kind, first: frames.0, last: frames.1, px: px_size, rgba: rgba(color) };
-    if let Some(found) = SHEETS.with(|s| s.borrow().0.get(&key).cloned()) {
+    let now = Instant::now();
+    let (found, evicted) = SHEETS.with(|s| {
+        let mut s = s.borrow_mut();
+        let found = s.sheets.get(&key).cloned();
+        if found.is_some() {
+            s.used.insert(key, now);
+        }
+        (found, s.evict(now))
+    });
+    for img in evicted {
+        cx.drop_image(img, None);
+    }
+    if let Some(found) = found {
         return found;
     }
     SHEETS.with(|s| {
         let mut s = s.borrow_mut();
-        s.0.insert(key, None);
-        s.1.push_back(key);
+        s.sheets.insert(key, None);
+        s.order.push_back(key);
+        s.used.insert(key, now);
     });
     let (r, anim) = (cx.svg_renderer(), anim.clone());
     let task = cx.background_executor().spawn(async move { build_sheet(&r, &anim, frames, px_size, color) });
@@ -359,23 +411,14 @@ fn sheet(kind: Lottie, anim: &Arc<Anim>, frames: (i32, i32), px_size: u32, color
             let evicted = SHEETS.with(|s| {
                 let mut s = s.borrow_mut();
                 match made {
-                    Some(img) => {
-                        s.0.insert(key, Some(img));
+                    Some(img) if s.sheets.contains_key(&key) => {
+                        s.sheets.insert(key, Some(img));
                     }
-                    None => {
-                        s.0.remove(&key);
-                        s.1.retain(|k| *k != key);
-                    }
-                }
-                let mut out = Vec::new();
-                while s.1.len() > MAX_SHEETS {
-                    if let Some(old) = s.1.pop_front()
-                        && let Some(Some(img)) = s.0.remove(&old)
-                    {
-                        out.push(img);
+                    _ => {
+                        s.take(&key);
                     }
                 }
-                out
+                s.evict(Instant::now())
             });
             for img in evicted {
                 cx.drop_image(img, None);
@@ -609,6 +652,29 @@ pub fn emoji_transition(spring: &Spring, to_scale: f32) -> gpui::Transition {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sheets_of_icons_not_painted_for_a_while_are_released() {
+        let sheet = || Some(Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(4, 4))])));
+        let key = |first| SheetKey { kind: Lottie::Mute, first, last: first + 10, px: 30, rgba: 0 };
+        let t0 = Instant::now();
+        let mut c = SheetCache::default();
+        for (k, at) in [(key(0), t0), (key(1), t0 + SHEET_IDLE)] {
+            c.sheets.insert(k, sheet());
+            c.order.push_back(k);
+            c.used.insert(k, at);
+        }
+        c.sheets.insert(key(2), None);
+        c.order.push_back(key(2));
+        c.used.insert(key(2), t0);
+        let out = c.evict(t0 + SHEET_IDLE);
+        assert_eq!(out.len(), 1);
+        assert!(!c.sheets.contains_key(&key(0)));
+        assert!(c.sheets.contains_key(&key(1)));
+        assert!(c.sheets.contains_key(&key(2)));
+        assert_eq!(c.order.len(), 2);
+        assert!(c.evict(t0 + SHEET_IDLE).is_empty());
+    }
 
     fn anim(kind: Lottie) -> Anim {
         let markers: &[(&str, f64, f64)] = match kind {
