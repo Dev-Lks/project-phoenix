@@ -915,7 +915,7 @@ pub(crate) fn mobile_avatar_at(content: impl IntoElement, size: f32) -> gpui::Di
         )
 }
 
-pub(crate) fn dm_sub_text(app: &PhoenixApp, uid: Id) -> Option<gpui::Div> {
+pub(crate) fn dm_sub_text(app: &PhoenixApp, uid: Id, selected: bool) -> Option<gpui::Div> {
     if app.presence_of(uid) == Presence::Offline {
         return None;
     }
@@ -929,7 +929,8 @@ pub(crate) fn dm_sub_text(app: &PhoenixApp, uid: Id) -> Option<gpui::Div> {
         return None;
     }
     let bot = app.users.get(&uid).is_some_and(|u| u.bot);
-    Some(sub_text(in_voice, if go_live { "golive/screen" } else { "speaker" }, bot, sub, fallback))
+    let row = sub_text(in_voice, if go_live { "golive/screen" } else { "speaker" }, bot, sub, fallback);
+    Some(if selected { row.text_color(c(tok(idx::TEXT_DEFAULT))) } else { row })
 }
 
 pub(crate) fn self_sub_text(app: &PhoenixApp) -> Option<gpui::Div> {
