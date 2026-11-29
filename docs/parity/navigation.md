@@ -275,3 +275,5 @@ written to the account; the write path is covered by unit tests only.
 | element | source | Phoenix | status |
 |---|---|---|---|
 | quest bar above the account panel on every route | client module 201805 `K`/`Y` (`isQuestBarVisible` only depends on the quest: null, claimed, expired, dismissed `QUEST_BAR`), module 920690 wrapper rendered from the panels section on every route; live: Aperture Sciences guild route shows `containerQuestBarVisible_g6VwXp` with the 70 px bar | quest_bar.rs `visible` no longer limited to Friends | ✅ guild routes; ✅ also shown in a call and with clips: the panels section `Ss` mounts `QuestBar` (66246) before the RTC and account panels with no voice test, and 66246's `971276.s()` is `!809733.IA()`, always true on desktop (Phoenix used to hide it there) |
+
+- ✅ Animated avatars, GIFs and stickers forget their hover when the window loses focus, so refocusing shows the first frame until the pointer hovers again. Source: client JS, `animateOnHover` gated by `WindowStore.isFocused()` (dumps/menus-a/js/019a88059709fd7f.js); the browser fires mouseleave while unfocused, Phoenix gets none (2026-11-29).

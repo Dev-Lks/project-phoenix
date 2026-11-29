@@ -178,6 +178,7 @@ fn sweep(frame: u64) -> Vec<u64> {
 
 pub fn blur_all() {
     crate::ui::avatar_deco::clear();
+    crate::media::clear_hover();
     let keys: Vec<u64> = HOVER.with(|h| h.borrow().iter().filter(|(_, s)| s.0).map(|(k, _)| *k).collect());
     for key in keys {
         forget(key);
