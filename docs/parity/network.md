@@ -1,0 +1,54 @@
+# Network identity
+
+Measured on 2026-11-29 against the official Linux desktop client (stable 1.0.171, Electron 44.11.4, Chrome 152.0.7977.169) by passive CDP observation (`Network.requestWillBeSent` on requests the client already made) and by reading its bundles. No token, launch id or other personal value is recorded here, only field names and how they are produced.
+
+## REST
+
+- Base URL: `https://discord.com/api/v9` (`GLOBAL_ENV.API_VERSION` is 9). Phoenix used v10 before.
+- Header order seen by CDP for a GET: `sec-ch-ua-platform`, `Authorization`, `Referer`, `X-Debug-Options`, `Accept-Language`, `sec-ch-ua`, `sec-ch-ua-mobile`, `X-Discord-Timezone`, `X-Super-Properties`, `X-Discord-Locale`, `User-Agent`; POST adds `Content-Type`, PUT on some routes adds `X-Context-Properties`. Chromium then adds `accept: */*`, `origin` on non-GET, `priority: u=1, i`, `sec-fetch-dest: empty`, `sec-fetch-mode: cors`, `sec-fetch-site: same-origin`, and the cookie header. Everything goes over HTTP/2, so names are lowercase on the wire.
+- `sec-ch-ua`: `"Not?A_Brand";v="24", "Chromium";v="<chrome major>"`; `sec-ch-ua-platform`: `"Linux"`; `sec-ch-ua-mobile`: `?0`.
+- `User-Agent`: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) discord/<client_version> Chrome/<chrome> Electron/<electron> Safari/537.36`.
+- `X-Debug-Options: bugReporterEnabled`, `X-Discord-Locale: <app locale>`, `X-Discord-Timezone: <IANA zone>`.
+- `Accept-Language`: Chromium's list, e.g. `fr,fr-FR;q=0.9,fr-FR;q=0.8`. Phoenix sends `fr,fr-FR;q=0.9`; the duplicated tail comes from Chromium's accept-languages pref and is not reproduced.
+- `Referer`: the current route (`https://discord.com/channels/...`). Phoenix sends `https://discord.com/channels/@me`.
+- Cookies: `__dcfduid`, `__sdcfduid`, `_cfuvid` (Set-Cookie from API responses), plus `cf_clearance`, `__stripe_mid`, `dbind` from page loads and Stripe. Phoenix keeps the first group (and `__cfruid`) from Set-Cookie and sends them back; the others never come from the API.
+
+## X-Super-Properties
+
+Base64 JSON, key order:
+
+`os, browser, release_channel, client_version, os_version, os_version_is_release, os_arch, app_arch, system_locale, has_client_mods, client_launch_id, browser_user_agent, browser_version, window_manager, distro, runtime_environment, display_server, client_build_number, native_build_number, client_event_source, launch_signature, client_heartbeat_session_id, client_app_state`
+
+- `client_launch_id`: UUID v4 per launch.
+- `launch_signature`: produced by libdiscore WASM `generateLaunchSignature`. Observed values are UUID v4 with 12 fixed bits cleared (bits 119, 108, 100, 91, 84, 75, 61, 55, 48, 38, 24, 11 of the 128-bit value). Phoenix draws a v4 UUID per launch and clears the same mask (`props::launch_signature`).
+- `client_heartbeat_session_id`: UUID v4, rotated by the client's heartbeat session logic.
+- `client_build_number`: the web build (`parseInt("<n>")` in the bundle, 681709 at measurement time); Phoenix reads it from the client's HTTP cache (`build_info`), with a fallback constant.
+- `native_build_number`: `DiscordNative.app.getBuildNumber()`, read by Phoenix from `installer.db`.
+- `window_manager`, `distro`, `runtime_environment`, `display_server`: crashReporter metadata (`XDG_CURRENT_DESKTOP,GDMSESSION`, os-release `PRETTY_NAME`, native/flatpak/snap, `XDG_SESSION_TYPE`).
+- `client_event_source`: `null` outside the overlay. `client_app_state`: `focused` / `unfocused`.
+
+## Gateway
+
+- URL built by the inline fast-connect script: `GATEWAY_ENDPOINT + "/?encoding=" + (desktop ? "etf" : "json") + "&v=" + API_VERSION`, then `&compress=zstd-stream` on desktop (zlib-stream in browsers). Phoenix now uses v=9; it still uses `encoding=json&compress=zlib-stream` (the browser combination). ETF and zstd need a decoder and are not done.
+- IDENTIFY: `{token, capabilities: 1767421, properties: {...super properties, is_fast_connect: true, installation_id?}, client_state: {guild_versions: {}}}`. Phoenix sends the same capabilities and client_state, `is_fast_connect: false` plus `gateway_connect_reasons` (as the non fast-connect path does), `presence`, `compress: false`.
+
+## Science
+
+`POST /api/v9/science` with `{token: <analytics token from READY>, events: [{type, properties}]}`. Over four minutes of normal use the client posted 45 batches. Self-emitted events (no user action): `client_heartbeat`, `desktop_perf_heartbeat`, `client_ad_heartbeat`, `experiment_user_evaluation_exposed`; the rest follow user actions (`channel_opened`, `guild_viewed`, `ack_messages`, `open_popout`, `search_*`, `user_profile_action`, `member_list_*`...). `POST /api/v9/metrics/v2` also appears.
+
+Phoenix has `rest::science` (event and batch builders, `RestClient::track`, `track_heartbeat`). It is gated by `science::permitted(released, usage_statistics, agent)`: off until the coordinator releases it (`science::set_released`), off when the user's "use data to improve Discord" setting is off, and always off in agent sessions. Nothing calls it yet.
+
+## Send pacing
+
+The client relies on server buckets. Phoenix keeps its bucket limiter (`X-RateLimit-*`, `retry_after`, global 429) and adds `SendPacer` in front of message, reaction and thread creation routes, so a burst can never leave Phoenix:
+
+| kind | session | min gap | window | max per window | max per channel |
+|---|---|---|---|---|---|
+| message | user | 300 ms | 10 s | 10 | 5 |
+| message | agent (`PHX_AGENT`) | 5 s | 60 s | 6 | 6 |
+| reaction | user | 250 ms | 10 s | 20 | 20 |
+| reaction | agent | 2 s | 60 s | 10 | 10 |
+| thread | user | 1 s | 60 s | 5 | 5 |
+| thread | agent | 10 s | 60 s | 2 | 2 |
+
+Requests wait in order instead of failing.

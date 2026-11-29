@@ -15,7 +15,7 @@ use phoenix_api::{
 };
 use serde_json::Value;
 
-const API: &str = "https://discord.com/api/v10";
+const API: &str = "https://discord.com/api/v9";
 
 macro_rules! bug {
     ($($t:tt)*) => { println!("BUG  {}", format!($($t)*)) };

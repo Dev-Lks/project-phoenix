@@ -485,7 +485,7 @@ mod tests {
 
     #[test]
     fn upload_hosts() {
-        let base = "https://discord.com/api/v10";
+        let base = "https://discord.com/api/v9";
         assert!(upload_url_allowed("https://discord-attachments-uploads-prd.storage.googleapis.com/x/y.png?sig=1", base));
         assert!(!upload_url_allowed("http://discord-attachments-uploads-prd.storage.googleapis.com/x", base));
         assert!(!upload_url_allowed("https://evil.example/storage.googleapis.com", base));
