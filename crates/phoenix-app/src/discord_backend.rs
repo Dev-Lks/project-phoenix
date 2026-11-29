@@ -1246,6 +1246,9 @@ impl Backend for DiscordBackend {
     fn send_sticker(&self, channel: Id, sticker: Id) -> BoxFuture<()> {
         self.with_session(move |_, s| expressions::send_sticker(s, channel, sticker))
     }
+    fn greet(&self, channel: Id, guild: Option<Id>, msg: Id, sticker: Id) -> BoxFuture<()> {
+        self.with_session(move |_, s| expressions::greet(s, channel, guild, msg, sticker))
+    }
     fn gif_trending(&self) -> BoxFuture<crate::ui::pickers::types::GifHome> {
         self.with_session(|_, s| expressions::gif_trending(s))
     }

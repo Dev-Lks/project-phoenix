@@ -153,6 +153,7 @@ impl MockBackend {
                 boost_tier: [2, 1, 0, 2, 0, 3][gi % 6],
                 afk_channel: None,
                 system_channel: None,
+                system_channel_flags: 0,
                 rules_channel: None,
                 member_count: None,
             });

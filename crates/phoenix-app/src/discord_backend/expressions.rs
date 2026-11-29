@@ -156,6 +156,11 @@ pub(super) async fn send_sticker(s: Arc<Session>, channel: Id, sticker: Id) -> R
     Ok(())
 }
 
+pub(super) async fn greet(s: Arc<Session>, channel: Id, guild: Option<Id>, msg: Id, sticker: Id) -> Result<(), BackendError> {
+    s.rest.greet(sf(sticker), sf(channel), sf(msg), guild.map(sf)).await.map_err(api_err)?;
+    Ok(())
+}
+
 pub(super) fn query_of(req: &SearchRequest) -> SearchQuery {
     SearchQuery {
         content: req.content.clone(),
