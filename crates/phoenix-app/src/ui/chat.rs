@@ -1950,6 +1950,12 @@ fn rich_k(entity: &Entity<PhoenixApp>, msg: Id, bi: usize, t: &RichText, edited:
                         crate::ui::extra_menus::open(t, ev.position, w);
                     }
                 } else if let Some(url) = mention::hovered_link(msg, bi, 0) {
+                    if let Some((_, name)) = crate::markdown::attachment_link(&url) {
+                        cx.stop_propagation();
+                        let t = crate::ui::extra_menus::Target::AttachmentLink { url: url.clone(), name: name.to_owned().into() };
+                        crate::ui::extra_menus::open(t, ev.position, w);
+                        return;
+                    }
                     panels::set_menu_link(url);
                 }
             }
