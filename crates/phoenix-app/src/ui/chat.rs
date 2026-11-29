@@ -1324,10 +1324,12 @@ pub(crate) fn message(
                 None => (None, (crate::t!("chat.reply_deleted"), Vec::new()), None),
             },
         };
-        let reply_voice = match found {
-            Some(p) => entry.msgs[p].flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0,
-            None => msg.reply_voice,
+        let reply_empty_key = match found {
+            Some(p) => crate::ui::call_toasts::placeholder(&entry.msgs[p], false, false).0.filter(|k| k.starts_with("chat.")).unwrap_or("chat.reply_click_to_see"),
+            None if msg.reply_voice => "chat.reply_click_to_see_voice",
+            None => "chat.reply_click_to_see",
         };
+        let reply_edited = found.map(|p| &entry.msgs[p]).filter(|m| m.edited && !m.content.trim().is_empty()).map(|m| m.edited_at);
         let found = found.or_else(|| msg.reply_preview.as_ref().map(|_| usize::MAX));
         div()
             .relative()
@@ -1387,7 +1389,7 @@ pub(crate) fn message(
             .when_some(ru.and_then(|u| u.tag.clone()), |d, tg| d.child(server_tag_chip(&tg, true).opacity(0.64)))
             .child(
                 div()
-                    .flex_1()
+                    .flex_initial()
                     .min_w_0()
                     .text_color(tk(idx::TEXT_DEFAULT))
                     .hover(|s| s.text_color(tk(idx::TEXT_STRONG)))
@@ -1403,7 +1405,7 @@ pub(crate) fn message(
                     .when(found.is_none() || preview.is_empty(), |d| d.italic())
                     .map(|d| {
                         let text = if found.is_some() && preview.is_empty() {
-                            if reply_voice { crate::t!("chat.reply_click_to_see_voice") } else { crate::t!("chat.reply_click_to_see") }
+                            crate::t!(reply_empty_key)
                         } else {
                             preview
                         };
@@ -1445,6 +1447,7 @@ pub(crate) fn message(
                         row
                     }),
             )
+            .when_some(reply_edited, |d, ts| d.child(div().flex_none().ml(z(-2.)).child(edited_marker(ts))))
     });
 
     let reply = reply.or_else(|| msg.interaction.as_ref().filter(|_| msg.reply_to.is_none()).map(|cu| command_msg::header(app, entity, msg, cu, compact, cx)));
