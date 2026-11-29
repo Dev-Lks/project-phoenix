@@ -214,9 +214,7 @@ fn bars(app: &PhoenixApp) -> Option<(Bar, Bar)> {
     let g = app
         .selected_guild
         .and_then(|g| app.guilds.iter().find(|x| x.id == g))?;
-    if app.sidebar_list.item_is_above_viewport(0).is_none() {
-        return None;
-    }
+    app.sidebar_list.item_is_above_viewport(0)?;
     let hide_muted = app.nav.hide_muted.contains(&g.id);
     let rows = rows(app, hide_muted);
     if !g.community {
