@@ -154,6 +154,37 @@ pub fn install(cx: &mut gpui::App) {
     cx.set_http_client(http);
 }
 
+pub fn sideways_phone_camera(width: u32, height: u32) -> phoenix_voice::media::VideoFrame {
+    let (w, h) = (width.max(9), height.max(16));
+    let mut px = vec![0u8; (w * h * 4) as usize];
+    let (cx, cy, r) = (w as f32 / 2., h as f32 * 0.42, w as f32 * 0.22);
+    for y in 0..h {
+        for x in 0..w {
+            let t = y as f32 / h as f32;
+            let (dx, dy) = (x as f32 - cx, y as f32 - cy);
+            let rgb = if dx * dx + dy * dy < r * r {
+                0xf0c8a0
+            } else if t > 0.62 && dx.abs() < w as f32 * (0.2 + t - 0.62) {
+                0x5865f2
+            } else if t > 0.8 {
+                0x3b6e3b
+            } else {
+                let mix = |a: u32, b: u32| (a as f32 + (b as f32 - a as f32) * t) as u32;
+                (mix(0x4a, 0xa8) << 16) | (mix(0x90, 0xd8) << 8) | mix(0xe0, 0xf4)
+            };
+            let i = ((y * w + x) * 4) as usize;
+            px[i..i + 4].copy_from_slice(&[rgb as u8, (rgb >> 8) as u8, (rgb >> 16) as u8, 255]);
+        }
+    }
+    let upright = phoenix_voice::media::VideoFrame { width: w, height: h, pts_us: 0, data: px.into() };
+    phoenix_voice::media::rotate_frame(&upright, 270)
+}
+
+pub fn video_frame_image(f: &phoenix_voice::media::VideoFrame) -> Option<Arc<gpui::RenderImage>> {
+    let frame = image::Frame::new(image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?);
+    Some(Arc::new(gpui::RenderImage::new(vec![frame])))
+}
+
 pub fn stream_still(width: u32, height: u32) -> Arc<gpui::RenderImage> {
     let (w, h) = (width.max(16), height.max(9));
     let mut px = vec![0u8; (w * h * 4) as usize];

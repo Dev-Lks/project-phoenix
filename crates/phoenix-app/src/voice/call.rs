@@ -224,6 +224,15 @@ pub fn remote_frame(user: u64) -> Option<phoenix_voice::media::VideoFrame> {
     r.get(&user)?.latest.lock().ok()?.clone()
 }
 
+fn rotations() -> &'static Mutex<std::collections::HashMap<u64, u16>> {
+    static R: OnceLock<Mutex<std::collections::HashMap<u64, u16>>> = OnceLock::new();
+    R.get_or_init(Default::default)
+}
+
+pub fn remote_rotation(user: u64) -> u16 {
+    rotations().lock().get(&user).copied().unwrap_or(0)
+}
+
 pub fn remote_video_active() -> bool {
     !remote().lock().is_empty() || !streams().lock().is_empty() || own_stream_active()
 }
@@ -804,10 +813,11 @@ impl VoiceManager {
                         ping_on_reconnect(None);
                         VoiceUiEvent::Status(VoiceStatus::Reconnecting)
                     }
-                    VoiceEvent::Video { user_id, codec, keyframe, frame } => {
+                    VoiceEvent::Video { user_id, codec, keyframe, rotation, frame } => {
                         if super::prefs::prefs().lock().user(Id(user_id)).video_disabled {
                             continue;
                         }
+                        rotations().lock().insert(user_id, rotation);
                         if push_video(remote(), user_id, codec, keyframe, &frame, phoenix_voice::media::ffmpeg::CAMERA_MAX)
                             && let Some(r) = manager().state.lock().running.as_ref()
                         {
@@ -817,6 +827,7 @@ impl VoiceManager {
                     }
                     VoiceEvent::VideoState { user_id, active } => {
                         if !active {
+                            rotations().lock().remove(&user_id);
                             remote().lock().remove(&user_id);
                         }
                         continue;
@@ -1608,7 +1619,7 @@ pub fn devices() -> (Vec<String>, Vec<String>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{push_video, remote, remote_frame, stream_frame, streams};
+    use super::{push_video, remote, remote_frame, remote_rotation, rotations, stream_frame, streams};
 
     #[test]
     fn low_fps_warning_follows_the_client_thresholds() {
@@ -1697,6 +1708,21 @@ mod tests {
         assert!(matches!(crate::ui::call_view::video_fit(false, Some(16. / 9.)), gpui::ObjectFit::Contain));
         assert!(matches!(crate::ui::call_view::video_fit(true, Some(16. / 9.)), gpui::ObjectFit::Cover));
         remote().lock().remove(&user);
+    }
+
+    #[test]
+    fn phone_camera_sent_sideways_is_shown_upright_and_contained() {
+        let a = crate::ui::call_view::rotated_aspect(1280, 720, 90);
+        assert!((a - 720. / 1280.).abs() < 1e-6);
+        assert!((crate::ui::call_view::rotated_aspect(1280, 720, 180) - 16. / 9.).abs() < 1e-6);
+        assert!((crate::ui::call_view::rotated_aspect(1280, 720, 270) - 720. / 1280.).abs() < 1e-6);
+        assert!(matches!(crate::ui::call_view::video_fit(true, Some(a)), gpui::ObjectFit::Contain));
+        assert!(matches!(crate::ui::call_view::video_fit(false, Some(a)), gpui::ObjectFit::Contain));
+        let user = 9_201;
+        rotations().lock().insert(user, 270);
+        assert_eq!(remote_rotation(user), 270);
+        rotations().lock().remove(&user);
+        assert_eq!(remote_rotation(user), 0);
     }
 
     #[test]

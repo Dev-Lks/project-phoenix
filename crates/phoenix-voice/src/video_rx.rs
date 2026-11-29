@@ -52,6 +52,7 @@ pub struct EncodedFrame {
     pub ssrc: u32,
     pub codec: Codec,
     pub timestamp: u32,
+    pub rotation: u16,
     pub data: Vec<u8>,
 }
 
@@ -94,11 +95,12 @@ struct Track {
     waiting_key: bool,
     last_key_request: Option<Instant>,
     heard: Option<Instant>,
+    rotation: u16,
 }
 
 impl Track {
     fn new(user: u64) -> Self {
-        Self { user, packets: BTreeMap::new(), markers: BTreeSet::new(), last_accepted: None, last: None, next: None, missing: BTreeMap::new(), waiting_key: true, last_key_request: None, heard: None }
+        Self { user, packets: BTreeMap::new(), markers: BTreeSet::new(), last_accepted: None, last: None, next: None, missing: BTreeMap::new(), waiting_key: true, last_key_request: None, heard: None, rotation: 0 }
     }
 
     fn unwrap_seq(&self, seq: u16) -> u64 {
@@ -195,6 +197,9 @@ impl VideoReceiver {
         }
         self.stats.packets += 1;
         t.heard = Some(now);
+        if let Some(r) = h.extension.as_ref().and_then(|(p, b)| crate::rtp::video_rotation(*p, b)) {
+            t.rotation = r;
+        }
         let ext = t.unwrap_seq(seq);
         match t.last {
             None => t.last = Some(ext),
@@ -260,7 +265,7 @@ impl VideoReceiver {
             match (codec, data) {
                 (Some(codec), Some(data)) if !data.is_empty() => {
                     self.stats.frames += 1;
-                    out.push(EncodedFrame { user_id: t.user, ssrc, codec, timestamp: ts, data });
+                    out.push(EncodedFrame { user_id: t.user, ssrc, codec, timestamp: ts, rotation: t.rotation, data });
                 }
                 _ => {
                     self.stats.dropped_frames += 1;
@@ -511,7 +516,7 @@ mod tests {
     #[test]
     fn delta_frames_are_held_back_until_a_keyframe() {
         let mut r = rx();
-        let f = EncodedFrame { user_id: 7, ssrc: SSRC, codec: Codec::Vp8, timestamp: 0, data: vp8_frame(false, 4, 1) };
+        let f = EncodedFrame { user_id: 7, ssrc: SSRC, codec: Codec::Vp8, timestamp: 0, rotation: 0, data: vp8_frame(false, 4, 1) };
         assert!(!r.accept(&f, false));
         assert!(r.accept(&f, true));
         assert!(r.accept(&f, false));
@@ -628,7 +633,7 @@ mod tests {
     fn simulcast_switch_waits_for_a_keyframe_on_the_new_layer() {
         let mut r = VideoReceiver::default();
         r.set_layers(7, vec![Layer { ssrc: 1, rtx_ssrc: 0, quality: 50 }, Layer { ssrc: 2, rtx_ssrc: 0, quality: 100 }]);
-        let f = |ssrc| EncodedFrame { user_id: 7, ssrc, codec: Codec::Vp8, timestamp: 0, data: vec![0x11] };
+        let f = |ssrc| EncodedFrame { user_id: 7, ssrc, codec: Codec::Vp8, timestamp: 0, rotation: 0, data: vec![0x11] };
         assert!(r.accept(&f(1), true));
         assert!(r.accept(&f(1), false));
         assert!(!r.accept(&f(2), false));

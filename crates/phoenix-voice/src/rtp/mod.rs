@@ -83,6 +83,31 @@ pub fn parse_packet(p: &[u8]) -> Result<(RtpHeader, &[u8])> {
     ))
 }
 
+pub fn video_rotation(profile: u16, body: &[u8]) -> Option<u16> {
+    if profile != 0xbede {
+        return None;
+    }
+    let mut i = 0;
+    let mut found = None;
+    while i < body.len() {
+        let b = body[i];
+        if b == 0 {
+            i += 1;
+            continue;
+        }
+        if b >> 4 == 15 {
+            break;
+        }
+        let len = (b & 0x0f) as usize + 1;
+        let value = body.get(i + 1..i + 1 + len)?;
+        if len == 1 {
+            found = Some(u16::from(value[0] & 0x03) * 90);
+        }
+        i += 1 + len;
+    }
+    found
+}
+
 pub trait Packetizer: Send {
     fn packetize(&mut self, frame: &[u8], max_payload: usize) -> Result<Vec<Vec<u8>>>;
 }
@@ -146,6 +171,15 @@ impl RtpSender {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_video_orientation_among_video_extensions() {
+        assert_eq!(video_rotation(0xbede, &[0x22, 1, 2, 3, 0xd0, 0x01, 0, 0]), Some(90));
+        assert_eq!(video_rotation(0xbede, &[0x51, 7, 8, 0x30, 0x03]), Some(270));
+        assert_eq!(video_rotation(0xbede, &[0x30, 0x0a, 0, 0]), Some(180));
+        assert_eq!(video_rotation(0xbede, &[0x22, 1, 2, 3]), None);
+        assert_eq!(video_rotation(0x1000, &[0x30, 0x01]), None);
+    }
 
     #[test]
     fn header_roundtrip_with_extension() {

@@ -50,7 +50,7 @@ pub enum VoiceEvent {
     VideoState { user_id: u64, active: bool },
     VideoQuality { user_id: u64, quality: video_rx::DeclaredQuality },
     Clients { user_ids: Vec<u64>, connected: bool },
-    Video { user_id: u64, codec: Codec, keyframe: bool, frame: Vec<u8> },
+    Video { user_id: u64, codec: Codec, keyframe: bool, rotation: u16, frame: Vec<u8> },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -588,7 +588,7 @@ fn deliver_video(frames: Vec<EncodedFrame>, vrx: &mut VideoReceiver, dave: &mut 
         let keyframe = video_rx::is_keyframe(f.codec, &plain);
         if vrx.accept(&f, keyframe) {
             stats.video_frames_received += 1;
-            let _ = events.send(VoiceEvent::Video { user_id: f.user_id, codec: f.codec, keyframe, frame: plain });
+            let _ = events.send(VoiceEvent::Video { user_id: f.user_id, codec: f.codec, keyframe, rotation: f.rotation, frame: plain });
         }
     }
 }

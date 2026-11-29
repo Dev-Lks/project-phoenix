@@ -15,6 +15,7 @@ fn main() -> anyhow::Result<()> {
     let dm = rest.iter().any(|a| a == "dm");
     let toasts = rest.iter().any(|a| a == "toasts");
     let voice_only = rest.iter().any(|a| a == "voiceonly");
+    let portrait = rest.iter().any(|a| a == "portrait");
     let pip_drag = rest.iter().find_map(|a| a.strip_prefix("pipdrag=").map(str::to_owned));
     let split = rest.iter().find_map(|a| a.strip_prefix("split=").and_then(|v| v.parse::<f32>().ok()));
     let feedback = rest.iter().find_map(|a| a.strip_prefix("feedback=").map(str::to_owned));
@@ -137,6 +138,11 @@ fn main() -> anyhow::Result<()> {
                 phoenix_app::ui::call_view::set_demo_still(me, (!voice_only).then(|| phoenix_app::demo_media::stream_still(1280, 720)));
                 phoenix_app::ui::call_view::set_split_height(split, false);
                 phoenix_app::ui::voice_panel::set_flags(Id(3), VoiceFlags { video: !voice_only, ..Default::default() });
+                if portrait {
+                    let sideways = phoenix_app::demo_media::sideways_phone_camera(720, 1280);
+                    let upright = phoenix_voice::media::rotate_frame(&sideways, 90);
+                    phoenix_app::ui::call_view::set_demo_still(Id(3), phoenix_app::demo_media::video_frame_image(&upright));
+                }
                 phoenix_app::ui::voice_panel::set_flags(Id(4), VoiceFlags { self_mute: true, ..Default::default() });
                 phoenix_app::ui::voice_panel::set_flags(Id(5), VoiceFlags { server_mute: true, ..Default::default() });
                 phoenix_app::ui::voice_panel::set_flags(Id(6), VoiceFlags { server_deaf: true, ..Default::default() });

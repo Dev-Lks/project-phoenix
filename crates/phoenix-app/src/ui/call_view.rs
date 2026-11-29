@@ -1793,7 +1793,12 @@ pub fn release_video_images(window: &mut Window, cx: &mut gpui::App) {
 }
 
 pub fn remote_aspect(user: Id) -> Option<f32> {
-    crate::voice::call::remote_frame(user.0).filter(|f| f.height > 0).map(|f| f.width as f32 / f.height as f32)
+    let f = crate::voice::call::remote_frame(user.0).filter(|f| f.height > 0 && f.width > 0)?;
+    Some(rotated_aspect(f.width, f.height, crate::voice::call::remote_rotation(user.0)))
+}
+
+pub fn rotated_aspect(width: u32, height: u32, rotation: u16) -> f32 {
+    if rotation % 180 == 90 { height as f32 / width as f32 } else { width as f32 / height as f32 }
 }
 
 fn video_loading() -> AnyElement {
@@ -1821,14 +1826,17 @@ pub fn remote_image(user: Id) -> Option<std::sync::Arc<gpui::RenderImage>> {
         retire(REMOTE_FRAMES.with(|c| c.borrow_mut().remove(&user.0)));
         return None;
     };
+    let rotation = crate::voice::call::remote_rotation(user.0);
+    let key = f.pts_us ^ (u64::from(rotation) << 60);
     if let Some((pts, img)) = REMOTE_FRAMES.with(|c| c.borrow().get(&user.0).cloned())
-        && pts == f.pts_us
+        && pts == key
     {
         return Some(img);
     }
+    let f = phoenix_voice::media::rotate_frame(&f, rotation);
     let frame = image::Frame::new(image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?);
     let img = std::sync::Arc::new(gpui::RenderImage::new(vec![frame]));
-    retire(REMOTE_FRAMES.with(|c| c.borrow_mut().insert(user.0, (f.pts_us, img.clone()))));
+    retire(REMOTE_FRAMES.with(|c| c.borrow_mut().insert(user.0, (key, img.clone()))));
     Some(img)
 }
 
@@ -2138,7 +2146,7 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
             .flex()
             .items_center()
             .justify_center()
-            .map(|d| match show_video.then(|| if me { camera_image().filter(|_| !crate::ui::call_menus::self_video_hidden()) } else { remote_image(tile.user) }).flatten() {
+            .map(|d| match show_video.then(|| if me { camera_image().filter(|_| !crate::ui::call_menus::self_video_hidden()) } else { remote_image(tile.user).or_else(|| demo_still(tile.user)) }).flatten() {
                 Some(img) => {
                     let aspect = if me { None } else { remote_aspect(tile.user) };
                     d.bg(t(idx::BACKGROUND_BASE_LOWER)).child(gpui::img(img).absolute().inset_0().size_full().object_fit(video_fit(in_strip, aspect)))
