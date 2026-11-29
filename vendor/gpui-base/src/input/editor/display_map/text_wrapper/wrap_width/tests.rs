@@ -249,7 +249,7 @@ fn native_width(
     let layout = system.layout_line(
         text,
         font_size,
-        &[gpui::TextRun { letter_spacing: Default::default(),
+        &[gpui::TextRun {
             len: text.len(),
             font: font.clone(),
             color: gpui::black(),

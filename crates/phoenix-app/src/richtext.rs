@@ -112,7 +112,7 @@ impl RBlock {
 pub fn code_runs(code: &str, lang: Option<&str>) -> Vec<TextRun> {
     highlight::highlight(code, lang)
         .into_iter()
-        .map(|(r, t)| TextRun { letter_spacing: Default::default(),
+        .map(|(r, t)| TextRun {
             len: r.len(),
             font: font(FONT_MONO()),
             color: c(t.color()),
@@ -206,7 +206,7 @@ fn run_for(len: usize, style: Style, revealed: bool, base: Hsla, ui: &Font) -> T
             background_color = Some(c(tok(idx::SPOILER_HIDDEN_BACKGROUND)));
         }
     }
-    TextRun { letter_spacing: Default::default(),
+    TextRun {
         len,
         font: f,
         color,

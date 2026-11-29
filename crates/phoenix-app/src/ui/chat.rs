@@ -1830,7 +1830,7 @@ fn indent_rich(t: &RichText, width: f32, cx: &App) -> RichText {
     let prefix: String = std::iter::repeat_n(SP, regular + italic).collect();
     let shift = prefix.len();
     let cut = regular * SP.len_utf8();
-    let run = |len: usize, font: gpui::Font| gpui::TextRun { letter_spacing: Default::default(), len, font, color: gpui::transparent_black(), background_color: None, underline: None, strikethrough: None };
+    let run = |len: usize, font: gpui::Font| gpui::TextRun { len, font, color: gpui::transparent_black(), background_color: None, underline: None, strikethrough: None };
     let mut out = t.clone();
     out.text = format!("{prefix}{}", t.text).into();
     if italic > 0 {
@@ -1875,7 +1875,7 @@ fn with_edited(t: &RichText) -> (SharedString, Vec<gpui::TextRun>) {
     let mut text = t.text.to_string();
     text.push_str(&crate::t!("chat.edited_suffix"));
     let mut runs = t.runs.clone();
-    runs.push(gpui::TextRun { letter_spacing: Default::default(),
+    runs.push(gpui::TextRun {
         len: crate::t!("chat.edited_suffix").len(),
         font: edited_font(),
         color: gpui::transparent_black(),
@@ -1910,7 +1910,7 @@ fn edited_overlay(layout: gpui::TextLayout, at: usize) -> impl IntoElement {
             let size = z(10.);
             let font = edited_font();
             let label = crate::t!("chat.edited");
-            let run = gpui::TextRun { letter_spacing: Default::default(), len: label.len(), font: font.clone(), color: c(Palette::TEXT_MUTED), background_color: None, underline: None, strikethrough: None };
+            let run = gpui::TextRun { len: label.len(), font: font.clone(), color: c(Palette::TEXT_MUTED), background_color: None, underline: None, strikethrough: None };
             let ts = window.text_system().clone();
             let id = ts.resolve_font(&font);
             let baseline = |s: gpui::Pixels| {

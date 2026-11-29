@@ -85,7 +85,7 @@ fn span(text: String, strong: bool) -> (String, TextRun) {
     let mut font = crate::richtext::ui_font();
     font.weight = if strong { FontWeight::SEMIBOLD } else { FontWeight::NORMAL };
     let color = c(tok(if strong { idx::TEXT_DEFAULT } else { idx::TEXT_MUTED }));
-    let run = TextRun { letter_spacing: Default::default(), len: text.len(), font, color, background_color: None, underline: None, strikethrough: None };
+    let run = TextRun { len: text.len(), font, color, background_color: None, underline: None, strikethrough: None };
     (text, run)
 }
 

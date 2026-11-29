@@ -317,7 +317,7 @@ mod tests {
     }
 
     fn run(len: usize) -> TextRun {
-        TextRun { letter_spacing: Default::default(),
+        TextRun {
             len,
             font: gpui::font("x"),
             color: gpui::black(),
