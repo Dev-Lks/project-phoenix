@@ -1384,8 +1384,8 @@ pub(crate) fn message(
                     .id(("reply-jump", msg.id.0))
                     .cursor_pointer()
                     .on_click({
-                        let (e, ch) = (entity.clone(), msg.channel);
-                        move |_, _, cx| e.update(cx, |a, cx| a.jump_to_message(ch, rid, cx))
+                        let (e, ch, from) = (entity.clone(), msg.channel, msg.id);
+                        move |_, _, cx| e.update(cx, |a, cx| a.jump_to_reply(ch, rid, from, cx))
                     })
                     .whitespace_nowrap()
                     .overflow_hidden()

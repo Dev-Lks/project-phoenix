@@ -134,6 +134,7 @@ pub struct ChatState {
     pub new_messages: Option<NewMessages>,
     pub at_bottom: bool,
     pub more_after: bool,
+    pub reply_return: Option<(Id, Id)>,
     pub unread_marker: Option<(Id, Id)>,
     pub emoji_target: Option<EmojiTarget>,
     pub error: Option<SharedString>,
@@ -181,6 +182,7 @@ impl Default for ChatState {
             new_messages: None,
             at_bottom: true,
             more_after: false,
+            reply_return: None,
             unread_marker: None,
             emoji_target: None,
             error: None,
@@ -344,6 +346,7 @@ impl PhoenixApp {
         self.chat.new_messages = None;
         self.chat.at_bottom = true;
         self.chat.more_after = false;
+        self.chat.reply_return = None;
         self.chat.emoji_target = None;
         self.chat.error = None;
         if self.chat.pins.as_ref().is_some_and(|p| p.channel != channel) {
@@ -384,6 +387,7 @@ impl PhoenixApp {
     }
 
     pub fn jump_to_present(&mut self, cx: &mut Context<Self>) {
+        self.chat.reply_return = None;
         if self.leave_detached(cx) {
             return;
         }
@@ -773,8 +777,14 @@ impl PhoenixApp {
         cx.notify();
     }
 
+    pub fn jump_to_reply(&mut self, channel: Id, id: Id, from: Id, cx: &mut Context<Self>) {
+        self.jump_to_message(channel, id, cx);
+        self.chat.reply_return = Some((channel, from));
+    }
+
     pub fn jump_to_message(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
         self.chat.pins = None;
+        self.chat.reply_return = None;
         let vocal = self.channels.get(&channel).is_some_and(|c| c.guild.is_some() && matches!(c.kind, crate::model::ChannelKind::Voice | crate::model::ChannelKind::Stage));
         if vocal {
             crate::ui::call_view::set_chat_open(channel, true);

@@ -267,6 +267,7 @@ fn main() -> anyhow::Result<()> {
                             _ => phoenix_app::actions::open_modal(Modal::BurstUpsell, Some(&mut *window)),
                         }
                     }
+                    m if m.starts_with("pills-") => pills_scene(app, &m["pills-".len()..], cx),
                     "members" => {
                         let g = app.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
@@ -573,6 +574,13 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, _| window.refresh())?;
         pump(&mut cx, 4);
     }
+    if scene.starts_with("pills-") {
+        for _ in 0..3 {
+            std::thread::sleep(Duration::from_millis(300));
+            cx.update_window(win.into(), |_, window, _| window.refresh())?;
+            pump(&mut cx, 4);
+        }
+    }
     if scene.starts_with("rtip-") {
         std::thread::sleep(Duration::from_millis(900));
         for _ in 0..4 {
@@ -673,4 +681,66 @@ fn main() -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixApp>) {
+    use phoenix_app::model::{ChannelKind, Id};
+    let legacy = case.starts_with("legacy-");
+    let case = case.trim_start_matches("legacy-");
+    let Some(g) = app.guilds.get(usize::from(case == "voice")).map(|g| g.id) else { return };
+    if let Some(x) = app.guilds.iter_mut().find(|x| x.id == g) {
+        x.community = !legacy;
+    }
+    app.select_guild(Some(g), cx);
+    app.collapsed.clear();
+    let ids = app.guild_channels.get(&g).cloned().unwrap_or_default();
+    let mut text = Vec::new();
+    let mut voice = Vec::new();
+    for id in &ids {
+        let Some(c) = app.channels.get_mut(id) else { continue };
+        c.unread = false;
+        c.mentions = 0;
+        c.muted = false;
+        match c.kind {
+            ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum => text.push(*id),
+            ChannelKind::Voice | ChannelKind::Stage => {
+                c.voice_users.clear();
+                voice.push(*id);
+            }
+            ChannelKind::Category => {}
+        }
+    }
+    let mut set = |id: Option<&Id>, unread: bool, mentions: u32| {
+        if let Some(c) = id.and_then(|id| app.channels.get_mut(id)) {
+            c.unread = unread;
+            c.mentions = mentions;
+        }
+    };
+    let to_end = match case {
+        "mention-top" => {
+            set(text.first(), true, 2);
+            set(text.get(1), true, 1);
+            true
+        }
+        "unread-bottom" => {
+            set(text.last(), true, 0);
+            false
+        }
+        "none" => {
+            set(text.first(), true, 1);
+            false
+        }
+        "voice" => {
+            let users: Vec<Id> = app.users.keys().copied().filter(|u| u.0 != 1).take(3).collect();
+            if let Some(c) = voice.last().and_then(|id| app.channels.get_mut(id)) {
+                c.voice_users = users;
+            }
+            false
+        }
+        _ => false,
+    };
+    phoenix_app::ui::sidebar::build_rows(app);
+    if to_end {
+        app.sidebar_list.scroll_to(gpui::ListOffset { item_ix: app.sidebar_rows.len() + 1, offset_in_item: px(0.) });
+    }
 }

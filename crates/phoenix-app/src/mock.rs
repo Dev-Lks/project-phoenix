@@ -533,6 +533,9 @@ impl Backend for MockBackend {
                 {"channel_id": "1010", "message_notifications": 2, "muted": true},
             ],
         }));
+        if let Ok(g) = std::env::var("PHX_MOCK_OPT_IN") {
+            p.update(&serde_json::json!({"guild_id": g, "flags": crate::notifications::OPT_IN_CHANNELS_ON, "channel_overrides": []}));
+        }
         Some(p)
     }
     fn games(&self, ids: Vec<u64>) -> BoxFuture<Vec<crate::ui::profile_games::Game>> {
