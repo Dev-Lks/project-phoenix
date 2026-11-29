@@ -537,6 +537,15 @@ impl RestClient {
         Ok(serde_json::from_slice(&bytes)?)
     }
 
+    pub async fn request_json_with(&self, method: Method, path: &str, body: Option<Value>, extra: &[(&'static str, String)]) -> Result<Value> {
+        let body = body.map(Body::Json).unwrap_or(Body::None);
+        let (_, bytes) = self.raw_with(method, path, body, 0, extra).await?;
+        if bytes.is_empty() {
+            return Ok(Value::Null);
+        }
+        Ok(serde_json::from_slice(&bytes)?)
+    }
+
     pub async fn request_json_mfa(&self, method: Method, path: &str, body: Option<Value>, mfa_token: &str) -> Result<Value> {
         let body = body.map(Body::Json).unwrap_or(Body::None);
         let (_, bytes) = self.raw_with(method, path, body, 0, &[("x-discord-mfa-authorization", mfa_token.to_owned())]).await?;
