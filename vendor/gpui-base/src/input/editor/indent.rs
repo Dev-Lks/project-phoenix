@@ -91,7 +91,7 @@ impl<M: InputModeKind> TextElement<M> {
         let layout = window.text_system().shape_line(
             SharedString::from(" ".repeat(column)),
             font_size,
-            &[TextRun { letter_spacing: Default::default(),
+            &[TextRun {
                 len: column,
                 font: style.font(),
                 color: Hsla::default(),

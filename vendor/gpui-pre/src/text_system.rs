@@ -381,6 +381,9 @@ impl TextSystem {
     ///
     /// Panics if the font and none of the fallbacks can be resolved.
     pub fn resolve_font(&self, font: &Font) -> FontId {
+        if font.letter_spacing() != Pixels::ZERO {
+            return self.resolve_font(&font.clone().with_letter_spacing(Pixels::ZERO));
+        }
         if let Some(CachedFont::Direct(font_id) | CachedFont::Fallback(font_id)) =
             self.font_ids_by_font.read().get(font)
         {
@@ -911,12 +914,12 @@ impl WindowTextSystem {
                 let font_id = self.resolve_font(&run.font);
                 if let Some(font_run) = font_runs.last_mut()
                     && font_id == font_run.font_id
-                    && font_run.letter_spacing == run.letter_spacing
+                    && font_run.letter_spacing == run.font.letter_spacing()
                     && !decoration_changed
                 {
                     font_run.len += run_len_within_line;
                 } else {
-                    font_runs.push(FontRun { letter_spacing: run.letter_spacing,
+                    font_runs.push(FontRun { letter_spacing: run.font.letter_spacing(),
                         len: run_len_within_line,
                         font_id,
                     });
@@ -1027,12 +1030,12 @@ impl WindowTextSystem {
             let font_id = self.resolve_font(&run.font);
             if let Some(font_run) = font_runs.last_mut()
                 && font_id == font_run.font_id
-                && font_run.letter_spacing == run.letter_spacing
+                && font_run.letter_spacing == run.font.letter_spacing()
                 && !decoration_changed
             {
                 font_run.len += run.len;
             } else {
-                font_runs.push(FontRun { letter_spacing: run.letter_spacing,
+                font_runs.push(FontRun { letter_spacing: run.font.letter_spacing(),
                     len: run.len,
                     font_id,
                 });
@@ -1231,8 +1234,6 @@ pub struct TextRun {
     pub underline: Option<UnderlineStyle>,
     /// The strikethrough style (if any)
     pub strikethrough: Option<StrikethroughStyle>,
-    /// Extra advance added after each character, like CSS `letter-spacing`.
-    pub letter_spacing: Pixels,
 }
 
 #[cfg(all(target_os = "macos", test))]
@@ -1301,6 +1302,39 @@ pub struct Font {
 
     /// The font style.
     pub style: FontStyle,
+}
+
+const LETTER_SPACING_TAG: &str = "phls";
+
+impl Font {
+    /// The extra advance added after each character, like CSS `letter-spacing`.
+    pub fn letter_spacing(&self) -> Pixels {
+        self.features
+            .tag_value_list()
+            .iter()
+            .find(|(tag, _)| tag == LETTER_SPACING_TAG)
+            .map_or(Pixels::ZERO, |(_, bits)| px(f32::from_bits(*bits)))
+    }
+
+    /// Returns this font with the given letter spacing, carried as a pseudo feature so
+    /// that `Font` and `TextRun` keep their fields.
+    pub fn with_letter_spacing(mut self, letter_spacing: Pixels) -> Self {
+        if self.letter_spacing() == letter_spacing {
+            return self;
+        }
+        let mut features: Vec<(String, u32)> = self
+            .features
+            .tag_value_list()
+            .iter()
+            .filter(|(tag, _)| tag != LETTER_SPACING_TAG)
+            .cloned()
+            .collect();
+        if letter_spacing != Pixels::ZERO {
+            features.push((LETTER_SPACING_TAG.into(), f32::from(letter_spacing).to_bits()));
+        }
+        self.features = FontFeatures(Arc::new(features));
+        self
+    }
 }
 
 impl Default for Font {

@@ -842,7 +842,7 @@ mod tests {
     }
 
     fn run(text: &str, font: gpui::Font) -> gpui::TextRun {
-        gpui::TextRun { letter_spacing: Default::default(), len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None }
+        gpui::TextRun { len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None }
     }
 
     #[test]
@@ -889,7 +889,7 @@ mod tests {
         }
         let gg = font("gg sans", 400., false, &fallbacks);
         let plain = wts.layout_line("AVA", gpui::px(16.), &[run("AVA", gg.clone())], None);
-        let spaced_run = gpui::TextRun { letter_spacing: gpui::px(2.), ..run("AVA", gg.clone()) };
+        let spaced_run = run("AVA", gg.clone().with_letter_spacing(gpui::px(2.)));
         let spaced = wts.layout_line("AVA", gpui::px(16.), &[spaced_run], None);
         assert_eq!(spaced.width, plain.width + gpui::px(6.));
         assert_eq!(spaced.x_for_index(1), plain.x_for_index(1) + gpui::px(2.));

@@ -552,6 +552,7 @@ impl TextStyle {
             weight: self.font_weight,
             style: self.font_style,
         }
+        .with_letter_spacing(self.letter_spacing)
     }
 
     /// Returns the rounded line height in pixels.
@@ -562,15 +563,8 @@ impl TextStyle {
     /// Convert this text style into a [`TextRun`], for the given length of the text.
     pub fn to_run(&self, len: usize) -> TextRun {
         TextRun {
-            letter_spacing: self.letter_spacing,
             len,
-            font: Font {
-                family: self.font_family.clone(),
-                features: self.font_features.clone(),
-                fallbacks: self.font_fallbacks.clone(),
-                weight: self.font_weight,
-                style: self.font_style,
-            },
+            font: self.font(),
             color: self.color,
             background_color: self.background_color,
             underline: self.underline,

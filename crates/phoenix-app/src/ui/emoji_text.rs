@@ -401,7 +401,7 @@ mod tests {
         let system = cx.text_system().clone();
         let ellipsis = f32::from(system.layout_width(system.resolve_font(&font), size, '\u{2026}'));
         let ellipsis = (ellipsis * 96.).ceil() / 96.;
-        let runs = vec![gpui::TextRun { letter_spacing: Default::default(),
+        let runs = vec![gpui::TextRun {
             len: text.len(),
             font: font.clone(),
             color: gpui::black(),

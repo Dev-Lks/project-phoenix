@@ -891,7 +891,7 @@ pub fn set_search_bar(t: Tab, s: SearchBar) {
 fn label_w(window: &Window, text: &str, size: f32, weight: FontWeight) -> f32 {
     let mut font = crate::richtext::ui_font();
     font.weight = weight;
-    let run = gpui::TextRun { letter_spacing: Default::default(), len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None };
+    let run = gpui::TextRun { len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None };
     f32::from(window.text_system().layout_line(text, gpui::px(size), &[run], None).width)
 }
 
