@@ -1161,8 +1161,11 @@ pub fn modal_inset(css_w: f32) -> Option<f32> {
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> Option<AnyElement> {
     let s = app.settings.as_ref()?;
     if s.page == Page::Profiles {
-        return Some(super::profile_editor::render(app, window, cx));
+        let page = super::profile_editor::render(app, window, cx);
+        crate::ui::unsaved::end();
+        return Some(page);
     }
+    crate::ui::unsaved::end();
     if s.search.is_none() {
         cx.defer_in(window, |a, window, cx| {
             if a.settings.as_ref().is_some_and(|s| s.search.is_none()) {

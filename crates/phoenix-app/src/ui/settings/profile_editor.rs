@@ -148,6 +148,9 @@ pub fn on_escape(s: &mut super::SettingsState) -> bool {
         e.palette = None;
         return false;
     }
+    if crate::ui::unsaved::block() {
+        return false;
+    }
     if s.profile.as_ref().is_some_and(|e| e.modal) {
         return true;
     }
@@ -1283,47 +1286,42 @@ fn current_activity(app: &PhoenixApp, e: &EditorState, col: crate::ui::profile_v
 }
 
 fn unsaved_bar(e: &EditorState, cx: &mut Cx) -> Div {
-    div()
-        .absolute()
-        .top(z(56.))
-        .left(z(48.))
-        .w(z(400.))
-        .py(z(10.))
-        .pl(z(16.))
-        .pr(z(10.))
-        .rounded(z(8.))
-        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGHEST)))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(z(10.))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .font_weight(FontWeight::MEDIUM)
-                .truncate()
-                .text_color(c(tok(idx::TEXT_DEFAULT)))
-                .child(e.error.clone().unwrap_or_else(|| crate::t!("pe.unsaved"))),
-        )
-        .child(
-            div()
-                .id("pe-reset")
-                .text_size(z(14.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(c(tok(idx::TEXT_LINK)))
-                .cursor_pointer()
-                .child(crate::t!("pe.reset"))
-                .on_click(cx.listener(|a, _, _, cx| reset(a, cx))),
-        )
-        .child(
-            controls::button_sm("pe-save", if e.saving { crate::t!("pe.saving") } else { crate::t!("pe.save") }, BtnKind::Primary)
-                .on_click(cx.listener(|a, _, _, cx| save(a, cx))),
-        )
+    let critical = e.error.is_some();
+    let message = e.error.clone().unwrap_or_else(|| crate::t!("pe.unsaved"));
+    crate::ui::unsaved::mark(message.clone());
+    let save_label = if e.saving { crate::t!("pe.saving") } else { crate::t!("pe.save") };
+    type Click = std::rc::Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App)>;
+    let on_reset: Click = std::rc::Rc::new(cx.listener(|a, _, _, cx| reset(a, cx)));
+    let on_save: Click = std::rc::Rc::new(cx.listener(|a, _, _, cx| save(a, cx)));
+    let paint: crate::ui::unsaved::Paint = std::rc::Rc::new(move |p| {
+        let (on_reset, on_save) = (on_reset.clone(), on_save.clone());
+        div()
+            .py(z(10.))
+            .pl(z(16.))
+            .pr(z(10.))
+            .rounded(z(8.))
+            .bg(p.bg)
+            .border_1()
+            .border_color(p.border)
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(z(10.))
+            .child(div().flex_1().min_w_0().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).truncate().text_color(p.text).child(message.clone()))
+            .child(
+                div()
+                    .id("pe-reset")
+                    .text_size(z(14.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(tok(idx::TEXT_LINK)))
+                    .cursor_pointer()
+                    .child(crate::t!("pe.reset"))
+                    .on_click(move |ev, w, cx| on_reset(ev, w, cx)),
+            )
+            .child(controls::button_sm("pe-save", save_label.clone(), BtnKind::Primary).on_click(move |ev, w, cx| on_save(ev, w, cx)))
+            .into_any_element()
+    });
+    div().absolute().top(z(56.)).left(z(48.)).w(z(400.)).child(crate::ui::unsaved::animate(paint, critical))
 }
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> AnyElement {
@@ -1432,7 +1430,9 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> AnyElement 
             .cursor_pointer()
             .child(gpui::svg().path(crate::icons::path("close")).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
             .on_click(cx.listener(|a, _, _, cx| {
-                a.settings = None;
+                if !crate::ui::unsaved::block() {
+                    a.settings = None;
+                }
                 cx.notify();
             }));
         let right = div()
@@ -1496,7 +1496,9 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> AnyElement 
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|a, _, _, cx| {
-                    a.settings = None;
+                    if !crate::ui::unsaved::block() {
+                        a.settings = None;
+                    }
                     cx.notify();
                 }),
             )

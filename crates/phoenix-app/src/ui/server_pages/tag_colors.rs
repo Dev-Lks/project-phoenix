@@ -1,9 +1,8 @@
 use std::cell::RefCell;
 
 use gpui::{AnyElement, Bounds, Context, DispatchPhase, Focusable, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, SharedString, Styled, Window, canvas, div, prelude::*};
-use phoenix_api::rest::guild_server::{ProfilePatch, ServerCall};
 
-use super::{sf, t, text, write};
+use super::{t, text};
 use crate::{
     app::PhoenixApp,
     model::Id,
@@ -110,7 +109,7 @@ pub fn toggle(guild: Id, primary: &str, secondary: &str) {
     });
 }
 
-fn close(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+fn close(cx: &mut Context<PhoenixApp>) {
     let (guild, dirty, colors) = POP.with_borrow_mut(|p| {
         let out = (p.guild, p.dirty, p.colors);
         p.open = false;
@@ -120,14 +119,14 @@ fn close(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         out
     });
     if let (Some(g), true) = (guild, dirty) {
-        commit(app, g, colors, cx);
+        commit(g, colors, cx);
     }
 }
 
-fn commit(app: &mut PhoenixApp, guild: Id, colors: [Option<Hsv>; 2], cx: &mut Context<PhoenixApp>) {
+fn commit(guild: Id, colors: [Option<Hsv>; 2], cx: &mut Context<PhoenixApp>) {
     let hex = |c: Option<Hsv>| c.map(|c| rgb_to_hex(hsv_to_rgb(c)));
-    let patch = ProfilePatch { badge_color_primary: hex(colors[0]).map(Some), badge_color_secondary: hex(colors[1]).map(Some), ..Default::default() };
-    write(app, ServerCall::SetProfile { guild: sf(guild), patch }, None, cx);
+    super::tag::set_colors(guild, hex(colors[0]), hex(colors[1]));
+    cx.notify();
 }
 
 fn pick(part_frac: (f32, f32), part: Part, cur: Hsv) -> Hsv {
@@ -420,8 +419,8 @@ pub fn render(guild: Id, badge: u32, cx: &mut Context<PhoenixApp>) -> Option<Any
         .child(tracker)
         .child(text(14., 18., gpui::FontWeight::MEDIUM, idx::TEXT_DEFAULT, crate::t!("gs2.tag_color_custom")))
         .child(pickers)
-        .on_mouse_down_out(cx.listener(|a, _, _, cx| {
-            close(a, cx);
+        .on_mouse_down_out(cx.listener(|_, _, _, cx| {
+            close(cx);
             cx.notify();
         }));
     let width = 24. + 2. + if two { 2. * PICKER_W + 16. } else { PICKER_W };
