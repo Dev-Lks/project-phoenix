@@ -745,7 +745,7 @@ mod tests {
         s.update(Some((3, Mode::Unread)), t0, true);
         assert_eq!(s.toggled, Some(t0));
         assert_eq!(s.from, 1.);
-        let t1 = t0 + Duration::from_millis(50);
+        let t1 = t0 + STORE_THROTTLE;
         s.update(None, t1, true);
         assert!(s.from < 1. && s.from > 0.);
         assert!(!s.gone(t1));
@@ -763,8 +763,9 @@ mod tests {
         let t0 = Instant::now();
         let mut s = Slot::default();
         s.update(Some((3, Mode::Unread)), t0, false);
-        s.update(None, t0, false);
-        assert!(s.gone(t0));
+        let t1 = t0 + STORE_THROTTLE;
+        s.update(None, t1, false);
+        assert!(s.gone(t1));
     }
 
     #[test]
