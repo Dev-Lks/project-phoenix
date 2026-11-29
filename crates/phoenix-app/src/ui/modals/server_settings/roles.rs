@@ -397,6 +397,58 @@ pub fn locked(app: &PhoenixApp, s: &State, r: &Value) -> bool {
     !owner && r.get("position").and_then(Value::as_i64).unwrap_or(0) >= my_top(app, s)
 }
 
+fn my_top_role(app: &PhoenixApp, s: &State) -> Option<u64> {
+    let mine: Vec<u64> = app.members.get(&s.guild).and_then(|m| m.iter().find(|m| m.user == app.me.id)).map(|m| m.roles.iter().map(|r| r.0).collect()).unwrap_or_default();
+    s.list("roles").iter().filter(|r| mine.contains(&kit::n(r, "id"))).max_by_key(|r| (r.get("position").and_then(Value::as_i64).unwrap_or(0), std::cmp::Reverse(kit::n(r, "id")))).map(|r| kit::n(r, "id"))
+}
+
+fn is_owner(app: &PhoenixApp, s: &State) -> bool {
+    app.guilds.iter().find(|g| g.id == s.guild).and_then(|g| g.owner) == Some(app.me.id)
+}
+
+pub fn lock_reason(app: &PhoenixApp, s: &State, r: &Value) -> Option<SharedString> {
+    if kit::n(r, "id") == s.guild.0 || !locked(app, s, r) {
+        return None;
+    }
+    Some(if my_top_role(app, s) == Some(kit::n(r, "id")) { crate::t!("gs.role.lock_top") } else { crate::t!("gs.role.lock_higher") })
+}
+
+pub fn can_view_as(app: &PhoenixApp, s: &State, r: &Value) -> bool {
+    if is_owner(app, s) {
+        return true;
+    }
+    let perms = crate::actions::has(app, Some(s.guild), crate::actions::MANAGE_GUILD) && crate::actions::has(app, Some(s.guild), crate::actions::MANAGE_ROLES);
+    let pos = r.get("position").and_then(Value::as_i64).unwrap_or(0);
+    perms && (pos < my_top(app, s) || my_top_role(app, s) == Some(kit::n(r, "id")))
+}
+
+pub fn has_menu(app: &PhoenixApp, s: &State, r: &Value) -> bool {
+    let id = kit::n(r, "id");
+    let editable = !locked(app, s, r) && !managed_role(r) && id != s.guild.0;
+    editable || can_view_as(app, s, r) || app.prefs.synced.developer_mode
+}
+
+pub fn can_drop_on(app: &PhoenixApp, s: &State, r: &Value) -> bool {
+    kit::n(r, "id") != s.guild.0 && !locked(app, s, r)
+}
+
+pub fn drop_edge(src: Option<usize>, over: usize, row: usize) -> Option<bool> {
+    let src = src?;
+    (over == row && row != src).then_some(row < src)
+}
+
+fn drop_bar(before: bool, inset: (f32, f32)) -> gpui::Div {
+    let d = div()
+        .absolute()
+        .left(z(inset.0))
+        .right(z(inset.1))
+        .h(z(4.))
+        .rounded(z(2.))
+        .bg(c(tok(idx::GREEN_360)))
+        .shadow(vec![gpui::BoxShadow { color: c(tok(idx::OPACITY_BLACK_40)), offset: gpui::point(z(0.), z(0.)), blur_radius: z(3.), spread_radius: z(0.), inset: false }]);
+    if before { d.top(z(-2.)) } else { d.bottom(z(-2.)) }
+}
+
 pub fn managed_role(r: &Value) -> bool {
     let linked = r.get("tags").and_then(|t| t.get("guild_connections")).is_some_and(Value::is_null);
     r.get("managed").and_then(Value::as_bool).unwrap_or(false) && !linked
@@ -404,11 +456,12 @@ pub fn managed_role(r: &Value) -> bool {
 
 pub fn menu_items(app: &PhoenixApp, e: &Entity<PhoenixApp>, guild: crate::model::Id, role: u64) -> Vec<crate::ui::context_menu::MenuItem> {
     use crate::ui::context_menu::MenuItem;
-    let Some((r, names, lock)) = with_state(|s| {
+    let Some((r, names, lock, view)) = with_state(|s| {
         let r = s.list("roles").iter().find(|r| kit::n(r, "id") == role)?.clone();
         let names: Vec<String> = s.list("roles").iter().map(|r| kit::s(r, "name")).collect();
         let lock = locked(app, s, &r);
-        Some((r, names, lock))
+        let view = can_view_as(app, s, &r);
+        Some((r, names, lock, view))
     })
     .flatten() else {
         return Vec::new();
@@ -429,8 +482,7 @@ pub fn menu_items(app: &PhoenixApp, e: &Entity<PhoenixApp>, guild: crate::model:
             ee.update(cx, |a, cx| a.blocked_write(w, cx))
         })]);
     }
-    let owner = app.guilds.iter().find(|g| g.id == guild).and_then(|g| g.owner) == Some(app.me.id);
-    if owner || crate::actions::has(app, Some(guild), 1 << 3) {
+    if view {
         let ee = e.clone();
         groups.push(vec![MenuItem::action(crate::t!("gs.role.view_as"), Some(crate::icons::path("chat/arrow-right")), move |_, _, cx: &mut gpui::App| {
             ee.update(cx, |a, cx| crate::ui::view_as::start(a, guild, crate::model::Id(role), cx))
@@ -802,12 +854,18 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .child(div().ml(z(16.)).w(z(112.)).flex().justify_end().child(text(crate::t!("gs.roles.members"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT)));
     let drag = s.drag.as_ref().map(|d| (d.id, d.over));
     let order: Vec<u64> = roles.iter().map(|r| kit::n(r, "id")).collect();
+    let searching = !q.is_empty();
+    let src = drag.and_then(|(id, _)| order.iter().position(|x| *x == id));
+    let over_ix = drag.map_or(usize::MAX, |d| d.1);
     let mut table = div().mt(z(32.)).flex().flex_col().child(header);
     let last = shown.len().saturating_sub(1);
     for (i, r) in shown.iter().enumerate() {
         let id = kit::n(r, "id");
         let lock = locked(app, s, r);
-        let managed = r.get("managed").and_then(Value::as_bool).unwrap_or(false);
+        let droppable = can_drop_on(app, s, r);
+        let is_src = drag.is_some_and(|(d, _)| d == id);
+        let reason = lock_reason(app, s, r);
+        let menu = has_menu(app, s, r);
         let count = counts.get(id.to_string()).and_then(Value::as_u64).unwrap_or(0);
         let group: SharedString = format!("ss-role-{id}").into();
         let order2 = order.clone();
@@ -824,10 +882,10 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
             .flex()
             .items_center()
             .cursor_pointer()
-            .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))))
+            .when(drag.is_none(), |d| d.hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER)))))
             .child(div().absolute().top_0().left(z(32.)).right(z(8.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))).group_hover(group.clone(), |s| s.bg(gpui::transparent_black())))
             .when(i == last, |d| d.child(div().absolute().bottom(z(-1.)).left(z(32.)).right(z(8.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE)))))
-            .when(drag.is_some_and(|(_, over)| over == i), |d| d.child(div().absolute().top_0().left(z(32.)).right(z(8.)).h(z(2.)).bg(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW)))))
+            .when_some(drop_edge(src, over_ix, i), |d, before| d.child(drop_bar(before, (32., 8.))))
             .child(
                 div()
                     .id(("ss-role-drag", id as usize))
@@ -835,9 +893,9 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .flex_none()
                     .p(z(8.))
                     .invisible()
-                    .when(!lock && !managed, |d| d.group_hover(group.clone(), |s| s.visible()))
+                    .when(!lock && !searching && drag.is_none(), |d| d.group_hover(group.clone(), |s| s.visible()))
                     .child(gpui::svg().path(crate::icons::path("server/drag")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
-                    .when(!lock, |d| {
+                    .when(!lock && !searching, |d| {
                         d.on_mouse_down(gpui::MouseButton::Left, cx.listener(move |_, _, _, cx| {
                             with_state(|s| s.drag = Some(Drag { id, over: i }));
                             cx.notify();
@@ -853,7 +911,9 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .min_w_0()
                     .child(div().mr(z(8.)).child(role_icon(s.guild.0, r, 24.)))
                     .child(text(kit::s(r, "name"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG).truncate().min_w_0())
-                    .when(lock, |d| d.child(gpui::svg().path(crate::icons::path("lock")).ml(z(4.)).flex_none().size(z(16.)).text_color(c(tok(idx::TEXT_MUTED))))),
+                    .when_some(reason, |d, tip| {
+                        d.child(div().id(("ss-role-lock", id as usize)).ml(z(4.)).flex_none().tooltip(crate::ui::tooltip::tip(tip)).child(gpui::svg().path(crate::icons::path("lock")).size(z(16.)).text_color(c(tok(idx::TEXT_MUTED)))))
+                    }),
             )
             .child(
                 div()
@@ -869,6 +929,7 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .hover(|s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
                     .child(text(count.to_string(), 16., 20., FontWeight::NORMAL, idx::INTERACTIVE_TEXT_DEFAULT))
                     .child(gpui::svg().path(crate::icons::path("user")).size(z(20.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+                    .tooltip(crate::ui::tooltip::tip(crate::t!("gs.roles.view_members")))
                     .on_click(cx.listener(move |a, _, _, cx| {
                         cx.stop_propagation();
                         open_editor(id, false, true, a, cx)
@@ -881,17 +942,27 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .flex()
                     .justify_end()
                     .gap(z(8.))
-                    .child(kit::icon_btn(("ss-role-edit", id as usize), if lock { "chat/eye" } else { "pen" }, 40., 20., false))
-                    .child(kit::icon_btn(("ss-role-more", id as usize), "more-horizontal", 40., 20., false).on_click(move |ev, w, cx| {
-                        cx.stop_propagation();
-                        open_role_menu(crate::model::Id(guild), id, ev.position(), w)
-                    })),
+                    .child(kit::icon_btn(("ss-role-edit", id as usize), if lock { "chat/eye" } else { "pen" }, 40., 20., false).tooltip(crate::ui::tooltip::tip(if lock { crate::t!("gs.roles.view") } else { crate::t!("gs.roles.edit") })))
+                    .child(if menu {
+                        kit::icon_btn(("ss-role-more", id as usize), "more-horizontal", 40., 20., false).tooltip(crate::ui::tooltip::tip(crate::t!("gs.roles.more"))).on_click(move |ev, w, cx| {
+                            cx.stop_propagation();
+                            open_role_menu(crate::model::Id(guild), id, ev.position(), w)
+                        })
+                    } else {
+                        kit::icon_btn(("ss-role-more", id as usize), "more-horizontal", 40., 20., false).opacity(0.5).cursor_not_allowed()
+                    }),
             )
-            .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
-                cx.stop_propagation();
-                open_role_menu(crate::model::Id(guild), id, ev.position, w)
+            .when(menu, |d| {
+                d.on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
+                    cx.stop_propagation();
+                    open_role_menu(crate::model::Id(guild), id, ev.position, w)
+                })
             })
+            .when(is_src, |d| d.child(div().absolute().inset_0().rounded(z(4.)).bg(c(tok(idx::BACKGROUND_BASE_LOW))).child(div().size_full().rounded(z(4.)).bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))))))
             .on_mouse_move(cx.listener(move |_, _, _, cx| {
+                if !droppable {
+                    return;
+                }
                 let changed = with_state(|s| match s.drag.as_mut() {
                     Some(d) if d.over != i => {
                         d.over = i;
@@ -905,11 +976,33 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 }
             }))
             .on_mouse_up(gpui::MouseButton::Left, cx.listener(move |_, _, _, cx| {
-                with_state(|s| drop_role(s, &order2));
+                with_state(|s| {
+                    if droppable {
+                        drop_role(s, &order2)
+                    } else {
+                        s.drag = None
+                    }
+                });
                 cx.notify();
             }))
             .on_click(cx.listener(move |a, _, _, cx| open_editor(id, false, false, a, cx)));
         table = table.child(row);
+    }
+    if shown.is_empty() {
+        table = table.child(
+            div()
+                .h(z(61.))
+                .pt(z(1.))
+                .ml(z(-32.))
+                .mr(z(-8.))
+                .pr(z(8.))
+                .flex()
+                .items_center()
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child(div().w(z(32.)).flex_none())
+                .child(gpui::svg().path(crate::icons::path("members")).size(z(24.)).text_color(c(tok(idx::TEXT_MUTED))))
+                .child(text(crate::t!("gs.roles.none"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_MUTED).ml(z(8.))),
+        );
     }
     div()
         .flex()
@@ -960,12 +1053,16 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
     let guild = s.guild;
     let drag = s.drag.as_ref().map(|d| (d.id, d.over));
     let order: Vec<u64> = all.iter().map(|r| kit::n(r, "id")).filter(|id| *id != s.guild.0).collect();
+    let src = drag.and_then(|(id, _)| order.iter().position(|x| *x == id));
+    let over_ix = drag.map_or(usize::MAX, |d| d.1);
     for (i, r) in all.into_iter().enumerate() {
         let id = kit::n(&r, "id");
         let on = id == cur;
-        let lock = id != s.guild.0 && locked(app, s, &r);
+        let reason = lock_reason(app, s, &r);
+        let droppable = can_drop_on(app, s, &r);
         let everyone = id == s.guild.0;
-        let movable = !everyone && !lock;
+        let movable = droppable;
+        let menu = has_menu(app, s, &r);
         let order2 = order.clone();
         list = list.child(
             div()
@@ -983,16 +1080,18 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
                 .when(on, |d| d.bg(c(tok(idx::BACKGROUND_MOD_STRONG))))
                 .when(!on, |d| d.hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))))
                 .child(div().mx(z(4.)).child(circle(&colors_of(&r), 12.)))
-                .when(lock, |d| d.child(gpui::svg().path(crate::icons::path("lock")).flex_none().size(z(16.)).text_color(c(tok(idx::TEXT_SUBTLE)))))
-                .child(text(kit::s(&r, "name"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG).truncate().min_w_0())
-                .when(!everyone && drag.is_some_and(|(_, over)| over == i), |d| d.child(div().absolute().top(z(-3.)).left_0().right_0().h(z(2.)).bg(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW)))))
+                .when_some(reason, |d, tip| {
+                    d.child(div().id(("ss-role-side-lock", id as usize)).ml(z(4.)).flex_none().tooltip(crate::ui::tooltip::tip(tip)).child(gpui::svg().path(crate::icons::path("lock")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))))
+                })
+                .child(text(kit::s(&r, "name"), 14., 18., FontWeight::MEDIUM, if everyone { idx::TEXT_STRONG } else { idx::INTERACTIVE_TEXT_ACTIVE }).truncate().min_w_0())
+                .when_some(drop_edge(src, over_ix, i), |d, before| d.child(drop_bar(before, (0., 0.))))
                 .when(movable, |d| {
                     d.on_mouse_down(gpui::MouseButton::Left, cx.listener(move |_, _, _, cx| {
                         with_state(|s| s.drag = Some(Drag { id, over: i }));
                         cx.notify();
                     }))
                 })
-                .when(!everyone, |d| {
+                .when(droppable, |d| {
                     d.on_mouse_move(cx.listener(move |_, _, _, cx| {
                         let changed = with_state(|s| match s.drag.as_mut() {
                             Some(d) if d.over != i => {
@@ -1008,12 +1107,20 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
                     }))
                 })
                 .on_mouse_up(gpui::MouseButton::Left, cx.listener(move |_, _, _, cx| {
-                    with_state(|s| drop_role(s, &order2));
+                    with_state(|s| {
+                        if droppable {
+                            drop_role(s, &order2)
+                        } else {
+                            s.drag = None
+                        }
+                    });
                     cx.notify();
                 }))
-                .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
-                    cx.stop_propagation();
-                    open_role_menu(guild, id, ev.position, w)
+                .when(menu, |d| {
+                    d.on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
+                        cx.stop_propagation();
+                        open_role_menu(guild, id, ev.position, w)
+                    })
                 })
                 .on_click(cx.listener(move |a, _, _, cx| {
                     if !on {
@@ -1186,21 +1293,70 @@ fn permissions(e: &Editor, cx: &mut Cx) -> AnyElement {
     col.into_any_element()
 }
 
-fn style_card(i: usize, style: Style, label: SharedString, e: &Editor, cx: &mut Cx) -> AnyElement {
-    let on = style_of(&e.colors) == style;
-    let preview = match style {
-        Style::Solid => RoleColors { primary: e.colors.primary, secondary: None, tertiary: None },
-        Style::Gradient => RoleColors { primary: e.colors.primary, secondary: Some(e.colors.secondary.unwrap_or(0xFF4FB6)), tertiary: None },
+const WUMPUS_AVATAR: &str = "https://cdn.discordapp.com/assets/content/2532e8cd0600ccfbc61ff81c21959bde90a6645d0e71644a92f6cde5bfc48439.png";
+const DEFAULT_ROLE_ICON_DARK: &str = "https://discord.com/assets/6263c90899ad6dae.svg";
+const DEFAULT_ROLE_ICON_LIGHT: &str = "https://discord.com/assets/36799e0a695f945e.svg";
+
+pub fn style_preset(style: Style) -> RoleColors {
+    match style {
+        Style::Solid => RoleColors { primary: 0x99_AAB5, secondary: None, tertiary: None },
+        Style::Gradient => RoleColors { primary: 0x9E_6BFF, secondary: Some(0x9F_C1FF), tertiary: None },
         Style::Holographic => HOLOGRAPHIC,
+    }
+}
+
+fn preview_icon(guild: u64, role: &Value, e: &Editor, size: f32) -> AnyElement {
+    if has_icon(role, e) {
+        return draft_icon(guild, role, e, size);
+    }
+    let src = if crate::theme::is_light() { DEFAULT_ROLE_ICON_LIGHT } else { DEFAULT_ROLE_ICON_DARK };
+    gpui::img(SharedString::new_static(src)).size(z(size)).flex_none().into_any_element()
+}
+
+fn style_card(i: usize, style: Style, label: SharedString, guild: u64, role: &Value, e: &Editor, cx: &mut Cx) -> AnyElement {
+    let on = style_of(&e.colors) == style;
+    let preset = style_preset(style);
+    let name: AnyElement = match preview_stops(&preset) {
+        Some(st) => crate::fonts::name_text_with("Wumpus".into(), None, 16., Some(st)),
+        None => text("Wumpus", 16., 22., FontWeight::MEDIUM, idx::TEXT_STRONG).text_color(c(preset.primary)).into_any_element(),
     };
-    let name: AnyElement = match preview.secondary {
-        Some(sec) => div()
-            .relative()
-            .child(text("Wumpus", 16., 22., FontWeight::MEDIUM, idx::TEXT_STRONG).text_color(c(preview.primary)))
-            .child(div().absolute().top_0().left_0().right_0().bottom_0().opacity(0.5).child(text("Wumpus", 16., 22., FontWeight::MEDIUM, idx::TEXT_STRONG).text_color(c(preview.tertiary.unwrap_or(sec)))))
-            .into_any_element(),
-        None => text("Wumpus", 16., 22., FontWeight::MEDIUM, idx::TEXT_STRONG).text_color(c(if preview.primary == 0 { 0xDBDEE1 } else { preview.primary })).into_any_element(),
-    };
+    let now = chrono::Local::now().format("%H:%M").to_string();
+    let message = div()
+        .relative()
+        .h(z(86.8))
+        .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
+        .overflow_hidden()
+        .child(
+            div()
+                .absolute()
+                .left(z(20.))
+                .top(z(10.))
+                .w(z(209.))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .h(z(22.))
+                        .flex()
+                        .justify_center()
+                        .items_center()
+                        .whitespace_nowrap()
+                        .child(name)
+                        .child(div().ml(z(4.)).child(preview_icon(guild, role, e, 20.)))
+                        .child(div().ml(z(4.)).text_size(z(12.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_MUTED))).child(now)),
+                )
+                .child(div().mt(z(0.8)).w_full().text_center().text_size(z(16.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(crate::t!("gs.role.preview_msg"))),
+        )
+        .child(div().absolute().left(z(12.)).top(z(14.)).size(z(40.)).rounded_full().overflow_hidden().child(gpui::img(SharedString::new_static(WUMPUS_AVATAR)).size(z(40.))))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .right_0()
+                .w(z(40.))
+                .bg(gpui::linear_gradient(90., gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWEST)).opacity(0.), 0.), gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWEST)), 1.))),
+        );
     div()
         .id(("ss-role-style", i))
         .w(z(142.))
@@ -1214,33 +1370,7 @@ fn style_card(i: usize, style: Style, label: SharedString, e: &Editor, cx: &mut 
         .cursor_pointer()
         .flex()
         .flex_col()
-        .child(
-            div()
-                .relative()
-                .h(z(86.8))
-                .py(z(8.))
-                .px(z(4.))
-                .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
-                .overflow_hidden()
-                .child(
-                    div()
-                        .w(z(255.))
-                        .flex_none()
-                        .flex()
-                        .gap(z(8.))
-                        .child(div().size(z(40.)).flex_none().rounded_full().bg(c(tok(idx::BACKGROUND_BRAND))))
-                        .child(div().flex_1().min_w_0().flex().flex_col().child(name).child(text(crate::t!("gs.role.preview_msg"), 16., 22., FontWeight::NORMAL, idx::TEXT_DEFAULT).whitespace_nowrap())),
-                )
-                .child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .bottom_0()
-                        .right_0()
-                        .w(z(40.))
-                        .bg(gpui::linear_gradient(90., gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWEST)).opacity(0.), 0.), gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWEST)), 1.))),
-                ),
-        )
+        .child(message)
         .child(
             div()
                 .h(z(29.6))
@@ -1391,9 +1521,9 @@ fn display(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
                 .pb(z(8.))
                 .flex()
                 .gap(z(8.))
-                .child(style_card(0, Style::Solid, crate::t!("gs.role.style_solid"), e, cx))
-                .child(style_card(1, Style::Gradient, crate::t!("gs.role.style_gradient"), e, cx))
-                .child(style_card(2, Style::Holographic, crate::t!("gs.role.style_holo"), e, cx)),
+                .child(style_card(0, Style::Solid, crate::t!("gs.role.style_solid"), s.guild.0, &role, e, cx))
+                .child(style_card(1, Style::Gradient, crate::t!("gs.role.style_gradient"), s.guild.0, &role, e, cx))
+                .child(style_card(2, Style::Holographic, crate::t!("gs.role.style_holo"), s.guild.0, &role, e, cx)),
         )
         .child(div().mt(z(24.)).flex().flex_col().child(required(crate::t!("gs.role.color")).mb(z(4.))).child(text(crate::t!("gs.role.color_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).mb(z(8.))).child(color_picker(e, cx)))
         .child(
@@ -1495,7 +1625,7 @@ fn theme_preview(guild: u64, role: &Value, e: &Editor) -> AnyElement {
                     .pr(z(30.))
                     .py(z(2.))
                     .min_h(z(48.))
-                    .child(div().absolute().left(z(20.)).top(z(4.)).size(z(40.)).rounded_full().overflow_hidden().child(gpui::img(SharedString::from("https://cdn.discordapp.com/embed/avatars/0.png")).size(z(40.))))
+                    .child(div().absolute().left(z(20.)).top(z(4.)).size(z(40.)).rounded_full().overflow_hidden().child(gpui::img(SharedString::new_static(WUMPUS_AVATAR)).size(z(40.))))
                     .child(
                         div()
                             .h(z(22.))
@@ -2217,6 +2347,22 @@ mod tests {
                 .collect();
             assert_eq!(roles, vec![2, 3]);
         });
+    }
+
+    #[test]
+    fn drop_indicator_sits_on_the_side_the_role_moves_to() {
+        assert_eq!(drop_edge(Some(3), 1, 1), Some(true));
+        assert_eq!(drop_edge(Some(1), 3, 3), Some(false));
+        assert_eq!(drop_edge(Some(2), 2, 2), None);
+        assert_eq!(drop_edge(Some(2), 4, 3), None);
+        assert_eq!(drop_edge(None, 1, 1), None);
+    }
+
+    #[test]
+    fn style_previews_use_the_client_presets() {
+        assert_eq!(style_preset(Style::Solid), RoleColors { primary: 0x99_AAB5, secondary: None, tertiary: None });
+        assert_eq!(style_of(&style_preset(Style::Gradient)), Style::Gradient);
+        assert_eq!(style_preset(Style::Holographic), HOLOGRAPHIC);
     }
 
     #[test]
