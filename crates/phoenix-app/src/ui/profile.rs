@@ -1238,7 +1238,6 @@ fn popout_card_inner(
                 .on_click(move |_, _, cx| e_full.update(cx, |a, cx| a.open_profile_modal(uid, cx)))
                 .child(avatar_block(&i, 80., 6., bg)),
         )
-        .children((uid != app.me.id).then(|| banner_buttons(app, uid, guild, 12., cx)))
         .children(
             crate::ui::profile_toolbar::status(app, uid, guild, crate::ui::profile_toolbar::Layout::Popout, theme.is_some(), i.custom.clone(), cx)
                 .map(|s| div().absolute().left(z(105.)).top(z(98.)).child(s)),
@@ -1397,6 +1396,7 @@ fn popout_card_inner(
         let pad = if theme.is_some() { 2. } else { 0. };
         div().absolute().top(z(pad)).left(z(pad)).right(z(pad)).bottom(z(pad)).child(e)
     }))
+    .children((uid != app.me.id).then(|| banner_buttons(app, uid, guild, 12., cx)))
     .children(crate::ui::profile_toolbar::scrim(uid, crate::ui::profile_toolbar::Layout::Popout))
     .children(crate::ui::profile_toolbar::toast(uid, 105.));
     let frame_w = if theme.is_some() { 304. } else { 300. };
