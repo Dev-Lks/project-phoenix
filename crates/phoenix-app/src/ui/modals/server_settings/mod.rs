@@ -193,6 +193,7 @@ pub struct State {
     pub expanded: HashSet<String>,
     pub edits: Edits,
     pub role: Option<roles::Editor>,
+    pub role_drafts: Vec<roles::Editor>,
     pub drag: Option<roles::Drag>,
     pub role_order: Option<Vec<u64>>,
     pub member_sort: people::Sort,
@@ -265,6 +266,7 @@ impl State {
             expanded: HashSet::new(),
             edits: Edits::default(),
             role: None,
+            role_drafts: Vec::new(),
             drag: None,
             role_order: None,
             member_sort: people::Sort::default(),
@@ -437,6 +439,7 @@ pub fn pick(i: usize, a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         s.section = i.min(SECTIONS.len() - 1);
         s.open_select = None;
         s.role = None;
+        s.role_drafts.clear();
         s.menu = None;
         s.access = access::Pending::default();
     });
@@ -541,6 +544,7 @@ fn reset(a: &mut PhoenixApp, w: &mut Window, cx: &mut Context<PhoenixApp>) {
         if let Some(r) = s.role.as_mut() {
             r.reset();
         }
+        s.role_drafts.clear();
         s.areas.clear();
         s.inputs.remove("name");
         if s.key() == "menu.gs.access" {
@@ -574,6 +578,7 @@ fn save(a: &mut PhoenixApp, _w: &mut Window, cx: &mut Context<PhoenixApp>) {
         if let Some(r) = s.role.as_mut() {
             r.commit();
         }
+        s.role_drafts.clear();
         s.data.remove("guild");
         s.data.remove("roles");
         s.data.remove("widget");
@@ -599,15 +604,13 @@ pub fn pending_writes(s: &State, cx: &gpui::App) -> Vec<AdminCall> {
     if let Some(order) = &s.role_order {
         out.push(AdminCall::ReorderRoles { guild: g, order: roles::positions(order) });
     }
-    if let Some(r) = &s.role
-        && let Some(edit) = r.edit(cx)
-    {
-        out.push(AdminCall::EditRole { guild: g, role: phoenix_api::models::Snowflake(r.id), edit });
-    }
-    if let Some(r) = &s.role
-        && let Some(w) = roles::links_write(s.guild.0, r)
-    {
-        out.push(w);
+    for r in s.role_drafts.iter().chain(s.role.as_ref()) {
+        if let Some(edit) = r.edit(cx) {
+            out.push(AdminCall::EditRole { guild: g, role: phoenix_api::models::Snowflake(r.id), edit });
+        }
+        if let Some(w) = roles::links_write(s.guild.0, r) {
+            out.push(w);
+        }
     }
     out
 }

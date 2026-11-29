@@ -666,7 +666,15 @@ pub fn open_role(id: u64, a: &mut PhoenixApp, cx: &mut Cx) {
 fn open_editor(id: u64, everyone: bool, members_tab: bool, a: &mut PhoenixApp, cx: &mut Cx) {
     let need = with_state(|s| {
         let r = s.list("roles").iter().find(|r| kit::n(r, "id") == id).cloned()?;
-        let mut e = Editor::new(&r, everyone);
+        let fresh = Editor::new(&r, everyone);
+        let mut e = park_draft(s, cx).unwrap_or(fresh);
+        if let Some(i) = s.role_drafts.iter().position(|d| d.id == id) {
+            e = s.role_drafts.remove(i);
+        } else if e.id != id {
+            e = Editor::new(&r, everyone);
+        }
+        e.icon_modal = None;
+        e.links_modal = false;
         if members_tab {
             e.tab = Tab::Members;
         }
@@ -875,6 +883,21 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .into_any_element()
 }
 
+pub fn has_changes(e: &Editor, cx: &gpui::App) -> bool {
+    e.edit(cx).is_some() || e.links.is_some()
+}
+
+fn park_draft(s: &mut State, cx: &gpui::App) -> Option<Editor> {
+    let e = s.role.take()?;
+    if has_changes(&e, cx) {
+        s.role_drafts.retain(|d| d.id != e.id);
+        s.role_drafts.push(e);
+        None
+    } else {
+        Some(e)
+    }
+}
+
 fn drop_role(s: &mut State, order: &[u64]) {
     let Some(d) = s.drag.take() else { return };
     let next = move_role(order, d.id, d.over);
@@ -986,7 +1009,9 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
                         .child(gpui::svg().path(crate::icons::path("nav/back")).size(z(24.)).text_color(c(tok(idx::TEXT_DEFAULT))))
                         .child(text(crate::t!("gs.role.back"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).ml(z(8.)))
                         .on_click(cx.listener(|_, _, _, cx| {
-                            with_state(|s| s.role = None);
+                            with_state(|s| {
+                                park_draft(s, cx);
+                            });
                             cx.notify();
                         })),
                 )
@@ -1893,6 +1918,33 @@ mod tests {
         s.drag = Some(Drag { id: 4, over: 2 });
         drop_role(&mut s, &[4, 2, 3]);
         assert_eq!(s.role_order, None);
+    }
+
+    #[gpui::test]
+    fn edits_of_several_roles_are_kept_and_saved_together(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            let mut s = State::new(crate::model::Id(1), 0);
+            let a = json!({ "id": "2", "name": "a", "permissions": "0" });
+            let b = json!({ "id": "3", "name": "b", "permissions": "0" });
+            let mut e = Editor::new(&a, false);
+            e.perms = 8;
+            s.role = Some(e);
+            assert!(park_draft(&mut s, cx).is_none());
+            assert_eq!(s.role_drafts.len(), 1);
+            s.role = Some(Editor::new(&b, false));
+            assert!(park_draft(&mut s, cx).is_some_and(|e| e.id == 3));
+            let mut e = Editor::new(&b, false);
+            e.hoist = true;
+            s.role = Some(e);
+            let roles: Vec<u64> = super::super::pending_writes(&s, cx)
+                .into_iter()
+                .filter_map(|w| match w {
+                    AdminCall::EditRole { role, .. } => Some(role.0),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(roles, vec![2, 3]);
+        });
     }
 
     #[test]
