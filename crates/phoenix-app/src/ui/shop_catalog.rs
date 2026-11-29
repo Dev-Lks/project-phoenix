@@ -166,6 +166,10 @@ pub fn overlay(window_w: f32) -> bool {
     window_w < DOCKED_MIN_W
 }
 
+pub fn reserved_width(window_w: f32) -> f32 {
+    if BAR_OPEN.with(Cell::get) && docked(window_w) { BAR_W + 1. } else { 0. }
+}
+
 pub fn grid_columns(width: f32) -> usize {
     (((width + GRID_GAP) / (GRID_MIN + GRID_GAP)).floor() as usize).max(1)
 }
