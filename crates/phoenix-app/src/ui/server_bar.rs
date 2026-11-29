@@ -91,6 +91,8 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
     let base = 2 + fav_n + dm_n;
     col = col.children(dms).child(separator());
     let mut slots: Vec<Option<Jump>> = vec![None; 1 + dm_n];
+    let cull = !cx.has_active_drag() && !crate::ui::a11y::on();
+    let window_y = rail_window(&scroll);
     for (i, item) in rail(app).into_iter().enumerate() {
         let ix = base + i;
         match &item {
@@ -104,6 +106,17 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
                     let y = FOLDER + gap() - FOLDER_PAD + k as f32 * (ICON + gap());
                     slots.push((g.mentions > 0).then_some(Jump { ix, y, h: ICON }));
                 }
+            }
+        }
+        if cull {
+            let h = match &item {
+                RailItem::Guild(_) => Some(ICON),
+                RailItem::Folder { open: false, .. } => Some(FOLDER),
+                RailItem::Folder { open: true, .. } => None,
+            };
+            if let Some(h) = h.filter(|_| offscreen(&scroll, ix, window_y)) {
+                col = col.child(div().w_full().h(z(h)).flex_none());
+                continue;
             }
         }
         col = match item {
@@ -143,6 +156,23 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
         .children(crate::ui::chat::scrollbar::thin_fade_scrollbar_div(&scroll))
         .children(top_bar)
         .children(bottom_bar)
+}
+
+fn rail_window(h: &gpui::ScrollHandle) -> Option<(f32, f32)> {
+    let view = f32::from(h.bounds().size.height);
+    if view <= 0. {
+        return None;
+    }
+    let top = -f32::from(h.offset().y) - view;
+    Some((top, top + 3. * view))
+}
+
+fn offscreen(h: &gpui::ScrollHandle, ix: usize, window_y: Option<(f32, f32)>) -> bool {
+    let (Some((lo, hi)), Some(first), Some(b)) = (window_y, h.bounds_for_item(0), h.bounds_for_item(ix)) else {
+        return false;
+    };
+    let y = f32::from(b.origin.y - first.origin.y);
+    y + f32::from(b.size.height) < lo || y > hi
 }
 
 thread_local! {
