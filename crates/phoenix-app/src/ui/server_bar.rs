@@ -365,6 +365,7 @@ fn unread_bar(h: &gpui::ScrollHandle, bar: &Bar, top: bool, now: Instant) -> Opt
         .when_some(bar.shown, |d, j| {
             let h = h.clone();
             d.cursor_pointer()
+                .occlude()
                 .active(|s| s.top(z(1.)).bg(c(tok(idx::RED_430))))
                 .on_click(move |_, w, _| jump_to(&h, j, w))
         });
