@@ -40,7 +40,9 @@ pub fn load_cached_only(locale: &str) -> Option<MessageTable> {
     }
     let path = cache_path(locale)?;
     let bytes = std::fs::read(&path).ok()?;
-    let map: HashMap<String, Value> = serde_json::from_slice(&bytes).ok()?;
+    let mut map: HashMap<String, Value> = serde_json::from_slice(&bytes).ok()?;
+    drop(bytes);
+    keep_mapped(&mut map);
     if map.is_empty() {
         return None;
     }
@@ -104,9 +106,16 @@ pub fn load_blocking(locale: &str) -> Option<MessageTable> {
             let _ = std::fs::write(&path, bytes);
         }
     }
+    keep_mapped(&mut merged);
     let arc = Arc::new(merged);
     tables().write().insert(locale.to_owned(), arc.clone());
     Some(arc)
+}
+
+fn keep_mapped(map: &mut HashMap<String, Value>) {
+    let used: HashSet<&str> = super::messages::mappings().values().map(|m| m.hash).collect();
+    map.retain(|hash, _| used.contains(hash.as_str()));
+    map.shrink_to_fit();
 }
 
 fn cached_js_map() -> HashMap<String, PathBuf> {
