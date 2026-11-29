@@ -45,6 +45,7 @@ pub struct RenderImage {
     pub id: ImageId,
     /// The scale factor of this image on render.
     pub(crate) scale_factor: f32,
+    pub(crate) stream: Option<u64>,
     data: SmallVec<[Frame; 1]>,
 }
 
@@ -64,6 +65,7 @@ impl RenderImage {
         Self {
             id: ImageId(NEXT_ID.fetch_add(1, SeqCst)),
             scale_factor: 1.0,
+            stream: None,
             data: data.into(),
         }
     }
@@ -71,6 +73,12 @@ impl RenderImage {
     // PHOENIX PATCH: decoded size, used by the bounded image asset cache.
     pub(crate) fn byte_len(&self) -> u64 {
         self.data.iter().map(|frame| frame.buffer().as_raw().len() as u64).sum()
+    }
+
+    /// Marks this image as one frame of a video stream, so the atlas can reuse the previous frame's tile.
+    pub fn with_stream(mut self, stream: u64) -> Self {
+        self.stream = Some(stream);
+        self
     }
 
     /// Convert this image into a byte slice.
