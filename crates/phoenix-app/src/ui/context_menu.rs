@@ -102,7 +102,7 @@ fn hover_item(depth: u8, index: usize, submenu: bool, w: &mut Window, cx: &App) 
     }
 }
 
-fn reset_state() {
+pub(crate) fn reset_state() {
     cancel_hover_switch();
     OPEN_SUB.with(|c| c.set(None));
     HL_ROOT.with(|c| c.set(None));
