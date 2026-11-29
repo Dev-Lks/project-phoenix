@@ -68,6 +68,11 @@ impl RenderImage {
         }
     }
 
+    // PHOENIX PATCH: decoded size, used by the bounded image asset cache.
+    pub(crate) fn byte_len(&self) -> u64 {
+        self.data.iter().map(|frame| frame.buffer().as_raw().len() as u64).sum()
+    }
+
     /// Convert this image into a byte slice.
     pub fn as_bytes(&self, frame_index: usize) -> Option<&[u8]> {
         self.data

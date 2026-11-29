@@ -817,6 +817,33 @@ same style first). Synthetic bold still applies when the run asks for 600+ and t
 `112acf8d` (branch `gpui-fallback-weight`, on top of `869f38c1`). Test
 `fallback_weight_follows_css_font_matching`.
 
+## 26. Bounded image asset cache and atlas uploads on skipped frames (`src/app.rs` `ImageAssetLru` / `touch_image_asset`, `src/elements/img.rs` `ImageSource::use_data` / `get_data`, `src/assets.rs` `RenderImage::byte_len`, wgpu `WgpuRenderer::draw`)
+
+**Problem.** An `img` whose source has no image cache of its own (a URI, a path or an
+`Arc<Image>`, SVGs included) is decoded once and kept in `App::loading_assets` for the
+whole process: nothing ever removes it. A heap profile of `int-bin/frames` (2026-11-29)
+had 23 MB of SVG rasters held this way. Separately, the atlas queues each upload with a
+CPU copy and flushes the queue only when a frame is rendered; `draw` returned before the
+flush when the surface was occluded, timed out or lost, so a window that kept painting
+without presenting kept every copy.
+
+**Patch.**
+- Each paint of such an image calls `App::touch_image_asset`, which records its decoded
+  size and the time it was painted. Once the total passes 64 MiB, at most once a second, the
+  images not painted for 5 s are removed, oldest first, down to the budget: the asset entry
+  goes and `drop_image` frees their atlas tiles in every window. An evicted image that
+  comes back on screen is decoded again. Images that are painted are never evicted, so
+  nothing on screen changes. `remove_asset` forgets the entry too.
+- `draw` flushes the atlas uploads before asking the surface for a frame.
+
+Caveat: an image is marked as painted only when `img` runs its paint. A cached view
+(`AnyView::cached`) that replays an old paint does not mark it, so with cached views an
+image could be evicted while its replay is on screen and reload when the view repaints.
+Phoenix has no cached view yet; whoever adds one must keep this in mind.
+
+Tests: `app::image_asset_lru_tests` (only images idle past the grace go, only down to the
+budget; painted images stay).
+
 ## Running the vendored tests
 
 The lib tests of both crates run from a small test-only workspace, `vendor/Cargo.toml`
