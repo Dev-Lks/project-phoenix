@@ -177,7 +177,7 @@ pub enum Trailing {
 const FLAG_COMPONENTS_V2: u64 = 1 << 15;
 
 pub fn placeholder(m: &Message, blocked: bool, ignored: bool) -> (Option<&'static str>, Option<Trailing>) {
-    let empty = m.content.trim().is_empty();
+    let empty = m.content.trim().is_empty() || crate::model::hides_simple_embed_content(&m.content, &m.embeds);
     let has_sticker = !stickers(m).is_empty() || m.attachments.iter().any(|a| matches!(a.kind, crate::model::AttachmentKind::Sticker(_)));
     let command = m.interaction.is_some();
     let voice = m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0;
@@ -217,7 +217,7 @@ pub fn placeholder(m: &Message, blocked: bool, ignored: bool) -> (Option<&'stati
     (key, trailing)
 }
 
-fn trailing_icon(t: Trailing) -> AnyElement {
+pub(crate) fn trailing_icon(t: Trailing) -> AnyElement {
     let size = 20. * crate::theme::zoom();
     let color = d(idx::TEXT_DEFAULT);
     let (path, w) = match t {
@@ -401,6 +401,34 @@ pub fn render(app: &PhoenixApp, channel: Id, window: &mut Window, cx: &mut Conte
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reply_placeholders_follow_the_client_order() {
+        use crate::model::{Attachment, Embed, EmbedMedia, MessageKind};
+        let gif = Attachment { filename: "caption.gif".into(), is_image: true, ..Default::default() };
+        let only_file = Message { attachments: vec![gif.clone()], ..Default::default() };
+        assert_eq!(placeholder(&only_file, false, false), (Some("chat.reply_click_to_see"), Some(Trailing::Image)));
+        let media = Some(EmbedMedia { url: "https://media.tenor.com/a.mp4".into(), width: 1, height: 1 });
+        let tenor = Message {
+            content: "https://tenor.com/view/cat-gif-123".into(),
+            embeds: vec![Embed { kind: Some("gifv".into()), url: Some("https://tenor.com/view/cat-gif-123".into()), video: media.clone(), ..Default::default() }],
+            ..Default::default()
+        };
+        assert_eq!(placeholder(&tenor, false, false), (Some("chat.reply_click_to_see"), Some(Trailing::Image)));
+        let rich = Message { embeds: vec![Embed { title: Some("Title".into()), ..Default::default() }], ..Default::default() };
+        assert_eq!(placeholder(&rich, false, false), (Some("chat.reply_click_to_see"), Some(Trailing::Image)));
+        let text_and_file = Message { content: "hello".into(), attachments: vec![gif], ..Default::default() };
+        assert_eq!(placeholder(&text_and_file, false, false), (None, Some(Trailing::Image)));
+        let sticker = Message { attachments: vec![Attachment { kind: crate::model::AttachmentKind::Sticker(Default::default()), ..Default::default() }], ..Default::default() };
+        assert_eq!(placeholder(&sticker, false, false), (Some("chat.reply_click_to_see_sticker"), Some(Trailing::Sticker)));
+        let voice = Message { flags: phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE, ..Default::default() };
+        assert_eq!(placeholder(&voice, false, false), (Some("chat.reply_click_to_see_voice"), Some(Trailing::Voice)));
+        let pin = Message { kind: MessageKind::Pin, ..Default::default() };
+        assert_eq!(placeholder(&pin, false, false).0, Some("call_toast.pinned"));
+        assert_eq!(placeholder(&text_and_file, true, false).0, Some("call_toast.blocked"));
+        assert_eq!(placeholder(&text_and_file, false, true).0, Some("call_toast.ignored"));
+        assert_eq!(placeholder(&Message { content: "hi".into(), ..Default::default() }, false, false), (None, None));
+    }
 
     #[test]
     fn keeps_the_last_three_and_hides_after_ten_seconds() {

@@ -296,6 +296,7 @@ pub struct Message {
     pub reply_mentions_author: bool,
     pub reply_preview: Option<(Id, Option<SharedString>, SharedString)>,
     pub reply_voice: bool,
+    pub reply_ref: Option<Box<Message>>,
     pub forward: Option<Forward>,
     pub author_nick: Option<SharedString>,
     pub embeds: Vec<Embed>,

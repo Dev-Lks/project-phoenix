@@ -1331,11 +1331,7 @@ pub(crate) fn message(
                 None => (None, (crate::t!("chat.reply_deleted"), Vec::new()), None),
             },
         };
-        let reply_empty_key = match found {
-            Some(p) => crate::ui::call_toasts::placeholder(&entry.msgs[p], false, false).0.filter(|k| k.starts_with("chat.")).unwrap_or("chat.reply_click_to_see"),
-            None if msg.reply_voice => "chat.reply_click_to_see_voice",
-            None => "chat.reply_click_to_see",
-        };
+        let (reply_key, reply_trailing) = reply_placeholder(app, found.map(|p| &entry.msgs[p]).or(msg.reply_ref.as_deref()), msg.reply_voice, preview.is_empty());
         let reply_edited = found.map(|p| &entry.msgs[p]).filter(|m| m.edited && !m.content.trim().is_empty()).map(|m| m.edited_at);
         let found = found.or_else(|| msg.reply_preview.as_ref().map(|_| usize::MAX));
         div()
@@ -1409,12 +1405,11 @@ pub(crate) fn message(
                     .whitespace_nowrap()
                     .overflow_hidden()
                     .text_ellipsis()
-                    .when(found.is_none() || preview.is_empty(), |d| d.italic())
+                    .when(found.is_none() || reply_key.is_some(), |d| d.italic().pr(z(2.)))
                     .map(|d| {
-                        let text = if found.is_some() && preview.is_empty() {
-                            crate::t!(reply_empty_key)
-                        } else {
-                            preview
+                        let text = match reply_key {
+                            Some(k) if found.is_some() => crate::t!(k),
+                            _ => preview,
                         };
                         let seg = |a: usize, b: usize| -> gpui::AnyElement {
                             let hl: Vec<_> = mranges
@@ -1454,6 +1449,7 @@ pub(crate) fn message(
                         row
                     }),
             )
+            .when_some(reply_trailing.filter(|_| found.is_some()), |d, t| d.child(crate::ui::call_toasts::trailing_icon(t)))
             .when_some(reply_edited, |d, ts| d.child(div().flex_none().ml(z(-2.)).child(edited_marker(ts))))
     });
 
@@ -2992,6 +2988,15 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
             )
         })
         .into_any_element()
+}
+
+pub(crate) fn reply_placeholder(app: &PhoenixApp, referenced: Option<&crate::model::Message>, voice: bool, preview_empty: bool) -> (Option<&'static str>, Option<crate::ui::call_toasts::Trailing>) {
+    match referenced {
+        Some(m) => crate::ui::call_toasts::placeholder(m, app.nav.is_blocked(m.author), app.nav.is_ignored(m.author)),
+        None if !preview_empty => (None, None),
+        None if voice => (Some("chat.reply_click_to_see_voice"), Some(crate::ui::call_toasts::Trailing::Voice)),
+        None => (Some("chat.reply_click_to_see"), Some(crate::ui::call_toasts::Trailing::Image)),
+    }
 }
 
 pub(crate) fn reply_preview_text(app: &PhoenixApp, content: &SharedString) -> SharedString {

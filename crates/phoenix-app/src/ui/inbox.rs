@@ -993,8 +993,9 @@ fn reply_line(app: &PhoenixApp, m: &Message, guild: Option<Id>) -> Option<AnyEle
     );
     let (color, gradient) = ru.map_or((None, None), |u| app.author_role_style_in(guild, u.id));
     let color = color.map(c).unwrap_or_else(|| tk(idx::TEXT_STRONG));
-    let empty = m.reply_preview.is_none() || text.is_empty();
-    let text = if m.reply_preview.is_some() && text.is_empty() { crate::t!("chat.reply_click_to_see") } else { text };
+    let (key, trailing) = if m.reply_preview.is_some() { crate::ui::chat::reply_placeholder(app, m.reply_ref.as_deref(), m.reply_voice, text.is_empty()) } else { (None, None) };
+    let empty = m.reply_preview.is_none() || key.is_some();
+    let text = key.map_or(text, |k| crate::t!(k));
     Some(
         div()
             .relative()
@@ -1031,9 +1032,10 @@ fn reply_line(app: &PhoenixApp, m: &Message, guild: Option<Id>) -> Option<AnyEle
                     .whitespace_nowrap()
                     .overflow_hidden()
                     .text_ellipsis()
-                    .when(empty, |d| d.italic())
+                    .when(empty, |d| d.italic().pr(z(2.)))
                     .child(crate::ui::emoji_text::label_with_custom(text, 14.)),
             )
+            .when_some(trailing, |d, t| d.child(crate::ui::call_toasts::trailing_icon(t)))
             .into_any_element(),
     )
 }

@@ -680,12 +680,13 @@ fn reply_line(app: &PhoenixApp, m: &Message, entity: &gpui::Entity<PhoenixApp>) 
                     .on_click(crate::ui::chat::message_ext::open_user(entity, *a, m.channel))
                     .child(crate::fonts::role_name_text(name, ru, 14., guild.is_some(), reply_gradient, false)),
                 )
-                .map(|r| {
-                    if preview.trim().is_empty() && m.reply_voice {
-                        r.child(div().flex_1().min_w_0().truncate().italic().child(crate::t!("chat.reply_click_to_see_voice")))
-                    } else {
-                        r.child(div().flex_1().min_w_0().truncate().child(preview))
-                    }
+                .map(|r| match crate::ui::chat::reply_placeholder(app, m.reply_ref.as_deref(), m.reply_voice, preview.trim().is_empty()) {
+                    (Some(k), trailing) => r
+                        .child(div().flex_initial().min_w_0().truncate().italic().pr(z(2.)).child(crate::t!(k)))
+                        .when_some(trailing, |r, t| r.child(crate::ui::call_toasts::trailing_icon(t))),
+                    (None, trailing) => r
+                        .child(div().flex_initial().min_w_0().truncate().child(preview))
+                        .when_some(trailing, |r, t| r.child(crate::ui::call_toasts::trailing_icon(t))),
                 })
         }
         None => row
