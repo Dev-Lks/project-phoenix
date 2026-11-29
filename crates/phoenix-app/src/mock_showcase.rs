@@ -275,7 +275,7 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
     };
     let oc = other_channel.0.to_string();
     let raid_at = (chrono::Utc::now() - chrono::Duration::minutes(25)).to_rfc3339();
-    push(5, am("auto_moderation_message", &[("rule_name", "Block spam words"), ("channel_id", &oc), ("keyword", "free nitro"), ("keyword_matched_content", "free nitro"), ("decision_outcome", "blocked")], "get your free nitro here"), &mut out);
+    push(5, am("auto_moderation_message", &[("rule_name", "Block mentions and invite links"), ("channel_id", &oc), ("keyword", r"(?:https?://)?(?:www\.|ptb\.|canary\.)?(?:discord(?:app)?\.com/invite|discord\.gg)/([a-zA-Z0-9-_]+) free nitro"), ("keyword_matched_content", "free nitro"), ("decision_outcome", "blocked")], "get your free nitro here"), &mut out);
     push(6, am("auto_moderation_message", &[("rule_name", "Flag invite links"), ("channel_id", &oc), ("flagged_message_id", "42"), ("decision_outcome", "flagged")], "<@3> join my **server** 🔥 https://discord.gg/example ||now||"), &mut out);
     push(7, am("auto_moderation_message", &[("rule_name", "Mention spam"), ("channel_id", &oc), ("keyword", "@everyone"), ("timeout_duration", "600"), ("decision_outcome", "blocked")], "@everyone look at this"), &mut out);
     push(8, am("auto_moderation_message", &[("rule_name", "Member names"), ("quarantine_user", "nickname"), ("quarantine_user_action", "quarantine_user"), ("quarantine_event", "username_update")], ""), &mut out);

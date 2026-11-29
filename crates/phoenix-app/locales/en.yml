@@ -5054,7 +5054,6 @@ sys.am_appmsg_modal_flagged: "has flagged **{app}**'s modal, shown to <iu>. The 
 sys.am_appmsg_modal_blocked: "has blocked **{app}**'s modal from being shown to <iu>. The interaction with **{app}** was started by <owner>."
 sys.am_appmsg_flagged: "has flagged **{app}**'s message in [{ch}], sent by <owner>"
 sys.am_appmsg_blocked: "has blocked **{app}**'s message in [{ch}], sent by <owner>"
-sys.am_unknown_channel: "unknown-channel"
 sys.am_keyword: "Keyword: {k}"
 sys.am_rule: "Rule: {r}"
 sys.am_timeout: "Timeout: {d}"

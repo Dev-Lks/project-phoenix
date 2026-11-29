@@ -5054,7 +5054,6 @@ sys.am_appmsg_modal_flagged: "a signalé la fenêtre de **{app}**, montrée à <
 sys.am_appmsg_modal_blocked: "a bloqué et empêché la fenêtre de **{app}** d'être montrée à <iu>. L'interaction avec **{app}** a été initiée par <owner>."
 sys.am_appmsg_flagged: "a signalé le message de **{app}** dans [{ch}], envoyé par <owner>"
 sys.am_appmsg_blocked: "a bloqué le message de **{app}** dans [{ch}], envoyé par <owner>"
-sys.am_unknown_channel: "salon-inconnu"
 sys.am_keyword: "Mot-clé : {k}"
 sys.am_rule: "Règle : {r}"
 sys.am_timeout: "Exclusion temporaire : {d}"

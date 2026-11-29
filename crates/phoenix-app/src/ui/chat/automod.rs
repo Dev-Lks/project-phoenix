@@ -12,6 +12,7 @@ pub const AVATAR_PNG: &str = "https://discord.com/assets/32336875baac6ac1.png";
 pub const AVATAR_GIF: &str = "https://discord.com/assets/d9bd8932f55dc4ba.gif";
 
 pub const CONTENT_BLOCK: usize = 0xA0;
+pub const CHANNEL_BLOCK: usize = 0xA1;
 
 pub const ACTION_SET_COMPLETED: u8 = 1;
 pub const ACTION_DELETE_USER_MESSAGE: u8 = 3;
@@ -390,30 +391,13 @@ fn frame(msg: &Message, r: &RenderedMessage, group: SharedString, body: Vec<AnyE
 }
 
 fn channel_chip(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, ch: Option<Id>) -> AnyElement {
-    let known = ch.and_then(|id| app.channels.get(&id).map(|c| (id, c.name.clone())));
-    let name: SharedString = known.as_ref().map_or_else(|| crate::t!("sys.am_unknown_channel"), |(_, n)| n.clone());
-    let e = entity.clone();
-    let target = known.map(|(id, _)| id);
-    div()
-        .id(("automod-ch", msg.id.0))
-        .flex()
-        .items_center()
-        .px(z(2.))
-        .rounded(z(3.))
-        .bg(crate::theme::ca(Palette::MENTION_BG))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(tk(idx::TEXT_LINK))
-        .cursor_pointer()
-        .hover(|s| s.bg(tk(idx::BRAND_500)).text_color(tk(idx::WHITE)))
-        .child(svg().path(crate::icons::path("hash")).flex_none().size(z(16.)).mr(z(4.)).text_color(tk(idx::TEXT_LINK)))
-        .child(name)
-        .on_click(move |_, _, cx| {
-            cx.stop_propagation();
-            if let Some(id) = target {
-                e.update(cx, |a, cx| a.select_channel(id, cx));
-            }
-        })
-        .into_any_element()
+    let src = ch.map_or_else(|| "<#0>".to_string(), |id| format!("<#{}>", id.0));
+    let parsed = crate::markdown::parse(&src, &app.resolver_with_sounds(&[], msg.channel));
+    let blocks = crate::richtext::render_blocks(&parsed, &|_| false, tk(idx::TEXT_DEFAULT));
+    match blocks.first().and_then(|b| b.text()) {
+        Some(t) => super::rich(entity, msg.id, CHANNEL_BLOCK, t, None),
+        None => div().into_any_element(),
+    }
 }
 
 fn username(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, uid: Id, key: &'static str) -> AnyElement {
@@ -475,7 +459,7 @@ fn flagged_message(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message,
         .into_iter()
         .map(|f| match f {
             Foot::Text(t) => small(t, idx::TEXT_MUTED).min_w_0().into_any_element(),
-            Foot::Dot => dot().mx(z(8.)).into_any_element(),
+            Foot::Dot => dot().mx(z(8.)).mt(z(6.)).into_any_element(),
         })
         .collect();
     let avatar_px = f32::from(z(40.));
@@ -497,7 +481,7 @@ fn flagged_message(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message,
                     d.child(crate::ui::tag_popout::clickable(super::server_tag_chip(&tg, false), ("automod-tag", msg.id.0), user.and_then(|u| u.tag_guild), &tg, entity.clone()))
                 }))
                 .child(div().text_color(tk(idx::TEXT_DEFAULT)).children(content))
-                .when(!row.is_empty(), |el| el.child(div().flex().items_center().mt(z(2.)).children(row)))
+                .when(!row.is_empty(), |el| el.child(div().flex().items_start().mt(z(2.)).children(row)))
                 .children(reason.map(|r| {
                     div().mt(z(4.)).px(z(8.)).pt(z(4.)).pb(z(6.)).rounded(z(4.)).line_height(z(20.)).bg(tk(idx::BACKGROUND_MOD_NORMAL)).child(small(r, idx::TEXT_DEFAULT))
                 })),
