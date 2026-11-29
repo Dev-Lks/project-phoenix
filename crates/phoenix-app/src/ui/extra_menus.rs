@@ -34,6 +34,7 @@ pub enum Target {
     BoostBar(Id),
     Role { guild: Id, role: u64 },
     ChannelMention(Id),
+    AttachmentLink { url: SharedString, name: SharedString },
     PipSwitch { channel: Id, shown: Id },
     Sound { id: Id, guild: Option<Id> },
     RoleMention { guild: Id, role: u64 },
@@ -674,6 +675,10 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
                 })
             })
             .collect(),
+        Target::AttachmentLink { url, name } => vec![
+            copy_text(crate::t!("viewer.copy_link"), url.to_string()),
+            copy_text(crate::t!("msg.copy_text"), name.to_string()),
+        ],
         Target::ChannelMention(ch) => channel_mention_items(app, &e, *ch),
         Target::RoleMention { guild, role } => role_mention_items(app, &e, *guild, *role),
         Target::Role { guild, role } => {

@@ -576,6 +576,14 @@ impl Ctx<'_> {
                 && let Some(url) = bare_url(rest)
             {
                 self.push(&src[plain_start..i], style, spoiler);
+                if let Some((len, name)) = attachment_link(url)
+                    && let Some(target) = link::validate_url(&url[..len])
+                {
+                    self.push_full(name, style | Style::LINK, Some(target), None, spoiler);
+                    i += len;
+                    plain_start = i;
+                    continue;
+                }
                 match link::validate_url(url) {
                     Some(target) => self.push_full(url, style | Style::LINK, Some(target), None, spoiler),
                     None => self.push(url, style, spoiler),
@@ -749,6 +757,43 @@ fn autolink(inner: &str) -> bool {
         && inner[colon + 1..].starts_with('/')
         && inner.len() > colon + 2
         && !inner.contains([' ', '>'])
+}
+
+pub fn attachment_link(url: &str) -> Option<(usize, &str)> {
+    let rest = url.strip_prefix("https://")?;
+    let slash = rest.find('/')?;
+    let host = &rest[..slash];
+    let word = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    let suffixed = |s: &str, base: &str| s == base || s.strip_prefix(base).and_then(|t| t.strip_prefix('-')).is_some_and(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric()));
+    let labels: Vec<&str> = host.split('.').collect();
+    let ok_host = match labels.as_slice() {
+        [pre @ .., h, "discordapp", "net"] => (suffixed(h, "media") || suffixed(h, "images")) && pre.iter().all(|l| word(l)),
+        [pre @ .., h, "discordapp", "com"] => suffixed(h, "cdn") && pre.iter().all(|l| word(l)),
+        _ => false,
+    };
+    if !ok_host {
+        return None;
+    }
+    let path = &rest[slash..];
+    let tail = ["/attachments/", "/ephemeral-attachments/"].into_iter().find_map(|p| path.strip_prefix(p))?;
+    let mut parts = tail.splitn(3, '/');
+    let (a, b, file) = (parts.next()?, parts.next()?, parts.next()?);
+    if a.is_empty() || b.is_empty() || !a.bytes().all(|c| c.is_ascii_digit()) || !b.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let mut n = file.bytes().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-')).count();
+    while n > 0 && file.as_bytes()[n - 1] == b'.' {
+        n -= 1;
+    }
+    if n == 0 {
+        return None;
+    }
+    let name_start = "https://".len() + slash + (path.len() - file.len());
+    let mut end = name_start + n;
+    if url[end..].starts_with('?') {
+        end += url[end..].bytes().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'?' | b'&' | b'=' | b'_' | b'-')).count();
+    }
+    Some((end, &url[name_start..name_start + n]))
 }
 
 fn bare_url(rest: &str) -> Option<&str> {
@@ -1144,6 +1189,18 @@ mod tests {
         assert!(i.spans.iter().any(|s| s.link.as_deref() == Some("https://a.b")));
         assert_eq!(relative(-120), "2 minutes ago");
         assert_eq!(relative(3600), "in an hour");
+    }
+
+    #[test]
+    fn attachment_urls_show_their_file_name() {
+        let u = "https://cdn.discordapp.com/attachments/1/2/report.final.pdf?ex=6a&is=6b&hm=c1";
+        assert_eq!(attachment_link(u), Some((u.len(), "report.final.pdf")));
+        assert_eq!(attachment_link("https://media.discordapp.net/ephemeral-attachments/3/4/a_b.png").map(|x| x.1), Some("a_b.png"));
+        assert_eq!(attachment_link("https://cdn.discordapp.com/avatars/1/2/x.png"), None);
+        assert_eq!(attachment_link("https://evil.com/attachments/1/2/x.png"), None);
+        let i = inline("voir https://cdn.discordapp.com/attachments/1/2/notes.txt fin");
+        assert_eq!(i.text, "voir notes.txt fin");
+        assert!(i.spans.iter().any(|s| s.link.as_deref() == Some("https://cdn.discordapp.com/attachments/1/2/notes.txt")));
     }
 
     #[test]
