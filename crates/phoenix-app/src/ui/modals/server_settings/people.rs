@@ -50,6 +50,148 @@ fn is_snowflake(t: &str) -> bool {
     (17..=20).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_digit())
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Filters {
+    pub flags: [bool; 4],
+    pub roles: Vec<u64>,
+    pub joined: usize,
+    pub open: Option<u8>,
+}
+
+pub const UNUSUAL_DM_WINDOW_MS: u64 = 2 * 86_400_000;
+pub const JOIN_OPTIONS: [(&str, u64); 7] = [
+    ("gs.members.join_all", 0),
+    ("gs.members.join_1h", 3_600_000),
+    ("gs.members.join_24h", 86_400_000),
+    ("gs.members.join_7d", 7 * 86_400_000),
+    ("gs.members.join_2w", 14 * 86_400_000),
+    ("gs.members.join_4w", 28 * 86_400_000),
+    ("gs.members.join_3m", 0),
+];
+pub const FLAG_LABELS: [&str; 4] = ["gs.members.flag_dm", "gs.members.flag_timeout", "gs.members.flag_account", "gs.members.flag_quarantine"];
+
+pub fn join_after(option: usize, now_ms: u64) -> Option<u64> {
+    match option {
+        0 => None,
+        6 => {
+            use chrono::TimeZone;
+            let now = chrono::Local.timestamp_millis_opt(now_ms as i64).single()?;
+            Some(now.checked_sub_months(chrono::Months::new(3))?.timestamp_millis() as u64)
+        }
+        i => JOIN_OPTIONS.get(i).map(|o| now_ms.saturating_sub(o.1)),
+    }
+}
+
+pub fn filtered_body(query: &str, sort: Sort, f: &Filters, now_ms: u64) -> Value {
+    let mut b = search_body(query, sort);
+    let mut sig = serde_json::Map::new();
+    if f.flags[0] {
+        sig.insert("unusual_dm_activity_until".into(), serde_json::json!({ "range": { "gte": now_ms.saturating_sub(UNUSUAL_DM_WINDOW_MS) } }));
+    }
+    if f.flags[1] {
+        sig.insert("communication_disabled_until".into(), serde_json::json!({ "range": { "gte": now_ms } }));
+    }
+    if f.flags[2] {
+        sig.insert("unusual_account_activity".into(), Value::Bool(true));
+    }
+    if f.flags[3] {
+        sig.insert("automod_quarantined_username".into(), Value::Bool(true));
+    }
+    if !sig.is_empty() {
+        b["or_query"]["safety_signals"] = Value::Object(sig);
+    }
+    if !f.roles.is_empty() {
+        b["and_query"]["role_ids"] = serde_json::json!({ "and_query": f.roles.iter().map(|r| r.to_string()).collect::<Vec<_>>() });
+    }
+    if let Some(after) = join_after(f.joined, now_ms) {
+        b["and_query"]["guild_joined_at"] = serde_json::json!({ "range": { "gte": after } });
+    }
+    b
+}
+
+pub fn retry_after(v: &Value) -> Option<f64> {
+    if v.get("members").is_some() {
+        return None;
+    }
+    v.get("retry_after")?.as_f64()
+}
+
+fn filter_bar(s: &State, cx: &mut Cx) -> AnyElement {
+    let f = &s.mfilters;
+    let mut roles: Vec<(u64, String)> = s.list("roles").iter().filter(|r| kit::n(r, "id") != s.guild.0).map(|r| (kit::n(r, "id"), kit::s(r, "name"))).collect();
+    roles.sort_by_key(|r| std::cmp::Reverse(r.0));
+    let names: Vec<String> = roles.iter().filter(|(id, _)| f.roles.contains(id)).map(|(_, n)| n.clone()).collect();
+    let n_flags = f.flags.iter().filter(|b| **b).count();
+    let flags_label: SharedString = if n_flags == 0 { crate::t!("gs.members.flags") } else { format!("{} ({n_flags})", crate::t!("gs.members.flags")).into() };
+    let roles_label: SharedString = if names.is_empty() { crate::t!("gs.members.roles_filter") } else { names.join(", ").into() };
+    let join_label: SharedString = if f.joined == 0 { crate::t!("gs.members.col_joined") } else { crate::t!(JOIN_OPTIONS[f.joined].0) };
+    let toggle = |n: u8| move |_: &mut PhoenixApp, _: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::Context<PhoenixApp>| {
+        with_state(|s| s.mfilters.open = if s.mfilters.open == Some(n) { None } else { Some(n) });
+        cx.notify();
+    };
+    let boxed = |id: &'static str, label: SharedString, n: u8, cx: &mut Cx| div().relative().w(z(220.)).child(kit::select_box(id, text(label, 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT).truncate().into_any_element(), f.open == Some(n)).h(z(32.)).on_click(cx.listener(toggle(n))));
+    let mut flags_box = boxed("ss-mf-flags", flags_label, 0, cx);
+    if f.open == Some(0) {
+        let rows = FLAG_LABELS
+            .iter()
+            .enumerate()
+            .map(|(i, k)| {
+                prune_option(("ss-mf-flag", i), crate::t!(*k), f.flags[i], true)
+                    .on_click(cx.listener(move |a, _, _, cx| {
+                        with_state(|s| s.mfilters.flags[i] = !s.mfilters.flags[i]);
+                        super::reload(a, "msearch", cx);
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        flags_box = flags_box.child(prune_list("ss-mf-flags-list", rows));
+    }
+    let mut roles_box = boxed("ss-mf-roles", roles_label, 1, cx);
+    if f.open == Some(1) {
+        let rows = roles
+            .iter()
+            .enumerate()
+            .map(|(i, (id, n))| {
+                let id = *id;
+                prune_option(("ss-mf-role", i), n.clone().into(), f.roles.contains(&id), true)
+                    .on_click(cx.listener(move |a, _, _, cx| {
+                        with_state(|s| {
+                            let r = &mut s.mfilters.roles;
+                            if let Some(p) = r.iter().position(|x| *x == id) {
+                                r.remove(p);
+                            } else {
+                                r.push(id);
+                            }
+                        });
+                        super::reload(a, "msearch", cx);
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        roles_box = roles_box.child(prune_list("ss-mf-roles-list", rows));
+    }
+    let mut join_box = boxed("ss-mf-join", join_label, 2, cx);
+    if f.open == Some(2) {
+        let rows = JOIN_OPTIONS
+            .iter()
+            .enumerate()
+            .map(|(i, (k, _))| {
+                prune_option(("ss-mf-join-opt", i), crate::t!(*k), f.joined == i, false)
+                    .on_click(cx.listener(move |a, _, _, cx| {
+                        with_state(|s| {
+                            s.mfilters.joined = i;
+                            s.mfilters.open = None;
+                        });
+                        super::reload(a, "msearch", cx);
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        join_box = join_box.child(prune_list("ss-mf-join-list", rows));
+    }
+    div().flex().items_center().gap(z(8.)).child(flags_box).child(roles_box).child(join_box).into_any_element()
+}
+
 pub fn search_body(query: &str, sort: Sort) -> Value {
     let mut and = serde_json::Map::new();
     if query.chars().count() > 1 {
@@ -260,6 +402,8 @@ pub fn members(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
             with_state(|s| s.prune = Some(Prune::default()));
             cx.notify();
         }))))
+        .child(filter_bar(s, cx))
+        .when(s.get("msearch").and_then(retry_after).is_some(), |d| d.child(text(crate::t!("gs.members.indexing"), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED)))
         .child(div().rounded(z(8.)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))).flex().flex_col().child(head).child(body))
         .into_any_element()
 }
@@ -776,6 +920,24 @@ pub fn prune_modal(app: &PhoenixApp, s: &State, p: &Prune, cx: &mut Cx) -> AnyEl
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn member_filters_match_the_client() {
+        let now = 1_000_000_000_000;
+        let f = Filters { flags: [true, true, true, true], roles: vec![7, 8], joined: 3, open: None };
+        let b = filtered_body("", Sort::JoinedDesc, &f, now);
+        let sig = &b["or_query"]["safety_signals"];
+        assert_eq!(sig["unusual_dm_activity_until"]["range"]["gte"], now - 172_800_000);
+        assert_eq!(sig["communication_disabled_until"]["range"]["gte"], now);
+        assert_eq!((sig["unusual_account_activity"].clone(), sig["automod_quarantined_username"].clone()), (Value::Bool(true), Value::Bool(true)));
+        assert_eq!(b["and_query"]["role_ids"]["and_query"], serde_json::json!(["7", "8"]));
+        assert_eq!(b["and_query"]["guild_joined_at"]["range"]["gte"], now - 7 * 86_400_000);
+        let plain = filtered_body("", Sort::JoinedDesc, &Filters::default(), now);
+        assert_eq!(plain, search_body("", Sort::JoinedDesc));
+        assert!(join_after(6, now).is_some_and(|t| t < now - 85 * 86_400_000 && t > now - 95 * 86_400_000));
+        assert_eq!(retry_after(&serde_json::json!({ "retry_after": 2.5 })), Some(2.5));
+        assert_eq!(retry_after(&serde_json::json!({ "members": [], "retry_after": 1 })), None);
+    }
 
     #[test]
     fn member_search_matches_the_client() {

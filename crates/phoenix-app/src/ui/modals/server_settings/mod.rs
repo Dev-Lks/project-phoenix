@@ -213,6 +213,9 @@ pub struct State {
     pub pending_role: Option<u64>,
     pub msearch_q: String,
     pub audit_loading: bool,
+    pub mfilters: people::Filters,
+    pub msearch_tries: u8,
+    pub msearch_wait: bool,
     pub emoji_names: HashMap<u64, (String, Entity<InputState>)>,
     pub subs: Vec<gpui::Subscription>,
 }
@@ -289,6 +292,9 @@ impl State {
             pending_role: None,
             msearch_q: String::new(),
             audit_loading: false,
+            mfilters: people::Filters::default(),
+            msearch_tries: 0,
+            msearch_wait: false,
             emoji_names: HashMap::new(),
             subs: Vec::new(),
         }
@@ -365,7 +371,7 @@ pub fn call_for(key: &str, guild: Id, s: &State) -> Option<AdminCall> {
         "disc_meta" => AdminCall::Server(phoenix_api::rest::guild_server::ServerCall::DiscoveryMetadata { guild: g }),
         "disc_cats" => AdminCall::Server(phoenix_api::rest::guild_server::ServerCall::DiscoveryCategories { locale: crate::i18n::locale().to_owned() }),
         "bans" => AdminCall::Bans { guild: g },
-        "msearch" => AdminCall::MemberSafetySearch { guild: g, body: people::search_body(&s.msearch_q, s.member_sort) },
+        "msearch" => AdminCall::MemberSafetySearch { guild: g, body: people::filtered_body(&s.msearch_q, s.member_sort, &s.mfilters, crate::actions::now_unix() * 1000) },
         "audit" => AdminCall::AuditLogFiltered {
             guild: g,
             user: s.audit_user.map(phoenix_api::models::Snowflake),
@@ -488,9 +494,32 @@ pub fn prepare(s: &mut State, window: &mut Window, cx: &mut Context<PhoenixApp>)
             let q = s.inputs.get("member_search").map(|i| i.read(cx).value().trim().to_string()).unwrap_or_default();
             if q != s.msearch_q {
                 s.msearch_q = q;
+                s.msearch_tries = 0;
                 s.data.remove("msearch");
                 let e = cx.entity();
                 cx.defer(move |cx| e.update(cx, load));
+            }
+            if let Some(secs) = s.get("msearch").and_then(people::retry_after)
+                && !s.msearch_wait
+                && s.msearch_tries < 3
+            {
+                s.msearch_wait = true;
+                s.msearch_tries += 1;
+                let guild = s.guild;
+                cx.spawn(async move |e, cx| {
+                    cx.background_executor().timer(std::time::Duration::from_secs_f64(secs.clamp(0., 120.))).await;
+                    let _ = e.update(cx, |a, cx| {
+                        with_state(|s| {
+                            if s.guild == guild {
+                                s.msearch_wait = false;
+                                s.data.remove("msearch");
+                            }
+                        });
+                        load(a, cx);
+                        cx.notify();
+                    });
+                })
+                .detach();
             }
         }
         "menu.gs.bans" => mk(s, "ban_search", crate::t!("gs.bans.search"), String::new(), window, cx),
