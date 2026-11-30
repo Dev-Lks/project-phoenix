@@ -121,6 +121,24 @@ impl Probe<'_> {
     }
 }
 
+impl Probe<'_> {
+    fn measure_cached(&mut self, name: &str, frames: usize, mut step: impl FnMut(&mut Self, usize)) {
+        let (a0, b0) = counts();
+        let mut times = Vec::with_capacity(frames);
+        for i in 0..frames {
+            let t = Instant::now();
+            step(self, i);
+            self.cx.simulate_frame_request(self.win);
+            self.cx.run_until_parked();
+            times.push(t.elapsed().as_micros() as u64);
+            self.cx.advance_clock(Duration::from_millis(16));
+        }
+        let (a1, b1) = counts();
+        let stats = stats(&mut times);
+        println!("{name} {stats} allocs={} bytes={}", (a1 - a0) / frames as u64, (b1 - b0) / frames as u64);
+    }
+}
+
 fn stats(times: &mut [u64]) -> String {
     let n = times.len();
     let over = |limit: u64| times.iter().filter(|t| **t > limit).count();
@@ -357,6 +375,7 @@ pub fn run() -> anyhow::Result<()> {
 
     p.measure("idle", 60, |_, _| {});
     p.measure("scroll_chat_wheel", 300, |p, _| p.input(wheel(700., 400., -120.)));
+    p.measure_cached("scroll_chat_wheel_cached", 300, |p, i| p.input(wheel(700., 400., if i < 150 { 120. } else { -120. })));
     if let (Some(every), Some((start, stop))) = (std::env::var("PHX_ALLOC_SITES").ok().and_then(|v| v.parse::<u64>().ok()), SAMPLER.get()) {
         start(every.max(1));
         for _ in 0..120 {
@@ -451,6 +470,7 @@ pub fn run() -> anyhow::Result<()> {
     });
     p.frame();
     p.measure("scroll_members", 150, |p, _| p.input(wheel(1180., 400., -120.)));
+    p.measure_cached("scroll_members_cached", 150, |p, i| p.input(wheel(1180., 400., if i < 75 { 120. } else { -120. })));
     p.live("scroll_members_notches", 160, |p, i| {
         if i % 8 == 0 {
             p.input(notch(1180., 400., if i < 80 { -3. } else { 3. }));
