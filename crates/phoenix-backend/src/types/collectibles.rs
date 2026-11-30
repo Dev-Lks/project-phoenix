@@ -9,7 +9,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn from_type(t: u64) -> Option<Self> {
+    pub fn from_type(t: u64) -> Option<Self> {
         Some(match t {
             0 => Self::Decoration,
             1 => Self::Effect,

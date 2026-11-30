@@ -9,7 +9,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn parse(s: &str) -> Option<Self> {
+    pub fn parse(s: &str) -> Option<Self> {
         Some(match s {
             "favorite_games" => Self::Favorite,
             "current_games" => Self::Current,
