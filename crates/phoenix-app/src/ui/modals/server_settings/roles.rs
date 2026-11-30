@@ -533,6 +533,38 @@ fn hsla(v: u32) -> Hsla {
     c(v)
 }
 
+fn luminance(v: u32) -> f32 {
+    let ch = |x: u32| {
+        let c = x as f32 / 255.;
+        if c <= 0.039_28 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * ch((v >> 16) & 255) + 0.7152 * ch((v >> 8) & 255) + 0.0722 * ch(v & 255)
+}
+
+pub fn white_on(bg: u32, dark: u32) -> bool {
+    let l = luminance(bg);
+    let contrast = |o: f32| (l.max(o) + 0.05) / (l.min(o) + 0.05);
+    contrast(1.) >= contrast(luminance(dark))
+}
+
+pub fn is_linked_role(r: &Value) -> bool {
+    r.get("tags").and_then(|t| t.get("guild_connections")).is_some_and(Value::is_null)
+}
+
+pub fn linked_badge(color: u32, size: f32) -> AnyElement {
+    let bg = if color == 0 { crate::theme::resolve(tok(idx::PRIMARY_300)) >> 8 } else { color };
+    let dark = crate::theme::resolve(tok(idx::PRIMARY_630)) >> 8;
+    let fg = if white_on(bg, dark) { 0xFF_FFFF } else { dark };
+    let m = size / 8.;
+    div()
+        .size(z(size))
+        .flex_none()
+        .rounded_full()
+        .bg(c(bg))
+        .child(gpui::svg().path(crate::icons::path("chat/link")).m(z(m)).size(z(size - 2. * m)).text_color(c(fg)))
+        .into_any_element()
+}
+
 pub fn circle(colors: &RoleColors, size: f32) -> AnyElement {
     let d = div().size(z(size)).flex_none().rounded_full();
     if colors.primary == 0 && colors.secondary.is_none() {
@@ -909,7 +941,7 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .flex()
                     .items_center()
                     .min_w_0()
-                    .child(div().mr(z(8.)).child(role_icon(s.guild.0, r, 24.)))
+                    .child(if is_linked_role(r) { div().mr(z(10.)).child(linked_badge(colors_of(r).primary, 24.)) } else { div().mr(z(8.)).child(role_icon(s.guild.0, r, 24.)) })
                     .child(text(kit::s(r, "name"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG).truncate().min_w_0())
                     .when_some(reason, |d, tip| {
                         d.child(div().id(("ss-role-lock", id as usize)).ml(z(4.)).flex_none().tooltip(crate::ui::tooltip::tip(tip)).child(gpui::svg().path(crate::icons::path("lock")).size(z(16.)).text_color(c(tok(idx::TEXT_MUTED)))))
@@ -1079,7 +1111,7 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
                 .cursor_pointer()
                 .when(on, |d| d.bg(c(tok(idx::BACKGROUND_MOD_STRONG))))
                 .when(!on, |d| d.hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))))
-                .child(div().mx(z(4.)).child(circle(&colors_of(&r), 12.)))
+                .child(div().mx(z(4.)).child(if is_linked_role(&r) { linked_badge(colors_of(&r).primary, 12.) } else { circle(&colors_of(&r), 12.) }))
                 .when_some(reason, |d, tip| {
                     d.child(div().id(("ss-role-side-lock", id as usize)).ml(z(4.)).flex_none().tooltip(crate::ui::tooltip::tip(tip)).child(gpui::svg().path(crate::icons::path("lock")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))))
                 })
@@ -1324,6 +1356,7 @@ fn style_card(i: usize, style: Style, label: SharedString, guild: u64, role: &Va
     let message = div()
         .relative()
         .h(z(86.8))
+        .rounded_t(z(6.))
         .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
         .overflow_hidden()
         .child(
@@ -1378,6 +1411,7 @@ fn style_card(i: usize, style: Style, label: SharedString, guild: u64, role: &Va
                 .items_center()
                 .justify_center()
                 .bg(c(tok(if on { idx::BACKGROUND_MOD_SUBTLE } else { idx::BACKGROUND_SURFACE_HIGHER })))
+                .rounded_b(z(6.))
                 .child(text(label, 13.3, 16., FontWeight::MEDIUM, if on { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::TEXT_SUBTLE })),
         )
         .on_click(cx.listener(move |_, _, _, cx| {
@@ -2363,6 +2397,14 @@ mod tests {
         assert_eq!(style_preset(Style::Solid), RoleColors { primary: 0x99_AAB5, secondary: None, tertiary: None });
         assert_eq!(style_of(&style_preset(Style::Gradient)), Style::Gradient);
         assert_eq!(style_preset(Style::Holographic), HOLOGRAPHIC);
+    }
+
+    #[test]
+    fn linked_badge_picks_the_readable_icon_colour() {
+        assert!(white_on(0x5865F2, 0x2B2D31));
+        assert!(!white_on(0xFFE1B4, 0x2B2D31));
+        assert!(is_linked_role(&json!({ "tags": { "guild_connections": null } })));
+        assert!(!is_linked_role(&json!({ "tags": {} })));
     }
 
     #[test]
