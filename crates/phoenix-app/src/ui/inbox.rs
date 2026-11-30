@@ -1108,9 +1108,10 @@ fn reply_line(app: &PhoenixApp, m: &Message, guild: Option<Id>) -> Option<AnyEle
                 crate::fonts::styled_name(div().flex_none().font_weight(FontWeight::MEDIUM).text_color(color).opacity(0.64), ru, false)
                     .child(crate::fonts::role_name_text(name.into(), ru, 14., guild.is_some(), gradient, false)),
             )
+            .when_some(ru.and_then(|u| u.tag.clone()), |d, tg| d.child(crate::ui::chat::server_tag_chip(&tg, true).opacity(0.64)))
             .child(
                 div()
-                    .flex_1()
+                    .flex_initial()
                     .min_w_0()
                     .text_color(tk(idx::TEXT_DEFAULT))
                     .whitespace_nowrap()
@@ -1174,6 +1175,12 @@ fn message_entry(
         .child(div().pt(z(12.)).pb(z(12.)).child(cozy_message(app, m, 2., cx)))
         .child(sticky_head(div().id(("inbox-head", id.0)).child(head), s))
         .into_any_element()
+}
+
+fn card_mentions(app: &PhoenixApp, card: &crate::commands::state::UnreadCard) -> u32 {
+    let ch = card.entry.channel;
+    let live = app.channels.get(&ch).or_else(|| app.nav.find_thread(ch)).map_or(0, |c| c.mentions);
+    card.entry.mentions.max(live)
 }
 
 fn unread_card(app: &PhoenixApp, card: &crate::commands::state::UnreadCard, ix: usize, cx: &mut Context<PhoenixApp>) -> AnyElement {
@@ -1271,7 +1278,7 @@ fn unread_card(app: &PhoenixApp, card: &crate::commands::state::UnreadCard, ix: 
                 a.select_channel(ch, cx);
             }
         }))
-        .child(channel_head_with(app, ch, vec![bell, read, chevron], collapsed, card.entry.mentions, s));
+        .child(channel_head_with(app, ch, vec![bell, read, chevron], collapsed, card_mentions(app, card), s));
     let head = sticky_head(head, s);
     if collapsed {
         return inbox_box().child(head).into_any_element();
