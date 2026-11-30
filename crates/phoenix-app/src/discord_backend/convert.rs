@@ -84,11 +84,11 @@ pub fn activity(activities: &[Value]) -> Option<SharedString> {
     let name = a.get("name").and_then(Value::as_str).unwrap_or_default();
     let text = match kind {
         4 => a.get("state").and_then(Value::as_str).unwrap_or_default().to_owned(),
-        1 => format!("Streaming {name}"),
-        2 => format!("Listening to {name}"),
-        3 => format!("Watching {name}"),
-        5 => format!("Competing in {name}"),
-        _ => format!("Playing {name}"),
+        1 => crate::t!("activity.streaming_n", n = name).to_string(),
+        2 => crate::t!("activity.listening_n", n = name).to_string(),
+        3 => crate::t!("activity.watching_n", n = name).to_string(),
+        5 => crate::t!("activity.competing_n", n = name).to_string(),
+        _ => crate::t!("activity.playing_n", n = name).to_string(),
     };
     (!text.trim().is_empty()).then(|| text.into())
 }

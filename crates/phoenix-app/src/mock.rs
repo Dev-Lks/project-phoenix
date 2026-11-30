@@ -252,8 +252,8 @@ impl MockBackend {
                     _ => Presence::Online,
                 };
                 let activity = match rng.next() % 5 {
-                    0 => Some("Playing Rust".into()),
-                    1 => Some("Listening to Spotify".into()),
+                    0 => Some(crate::t!("activity.playing_n", n = "Rust")),
+                    1 => Some(crate::t!("activity.listening_n", n = "Spotify")),
                     _ => None,
                 };
                 ms.push(Member {
