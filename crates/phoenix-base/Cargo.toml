@@ -1,0 +1,25 @@
+[package]
+name = "phoenix-base"
+version.workspace = true
+edition.workspace = true
+description = "Discord Phoenix - paths, logging, perf probes and effective preferences"
+
+[lib]
+name = "phoenix_base"
+path = "src/lib.rs"
+
+[dependencies]
+phoenix-api = { path = "../phoenix-api" }
+memchr = "2"
+brotli-decompressor = "4"
+flate2 = "1"
+parking_lot = "0.13"
+regex = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "fmt", "registry", "env-filter", "tracing-log", "smallvec"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5.19", default-features = false, features = ["async-io"] }
+libc = "0.2"
+wayland-client = { version = "0.31", features = ["system"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }

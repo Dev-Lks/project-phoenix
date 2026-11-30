@@ -148,7 +148,7 @@ pub fn filter_from(var: Option<&str>) -> EnvFilter {
 
 static INIT: OnceLock<Option<PathBuf>> = OnceLock::new();
 
-pub fn init() -> Option<PathBuf> {
+pub fn init(version: &str, commit: &str) -> Option<PathBuf> {
     INIT.get_or_init(|| {
         let file = log_dir().and_then(|d| match Rotating::open(&d, MAX_BYTES, KEEP) {
             Ok(r) => Some(Arc::new(Mutex::new(r))),
@@ -167,7 +167,7 @@ pub fn init() -> Option<PathBuf> {
             .is_ok();
         if ok {
             install_panic_hook();
-            tracing::info!(version = crate::diagnostics::VERSION, commit = crate::diagnostics::COMMIT, "Discord Phoenix starting");
+            tracing::info!(version, commit, "Discord Phoenix starting");
         }
         path
     })

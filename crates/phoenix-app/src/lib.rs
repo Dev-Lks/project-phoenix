@@ -8,7 +8,7 @@ pub mod backend;
 pub mod commands;
 pub mod deeplink;
 pub mod diagnostics;
-pub mod discord_cache;
+pub use phoenix_base::discord_cache;
 pub mod discord_backend;
 pub mod grouping;
 pub mod guild_live;
@@ -20,13 +20,19 @@ pub mod clips;
 pub mod i18n;
 pub mod fonts;
 pub mod icons;
-pub mod idle;
+pub use phoenix_base::idle;
 pub mod local_update;
-pub mod logging;
+pub mod logging {
+    pub use phoenix_base::logging::*;
+
+    pub fn init() -> Option<std::path::PathBuf> {
+        phoenix_base::logging::init(crate::diagnostics::VERSION, crate::diagnostics::COMMIT)
+    }
+}
 pub mod markdown;
 pub mod member_index;
 pub mod media;
-pub mod memory;
+pub use phoenix_base::memory;
 pub mod demo_account;
 pub mod demo_media;
 pub mod mock;
@@ -34,9 +40,21 @@ pub mod mock_showcase;
 pub mod mock_stage;
 pub mod model;
 pub mod notifications;
-pub mod paths;
-pub mod perf;
-pub mod prefs;
+pub mod paths {
+    pub use phoenix_base::paths::*;
+
+    #[cfg(all(test, target_os = "linux"))]
+    #[used]
+    #[unsafe(link_section = ".init_array")]
+    static ARM_BEFORE_MAIN: extern "C" fn() = {
+        extern "C" fn arm_before_main() {
+            phoenix_api::paths::sandbox();
+        }
+        arm_before_main
+    };
+}
+pub use phoenix_base::perf;
+pub use phoenix_base::prefs;
 pub mod presence;
 pub mod richtext;
 pub mod saved_accounts;
@@ -71,7 +89,7 @@ use gpui::{
 };
 use gpui_component::{Root, theme::{Theme, ThemeMode}};
 
-pub const APP_ID: &str = "discord-phoenix";
+pub use phoenix_base::APP_ID;
 
 fn window_icon() -> Option<Arc<image::RgbaImage>> {
     image::load_from_memory_with_format(assets::WINDOW_ICON_PNG, image::ImageFormat::Png)

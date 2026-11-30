@@ -6497,6 +6497,7 @@ dependencies = [
  "notify-rust",
  "parking_lot 0.13.0",
  "phoenix-api",
+ "phoenix-base",
  "phoenix-voice",
  "png 0.18.1",
  "qrcode",
@@ -6517,6 +6518,24 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wuff",
+ "zbus 5.19.0",
+]
+
+[[package]]
+name = "phoenix-base"
+version = "0.1.0-beta.3"
+dependencies = [
+ "brotli-decompressor 4.0.3",
+ "flate2",
+ "libc",
+ "memchr",
+ "parking_lot 0.13.0",
+ "phoenix-api",
+ "regex",
+ "tracing",
+ "tracing-subscriber",
+ "wayland-client",
+ "wayland-protocols",
  "zbus 5.19.0",
 ]
 
