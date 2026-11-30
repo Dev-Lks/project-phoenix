@@ -199,7 +199,7 @@ A box is checked only after the full path below. No shortcuts.
   - [ ] 🔴 AutoMod rules
   - [ ] 🟡 Audit log
   - [ ] 🟡 Community, onboarding
-  - [ ] 🟡 Server Tag screen: unfinished. The input text size is wrong and the whole screen needs a pass against the client
+  - [x] Server Tag screen: conversation preview with the client's own sample avatars (read from the cached chunk), the live tag and badge on Lily, the current-tag card with the adopt button, and the lead text links to Server Profile and Access
 - [ ] 🟡 Channel settings (50%). Files: `ui/modals/channel_settings.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [x] Overview and permissions
   - [ ] Full editing

@@ -305,59 +305,120 @@ fn grid(items: Vec<gpui::Stateful<gpui::Div>>) -> gpui::Div {
     g
 }
 
-fn sample_message(
-    name: &str,
-    msg: SharedString,
-    tag: Option<(&str, Option<AnyElement>)>,
-    dim: bool,
-) -> gpui::Div {
+fn lead(cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let body = crate::t!("gs2.tag_lead");
+    let words = [
+        (crate::t!("gs2.tag_lead_profile"), "menu.gs.profile"),
+        (crate::t!("gs2.tag_lead_apply"), "menu.gs.access"),
+    ];
+    let mut spans = Vec::new();
+    let mut targets = Vec::new();
+    for (w, key) in words {
+        if let Some(at) = body.find(w.as_ref()).filter(|_| !w.is_empty()) {
+            spans.push(at..at + w.len());
+            targets.push(key);
+        }
+    }
+    let highlights = spans
+        .iter()
+        .map(|r| {
+            (
+                r.clone(),
+                gpui::HighlightStyle {
+                    color: Some(t(idx::TEXT_LINK)),
+                    ..Default::default()
+                },
+            )
+        })
+        .collect::<Vec<_>>();
+    let styled = gpui::StyledText::new(body).with_highlights(highlights);
+    let e = cx.entity();
     div()
-        .flex()
-        .gap(z(12.))
-        .when(dim, |d| d.opacity(0.3))
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(t(idx::TEXT_SUBTLE))
         .child(
-            div()
-                .size(z(40.))
-                .flex_none()
-                .rounded_full()
-                .bg(t(idx::BACKGROUND_MOD_STRONG)),
+            gpui::InteractiveText::new("gs2-tag-lead", styled).on_click(spans, move |ix, _, cx| {
+                let key = targets[ix];
+                e.update(cx, |a, cx| {
+                    crate::ui::modals::server_settings::pick(
+                        crate::ui::modals::server_settings::section_index(key),
+                        a,
+                        cx,
+                    )
+                });
+            }),
         )
+        .into_any_element()
+}
+
+fn current(
+    app: &PhoenixApp,
+    guild: Id,
+    tag: &str,
+    badge: Option<AnyElement>,
+    cx: &mut Context<PhoenixApp>,
+) -> gpui::Div {
+    let using = crate::ui::modals::guild_tag::adopted(app, guild);
+    let name: SharedString = app
+        .member_nick_in(Some(guild), app.me.id)
+        .or_else(|| (!app.me.display_name.is_empty()).then(|| app.me.display_name.clone()))
+        .unwrap_or_else(|| app.me.name.clone());
+    let chip = crate::ui::modals::guild_tag::chip_with(
+        tag,
+        badge,
+        &crate::ui::modals::guild_tag::PREVIEW_CHIP,
+    );
+    let row = crate::ui::modals::guild_tag::message_row(
+        crate::ui::avatar(Some(&app.me), 40.),
+        name,
+        idx::TEXT_STRONG,
+        crate::t!("gs2.tag_s6"),
+        Some(chip.into_any_element()),
+        true,
+    );
+    let use_btn = button("gs2-tag-use", crate::t!("gs2.tag_use"), BtnKind::Primary).w_full();
+    let use_btn = if using {
+        use_btn.opacity(0.5).cursor_not_allowed().into_any_element()
+    } else {
+        use_btn
+            .on_click(cx.listener(move |a, _, _, cx| {
+                a.blocked_write(
+                    crate::actions::guard::GuardedWrite::set_guild_identity(guild.0, true),
+                    cx,
+                );
+                cx.notify();
+            }))
+            .into_any_element()
+    };
+    div()
+        .py(z(16.))
+        .rounded(z(4.))
+        .bg(t(idx::BACKGROUND_BASE_LOWEST))
+        .flex()
+        .flex_col()
+        .gap(z(12.))
+        .child(div().px(z(16.)).child(text(
+            12.,
+            16.,
+            FontWeight::MEDIUM,
+            idx::TEXT_MUTED,
+            if using {
+                crate::t!("gs2.tag_current")
+            } else {
+                crate::t!("gs2.tag_not_using")
+            },
+        )))
+        .child(div().h(z(1.)).bg(t(idx::BACKGROUND_BASE_LOW)))
         .child(
             div()
+                .px(z(16.))
                 .flex()
                 .flex_col()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(z(6.))
-                        .child(text(
-                            16.,
-                            20.,
-                            FontWeight::SEMIBOLD,
-                            idx::TEXT_STRONG,
-                            name.to_owned(),
-                        ))
-                        .children(tag.map(|(t_, b)| {
-                            div()
-                                .px(z(4.))
-                                .h(z(16.))
-                                .rounded(z(4.))
-                                .bg(t(idx::BACKGROUND_MOD_NORMAL))
-                                .flex()
-                                .items_center()
-                                .gap(z(2.))
-                                .children(b)
-                                .child(text(
-                                    12.,
-                                    16.,
-                                    FontWeight::SEMIBOLD,
-                                    idx::TEXT_STRONG,
-                                    t_.to_owned(),
-                                ))
-                        })),
-                )
-                .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT, msg)),
+                .gap(z(12.))
+                .child(row)
+                .child(use_btn),
         )
 }
 
@@ -619,65 +680,39 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     let left = div()
         .w(z(332.))
         .max_w(z(352.))
+        .mr(z(40.))
         .flex_none()
         .flex()
         .flex_col()
-        .child(div().mt(z(24.)).child(text(
-            14.,
-            18.,
-            FontWeight::MEDIUM,
-            idx::TEXT_DEFAULT,
-            crate::t!("gs2.tag_lead"),
-        )))
+        .child(div().mt(z(24.)).child(lead(cx)))
         .child(toggle)
         .child(form);
-    let me = app.me.name.clone();
     let tag_el = |hash: &str| {
         badge_art(badge, pc, sc, 12.)
             .or_else(|| (!hash.is_empty()).then(|| badge_img(guild, hash, 12.)))
     };
-    let right =
-        div()
-            .ml(z(40.))
-            .w(z(288.))
-            .flex_none()
-            .flex()
-            .flex_col()
-            .gap(z(12.))
-            .pt(z(12.))
-            .child(sample_message("Roka", crate::t!("gs2.tag_s1"), None, true))
-            .child(sample_message("hongo", crate::t!("gs2.tag_s2"), None, true))
-            .child(sample_message(
-                "Lily",
-                crate::t!("gs2.tag_s3"),
-                Some(("GLAD", None)),
-                false,
-            ))
-            .child(sample_message(
-                "sharon",
-                crate::t!("gs2.tag_s4"),
-                None,
-                true,
-            ))
-            .child(sample_message("Lily", crate::t!("gs2.tag_s5"), None, true))
-            .child(div().mt(z(32.)).child(text(
-                12.,
-                16.,
-                FontWeight::MEDIUM,
-                idx::TEXT_DEFAULT,
-                crate::t!("gs2.tag_current"),
-            )))
-            .child(div().mt(z(13.)).px(z(16.)).child(sample_message(
-                &me,
-                crate::t!("gs2.tag_s6"),
-                Some((tag_s.as_str(), tag_el(&hash))),
-                false,
-            )))
-            .when(!locked, |d| {
-                d.child(div().mx(z(16.)).child(
-                    button("gs2-tag-use", crate::t!("gs2.tag_use"), BtnKind::Primary).w_full(),
-                ))
-            });
+    let shown = if tag_s.is_empty() { PLACEHOLDER } else { tag_s.as_str() };
+    let lily = crate::ui::modals::guild_tag::chip_with(
+        shown,
+        tag_el(&hash),
+        &crate::ui::modals::guild_tag::PREVIEW_CHIP,
+    );
+    let saved_badge = badge_art(orig.badge, orig.primary.as_deref(), orig.secondary.as_deref(), 12.)
+        .or_else(|| {
+            let h = str_of(&prof, "badge_hash");
+            (!h.is_empty()).then(|| badge_img(guild, h, 12.))
+        });
+    let saved_on = unlocked && orig.tag.is_some();
+    let right = div()
+        .w(z(288.))
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(z(16.))
+        .child(crate::ui::modals::guild_tag::preview_with(lily.into_any_element()))
+        .when(saved_on, |d| {
+            d.child(current(app, guild, &orig_tag, saved_badge, cx))
+        });
     page()
         .child(title(crate::t!("menu.gs.tag")))
         .child(div().flex().child(left).child(right))
