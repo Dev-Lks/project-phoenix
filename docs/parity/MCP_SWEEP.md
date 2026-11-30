@@ -16,8 +16,12 @@ Run on 30/11 against the official client at 1280x700, dpr 1.5, theme-dark midnig
 | guild context menu | same as channel menu | — | same fix |
 | member context menu | content differs | — | needs `usermenu:<user id>` (added to real_shots in this lot) for a same-user rerun |
 | own profile popout (avatar in the user panel) | 0.7 px | — | ✅ |
-| member profile popout | width 304 = 304 | — | ❌ open: display name style font/colour not applied, wishlist "new item" card missing; server tag wraps in the client only because its math-italic pronouns render 2 px wider (font fallback) |
-| inbox | ≤1 px | — | ✅ geometry; ❌ a mention in an embed shows "@Utilisateur inconnu" where the client shows the user |
+| member profile popout | width 304 = 304 | — | display name colours: fixed (client contrast-adjusts against BACKGROUND_BASE_LOW of the profile theme scope, module 16371; Phoenix used the app theme so #000000 became grey). ❌ wishlist "N new items" card (module 573238: needs per-section profile read state `getProfileReadStateSectionAckedAt(WISHLIST)`, wishlist fetch and an experiment) not built. Server tag wrap: font fallback width only |
+| inbox | ≤1 px | — | ✅ geometry; a mention inside an app embed shows "@Utilisateur inconnu": the user is not in `message.mentions` (embed text), the client knows it from its long-lived cache; probable cold-cache artefact of real_shots, not fixed |
 | other settings pages, Friends tabs, search popout, other channels | not run | — | to do with `--open settings:<label>` and `--phoenix-open settings:<Page>` |
 
 Tool notes: the client keeps open animations frozen in CDP shots when its window is not focused (modal stays at `scale(0.9)`, opacity 0), so measure modal frames with offset sizes, not screenshots. Phoenix places popouts and menus at fixed points in `real_shots`, so dx/dy of overlays are not meaningful; compare sizes and inner offsets.
+
+30/11 evening, tool fixes: the client keeps modal open animations frozen (inline `opacity: 0; transform: scale(0.9)`) while its window is not focused; `--open` now finishes `document.getAnimations()` and clears those inline values before measuring and capturing (visual only, nothing sent). Menus in `real_shots` open at the client's click point (`PHX_MENU_X/Y`), the member menu takes a user id. Escape sometimes does not close settings: the script falls back to the modal's Close button and refuses to start when an overlay is already open.
+
+Stopped at 20:30: the client stopped answering `Runtime.evaluate` (8 s timeouts, even `1+1`) during a settings pass. Settings pages captured before the animation fix (Appearance, Accessibility, Voice, Notifications, Language, Data and privacy) are not usable; rerun once the client answers again.

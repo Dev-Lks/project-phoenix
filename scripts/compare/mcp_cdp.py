@@ -168,7 +168,7 @@ const idOf = e => { const im = [...e.querySelectorAll('img')].map(i => (i.src.ma
 const tag = e => { if (!e) return false; document.querySelectorAll('[data-phxcmpopen]').forEach(x => delete x.dataset.phxcmpopen); e.dataset.phxcmpopen = 1; return { id: idOf(e) }; };
 const label = (root, re) => [...document.querySelectorAll(root)].find(e => vis(e) && re.test(e.getAttribute('aria-label') || ''));
 if (kind === 'settings') return tag(label('section[class*=panels_] button, [class*=panels_] button', /user settings|param[eè]tres utilisateur/i));
-if (kind === 'settings-page') return tag([...document.querySelectorAll('[role=tab], nav [class*=item_], [class*=side_] [class*=item_]')].find(e => vis(e) && (e.innerText || '').trim().toLowerCase() === arg.toLowerCase()));
+if (kind === 'settings-page') { if (/connexion|log ?out/i.test(arg)) return false; return tag([...document.querySelectorAll('[class*=modal__] [class*=item_][role=link]')].find(e => (e.innerText || '').trim().toLowerCase() === arg.toLowerCase())); }
 if (kind === 'emoji') return tag(label('form button, [class*=channelTextArea_] button, [class*=buttons_] [role=button]', /emoji|émoji/i));
 if (kind === 'gif') return tag(label('form button, [class*=channelTextArea_] button, [class*=buttons_] [role=button]', /gif/i));
 if (kind === 'sticker') return tag(label('form button, [class*=channelTextArea_] button, [class*=buttons_] [role=button]', /sticker|autocollant/i));
@@ -187,10 +187,20 @@ const frame = e => { let x = 0, y = 0, n = e; while (n) { x += n.offsetLeft || 0
 for (const s of q) { const e = [...document.querySelectorAll(s)].filter(vis).pop(); if (e) { const b = getComputedStyle(e).transform !== 'none' && e.offsetWidth ? frame(e) : e.getBoundingClientRect(); const st = getComputedStyle(e); return { sel: s, bounds: [b.x, b.y, b.width, b.height], radius: st.borderRadius, bg: st.backgroundColor, items: [...e.querySelectorAll('[role=menuitem], [role=tab], [role=menuitemcheckbox], [role=menuitemradio]')].filter(vis).slice(0, 40).map(i => { const r = i.getBoundingClientRect(); const f = getComputedStyle(i); return { text: (i.innerText || '').split('\n')[0].slice(0, 40), bounds: [r.x, r.y, r.width, r.height], font: f.fontSize + ' ' + f.fontWeight + '/' + f.lineHeight }; }) }; } }
 return null; })()"""
 
-OPENED_JS = r"""!!document.querySelector('[role=menu], [class*=layerContainer_] [role=dialog], [class*=userProfileOuter_], [class*=standardSidebarView_], [class*=emojiPicker_], [id=recents-popout]')"""
+SETTLE_JS = r"""(() => { document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} }); let n = 0; for (const e of document.querySelectorAll('[class*=layerContainer_] [style], [class*=layers_] > [class*=layer_]:not([class*=baseLayer_]), [class*=layers_] > [class*=layer_] [style]')) { const st = e.style; if (st.opacity !== '' && +st.opacity < 1) { st.opacity = '1'; n++; } if (/scale\(/.test(st.transform)) { st.transform = st.transform.replace(/scale\([^)]*\)/g, ''); n++; } } return n; })()"""
+
+OPENED_JS = r"""!!document.querySelector('[class*=modal__], [role=menu], [class*=layerContainer_] [role=dialog], [class*=userProfileOuter_], [class*=standardSidebarView_], [class*=emojiPicker_], [id=recents-popout]')"""
 
 
 def discord_open(kind, arg):
+    try:
+        return discord_open_steps(kind, arg)
+    except Exception:
+        discord_close()
+        raise
+
+
+def discord_open_steps(kind, arg):
     steps = [("settings", "")] + ([("settings-page", arg)] if arg else []) if kind == "settings" else [(kind, arg)]
     target = None
     for k, a in steps:
@@ -201,18 +211,30 @@ def discord_open(kind, arg):
         pt = cdp_eval("(()=>{const b=document.querySelector('[data-phxcmpopen=\"1\"]').getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]})()")
         cdp("hover", '[data-phxcmpopen="1"]')
         time.sleep(0.3)
-        cdp("rightclick" if k in ("usermenu", "chanmenu", "guildmenu") else "click", '[data-phxcmpopen="1"]')
-        time.sleep(2.5)
+        check = "!!document.querySelector('[class*=modal__]')" if k == "settings" else OPENED_JS
+        for _ in range(3):
+            cdp("rightclick" if k in ("usermenu", "chanmenu", "guildmenu") else "click", '[data-phxcmpopen="1"]')
+            time.sleep(2.5)
+            if k == "settings-page" or cdp_eval(check):
+                break
+        else:
+            raise RuntimeError("%s did not open in the client" % k)
     cdp("eval", "(()=>{document.querySelectorAll('[data-phxcmpopen]').forEach(e=>delete e.dataset.phxcmpopen);return true})()")
     return target, pt
 
 
+CLOSE_BTN_JS = r"""(() => { const b = [...document.querySelectorAll('[class*=modal__] [aria-label], [class*=modal__] button')].find(e => /^(fermer|close)$/i.test(e.getAttribute('aria-label') || '')); if (!b) return false; b.dataset.phxcmpclose = 1; return true; })()"""
+
+
 def discord_close():
-    for _ in range(3):
+    for i in range(4):
         if not cdp_eval(OPENED_JS):
             return True
-        cdp("key", "Escape")
-        time.sleep(0.6)
+        if i >= 2 and cdp_eval(CLOSE_BTN_JS):
+            cdp("click", '[data-phxcmpclose="1"]')
+        else:
+            cdp("key", "Escape")
+        time.sleep(0.8)
     return not cdp_eval(OPENED_JS)
 
 
@@ -240,7 +262,10 @@ def capture_discord(route, out, opened=None):
                 cdp("shot", str(out / "discord_base.png"))
                 try:
                     target, pt = discord_open(*opened)
+                    settled = cdp_eval(SETTLE_JS)
+                    time.sleep(0.3)
                     m = cdp_eval(MEASURE_JS)
+                    m["settled"] = settled
                     m["overlay"] = cdp_eval(OVERLAY_JS)
                     m["open_target"] = target
                     m["open_point"] = pt
