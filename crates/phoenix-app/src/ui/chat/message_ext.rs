@@ -941,7 +941,7 @@ pub fn rich_with_emoji_scaled(
     super::selection::note(msg.0, sel_bi, t.text.clone(), &t.emoji);
     let k = k * crate::theme::font_scale();
     let size = k * if jumbo { 48. } else { 22. };
-    let mut row = div().flex().flex_wrap().items_center().text_size(z(16. * k)).line_height(z(22. * k));
+    let mut row = crate::ui::bidi::Pieces::default();
     let mut last = 0;
     let mut seg = 0usize;
     let code = code_ranges(t);
@@ -974,7 +974,7 @@ pub fn rich_with_emoji_scaled(
             .child(mention_box(child, pill_bg[i], first, last, k))
             .into_any_element()
     };
-    let push_text = |row: Div, range: std::ops::Range<usize>, seg: &mut usize, code: Option<(bool, bool)>| -> Div {
+    let push_text = |row: crate::ui::bidi::Pieces, range: std::ops::Range<usize>, seg: &mut usize, code: Option<(bool, bool)>| -> crate::ui::bidi::Pieces {
         if range.is_empty() {
             return row;
         }
@@ -1008,7 +1008,7 @@ pub fn rich_with_emoji_scaled(
             let st = gpui::StyledText::new(text).with_runs(seg_runs);
             let probe = super::selection::probe(st.layout().clone(), msg.0, sel_bi, range.start, range.len());
             let el = cell(div().child(st).child(probe).into_any_element()).into_any_element();
-            return row.child(pill(el, &range, part));
+            return row.item(range.clone(), pill(el, &range, part));
         }
         let sd = *seg as u64;
         let seg_runs = super::mention::hovered_runs(msg, bi, sd, &ranges, &targets, &seg_runs).unwrap_or(seg_runs);
@@ -1053,18 +1053,18 @@ pub fn rich_with_emoji_scaled(
             );
         let guarded = super::mention::leave_guard(("rte-leave", rte), msg, bi, Some(sd), range.clone(), inner);
         let el = cell(div().child(guarded).child(probe).into_any_element()).into_any_element();
-        row.child(pill(el, &range, part))
+        row.item(range.clone(), pill(el, &range, part))
     };
     let bounds: Vec<usize> = mentions.iter().flat_map(|(r, _)| [r.start, r.end]).collect();
-    let push_lines = |mut row: Div, range: std::ops::Range<usize>, seg: &mut usize| -> Div {
+    let push_lines = |mut row: crate::ui::bidi::Pieces, range: std::ops::Range<usize>, seg: &mut usize| -> crate::ui::bidi::Pieces {
         let mut start = range.start;
         for (i, piece) in t.text[range.clone()].split('\n').enumerate() {
             let r = start..start + piece.len();
             if i > 0 {
-                row = row.child(div().w_full().h_0());
+                row = row.brk(div().w_full().h_0());
             }
             if piece.is_empty() && r.end < range.end && (i > 0 || range.start == 0) {
-                row = row.child(div().w_full().h(z(22. * k)));
+                row = row.brk(div().w_full().h(z(22. * k)));
             }
             for (piece, in_code) in split_code(&code, r.clone()) {
                 let ws: Vec<_> = split_at(&bounds, piece.clone()).into_iter().flat_map(|p| words(&t.text, p)).collect();
@@ -1096,14 +1096,14 @@ pub fn rich_with_emoji_scaled(
                 .pr(z(4.))
                 .child(gpui::svg().path(crate::icons::path(name)).flex_none().size(z(16. * k)).text_color(runs_fg_at(runs, r.end)));
             seg += 1;
-            row = row.child(pill(icon.into_any_element(), r, seg as u64));
+            row = row.item(r.clone(), pill(icon.into_any_element(), r, seg as u64));
             last = r.end;
             continue;
         }
         if let Some(icon) = crate::richtext::parse_link_token(token) {
             let el = div().h(z(22. * k)).flex().items_center().child(link_icon(&icon, 16. * k, runs_fg_at(runs, r.end)));
             seg += 1;
-            row = row.child(pill(el.into_any_element(), r, seg as u64));
+            row = row.item(r.clone(), pill(el.into_any_element(), r, seg as u64));
             last = r.end;
             continue;
         }
@@ -1115,7 +1115,8 @@ pub fn rich_with_emoji_scaled(
         let pop_key: SharedString = format!("{}-{bi}-{}", msg.0, r.start).into();
         let popped = super::emoji_popout::popout(entity, &pop_key);
         let (pe, pk, pt) = (entity.clone(), pop_key.clone(), token.clone());
-        row = row.child(
+        row = row.item(
+            r.clone(),
             div()
                 .id(gpui::ElementId::Name(format!("msg-emoji-{pop_key}").into()))
                 .relative()
@@ -1134,7 +1135,9 @@ pub fn rich_with_emoji_scaled(
         last = r.end;
     }
     row = push_lines(row, last..t.text.len(), &mut seg);
-    row.into_any_element()
+    let neutral: Vec<std::ops::Range<usize>> = t.emoji.iter().map(|(r, _)| r.clone()).collect();
+    let base = || div().flex_wrap().items_center();
+    row.into_row(&t.text, &neutral, div().flex().flex_wrap().items_center().text_size(z(16. * k)).line_height(z(22. * k)), &base).into_any_element()
 }
 
 pub(crate) fn mention_box(child: AnyElement, bg: Option<gpui::Hsla>, first: bool, last: bool, k: f32) -> Div {

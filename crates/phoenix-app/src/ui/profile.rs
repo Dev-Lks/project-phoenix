@@ -16,6 +16,11 @@ use crate::{
 const POPOUT_W: f32 = 300.;
 const POPOUT_EDGE: f32 = 12.;
 const POPOUT_SPACING: f32 = 16.;
+const PROFILE_ATTEMPTS: u32 = 3;
+
+fn profile_attempt_guild(guild: Option<Id>, attempt: u32) -> Option<Id> {
+    if attempt + 1 == PROFILE_ATTEMPTS { None } else { guild }
+}
 
 thread_local! {
     static ROW_ANCHORS: std::cell::RefCell<std::collections::HashMap<u64, gpui::Bounds<Pixels>>> = std::cell::RefCell::new(std::collections::HashMap::new());
@@ -94,6 +99,7 @@ impl PhoenixApp {
         cx: &mut Context<Self>,
     ) {
         crate::ui::profile_toolbar::reset();
+        crate::ui::role_picker::close();
         if self.people.popout.as_ref().is_some_and(|p| p.user == user) {
             self.people.popout = None;
             cx.notify();
@@ -109,10 +115,27 @@ impl PhoenixApp {
         self.people.status_picker = false;
         let anchor = row_anchor(user).filter(|b| b.contains(&at));
         self.people.popout = Some(Popout { user, guild, at, anchor, note: note.clone(), _sub: sub });
-        let fut = self.backend.user_profile(user, guild);
+        let backend = self.backend.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let Ok(p) = fut.await else { return };
+            let mut got = None;
+            for attempt in 0..PROFILE_ATTEMPTS {
+                match backend.user_profile(user, profile_attempt_guild(guild, attempt)).await {
+                    Ok(p) => {
+                        got = Some(p);
+                        break;
+                    }
+                    Err(e) => {
+                        tracing::warn!("profile {} attempt {}: {}", user.0, attempt + 1, e.0);
+                        cx.background_executor().timer(std::time::Duration::from_millis(700 * (attempt as u64 + 1))).await;
+                    }
+                }
+            }
             let _ = this.update_in(cx, |a, window, cx| {
+                let p = match got {
+                    Some(p) => p,
+                    None if a.people.profiles.contains_key(&user) => return,
+                    None => Profile { user, ..Default::default() },
+                };
                 note.update(cx, |n, cx| n.set_value(p.note.to_string(), window, cx));
                 a.people.profiles.insert(user, p);
                 cx.notify();
@@ -740,7 +763,11 @@ fn role_text_w(cx: &gpui::App, s: &str) -> f32 {
 }
 
 fn role_circle(r: &crate::model::Role) -> Div {
-    let dot = div().size(z(12.)).mx(z(4.)).flex_none();
+    role_dot(r).mx(z(4.))
+}
+
+pub(crate) fn role_dot(r: &crate::model::Role) -> Div {
+    let dot = div().size(z(12.)).flex_none();
     let Some([a, b, t]) = crate::ui::role_gradient::get(r.id) else {
         return dot.rounded_full().bg(role_color(r.color.or(Some(0x99AAB5))));
     };
@@ -845,11 +872,19 @@ fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::m
             .cursor_pointer()
             .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
             .hover(|s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
+            .relative()
             .when(!label, |d| d.tooltip(crate::ui::tooltip::tip(crate::t!("profile.add_role"))))
-            .on_click(move |_, _, cx| {
+            .on_click(move |_, window, cx| {
                 cx.stop_propagation();
-                e.update(cx, |a, cx| a.stub(&crate::t!("profile.add_role"), cx));
+                if let Some(g) = guild {
+                    e.update(cx, |_, cx| crate::ui::role_picker::open(g, uid, window, cx));
+                }
             })
+            .child(
+                gpui::canvas(|b, w, _| crate::ui::role_picker::note_anchor(b, w.viewport_size()), |_, _, _, _| {})
+                    .absolute()
+                    .size_full(),
+            )
             .group("profile-roles-add")
             .child(
                 gpui::svg()
@@ -926,7 +961,7 @@ fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::m
                 use crate::ui::tooltip::Tipped as _;
                 d.relative().tip(r.name.clone())
             })
-    })).children(toggle).children(add_btn)
+    })).children(toggle).children(add_btn).children(can_add.then(|| crate::ui::role_picker::render(app, uid, cx)).flatten())
 }
 
 fn can_manage_roles(app: &PhoenixApp, guild: Id) -> bool {

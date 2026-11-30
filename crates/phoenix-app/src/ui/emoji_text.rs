@@ -270,27 +270,29 @@ fn label_inner(text: SharedString, font_px: f32, custom: bool, images: bool, emo
     if ranges.is_empty() || std::env::var_os("PHX_NO_EMOJI_FONT").is_some() {
         return text.into_any_element();
     }
-    let mut row = div().flex().items_center().min_w_0().overflow_hidden().whitespace_nowrap();
+    let mut row = crate::ui::bidi::Pieces::default();
     let mut at = 0;
+    let neutral = ranges.clone();
     for r in ranges {
         if r.start > at {
-            row = row.child(div().flex_none().child(SharedString::from(text[at..r.start].to_string())));
+            row = row.item(at..r.start, div().flex_none().child(SharedString::from(text[at..r.start].to_string())));
         }
         if images || text[r.clone()].starts_with('<') {
-            row = row.child(div().flex_none().mx(gpui::px(emoji_mx)).child(crate::media::emoji::emoji_element(&text[r.clone()], font_px * 1.375)));
+            row = row.item(r.clone(), div().flex_none().mx(gpui::px(emoji_mx)).child(crate::media::emoji::emoji_element(&text[r.clone()], font_px * 1.375)));
             at = r.end;
             continue;
         }
         let mut e = div().flex_none();
         e.text_style().font_fallbacks =
             Some(gpui::FontFallbacks::from_fonts(vec![crate::fonts::fallback::EMOJI_FAMILY.to_string()]));
-        row = row.child(e.child(SharedString::from(text[r.clone()].to_string())));
+        row = row.item(r.clone(), e.child(SharedString::from(text[r.clone()].to_string())));
         at = r.end;
     }
     if at < text.len() {
-        row = row.child(div().min_w_0().text_ellipsis().child(SharedString::from(text[at..].to_string())));
+        row = row.item(at..text.len(), div().min_w_0().text_ellipsis().child(SharedString::from(text[at..].to_string())));
     }
-    row.into_any_element()
+    let base = || div().items_center().whitespace_nowrap();
+    row.into_row(&text, &neutral, div().flex().items_center().min_w_0().overflow_hidden().whitespace_nowrap(), &base).into_any_element()
 }
 
 fn emoji_presentation(seq: &str) -> bool {
