@@ -587,29 +587,6 @@ pub(crate) fn debounce(cx: &mut Context<PhoenixApp>, ms: u64, f: impl FnOnce(&mu
     .detach();
 }
 
-fn cacheable(t: EmojiTarget) -> bool {
-    matches!(t, EmojiTarget::Composer | EmojiTarget::Edit | EmojiTarget::Reaction { .. })
-}
-
-pub(crate) fn notify_picker(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    if !(open_tab(cx).is_some_and(|(_, t)| cacheable(t)) && crate::ui::region::notify_picker(app, cx)) {
-        cx.notify();
-    }
-}
-
-pub fn cached_picker(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let (_, t) = open_tab(cx)?;
-    if !cacheable(t) {
-        return None;
-    }
-    let el = render_picker(app, window, cx)?;
-    Some(if matches!(t, EmojiTarget::Composer) {
-        crate::ui::popout_motion::popout("expression-picker-pt", crate::ui::popout_motion::Kind::Translate, crate::ui::popout_motion::Side::Top, el)
-    } else {
-        el
-    })
-}
-
 pub fn render_overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
     let mut out = Vec::new();
     if let Some(t) = app.chat.emoji_target
@@ -626,11 +603,6 @@ pub fn render_overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<P
         out.push(el);
     }
     if let Some((_, t)) = open_tab(cx)
-        && cacheable(t)
-        && let Some(regions) = app.regions.as_ref()
-    {
-        out.push(regions.picker());
-    } else if let Some((_, t)) = open_tab(cx)
         && t != EmojiTarget::Status
         && let Some(el) = render_picker(app, window, cx)
     {

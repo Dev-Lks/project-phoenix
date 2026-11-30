@@ -331,13 +331,13 @@ fn render_row(ix: usize, cx: &mut App) -> AnyElement {
                             }
                         }
                         if *h {
-                            with_app(cx, w, |a, _, cx| {
+                            with_app(cx, w, |_, _, cx| {
                                 if let Some(op) = cx.global_mut::<Pickers>().open.as_mut()
                                     && (op.hovered != Some(i) || op.selected != i)
                                 {
                                     op.hovered = Some(i);
                                     op.selected = i;
-                                    super::notify_picker(a, cx);
+                                    cx.notify();
                                 }
                             });
                         }
