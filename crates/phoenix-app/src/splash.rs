@@ -30,6 +30,7 @@ fn install_roots() -> Vec<PathBuf> {
         for flavor in ["discord", "discordcanary", "discordptb"] {
             versioned(h.join(".config").join(flavor));
             versioned(h.join(".var/app/com.discordapp.Discord/config").join(flavor));
+            versioned(h.join("Library/Application Support").join(flavor));
         }
         out.push(h.join(".local/share/flatpak/app/com.discordapp.Discord/current/active/files/discord/resources"));
         out.push(h.join("Applications/Discord.app/Contents/Resources"));

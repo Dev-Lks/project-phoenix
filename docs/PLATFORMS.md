@@ -82,3 +82,29 @@ When adding a feature, put platform code behind `cfg(target_os = "linux")` / `cf
 - `std::os::unix` without `#[cfg(unix)]`, and `libc` outside `cfg(target_os = "linux")` (it is a Linux-only dependency of `phoenix-app`).
 - Hardcoded `/usr/share`, `/proc`, `~/.config` paths. Use `crate::paths` (`config_dir`, `cache_dir`, `home`, `env_dir`), which also keeps tests sandboxed.
 - Shelling out to `fc-match`, `xdg-open`, `dbus-send` and other Linux tools without a Windows alternative.
+
+## macOS
+
+Status: never built or run on macOS by the maintainers. Everything below comes from a static read of `crates/`.
+
+### What is handled
+- Shortcuts: app bindings declared with `ctrl` (`app.rs`, `shortcuts.rs`) go through `shortcuts::platform_keys` (leaked once at bind time on macOS), which turns them into `cmd` on macOS. `ctrl-tab` / `ctrl-shift-tab` stay on Control, like other macOS apps. Quit is `cmd-q`.
+- Shortcut labels: the shortcuts modal, boot tips and key caps show `⌘` and `⌥` on macOS. The text area context menu shows `⌘X`, `⌘C`, `⌘V`.
+- Composer passthrough (`shortcuts/message.rs`) treats Cmd like Ctrl on macOS.
+- Fonts: gg sans is loaded from the local Discord cache; fallback uses the native CoreText cascade (`fonts/fallback.rs`, no fontconfig).
+- Keyring: the `keyring` crate is built with `apple-native` (Keychain).
+- Local Discord client cache (parity reference, icons, fonts, splash): `~/Library/Application Support/discord{,canary,ptb}` and `/Applications/Discord.app/Contents/Resources` are searched.
+- Window: `appears_transparent` title bar, so GPUI draws the native traffic lights and Phoenix draws its own bar under them.
+- Updater: has a macOS asset branch (`updater.rs`).
+
+### Missing or unverified
+- Title bar layout: the official macOS client leaves room for the traffic lights on the left (about 72 px) and the whole top bar is a drag region. `ui/title_bar.rs` only sets drag areas and custom min/max/close buttons for Windows; on macOS the custom window buttons may still render next to the traffic lights and the left inset is not reserved. Needs a real Mac to measure.
+- App menu bar (`cx.set_menus`): none. macOS expects at least an app menu with About, Settings (`⌘,`), Hide, Quit, and an Edit menu so system copy/paste works in every field.
+- Tray / dock: `tray.rs` is Linux only (StatusNotifier). No menu bar icon, no dock badge for unread mentions.
+- Notifications: `notifications.rs` uses D-Bus on Linux only; on macOS they are a no-op. Needs `UNUserNotificationCenter` (requires a signed bundle).
+- Idle detection (`idle.rs`), deep links (`deeplink.rs`: needs `CFBundleURLTypes` in an `Info.plist`), and the local self-update (`local_update.rs`, Linux only) have no macOS path.
+- Voice: audio goes through cpal (CoreAudio should work). Screen capture and camera (`phoenix-voice/src/media/*`, `streamer.rs`) are Linux backends (PipeWire / V4L2); macOS needs ScreenCaptureKit / AVFoundation, plus camera, microphone and screen recording permissions in `Info.plist`.
+- Config and cache dirs follow XDG (`~/.config`, `~/.cache`) instead of `~/Library/Application Support`. Works, but is not the macOS convention.
+- Packaging: no `.app` bundle, signing or notarization. Auto-update to a new `.app` is not wired.
+- `main.rs` allocator tuning is glibc only (no effect on macOS).
+- Global voice keybinds (`keybinds.rs`) use Windows and Linux portal backends only.

@@ -424,9 +424,9 @@ pub fn textarea_items(app: &PhoenixApp, e: &Ent, cx: &App) -> Vec<MenuItem> {
             }
             T::Spellcheck => pref_check(app, e, crate::t!("ta.spellcheck"), SPELLCHECK, true),
             T::Languages => MenuItem::action(crate::t!("ta.languages"), None, |_, _, cx: &mut App| cx.open_url(&spellcheck_article_url())),
-            T::Cut => edit_in(&area, crate::t!("ta.cut"), "Ctrl+X", || Box::new(gpui_component::input::Cut)),
-            T::Copy => edit_in(&area, crate::t!("ta.copy"), "Ctrl+C", || Box::new(gpui_component::input::Copy)),
-            T::Paste => edit_in(&area, crate::t!("ta.paste"), "Ctrl+V", || Box::new(gpui_component::input::Paste)),
+            T::Cut => edit_in(&area, crate::t!("ta.cut"), if cfg!(target_os = "macos") { "⌘X" } else { "Ctrl+X" }, || Box::new(gpui_component::input::Cut)),
+            T::Copy => edit_in(&area, crate::t!("ta.copy"), if cfg!(target_os = "macos") { "⌘C" } else { "Ctrl+C" }, || Box::new(gpui_component::input::Copy)),
+            T::Paste => edit_in(&area, crate::t!("ta.paste"), if cfg!(target_os = "macos") { "⌘V" } else { "Ctrl+V" }, || Box::new(gpui_component::input::Paste)),
             T::PastePlain => {
                 let area = area.clone();
                 MenuItem::action(crate::t!("ta.paste_plain"), None, move |_, w, cx: &mut App| {
@@ -812,7 +812,7 @@ pub fn search_result_items(
         groups.push(vec![MenuItem::action(crate::t!("ta.copy"), None, |_, _, cx: &mut App| {
             crate::ui::chat::selection::copy(cx);
         })
-        .with_shortcut("Ctrl+C")]);
+        .with_shortcut(if cfg!(target_os = "macos") { "⌘C" } else { "Ctrl+C" })]);
         let url = crate::ui::chat::selection::google_url(&sel);
         groups.push(vec![MenuItem::action(crate::t!("msg.search_google"), Some(crate::icons::path("search")), move |_, _, cx: &mut App| cx.open_url(&url))]);
     }

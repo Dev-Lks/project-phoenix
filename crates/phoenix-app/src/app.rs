@@ -29,10 +29,10 @@ pub const CONTEXT: &str = "PhoenixApp";
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("ctrl-k", QuickSwitcher, Some(CONTEXT)),
-        KeyBinding::new("ctrl-,", ui::settings::OpenSettings, Some(CONTEXT)),
+        KeyBinding::new(crate::shortcuts::platform_keys("ctrl-k"), QuickSwitcher, Some(CONTEXT)),
+        KeyBinding::new(crate::shortcuts::platform_keys("ctrl-,"), ui::settings::OpenSettings, Some(CONTEXT)),
         KeyBinding::new("escape", Escape, Some(CONTEXT)),
-        KeyBinding::new("ctrl-u", ToggleMembers, Some(CONTEXT)),
+        KeyBinding::new(crate::shortcuts::platform_keys("ctrl-u"), ToggleMembers, Some(CONTEXT)),
     ]);
     crate::shortcuts::bind_keys(cx);
 }

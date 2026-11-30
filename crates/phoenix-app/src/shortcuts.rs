@@ -143,6 +143,20 @@ pub const SHORTCUTS: &[Shortcut] = &[
     sc!(Misc, "shortcuts.modal", ["ctrl-/"]),
 ];
 
+fn mac_keys(keys: &str) -> std::borrow::Cow<'_, str> {
+    if !cfg!(target_os = "macos") || keys.ends_with("-tab") {
+        return keys.into();
+    }
+    keys.split('-').map(|k| if k == "ctrl" { "cmd" } else { k }).collect::<Vec<_>>().join("-").into()
+}
+
+pub fn platform_keys(keys: &'static str) -> &'static str {
+    match mac_keys(keys) {
+        std::borrow::Cow::Borrowed(k) => k,
+        std::borrow::Cow::Owned(k) => k.leak(),
+    }
+}
+
 pub const QUIT_KEY: &str = if cfg!(target_os = "macos") {
     "cmd-q"
 } else if cfg!(target_os = "windows") {
@@ -158,69 +172,69 @@ pub fn bind_keys(cx: &mut App) {
     cx.on_action(|_: &Quit, cx| escape::quit_app(cx));
     cx.bind_keys([
         KeyBinding::new(QUIT_KEY, Quit, None),
-        KeyBinding::new("ctrl-/", ToggleHelp, ctx),
-        KeyBinding::new("ctrl-shift-/", ToggleHelp, ctx),
+        KeyBinding::new(platform_keys("ctrl-/"), ToggleHelp, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-/"), ToggleHelp, ctx),
         KeyBinding::new("alt-up", PrevChannel, ctx),
         KeyBinding::new("alt-down", NextChannel, ctx),
         KeyBinding::new("alt-shift-up", PrevUnread, ctx),
         KeyBinding::new("alt-shift-down", NextUnread, ctx),
-        KeyBinding::new("ctrl-shift-alt-up", PrevMention, ctx),
-        KeyBinding::new("ctrl-shift-alt-down", NextMention, ctx),
-        KeyBinding::new("ctrl-alt-up", PrevGuild, ctx),
-        KeyBinding::new("ctrl-shift-[", PrevGuild, ctx),
-        KeyBinding::new("ctrl-shift-tab", PrevGuild, ctx),
-        KeyBinding::new("ctrl-alt-down", NextGuild, ctx),
-        KeyBinding::new("ctrl-shift-]", NextGuild, ctx),
-        KeyBinding::new("ctrl-tab", NextGuild, ctx),
-        KeyBinding::new("ctrl-alt-right", ToggleLastGuild, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-alt-up"), PrevMention, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-alt-down"), NextMention, ctx),
+        KeyBinding::new(platform_keys("ctrl-alt-up"), PrevGuild, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-["), PrevGuild, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-tab"), PrevGuild, ctx),
+        KeyBinding::new(platform_keys("ctrl-alt-down"), NextGuild, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-]"), NextGuild, ctx),
+        KeyBinding::new(platform_keys("ctrl-tab"), NextGuild, ctx),
+        KeyBinding::new(platform_keys("ctrl-alt-right"), ToggleLastGuild, ctx),
         KeyBinding::new("alt-left", HistoryBack, ctx),
         KeyBinding::new("alt-right", HistoryForward, ctx),
-        KeyBinding::new("ctrl-i", ToggleInbox, ctx),
-        KeyBinding::new("ctrl-p", TogglePins, ctx),
-        KeyBinding::new("ctrl-shift-u", UploadFile, ctx),
-        KeyBinding::new("ctrl-f", FocusSearch, ctx),
-        KeyBinding::new("ctrl-shift-f", FocusSearch, ctx),
-        KeyBinding::new("ctrl-shift-m", ToggleMute, ctx),
-        KeyBinding::new("ctrl-shift-d", ToggleDeafen, ctx),
-        KeyBinding::new("ctrl-e", ToggleEmoji, ctx),
-        KeyBinding::new("ctrl-g", ToggleGif, ctx),
-        KeyBinding::new("ctrl-s", ToggleSticker, ctx),
+        KeyBinding::new(platform_keys("ctrl-i"), ToggleInbox, ctx),
+        KeyBinding::new(platform_keys("ctrl-p"), TogglePins, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-u"), UploadFile, ctx),
+        KeyBinding::new(platform_keys("ctrl-f"), FocusSearch, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-f"), FocusSearch, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-m"), ToggleMute, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-d"), ToggleDeafen, ctx),
+        KeyBinding::new(platform_keys("ctrl-e"), ToggleEmoji, ctx),
+        KeyBinding::new(platform_keys("ctrl-g"), ToggleGif, ctx),
+        KeyBinding::new(platform_keys("ctrl-s"), ToggleSticker, ctx),
         KeyBinding::new("pageup", PageUp, COMPOSER),
         KeyBinding::new("pagedown", PageDown, COMPOSER),
         KeyBinding::new("shift-pageup", JumpOldestUnread, COMPOSER),
         KeyBinding::new("shift-pagedown", JumpToPresent, COMPOSER),
         KeyBinding::new("pageup", PageUp, ctx),
         KeyBinding::new("pagedown", PageDown, ctx),
-        KeyBinding::new("ctrl-home", ChatTop, ctx),
-        KeyBinding::new("ctrl-end", ChatBottom, ctx),
+        KeyBinding::new(platform_keys("ctrl-home"), ChatTop, ctx),
+        KeyBinding::new(platform_keys("ctrl-end"), ChatBottom, ctx),
         KeyBinding::new("shift-pageup", JumpOldestUnread, ctx),
         KeyBinding::new("shift-escape", MarkServerRead, ctx),
-        KeyBinding::new("ctrl-shift-n", CreateGuild, ctx),
-        KeyBinding::new("ctrl-shift-t", CreateGroupDm, ctx),
-        KeyBinding::new("ctrl-shift-l", CopyChannelLink, ctx),
-        KeyBinding::new("ctrl-shift-h", GetHelp, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-n"), CreateGuild, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-t"), CreateGroupDm, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-l"), CopyChannelLink, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-h"), GetHelp, ctx),
         KeyBinding::new("f1", GetHelp, ctx),
-        KeyBinding::new("ctrl-shift-e", MarkInboxRead, ctx),
-        KeyBinding::new("ctrl-'", CallDm, ctx),
-        KeyBinding::new("ctrl-shift-'", CallDm, ctx),
-        KeyBinding::new("ctrl-shift-alt-v", JumpToCall, ctx),
-        KeyBinding::new("ctrl-shift-alt-n", CreateThread, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-e"), MarkInboxRead, ctx),
+        KeyBinding::new(platform_keys("ctrl-'"), CallDm, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-'"), CallDm, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-alt-v"), JumpToCall, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-alt-n"), CreateThread, ctx),
         KeyBinding::new("alt-r", RecordVoiceMessage, ctx),
-        KeyBinding::new("ctrl-shift-b", ToggleSoundboard, ctx),
-        KeyBinding::new("ctrl-=", ZoomIn, ctx),
-        KeyBinding::new("ctrl-+", ZoomIn, ctx),
-        KeyBinding::new("ctrl-shift-=", ZoomIn, ctx),
-        KeyBinding::new("ctrl-shift-+", ZoomIn, ctx),
-        KeyBinding::new("ctrl--", ZoomOut, ctx),
-        KeyBinding::new("ctrl-shift--", ZoomOut, ctx),
-        KeyBinding::new("ctrl-0", ZoomReset, ctx),
-        KeyBinding::new("ctrl-shift-0", ZoomReset, ctx),
-        KeyBinding::new("ctrl-à", ZoomReset, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-b"), ToggleSoundboard, ctx),
+        KeyBinding::new(platform_keys("ctrl-="), ZoomIn, ctx),
+        KeyBinding::new(platform_keys("ctrl-+"), ZoomIn, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-="), ZoomIn, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-+"), ZoomIn, ctx),
+        KeyBinding::new(platform_keys("ctrl--"), ZoomOut, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift--"), ZoomOut, ctx),
+        KeyBinding::new(platform_keys("ctrl-0"), ZoomReset, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-0"), ZoomReset, ctx),
+        KeyBinding::new(platform_keys("ctrl-à"), ZoomReset, ctx),
         KeyBinding::new("f11", ToggleFullscreen, ctx),
-        KeyBinding::new("ctrl-t", QuickSwitcherAlt, ctx),
+        KeyBinding::new(platform_keys("ctrl-t"), QuickSwitcherAlt, ctx),
         KeyBinding::new("shift-pagedown", JumpToPresent, ctx),
-        KeyBinding::new("ctrl-shift-a", ToggleAllCategories, ctx),
-        KeyBinding::new("ctrl-alt-left", JumpToVoiceGuild, ctx),
+        KeyBinding::new(platform_keys("ctrl-shift-a"), ToggleAllCategories, ctx),
+        KeyBinding::new(platform_keys("ctrl-alt-left"), JumpToVoiceGuild, ctx),
     ]);
 }
 
@@ -653,8 +667,11 @@ pub fn key_caps(keys: &str) -> Vec<SharedString> {
     if keys == "+" {
         return vec!["+".into()];
     }
+    let keys = mac_keys(keys);
     keys.split('-')
         .map(|k| match k {
+            "cmd" => "⌘".into(),
+            "alt" if cfg!(target_os = "macos") => "⌥".into(),
             "ctrl" => crate::t!("shortcuts.key.ctrl"),
             "shift" => crate::t!("shortcuts.key.shift"),
             "alt" => "ALT".into(),

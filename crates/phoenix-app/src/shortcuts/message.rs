@@ -55,7 +55,8 @@ pub fn step_in(ids: &[Id], cur: Option<Id>, step: i32) -> Option<Id> {
 }
 
 pub fn passes_through_composer(ks: &Keystroke) -> bool {
-    let m = &ks.modifiers;
+    let mut m = ks.modifiers;
+    m.control |= cfg!(target_os = "macos") && m.platform;
     let k = ks.key.as_str();
     if matches!(k, "pageup" | "pagedown") {
         return !m.control && !m.alt;
