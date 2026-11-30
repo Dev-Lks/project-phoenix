@@ -1,5 +1,5 @@
 use gpui::{
-    AnyWindowHandle, App, Bounds, Entity, Focusable, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    AnyWindowHandle, App, AppContext, Bounds, Entity, Focusable, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, point, px,
 };
 use serde_json::{Value, json};
@@ -192,7 +192,7 @@ pub fn plan(cx: &Ctx, tool: &str, a: &Value, app: &mut App) -> Result<Outcome, S
             let mut out = json!({ "elements": els.iter().filter(keep).map(Element::json).collect::<Vec<_>>() });
             if a.get("accessibility").and_then(Value::as_bool) == Some(true) {
                 let raw = app.update_window(cx.win, |_, w, _| w.debug_a11y_tree_json()).ok().flatten();
-                out["accessibility"] = raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or(Value::Null);
+                out["accessibility"] = raw.and_then(|r| serde_json::from_str::<Value>(&r).ok()).unwrap_or(Value::Null);
             }
             Outcome::Done(out)
         }
