@@ -9,7 +9,7 @@ We listed everything the 2026 client offers: pages, views, modals, popouts, menu
 
 - Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
 - Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 87.2 / 104 = 84%.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 87.6 / 104 = 84%.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -27,7 +27,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Home | 77% |
 | Navigation | 96% |
 | Voice | 80% |
-| Server | 53% |
+| Server | 56% |
 
 ## Difficulty
 
@@ -192,17 +192,17 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Connections, linked accounts (85%). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] Nitro promo card
 
-### Server (53%)
+### Server (56%)
 
 - [x] Create a channel or category
 - [x] Server notifications and privacy
 - [x] Member list
-- [ ] 🔴 Server settings, 21 sections (15%, read-only today). Files: `ui/modals/server_settings/`, `actions/admin.rs`, `phoenix-api`. Parity: [docs/parity/settings.md](parity/settings.md)
+- [ ] 🔴 Server settings, 21 sections (29%). Files: `ui/modals/server_settings/`, `actions/admin.rs`, `phoenix-api`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] 🔴 Roles and permissions editor
-  - [ ] 🟡 Emoji, stickers and soundboard management
+  - [x] Emoji, stickers and soundboard management (rename on blur and delete emoji, delete sounds; commits ffb4fe9bd, 916619df0, a6e6a972a)
   - [ ] 🟡 Members, invites, bans
   - [ ] 🔴 AutoMod rules
-  - [ ] 🟡 Audit log
+  - [x] Audit log (older pages on scroll like the client: 832d4a81b)
   - [ ] 🟡 Community, onboarding
   - [x] Server Tag screen: conversation preview with the client's own sample avatars (read from the cached chunk), the live tag and badge on Lily, the current-tag card with the adopt button, and the lead text links to Server Profile and Access
 - [ ] 🟡 Channel settings (50%). Files: `ui/modals/channel_settings.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
