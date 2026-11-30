@@ -44,6 +44,56 @@ pub struct Row {
     pub roles: Vec<u64>,
 }
 
+pub const SEARCH_LIMIT: u32 = 250;
+
+fn is_snowflake(t: &str) -> bool {
+    (17..=20).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_digit())
+}
+
+pub fn search_body(query: &str, sort: Sort) -> Value {
+    let mut and = serde_json::Map::new();
+    if query.chars().count() > 1 {
+        let (ids, names): (Vec<&str>, Vec<&str>) = query.split(',').map(str::trim).partition(|t| is_snowflake(t));
+        if !names.is_empty() {
+            and.insert("usernames".into(), serde_json::json!({ "or_query": names }));
+        }
+        if !ids.is_empty() {
+            and.insert("user_id".into(), serde_json::json!({ "or_query": ids }));
+        }
+    }
+    let order = if sort == Sort::JoinedAsc { 2 } else { 1 };
+    serde_json::json!({ "or_query": {}, "and_query": and, "sort": order, "limit": SEARCH_LIMIT })
+}
+
+pub fn search_rows(v: &Value, sort: Sort) -> Vec<Row> {
+    let mut out: Vec<Row> = v
+        .get("members")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            let m = e.get("member")?;
+            let u = m.get("user")?;
+            let id = kit::n(u, "id");
+            let nick = m.get("nick").and_then(Value::as_str).map(str::to_owned);
+            Some(Row {
+                id,
+                name: nick.unwrap_or_else(|| kit::user_name(u).to_string()).into(),
+                tag: kit::s(u, "username").into(),
+                joined: m.get("joined_at").and_then(Value::as_str).and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok()).map(|t| t.timestamp()),
+                created: kit::snowflake_unix(id),
+                roles: m.get("roles").and_then(Value::as_array).into_iter().flatten().filter_map(|r| r.as_str()?.parse().ok()).collect(),
+            })
+        })
+        .collect();
+    match sort {
+        Sort::NameAsc => out.sort_by_key(|r| r.name.to_lowercase()),
+        Sort::NameDesc => out.sort_by_key(|r| std::cmp::Reverse(r.name.to_lowercase())),
+        _ => {}
+    }
+    out
+}
+
 pub fn rows(app: &PhoenixApp, guild: Id, q: &str, sort: Sort) -> Vec<Row> {
     let q = q.trim().to_lowercase();
     let mut out: Vec<Row> = app
@@ -117,17 +167,21 @@ fn col_head(id: (&'static str, usize), label: SharedString, sorted: Option<bool>
         .cursor_pointer()
         .child(text(label, 12., 16., FontWeight::SEMIBOLD, idx::TEXT_SUBTLE))
         .when_some(sorted, |d, asc| d.child(gpui::svg().path(crate::icons::path(if asc { "chevron-up" } else { "chevron" })).size(z(16.)).text_color(c(tok(idx::ICON_SUBTLE)))))
-        .on_click(cx.listener(move |_, _, _, cx| {
+        .on_click(cx.listener(move |a, _, _, cx| {
             with_state(|s| s.member_sort = s.member_sort.next(col));
-            cx.notify();
+            super::reload(a, "msearch", cx);
         }))
         .into_any_element()
 }
 
 pub fn members(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
     let q = kit::input_value(s.inputs.get("member_search"), cx);
-    let list = rows(app, s.guild, &q, s.member_sort);
-    let total = app.members.get(&s.guild).map_or(0, Vec::len);
+    let found = s.get("msearch").filter(|v| v.get("members").is_some());
+    let list = match found {
+        Some(v) => search_rows(v, s.member_sort),
+        None => rows(app, s.guild, &q, s.member_sort),
+    };
+    let total = found.map(|v| kit::n(v, "total_result_count") as usize).unwrap_or_else(|| app.members.get(&s.guild).map_or(0, Vec::len));
     let sort = s.member_sort;
     let head = div()
         .h(z(36.))
@@ -145,6 +199,7 @@ pub fn members(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
     let mut body = div().flex().flex_col();
     for (i, r) in list.iter().take(200).enumerate() {
         let u = app.users.get(&Id(r.id));
+        let raw = found.and_then(|v| v.get("members")?.as_array()?.iter().find(|e| e.get("member").and_then(|m| m.get("user")).is_some_and(|u| kit::n(u, "id") == r.id))).and_then(|e| e.get("member")?.get("user"));
         let uid = r.id;
         let mut roles = div().w(z(160.)).flex_none().flex().gap(z(4.)).overflow_hidden();
         for rid in r.roles.iter().take(2) {
@@ -175,7 +230,10 @@ pub fn members(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                         .flex()
                         .items_center()
                         .gap(z(12.))
-                        .child(crate::ui::avatar(u, 32.))
+                        .child(match (u, raw) {
+                            (None, Some(raw)) => kit::avatar(kit::user_avatar(raw, 64), 32.).into_any_element(),
+                            _ => crate::ui::avatar(u, 32.).into_any_element(),
+                        })
                         .child(div().flex().flex_col().min_w_0().child(text(r.name.clone(), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG).truncate()).child(text(r.tag.clone(), 12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE).truncate())),
                 )
                 .child(text(r.joined.map(ago).unwrap_or_default(), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).w(z(110.)).flex_none())
@@ -718,6 +776,23 @@ pub fn prune_modal(app: &PhoenixApp, s: &State, p: &Prune, cx: &mut Cx) -> AnyEl
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn member_search_matches_the_client() {
+        let b = search_body("", Sort::JoinedDesc);
+        assert_eq!(b, serde_json::json!({ "or_query": {}, "and_query": {}, "sort": 1, "limit": 250 }));
+        let b = search_body("bob, 123456789012345678 ,al", Sort::JoinedAsc);
+        assert_eq!(b["and_query"]["usernames"]["or_query"], serde_json::json!(["bob", "al"]));
+        assert_eq!(b["and_query"]["user_id"]["or_query"], serde_json::json!(["123456789012345678"]));
+        assert_eq!(b["sort"], 2);
+        assert_eq!(search_body("b", Sort::JoinedDesc)["and_query"], serde_json::json!({}));
+        let r = phoenix_api::rest::guild_manage::build(&AdminCall::MemberSafetySearch { guild: Snowflake(1), body: b });
+        assert_eq!((r.method.as_str(), r.path.as_str()), ("POST", "/guilds/1/members-search"));
+        assert!(crate::actions::guard::read_only_action(&crate::actions::ActionRequest::Admin(AdminCall::MemberSafetySearch { guild: Snowflake(1), body: Value::Null })));
+        let v = serde_json::json!({ "members": [{ "member": { "user": { "id": "5", "username": "bob", "global_name": "Bob" }, "nick": null, "roles": ["7"], "joined_at": "2024-01-02T03:04:05.000000+00:00" } }], "total_result_count": 1 });
+        let rows = search_rows(&v, Sort::JoinedDesc);
+        assert_eq!((rows[0].id, rows[0].tag.as_ref(), rows[0].roles.clone(), rows[0].joined), (5, "bob", vec![7], Some(1704164645)));
+    }
     use serde_json::json;
 
     #[test]

@@ -211,6 +211,7 @@ pub struct State {
     pub security: Option<super::privacy::Security>,
     pub confirm: Option<Confirm>,
     pub pending_role: Option<u64>,
+    pub msearch_q: String,
     pub emoji_names: HashMap<u64, (String, Entity<InputState>)>,
     pub subs: Vec<gpui::Subscription>,
 }
@@ -285,6 +286,7 @@ impl State {
             security: None,
             confirm: None,
             pending_role: None,
+            msearch_q: String::new(),
             emoji_names: HashMap::new(),
             subs: Vec::new(),
         }
@@ -326,7 +328,7 @@ pub fn needs(key: &str) -> &'static [&'static str] {
         "menu.gs.emoji" => &["guild", "emojis"],
         "menu.gs.stickers" => &["guild", "stickers"],
         "menu.gs.soundboard" => &["guild", "sounds"],
-        "menu.gs.members" => &["guild", "roles"],
+        "menu.gs.members" => &["guild", "roles", "msearch"],
         "menu.gs.roles" => &["guild", "roles", "counts"],
         "menu.gs.invites" => &["invites"],
         "menu.gs.access" => &["guild", "verification", "profile"],
@@ -361,6 +363,7 @@ pub fn call_for(key: &str, guild: Id, s: &State) -> Option<AdminCall> {
         "disc_meta" => AdminCall::Server(phoenix_api::rest::guild_server::ServerCall::DiscoveryMetadata { guild: g }),
         "disc_cats" => AdminCall::Server(phoenix_api::rest::guild_server::ServerCall::DiscoveryCategories { locale: crate::i18n::locale().to_owned() }),
         "bans" => AdminCall::Bans { guild: g },
+        "msearch" => AdminCall::MemberSafetySearch { guild: g, body: people::search_body(&s.msearch_q, s.member_sort) },
         "audit" => AdminCall::AuditLogFiltered {
             guild: g,
             user: s.audit_user.map(phoenix_api::models::Snowflake),
@@ -478,7 +481,16 @@ pub fn prepare(s: &mut State, window: &mut Window, cx: &mut Context<PhoenixApp>)
             }
         }
         "menu.gs.roles" => mk(s, "role_search", crate::t!("gs.roles.search"), String::new(), window, cx),
-        "menu.gs.members" => mk(s, "member_search", crate::t!("gs.members.search"), String::new(), window, cx),
+        "menu.gs.members" => {
+            mk(s, "member_search", crate::t!("gs.members.search"), String::new(), window, cx);
+            let q = s.inputs.get("member_search").map(|i| i.read(cx).value().trim().to_string()).unwrap_or_default();
+            if q != s.msearch_q {
+                s.msearch_q = q;
+                s.data.remove("msearch");
+                let e = cx.entity();
+                cx.defer(move |cx| e.update(cx, load));
+            }
+        }
         "menu.gs.bans" => mk(s, "ban_search", crate::t!("gs.bans.search"), String::new(), window, cx),
         "menu.gs.access" => access::prepare(s, window, cx),
         "menu.gs.emoji" => {
@@ -811,7 +823,7 @@ mod tests {
         assert!(matches!(call_for("audit", Id(1), &s), Some(AdminCall::AuditLogFiltered { limit: 50, .. })));
         assert_eq!(needs("menu.gs.roles"), &["guild", "roles", "counts"]);
         for k in SECTIONS {
-            for d in needs(k).iter().filter(|d| **d != "games") {
+            for d in needs(k).iter().filter(|d| !matches!(**d, "games" | "msearch")) {
                 let c = call_for(d, Id(1), &s).expect(d);
                 assert_eq!(phoenix_api::rest::guild_manage::build(&c).method.as_str(), "GET", "{d}");
             }

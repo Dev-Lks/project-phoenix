@@ -80,7 +80,7 @@ fn action_method(req: &ActionRequest) -> Option<Method> {
 }
 
 pub fn read_only_action(req: &ActionRequest) -> bool {
-    action_method(req).is_some_and(|m| read_only(&m))
+    matches!(req, ActionRequest::Admin(phoenix_api::rest::guild_manage::AdminCall::MemberSafetySearch { .. })) || action_method(req).is_some_and(|m| read_only(&m))
 }
 
 pub fn read_only_write(w: &GuardedWrite) -> bool {

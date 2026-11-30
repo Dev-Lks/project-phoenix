@@ -115,6 +115,7 @@ pub enum AdminCall {
     Stickers { guild: Snowflake },
     DeleteSticker { guild: Snowflake, sticker: Snowflake },
     SearchMembers { guild: Snowflake, query: String, limit: u32 },
+    MemberSafetySearch { guild: Snowflake, body: Value },
     Bans { guild: Snowflake },
     Unban { guild: Snowflake, user: Snowflake },
     AuditLog { guild: Snowflake, before: Option<Snowflake>, limit: u32 },
@@ -338,6 +339,7 @@ pub fn build(call: &AdminCall) -> ApiReq {
         C::DeleteEmoji { guild, emoji } => req(Method::DELETE, format!("/guilds/{guild}/emojis/{emoji}"), None),
         C::Stickers { guild } => req(Method::GET, format!("/guilds/{guild}/stickers"), None),
         C::DeleteSticker { guild, sticker } => req(Method::DELETE, format!("/guilds/{guild}/stickers/{sticker}"), None),
+        C::MemberSafetySearch { guild, body } => req(Method::POST, format!("/guilds/{guild}/members-search"), Some(body.clone())),
         C::SearchMembers { guild, query, limit } => {
             let mut b = json!({ "limit": (*limit).clamp(1, 1000), "sort": 1, "or_query": {}, "and_query": {} });
             if !query.trim().is_empty() {
