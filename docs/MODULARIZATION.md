@@ -204,3 +204,15 @@ Ship step 0 now as an ordinary small branch, then step 1:
    drop the hot-reload clippy pass from per-batch integration, and set
    `CARGO_PROFILE_DEV_DEBUG=0` / `CARGO_PROFILE_TEST_DEBUG=0` in phoenix-integrate.
    Expected: about −2 to −3 min per batch, before any real split.
+
+## Results
+
+Integrator step times (`Finished` lines of `~/.local/share/phoenix-queue/logs/batch-*.log`, same machine, `phoenix-nice`, 4 jobs).
+
+| Batch | Crates split | clippy | test build |
+|---|---|---|---|
+| 16:00 to 17:40 (8 batches) | none | 1 min 16 to 2 min 06 | 1 min 44 to 2 min 57 |
+| batch-183336 (step 1 merged) | phoenix-base | 1 min 02 (+ hot-reload pass 1 min 47) | 1 min 05 to 1 min 24 |
+
+Steps 2 (phoenix-i18n) and 3 (phoenix-theme, which takes `generated.rs` out of phoenix-app) are queued as `wt/modsplit-2` and `wt/modsplit-3`; their numbers will be added here after they merge.
+Deviation from the plan: `fonts` stays in phoenix-app until step 4 because it still names `model::User`; `theme::sync`, `presence_color` and `FONT_UI`/`FONT_MONO` stay in a thin `theme.rs` in phoenix-app over `pub use phoenix_theme::*`.
