@@ -74,7 +74,7 @@ fn resend_subtitle(cx: &Cx) -> AnyElement {
         .text_color(c(tok(idx::TEXT_DEFAULT)))
         .text_center()
         .child(InteractiveText::new("login-phone-resend", styled).on_click(vec![range], move |_, _, cx| {
-            let _ = this.update(cx, |a, cx| gate::resend(a, cx));
+            let _ = this.update(cx, gate::resend);
         }))
         .into_any_element()
 }
