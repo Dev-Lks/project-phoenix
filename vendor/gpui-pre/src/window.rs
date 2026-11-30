@@ -6135,8 +6135,17 @@ impl Window {
         self.layout_engine.as_mut().unwrap().layout_size_unsnapped(layout_id, scale_factor)
     }
 
-    pub(crate) fn set_layout_root_origin(&mut self, layout_id: LayoutId, origin: Point<f32>) {
-        self.layout_engine.as_mut().unwrap().set_root_origin(layout_id, origin);
+    pub(crate) fn set_layout_root_placement(
+        &mut self,
+        layout_id: LayoutId,
+        origin: Point<f32>,
+        device_size: Size<f32>,
+    ) {
+        self.layout_engine.as_mut().unwrap().set_root_placement(layout_id, origin, device_size);
+    }
+
+    pub(crate) fn layout_device_size_unsnapped(&mut self, layout_id: LayoutId) -> Size<f32> {
+        self.layout_engine.as_mut().unwrap().device_size_unsnapped(layout_id)
     }
 
     pub(crate) fn layout_unsnapped_origin(&mut self, layout_id: LayoutId) -> Point<f32> {

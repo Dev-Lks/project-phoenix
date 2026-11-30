@@ -333,7 +333,7 @@ struct ViewElementState {
 
 struct ViewElementCacheKey {
     bounds: Bounds<Pixels>,
-    placement: Option<(Point<f32>, Size<Pixels>)>,
+    placement: Option<(Point<f32>, Size<Pixels>, Size<f32>)>,
     content_mask: ContentMask<Pixels>,
     text_style: TextStyle,
     opacity: f32,
@@ -551,7 +551,11 @@ fn prepaint_view(
             |element_state, window| {
                 let content_mask = window.content_mask();
                 let placement = layout_id.map(|id| {
-                    (window.layout_unsnapped_origin(id), window.layout_size_unsnapped(id))
+                    (
+                        window.layout_unsnapped_origin(id),
+                        window.layout_size_unsnapped(id),
+                        window.layout_device_size_unsnapped(id),
+                    )
                 });
                 let text_style = window.text_style();
                 let opacity = window.element_opacity();
@@ -582,9 +586,9 @@ fn prepaint_view(
                 let (element, accessed_entities) = cx.detect_accessed_entities(|cx| {
                     let mut element = render(window, cx);
                     let available = match placement {
-                        Some((origin, size)) => {
+                        Some((origin, size, device_size)) => {
                             let root = element.request_layout(window, cx);
-                            window.set_layout_root_origin(root, origin);
+                            window.set_layout_root_placement(root, origin, device_size);
                             size
                         }
                         None => bounds.size,
