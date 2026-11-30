@@ -451,7 +451,7 @@ fn subnav(rows: Vec<SharedString>, active: usize, cx: &mut Cx) -> Div {
                 .child(div().mt(z(40. * active as f32)).w_full().h(z(20.)).rounded_full().bg(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))),
         )
         .child(div().flex_1().min_w_0().flex().flex_col().gap(z(20.)).children(rows.into_iter().enumerate().map(|(i, t)| {
-            div()
+            crate::ui::bidi::align(div(), &t)
                 .id(("settings-subnav", i))
                 .cursor_pointer()
                 .text_size(z(16.))
