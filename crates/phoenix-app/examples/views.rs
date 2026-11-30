@@ -320,10 +320,10 @@ fn main() -> anyhow::Result<()> {
                                 _ => ModKind::Timeout(60),
                             };
                             app.open_moderation(g, u, kind, cx);
-                            if m == "mod-ban-other" {
-                                if let Some(d) = app.parity.moderation.as_mut() {
-                                    d.ban_reason = Some(3);
-                                }
+                            if m == "mod-ban-other"
+                                && let Some(d) = app.parity.moderation.as_mut()
+                            {
+                                d.ban_reason = Some(3);
                             }
                         }
                     }
