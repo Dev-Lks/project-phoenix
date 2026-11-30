@@ -26,7 +26,7 @@ enum Scope {
 fn scope(id: u64) -> Option<Scope> {
     match id {
         SANDBOX => Some(Scope::Sandbox),
-        GENERAL => Some(Scope::General),
+        GENERAL if !super::guard::automation_session() => Some(Scope::General),
         VOICE => Some(Scope::Voice),
         _ if THREADS.lock().is_ok_and(|t| t.contains(&id)) => Some(Scope::Thread),
         _ => None,

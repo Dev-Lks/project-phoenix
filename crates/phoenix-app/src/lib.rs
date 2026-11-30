@@ -3,6 +3,7 @@ pub mod app;
 pub mod assets;
 pub mod auth;
 pub mod autostart;
+pub mod automation;
 pub mod backend;
 pub mod commands;
 pub mod deeplink;

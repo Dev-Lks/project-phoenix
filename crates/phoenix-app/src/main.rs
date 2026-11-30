@@ -85,6 +85,11 @@ fn main() {
                 let main = phoenix_app::open_main_window(backend, cx);
                 phoenix_app::perf::mark("main_window_opened");
                 bench_hooks(main, cx);
+                if phoenix_app::automation::enabled()
+                    && let Some(win) = main
+                {
+                    phoenix_app::automation::serve_window(win, cx);
+                }
                 if let Some(s) = splash {
                     phoenix_app::splash::close(s, cx);
                 }

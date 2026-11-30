@@ -10,10 +10,17 @@ pub const CHANGE_PHONE_REASON: &str = "user_settings_update";
 
 pub const AGENT_ENV: &str = "PHX_AGENT";
 
+pub const AUTOMATION_ENV: &str = "PHX_AUTOMATION";
+
 static WRITES_ENABLED: AtomicBool = AtomicBool::new(false);
 
 pub fn agent_session() -> bool {
-    std::env::var_os(AGENT_ENV).is_some()
+    std::env::var_os(AGENT_ENV).is_some() || automation_session()
+}
+
+pub fn automation_session() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os(AUTOMATION_ENV).is_some_and(|v| v == "1"))
 }
 
 pub fn permitted(on: bool, agent: bool) -> bool {

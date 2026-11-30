@@ -1,0 +1,146 @@
+#[cfg(unix)]
+mod imp {
+    use std::{cell::RefCell, io::Cursor, rc::Rc, sync::Arc, time::Duration};
+
+    use base64::Engine;
+    use gpui::{AnyWindowHandle, AppContext, Entity, HeadlessAppContext, px, size};
+    use gpui_component::Root;
+    use phoenix_app::automation::{tools, transport};
+    use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend};
+    use serde_json::{Value, json};
+
+    const FONTS: [&str; 6] = [
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Medium.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-SemiBold.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Italic.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    ];
+
+    fn settle(cx: &mut HeadlessAppContext, budget: Duration) {
+        let t0 = std::time::Instant::now();
+        cx.run_until_parked();
+        while cx.background_executor().tick() && t0.elapsed() < budget {}
+    }
+
+    fn frame(cx: &mut HeadlessAppContext, win: AnyWindowHandle) {
+        let _ = cx.update_window(win, |_, window, _| window.refresh());
+        cx.simulate_frame_request(win);
+        settle(cx, Duration::from_millis(300));
+    }
+
+    fn pump(cx: &mut HeadlessAppContext, win: AnyWindowHandle, n: usize) {
+        for _ in 0..n {
+            std::thread::sleep(Duration::from_millis(40));
+            frame(cx, win);
+        }
+    }
+
+    fn dim(key: &str, default: f32) -> f32 {
+        std::env::var(key).ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0.).unwrap_or(default)
+    }
+
+    fn screenshot(cx: &mut HeadlessAppContext, win: AnyWindowHandle, region: Option<gpui::Bounds<gpui::Pixels>>) -> anyhow::Result<Value> {
+        pump(cx, win, 2);
+        let img = cx.capture_screenshot(win)?;
+        let scale = cx.update_window(win, |_, window, _| window.scale_factor())?;
+        let img = match region {
+            Some(b) => {
+                let x = (f32::from(b.origin.x) * scale).max(0.) as u32;
+                let y = (f32::from(b.origin.y) * scale).max(0.) as u32;
+                let w = ((f32::from(b.size.width) * scale) as u32).min(img.width().saturating_sub(x));
+                let h = ((f32::from(b.size.height) * scale) as u32).min(img.height().saturating_sub(y));
+                anyhow::ensure!(w > 0 && h > 0, "the region is outside the window");
+                image::imageops::crop_imm(&img, x, y, w, h).to_image()
+            }
+            None => img,
+        };
+        let mut png = Vec::new();
+        img.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)?;
+        Ok(json!({
+            "width": img.width(),
+            "height": img.height(),
+            "scale": scale,
+            "png_base64": base64::engine::general_purpose::STANDARD.encode(png),
+        }))
+    }
+
+    pub fn main() -> anyhow::Result<()> {
+        anyhow::ensure!(phoenix_app::automation::enabled(), "set {}=1 to start the automation host", phoenix_app::automation::AUTOMATION_ENV);
+        let name = std::env::var("PHX_AUTOMATION_NAME").unwrap_or_else(|_| format!("demo-{}", std::process::id()));
+        let text = gpui_platform::current_platform(true).text_system();
+        let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), || gpui_platform::current_headless_renderer());
+        let fonts: Vec<std::borrow::Cow<'static, [u8]>> = FONTS.iter().filter_map(|p| std::fs::read(p).ok().map(Into::into)).collect();
+        cx.update(|cx| {
+            let _ = cx.text_system().add_fonts(fonts);
+            phoenix_app::init(cx);
+            phoenix_app::demo_media::install(cx);
+        });
+        let view: Rc<RefCell<Option<Entity<PhoenixApp>>>> = Rc::default();
+        let slot = view.clone();
+        let win: AnyWindowHandle = cx
+            .open_window(size(px(dim("PHX_W", 1280.)), px(dim("PHX_H", 800.))), |window, cx| {
+                let v = cx.new(|cx| PhoenixApp::new(Arc::new(MockBackend::new()), window, cx));
+                *slot.borrow_mut() = Some(v.clone());
+                cx.new(|cx| Root::new(v, window, cx))
+            })?
+            .into();
+        let app = view.borrow().clone().ok_or_else(|| anyhow::anyhow!("no view"))?;
+        if let Some(scale) = std::env::var("PHX_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).filter(|s| *s > 0.) {
+            cx.update_window(win, |_, window, _| window.set_scale_factor(scale))?;
+        }
+        pump(&mut cx, win, 2);
+        cx.update_window(win, |_, window, cx| {
+            app.update(cx, |a, cx| {
+                a.login_with_token = true;
+                a.login_token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                a.submit_login(window, cx);
+            });
+        })?;
+        pump(&mut cx, win, 30);
+        let server = transport::start(&name)?;
+        println!("automation host ready on {}", server.socket.display());
+        let ctx = tools::Ctx { win, app, offline: true };
+        loop {
+            let Some(req) = server.try_next() else {
+                std::thread::sleep(Duration::from_millis(15));
+                cx.run_until_parked();
+                continue;
+            };
+            if req.tool == "restart" {
+                req.reply(Ok(json!({ "restarting": true })));
+                std::thread::sleep(Duration::from_millis(100));
+                return Ok(());
+            }
+            let plan = cx.update(|app| tools::plan(&ctx, &req.tool, &req.args, app));
+            let reply = match plan {
+                Ok(tools::Outcome::Done(v)) => {
+                    pump(&mut cx, win, 3);
+                    Ok(v)
+                }
+                Ok(tools::Outcome::Steps(steps, v)) => {
+                    for step in steps {
+                        cx.update(|app| tools::apply(&ctx, step, app));
+                        frame(&mut cx, win);
+                    }
+                    pump(&mut cx, win, 4);
+                    Ok(v)
+                }
+                Ok(tools::Outcome::Screenshot(region)) => screenshot(&mut cx, win, region).map_err(|e| e.to_string()),
+                Err(e) => Err(e),
+            };
+            req.reply(reply);
+        }
+    }
+}
+
+#[cfg(unix)]
+fn main() -> anyhow::Result<()> {
+    imp::main()
+}
+
+#[cfg(not(unix))]
+fn main() {
+    eprintln!("automation_host needs a Unix socket, it is not available on this platform");
+}

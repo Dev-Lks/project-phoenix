@@ -204,6 +204,23 @@ pub fn render(app: &PhoenixApp, window: &gpui::Window, cx: &mut Context<PhoenixA
                 .flex()
                 .items_center()
                 .gap(z(12.))
+                .when(crate::automation::enabled(), |d| {
+                    d.child(
+                        div()
+                            .id("title-automation")
+                            .px(z(6.))
+                            .h(z(18.))
+                            .flex()
+                            .items_center()
+                            .rounded(z(4.))
+                            .border_1()
+                            .border_color(c(tok(idx::ICON_FEEDBACK_WARNING)))
+                            .text_size(z(11.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(tok(idx::ICON_FEEDBACK_WARNING)))
+                            .child("AUTOMATION"),
+                    )
+                })
                 .when(crate::updater::available_release().is_some(), |d| {
                     d.child(
                         bar_button_tinted("title-update", Icon::Download, tok(idx::ICON_FEEDBACK_WARNING), crate::t!("update.titlebar_tip"))
