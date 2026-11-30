@@ -1106,7 +1106,7 @@ pub fn format_time_tooltip(ts: i64) -> SharedString {
 }
 
 fn time_tooltip(ts: i64) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView + 'static {
-    crate::ui::tooltip::tip(format_time_tooltip(ts))
+    move |window, cx| crate::ui::tooltip::tip(format_time_tooltip(ts))(window, cx)
 }
 
 pub(crate) fn server_tag_chip(tag: &(SharedString, Option<SharedString>), in_reply: bool) -> gpui::Div {
