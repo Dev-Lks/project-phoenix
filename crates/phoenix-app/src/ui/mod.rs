@@ -1,6 +1,5 @@
 pub mod add_server;
 pub mod a11y;
-pub mod region;
 pub mod unsaved;
 pub mod spinner;
 pub mod boot;

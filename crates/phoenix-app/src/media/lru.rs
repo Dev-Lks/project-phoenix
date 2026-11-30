@@ -25,10 +25,8 @@ thread_local! {
     static RECENT: RefCell<VecDeque<u64>> = const { RefCell::new(VecDeque::new()) };
 }
 
-pub fn next_frame(context: u64, advance: bool) {
-    if advance {
-        FRAME.fetch_add(1, Ordering::Relaxed);
-    }
+pub fn next_frame(context: u64) {
+    FRAME.fetch_add(1, Ordering::Relaxed);
     if CONTEXT.replace(context) != context && context != 0 {
         RECENT.with_borrow_mut(|r| {
             r.retain(|c| *c != context);

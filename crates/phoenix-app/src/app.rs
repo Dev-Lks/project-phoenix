@@ -156,7 +156,6 @@ pub struct PhoenixApp {
     pub parity: crate::commands::ParityUi,
     pub revealed: HashSet<(Id, usize)>,
     pub utc_offset: i64,
-    pub(crate) regions: Option<ui::region::Regions>,
     _subs: Vec<Subscription>,
 }
 
@@ -512,7 +511,6 @@ impl PhoenixApp {
             settings: None,
             prefs: ui::settings::Prefs::load(),
             login_ui: Default::default(),
-            regions: None,
             _subs: subs,
         }
     }
@@ -1827,17 +1825,12 @@ impl Focusable for PhoenixApp {
 
 impl Render for PhoenixApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let full = ui::region::begin_frame();
-        crate::media::lru::next_frame(self.selected_channel.map_or(0, |c| c.0), full);
-        if full {
-            ui::profile_fx::sweep(cx);
-        }
+        crate::media::lru::next_frame(self.selected_channel.map_or(0, |c| c.0));
+        ui::profile_fx::sweep(cx);
         crate::perf::on_render(self.selected_channel.map(|c| c.0), self.selected_channel.and_then(|c| self.messages.get(&c)).is_some_and(|e| e.loaded_once));
         ui::context_menu::begin_frame();
-        if full {
-            ui::states::begin_frame();
-            crate::voice::start_time::begin_frame();
-        }
+        ui::states::begin_frame();
+        crate::voice::start_time::begin_frame();
         ui::chat::selection::begin_frame(self.selected_channel.map(|c| c.0));
         ui::a11y::sync(window);
         crate::auth::ensure_qr(self, cx);
@@ -1864,8 +1857,7 @@ impl Render for PhoenixApp {
             Screen::Login => ui::login::render(self, window, cx).into_any_element(),
             Screen::Main => {
                 let title = ui::title_bar::render(self, window, cx).into_any_element();
-                let regions = self.regions.get_or_insert_with(|| ui::region::Regions::new(cx));
-                let rail = regions.rail(ui::region::rail_style());
+                let rail = ui::server_bar::render(self, cx).into_any_element();
                 let notice = ui::join_flow::lurker_banner(self, cx)
                     .or_else(|| ui::voice_elsewhere::notice(self, cx))
                     .or_else(|| crate::streamer::notice(self, cx))
