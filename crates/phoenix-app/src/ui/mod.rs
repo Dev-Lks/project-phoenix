@@ -226,6 +226,15 @@ pub fn avatar_with_status_speaking(
     speaking: Option<AnyElement>,
 ) -> Div {
     let (cx, _, s) = status_svg::geometry(size);
+    if user.is_some_and(User::is_system) {
+        return div()
+            .relative()
+            .flex_none()
+            .size(px(size))
+            .child(avatar_hover(user, size, play))
+            .children(speaking)
+            .when_some(deco, |d, src| d.child(avatar_deco::layer(src, size)));
+    }
     div()
         .relative()
         .flex_none()

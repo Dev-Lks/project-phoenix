@@ -155,6 +155,7 @@ A box is checked only after the full path below. No shortcuts.
 
 - [x] Friends (tabs, add, requests)
 - [x] DM list and group DMs
+- [x] Discord system DM: safety notification cards (`safety_system_notification`, `safety_policy_notice`), OFFICIAL tag, « Official Discord Message » row, no status dot, no call/video/pins/add/profile buttons, chat blocker instead of the composer, no badge pill on bot profiles. Files: `ui/chat/safety_notice.rs`, `ui/chat/composer.rs`, `ui/sidebar.rs`, `ui/members.rs`, `ui/profile.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
 - [x] Nitro page `/store`. Files: `ui/home/nitro.rs`, `ui/settings/boost.rs`. Parity: [docs/parity/home.md](parity/home.md)
   - [x] Hero, time-based greeting, avatar and name
   - [x] What's New cards with hover and "Take me there"

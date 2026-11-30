@@ -269,3 +269,18 @@ velocity and restarts from the current scrollTop).
 - ✅ Playback pauses when the embed leaves the screen (player OFFSCREEN rule) and when another video starts.
 - Fallback: without yt-dlp, or when it fails to resolve the video, play opens the page in the browser as before.
 - ❌ The YouTube iframe chrome (title bar, YouTube logo, quality menu) is not reproduced.
+
+## Discord system DM (30/11)
+
+| Element | Source | Phoenix | Status |
+|---|---|---|---|
+| Safety notification card | `renderSafetySystemNotification` (`2420b0c09d1ff9a5.js`): single embed of type `safety_system_notification`, fields read by `f4` (module 393033: `header`, `icon_type`, `body`, `ctas` split on `,`, `timestamp` float, `theme`, `learn_more_link`, `classification_id`); component `s8`, CSS `*_LQmP0J`: card `--card-background-default` r sm, content p 12, header body-md/semibold with 14px icon (`default` AnnouncementsIcon `--text-link`, `danger` WarningIcon `--icon-feedback-critical`, other none) me 4, age body-xs/medium `--text-muted` mt 4, body body-md `--text-muted` mt 8 pre-line; footer `defaultFooterContainer` `--background-mod-normal` (hover `--control-secondary-background-hover`) or `dangerFooterContainer` `--control-critical-primary-background-default`, CTA anchors mx 8 py 8: `policy_violation_detail` « Voir les détails » (QsqdXC, needs `classification_id`), `learn_more_link` « En savoir plus » (8/GdRB, needs the link) | `chat/safety_notice.rs` | ✅ tested; ❌ « Voir les détails » opens the violation modal (module 163002) in the client, not reproduced |
+| Safety policy notice | `renderSafetyPolicyNotice`, component `sQ`, CSS `*_PqeZxt`: type `safety_policy_notice` with `classification_id` and `incident_time`; base-lower card, WarningIcon, « Tu as violé la Charte… » (4CxGXi), « Nous avons pris une mesure… » (5CLb0A), red footer p 8 12 « En savoir plus » (zKnzwm) | `chat/safety_notice.rs` | ✅; ❌ click (violation modal) |
+| Age text | `sW` = moment diff in days, `sJ` with experiment `2026-09-safety-warning-age-text` off: eevFb6 (Aujourd'hui / Hier / Il y a N jours) | `safety_notice::age_text` | ✅ |
+| Cards shown even with link previews off | rendered by their own accessory, not `renderEmbeds` | `show_embed` | ✅ |
+| Tag | BotTag `SYSTEM_DM`/`OFFICIAL` (module 709066): verified, « OFFICIEL » (lKQ7Wt); system = `user.system` or id 643945264868098049 | `User::is_system`, `chat::bot_tag`, `members::bot_tag_px` | ✅ |
+| DM row | `PrivateChannel`: no status for `isSystemUser()`, subtext body-xs/medium « Message officiel de Discord » (NnY5lc) | `sidebar.rs`, `members::dm_sub_text` | ✅ |
+| Chat blocker | `isSystemDM()` (module 544990) → blocker 786051, CSS `*_ST_Y69`: wrapper base-low, 1px border-subtle, r sm, h 32 p 12 0; image `/assets/f13bb5d4ef6ec865.svg` 40 r sm, margin -8/16; title heading-sm/semibold 2-line clamp in `text` max-height 40 (the subtitle n/Vzkw is clipped); secondary sm button « En savoir plus » (hvVgAZ) → help article 360036118732 | `composer::system_dm_notice` | ✅ |
+| Header | live client screenshot 30/11: name only, no avatar, no call / video / pins / add / profile buttons | `chat::header` | ✅ |
+| Profile panel | live client screenshot: always shown, no status dot, no « Voir le profil complet » | `dm_profile_panel` | ✅ |
+| Badge pill | `e3` in `01e76e3e6bcf9e75.js`: `managed_IqWmhA` (mod-subtle + 1px border-muted, padding 1 3) only when `!isTargetUserBot` (`getUser(id)?.bot===!0`) | `profile::badges` | ✅ |

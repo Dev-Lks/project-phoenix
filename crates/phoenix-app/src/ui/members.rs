@@ -806,7 +806,7 @@ pub fn member_row_in(
                                         entity.clone(),
                                     ))
                                 })
-                                .when(user.is_some_and(|u| u.bot), |d| d.child(bot_tag_px(user.is_some_and(|u| u.verified_bot))))
+                                .when(user.is_some_and(|u| u.bot), |d| d.child(bot_tag_px(user)))
                                 .when(owner, |d| {
                                     use crate::ui::tooltip::Tipped as _;
                                     d.child(
@@ -862,7 +862,12 @@ fn streaming_dot() -> gpui::Div {
         )
 }
 
-pub fn bot_tag_px(verified: bool) -> gpui::Div {
+pub fn bot_tag_px(user: Option<&crate::model::User>) -> gpui::Div {
+    let system = user.is_some_and(crate::model::User::is_system);
+    bot_tag_px_with(system || user.is_some_and(|u| u.verified_bot), system)
+}
+
+pub fn bot_tag_px_with(verified: bool, system: bool) -> gpui::Div {
     div()
         .flex_none()
         .h(z(16.))
@@ -875,8 +880,12 @@ pub fn bot_tag_px(verified: bool) -> gpui::Div {
         .line_height(z(16.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(gpui::white())
-        .when(verified, |d| d.child(verified_check().ml(z(-2.))))
-        .child(crate::t!("common.app").to_uppercase())
+        .when(verified, |d| d.child(if system { verified_check_plain() } else { verified_check() }.ml(z(-2.))))
+        .child(if system { crate::t!("sys.official") } else { crate::t!("common.app") }.to_uppercase())
+}
+
+fn verified_check_plain() -> gpui::Div {
+    div().flex_none().size(z(16.)).child(gpui::svg().path(crate::icons::path("check-small-bold")).size_full().text_color(gpui::white()))
 }
 
 pub fn verified_check() -> gpui::Div {
@@ -919,6 +928,18 @@ pub(crate) fn mobile_avatar_at(content: impl IntoElement, size: f32) -> gpui::Di
 }
 
 pub(crate) fn dm_sub_text(app: &PhoenixApp, uid: Id, selected: bool) -> Option<gpui::Div> {
+    if app.users.get(&uid).is_some_and(crate::model::User::is_system) {
+        return Some(
+            div()
+                .min_w_0()
+                .text_ellipsis()
+                .whitespace_nowrap()
+                .text_size(z(12.))
+                .line_height(z(16.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(crate::t!("dm.official_message")),
+        );
+    }
     if app.presence_of(uid) == Presence::Offline {
         return None;
     }

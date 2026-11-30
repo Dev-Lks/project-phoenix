@@ -1050,7 +1050,7 @@ fn cozy_message_with(app: &PhoenixApp, m: &Message, pad_y: f32, cx: &Context<Pho
                     |d, t| d.child(crate::ui::members::server_tag(&t).ml(z(2.)).mr(z(4.))),
                 )
                 .when_some(app.author_role_icon_in(guild, m.author), |d, icon| d.child(crate::ui::chat::role_icon(icon)))
-                .when(bot, |d| d.child(crate::ui::chat::bot_tag(u.is_some_and(|u| u.verified_bot))))
+                .when(bot, |d| d.child(crate::ui::chat::bot_tag(u)))
                 .child(div().ml(z(4.)).text_size(z(12.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::CHAT_TEXT_MUTED)).child(crate::app::format_time_full(m.timestamp))),
         )
         .map(|d| match editor {
@@ -1102,7 +1102,7 @@ fn reply_line(app: &PhoenixApp, m: &Message, guild: Option<Id>) -> Option<AnyEle
                     .border_color(tk(idx::SPINE_DEFAULT)),
             )
             .child(avatar(ru, 16.))
-            .when(ru.is_some_and(|u| u.bot), |d| d.child(crate::ui::chat::bot_tag(ru.is_some_and(|u| u.verified_bot)).ml_0()))
+            .when(ru.is_some_and(|u| u.bot), |d| d.child(crate::ui::chat::bot_tag(ru).ml_0()))
             .child(
                 crate::fonts::styled_name(div().flex_none().font_weight(FontWeight::MEDIUM).text_color(color).opacity(0.64), ru, false)
                     .child(crate::fonts::role_name_text(name.into(), ru, 14., guild.is_some(), gradient, false)),

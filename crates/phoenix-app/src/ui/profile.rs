@@ -599,6 +599,7 @@ pub(crate) fn avatar_block(i: &Info, size: f32, ring: f32, ring_color: u32) -> D
 
 fn badges(i: &Info) -> Option<Div> {
     let b = i.prof.map(|p| p.badges.as_slice()).unwrap_or_default();
+    let managed = !i.user.as_deref().is_some_and(|u| u.bot);
     (!b.is_empty()).then(|| {
         div()
             .flex()
@@ -606,11 +607,7 @@ fn badges(i: &Info) -> Option<Div> {
             .items_center()
             .gap(z(2.))
             .my(z(1.))
-            .px(z(2.))
-            .rounded(z(8.))
-            .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-            .border_1()
-            .border_color(c(tok(idx::BORDER_MUTED)))
+            .when(managed, |d| d.px(z(2.)).rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))).border_1().border_color(c(tok(idx::BORDER_MUTED))))
             .children({
                 let (shown, hidden) = crate::ui::profile_bio::split_badges(b, i.user.as_deref().is_some_and(|u| u.bot));
                 shown
@@ -675,7 +672,6 @@ pub(crate) fn name_block_clickable(
     let tag_guild = i.user.as_deref().and_then(|u| u.tag_guild);
     let pronouns = i.prof.map(|p| p.pronouns.clone()).filter(|p| !p.is_empty());
     let bot = i.user.as_deref().is_some_and(|u| u.bot);
-    let verified = i.user.as_deref().is_some_and(|u| u.verified_bot);
     div()
         .flex()
         .flex_col()
@@ -696,7 +692,7 @@ pub(crate) fn name_block_clickable(
                         .text_ellipsis()
                         .child(crate::fonts::name_text(i.display.clone(), i.user.as_deref(), if big { 24. } else { 20. })),
                 )
-                .when(bot, |d| d.child(bot_tag_px(verified)))
+                .when(bot, |d| d.child(bot_tag_px(i.user.as_deref())))
                 .children(trailing),
         )
         .child(

@@ -55,6 +55,7 @@ pub mod spoiler;
 pub mod upload_preview;
 pub mod system;
 pub mod embed_rules;
+pub mod safety_notice;
 pub mod file_drop;
 pub mod skeleton;
 pub use state::ChatState;
@@ -527,6 +528,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
     let on = tk(idx::ICON_STRONG);
     let is_group_dm = ch.is_some_and(|c| crate::ui::dm_profile_panel::is_group_dm(app, c.id));
     let peer = ch.filter(|c| !crate::ui::dm_profile_panel::is_group_dm(app, c.id)).and_then(|c| c.voice_users.first()).and_then(|u| app.users.get(u));
+    let system_dm = is_dm && peer.is_some_and(crate::model::User::is_system);
     let scope: SharedString = if is_dm {
         peer.map(|u| u.name.clone()).unwrap_or_else(|| name.clone())
     } else {
@@ -595,6 +597,8 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
                             ),
                         )
                         .into_any_element()
+                } else if system_dm {
+                    div().into_any_element()
                 } else if is_dm {
                     {
                     let ring = crate::theme::client_theme::surface(crate::theme::client_theme::Level::Chat, Some(crate::theme::client_theme::Level::Chat), Palette::BG_PRIMARY);
@@ -728,7 +732,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
                 .flex()
                 .items_center()
                 .gap(z(space::xs()))
-                .when(is_dm, |d| {
+                .when(is_dm && !system_dm, |d| {
                     let cid = ch.map(|c| c.id);
                     let ring = move |a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| {
                         if let Some(c) = cid {
@@ -1141,8 +1145,11 @@ fn new_member_badge(id: Id) -> gpui::Stateful<gpui::Div> {
         .tip(crate::t!("chat.new_member"))
 }
 
-pub(crate) fn bot_tag(verified: bool) -> gpui::Div {
-    bot_tag_label(verified, crate::t!("common.app"))
+pub(crate) fn bot_tag(user: Option<&crate::model::User>) -> gpui::Div {
+    if user.is_some_and(crate::model::User::is_system) {
+        return bot_tag_label(true, crate::t!("sys.official"));
+    }
+    bot_tag_label(user.is_some_and(|u| u.verified_bot), crate::t!("common.app"))
 }
 
 pub(crate) fn bot_tag_label(verified: bool, label: SharedString) -> gpui::Div {
@@ -1227,7 +1234,8 @@ pub(crate) fn message(
     let show_embed = |e: &&crate::model::Embed| {
         let sy = &app.prefs.synced;
         let media = matches!(e.kind.as_deref(), Some("image" | "gifv" | "video"));
-        sy.flag("embeds") && (!media || sy.flag("media-links"))
+        let safety = matches!(e.kind.as_deref(), Some(safety_notice::SYSTEM_NOTIFICATION | safety_notice::POLICY_NOTICE));
+        safety || (sy.flag("embeds") && (!media || sy.flag("media-links")))
     };
     let gif_only = msg.embeds.iter().all(|e| show_embed(&e)) && crate::model::hides_simple_embed_content(&msg.content, &msg.embeds);
     for (bi, b) in r.blocks.iter().enumerate().filter(|_| !gif_only) {
@@ -1367,7 +1375,7 @@ pub(crate) fn message(
                     .hover(|s| s.border_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))),
             )
             .when(!compact, |d| d.child(avatar(ru.as_deref(), 16.)))
-            .when(ru.as_deref().is_some_and(|u| u.bot), |d| d.child(bot_tag(ru.as_deref().is_some_and(|u| u.verified_bot)).ml_0()))
+            .when(ru.as_deref().is_some_and(|u| u.bot), |d| d.child(bot_tag(ru.as_deref()).ml_0()))
             .child({
                 let (reply_color, reply_gradient) = ru.as_deref().map(|u| app.author_role_style(u.id)).unwrap_or((None, None));
                 let reply_text = SharedString::from(format!(
@@ -1630,7 +1638,7 @@ pub(crate) fn message(
                     })
                     .when_some(app.author_role_icon(msg.author), |d, u| d.child(role_icon(u)))
                     .when(app.is_new_member(msg.author), |d| d.child(new_member_badge(msg.id)))
-                    .when(is_bot, |d| d.child(bot_tag(author.is_some_and(|u| u.verified_bot))))
+                    .when(is_bot, |d| d.child(bot_tag(author)))
                     .when(crate::ui::forum::is_op(app, msg.channel, msg.author), |d| d.child(crate::ui::forum::op_tag()))
                     .child(compact_header_probe(id)),
             )
@@ -1689,7 +1697,7 @@ pub(crate) fn message(
                         })
                         .when_some(app.author_role_icon(msg.author), |d, u| d.child(role_icon(u)))
                     .when(app.is_new_member(msg.author), |d| d.child(new_member_badge(msg.id)))
-                        .when(is_bot, |d| d.child(bot_tag(author.is_some_and(|u| u.verified_bot))))
+                        .when(is_bot, |d| d.child(bot_tag(author)))
                         .when(crate::ui::forum::is_op(app, msg.channel, msg.author), |d| d.child(crate::ui::forum::op_tag()))
                         .child(
                             div()
@@ -2723,6 +2731,9 @@ pub(crate) fn embed(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, cx
 }
 
 fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: Option<(u64, usize)>, spoiler: Option<SharedString>, cx: &App) -> AnyElement {
+    if let Some(card) = safety_notice::render(e, sel.map_or(0, |(m, i)| m.wrapping_mul(16).wrapping_add(i as u64))) {
+        return card;
+    }
     let spoiler = spoiler.filter(|k| !media::is_revealed(k, cx));
     let obscure = Obscure::of(e.harm_obscured(), e.scan_pending());
     let flagged = obscure != Obscure::Spoiler;

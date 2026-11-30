@@ -429,7 +429,7 @@ fn header(app: &PhoenixApp, auth: &Auth, account: bool) -> AnyElement {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(tok(idx::TEXT_STRONG)))
         .child(auth.name.clone())
-        .children(auth.bot.map(|v| crate::ui::members::bot_tag_px(v).mt(z(4.)).ml(z(8.))));
+        .children(auth.bot.map(|v| crate::ui::members::bot_tag_px_with(v, false).mt(z(4.)).ml(z(8.))));
     div()
         .flex()
         .flex_col()

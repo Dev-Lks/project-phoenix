@@ -136,10 +136,13 @@ fn bio_overflows(bio: &str, cx: &gpui::App) -> bool {
 }
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    if !app.show_members || !crate::ui::title_bar::dm_profile_fits(crate::ui::title_bar::viewport_w_css()) {
+    if !crate::ui::title_bar::dm_profile_fits(crate::ui::title_bar::viewport_w_css()) {
         return None;
     }
     let uid = peer(app)?;
+    if !app.show_members && !app.users.get(&uid).is_some_and(crate::model::User::is_system) {
+        return None;
+    }
     ensure_profile(app, uid, cx);
     ensure_avatar_colour(app, uid, cx);
     let theme = app.people.profiles.get(&uid).and_then(|p| p.theme);
@@ -842,7 +845,8 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
             body = body.child(div().flex().flex_col().gap(z(8.)).children(cards));
         }
         let e3 = e.clone();
-        let footer = div().flex_none().p(z(16.)).child(
+        let system = i.user.as_deref().is_some_and(crate::model::User::is_system);
+        let footer = div().flex_none().when(!system, |d| d.p(z(16.))).when(!system, |d| d.child(
             div()
                 .id("dm-panel-view-full")
                 .w_full()
@@ -862,7 +866,7 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
                 .text_color(c(Palette::TEXT_HEADER))
                 .on_click(move |_, _, cx| e3.update(cx, |a, cx| a.open_profile_modal(uid, cx)))
                 .child(crate::t!("profile.view_full")),
-        );
+        ));
         vec![
             div().id("dm-panel-scroll").flex_1().min_h_0().overflow_y_scroll().track_scroll(&PANEL_SCROLL.with(|h| h.clone())).child(header).child(body).into_any_element(),
             footer.into_any_element(),

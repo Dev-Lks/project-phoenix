@@ -1217,6 +1217,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
     let dm_tag = (is_dm && !is_group)
         .then(|| ch.voice_users.first().and_then(|u| app.users.get(u)).and_then(|u| u.tag.clone()))
         .flatten();
+    let dm_system = is_dm && !is_group && ch.voice_users.first().and_then(|u| app.users.get(u)).is_some_and(crate::model::User::is_system);
     let group = SharedString::from(format!("chrow{}", id.0));
     let plated = is_dm
         && !is_group
@@ -1501,6 +1502,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
                                                     .child(crate::fonts::role_name_text_moving(name, dm_user, 16., false, None, effect, motion))
                                             },
                                         )
+                                        .when(dm_system, |d| d.child(crate::ui::chat::bot_tag_label(true, crate::t!("sys.official")).mt_0()))
                                         .when_some(dm_tag, |d, t| {
                                             d.child(crate::ui::members::server_tag(&t).ml(z(4.)).when(dm_dim, |d| {
                                                 d.opacity(0.3).group_hover(SharedString::from(format!("chrow{}", id.0)), |s| s.opacity(1.))

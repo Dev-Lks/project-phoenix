@@ -367,6 +367,9 @@ fn attach_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::A
 }
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> gpui::AnyElement {
+    if let Some(notice) = system_dm_notice(app) {
+        return notice;
+    }
     if let Some(notice) = blocked_dm_notice(app, cx) {
         return notice;
     }
@@ -394,6 +397,61 @@ pub(super) fn placeholder(app: &PhoenixApp) -> SharedString {
     }
 }
 
+
+const SYSTEM_DM_IMAGE: &str = "https://discord.com/assets/f13bb5d4ef6ec865.svg";
+const SYSTEM_DM_ARTICLE: &str = "360036118732";
+
+fn system_dm_notice(app: &PhoenixApp) -> Option<gpui::AnyElement> {
+    let user = crate::ui::dm_profile_panel::peer(app)?;
+    if !app.users.get(&user).is_some_and(crate::model::User::is_system) {
+        return None;
+    }
+    let learn = crate::ui::controls::button_sm("system-dm-learn", crate::t!("chat.system_dm_learn"), crate::ui::controls::BtnKind::Secondary).on_click(|_, _, cx| {
+        cx.open_url(&format!("https://support.discord.com/hc/{}/articles/{SYSTEM_DM_ARTICLE}", crate::i18n::locale().to_lowercase()))
+    });
+    Some(
+        div()
+            .flex_none()
+            .px(z(crate::theme::space::xs()))
+            .mb(z(crate::theme::space::xs()))
+            .child(
+                div()
+                    .h(z(32.))
+                    .mb(z(8.))
+                    .py(z(12.))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .rounded(z(8.))
+                    .border_1()
+                    .border_color(super::tk(idx::BORDER_SUBTLE))
+                    .bg(super::tk(idx::BACKGROUND_BASE_LOW))
+                    .child(
+                        div()
+                            .h(z(20.))
+                            .ml(z(16.))
+                            .min_w_0()
+                            .flex()
+                            .items_center()
+                            .child(gpui::img(SYSTEM_DM_IMAGE).flex_none().size(z(40.)).rounded(z(8.)).ml(z(-8.)).mr(z(16.)))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .max_h(z(40.))
+                                    .overflow_hidden()
+                                    .line_clamp(2)
+                                    .text_size(z(16.))
+                                    .line_height(z(20.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(super::tk(idx::TEXT_STRONG))
+                                    .child(crate::t!("chat.system_dm_notice")),
+                            ),
+                    )
+                    .child(div().flex().flex_none().mr(z(12.)).child(div().flex().items_center().ml(z(12.)).child(learn))),
+            )
+            .into_any_element(),
+    )
+}
 
 fn blocked_dm_notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
     use crate::ui::home::data::{NavRequest, RelAction, RelationshipKind};

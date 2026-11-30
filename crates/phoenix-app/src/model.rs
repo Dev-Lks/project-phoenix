@@ -36,6 +36,12 @@ pub struct User {
 
 impl User {
     pub const PROVISIONAL_ACCOUNT: u64 = 1 << 23;
+    pub const SYSTEM_USER: u64 = 1 << 63;
+    pub const SYSTEM_USER_ID: u64 = 643945264868098049;
+
+    pub fn is_system(&self) -> bool {
+        self.flags & Self::SYSTEM_USER != 0 || self.id.0 == Self::SYSTEM_USER_ID
+    }
 
     pub fn is_provisional(&self) -> bool {
         self.flags & Self::PROVISIONAL_ACCOUNT != 0

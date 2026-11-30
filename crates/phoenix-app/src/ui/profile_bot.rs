@@ -143,7 +143,7 @@ pub fn card(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixels>
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(c(tok(idx::TEXT_DEFAULT)))
                 .child(crate::ui::emoji_text::label(i.display.clone(), 24.))
-                .child(crate::ui::members::bot_tag_px(i.user.as_deref().is_some_and(|u| u.verified_bot))),
+                .child(crate::ui::members::bot_tag_px(i.user.as_deref())),
         )
         .children(username.map(|n| div().mt(z(8.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_STRONG))).child(n)));
 
