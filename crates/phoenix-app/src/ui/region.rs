@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use gpui::{AnyElement, App, AppContext, Context, Entity, EntityId, IntoElement, ParentElement, Render, StyleRefinement, Styled, Subscription, WeakEntity, Window, div};
 
@@ -24,6 +24,7 @@ pub struct Regions {
 }
 
 thread_local! {
+    static CURRENT: Cell<Option<EntityId>> = const { Cell::new(None) };
     static USED: RefCell<Vec<EntityId>> = const { RefCell::new(Vec::new()) };
     static RENDERED: RefCell<Vec<EntityId>> = const { RefCell::new(Vec::new()) };
     static KEPT: RefCell<Vec<EntityId>> = const { RefCell::new(Vec::new()) };
@@ -41,9 +42,8 @@ impl Regions {
         Self { rail: region(&app, Kind::Rail, cx), sidebar: region(&app, Kind::Sidebar, cx), pane: region(&app, Kind::Pane, cx) }
     }
 
-    pub fn rail(&self) -> AnyElement {
-        let w = crate::theme::m::server_bar_w();
-        place(&self.rail, StyleRefinement::default().w(crate::theme::z(w)).flex_none().h_full())
+    pub fn rail(&self, style: StyleRefinement) -> AnyElement {
+        place(&self.rail, style)
     }
 
     pub fn sidebar(&self) -> AnyElement {
@@ -82,6 +82,14 @@ pub fn kept(view: EntityId) -> bool {
     KEPT.with_borrow(|k| k.contains(&view))
 }
 
+pub fn current() -> Option<EntityId> {
+    CURRENT.get()
+}
+
+pub fn rail_style() -> StyleRefinement {
+    StyleRefinement::default().w(crate::theme::z(crate::theme::m::server_bar_w())).flex_none().h_full()
+}
+
 impl Render for Region {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let id = cx.entity_id();
@@ -89,12 +97,14 @@ impl Render for Region {
         crate::ui::chat::selection::begin_view(id);
         crate::ui::context_menu::begin_view(id);
         let Some(app) = self.app.upgrade() else { return div().into_any_element() };
+        let prev = CURRENT.replace(Some(id));
         let kind = self.kind;
         let el = app.update(cx, |app, cx| match kind {
             Kind::Rail => crate::ui::server_bar::render(app, cx).into_any_element(),
             Kind::Sidebar => crate::ui::sidebar::render(app, cx),
             Kind::Pane => div().size_full().flex().child(crate::ui::home::main_pane(app, window, cx)).into_any_element(),
         });
+        CURRENT.set(prev);
         crate::media::lru::scope(el)
     }
 }
