@@ -53,3 +53,20 @@ Risques :
 - textes mixtes (pseudos latins, liens, code) dans des chaînes arabes : passer par `bidi.rs` sinon l'ordre est faux ;
 - qualité de traduction : une traduction automatique non relue serait visible du public ;
 - l'API garde `enabled:false` pour `ar` : envoyer `locale: "ar"` dans les réglages synchronisés pourrait surprendre le client officiel. Option plus sûre : garder la langue arabe comme réglage local de Phoenix, non synchronisé.
+
+## 5. Étape 1 prête à déléguer (traduction propre au projet)
+
+Décision : l'arabe est une locale propre à Phoenix, traduite depuis l'en-US, committée.
+
+Extraction et couverture :
+1. Script `scripts/i18n/export_en.py` : produit `locales/ar.yml` avec toutes les clés de `en.yml` plus les 4197 clés de `discord.yml`, la valeur source en-US étant tirée de `~/.cache/discord-phoenix/i18n/en-US.json` (ou du chunk en-US du cache) rendue en texte ICU. Une clé absente de `ar.yml` retombe sur l'anglais : la couverture peut donc monter par paliers.
+2. `i18n/mod.rs` : une table locale `ar` (comme `fr.yml`), consultée avant le repli anglais ; pour `ar`, les clés de `discord.yml` sont lues dans `ar.yml` au lieu d'un chunk distant.
+3. Test unitaire : mêmes placeholders `{x}` et mêmes arguments ICU que la source pour chaque clé traduite ; aucune clé en double (le fichier sera en `merge=union` comme en/fr dans `.gitattributes`).
+4. `scripts/i18n/coverage.py ar` : pourcentage de clés traduites, liste des manquantes ; chiffre à citer dans les PR.
+
+Flux de traduction :
+- premier jet par lots de ~500 clés (une branche par lot pour limiter les conflits), en commençant par ce qui se voit le plus : barre latérale, chat, menus contextuels, Paramètres > Mon compte et Langue ;
+- chaque lot ouvre une PR avec le diff de `ar.yml` lisible tel quel, pour que les contributeurs arabophones du serveur du projet relisent ligne à ligne ; marquer `# review` les chaînes douteuses dans le fichier de traduction (fichier de données, pas du code) ;
+- un glossaire `docs/i18n/ar_glossary.md` (serveur, salon, fil, mention, rôle…) pour garder la cohérence entre lots.
+
+Brief agent (étape 0 + 1, premier lot) : ajouter `ar` à `LANGUAGES` après `ko` ou à la place alphabétique du client, `remote::ensure_loaded` ignore `ar`, pluriels arabes dans `intl.txt`, scripts d'export et de couverture, test des placeholders, premier lot de traduction (~500 clés visibles), base bidi RTL des chaînes quand `locale()=="ar"`, `text_align(Right)` sur les libellés de l'UI, `Noto Sans Arabic` ajouté à la chaîne de repli. Preuve : rendu `PHOENIX_LOCALE=ar` (démo) de la liste des salons et des Paramètres, avant/après.
