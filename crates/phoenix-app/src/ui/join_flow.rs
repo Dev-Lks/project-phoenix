@@ -668,7 +668,7 @@ fn panel(id: &'static str, scroller: gpui::Stateful<gpui::Div>, nav: gpui::Div, 
         .child(nav.flex_none().flex().flex_wrap().items_center().justify_between().gap(z(12.)).p(z(20.)).rounded_b(z(12.)).bg(c(tok(idx::BACKGROUND_BASE_LOWER))))
 }
 
-fn page(id: &'static str, cx: &mut Context<PhoenixApp>, content: impl IntoElement, footer: Option<SharedString>) -> AnyElement {
+fn page(id: &'static str, _cx: &mut Context<PhoenixApp>, content: impl IntoElement, footer: Option<SharedString>) -> AnyElement {
     div()
         .id(id)
         .absolute()
@@ -768,7 +768,7 @@ fn option_card(idx_: usize, opt: &OnboardingOption, selected: bool, pid: String,
         }))
         .child(
             div()
-                .flex_grow()
+                .flex_grow(1.)
                 .flex()
                 .items_center()
                 .px(z(16.))
@@ -871,7 +871,8 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
                 let wait = COVER_DELAY.saturating_sub(t.elapsed());
                 if wait.is_zero() {
                     let next = next_step(Step::Cover, total, has_rules);
-                    cx.defer(move |a, cx| go(next, a, guild, cx));
+                    let e = cx.entity();
+                    cx.defer(move |cx| e.update(cx, |a, cx| go(next, a, guild, cx)));
                 } else {
                     cx.spawn(async move |this, cx| {
                         cx.background_executor().timer(wait).await;
@@ -961,7 +962,7 @@ fn render_rules_step(v: Option<MemberVerification>, prompts: usize, err: Option<
         .id("rules-scroller")
         .overflow_y_scroll()
         .track_scroll(&RULES_SCROLL.with(|h| h.clone()))
-        .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+        .on_scroll(cx.listener(|_, _, _, cx| cx.notify()))
         .child(txt(crate::t!("join_flow.last_step"), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED))
         .child(txt(crate::t!("join_flow.rules_read_title"), 24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG))
         .child(rows)
