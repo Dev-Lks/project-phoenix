@@ -327,6 +327,18 @@ fn main() -> anyhow::Result<()> {
                             }
                         }
                     }
+                    m if m.starts_with("gs-onboarding") => {
+                        let g = phoenix_app::model::Id(100);
+                        let me = app.me.id;
+                        if let Some(guild) = app.guilds.iter_mut().find(|x| x.id == g) {
+                            guild.owner = Some(me);
+                        }
+                        phoenix_app::ui::server_pages::mock::set_onboarding_enabled(m == "gs-onboarding-on");
+                        phoenix_app::ui::server_pages::set_flag(g, "onboarding-wizard", m != "gs-onboarding");
+                        let step = if m == "gs-onboarding-on" { 4 } else { m.strip_prefix("gs-onboarding-").and_then(|n| n.parse().ok()).unwrap_or(0) };
+                        phoenix_app::ui::server_pages::onboarding::set_step(g, step);
+                        app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index("menu.gs.onboarding"), cx);
+                    }
                     m if m.starts_with("gs-community") => {
                         let g = phoenix_app::model::Id(100);
                         let me = app.me.id;

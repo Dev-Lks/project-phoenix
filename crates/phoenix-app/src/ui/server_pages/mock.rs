@@ -1,13 +1,23 @@
 use phoenix_api::rest::guild_server::{AnalyticsKind, ServerCall};
 use serde_json::{Value, json};
 
+static ONBOARDING_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_onboarding_enabled(on: bool) {
+    ONBOARDING_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn onboarding_enabled() -> bool {
+    ONBOARDING_ON.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub fn reply(c: &ServerCall) -> Value {
     use ServerCall as S;
     match c {
         S::Guild { guild } => json!({
             "id": guild, "name": "Phoenix Demo", "verification_level": 1, "explicit_content_filter": 2, "mfa_level": 1,
             "features": ["COMMUNITY", "NEWS"], "premium_tier": 2, "premium_subscription_count": 9, "premium_progress_bar_enabled": true,
-            "rules_channel_id": "10", "public_updates_channel_id": "10", "safety_alerts_channel_id": "10", "preferred_locale": "fr",
+            "rules_channel_id": "1004", "public_updates_channel_id": "1003", "safety_alerts_channel_id": "1006", "preferred_locale": "fr",
             "description": "Un serveur de démonstration pour Phoenix.", "banner": null, "splash": null, "discovery_splash": null,
             "roles": [{ "id": guild, "permissions": "1024" }]
         }),
@@ -30,14 +40,37 @@ pub fn reply(c: &ServerCall) -> Value {
         S::AppCommands { .. } => json!({ "application_commands": [{ "name": "ping", "type": 1 }, { "name": "help", "type": 1 }] }),
         S::VanityUrl { .. } => json!({ "code": "phoenix", "uses": 12 }),
         S::Templates { .. } => json!([]),
-        S::Onboarding { guild } => json!({ "guild_id": guild, "enabled": false, "mode": 1, "default_channel_ids": ["10"],
-            "prompts": [{ "id": "1", "title": "Que veux-tu faire ?", "options": [{ "id": "2", "title": "Discuter" }, { "id": "3", "title": "Coder" }] }] }),
-        S::Channels { .. } => json!([
-            { "id": "10", "type": 0, "name": "général", "position": 0 },
-            { "id": "11", "type": 0, "name": "règles", "position": 1, "permission_overwrites": [{ "id": "1", "type": 0, "allow": "0", "deny": "2048" }] },
-            { "id": "12", "type": 2, "name": "Vocal", "position": 2 }
-        ]),
-        S::NewMemberWelcome { .. } => json!({ "enabled": false, "welcome_message": { "author_ids": [], "message": "" }, "new_member_actions": [], "resource_channels": [{ "channel_id": "11", "title": "", "description": "" }] }),
+        S::Onboarding { guild } => json!({ "guild_id": guild, "enabled": onboarding_enabled(), "mode": 1,
+            "default_channel_ids": ["1002", "1003", "1004", "1006", "1008", "1009", "1010", "1012"],
+            "prompts": [{ "id": "1", "title": "Que veux-tu faire ?", "single_select": false, "required": false, "in_onboarding": true, "type": 0,
+              "options": [{ "id": "2", "title": "Discuter", "channel_ids": ["1009"], "role_ids": [] }, { "id": "3", "title": "Coder", "channel_ids": ["1007", "1008"], "role_ids": [] }] }] }),
+        S::Channels { guild } => {
+            let ch = |id: &str, kind: u64, name: &str, pos: u64, parent: Option<&str>| json!({ "id": id, "type": kind, "name": name, "position": pos, "parent_id": parent, "permission_overwrites": [] });
+            let mut v = vec![
+                ch("1001", 4, "Information", 0, None),
+                ch("1002", 0, "welcome", 0, Some("1001")),
+                ch("1003", 5, "announcements", 1, Some("1001")),
+                ch("1004", 0, "rules", 2, Some("1001")),
+                ch("1005", 4, "Text Channels", 1, None),
+                ch("1006", 0, "general", 0, Some("1005")),
+                ch("1007", 15, "help", 1, Some("1005")),
+                ch("1008", 0, "showcase", 2, Some("1005")),
+                ch("1009", 0, "off-topic", 3, Some("1005")),
+                ch("1010", 0, "memes", 4, Some("1005")),
+                ch("1011", 4, "Voice Channels", 2, None),
+                ch("1012", 2, "Lounge", 0, Some("1011")),
+                ch("1013", 2, "Pair Programming", 1, Some("1011")),
+                ch("1014", 13, "Stage", 2, Some("1011")),
+                ch("1015", 2, "AFK", 3, Some("1011")),
+            ];
+            for i in [2, 3] {
+                v[i]["permission_overwrites"] = json!([{ "id": guild.0.to_string(), "type": 0, "allow": "0", "deny": "2048" }]);
+            }
+            json!(v)
+        }
+        S::NewMemberWelcome { .. } => json!({ "enabled": false, "welcome_message": { "author_ids": ["2"], "message": "Bienvenue sur le serveur de démo !" },
+            "new_member_actions": [{ "channel_id": "1006", "action_type": 0, "title": "Dis bonjour", "description": "Présente-toi", "emoji": null, "icon": null }],
+            "resource_channels": [{ "channel_id": "1004", "title": "Règles", "description": "", "emoji": null, "icon": null }] }),
         S::Analytics { kind, .. } => match kind {
             AnalyticsKind::Engagement => json!([{ "visitors": 120, "communicators": 30 }, { "visitors": 100, "communicators": 30 }]),
             AnalyticsKind::Growth => json!([{ "new_members": 8 }, { "new_members": 10 }]),
