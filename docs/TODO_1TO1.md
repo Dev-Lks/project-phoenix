@@ -322,6 +322,6 @@ A box is checked only after the full path below. No shortcuts.
 
 - [ ] 🟡 Login: password, 2FA, QR (90%). Files: `ui/login.rs`. Parity: [docs/parity/states.md](parity/states.md)
   - [x] Check the QR flow again
-  - [x] Check the error states again (disabled / scheduled for deletion screen added; phone IP authorization and suspended page still missing, see parity/login.md)
+  - [x] Check the error states again (disabled / scheduled for deletion screen added; phone IP authorization and suspended page added, with flagged message, too late, COPPA, underage and DSA note cases, see parity/login.md)
 
 File paths are relative to `crates/phoenix-app/src/` unless they name another crate.

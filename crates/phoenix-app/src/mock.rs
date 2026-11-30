@@ -466,7 +466,7 @@ impl MockBackend {
     }
 }
 
-pub fn mock_suspended_hub(now: chrono::DateTime<chrono::Utc>) -> crate::backend::SuspendedHub {
+pub fn mock_suspended_hub(who: &str, now: chrono::DateTime<chrono::Utc>) -> Option<crate::backend::SuspendedHub> {
     let snowflake = |at: chrono::DateTime<chrono::Utc>| ((at.timestamp_millis() - 1_420_070_400_000).max(0) as u64) << 22;
     let day = chrono::Duration::days(1);
     let v = |at, description: &str, expires, guild: Option<(&str, bool)>| crate::backend::Violation {
@@ -475,18 +475,33 @@ pub fn mock_suspended_hub(now: chrono::DateTime<chrono::Utc>) -> crate::backend:
         expires: Some(expires),
         guild: guild.map(|(n, o)| (n.to_owned(), o)),
         explainer_link: Some("https://discord.com/safety/platform-manipulation-policy-explainer".to_owned()),
-        appealed: false,
+        ..Default::default()
     };
-    crate::backend::SuspendedHub {
-        appeal_eligible: true,
-        state: 500,
-        violations: vec![
-            v(now - chrono::Duration::hours(3), "Spam", now + day * 90, None),
-            v(now - day * 12, "Harassment", now + day * 60, None),
-            v(now - day * 40, "Raids", now + day * 30, Some(("Phoenix Lounge", true))),
-            v(now - day * 70, "Self-bots", now + day * 10, None),
-            v(now - day * 300, "Spam", now - day * 120, None),
-        ],
+    let hub = |violations| crate::backend::SuspendedHub { appeal_eligible: true, state: 500, violations, username: "phoenix".into(), ..Default::default() };
+    match who {
+        "suspended@phoenix.demo" => {
+            let mut spam = v(now - chrono::Duration::hours(3), "Spam", now + day * 90, None);
+            spam.flagged = Some(crate::backend::FlaggedMessage {
+                content: "Free Nitro for everyone, claim it here before it runs out!".into(),
+                attachments: vec!["nitro.png".into()],
+            });
+            Some(crate::backend::SuspendedHub {
+                dsa_eligible: true,
+                ..hub(vec![
+                    spam,
+                    v(now - day * 12, "Harassment", now + day * 60, None),
+                    v(now - day * 40, "Raids", now + day * 30, Some(("Phoenix Lounge", true))),
+                    v(now - day * 200, "Self-bots", now + day * 10, None),
+                    v(now - day * 300, "Spam", now - day * 120, None),
+                ])
+            })
+        }
+        "coppa@phoenix.demo" | "underage@phoenix.demo" => {
+            let mut age = v(now - day * 2, "Underage user", now + day * 365, None);
+            age.coppa = true;
+            Some(crate::backend::SuspendedHub { underage_decided: who == "underage@phoenix.demo", ..hub(vec![age]) })
+        }
+        _ => None,
     }
 }
 
@@ -764,8 +779,8 @@ impl Backend for MockBackend {
         Box::pin(async move {
             wait.await?;
             match who.as_deref() {
-                Some("suspended@phoenix.demo") => Ok(mock_suspended_hub(chrono::Utc::now())),
-                _ => Err(BackendError(crate::backend::SUSPENDED_EXPIRED.into())),
+                Some(w) => mock_suspended_hub(w, chrono::Utc::now()).ok_or_else(|| BackendError(crate::backend::SUSPENDED_EXPIRED.into())),
+                None => Err(BackendError(crate::backend::SUSPENDED_EXPIRED.into())),
             }
         })
     }
@@ -776,13 +791,13 @@ impl Backend for MockBackend {
         }
     }
 
-    fn request_suspended_review(&self, _violation: u64, _signal: Option<u8>) -> BoxFuture<()> {
+    fn request_suspended_review(&self, _violation: u64, _signal: Option<u8>, _note: String) -> BoxFuture<()> {
         let who = self.inner.lock().ok().and_then(|i| i.suspended.clone());
         let wait = self.delayed(|| ());
         Box::pin(async move {
             wait.await?;
             match who.as_deref() {
-                Some("suspended@phoenix.demo") => Ok(()),
+                Some("suspended@phoenix.demo" | "coppa@phoenix.demo") => Ok(()),
                 _ => Err(BackendError(crate::t!("login.appeal.error").to_string())),
             }
         })
@@ -818,7 +833,7 @@ impl Backend for MockBackend {
                 "disabled@phoenix.demo" if !undelete => Some(crate::backend::AccountStatus::Disabled),
                 "deleted@phoenix.demo" if !undelete => Some(crate::backend::AccountStatus::ScheduledForDeletion),
                 "location@phoenix.demo" if !ip_ok => Some(crate::backend::AccountStatus::PhoneAuthorization),
-                "suspended@phoenix.demo" | "suspended-expired@phoenix.demo" => Some(crate::backend::AccountStatus::Suspended),
+                "suspended@phoenix.demo" | "suspended-expired@phoenix.demo" | "coppa@phoenix.demo" | "underage@phoenix.demo" => Some(crate::backend::AccountStatus::Suspended),
                 _ => None,
             }
         {
@@ -1488,11 +1503,16 @@ mod tests {
         let (active, expired) = hub.split(chrono::Utc::now());
         assert_eq!((active.len(), expired.len()), (4, 1));
         assert!(active.windows(2).all(|w| w[0].id > w[1].id));
-        assert!(hub.appeal_eligible);
-        futures::executor::block_on(b.request_suspended_review(active[0].id, Some(0))).unwrap();
+        assert!(hub.appeal_eligible && hub.dsa_eligible);
+        assert!(active[0].flagged.is_some() && !active[0].appeal_window_expired(chrono::Utc::now()));
+        assert!(active[3].appeal_window_expired(chrono::Utc::now()));
+        futures::executor::block_on(b.request_suspended_review(active[0].id, Some(3), "note".into())).unwrap();
         b.close_suspended();
-        assert!(futures::executor::block_on(b.request_suspended_review(active[0].id, Some(0))).is_err());
+        assert!(futures::executor::block_on(b.request_suspended_review(active[0].id, Some(0), String::new())).is_err());
         assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, crate::backend::SUSPENDED_EXPIRED);
+        futures::executor::block_on(b.login(pw("underage@phoenix.demo"))).err().unwrap();
+        let hub = futures::executor::block_on(b.suspended_hub()).unwrap();
+        assert!(hub.underage_decided && hub.violations[0].coppa);
         futures::executor::block_on(b.login(pw("suspended-expired@phoenix.demo"))).err().unwrap();
         assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, crate::backend::SUSPENDED_EXPIRED);
         assert_eq!(AccountStatus::from_code(70007), Some(AccountStatus::PhoneAuthorization));

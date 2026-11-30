@@ -4,11 +4,12 @@ use gpui::{
     AnyElement, Context, FontWeight, HighlightStyle, InteractiveText, IntoElement, ParentElement, SharedString, Styled, StyledText,
     div, prelude::*, svg,
 };
+use gpui_component::input::Textarea;
 
 use crate::{
     app::PhoenixApp,
-    auth::gate::{self, Appeal, AppealStep, GUIDELINES_LINK, HELP_LINK, SIGNALS, TOS_LINK},
-    backend::Violation,
+    auth::gate::{self, AGE_VERIFICATION_LINK, Appeal, AppealStep, DSA_LINK, GUIDELINES_LINK, HELP_LINK, SIGNALS, SOMETHING_ELSE, TOS_LINK},
+    backend::{FlaggedMessage, Violation},
     theme::{c, generated::idx, tok, z},
     ui::controls::{BtnKind, button, radio_option},
 };
@@ -127,9 +128,100 @@ fn policy_url(v: &Violation) -> SharedString {
     }
 }
 
-fn appeal_line(v: &Violation, cx: &mut Cx) -> AnyElement {
+pub const SENT_ART: &str = "https://discord.com/assets/60e9812b94a3894e.png";
+
+#[derive(Clone, Copy)]
+struct Flags {
+    dsa: bool,
+    age: bool,
+    underage: bool,
+}
+
+fn flags(app: &PhoenixApp, v: &Violation) -> Flags {
+    Flags { dsa: gate::dsa_eligible(app), age: gate::age_verify(app, v), underage: gate::underage_decided(app, v) }
+}
+
+fn username(app: &PhoenixApp) -> String {
+    match &app.login_ui.suspended.hub {
+        gate::HubState::Ready(h) => h.username.clone(),
+        _ => String::new(),
+    }
+}
+
+fn flagged_preview(f: &FlaggedMessage, name: &str) -> gpui::Div {
+    let initial = name.chars().next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default();
+    let avatar = div()
+        .size(z(40.))
+        .flex_none()
+        .rounded_full()
+        .bg(c(tok(idx::BACKGROUND_BRAND)))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(text(initial, 16., 20., FontWeight::SEMIBOLD, idx::WHITE));
+    let mut body = div().flex_1().min_w_0().flex().flex_col().gap(z(2.)).child(text(name.to_owned(), 16., 22., FontWeight::MEDIUM, idx::TEXT_STRONG));
+    if !f.content.is_empty() {
+        body = body.child(text(f.content.clone(), 16., 22., FontWeight::NORMAL, idx::TEXT_DEFAULT));
+    }
+    for (i, a) in f.attachments.iter().enumerate() {
+        body = body.child(
+            div()
+                .id(("appeal-flagged-file", i))
+                .mt(z(4.))
+                .p(z(12.))
+                .rounded(z(8.))
+                .border_1()
+                .border_color(c(tok(idx::BORDER_SUBTLE)))
+                .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
+                .flex()
+                .items_center()
+                .gap(z(8.))
+                .child(svg().path(crate::icons::path("image")).size(z(20.)).flex_none().text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+                .child(div().flex_1().min_w_0().truncate().child(text(a.clone(), 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT))),
+        );
+    }
+    div()
+        .flex()
+        .flex_col()
+        .gap(z(8.))
+        .child(section_label(crate::t!("login.appeal.recent_activity"), false))
+        .child(
+            div()
+                .p(z(12.))
+                .rounded(z(8.))
+                .border_1()
+                .border_color(c(tok(idx::BORDER_SUBTLE)))
+                .flex()
+                .gap(z(16.))
+                .child(avatar)
+                .child(body),
+        )
+}
+
+fn too_late() -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(z(4.))
+        .child(text(crate::t!("login.appeal.too_late"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT))
+        .child(text(crate::t!("login.appeal.too_late_d"), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED))
+        .into_any_element()
+}
+
+fn underage_sections() -> Vec<AnyElement> {
+    vec![
+        div().flex().flex_col().gap(z(8.)).child(section_label(crate::t!("login.appeal.means"), true)).child(bullet(crate::t!("login.appeal.underage_deleted"))).into_any_element(),
+        div().flex().flex_col().gap(z(8.)).child(section_label(crate::t!("login.appeal.can_do"), true)).child(bullet(crate::t!("login.appeal.underage_review"))).into_any_element(),
+        linked("appeal-future-links", &crate::t!("login.appeal.future_accounts"), &[TOS_LINK, GUIDELINES_LINK], 14., 18., idx::TEXT_MUTED).into_any_element(),
+    ]
+}
+
+fn appeal_line(v: &Violation, age: bool, cx: &mut Cx) -> AnyElement {
     if v.appealed {
         return text(crate::t!("login.appeal.requested"), 16., 20., FontWeight::NORMAL, idx::TEXT_MUTED).into_any_element();
+    }
+    if !age && v.appeal_window_expired(chrono::Utc::now()) {
+        return too_late();
     }
     let (plain, ranges) = bracket_links(&crate::t!("login.appeal.let_us_know"));
     let styled = StyledText::new(plain).with_highlights(ranges.iter().map(|r| (r.clone(), link_style())));
@@ -138,13 +230,13 @@ fn appeal_line(v: &Violation, cx: &mut Cx) -> AnyElement {
         .text_size(z(16.))
         .line_height(z(20.))
         .text_color(c(tok(idx::TEXT_MUTED)))
-        .child(InteractiveText::new("appeal-let-us-know", styled).on_click(ranges, move |_, _, cx| {
-            let _ = this.update(cx, gate::let_us_know);
+        .child(InteractiveText::new("appeal-let-us-know", styled).on_click(ranges, move |_, window, cx| {
+            let _ = this.update(cx, |a, cx| gate::let_us_know(a, window, cx));
         }))
         .into_any_element()
 }
 
-fn detail_card(v: &Violation, cx: &mut Cx) -> AnyElement {
+fn detail_card(v: &Violation, f: Flags, name: &str, cx: &mut Cx) -> AnyElement {
     let (body, range) = super::login_gate::violation_text(v);
     let bold = HighlightStyle { font_weight: Some(FontWeight::BOLD), ..Default::default() };
     let heading = div()
@@ -194,10 +286,15 @@ fn detail_card(v: &Violation, cx: &mut Cx) -> AnyElement {
             idx::TEXT_DEFAULT,
         )))
         .child(policy)
-        .child(div().mt(z(16.)).child(appeal_line(v, cx)));
+        .child(div().mt(z(16.)).child(appeal_line(v, f.age, cx)));
+    let mut body = div().id("appeal-detail-body").overflow_y_scroll().p(z(24.)).flex().flex_col().gap(z(24.));
+    if let Some(flagged) = &v.flagged {
+        body = body.child(flagged_preview(flagged, name));
+    }
+    body = if f.underage { body.children(underage_sections()) } else { body.child(means).child(can_do) };
     card(600.)
         .child(div().pt(z(24.)).px(z(24.)).child(heading))
-        .child(div().id("appeal-detail-body").overflow_y_scroll().p(z(24.)).flex().flex_col().gap(z(24.)).child(means).child(can_do))
+        .child(body)
         .child(close_button("appeal-detail-close", gate::close_detail, cx))
         .into_any_element()
 }
@@ -220,13 +317,17 @@ fn footer(children: Vec<AnyElement>) -> gpui::Div {
     div().px(z(24.)).pb(z(24.)).pt(z(8.)).flex().flex_row_reverse().gap(z(8.)).children(children)
 }
 
-fn speed_bump(v: &Violation, cx: &mut Cx) -> Vec<AnyElement> {
-    let body = div()
-        .px(z(24.))
-        .pb(z(16.))
-        .flex()
-        .flex_col()
-        .gap(z(8.))
+fn speed_bump(v: &Violation, f: Flags, name: &str, cx: &mut Cx) -> Vec<AnyElement> {
+    let mut body = div().px(z(24.)).pb(z(16.)).flex().flex_col().gap(z(8.));
+    if let Some(flagged) = &v.flagged {
+        body = body.child(div().mb(z(8.)).child(flagged_preview(flagged, name)));
+    }
+    let link = if v.coppa {
+        row_link("appeal-age-link", crate::t!("login.appeal.age_verify"), AGE_VERIFICATION_LINK.into())
+    } else {
+        row_link("appeal-policy-link", crate::t!("login.appeal.policy_link"), policy_url(v))
+    };
+    let mut body = body
         .child(text(crate::t!("login.appeal.policy"), 12., 16., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT))
         .child(
             div()
@@ -235,13 +336,30 @@ fn speed_bump(v: &Violation, cx: &mut Cx) -> Vec<AnyElement> {
                 .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
                 .child(text(capitalize(&v.description), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT)),
         )
-        .child(row_link("appeal-policy-link", crate::t!("login.appeal.policy_link"), policy_url(v)));
-    let next = button("appeal-next", crate::t!("login.appeal.next"), BtnKind::Primary).on_click(cx.listener(|a, _, _, cx| gate::appeal_next(a, cx)));
-    vec![
-        header(crate::t!("login.appeal.title"), crate::t!("login.appeal.mistake")).into_any_element(),
-        body.into_any_element(),
-        footer(vec![next.into_any_element()]).into_any_element(),
-    ]
+        .child(link);
+    if !v.coppa && f.dsa {
+        body = body.child(div().mt(z(8.)).child(linked("appeal-dsa", &crate::t!("login.appeal.dsa"), &[DSA_LINK], 12., 16., idx::TEXT_DEFAULT)));
+    }
+    let mut out = vec![header(crate::t!("login.appeal.title"), crate::t!("login.appeal.mistake")).into_any_element(), body.into_any_element()];
+    if !v.coppa {
+        let next = button("appeal-next", crate::t!("login.appeal.next"), BtnKind::Primary).on_click(cx.listener(|a, _, _, cx| gate::appeal_next(a, cx)));
+        out.push(footer(vec![next.into_any_element()]).into_any_element());
+    }
+    out
+}
+
+fn note_box(appeal: &Appeal) -> Option<gpui::Div> {
+    let note = appeal.note.as_ref()?;
+    Some(
+        div()
+            .p(z(8.))
+            .rounded(z(8.))
+            .border_1()
+            .border_color(c(tok(idx::INPUT_BORDER_DEFAULT)))
+            .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
+            .text_size(z(16.))
+            .child(Textarea::new(note).appearance(false).bordered(false)),
+    )
 }
 
 pub fn capitalize(s: &str) -> String {
@@ -261,8 +379,13 @@ fn collect_signal(appeal: &Appeal, cx: &mut Cx) -> Vec<AnyElement> {
                 .p(z(12.))
                 .bg(c(tok(if selected { idx::BACKGROUND_MOD_NORMAL } else { idx::BACKGROUND_MOD_SUBTLE })))
                 .hover(|d| d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-                .on_click(cx.listener(move |a, _, _, cx| gate::select_signal(a, s, cx))),
+                .on_click(cx.listener(move |a, _, window, cx| gate::select_signal(a, s, window, cx))),
         );
+    }
+    if appeal.signal == Some(SOMETHING_ELSE)
+        && let Some(note) = note_box(appeal)
+    {
+        list = list.child(note).child(text(crate::t!("login.appeal.note_hint"), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED));
     }
     list = list.child(div().mt(z(8.)).child(linked(
         "appeal-false-reports",
@@ -283,8 +406,30 @@ fn collect_signal(appeal: &Appeal, cx: &mut Cx) -> Vec<AnyElement> {
 
 fn confirm(appeal: &Appeal, v: &Violation, cx: &mut Cx) -> Vec<AnyElement> {
     let mut body = div().px(z(24.)).pb(z(16.)).flex().flex_col().gap(z(16.));
+    let note = appeal.note_text(cx);
+    let mut items = div().flex().flex_col().gap(z(8.));
     if let Some(s) = appeal.signal {
-        body = body.child(bullet(gate::signal_label(s)));
+        items = items.child(bullet(gate::signal_label(s)));
+    }
+    if !note.is_empty() {
+        items = items.child(bullet(note.clone()));
+    }
+    body = body.child(items);
+    if appeal.note.is_some() {
+        let label = if note.is_empty() { crate::t!("login.appeal.add_details") } else { crate::t!("login.appeal.edit_details") };
+        body = body.child(
+            div()
+                .id("appeal-note-toggle")
+                .cursor_pointer()
+                .hover(|s| s.underline())
+                .on_click(cx.listener(|a, _, _, cx| gate::toggle_note(a, cx)))
+                .child(text(label, 16., 20., FontWeight::MEDIUM, idx::TEXT_LINK)),
+        );
+        if appeal.editing_note
+            && let Some(b) = note_box(appeal)
+        {
+            body = body.child(b);
+        }
     }
     body = body
         .child(
@@ -320,16 +465,18 @@ fn sent(cx: &mut Cx) -> Vec<AnyElement> {
         .child(row_link("appeal-guidelines", crate::t!("login.appeal.guidelines"), GUIDELINES_LINK.into()))
         .child(row_link("appeal-enforce", crate::t!("login.appeal.enforce"), HELP_LINK.into()));
     let done = button("appeal-done", crate::t!("login.appeal.done"), BtnKind::Primary).w_full().on_click(cx.listener(|a, _, _, cx| gate::appeal_next(a, cx)));
+    let art = div().pt(z(24.)).flex().justify_center().child(gpui::img(SharedString::from(SENT_ART)).w(z(258.)).h(z(235.)).object_fit(gpui::ObjectFit::Contain));
     vec![
+        art.into_any_element(),
         header(crate::t!("login.appeal.sent_title"), crate::t!("login.appeal.sent_body")).into_any_element(),
         body.into_any_element(),
         div().px(z(24.)).pb(z(24.)).child(done).into_any_element(),
     ]
 }
 
-fn appeal_card(appeal: &Appeal, v: &Violation, cx: &mut Cx) -> AnyElement {
+fn appeal_card(appeal: &Appeal, v: &Violation, f: Flags, name: &str, cx: &mut Cx) -> AnyElement {
     let children = match appeal.step {
-        AppealStep::SpeedBump => speed_bump(v, cx),
+        AppealStep::SpeedBump => speed_bump(v, f, name, cx),
         AppealStep::Signal => collect_signal(appeal, cx),
         AppealStep::Confirm => confirm(appeal, v, cx),
         AppealStep::Sent => sent(cx),
@@ -363,10 +510,12 @@ pub fn layers(app: &PhoenixApp, cx: &mut Cx) -> Vec<AnyElement> {
     let mut out = Vec::new();
     let Some(id) = view.detail else { return out };
     let Some(v) = gate::violation(app, id).cloned() else { return out };
-    let detail = detail_card(&v, cx);
+    let f = flags(app, &v);
+    let name = username(app);
+    let detail = detail_card(&v, f, &name, cx);
     out.push(overlay("appeal-detail-layer", detail, gate::close_detail, cx));
     if let Some(appeal) = view.appeal.clone() {
-        let card = appeal_card(&appeal, &v, cx);
+        let card = appeal_card(&appeal, &v, f, &name, cx);
         out.push(overlay("appeal-layer", card, gate::close_appeal, cx));
     }
     out

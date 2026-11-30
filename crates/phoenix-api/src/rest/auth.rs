@@ -64,6 +64,26 @@ pub struct SafetyClassification {
     pub explainer_link: Option<String>,
     #[serde(default)]
     pub appeal_status: Option<serde_json::Value>,
+    #[serde(default)]
+    pub is_coppa: Option<bool>,
+    #[serde(default)]
+    pub flagged_content: Option<Vec<SafetyFlaggedContent>>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct SafetyFlaggedAttachment {
+    #[serde(default)]
+    pub filename: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct SafetyFlaggedContent {
+    #[serde(default, rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub content: String,
+    #[serde(default)]
+    pub attachments: Vec<SafetyFlaggedAttachment>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -82,6 +102,14 @@ pub struct SafetyHub {
     pub account_standing: SafetyAccountStanding,
     #[serde(default)]
     pub is_appeal_eligible: bool,
+    #[serde(default)]
+    pub is_dsa_eligible: Option<bool>,
+    #[serde(default)]
+    pub appeal_eligibility: Option<Vec<u8>>,
+    #[serde(default)]
+    pub manual_review_decided_underage: Option<bool>,
+    #[serde(default)]
+    pub username: Option<String>,
 }
 
 impl RestClient {
@@ -247,7 +275,7 @@ mod tests {
             ("400 Bad Request", r#"{"message":"Account suspended","code":20013,"suspended_user_token":"sut"}"#),
             (
                 "200 OK",
-                r#"{"classifications":[{"id":"1300000000000000000","description":"Spam","max_expiration_time":"2099-01-01T00:00:00+00:00","explainer_link":"https://discord.com/safety/spam"}],"guild_classifications":[{"id":"1200000000000000000","description":"Raids","guild_metadata":{"name":"Srv","member_type":1}}],"account_standing":{"state":500},"username":"u","is_appeal_eligible":true}"#,
+                r#"{"classifications":[{"id":"1300000000000000000","description":"Spam","max_expiration_time":"2099-01-01T00:00:00+00:00","explainer_link":"https://discord.com/safety/spam","is_coppa":true,"flagged_content":[{"type":"message","content":"buy now","attachments":[{"filename":"a.png"}]}]}],"guild_classifications":[{"id":"1200000000000000000","description":"Raids","guild_metadata":{"name":"Srv","member_type":1}}],"account_standing":{"state":500},"username":"u","is_appeal_eligible":true,"is_dsa_eligible":true,"appeal_eligibility":[3],"manual_review_decided_underage":false}"#,
             ),
             ("400 Bad Request", r#"{"message":"Invalid token","code":20087}"#),
             ("204 No Content", ""),
@@ -262,7 +290,11 @@ mod tests {
         assert_eq!(hub.guild_classifications.as_ref().unwrap()[0].guild_metadata.as_ref().unwrap().member_type, Some(1));
         let expired = timeout(rest.suspended_safety_hub("old")).await.unwrap_err();
         assert!(matches!(&expired, Error::Api { body, .. } if body.code == 20087));
-        assert!(hub.is_appeal_eligible);
+        assert!(hub.is_appeal_eligible && hub.is_dsa_eligible == Some(true));
+        assert_eq!(hub.appeal_eligibility.as_deref(), Some(&[3u8][..]));
+        assert_eq!(hub.classifications[0].is_coppa, Some(true));
+        let flagged = hub.classifications[0].flagged_content.clone().unwrap_or_default();
+        assert_eq!((flagged[0].kind.as_str(), flagged[0].content.as_str(), flagged[0].attachments[0].filename.as_str()), ("message", "buy now", "a.png"));
         assert!(hub.classifications[0].appeal_status.is_none());
         assert_eq!(hub.classifications[0].explainer_link.as_deref(), Some("https://discord.com/safety/spam"));
         timeout(rest.request_suspended_review("sut", "1300000000000000000", Some(3), "")).await.unwrap();

@@ -660,7 +660,11 @@ fn main() -> anyhow::Result<()> {
             "login-deletion" => "deleted@phoenix.demo",
             "login-location" | "login-location-partial" | "login-location-error" => "location@phoenix.demo",
             "login-suspended" | "login-suspended-open" | "login-suspended-detail" | "login-suspended-appeal" | "login-suspended-appeal-confirm"
-            | "login-suspended-appeal-sent" => "suspended@phoenix.demo",
+            | "login-suspended-appeal-sent" | "login-suspended-appeal-note" | "login-suspended-appeal-confirm-note" | "login-suspended-too-late" => {
+                "suspended@phoenix.demo"
+            }
+            "login-suspended-coppa" | "login-suspended-coppa-appeal" => "coppa@phoenix.demo",
+            "login-suspended-underage" => "underage@phoenix.demo",
             "login-suspended-expired" => "suspended-expired@phoenix.demo",
             _ => "mfa@phoenix.demo",
         };
@@ -703,24 +707,32 @@ fn main() -> anyhow::Result<()> {
                         auth::gate::toggle(app, 0, cx);
                         auth::gate::toggle(app, 1, cx);
                     }
-                    "login-suspended-detail" | "login-suspended-appeal" | "login-suspended-appeal-confirm" | "login-suspended-appeal-sent" => {
+                    sc if sc.starts_with("login-suspended-") && sc != "login-suspended-expired" => {
                         auth::gate::toggle(app, 0, cx);
-                        let first = match &app.login_ui.suspended.hub {
-                            auth::gate::HubState::Ready(hub) => hub.split(chrono::Utc::now()).0.first().map(|v| v.id),
-                            _ => None,
+                        let active = match &app.login_ui.suspended.hub {
+                            auth::gate::HubState::Ready(hub) => hub.split(chrono::Utc::now()).0,
+                            _ => Vec::new(),
                         };
-                        if let Some(id) = first {
+                        let pick = if sc == "login-suspended-too-late" { active.get(3) } else { active.first() };
+                        if let Some(id) = pick.map(|v| v.id) {
                             auth::gate::open_detail(app, id, cx);
-                            if scene != "login-suspended-detail" {
-                                auth::gate::let_us_know(app, cx);
-                                auth::gate::appeal_next(app, cx);
-                                auth::gate::select_signal(app, 0, cx);
+                            let appeal = sc.contains("appeal");
+                            if appeal {
+                                auth::gate::let_us_know(app, window, cx);
                             }
-                            if scene.ends_with("confirm") || scene.ends_with("sent") {
+                            if appeal && !sc.starts_with("login-suspended-coppa") {
                                 auth::gate::appeal_next(app, cx);
-                            }
-                            if scene.ends_with("sent") {
-                                auth::gate::appeal_next(app, cx);
+                                let note = sc.ends_with("note");
+                                auth::gate::select_signal(app, if note { auth::gate::SOMETHING_ELSE } else { 0 }, window, cx);
+                                if note && let Some(n) = app.login_ui.suspended.appeal.as_ref().and_then(|a| a.note.clone()) {
+                                    n.update(cx, |s, cx| s.set_value("The message was a joke between friends, not an advert.", window, cx));
+                                }
+                                if sc.contains("confirm") || sc.ends_with("sent") {
+                                    auth::gate::appeal_next(app, cx);
+                                }
+                                if sc.ends_with("sent") {
+                                    auth::gate::appeal_next(app, cx);
+                                }
                             }
                         }
                     }

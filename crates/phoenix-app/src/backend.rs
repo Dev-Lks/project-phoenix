@@ -45,7 +45,13 @@ impl AccountStatus {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FlaggedMessage {
+    pub content: String,
+    pub attachments: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Violation {
     pub id: u64,
     pub description: String,
@@ -53,6 +59,22 @@ pub struct Violation {
     pub guild: Option<(String, bool)>,
     pub explainer_link: Option<String>,
     pub appealed: bool,
+    pub coppa: bool,
+    pub flagged: Option<FlaggedMessage>,
+}
+
+pub const APPEAL_WINDOW_DAYS: i64 = 182;
+
+impl Violation {
+    pub fn appeal_window_expired(&self, now: chrono::DateTime<chrono::Utc>) -> bool {
+        let created = 1_420_070_400_000 + (self.id >> 22) as i64;
+        now.timestamp_millis() - created > APPEAL_WINDOW_DAYS * 86_400_000
+    }
+}
+
+pub fn flagged_media(filename: &str) -> bool {
+    let ext = filename.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "gif" | "webp" | "avif" | "mp4" | "webm" | "mov")
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -60,6 +82,10 @@ pub struct SuspendedHub {
     pub state: u64,
     pub violations: Vec<Violation>,
     pub appeal_eligible: bool,
+    pub dsa_eligible: bool,
+    pub age_verify: bool,
+    pub underage_decided: bool,
+    pub username: String,
 }
 
 impl SuspendedHub {
@@ -362,7 +388,7 @@ pub trait Backend: Send + Sync + 'static {
         Box::pin(async { Err(BackendError(SUSPENDED_EXPIRED.into())) })
     }
     fn close_suspended(&self) {}
-    fn request_suspended_review(&self, _violation: u64, _signal: Option<u8>) -> BoxFuture<()> {
+    fn request_suspended_review(&self, _violation: u64, _signal: Option<u8>, _note: String) -> BoxFuture<()> {
         Box::pin(async { Err(BackendError(String::new())) })
     }
     fn shutdown(&self) {}

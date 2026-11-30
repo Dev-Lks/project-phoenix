@@ -86,7 +86,17 @@ pub(super) fn violation(c: phoenix_api::rest::auth::SafetyClassification) -> Opt
         guild: c.guild_metadata.map(|g| (g.name, g.member_type == Some(1))),
         explainer_link: c.explainer_link,
         appealed: c.appeal_status.is_some_and(|s| !s.is_null()),
+        coppa: c.is_coppa.unwrap_or(false),
+        flagged: c.flagged_content.and_then(|f| f.into_iter().next()).and_then(flagged),
     })
+}
+
+fn flagged(f: phoenix_api::rest::auth::SafetyFlaggedContent) -> Option<crate::backend::FlaggedMessage> {
+    let attachments: Vec<String> = f.attachments.into_iter().map(|a| a.filename).filter(|n| crate::backend::flagged_media(n)).collect();
+    if f.kind != "message" || (f.content.is_empty() && attachments.is_empty()) {
+        return None;
+    }
+    Some(crate::backend::FlaggedMessage { content: f.content, attachments })
 }
 
 fn review_err(e: ApiError) -> BackendError {
@@ -160,15 +170,24 @@ impl DiscordBackend {
             let rest = RestClient::unauthenticated(inner.props.clone());
             let hub = rest.suspended_safety_hub(token.expose()).await.map_err(hub_err)?;
             let violations = hub.classifications.into_iter().chain(hub.guild_classifications.unwrap_or_default()).filter_map(violation).collect();
-            Ok(crate::backend::SuspendedHub { state: hub.account_standing.state, violations, appeal_eligible: hub.is_appeal_eligible })
+            let eligibility = hub.appeal_eligibility.unwrap_or_default();
+            Ok(crate::backend::SuspendedHub {
+                state: hub.account_standing.state,
+                violations,
+                appeal_eligible: hub.is_appeal_eligible,
+                dsa_eligible: hub.is_dsa_eligible.unwrap_or(false),
+                age_verify: eligibility.iter().any(|e| matches!(e, 3 | 4)),
+                underage_decided: hub.manual_review_decided_underage.unwrap_or(false),
+                username: hub.username.unwrap_or_default(),
+            })
         })
     }
 
-    pub(super) fn request_suspended_review_impl(&self, violation: u64, signal: Option<u8>) -> BoxFuture<()> {
+    pub(super) fn request_suspended_review_impl(&self, violation: u64, signal: Option<u8>, note: String) -> BoxFuture<()> {
         self.spawn(move |inner| async move {
             let token = inner.suspended_token.lock().clone().ok_or_else(|| err(crate::backend::SUSPENDED_EXPIRED))?;
             let rest = RestClient::unauthenticated(inner.props.clone());
-            rest.request_suspended_review(token.expose(), &violation.to_string(), signal, "").await.map_err(review_err)
+            rest.request_suspended_review(token.expose(), &violation.to_string(), signal, &note).await.map_err(review_err)
         })
     }
 

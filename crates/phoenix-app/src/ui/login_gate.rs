@@ -376,8 +376,7 @@ mod tests {
             description: "Spam".into(),
             expires: None,
             guild: guild.map(|(n, o)| (n.to_owned(), o)),
-            explainer_link: None,
-            appealed: false,
+            ..Default::default()
         };
         let (text, range) = super::violation_text(&v(None));
         assert_eq!(&text[range], "Spam");
@@ -443,7 +442,7 @@ mod tests {
         window.update(cx, |app, window, cx| login(app, "suspended@phoenix.demo", window, cx)).unwrap();
         cx.run_until_parked();
         window
-            .update(cx, |app, _, cx| {
+            .update(cx, |app, window, cx| {
                 assert_eq!(app.login_account, Some(AccountStatus::Suspended));
                 let gate::HubState::Ready(hub) = &app.login_ui.suspended.hub else { panic!("hub not loaded") };
                 assert_eq!(hub.state, 500);
@@ -454,14 +453,22 @@ mod tests {
                 gate::more(app, 0, 4, cx);
                 assert_eq!(app.login_ui.suspended.shown(0, 4), 4);
                 gate::open_detail(app, id, cx);
-                gate::let_us_know(app, cx);
+                gate::let_us_know(app, window, cx);
                 assert_eq!(app.login_ui.suspended.appeal.as_ref().map(|a| a.step), Some(gate::AppealStep::SpeedBump));
+                assert!(app.login_ui.suspended.appeal.as_ref().is_some_and(|a| a.note.is_some()));
                 gate::appeal_back(app, cx);
                 assert!(app.login_ui.suspended.appeal.is_none());
                 assert_eq!(app.login_ui.suspended.detail, Some(id));
-                gate::let_us_know(app, cx);
+                gate::let_us_know(app, window, cx);
                 gate::appeal_next(app, cx);
-                gate::select_signal(app, 2, cx);
+                gate::select_signal(app, gate::SOMETHING_ELSE, window, cx);
+                let note = app.login_ui.suspended.appeal.as_ref().and_then(|a| a.note.clone()).unwrap();
+                note.update(cx, |s, cx| s.set_value("context", window, cx));
+                assert_eq!(app.login_ui.suspended.appeal.as_ref().unwrap().note_text(cx), "context");
+                gate::select_signal(app, 2, window, cx);
+                assert_eq!(app.login_ui.suspended.appeal.as_ref().unwrap().note_text(cx), "");
+                gate::toggle_note(app, cx);
+                assert!(app.login_ui.suspended.appeal.as_ref().unwrap().editing_note);
                 gate::appeal_next(app, cx);
                 assert_eq!(app.login_ui.suspended.appeal.as_ref().map(|a| a.step), Some(gate::AppealStep::Confirm));
                 gate::appeal_next(app, cx);

@@ -744,8 +744,8 @@ impl Backend for DiscordBackend {
         self.inner.suspended_token.lock().take();
     }
 
-    fn request_suspended_review(&self, violation: u64, signal: Option<u8>) -> BoxFuture<()> {
-        self.request_suspended_review_impl(violation, signal)
+    fn request_suspended_review(&self, violation: u64, signal: Option<u8>, note: String) -> BoxFuture<()> {
+        self.request_suspended_review_impl(violation, signal, note)
     }
 
     fn shutdown(&self) {
