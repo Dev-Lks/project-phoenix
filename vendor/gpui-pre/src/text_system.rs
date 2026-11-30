@@ -1046,7 +1046,7 @@ impl WindowTextSystem {
         }
 
         let layout = self.line_layout_cache.layout_line(
-            &SharedString::new(text),
+            text,
             font_size,
             &font_runs,
             force_width,
