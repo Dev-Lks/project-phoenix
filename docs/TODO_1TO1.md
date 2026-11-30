@@ -1,15 +1,15 @@
 # Road to 1:1: the todo list
 
-**Progress: 86%** of a 1:1 match with the official Discord client (2026).
+**Progress: 89%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed
 
-We listed everything the 2026 client offers: pages, views, modals, popouts, menus and features. That gives 55 items: 26 done, 23 partial, 6 missing.
+We listed everything the 2026 client offers: pages, views, modals, popouts, menus and features. That gives 55 items: 28 done, 22 partial, 4 missing.
 
 - Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
 - Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 89.8 / 104 = 86%.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 92.5 / 104 = 89%.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -27,7 +27,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Home | 77% |
 | Navigation | 96% |
 | Voice | 82% |
-| Server | 62% |
+| Server | 83% |
 
 ## Difficulty
 
@@ -196,7 +196,7 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Connections, linked accounts (85%). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] Nitro promo card
 
-### Server (62%)
+### Server (83%)
 
 - [x] Create a channel or category
 - [x] Server notifications and privacy
@@ -209,14 +209,20 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Audit log (older pages on scroll like the client: 832d4a81b)
   - [ ] 🟡 Community, onboarding
   - [x] Server Tag screen: conversation preview with the client's own sample avatars (read from the cached chunk), the live tag and badge on Lily, the current-tag card with the adopt button, and the lead text links to Server Profile and Access
-- [ ] 🟡 Channel settings (50%). Files: `ui/modals/channel_settings.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
+- [x] Channel settings (wt/srv-chan-events, real account renders 30/11). Files: `ui/modals/channel_settings.rs`. Parity: [docs/parity/channel-settings.md](parity/channel-settings.md)
   - [x] Overview and permissions
-  - [ ] Full editing
-  - [ ] Webhooks
-  - [ ] Integrations
+  - [x] Full editing through the unsaved changes bar (`PATCH /channels/{id}` body measured live)
+  - [x] Webhooks: create, rename, avatar, move to another channel, delete
+  - [x] Integrations and invites
 - [ ] 🟡 Member moderation: kick, ban, timeout (70%): modals exist, check the flows against the client. Files: `ui/modals/member.rs`, `actions/admin.rs`. Parity: [docs/parity/context-menus.md](parity/context-menus.md)
-- [ ] 🟡 Onboarding, rules, membership screen (0%). Files: new modal. Parity: [docs/parity/navigation.md](parity/navigation.md)
-- [ ] 🟡 Scheduled events (0%). Files: new view, `phoenix-api`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+- [ ] 🟡 Onboarding, rules, membership screen (67%). Files: `ui/join_flow.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+  - [x] Onboarding questions: cover, two column option cards, Skip / Next / Finish (wt/srv-chan-events, d88c58679)
+  - [x] Rules step that waits for the last rule (wt/srv-chan-events, d88c58679)
+  - [ ] Application form for manual approval servers, option emoji and member counts, connections step
+- [x] Scheduled events (wt/srv-chan-events check 30/11). Files: `ui/events.rs`, `ui/modals/create_event.rs`. Parity: [docs/parity/forum.md](parity/forum.md), [docs/parity/inventory.md](parity/inventory.md)
+  - [x] Events list from the server header
+  - [x] Create an event (stepped modal)
+  - [x] Event card, details, Interested, copy link and calendar menu
 
 ### Themes (80%)
 
