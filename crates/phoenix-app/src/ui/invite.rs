@@ -370,6 +370,7 @@ fn invite_dialog(app: &PhoenixApp, dialog: &InviteDialog, cx: &mut Context<Phoen
 pub fn render(app: &PhoenixApp, ov: &Overlay, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
     match ov {
         Overlay::JoinServer => crate::ui::add_server::render_modal(app, window, cx),
+        Overlay::GuildTemplate => crate::ui::guild_template::render(app, window, cx),
         Overlay::InviteLink(dialog) => invite_dialog(app, dialog, cx),
         Overlay::LeaveGuild(g) => {
             let g = *g;

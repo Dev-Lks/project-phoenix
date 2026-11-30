@@ -2189,6 +2189,16 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "addserver" => app.open_add_server(window, cx),
+                "addserverstep" => {
+                    app.open_add_server(window, cx);
+                    phoenix_app::ui::add_server::set_step(match arg.as_str() {
+                        "intent" => phoenix_app::ui::add_server::Step::Intent,
+                        "customize" => phoenix_app::ui::add_server::Step::Customize,
+                        "join" => phoenix_app::ui::add_server::Step::Join,
+                        _ => phoenix_app::ui::add_server::Step::Templates,
+                    });
+                }
+                "template" => app.open_template_link(if arg.is_empty() { "hgM48av5Q69A".into() } else { arg.clone() }, cx),
                 "favmenu" => phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Favorites, gpui::point(px(40.), px(130.)), window),
                 "favaddmenu" => phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::FavoritesAdd, gpui::point(px(300.), px(70.)), window),
                 "favheader" => {

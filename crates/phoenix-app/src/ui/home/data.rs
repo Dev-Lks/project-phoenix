@@ -140,6 +140,8 @@ pub enum NavRequest {
     TopEmojis(Id),
     AcceptInvite(String),
     CreateGuild { name: String, icon: Option<String>, template: Option<String>, community: Option<bool> },
+    ResolveTemplate(String),
+    CreateFromTemplate { code: String, name: String, icon: Option<String> },
     FetchOnboarding(Id),
     SubmitOnboarding { guild: Id, options: Vec<String>, prompts: Vec<String> },
     FetchMemberVerification(Id),
@@ -207,6 +209,7 @@ pub struct InviteDialog {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Overlay {
     JoinServer,
+    GuildTemplate,
     InviteLink(InviteDialog),
     LeaveGuild(Id),
     Stub(SharedString),

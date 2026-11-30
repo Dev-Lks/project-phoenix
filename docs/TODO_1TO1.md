@@ -1,15 +1,15 @@
 # Road to 1:1: the todo list
 
-**Progress: 76%** of a 1:1 match with the official Discord client (2026).
+**Progress: 80%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed
 
-We listed everything the 2026 client offers: pages, views, modals, popouts, menus and features. That gives 55 items: 22 done, 26 partial, 7 missing.
+We listed everything the 2026 client offers: pages, views, modals, popouts, menus and features. That gives 55 items: 23 done, 26 partial, 6 missing.
 
 - Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
 - Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 79.2 / 104 = 76%.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 83.4 / 104 = 80%.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -25,7 +25,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Settings | 80% |
 | Themes | 80% |
 | Home | 77% |
-| Navigation | 74% |
+| Navigation | 96% |
 | Voice | 65% |
 | Server | 53% |
 
@@ -62,7 +62,7 @@ A box is checked only after the full path below. No shortcuts.
 
 - [ ] 🟡 Unsaved changes bar (**in progress**). In every settings page, user and server, the client collects changes and shows the "Careful, you have unsaved changes!" bar at the bottom with Reset and Save Changes. The bar shakes if you try to leave, and everything is saved at once. Phoenix saves on each click today. Files: `ui/settings`, `ui/modals/server_settings/`. Parity: [docs/parity/settings.md](parity/settings.md)
 
-### Navigation (74%)
+### Navigation (96%)
 
 - [x] Server bar, folders, drag and drop
 - [x] Channel list, categories, unreads
@@ -72,11 +72,16 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Soundboard shortcut (Ctrl+Shift+B toggles the picker in a call, like `SEARCH_SOUNDBOARD` → `TOGGLE_SOUNDBOARD`)
   - [ ] Voice message shortcut (opens a placeholder today)
   - [ ] Easter eggs
-- [ ] 🟡 Add a server (40%). Files: `ui/server_bar.rs`, `ui/invite.rs`, `actions/admin.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+- [x] Add a server (wt/discovery). Files: `ui/add_server.rs`, `ui/guild_template.rs`, `ui/invite.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
   - [x] Join with an invite
-  - [ ] Create a server
-  - [ ] Server templates
-- [ ] 🔴 Discovery: servers, apps, games (0%, the Discover button is a stub). Files: `ui/server_bar.rs`, new view, `phoenix-api`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+  - [x] Create a server: template, who it is for, customize with a clickable icon and the name
+  - [x] Server templates: `discord.new/<code>` and `/template/<code>` links open « Configure ton serveur » (module 72715)
+- [ ] 🔴 Discovery: servers, apps, games (80%). Files: `ui/discovery.rs`, `ui/discovery_*.rs`, `phoenix-api`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+  - [x] Servers: categories, search with languages and counts, cards with hover, overflow tabs
+  - [x] Preview a server before joining (lurk), join through the write guard
+  - [x] Apps directory: collections, categories, search
+  - [x] Quests entry of the sidebar
+  - [ ] Games tab `/discovery/games` (route of the 2026 router, `GlobalDiscoveryTab.GAMES`, not drawn yet)
 
 ### Home (77%)
 

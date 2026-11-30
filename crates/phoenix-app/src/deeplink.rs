@@ -20,6 +20,7 @@ const GUILD_FALLBACK_AFTER: u32 = 20;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
     Invite { code: String, event: Option<Id> },
+    Template { code: String },
     Channel { guild: Option<Id>, channel: Option<Id>, message: Option<Id> },
     Other(String),
 }
@@ -46,6 +47,7 @@ impl Message {
 
 const WEB_HOSTS: [&str; 6] = ["discord.com", "www.discord.com", "ptb.discord.com", "canary.discord.com", "discordapp.com", "www.discordapp.com"];
 const INVITE_HOSTS: [&str; 2] = ["discord.gg", "www.discord.gg"];
+const TEMPLATE_HOSTS: [&str; 2] = ["discord.new", "www.discord.new"];
 
 fn snowflake(s: &str) -> Option<Id> {
     s.parse::<u64>().ok().filter(|v| *v > 0).map(Id)
@@ -61,6 +63,10 @@ pub fn parse(url: &str) -> Option<Target> {
             let code = u.path().trim_matches('/').split('/').next().filter(|c| !c.is_empty())?;
             Some(Target::Invite { code: code.to_owned(), event })
         }
+        "http" | "https" if TEMPLATE_HOSTS.contains(&host.as_str()) => {
+            let code = u.path().trim_matches('/').split('/').next().filter(|c| !c.is_empty())?;
+            Some(Target::Template { code: code.to_owned() })
+        }
         "http" | "https" if WEB_HOSTS.contains(&host.as_str()) => match route(u.path(), event) {
             Target::Other(_) => None,
             t => Some(t),
@@ -73,6 +79,7 @@ pub fn route(path: &str, event: Option<Id>) -> Target {
     let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
     match parts.as_slice() {
         ["invite" | "invite-proxy", code, ..] => Target::Invite { code: (*code).to_owned(), event },
+        ["template", code, ..] => Target::Template { code: (*code).to_owned() },
         ["channels", guild, rest @ ..] => {
             let guild_id = if *guild == "@me" { None } else { snowflake(guild) };
             if guild_id.is_none() && *guild != "@me" {
@@ -189,6 +196,7 @@ fn deliver(msg: Message, cx: &mut App) {
 fn kind(t: &Target) -> &'static str {
     match t {
         Target::Invite { .. } => "invite",
+        Target::Template { .. } => "template",
         Target::Channel { message: Some(_), .. } => "message",
         Target::Channel { channel: Some(_), .. } => "channel",
         Target::Channel { guild: Some(_), .. } => "guild",
@@ -226,6 +234,7 @@ impl PhoenixApp {
         match t {
             Target::Other(_) => {}
             Target::Invite { code, event } => self.open_invite_link(code, event, cx),
+            Target::Template { code } => self.open_template_link(code, cx),
             Target::Channel { guild, channel: Some(c), message } => self.open_channel_link(guild, c, message, cx),
             t @ Target::Channel { .. } => self.route_when_ready(t, cx),
         }
@@ -389,6 +398,10 @@ mod tests {
         assert_eq!(parse("https://discord.com/channels/1/2/notanid"), ch(Some(1), Some(2), None));
         assert_eq!(parse("https://discord.com/app"), None);
         assert_eq!(parse("https://discord.gg/"), None);
+        assert_eq!(parse("https://discord.new/hgM48av5Q69A"), Some(Target::Template { code: "hgM48av5Q69A".into() }));
+        assert_eq!(parse("https://discord.com/template/hgM48av5Q69A"), Some(Target::Template { code: "hgM48av5Q69A".into() }));
+        assert_eq!(parse("discord://-/template/abc"), Some(Target::Template { code: "abc".into() }));
+        assert_eq!(parse("https://discord.new/"), None);
         assert_eq!(parse("https://notdiscord.gg/abc"), None);
         assert_eq!(parse("https://evil.com/channels/1/2"), None);
         assert_eq!(parse("not a url"), None);

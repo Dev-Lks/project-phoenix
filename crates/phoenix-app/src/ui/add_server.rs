@@ -52,6 +52,7 @@ struct State {
     template: Option<&'static str>,
     community: Option<bool>,
     name_input: Option<Entity<InputState>>,
+    icon: Option<String>,
     create_error: Option<SharedString>,
 }
 
@@ -309,10 +310,10 @@ impl PhoenixApp {
     }
 
     pub fn submit_create_guild(&mut self, cx: &mut Context<Self>) {
-        let (name, template, community) = STATE.with(|s| {
+        let (name, template, community, icon) = STATE.with(|s| {
             let st = s.borrow();
             let name = st.name_input.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_default();
-            (name, st.template.map(str::to_owned), st.community)
+            (name, st.template.map(str::to_owned), st.community, st.icon.clone())
         });
         if name.trim().is_empty() || self.nav.busy {
             return;
@@ -320,7 +321,7 @@ impl PhoenixApp {
         self.nav.busy = true;
         STATE.with(|s| s.borrow_mut().create_error = None);
         self.nav_request(
-            NavRequest::CreateGuild { name: name.trim().to_owned(), icon: None, template, community },
+            NavRequest::CreateGuild { name: name.trim().to_owned(), icon, template, community },
             cx,
             |this, res, cx| {
                 this.nav.busy = false;
@@ -476,12 +477,27 @@ fn primary_btn(id: &'static str, label: SharedString, disabled: bool) -> gpui::S
         .child(label)
 }
 
-fn upload_badge() -> gpui::Div {
+pub fn set_icon(icon: Option<String>) {
+    STATE.with(|s| s.borrow_mut().icon = icon);
+}
+
+pub fn icon() -> Option<String> {
+    STATE.with(|s| s.borrow().icon.clone())
+}
+
+fn upload_badge(cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
     let mut box_el = div()
+        .id("add-server-icon")
         .mt(z(20.))
         .flex()
-        .justify_center();
-    if let Some(art) = crate::icons::art::guild_upload() {
+        .justify_center()
+        .cursor_pointer()
+        .on_click(cx.listener(|_, _, _, cx| {
+            crate::ui::file_pick::pick(&crate::ui::file_pick::IMAGES, cx, |_, path, _| set_icon(crate::ui::file_pick::data_uri(&path)))
+        }));
+    if let Some(image) = icon().as_deref().and_then(crate::ui::file_pick::decode) {
+        box_el = box_el.child(gpui::img(image).size(z(80.)).rounded_full());
+    } else if let Some(art) = crate::icons::art::guild_upload() {
         box_el = box_el.child(
             div()
                 .relative()
@@ -694,7 +710,7 @@ pub fn render_step(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoen
                 .flex()
                 .flex_col()
                 .child(header(crate::t!("add_server.custom_title"), crate::t!("add_server.custom_sub"), 24.))
-                .child(upload_badge())
+                .child(upload_badge(cx))
                 .child(
                     div()
                         .mt(z(24.))

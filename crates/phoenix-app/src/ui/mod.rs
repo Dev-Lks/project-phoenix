@@ -1,4 +1,5 @@
 pub mod add_server;
+pub mod guild_template;
 pub mod a11y;
 pub mod region;
 pub mod unsaved;

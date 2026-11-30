@@ -277,3 +277,20 @@ written to the account; the write path is covered by unit tests only.
 | quest bar above the account panel on every route | client module 201805 `K`/`Y` (`isQuestBarVisible` only depends on the quest: null, claimed, expired, dismissed `QUEST_BAR`), module 920690 wrapper rendered from the panels section on every route; live: Aperture Sciences guild route shows `containerQuestBarVisible_g6VwXp` with the 70 px bar | quest_bar.rs `visible` no longer limited to Friends | ✅ guild routes; ✅ also shown in a call and with clips: the panels section `Ss` mounts `QuestBar` (66246) before the RTC and account panels with no voice test, and 66246's `971276.s()` is `!809733.IA()`, always true on desktop (Phoenix used to hide it there) |
 
 - ✅ Animated avatars, GIFs and stickers forget their hover when the window loses focus, so refocusing shows the first frame until the pointer hovers again. Source: client JS, `animateOnHover` gated by `WindowStore.isFocused()` (dumps/menus-a/js/019a88059709fd7f.js); the browser fires mouseleave while unfocused, Phoenix gets none (2026-11-29).
+
+## Create a server and server templates (wt/discovery, 30/11)
+
+Sources: module 72715 (chunk 592152 `8fa1a95eb72d9a37.js`), modules 584265, 895600, 833397, 651539 (chunk 681009 `220ec6518cfdb663.js`), both fetched by GET from the asset CDN since they were not in the local cache; deep link handler `GUILD_TEMPLATE_BROWSER` and `resolveGuildTemplate` in `web.b63d846b329d6470.js`; strings from `5ef1f6e6b679dd77.js` (fr) and `c30b23bab1166ada.js` (en); CSS `size-xxl_dvN-MP`.
+
+| element | client | Phoenix | status |
+|---|---|---|---|
+| Customize step icon | `356343` icon uploader, the picked image is sent as `icon` in `POST /guilds` | `add_server::upload_badge` opens the image picker (png, jpg, gif, webp), shows the round 80px preview, `CreateGuild.icon` carries the data URI | ✅ |
+| template link | `discord.new/<code>`, `/template/<code>`; the handler resolves `GET /guilds/templates/<code>` first and only opens the modal when it resolves (else `INVALID_GUILD_TEMPLATE`) | `deeplink::Target::Template`, `open_template_link`, overlay opened after `NavRequest::ResolveTemplate` | ✅ |
+| modal size | `size:"xxl"`: `width: calc(80vw)` from a 1080px container, `max-width: 1280px` | `guild_template::modal_width` | ✅ |
+| left column | header « Créer un serveur » (`xr59t7`), « d'après » (`h+vyO6`), template name, description, usage pill `cGXXHL` / `TTcKAw` with the creator | `header_column` | ✅ |
+| right column | heading-xl/semibold « Configure ton serveur » (`UNFvtM`), icon uploader, « Nom du serveur » (`dBih7e`, default `Y6Qfju` « Serveur de {username} », max 100), terms `2bprXx`, divider, « Modèles de salons » (`Zxk1OF`) with hint `de7DpI`, « Modèles de rôles et de permissions » (`RJ1e/r`) when the template has roles besides @everyone | `render` | ✅ |
+| channel order | `sortBy(parent_id == null ? 1e4*id : 1e4*parent_id + id)`: each category, then its channels | `sort_channels` | ✅ |
+| footer | secondary « Fermer » (`cpT0Cq`), primary « Créer » (`CumH4u`) | `guild_template::button` | ✅ |
+| accept | `POST /guilds/templates/<code> {name, icon}` (module 584265 `U`), then the new guild is selected | `NavRequest::CreateFromTemplate`, unit-tested, never executed on the real account | ✅ |
+
+Discovery: the view was already implemented (categories, search, cards and hovers, lurk preview, apps directory). The 2026 router also has `/discovery/games` (`GlobalDiscoveryTab.GAMES`), which Phoenix does not draw yet ❌. The `guild-entry-context` menu listed in context-menus.md belongs to Student Hub directory entries (module 283354), not to the global Discovery cards.

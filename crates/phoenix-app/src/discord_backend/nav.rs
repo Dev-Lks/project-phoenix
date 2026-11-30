@@ -662,6 +662,11 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
                 Err(e) => return Err(api_err(e)),
             }
         }
+        NavRequest::ResolveTemplate(code) => NavReply::Json(call(Method::GET, crate::ui::guild_template::resolve_path(&code), None).await?),
+        NavRequest::CreateFromTemplate { code, name, icon } => {
+            let body = crate::ui::guild_template::accept_body(&name, icon.as_deref());
+            NavReply::Json(call(Method::POST, crate::ui::guild_template::resolve_path(&code), Some(body)).await?)
+        }
         NavRequest::FetchOnboarding(g) => {
             let v = call(Method::GET, format!("/guilds/{}/onboarding", sf(g)), None).await?;
             NavReply::Json(v)
