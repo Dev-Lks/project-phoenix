@@ -1,4 +1,4 @@
-use crate::theme::z;
+use phoenix_theme::z;
 use std::rc::Rc;
 
 use gpui::{
@@ -6,7 +6,7 @@ use gpui::{
     Styled, Window, div, prelude::*, relative,
 };
 
-use crate::theme::{c, generated::idx, tok};
+use phoenix_theme::{c, generated::idx, tok};
 
 
 pub type OnSet = Rc<dyn Fn(usize, &mut Window, &mut App)>;
@@ -108,7 +108,7 @@ pub fn marker_slider(
             div().absolute().top(z(26.)).left(relative(frac)).w(z(0.)).flex().justify_center().child(
                 div()
                     .id(ElementId::Name(format!("{id}-grab").into()))
-                    .when(crate::ui::a11y::on(), |d| {
+                    .when(crate::a11y::on(), |d| {
                         d.role(gpui::Role::Slider)
                             .aria_value(labels.get(current).cloned().unwrap_or_default())
                             .aria_numeric_value(current as f64)
@@ -121,7 +121,7 @@ pub fn marker_slider(
                     .rounded_full()
                     .bg(gpui::white())
                     .border_1()
-                    .border_color(c(tok(if crate::theme::high_contrast() { idx::BORDER_STRONG } else { idx::BORDER_NORMAL })))
+                    .border_color(c(tok(if phoenix_theme::high_contrast() { idx::BORDER_STRONG } else { idx::BORDER_NORMAL })))
                     .shadow_sm()
                     .cursor_pointer()
                     .hover(|d| d.size(z(20.)).m(z(-2.))),
@@ -195,7 +195,7 @@ pub fn switch_thumb_left(p: f32, reduced: bool) -> f32 {
 }
 
 fn switch_body(on: bool, p: f32, reduced: bool) -> gpui::Stateful<Div> {
-    use crate::ui::states::mix;
+    use crate::hover::mix;
     let col = |i| c(tok(i));
     let at_rest = p <= 0. || p >= 1.;
     let bg = switch_stop(
@@ -278,7 +278,7 @@ fn switch_body(on: bool, p: f32, reduced: bool) -> gpui::Stateful<Div> {
                                 .group_active(SWITCH_ROW, move |d| d.left(z(px)).top(z(py)).w(z(pw)).h(z(ph)).rounded(z(pr)))
                         }),
                 )
-                .when(crate::ui::settings::effects::switch_icons(), |d| d.child(switch_icon(p))),
+                .when(phoenix_base::prefs::switch_icons(), |d| d.child(switch_icon(p))),
         )
 }
 
@@ -310,7 +310,7 @@ pub fn switch_icon_points(p: f32) -> [[[f32; 2]; 4]; 2] {
 }
 
 fn switch_icon(p: f32) -> gpui::Canvas<()> {
-    let color = switch_stop(&SWITCH_STOPS, &[c(tok(idx::SWITCH_THUMB_ICON_DEFAULT)), c(tok(idx::SWITCH_THUMB_ICON_DEFAULT)), c(tok(idx::SWITCH_THUMB_ICON_ACTIVE)), c(tok(idx::SWITCH_THUMB_ICON_ACTIVE))], p, crate::ui::states::mix);
+    let color = switch_stop(&SWITCH_STOPS, &[c(tok(idx::SWITCH_THUMB_ICON_DEFAULT)), c(tok(idx::SWITCH_THUMB_ICON_DEFAULT)), c(tok(idx::SWITCH_THUMB_ICON_ACTIVE)), c(tok(idx::SWITCH_THUMB_ICON_ACTIVE))], p, crate::hover::mix);
     let shapes = switch_icon_points(p);
     gpui::canvas(
         |_, _, _| (),
@@ -339,7 +339,7 @@ fn switch_icon(p: f32) -> gpui::Canvas<()> {
 pub fn switch(id: impl Into<ElementId>, on: bool) -> gpui::Stateful<Div> {
     use gpui::AnimationExt;
     let id: ElementId = id.into();
-    let k = crate::ui::states::key(("phx-switch", &id));
+    let k = crate::hover::key(("phx-switch", &id));
     let generation = SWITCH_STATE.with(|m| {
         let mut m = m.borrow_mut();
         match m.get(&k).copied() {
@@ -354,7 +354,7 @@ pub fn switch(id: impl Into<ElementId>, on: bool) -> gpui::Stateful<Div> {
             }
         }
     });
-    let reduced = crate::ui::settings::effects::reduced_motion();
+    let reduced = phoenix_base::prefs::reduced_motion();
     let body = match generation {
         Some(g) if g > 0 => {
             let ms = if reduced { 200 } else { 300 };
@@ -395,7 +395,7 @@ pub fn radio_indicator(selected: bool) -> Div {
 
 pub fn checkbox_option(id: impl Into<ElementId>, label: impl Into<SharedString>, selected: bool) -> gpui::Stateful<Div> {
     let label: SharedString = label.into();
-    crate::ui::a11y::check(checkbox_option_el(id, label.clone().into_any_element(), selected), gpui::Role::CheckBox, label, selected)
+    crate::a11y::check(checkbox_option_el(id, label.clone().into_any_element(), selected), gpui::Role::CheckBox, label, selected)
 }
 
 pub fn checkbox_option_el(id: impl Into<ElementId>, label: gpui::AnyElement, selected: bool) -> gpui::Stateful<Div> {
@@ -430,7 +430,7 @@ pub fn checkbox_option_el(id: impl Into<ElementId>, label: gpui::AnyElement, sel
                 .items_center()
                 .justify_center()
                 .when(selected, |d| {
-                    d.child(gpui::svg().path(crate::icons::path("check")).size(z(16.)).text_color(c(tok(idx::CHECKBOX_ICON_ACTIVE))))
+                    d.child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(16.)).text_color(c(tok(idx::CHECKBOX_ICON_ACTIVE))))
                 }),
         )
         .child(
@@ -444,7 +444,7 @@ pub fn checkbox_option_el(id: impl Into<ElementId>, label: gpui::AnyElement, sel
 
 pub fn radio_option(id: impl Into<ElementId>, label: impl Into<SharedString>, selected: bool) -> gpui::Stateful<Div> {
     let label: SharedString = label.into();
-    crate::ui::a11y::check(div().id(id.into()), gpui::Role::RadioButton, label.clone(), selected)
+    crate::a11y::check(div().id(id.into()), gpui::Role::RadioButton, label.clone(), selected)
         .flex()
         .items_center()
         .gap(z(12.))
@@ -570,29 +570,29 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
     };
     let label: SharedString = label.into();
     let id: ElementId = id.into();
-    let k = crate::ui::states::key(("mana-btn", &id));
-    let fading = crate::ui::states::state(k).is_some_and(|(on, at)| on && at.elapsed() < std::time::Duration::from_millis(MANA_HOVER_MS));
-    let root = crate::ui::states::track(crate::ui::a11y::named(div().id(id), gpui::Role::Button, || label.clone()), k).relative();
+    let k = crate::hover::key(("mana-btn", &id));
+    let fading = crate::hover::state(k).is_some_and(|(on, at)| on && at.elapsed() < std::time::Duration::from_millis(MANA_HOVER_MS));
+    let root = crate::hover::track(crate::a11y::named(div().id(id), gpui::Role::Button, || label.clone()), k).relative();
     let root = if fading {
         root.bg(gpui::transparent_black())
             .text_color(c(tok(hfg)))
             .border_color(gpui::transparent_black())
             .group(MANA_GROUP)
-            .child(crate::ui::states::fade_layer_pressed(
+            .child(crate::hover::fade_layer_pressed(
                 k,
                 c(tok(bg)),
                 c(tok(hbg)),
                 Some((MANA_GROUP, c(tok(abg)))),
                 MANA_HOVER_MS,
-                crate::ui::states::EASE_OUT,
+                crate::hover::EASE_OUT,
                 8.,
             ))
-            .child(crate::ui::states::eased_fade(
+            .child(crate::hover::eased_fade(
                 k,
                 MANA_HOVER_MS,
-                crate::ui::states::EASE_OUT,
+                crate::hover::EASE_OUT,
                 div().absolute().top(z(-1.)).left(z(-1.)).right(z(-1.)).bottom(z(-1.)).rounded(z(8.)).border_1(),
-                move |d, t| d.border_color(crate::ui::states::mix(c(tok(border)), c(tok(hborder)), t)),
+                move |d, t| d.border_color(crate::hover::mix(c(tok(border)), c(tok(hborder)), t)),
             ))
     } else {
         root.bg(c(tok(bg))).border_color(c(tok(border))).text_color(c(tok(fg))).hover(move |s| s.bg(c(tok(hbg))).text_color(c(tok(hfg))).border_color(c(tok(hborder))))
@@ -616,8 +616,8 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
         .map(|d| {
             let text = div().relative().min_w_0().truncate().child(label);
             if fading {
-                d.child(crate::ui::states::eased_fade(k, MANA_HOVER_MS, crate::ui::states::EASE_OUT, text, move |d, t| {
-                    d.text_color(crate::ui::states::mix(c(tok(fg)), c(tok(hfg)), t))
+                d.child(crate::hover::eased_fade(k, MANA_HOVER_MS, crate::hover::EASE_OUT, text, move |d, t| {
+                    d.text_color(crate::hover::mix(c(tok(fg)), c(tok(hfg)), t))
                 }))
             } else {
                 d.child(text)
@@ -638,7 +638,7 @@ pub fn button_icon(id: impl Into<ElementId>, icon: &'static str, label: impl Int
     };
     let label: SharedString = label.into();
     let b = button(id, SharedString::default(), kind);
-    b.gap(z(4.)).child(gpui::svg().path(crate::icons::path(icon)).flex_none().size(z(20.)).text_color(c(tok(fg)))).child(label)
+    b.gap(z(4.)).child(gpui::svg().path(phoenix_theme::icons::path(icon)).flex_none().size(z(20.)).text_color(c(tok(fg)))).child(label)
 }
 
 pub fn button_sm(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: BtnKind) -> gpui::Stateful<Div> {
@@ -648,8 +648,8 @@ pub fn button_sm(id: impl Into<ElementId>, label: impl Into<SharedString>, kind:
 pub fn select_field(id: impl Into<ElementId>, value: impl Into<SharedString>) -> gpui::Stateful<Div> {
     let value: SharedString = value.into();
     let spoken = value.clone();
-    crate::ui::a11y::role(div().id(id.into()), gpui::Role::ComboBox)
-        .when(crate::ui::a11y::on(), move |d| d.aria_value(spoken))
+    crate::a11y::role(div().id(id.into()), gpui::Role::ComboBox)
+        .when(crate::a11y::on(), move |d| d.aria_value(spoken))
         .h(z(40.))
         .pl(z(12.))
         .flex()
