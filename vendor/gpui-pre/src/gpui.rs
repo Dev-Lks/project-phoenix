@@ -37,6 +37,7 @@ mod elements;
 mod executor;
 mod frame_trace;
 mod geometry;
+pub mod image_blur;
 mod gestures;
 mod global;
 mod input;

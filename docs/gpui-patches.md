@@ -850,6 +850,45 @@ budget; painted images stay; images of a presented frame stay after 10 min;
 an image, redraws the root without re-rendering it, and checks the image is still
 referenced and survives an eviction 10 min later).
 
+## 27. Gaussian blur: image filter and backdrop filter (`src/image_blur.rs`, `src/scene.rs` `BackdropBlur`, `src/window.rs` `paint_image_filtered` / `paint_backdrop_blur`, `src/elements/img.rs` `StyledImage::filter_blur` / `css_filter` / `mask_x`, wgpu `backdrop_blur.rs`, `shaders_blur.wgsl`, `record_frame`)
+
+**Problem.** GPUI cannot blur. Several 1:1 gaps were blocked on it: the blurred copies of the
+Quest Home hero (`heroAssetBlurredA/B`), spoilered images (`filter: blur(44px)`, drawn as an
+upscaled thumbnail), the inbox « Jump » pill (`backdrop-filter: blur(8px)`).
+
+**Patch.**
+- *Image filter.* `img(..).filter_blur(sigma)` or `.css_filter(sigma, brightness, saturate)`
+  paints the image through CSS `filter: blur() brightness() saturate()`. The filtered copy
+  is made on the CPU once per (image, frame, device size, filter) and kept in a 48 entry
+  LRU (`image_blur::blurred`); evicted copies free their atlas tiles. The source is
+  area-averaged to a size where the deviation is 2 to 4 texels (factor 1 to 16, so a 44px
+  blur at DPR 1.5 works on a 1/16 copy), padded by 3 deviations of transparency (the blur
+  bleeds past the element like Chromium, only the ancestors' clip cuts it), blurred by two
+  separable passes in premultiplied alpha, then the brightness and saturate matrices of
+  the Filter Effects spec are applied. The GPU upscales it bilinearly. `.mask_x(stops)` is a
+  horizontal `mask: linear-gradient(90deg, ...)` over the visible part of the element, drawn
+  as 2 device pixel strips with the stop opacity.
+- *Backdrop filter.* `Window::paint_backdrop_blur(bounds, radii, sigma)` inserts a
+  `Primitive::BackdropBlur`. The wgpu renderer ends the main pass at that point, copies the
+  frame region under the bounds, runs a horizontal pass that also downsamples (same factor
+  rule) and a vertical pass, both with a mirror-repeat sampler (Chromium's backdrop edge
+  mode), then resumes the main pass and composites the result clipped to the rounded
+  rectangle and the content mask, times the element opacity. The surface asks for
+  `COPY_SRC` when it supports it; without it the primitive draws nothing. Pipelines and
+  textures are created at the first blur, textures are kept per blur slot while the size
+  stays the same.
+- A backdrop blur painted inside `paint_layer` shares its order with the whole layer and is
+  drawn after it: paint it outside layers.
+
+**Cost.** A scene without blur goes through the same code as before (one empty vec check);
+the image filter is paid once per cached copy, then it is an ordinary sprite. Each backdrop
+blur adds a texture copy and two small passes (25 taps at most) at reduced size.
+
+Tests: `image_blur::tests` (factor rule, mass kept, padding, cache identity, brightness and
+saturate matrices), `backdrop_blur::tests` (region rounding and clamping), wgpu
+`headless_renderer_blurs_the_backdrop_inside_its_rounded_bounds` and
+`blur_shader_is_valid_wgsl`.
+
 ## Running the vendored tests
 
 The lib tests of both crates run from a small test-only workspace, `vendor/Cargo.toml`

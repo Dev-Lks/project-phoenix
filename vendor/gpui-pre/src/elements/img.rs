@@ -124,6 +124,8 @@ where
 /// The style of an image element.
 pub struct ImageStyle {
     grayscale: bool,
+    filter: Option<crate::image_blur::ImageFilter>,
+    mask_x: Vec<(f32, f32)>,
     object_fit: ObjectFit,
     loading: Option<Box<dyn Fn() -> AnyElement>>,
     fallback: Option<Box<dyn Fn() -> AnyElement>>,
@@ -133,6 +135,8 @@ impl Default for ImageStyle {
     fn default() -> Self {
         Self {
             grayscale: false,
+            filter: None,
+            mask_x: Vec::new(),
             object_fit: ObjectFit::Contain,
             loading: None,
             fallback: None,
@@ -148,6 +152,30 @@ pub trait StyledImage: Sized {
     /// Set the image to be displayed in grayscale.
     fn grayscale(mut self, grayscale: bool) -> Self {
         self.image_style().grayscale = grayscale;
+        self
+    }
+
+    /// PHOENIX PATCH (blur): CSS `filter: blur(sigma)` on the image, see
+    /// `Window::paint_image_filtered`.
+    fn filter_blur(self, sigma: Pixels) -> Self {
+        self.css_filter(f32::from(sigma), 1.0, 1.0)
+    }
+
+    /// PHOENIX PATCH (blur): CSS `filter: blur(sigma) brightness(brightness)
+    /// saturate(saturate)` on the image, `sigma` in logical pixels.
+    fn css_filter(mut self, sigma: f32, brightness: f32, saturate: f32) -> Self {
+        self.image_style().filter = (sigma > 0.0).then_some(crate::image_blur::ImageFilter {
+            sigma,
+            brightness,
+            saturate,
+        });
+        self
+    }
+
+    /// PHOENIX PATCH (blur): CSS `mask: linear-gradient(90deg, ...)` on a filtered image,
+    /// as (position, alpha) stops over the visible part of the element.
+    fn mask_x(mut self, stops: impl IntoIterator<Item = (f32, f32)>) -> Self {
+        self.image_style().mask_x = stops.into_iter().collect();
         self
     }
 
@@ -494,6 +522,20 @@ impl Element for Img {
                         .style
                         .object_fit
                         .get_bounds(bounds, data.size(layout_state.frame_index));
+                    if let Some(filter) = self.style.filter {
+                        window
+                            .paint_image_filtered(
+                                bounds,
+                                new_bounds,
+                                data,
+                                layout_state.frame_index,
+                                self.style.grayscale,
+                                filter,
+                                &self.style.mask_x,
+                            )
+                            .log_err();
+                        return;
+                    }
                     let corner_radii = style.corner_radii.to_pixels(window.rem_size());
                     window
                         .paint_image(
