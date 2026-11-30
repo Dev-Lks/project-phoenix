@@ -1,0 +1,55 @@
+# Arabe dans l'interface de Phoenix : plan
+
+Étude du 30/11/2026 (demande de l'utilisateur, hors du périmètre 1:1). Aucun code modifié.
+
+## 1. L'i18n de Phoenix aujourd'hui
+
+- Module `crates/phoenix-app/src/i18n/` : `mod.rs` (table active, `t!`), `languages.rs` (liste `LANGUAGES`, `normalize`, `supported_code`), `remote.rs` (chargement des traductions Discord), `messages.rs` + `intl.rs` (rendu des AST ICU du client), `locales/intl.txt` (règles de pluriel/format par langue).
+- Deux sources de chaînes :
+  1. `locales/en.yml` et `locales/fr.yml` (6471 lignes chacun, `clé: "valeur"`, `include_str!`). Seules ces deux langues existent localement.
+  2. `locales/discord.yml` (4197 clés) : correspondance clé Phoenix → hash intl du client. Au runtime, `remote.rs` lit le bundle `web.*.js` du cache Discord local, trouve le `createLoader({...},"en-US")`, en déduit le chunk de la langue, le lit depuis le cache ou le télécharge (`discord.com/assets/<hash>.js`), puis garde le résultat dans `~/.cache/discord-phoenix/i18n/<code>.json`. Rien n'est committé.
+- Paramètres > Langue : la liste vient de `LANGUAGES` (31 langues, ordre et noms natifs du client). Choisir une langue envoie `SettingsPatch::Locale(code)`, puis `set_locale`.
+- Repli : chaîne du chunk Discord de la langue → `fr.yml` si la langue est `fr` → `en.yml` → la clé. Langue inconnue → `en-US`. `PHOENIX_LOCALE` force une langue (rendus).
+
+## 2. Le client officiel livre-t-il l'arabe ?
+
+Non. Vérifié dans `~/.config/discord/Cache/Cache_Data` :
+- le `createLoader` du bundle liste 30 langues : bg cs da de el en-GB es-419 es-ES fi fr hi hr hu it ja ko lt nl no pl pt-BR ro ru sv-SE th tr uk vi zh-CN zh-TW en-US. Pas de `ar`, donc aucun chunk de chaînes arabes, ni en cache ni sur le CDN.
+- le client déclare bien `{"englishName":"Arabic","code":"ar","enabled":false,"enabledAPI":true}` (même chose pour `he`, `id`, `pt-PT`, `sk`). L'API accepte donc `locale: "ar"` dans les réglages, mais le client ne l'affiche pas.
+
+Conséquence : on ne peut pas charger l'arabe comme les autres langues. Il faut une traduction propre au projet, comme `fr.yml`. Ce texte est à nous (pas un asset du client), il peut donc être committé : `locales/ar.yml` pour les clés locales, et un `locales/ar-discord.yml` (clé Phoenix → texte arabe) pour remplacer les 4197 chaînes que les autres langues prennent dans le chunk Discord. Point à faire valider par l'utilisateur : c'est un écart assumé avec le 1:1 (le client n'a pas d'arabe), et une langue que Discord n'a pas activée dans sa liste.
+
+## 3. RTL
+
+Existant :
+- Le shaping arabe (ligatures, formes contextuelles) est fait par le moteur de texte de la plateforme dans GPUI. Les bios RTL s'affichent déjà correctement.
+- `ui/bidi.rs` (crate `unicode-bidi` 0.3) : niveaux bidi par segment et réordonnancement des lignes mixtes (bio du profil, `message_ext.rs`, `emoji_text.rs`). `profile_bio::is_rtl_char` détecte le RTL.
+- GPUI a `TextAlign::{Left, Center, Right}`. Il n'a aucune notion de direction de mise en page : pas de `dir="rtl"`, pas de `start/end` logiques. Le flex `row` va toujours de gauche à droite.
+- Polices : la chaîne de repli (`fonts/fallback.rs`, Noto Sans puis Helvetica/Arial) ne cite pas de police arabe. Sur ce PC, fontconfig fournit Noto Sans Arabic, mais rien ne le garantit ailleurs (Windows : Segoe UI couvre l'arabe ; macOS : Geeza Pro).
+
+Mise en miroir complète (ce qu'il faudrait) :
+- un état global `is_rtl()` lu par les vues ;
+- inverser les `flex_row` structurants (rail des serveurs et liste des salons à droite, panneau des membres à gauche), ou un helper `row_dir()` ;
+- remplacer les `.left/.right/pl/pr/ml/mr` par des équivalents logiques : environ 1500 appels dans `crates/phoenix-app/src` ;
+- retourner les icônes directionnelles (flèches, chevrons, « répondre ») et pas les autres (logos, lecture) ;
+- positionnement des popouts, menus et infobulles (ancrage gauche/droite) ;
+- champ de saisie : curseur, sélection et flèches en RTL dans l'éditeur.
+
+## 4. Étapes, effort, risques
+
+| Étape | Contenu | Effort |
+|---|---|---|
+| 0 | Ajouter `ar` à `LANGUAGES` (nom « العربية »), `remote.rs` ne cherche pas de chunk pour `ar`, règles de pluriel arabes (6 formes) dans `intl.txt` | 0,5 j |
+| 1 | Traduire `en.yml` (6471 lignes) et les 4197 chaînes Discord en `ar.yml` / `ar-discord.yml`, avec placeholders et pluriels ICU vérifiés par un test | 3 à 5 j d'agent, plus relecture par un arabophone (indispensable) |
+| 2 | Premier pas RTL minimal : `text_align(Right)` sur les textes de l'UI quand la langue est RTL, base bidi RTL pour les chaînes traduites, police arabe ajoutée à la chaîne de repli | 1 à 2 j |
+| 3 | Miroir complet (layout, icônes, popouts, éditeur) | 2 à 4 semaines, touche presque toutes les vues ; conflits avec les autres agents |
+
+Recommandation : étapes 0 à 2 d'abord. L'UI reste dans le sens gauche-droite, mais le texte est en arabe, aligné à droite et bien façonné. L'étape 3 viendra après la phase 1:1 et la modularisation (ordre des phases du projet), sinon elle casse les comparaisons pixel avec le client.
+
+Risques :
+- couverture des glyphes : sans police arabe dans la chaîne de repli, des carrés vides apparaissent sur certaines machines ; tester sous Windows et macOS ;
+- shaping : correct via le moteur de la plateforme, mais à vérifier quand un texte arabe est découpé en plusieurs runs (gras, mentions, emoji), car la jonction des lettres peut casser à la frontière ;
+- chiffres : Discord formate avec `Intl` ; en `ar` les chiffres indo-arabes (٠١٢) sont la norme d'ICU. Choisir un comportement (chiffres latins comme beaucoup d'apps, ou `ar-u-nu-arab`) et l'appliquer aux dates, compteurs et heures ;
+- textes mixtes (pseudos latins, liens, code) dans des chaînes arabes : passer par `bidi.rs` sinon l'ordre est faux ;
+- qualité de traduction : une traduction automatique non relue serait visible du public ;
+- l'API garde `enabled:false` pour `ar` : envoyer `locale: "ar"` dans les réglages synchronisés pourrait surprendre le client officiel. Option plus sûre : garder la langue arabe comme réglage local de Phoenix, non synchronisé.
