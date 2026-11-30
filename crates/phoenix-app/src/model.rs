@@ -353,6 +353,7 @@ pub struct Message {
     pub webhook_name: Option<SharedString>,
     pub application_id: Option<Id>,
     pub has_mentions: bool,
+    pub mention_users: Vec<Id>,
     pub tts: bool,
     pub interaction: Option<CommandUse>,
     pub call: Option<CallInfo>,

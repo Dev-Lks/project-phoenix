@@ -89,13 +89,14 @@ fn content(icon: Option<AnyElement>, header: SharedString, age: SharedString, bo
         .p(z(12.))
         .child(
             div()
+                .w_full()
                 .flex()
                 .items_center()
                 .children(icon.map(|i| div().flex_none().size(z(14.)).mr(z(4.)).flex().items_center().justify_center().child(i)))
-                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_DEFAULT)).child(header)),
+                .child(div().flex_1().min_w_0().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_DEFAULT)).child(header)),
         )
         .child(div().mt(z(4.)).text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_MUTED)).child(age))
-        .child(div().mt(z(8.)).text_size(z(16.)).line_height(z(20.)).text_color(tk(idx::TEXT_MUTED)).child(body))
+        .child(div().w_full().mt(z(8.)).text_size(z(16.)).line_height(z(20.)).text_color(tk(idx::TEXT_MUTED)).child(body))
 }
 
 fn warning_icon() -> AnyElement {

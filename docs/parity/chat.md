@@ -284,3 +284,5 @@ velocity and restarts from the current scrollTop).
 | Header | live client screenshot 30/11: name only, no avatar, no call / video / pins / add / profile buttons | `chat::header` | ✅ |
 | Profile panel | live client screenshot: always shown, no status dot, no « Voir le profil complet » | `dm_profile_panel` | ✅ |
 | Badge pill | `e3` in `01e76e3e6bcf9e75.js`: `managed_IqWmhA` (mod-subtle + 1px border-muted, padding 1 3) only when `!isTargetUserBot` (`getUser(id)?.bot===!0`) | `profile::badges` | ✅ |
+| Mention highlight | the system messages have empty content but list the user in `mentions`; the client highlights them (gold bar, `--message-mentioned-background-default`), which is what makes the black policy card stand out on midnight (card `--background-base-lower` = #000, same as the chat). Phoenix now also reads `mentions` (`Message::mention_users`) | `chat.rs` `mentioned` | ✅ |
+| Card title | header text wraps inside the card (flex 1, min width 0), icon centred on the wrapped title | `safety_notice::content` | ✅ |

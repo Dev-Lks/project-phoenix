@@ -1205,7 +1205,7 @@ pub(crate) fn message(
     let replying = app.replying_to == Some(id);
     let reply_pings_me = msg.reply_mentions_author
         && msg.reply_to.and_then(|rid| entry.index_of(rid)).is_some_and(|p| entry.msgs[p].author == app.me.id);
-    let mentioned = r.mentions_me || msg.mention_everyone || reply_pings_me;
+    let mentioned = r.mentions_me || msg.mention_everyone || reply_pings_me || (msg.author != app.me.id && msg.mention_users.contains(&app.me.id));
     let ts = msg.timestamp;
     let edited_at = if msg.edited_at > 0 { msg.edited_at } else { ts };
 
