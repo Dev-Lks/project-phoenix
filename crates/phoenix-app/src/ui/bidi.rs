@@ -15,6 +15,21 @@ pub fn align<E: Styled>(e: E, text: &str) -> E {
     }
 }
 
+pub fn sentence(text: SharedString) -> Div {
+    let core = text.trim_end();
+    let word = core.trim_end_matches(|ch: char| ch.is_ascii_punctuation() || matches!(ch, '،' | '؛' | '؟' | '…'));
+    if !crate::i18n::is_rtl() || !has_rtl(word) || word.len() == core.len() || word.is_empty() {
+        return gpui::div().child(text);
+    }
+    let punct = SharedString::from(core[word.len()..].to_owned());
+    gpui::div()
+        .flex()
+        .flex_row_reverse()
+        .justify_start()
+        .child(gpui::div().min_w_0().child(label(word.to_owned())))
+        .child(gpui::div().flex_none().child(punct))
+}
+
 pub fn label(text: impl Into<SharedString>) -> SharedString {
     let text = text.into();
     if !crate::i18n::is_rtl() || !has_rtl(&text) {
