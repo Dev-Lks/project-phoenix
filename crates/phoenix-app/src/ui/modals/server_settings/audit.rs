@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use serde_json::Value;
+use phoenix_api::{models::Snowflake, rest::guild_manage::AdminCall};
 
 use super::{
     State,
@@ -121,6 +122,86 @@ fn user_menu(user: Option<u64>, guild: Id) -> impl Fn(&gpui::MouseDownEvent, &mu
             crate::ui::user_menu::open(Id(u), Some(guild), ev.position, w);
         }
     }
+}
+
+pub const PAGE: u32 = 50;
+
+pub fn has_older(log: &Value) -> bool {
+    match log.get("phx_older").and_then(Value::as_bool) {
+        Some(b) => b,
+        None => log.get("audit_log_entries").and_then(Value::as_array).is_some_and(|e| e.len() >= PAGE as usize),
+    }
+}
+
+pub fn last_id(log: &Value) -> Option<u64> {
+    log.get("audit_log_entries")?.as_array()?.last().and_then(|e| kit::id_of(e, "id"))
+}
+
+pub fn merge_page(log: &mut Value, page: &Value) {
+    let got = page.get("audit_log_entries").and_then(Value::as_array).map_or(0, Vec::len);
+    for key in ["audit_log_entries", "users", "integrations", "webhooks", "guild_scheduled_events", "auto_moderation_rules", "threads", "application_commands"] {
+        let Some(new) = page.get(key).and_then(Value::as_array) else { continue };
+        let Some(obj) = log.as_object_mut() else { return };
+        let list = obj.entry(key).or_insert_with(|| Value::Array(Vec::new()));
+        let Some(list) = list.as_array_mut() else { continue };
+        for v in new {
+            let id = kit::id_of(v, "id");
+            if id.is_none() || !list.iter().any(|x| kit::id_of(x, "id") == id) {
+                list.push(v.clone());
+            }
+        }
+    }
+    if let Some(obj) = log.as_object_mut() {
+        obj.insert("phx_older".into(), Value::Bool(got >= PAGE as usize));
+    }
+}
+
+fn fetch_older(a: &mut PhoenixApp, cx: &mut gpui::Context<PhoenixApp>) {
+    let Some(Some((guild, call))) = with_state(|s| {
+        let log = s.get("audit")?;
+        if s.audit_loading || !has_older(log) {
+            return None;
+        }
+        let before = last_id(log)?;
+        s.audit_loading = true;
+        Some((s.guild, AdminCall::AuditLogFiltered { guild: crate::actions::admin::sf(s.guild), user: s.audit_user.map(Snowflake), action: s.audit_action, before: Some(Snowflake(before)), limit: PAGE }))
+    }) else {
+        return;
+    };
+    a.admin(call, cx, move |_, r, cx| {
+        with_state(|s| {
+            if s.guild != guild {
+                return;
+            }
+            s.audit_loading = false;
+            match (r, s.data.get_mut("audit")) {
+                (Ok(page), Some(log)) => merge_page(log, &page),
+                (Err(_), Some(log)) => {
+                    if let Some(o) = log.as_object_mut() {
+                        o.insert("phx_older".into(), Value::Bool(false));
+                    }
+                }
+                _ => {}
+            }
+        });
+        cx.notify();
+    });
+}
+
+fn bottom_sentinel(cx: &mut Cx) -> AnyElement {
+    let e = cx.entity();
+    gpui::canvas(
+        move |b, w, cx| {
+            if b.origin.y < w.viewport_size().height {
+                let e = e.clone();
+                cx.defer(move |cx| e.update(cx, fetch_older));
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .w_full()
+    .h(z(1.))
+    .into_any_element()
 }
 
 pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
@@ -248,12 +329,26 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         } else {
             list.into_any_element()
         })
+        .when(has_older(&log), |d| d.child(bottom_sentinel(cx)))
         .into_any_element()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn older_pages_follow_the_client() {
+        let page = |from: u64, n: u64| serde_json::json!({ "audit_log_entries": (0..n).map(|i| serde_json::json!({ "id": (from - i).to_string() })).collect::<Vec<_>>(), "users": [{ "id": "1" }] });
+        let mut log = page(1000, 50);
+        assert!(has_older(&log));
+        assert_eq!(last_id(&log), Some(951));
+        merge_page(&mut log, &page(950, 20));
+        assert_eq!(log["audit_log_entries"].as_array().unwrap().len(), 70);
+        assert_eq!(log["users"].as_array().unwrap().len(), 1);
+        assert!(!has_older(&log));
+        assert!(!has_older(&page(10, 3)));
+    }
     use serde_json::json;
 
     #[test]

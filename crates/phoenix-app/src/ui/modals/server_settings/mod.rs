@@ -212,6 +212,7 @@ pub struct State {
     pub confirm: Option<Confirm>,
     pub pending_role: Option<u64>,
     pub msearch_q: String,
+    pub audit_loading: bool,
     pub emoji_names: HashMap<u64, (String, Entity<InputState>)>,
     pub subs: Vec<gpui::Subscription>,
 }
@@ -287,6 +288,7 @@ impl State {
             confirm: None,
             pending_role: None,
             msearch_q: String::new(),
+            audit_loading: false,
             emoji_names: HashMap::new(),
             subs: Vec::new(),
         }
