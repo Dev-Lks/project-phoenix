@@ -39,6 +39,7 @@ pub fn reply(c: &ServerCall) -> Value {
         ]),
         S::AppCommands { .. } => json!({ "application_commands": [{ "name": "ping", "type": 1 }, { "name": "help", "type": 1 }] }),
         S::VanityUrl { .. } => json!({ "code": "phoenix", "uses": 12 }),
+        S::AdminServerEligibility { .. } => json!({ "eligible_for_admin_server": true }),
         S::Templates { .. } => json!([]),
         S::Onboarding { guild } => json!({ "guild_id": guild, "enabled": onboarding_enabled(), "mode": 1,
             "default_channel_ids": ["1002", "1003", "1004", "1006", "1008", "1009", "1010", "1012"],

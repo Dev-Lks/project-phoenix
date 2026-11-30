@@ -21,6 +21,7 @@ pub enum ServerCall {
     CommandPermissions { guild: Snowflake, application: Snowflake },
     SetCommandPermissions { guild: Snowflake, application: Snowflake, command: Snowflake, permissions: Vec<CommandPermission> },
     VanityUrl { guild: Snowflake },
+    AdminServerEligibility { guild: Snowflake },
     SetVanityUrl { guild: Snowflake, code: String },
     Templates { guild: Snowflake },
     CreateTemplate { guild: Snowflake, name: String, description: String },
@@ -231,6 +232,7 @@ pub fn build(call: &ServerCall) -> ApiReq {
             Some(json!({ "permissions": permissions })),
         ),
         S::VanityUrl { guild } => req(Method::GET, format!("/guilds/{guild}/vanity-url"), None),
+        S::AdminServerEligibility { guild } => req(Method::GET, format!("/guilds/{guild}/admin-server-eligibility"), None),
         S::SetVanityUrl { guild, code } => req(Method::PATCH, format!("/guilds/{guild}/vanity-url"), Some(json!({ "code": code.trim() }))),
         S::Templates { guild } => req(Method::GET, format!("/guilds/{guild}/templates"), None),
         S::CreateTemplate { guild, name, description } => {
@@ -373,6 +375,7 @@ mod tests {
             (ServerCall::Integrations { guild: G }, "/guilds/1/integrations?include_applications=true&include_role_connections_metadata=true"),
             (ServerCall::Webhooks { guild: G }, "/guilds/1/webhooks"),
             (ServerCall::VanityUrl { guild: G }, "/guilds/1/vanity-url"),
+            (ServerCall::AdminServerEligibility { guild: G }, "/guilds/1/admin-server-eligibility"),
             (ServerCall::Templates { guild: G }, "/guilds/1/templates"),
             (ServerCall::Onboarding { guild: G }, "/guilds/1/onboarding"),
             (ServerCall::Channels { guild: G }, "/guilds/1/channels"),
