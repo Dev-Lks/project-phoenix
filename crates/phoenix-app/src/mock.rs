@@ -320,7 +320,12 @@ impl MockBackend {
 
     fn history(inner: &mut Inner, channel: Id) -> &[Message] {
         if !inner.history.contains_key(&channel) {
-            let h = Self::generate_history(inner, channel);
+            let mut h = Self::generate_history(inner, channel);
+            if inner.channels.iter().any(|c| c.id == channel && c.guild == Some(Id(101)) && c.name.as_ref() == "off-topic")
+                && let Some(m) = h.last_mut()
+            {
+                m.content = format!("come hang out https://discord.gg/{DEMO_INVITE}").into();
+            }
             inner.history.insert(channel, h);
         }
         &inner.history[&channel]
@@ -511,7 +516,31 @@ pub fn mock_mfa_check(method: crate::auth::MfaMethod, code: &str) -> Result<(), 
 
 const DEMO_TAG_GUILD: Id = Id(100);
 
+const DEMO_INVITE: &str = "phoenix-demo";
+
 impl Backend for MockBackend {
+    fn nav(&self, req: crate::ui::home::data::NavRequest) -> BoxFuture<crate::ui::home::data::NavReply> {
+        use crate::ui::home::data::{InvitePreview, NavReply, NavRequest};
+        match req {
+            NavRequest::FetchInvite(code) if code == DEMO_INVITE => {
+                let inner = self.inner.clone();
+                self.delayed(move || {
+                    let guild = inner.lock().ok().and_then(|i| i.guilds.iter().find(|g| g.id == Id(102)).map(|g| (g.id, g.name.clone(), g.icon.clone())));
+                    let (id, name, icon) = guild.unwrap_or((Id(102), "Discord Phoenix".into(), ImageRef::Default(2)));
+                    NavReply::Invite(Box::new(InvitePreview {
+                        code: code.into(),
+                        guild: Some(id),
+                        guild_name: name,
+                        guild_icon: Some(icon),
+                        online: 42,
+                        members: 128,
+                        ..Default::default()
+                    }))
+                })
+            }
+            _ => Box::pin(async { Err(BackendError(crate::t!("backend.offline").to_string())) }),
+        }
+    }
     fn load_settings(&self) -> BoxFuture<crate::ui::settings::SyncedSettings> {
         let settings = self.inner.lock().unwrap().settings.clone();
         Box::pin(async move { Ok(settings) })

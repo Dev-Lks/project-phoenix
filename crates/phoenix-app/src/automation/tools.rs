@@ -370,6 +370,16 @@ fn navigate(cx: &Ctx, route: &str, app: &mut App) -> Result<Value, String> {
             cx.app.update(app, crate::ui::settings::open);
             return Ok(json!({ "route": "settings" }));
         }
+        r if r.ends_with("/customize-community") || r.ends_with("/channel-browser") => {
+            let g = r.trim_start_matches("/channels/").split('/').next().and_then(|g| g.parse::<u64>().ok()).ok_or_else(|| format!("unknown route {route}"))?;
+            let browse = r.ends_with("/channel-browser");
+            cx.app.update(app, |a, cx| {
+                a.settings = None;
+                a.select_guild(Some(crate::model::Id(g)), cx);
+                crate::ui::community::open_tab(a, crate::model::Id(g), browse, cx);
+            });
+            return Ok(json!({ "route": route }));
+        }
         r if r.starts_with("/channels/") => format!("{}://-{r}", crate::deeplink::PROTOCOL),
         r => r.to_owned(),
     };
