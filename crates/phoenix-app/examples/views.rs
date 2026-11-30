@@ -651,7 +651,8 @@ fn main() -> anyhow::Result<()> {
             "login-disabled" => "disabled@phoenix.demo",
             "login-deletion" => "deleted@phoenix.demo",
             "login-location" | "login-location-partial" | "login-location-error" => "location@phoenix.demo",
-            "login-suspended" | "login-suspended-open" => "suspended@phoenix.demo",
+            "login-suspended" | "login-suspended-open" | "login-suspended-detail" | "login-suspended-appeal" | "login-suspended-appeal-confirm"
+            | "login-suspended-appeal-sent" => "suspended@phoenix.demo",
             "login-suspended-expired" => "suspended-expired@phoenix.demo",
             _ => "mfa@phoenix.demo",
         };
@@ -693,6 +694,27 @@ fn main() -> anyhow::Result<()> {
                     "login-suspended-open" => {
                         auth::gate::toggle(app, 0, cx);
                         auth::gate::toggle(app, 1, cx);
+                    }
+                    "login-suspended-detail" | "login-suspended-appeal" | "login-suspended-appeal-confirm" | "login-suspended-appeal-sent" => {
+                        auth::gate::toggle(app, 0, cx);
+                        let first = match &app.login_ui.suspended.hub {
+                            auth::gate::HubState::Ready(hub) => hub.split(chrono::Utc::now()).0.first().map(|v| v.id),
+                            _ => None,
+                        };
+                        if let Some(id) = first {
+                            auth::gate::open_detail(app, id, cx);
+                            if scene != "login-suspended-detail" {
+                                auth::gate::let_us_know(app, cx);
+                                auth::gate::appeal_next(app, cx);
+                                auth::gate::select_signal(app, 0, cx);
+                            }
+                            if scene.ends_with("confirm") || scene.ends_with("sent") {
+                                auth::gate::appeal_next(app, cx);
+                            }
+                            if scene.ends_with("sent") {
+                                auth::gate::appeal_next(app, cx);
+                            }
+                        }
                     }
                     _ => {}
                 }

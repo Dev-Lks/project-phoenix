@@ -191,7 +191,7 @@ pub fn violation_text(v: &Violation) -> (String, std::ops::Range<usize>) {
     (format!("{head}{}{tail}", v.description), start..start + v.description.len())
 }
 
-fn violation_row(v: &Violation, now: chrono::DateTime<chrono::Utc>) -> AnyElement {
+fn violation_row(v: &Violation, now: chrono::DateTime<chrono::Utc>, cx: &mut Cx) -> AnyElement {
     let at = ((v.id >> 22) as i64 + 1_420_070_400_000) / 1000;
     let age = now.timestamp() - at;
     let label = if age.abs() < 86_400 {
@@ -201,7 +201,11 @@ fn violation_row(v: &Violation, now: chrono::DateTime<chrono::Utc>) -> AnyElemen
     };
     let (body, range) = violation_text(v);
     let hl = HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
+    let id = v.id;
     div()
+        .id(("suspended-violation", id as usize))
+        .cursor_pointer()
+        .on_click(cx.listener(move |a, _, _, cx| gate::open_detail(a, id, cx)))
         .w_full()
         .mt(z(8.))
         .mx(z(4.))
@@ -278,7 +282,7 @@ fn violations(app: &PhoenixApp, list: usize, items: &[Violation], now: chrono::D
         let step = view.next_page(list, items.len());
         let total = items.len();
         let mut col = div().w_full().p(z(8.)).flex().flex_col().items_center().gap(z(8.)).child(div().w_full().h(px(1.)).bg(c(tok(idx::BORDER_SUBTLE))));
-        col = col.children(items[..shown].iter().map(|v| violation_row(v, now)));
+        col = col.children(items[..shown].iter().map(|v| violation_row(v, now, cx)).collect::<Vec<_>>());
         if shown < total {
             col = col.child(div().w_full().h(px(1.)).bg(c(tok(idx::BORDER_SUBTLE)))).child(
                 div()
@@ -338,7 +342,8 @@ pub fn suspended_page(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
             page = page.child(col);
         }
     }
-    div()
+    let layers = super::login_appeal::layers(app, cx);
+    let page = div()
         .id("suspended-page")
         .size_full()
         .pt(z(crate::theme::m::TITLE_BAR_H))
@@ -348,8 +353,8 @@ pub fn suspended_page(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
         .items_center()
         .overflow_y_scroll()
         .child(nagbar(crate::t!("login.suspended.banner"), learn))
-        .child(page)
-        .into_any_element()
+        .child(page);
+    div().relative().size_full().child(page).children(layers).into_any_element()
 }
 
 #[cfg(test)]
@@ -371,6 +376,8 @@ mod tests {
             description: "Spam".into(),
             expires: None,
             guild: guild.map(|(n, o)| (n.to_owned(), o)),
+            explainer_link: None,
+            appealed: false,
         };
         let (text, range) = super::violation_text(&v(None));
         assert_eq!(&text[range], "Spam");
@@ -440,9 +447,36 @@ mod tests {
                 assert_eq!(app.login_account, Some(AccountStatus::Suspended));
                 let gate::HubState::Ready(hub) = &app.login_ui.suspended.hub else { panic!("hub not loaded") };
                 assert_eq!(hub.state, 500);
+                let (active, _) = hub.split(chrono::Utc::now());
+                let id = active[0].id;
+                assert!(!active[0].appealed);
                 gate::toggle(app, 0, cx);
                 gate::more(app, 0, 4, cx);
                 assert_eq!(app.login_ui.suspended.shown(0, 4), 4);
+                gate::open_detail(app, id, cx);
+                gate::let_us_know(app, cx);
+                assert_eq!(app.login_ui.suspended.appeal.as_ref().map(|a| a.step), Some(gate::AppealStep::SpeedBump));
+                gate::appeal_back(app, cx);
+                assert!(app.login_ui.suspended.appeal.is_none());
+                assert_eq!(app.login_ui.suspended.detail, Some(id));
+                gate::let_us_know(app, cx);
+                gate::appeal_next(app, cx);
+                gate::select_signal(app, 2, cx);
+                gate::appeal_next(app, cx);
+                assert_eq!(app.login_ui.suspended.appeal.as_ref().map(|a| a.step), Some(gate::AppealStep::Confirm));
+                gate::appeal_next(app, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        window
+            .update(cx, |app, window, cx| {
+                let appeal = app.login_ui.suspended.appeal.clone().expect("appeal open");
+                assert_eq!((appeal.step, appeal.signal, appeal.error), (gate::AppealStep::Sent, Some(2), None));
+                assert!(gate::violation(app, appeal.violation).is_some_and(|v| v.appealed));
+                gate::appeal_next(app, cx);
+                assert!(app.login_ui.suspended.appeal.is_none());
+                gate::close_detail(app, cx);
+                assert!(app.login_ui.suspended.detail.is_none());
                 gate::close_suspended(app, window, cx);
                 assert_eq!(app.login_account, None);
                 assert!(app.login_email.read(cx).value().is_empty());

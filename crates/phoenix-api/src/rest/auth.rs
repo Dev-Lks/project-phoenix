@@ -60,6 +60,10 @@ pub struct SafetyClassification {
     pub max_expiration_time: Option<String>,
     #[serde(default)]
     pub guild_metadata: Option<SafetyGuildMetadata>,
+    #[serde(default)]
+    pub explainer_link: Option<String>,
+    #[serde(default)]
+    pub appeal_status: Option<serde_json::Value>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -76,6 +80,8 @@ pub struct SafetyHub {
     pub guild_classifications: Option<Vec<SafetyClassification>>,
     #[serde(default)]
     pub account_standing: SafetyAccountStanding,
+    #[serde(default)]
+    pub is_appeal_eligible: bool,
 }
 
 impl RestClient {
@@ -94,6 +100,11 @@ impl RestClient {
 
     pub async fn suspended_safety_hub(&self, token: &str) -> Result<SafetyHub> {
         self.call(Method::POST, "/safety-hub/suspended/@me", Body::Json(json!({ "token": token }))).await
+    }
+
+    pub async fn request_suspended_review(&self, token: &str, classification: &str, signal: Option<u8>, user_input: &str) -> Result<()> {
+        let path = format!("/safety-hub/suspended/request-review/{classification}");
+        self.call_empty(Method::PUT, &path, Body::Json(json!({ "signal": signal, "user_input": user_input, "token": token }))).await
     }
 
     pub async fn login_mfa_sms_send(&self, ticket: &str) -> Result<String> {
@@ -236,9 +247,10 @@ mod tests {
             ("400 Bad Request", r#"{"message":"Account suspended","code":20013,"suspended_user_token":"sut"}"#),
             (
                 "200 OK",
-                r#"{"classifications":[{"id":"1300000000000000000","description":"Spam","max_expiration_time":"2099-01-01T00:00:00+00:00"}],"guild_classifications":[{"id":"1200000000000000000","description":"Raids","guild_metadata":{"name":"Srv","member_type":1}}],"account_standing":{"state":500},"username":"u"}"#,
+                r#"{"classifications":[{"id":"1300000000000000000","description":"Spam","max_expiration_time":"2099-01-01T00:00:00+00:00","explainer_link":"https://discord.com/safety/spam"}],"guild_classifications":[{"id":"1200000000000000000","description":"Raids","guild_metadata":{"name":"Srv","member_type":1}}],"account_standing":{"state":500},"username":"u","is_appeal_eligible":true}"#,
             ),
             ("400 Bad Request", r#"{"message":"Invalid token","code":20087}"#),
+            ("204 No Content", ""),
         ])
         .await;
         let err = timeout(rest.login("a@b.c", "pw")).await.unwrap_err();
@@ -250,9 +262,15 @@ mod tests {
         assert_eq!(hub.guild_classifications.as_ref().unwrap()[0].guild_metadata.as_ref().unwrap().member_type, Some(1));
         let expired = timeout(rest.suspended_safety_hub("old")).await.unwrap_err();
         assert!(matches!(&expired, Error::Api { body, .. } if body.code == 20087));
+        assert!(hub.is_appeal_eligible);
+        assert!(hub.classifications[0].appeal_status.is_none());
+        assert_eq!(hub.classifications[0].explainer_link.as_deref(), Some("https://discord.com/safety/spam"));
+        timeout(rest.request_suspended_review("sut", "1300000000000000000", Some(3), "")).await.unwrap();
         let seen = server.await.unwrap();
         assert!(seen[1].0.starts_with("POST /safety-hub/suspended/@me "));
         assert_eq!(seen[1].1, json!({"token":"sut"}));
+        assert!(seen[3].0.starts_with("PUT /safety-hub/suspended/request-review/1300000000000000000 "));
+        assert_eq!(seen[3].1, json!({"signal":3,"user_input":"","token":"sut"}));
     }
 
     #[tokio::test]

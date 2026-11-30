@@ -2,12 +2,15 @@ use gpui::{Context, SharedString, Window};
 
 use crate::{
     app::PhoenixApp,
-    backend::{AccountStatus, SUSPENDED_EXPIRED, SuspendedHub},
+    backend::{AccountStatus, SUSPENDED_EXPIRED, SuspendedHub, Violation},
 };
 
 pub const CODE_LEN: usize = 6;
 pub const PAGE: usize = 3;
 pub const HELP_LINK: &str = "https://support.discord.com/hc/articles/18210965981847";
+pub const APPEALS_LINK: &str = "https://support.discord.com/hc/requests/new?ticket_form_id=360000029731";
+pub const TOS_LINK: &str = "https://discord.com/terms";
+pub const GUIDELINES_LINK: &str = "https://discord.com/guidelines";
 
 #[derive(Default)]
 pub struct PhoneForm {
@@ -31,7 +34,56 @@ pub struct SuspendedView {
     pub hub: HubState,
     pub open: [bool; 2],
     pub shown: [usize; 2],
+    pub detail: Option<u64>,
+    pub appeal: Option<Appeal>,
     generation: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppealStep {
+    SpeedBump,
+    Signal,
+    Confirm,
+    Sent,
+}
+
+impl AppealStep {
+    pub fn next(self) -> Option<Self> {
+        match self {
+            Self::SpeedBump => Some(Self::Signal),
+            Self::Signal => Some(Self::Confirm),
+            Self::Confirm => Some(Self::Sent),
+            Self::Sent => None,
+        }
+    }
+
+    pub fn prev(self) -> Option<Self> {
+        match self {
+            Self::Signal => Some(Self::SpeedBump),
+            Self::Confirm => Some(Self::Signal),
+            Self::SpeedBump | Self::Sent => None,
+        }
+    }
+}
+
+pub const SIGNALS: [u8; 4] = [0, 1, 2, 3];
+
+pub fn signal_label(signal: u8) -> SharedString {
+    match signal {
+        0 => crate::t!("login.appeal.signal_didnt_violate"),
+        1 => crate::t!("login.appeal.signal_too_strict"),
+        2 => crate::t!("login.appeal.signal_penalty"),
+        _ => crate::t!("login.appeal.signal_else"),
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Appeal {
+    pub violation: u64,
+    pub step: AppealStep,
+    pub signal: Option<u8>,
+    pub submitting: bool,
+    pub error: Option<SharedString>,
 }
 
 impl SuspendedView {
@@ -159,6 +211,108 @@ pub fn more(app: &mut PhoenixApp, list: usize, total: usize, cx: &mut Context<Ph
     cx.notify();
 }
 
+pub fn violation(app: &PhoenixApp, id: u64) -> Option<&Violation> {
+    let HubState::Ready(hub) = &app.login_ui.suspended.hub else { return None };
+    hub.violations.iter().find(|v| v.id == id)
+}
+
+pub fn open_detail(app: &mut PhoenixApp, id: u64, cx: &mut Context<PhoenixApp>) {
+    app.login_ui.suspended.detail = Some(id);
+    cx.notify();
+}
+
+pub fn close_detail(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    app.login_ui.suspended.detail = None;
+    app.login_ui.suspended.appeal = None;
+    cx.notify();
+}
+
+pub fn let_us_know(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    let Some(id) = app.login_ui.suspended.detail else { return };
+    let eligible = matches!(&app.login_ui.suspended.hub, HubState::Ready(h) if h.appeal_eligible);
+    if !eligible {
+        cx.open_url(APPEALS_LINK);
+        return;
+    }
+    app.login_ui.suspended.appeal = Some(Appeal { violation: id, step: AppealStep::SpeedBump, signal: None, submitting: false, error: None });
+    cx.notify();
+}
+
+pub fn close_appeal(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    app.login_ui.suspended.appeal = None;
+    cx.notify();
+}
+
+pub fn select_signal(app: &mut PhoenixApp, signal: u8, cx: &mut Context<PhoenixApp>) {
+    if let Some(a) = app.login_ui.suspended.appeal.as_mut() {
+        a.signal = Some(signal);
+    }
+    cx.notify();
+}
+
+pub fn appeal_next(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    let Some(step) = app.login_ui.suspended.appeal.as_ref().map(|a| a.step) else { return };
+    match step.next() {
+        Some(AppealStep::Sent) => return submit_appeal(app, cx),
+        Some(next) => {
+            if let Some(a) = app.login_ui.suspended.appeal.as_mut() {
+                a.step = next;
+            }
+        }
+        None => app.login_ui.suspended.appeal = None,
+    }
+    cx.notify();
+}
+
+pub fn appeal_back(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    let Some(a) = app.login_ui.suspended.appeal.as_mut() else { return };
+    if a.submitting {
+        return;
+    }
+    match a.step.prev() {
+        Some(step) => a.step = step,
+        None => app.login_ui.suspended.appeal = None,
+    }
+    cx.notify();
+}
+
+fn submit_appeal(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    let Some(a) = app.login_ui.suspended.appeal.as_mut() else { return };
+    if a.submitting {
+        return;
+    }
+    a.submitting = true;
+    a.error = None;
+    let (id, signal) = (a.violation, a.signal);
+    let generation = app.login_ui.suspended.generation;
+    let fut = app.backend.request_suspended_review(id, signal);
+    cx.spawn(async move |this, cx| {
+        let res = fut.await;
+        let _ = this.update(cx, |app, cx| {
+            let view = &mut app.login_ui.suspended;
+            if view.generation != generation {
+                return;
+            }
+            let Some(a) = view.appeal.as_mut().filter(|a| a.violation == id) else { return };
+            a.submitting = false;
+            match res {
+                Ok(()) => {
+                    a.step = AppealStep::Sent;
+                    if let HubState::Ready(hub) = &mut view.hub
+                        && let Some(v) = hub.violations.iter_mut().find(|v| v.id == id)
+                    {
+                        v.appealed = true;
+                    }
+                }
+                Err(e) => a.error = Some(if e.0.is_empty() { crate::t!("login.appeal.error") } else { e.0.into() }),
+            }
+            cx.notify();
+        });
+    })
+    .detach();
+    cx.notify();
+}
+
 pub fn close_suspended(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     app.backend.close_suspended();
     let generation = app.login_ui.suspended.generation + 1;
@@ -176,6 +330,18 @@ mod tests {
         assert_eq!(digits("123456789"), "123456");
         assert_eq!(digits("abc"), "");
         assert_eq!(digits("١٢٣"), "");
+    }
+
+    #[test]
+    fn appeal_slides_follow_the_client_order() {
+        assert_eq!(AppealStep::SpeedBump.next(), Some(AppealStep::Signal));
+        assert_eq!(AppealStep::Signal.next(), Some(AppealStep::Confirm));
+        assert_eq!(AppealStep::Confirm.next(), Some(AppealStep::Sent));
+        assert_eq!(AppealStep::Sent.next(), None);
+        assert_eq!(AppealStep::SpeedBump.prev(), None);
+        assert_eq!(AppealStep::Confirm.prev(), Some(AppealStep::Signal));
+        assert_eq!(AppealStep::Sent.prev(), None);
+        assert_eq!(SIGNALS.len(), 4);
     }
 
     #[test]

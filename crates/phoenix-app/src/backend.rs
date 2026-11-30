@@ -51,12 +51,15 @@ pub struct Violation {
     pub description: String,
     pub expires: Option<chrono::DateTime<chrono::Utc>>,
     pub guild: Option<(String, bool)>,
+    pub explainer_link: Option<String>,
+    pub appealed: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SuspendedHub {
     pub state: u64,
     pub violations: Vec<Violation>,
+    pub appeal_eligible: bool,
 }
 
 impl SuspendedHub {
@@ -66,6 +69,8 @@ impl SuspendedHub {
         sorted.into_iter().partition(|v| v.expires.is_some_and(|e| e > now))
     }
 }
+
+pub const DSA_APPEAL_REQUEST_DEFLECTION: u64 = 522001;
 
 pub const SUSPENDED_EXPIRED: &str = "\u{3}suspended-expired\u{3}";
 
@@ -355,6 +360,9 @@ pub trait Backend: Send + Sync + 'static {
         Box::pin(async { Err(BackendError(SUSPENDED_EXPIRED.into())) })
     }
     fn close_suspended(&self) {}
+    fn request_suspended_review(&self, _violation: u64, _signal: Option<u8>) -> BoxFuture<()> {
+        Box::pin(async { Err(BackendError(String::new())) })
+    }
     fn shutdown(&self) {}
     fn notify_prefs(&self) -> Option<crate::notifications::NotifyPrefs> {
         None

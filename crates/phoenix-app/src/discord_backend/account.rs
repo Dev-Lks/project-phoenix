@@ -84,7 +84,16 @@ pub(super) fn violation(c: phoenix_api::rest::auth::SafetyClassification) -> Opt
             .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
             .map(|t| t.with_timezone(&chrono::Utc)),
         guild: c.guild_metadata.map(|g| (g.name, g.member_type == Some(1))),
+        explainer_link: c.explainer_link,
+        appealed: c.appeal_status.is_some_and(|s| !s.is_null()),
     })
+}
+
+fn review_err(e: ApiError) -> BackendError {
+    match &e {
+        ApiError::Api { body, .. } if body.code == crate::backend::DSA_APPEAL_REQUEST_DEFLECTION => err(crate::t!("login.appeal.not_eligible").to_string()),
+        _ => err(crate::t!("login.appeal.error").to_string()),
+    }
 }
 
 pub(super) fn hub_err(e: ApiError) -> BackendError {
@@ -151,7 +160,15 @@ impl DiscordBackend {
             let rest = RestClient::unauthenticated(inner.props.clone());
             let hub = rest.suspended_safety_hub(token.expose()).await.map_err(hub_err)?;
             let violations = hub.classifications.into_iter().chain(hub.guild_classifications.unwrap_or_default()).filter_map(violation).collect();
-            Ok(crate::backend::SuspendedHub { state: hub.account_standing.state, violations })
+            Ok(crate::backend::SuspendedHub { state: hub.account_standing.state, violations, appeal_eligible: hub.is_appeal_eligible })
+        })
+    }
+
+    pub(super) fn request_suspended_review_impl(&self, violation: u64, signal: Option<u8>) -> BoxFuture<()> {
+        self.spawn(move |inner| async move {
+            let token = inner.suspended_token.lock().clone().ok_or_else(|| err(crate::backend::SUSPENDED_EXPIRED))?;
+            let rest = RestClient::unauthenticated(inner.props.clone());
+            rest.request_suspended_review(token.expose(), &violation.to_string(), signal, "").await.map_err(review_err)
         })
     }
 

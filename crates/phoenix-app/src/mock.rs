@@ -469,8 +469,11 @@ pub fn mock_suspended_hub(now: chrono::DateTime<chrono::Utc>) -> crate::backend:
         description: description.into(),
         expires: Some(expires),
         guild: guild.map(|(n, o)| (n.to_owned(), o)),
+        explainer_link: Some("https://discord.com/safety/platform-manipulation-policy-explainer".to_owned()),
+        appealed: false,
     };
     crate::backend::SuspendedHub {
+        appeal_eligible: true,
         state: 500,
         violations: vec![
             v(now - chrono::Duration::hours(3), "Spam", now + day * 90, None),
@@ -738,6 +741,18 @@ impl Backend for MockBackend {
         if let Ok(mut i) = self.inner.lock() {
             i.suspended = None;
         }
+    }
+
+    fn request_suspended_review(&self, _violation: u64, _signal: Option<u8>) -> BoxFuture<()> {
+        let who = self.inner.lock().ok().and_then(|i| i.suspended.clone());
+        let wait = self.delayed(|| ());
+        Box::pin(async move {
+            wait.await?;
+            match who.as_deref() {
+                Some("suspended@phoenix.demo") => Ok(()),
+                _ => Err(BackendError(crate::t!("login.appeal.error").to_string())),
+            }
+        })
     }
 
     fn send_mfa_sms(&self) -> BoxFuture<String> {
@@ -1440,7 +1455,10 @@ mod tests {
         let (active, expired) = hub.split(chrono::Utc::now());
         assert_eq!((active.len(), expired.len()), (4, 1));
         assert!(active.windows(2).all(|w| w[0].id > w[1].id));
+        assert!(hub.appeal_eligible);
+        futures::executor::block_on(b.request_suspended_review(active[0].id, Some(0))).unwrap();
         b.close_suspended();
+        assert!(futures::executor::block_on(b.request_suspended_review(active[0].id, Some(0))).is_err());
         assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, crate::backend::SUSPENDED_EXPIRED);
         futures::executor::block_on(b.login(pw("suspended-expired@phoenix.demo"))).err().unwrap();
         assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, crate::backend::SUSPENDED_EXPIRED);
