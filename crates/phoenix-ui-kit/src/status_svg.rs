@@ -1,4 +1,4 @@
-use crate::model::Presence;
+use phoenix_model::Presence;
 
 pub fn path(p: Presence, streaming: bool) -> &'static str {
     if streaming {

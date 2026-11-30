@@ -6503,6 +6503,7 @@ dependencies = [
  "phoenix-model",
  "phoenix-text",
  "phoenix-theme",
+ "phoenix-ui-kit",
  "phoenix-voice",
  "png 0.18.1",
  "qrcode",
@@ -6633,6 +6634,17 @@ dependencies = [
  "regex",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "phoenix-ui-kit"
+version = "0.1.0-beta.3"
+dependencies = [
+ "futures",
+ "gpui-pre",
+ "image",
+ "phoenix-model",
+ "phoenix-theme",
 ]
 
 [[package]]

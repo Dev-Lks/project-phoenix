@@ -1,0 +1,19 @@
+[package]
+name = "phoenix-ui-kit"
+version.workspace = true
+edition.workspace = true
+description = "Discord Phoenix - reusable GPUI pieces that do not depend on the app"
+
+[lib]
+name = "phoenix_ui_kit"
+path = "src/lib.rs"
+
+[dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.12" }
+futures = "0.3"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+phoenix-model = { path = "../phoenix-model" }
+phoenix-theme = { path = "../phoenix-theme" }
+
+[dev-dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.12", features = ["test-support"] }

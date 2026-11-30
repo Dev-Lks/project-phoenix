@@ -264,14 +264,14 @@ fn load(url: &SharedString, px: u32, notch: Option<u32>, cx: &mut App) -> Option
 
 pub fn image(url: SharedString, size: f32) -> gpui::Img {
     gpui::img(move |window: &mut Window, cx: &mut App| {
-        let px = (size * crate::theme::zoom() * window.scale_factor()).round().max(1.) as u32;
+        let px = (size * phoenix_theme::zoom() * window.scale_factor()).round().max(1.) as u32;
         load(&url, px, None, cx)
     })
 }
 
 pub fn notched_image(url: SharedString, size: f32) -> gpui::Img {
     gpui::img(move |window: &mut Window, cx: &mut App| {
-        let px = (size * crate::theme::zoom() * window.scale_factor()).round().max(1.) as u32;
+        let px = (size * phoenix_theme::zoom() * window.scale_factor()).round().max(1.) as u32;
         load(&url, px, Some(size.round() as u32), cx)
     })
 }
