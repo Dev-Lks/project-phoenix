@@ -322,6 +322,16 @@ pub fn close_viewer(cx: &mut App) -> bool {
     had
 }
 
+#[cfg(all(test, target_os = "linux"))]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static ARM_BEFORE_MAIN: extern "C" fn() = {
+    extern "C" fn arm_before_main() {
+        phoenix_api::paths::sandbox();
+    }
+    arm_before_main
+};
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -423,13 +433,3 @@ mod tests {
         );
     }
 }
-
-#[cfg(all(test, target_os = "linux"))]
-#[used]
-#[unsafe(link_section = ".init_array")]
-static ARM_BEFORE_MAIN: extern "C" fn() = {
-    extern "C" fn arm_before_main() {
-        phoenix_api::paths::sandbox();
-    }
-    arm_before_main
-};
