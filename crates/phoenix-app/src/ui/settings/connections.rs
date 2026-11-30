@@ -258,7 +258,15 @@ fn card(acc: &LinkedAccount, ix: usize) -> gpui::Stateful<gpui::Div> {
         .child(options)
 }
 
-pub fn render(_: &PhoenixApp, _: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let list = linked_list(app, cx);
+    match super::rewards::render(cx) {
+        Some(card) => div().flex().flex_col().child(card).child(list).into_any_element(),
+        None => list,
+    }
+}
+
+fn linked_list(_: &PhoenixApp, _: &mut Context<PhoenixApp>) -> AnyElement {
     let list = get().unwrap_or_default();
     if list.is_empty() && super::account::connections().unwrap_or(0) > 0 {
         return div().into_any_element();

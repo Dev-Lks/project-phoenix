@@ -4,6 +4,7 @@ pub mod sessions;
 pub mod art;
 pub mod authorized_apps;
 pub mod connections;
+mod rewards;
 pub mod billing;
 mod boost;
 mod gift;

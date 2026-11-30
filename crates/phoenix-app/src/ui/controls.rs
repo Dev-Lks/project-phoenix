@@ -469,6 +469,7 @@ pub enum BtnKind {
     Active,
     Warning,
     Expressive,
+    OverlayPrimary,
 }
 
 const MANA_HOVER_MS: u64 = 150;
@@ -532,6 +533,17 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
             CONTROL_EXPRESSIVE_BACKGROUND_ACTIVE,
             CONTROL_EXPRESSIVE_TEXT_ACTIVE,
             CONTROL_EXPRESSIVE_BORDER_ACTIVE,
+        ],
+        BtnKind::OverlayPrimary => [
+            CONTROL_OVERLAY_PRIMARY_BACKGROUND_DEFAULT,
+            CONTROL_OVERLAY_PRIMARY_TEXT_DEFAULT,
+            CONTROL_OVERLAY_PRIMARY_BORDER_DEFAULT,
+            CONTROL_OVERLAY_PRIMARY_BACKGROUND_HOVER,
+            CONTROL_OVERLAY_PRIMARY_TEXT_HOVER,
+            CONTROL_OVERLAY_PRIMARY_BORDER_HOVER,
+            CONTROL_OVERLAY_PRIMARY_BACKGROUND_ACTIVE,
+            CONTROL_OVERLAY_PRIMARY_TEXT_ACTIVE,
+            CONTROL_OVERLAY_PRIMARY_BORDER_ACTIVE,
         ],
         BtnKind::CriticalSecondary => [
             CONTROL_CRITICAL_SECONDARY_BACKGROUND_DEFAULT,
@@ -622,6 +634,7 @@ pub fn button_icon(id: impl Into<ElementId>, icon: &'static str, label: impl Int
         BtnKind::Active => idx::CONTROL_CONNECTED_TEXT_DEFAULT,
         BtnKind::Warning => idx::YELLOW_860,
         BtnKind::Expressive => idx::CONTROL_EXPRESSIVE_TEXT_DEFAULT,
+        BtnKind::OverlayPrimary => idx::CONTROL_OVERLAY_PRIMARY_TEXT_DEFAULT,
     };
     let label: SharedString = label.into();
     let b = button(id, SharedString::default(), kind);
