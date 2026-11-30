@@ -1452,7 +1452,7 @@ pub(crate) fn message(
                         row
                     }),
             )
-            .when_some(reply_trailing.filter(|_| found.is_some()), |d, t| d.child(crate::ui::call_toasts::trailing_icon(t)))
+            .when_some(reply_trailing.filter(|_| found.is_some()), |d, t| d.child(crate::ui::call_toasts::themed_trailing_icon(t)))
             .when_some(reply_edited, |d, ts| d.child(div().flex_none().ml(z(-2.)).child(edited_marker(ts))))
     });
 

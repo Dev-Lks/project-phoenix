@@ -218,8 +218,15 @@ pub fn placeholder(m: &Message, blocked: bool, ignored: bool) -> (Option<&'stati
 }
 
 pub(crate) fn trailing_icon(t: Trailing) -> AnyElement {
+    trailing_icon_with(t, d(idx::TEXT_DEFAULT))
+}
+
+pub(crate) fn themed_trailing_icon(t: Trailing) -> AnyElement {
+    trailing_icon_with(t, crate::theme::c(tok(idx::TEXT_DEFAULT)))
+}
+
+fn trailing_icon_with(t: Trailing, color: gpui::Hsla) -> AnyElement {
     let size = 20. * crate::theme::zoom();
-    let color = d(idx::TEXT_DEFAULT);
     let (path, w) = match t {
         Trailing::Image => (crate::assets::Icon::Image.path(), size),
         Trailing::Sticker => (crate::icons::path("chat/sticker-small"), size),
