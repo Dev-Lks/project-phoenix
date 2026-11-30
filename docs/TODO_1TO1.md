@@ -15,7 +15,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
 3. **Score = Σ(weight × completion) / Σ(weight)**, rounded to the nearest integer. Area percentages use the same formula over the items of the area.
 4. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 93.8 / 104 = **90%**. Two agents applying these rules to the same file must get the same number.
+Today: 94.0 / 104 = **90%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -234,11 +234,11 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Stream preview
   - [ ] Full parity of sending
   - [x] Stream settings (Go Live modal options: mode, resolution, fps, stream audio, hide preview, friend notification; live quality switch in the stream menu)
-- [ ] 🟡 Stage channels (75%). Files: `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
+- [x] 🟡 Stage channels (100%). Files: `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
   - [x] Speakers and audience
   - [x] Raise hand (`stage_raise_hand`, demo `PHX_MOCK_STAGE=1`)
   - [x] Stage moderation: invite to speak, move to audience, requests, topic, audience search
-  - [ ] Client Start Stage modal and the request-to-speak toggle (`HUcd3y`)
+  - [x] Client Start Stage modal and the request-to-speak toggle (`HUcd3y`) (773db9db7, wt/onboard-rest, demo `PHX_MOCK_STAGE=1 call_view out.png stage stagemodal`, never sent)
 - [x] 🔴 Soundboard (100%). Files: `ui/pickers/soundboard.rs`, `voice/soundboard.rs`, `ui/voice_effects.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md#soundboard-lot-1-wtvoice-2026-11-24). Merged in c455f1405; proofs: volume menu on a real render (test voice channel), favourite star on demo data (`frames` with `PHX_SB_SHOTS`), benchmark `open_soundboard_picker` in `frames` (int-bin a6e6a972a, dev build: p50 15 µs, p95 60 µs); the before/after timing against `phoenix-bench-bin-new` is still to run
   - [x] Soundboard messages shown
   - [x] Picker (default, server, favourite and frequent sounds, search, preview, volume menu, favourite toggle)
@@ -290,7 +290,10 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Onboarding questions: cover, two column option cards, Skip / Next / Finish (wt/srv-chan-events, d88c58679)
   - [x] Rules step that waits for the last rule (wt/srv-chan-events, d88c58679)
   - [x] Option emoji, member count bubble, role / channel help text, dropdown prompts (1e28b03e5, wt/leftovers)
-  - [ ] Application form for manual approval servers, connections step, server splash
+  - [x] Server splash behind the onboarding screens (773db9db7, wt/onboard-rest)
+  - [x] « New » badge on unseen answers in Channels & Roles, as in the client (773db9db7, wt/onboard-rest)
+  - [ ] Application form for manual approval servers
+  - [ ] Connections step (module 528275)
 - [x] Scheduled events (wt/srv-chan-events check 30/11). Files: `ui/events.rs`, `ui/modals/create_event.rs`. Parity: [docs/parity/forum.md](parity/forum.md), [docs/parity/inventory.md](parity/inventory.md)
   - [x] Events list from the server header
   - [x] Create an event (stepped modal)
