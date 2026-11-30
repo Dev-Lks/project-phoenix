@@ -13,9 +13,10 @@ There is one percentage. Never estimate it with your own weights: use the weight
    - item unchecked with at least one checked sub-box: checked sub-boxes / all sub-boxes (for example 4 of 5 = 80%);
    - item unchecked whose sub-boxes are all unchecked, or without sub-boxes: the estimate in parentheses on the item line (0% when there is none).
 3. **Score = Σ(weight × completion) / Σ(weight)**, rounded to the nearest integer. Area percentages use the same formula over the items of the area.
-4. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
+4. A sub-box marked ➖ (behind an experiment that is not active for the reference account, so the official client does not show it either) counts as checked.
+5. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 95.5 / 104 = **92%**. Two agents applying these rules to the same file must get the same number.
+Today: 96.2 / 104 = **92%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -87,10 +88,10 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Themes | 100% |
 | States | 100% |
 | Profiles | 95% |
-| Navigation | 94% |
+| Navigation | 97% |
 | Account | 90% |
 | Chat | 94% |
-| Server | 87% |
+| Server | 89% |
 | Settings | 99% |
 | Home | 80% |
 | Voice | 88% |
@@ -128,7 +129,7 @@ A box is checked only after the full path below. No shortcuts.
 
 - [ ] 🟡 Unsaved changes bar (**in progress**). In every settings page, user and server, the client collects changes and shows the "Careful, you have unsaved changes!" bar at the bottom with Reset and Save Changes. The bar shakes if you try to leave, and everything is saved at once. Phoenix saves on each click today. Files: `ui/settings`, `ui/modals/server_settings/`. Parity: [docs/parity/settings.md](parity/settings.md)
 
-### Navigation (94%)
+### Navigation (97%)
 
 - [x] Server bar, folders, drag and drop
 - [x] Channel list, categories, unreads
@@ -142,12 +143,12 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Join with an invite
   - [x] Create a server: template, who it is for, customize with a clickable icon and the name
   - [x] Server templates: `discord.new/<code>` and `/template/<code>` links open « Configure ton serveur » (module 72715)
-- [ ] 🔴 Discovery: servers, apps, games (80%). Files: `ui/discovery.rs`, `ui/discovery_*.rs`, `phoenix-api`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+- [x] Discovery: servers, apps, games. Files: `ui/discovery.rs`, `ui/discovery_*.rs`, `phoenix-api`. Parity: [docs/parity/navigation.md](parity/navigation.md)
   - [x] Servers: categories, search with languages and counts, cards with hover, overflow tabs
   - [x] Preview a server before joining (lurk), join through the write guard
   - [x] Apps directory: collections, categories, search
   - [x] Quests entry of the sidebar
-  - [ ] Games tab `/discovery/games` (route of the 2026 router, `GlobalDiscoveryTab.GAMES`, not drawn yet)
+  - [x] ➖ behind an experiment that is not active: Games tab `/discovery/games` (`GlobalDiscoveryTab.GAMES`) only exists when `2026-10-game-discovery` is active for the account; it is not, so the client shows no Games tab and Phoenix neither (wt/onboard-shop, see navigation.md)
 
 ### Home (77%)
 
@@ -267,7 +268,7 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Connections, linked accounts (85%). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] Nitro promo card
 
-### Server (87%)
+### Server (89%)
 
 - [x] Create a channel or category
 - [x] Server notifications and privacy
@@ -286,14 +287,14 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Webhooks: create, rename, avatar, move to another channel, delete
   - [x] Integrations and invites
 - [ ] 🟡 Member moderation: kick, ban, timeout (70%): modals exist, check the flows against the client. Files: `ui/modals/member.rs`, `actions/admin.rs`. Parity: [docs/parity/context-menus.md](parity/context-menus.md)
-- [ ] 🟡 Onboarding, rules, membership screen (75%). Files: `ui/join_flow.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+- [x] Onboarding, rules, membership screen. Files: `ui/join_flow.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
   - [x] Onboarding questions: cover, two column option cards, Skip / Next / Finish (wt/srv-chan-events, d88c58679)
   - [x] Rules step that waits for the last rule (wt/srv-chan-events, d88c58679)
   - [x] Option emoji, member count bubble, role / channel help text, dropdown prompts (1e28b03e5, wt/leftovers)
   - [x] Server splash behind the onboarding screens (773db9db7, wt/onboard-rest)
   - [x] « New » badge on unseen answers in Channels & Roles, as in the client (773db9db7, wt/onboard-rest)
-  - [ ] Application form for manual approval servers
-  - [ ] Connections step (module 528275)
+  - [x] Application form for manual approval servers (module 93895, wt/onboard-shop, demo `views modal-application`, never sent)
+  - [x] Connections step (module 528275, wt/onboard-shop, demo `views modal-onboarding-conn`); the dropdown prompt list floats like the client
 - [x] Scheduled events (wt/srv-chan-events check 30/11). Files: `ui/events.rs`, `ui/modals/create_event.rs`. Parity: [docs/parity/forum.md](parity/forum.md), [docs/parity/inventory.md](parity/inventory.md)
   - [x] Events list from the server header
   - [x] Create an event (stepped modal)
