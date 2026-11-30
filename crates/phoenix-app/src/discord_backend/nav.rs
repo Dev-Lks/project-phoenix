@@ -788,6 +788,10 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             call(Method::PATCH, path, Some(body)).await?;
             NavReply::Done
         }
+        NavRequest::GuildSettingsBulk(body) => {
+            call(Method::PATCH, "/users/@me/guilds/settings".into(), Some(body)).await?;
+            NavReply::Done
+        }
         NavRequest::GuildNotify { guild, fields } => {
             let (path, body) = settings_request(Some(guild), fields);
             call(Method::PATCH, path, Some(body)).await?;

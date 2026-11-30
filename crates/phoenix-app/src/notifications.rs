@@ -57,6 +57,7 @@ pub struct ChannelPrefs {
     pub muted: bool,
     pub until: Option<i64>,
     pub flags: u64,
+    pub collapsed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -168,6 +169,7 @@ fn parse_entry(e: &Value, default: Level, now_ms: i64) -> GuildPrefs {
                     muted,
                     until,
                     flags: o.get("flags").and_then(Value::as_u64).unwrap_or(0),
+                    collapsed: o.get("collapsed").and_then(Value::as_bool).unwrap_or(false),
                 },
             );
         }
@@ -228,6 +230,10 @@ impl NotifyPrefs {
 
     pub fn is_channel_muted(&self, guild: Option<u64>, channel: u64) -> bool {
         self.channel_prefs(guild, channel).is_some_and(|c| mute_active(c.muted, c.until, now_ms()))
+    }
+
+    pub fn collapsed_categories(&self) -> std::collections::HashSet<u64> {
+        self.guilds.iter().filter(|(g, _)| **g != 0).flat_map(|(_, p)| p.channels.iter().filter(|(_, c)| c.collapsed).map(|(id, _)| *id)).collect()
     }
 
     pub fn is_category_muted(&self, guild: Option<u64>, parent: Option<u64>) -> bool {
@@ -896,6 +902,28 @@ pub fn open_target(a: &mut crate::app::PhoenixApp, t: Target, cx: &mut gpui::Con
     cx.notify();
 }
 
+pub fn collapse_sync_body(changed: impl IntoIterator<Item = (u64, u64, bool)>) -> Option<Value> {
+    let mut guilds = serde_json::Map::new();
+    for (guild, channel, collapsed) in changed {
+        let g = guilds.entry(guild.to_string()).or_insert_with(|| serde_json::json!({ "channel_overrides": {} }));
+        g["channel_overrides"][channel.to_string()] = serde_json::json!({ "collapsed": collapsed });
+    }
+    (!guilds.is_empty()).then(|| serde_json::json!({ "guilds": guilds }))
+}
+
+pub fn apply_server_collapse(local: &mut std::collections::HashSet<u64>, synced: &mut std::collections::HashSet<u64>, server: &std::collections::HashSet<u64>) -> bool {
+    let added: Vec<u64> = server.difference(synced).copied().collect();
+    let removed: Vec<u64> = synced.difference(server).copied().collect();
+    for id in &added {
+        local.insert(*id);
+    }
+    for id in &removed {
+        local.remove(id);
+    }
+    *synced = server.clone();
+    !(added.is_empty() && removed.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1331,5 +1359,37 @@ mod tests {
         assert_eq!(t.body, crate::t!("notif.activity_body", username = "alice", game = "Portal 2").to_string());
         assert!(activity_start_toast(&cache, &json!({"user_id": "2", "activity": {"type": 2, "name": "Spotify"}})).is_none(), "listening");
         assert!(activity_start_toast(&cache, &json!({"user_id": "404", "activity": {"type": 0, "name": "x"}})).is_none(), "unknown user");
+    }
+
+    #[test]
+    fn collapsed_categories_come_from_channel_overrides() {
+        let mut p = NotifyPrefs::from_ready(Some(&json!({"entries": [
+            {"guild_id": "1", "channel_overrides": [{"channel_id": "10", "collapsed": true, "muted": false}, {"channel_id": "11", "collapsed": false}]},
+            {"guild_id": null, "channel_overrides": [{"channel_id": "12", "collapsed": true}]}
+        ]})));
+        assert_eq!(p.collapsed_categories(), [10].into_iter().collect());
+        p.update(&json!({"guild_id": "1", "channel_overrides": [{"channel_id": "11", "collapsed": true}]}));
+        assert_eq!(p.collapsed_categories(), [11].into_iter().collect());
+    }
+
+    #[test]
+    fn collapse_payload_matches_the_client_bulk_patch() {
+        assert_eq!(collapse_sync_body(Vec::new()), None);
+        let body = collapse_sync_body(vec![(1, 10, true), (1, 11, false), (2, 20, true)]).unwrap();
+        assert_eq!(body, json!({"guilds": {
+            "1": {"channel_overrides": {"10": {"collapsed": true}, "11": {"collapsed": false}}},
+            "2": {"channel_overrides": {"20": {"collapsed": true}}}
+        }}));
+    }
+
+    #[test]
+    fn server_collapse_changes_only_touch_what_moved() {
+        let mut local: std::collections::HashSet<u64> = [5, 7].into_iter().collect();
+        let mut synced: std::collections::HashSet<u64> = [5].into_iter().collect();
+        assert!(!apply_server_collapse(&mut local, &mut synced, &[5].into_iter().collect()));
+        assert_eq!(local, [5, 7].into_iter().collect());
+        assert!(apply_server_collapse(&mut local, &mut synced, &[9].into_iter().collect()));
+        assert_eq!(local, [7, 9].into_iter().collect());
+        assert_eq!(synced, [9].into_iter().collect());
     }
 }

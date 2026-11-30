@@ -120,6 +120,8 @@ pub struct PhoenixApp {
     pub selected_channel: Option<Id>,
     pub last_channel: HashMap<Option<Id>, Id>,
     pub collapsed: HashSet<Id>,
+    pub collapse_synced: HashSet<u64>,
+    pub collapse_gen: u64,
     pub favorites_view: bool,
     pub favorites_last: Option<Id>,
     pub favorites_seeded: HashSet<Id>,
@@ -499,6 +501,8 @@ impl PhoenixApp {
             selected_channel: None,
             last_channel: HashMap::new(),
             collapsed: HashSet::new(),
+            collapse_synced: HashSet::new(),
+            collapse_gen: 0,
             favorites_view: false,
             favorites_last: None,
             favorites_seeded: HashSet::new(),
@@ -1203,6 +1207,7 @@ impl PhoenixApp {
     pub fn handle_event(&mut self, ev: AppEvent, cx: &mut Context<Self>) {
         match ev {
             AppEvent::Ready => {
+                self.pull_server_collapse();
                 if cx.has_global::<crate::ui::pickers::Pickers>() {
                     crate::ui::pickers::load_frecency(self, cx);
                 }
@@ -1349,6 +1354,7 @@ impl PhoenixApp {
             }
             AppEvent::GuildChannels { guild, channels } => {
                 self.set_guild_channels(guild, channels);
+                self.pull_server_collapse();
                 self.refresh_selected_guild_channels(guild, cx);
             }
             AppEvent::GuildRoles { guild, roles } => {
@@ -1745,7 +1751,43 @@ impl PhoenixApp {
             self.collapsed.insert(id);
         }
         self.rebuild_sidebar();
+        self.schedule_collapse_sync(cx);
         cx.notify();
+    }
+
+    fn schedule_collapse_sync(&mut self, cx: &mut Context<Self>) {
+        self.collapse_gen += 1;
+        let generation = self.collapse_gen;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(15)).await;
+            let _ = this.update(cx, |app, cx| {
+                if app.collapse_gen == generation {
+                    app.flush_collapse_sync(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn flush_collapse_sync(&mut self, cx: &mut Context<Self>) {
+        let local: HashSet<u64> = self.collapsed.iter().map(|i| i.0).collect();
+        let changed: Vec<(u64, u64, bool)> = local
+            .symmetric_difference(&self.collapse_synced)
+            .filter_map(|c| Some((self.channels.get(&Id(*c))?.guild?.0, *c, local.contains(c))))
+            .collect();
+        self.collapse_synced = local;
+        if let Some(body) = crate::notifications::collapse_sync_body(changed) {
+            self.nav_request(crate::ui::home::data::NavRequest::GuildSettingsBulk(body), cx, |_, _, _| {});
+        }
+    }
+
+    fn pull_server_collapse(&mut self) {
+        let Some(server) = self.backend.notify_prefs().map(|p| p.collapsed_categories()) else { return };
+        let mut local: HashSet<u64> = self.collapsed.iter().map(|i| i.0).collect();
+        if crate::notifications::apply_server_collapse(&mut local, &mut self.collapse_synced, &server) {
+            self.collapsed = local.into_iter().map(Id).collect();
+            self.rebuild_sidebar();
+        }
     }
 
     pub fn rebuild_sidebar(&mut self) {

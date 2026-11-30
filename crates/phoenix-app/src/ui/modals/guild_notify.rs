@@ -385,7 +385,7 @@ fn override_table(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> 
         .filter(|id| !s.removed.contains(id))
         .filter_map(|id| {
             let p = prefs.channels.get(&id.0).copied().filter(|p| p.muted || p.level != Level::Inherit);
-            let p = p.or_else(|| s.added.contains(id).then_some(crate::notifications::ChannelPrefs { level: Level::Inherit, muted: false, until: None, flags: 0 }))?;
+            let p = p.or_else(|| s.added.contains(id).then_some(crate::notifications::ChannelPrefs { level: Level::Inherit, muted: false, until: None, flags: 0, collapsed: false }))?;
             app.channels.get(id).map(|ch| (ch.clone(), p))
         })
         .collect();
