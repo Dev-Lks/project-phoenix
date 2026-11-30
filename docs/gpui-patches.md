@@ -927,11 +927,3 @@ still resolves (checked with `cargo metadata` against a `file://` rev).
 ## Letter spacing (`src/text_system/line_layout.rs`, `apply_letter_spacing_to_layout`)
 
 `TextStyle`, `TextRun` and `FontRun` carry `letter_spacing`. After shaping, every glyph cluster moves right by the spacing of the clusters before it and the line width grows by the spacing of every cluster, like CSS `letter-spacing`. The pinned rev is kept on the `gpui-letter-spacing` branch of origin. Details and client values: `docs/parity/text.md`.
-
-## Cached view origin (`src/taffy.rs`, `src/view.rs`, `src/window.rs`)
-
-**Problem.** A cached view (`Entity::cached`) is laid out as its own taffy root at (0, 0), then moved to its snapped origin. Element edges are snapped in absolute device pixels, so a child at an unsnapped offset `r` inside a view whose unsnapped origin is `U` snapped to `round(r) + round(U)` instead of `round(U + r)`. With the sidebar ending on a fractional device pixel (dpr 1.5), the whole cached main pane moved 1 px to the right compared with the uncached layout.
-
-**Patch.** `ViewElement` keeps its layout id. When it renders a cached view it reads its own unsnapped absolute origin and unsnapped size from the parent layout, seeds the new root with that origin (`TaffyLayoutEngine::set_root_origin`) and lays it out in the unsnapped size. `layout_bounds` snaps every node of a seeded subtree from `seed + location` and subtracts the snapped seed, so `prepaint_at(bounds.origin)` lands each edge on the same device pixel as the uncached layout. The cache key also holds the unsnapped origin and size, so a sub-pixel move re-renders the view. Search `PHOENIX PATCH (cached view origin)`.
-
-The pinned commit is kept on the `gpui-region-origin` branch of origin.
