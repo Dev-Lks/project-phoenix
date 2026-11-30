@@ -156,6 +156,24 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             let _ = writeln!(csv, "{line}");
         }
     }
+    let idle_min: u64 = std::env::var("PHX_SOAK_IDLE_MIN").ok().and_then(|x| x.parse().ok()).unwrap_or(0);
+    if idle_min > 0 {
+        if track {
+            sites::report("nav");
+            sites::start();
+        }
+        let idle = Instant::now();
+        let mut next = Duration::ZERO;
+        while idle.elapsed() < Duration::from_secs(idle_min * 60) {
+            frames(cx, win, 1000);
+            if idle.elapsed() >= next {
+                next += Duration::from_secs(60);
+                let line = format!("idle,{:.1},{},{}", t0.elapsed().as_secs_f32(), rss_kib(), heap() / 1024);
+                println!("soak {line}");
+                let _ = writeln!(csv, "{line}");
+            }
+        }
+    }
     if track {
         sites::report("end");
     }
