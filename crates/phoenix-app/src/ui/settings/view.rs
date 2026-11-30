@@ -419,7 +419,7 @@ fn nav_item(id: impl Into<String>, icon: &str, label: impl Into<SharedString>, s
                 .when(!destructive, |d| d.group_hover(group, |s| s.text_color(c(tok(idx::TEXT_STRONG))))),
         )
         .child(
-            div()
+            crate::ui::bidi::align(div(), &label)
                 .flex_1()
                 .min_w_0()
                 .text_size(z(16.))
