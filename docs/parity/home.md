@@ -101,7 +101,7 @@ Live CDP pass on `/shop`, `/quest-home` and `/store` (1280×700, zoom 125 %, rou
 | Quest Home tabs | rest, hover, selected | `.selected_fgRQ5j` 2px `--icon-strong` underline, `.tab_fgRQ5j:hover` 2px `--brand-500`, `.tabs_fgRQ5j` gap 24 | `quests_page.rs` `header_bar` | ✅ before: no underline. ⚠ the -2px bottom margin over the header border is not applied (underline 1px higher) |
 | Nitro wishlist heart | empty list, wishlisted | `.normalIconColor_M2FQyv.wishlistedOrAnimating_M2FQyv` fill `rgb(236,16,96)`; rich tooltip only when the wishlist is empty | `home/nitro.rs`, `shop_page::ensure_wishlist` | ✅ before: always white and always the "add" write |
 | Nitro tenure badge | rest | `.badgeImage_w3BIh9.badgeImage_w3BIh9` max-height 230 (other art `primaryAssetImage_ualTdV` 180) | `home/nitro.rs` `TENURE_ID` | ✅ |
-| Shop header promotion tab | sale running | the promotion `navigation.tab` (« Black Friday », icon TAG) adds a tab | not built | ❌ |
+| Shop header promotion tab | sale running, selected | `6b4565136c5e825f.js` tab list: Now, Browse (menu), Orbs, then `T.G2.PROMOTION` from the promotion `navigation.tab` (`shared.navigation` for collect and claim, else `navigation`), text = its title, icon `ei.s(icon)` (TAG), route `COLLECTIBLES_SHOP_COLLECTION_DETAIL(collection_id)`, selected while that collection is open | `shop_page.rs` `promotion_tab`, `header` (before « Plus ») | ✅ (wt/shop-quests-2) test `the_promotion_adds_its_navigation_tab`. ⚠ the TAG icon size (16) and the gap (4) are not measured; the Game Shops menu (`FkjcWY`) is not built |
 
 ## Quests buttons (wt/btn-home, 26/11)
 

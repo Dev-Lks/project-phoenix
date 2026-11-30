@@ -9,7 +9,7 @@ We listed everything the 2026 client offers: pages, views, modals, popouts, menu
 
 - Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
 - Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 78.9 / 104 = 76%.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 79.2 / 104 = 76%.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -24,7 +24,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Menus | 80% |
 | Settings | 80% |
 | Themes | 80% |
-| Home | 75% |
+| Home | 77% |
 | Navigation | 74% |
 | Voice | 65% |
 | Server | 53% |
@@ -78,7 +78,7 @@ A box is checked only after the full path below. No shortcuts.
   - [ ] Server templates
 - [ ] 🔴 Discovery: servers, apps, games (0%, the Discover button is a stub). Files: `ui/server_bar.rs`, new view, `phoenix-api`. Parity: [docs/parity/navigation.md](parity/navigation.md)
 
-### Home (75%)
+### Home (77%)
 
 - [x] Friends (tabs, add, requests)
 - [x] DM list and group DMs
@@ -88,13 +88,13 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Tenure reward card first (« RÉCOMPENSE », « Abonné depuis »)
   - [x] Wishlist heart: pink when the Nitro SKU is wishlisted, tooltips, add / remove through the write guard (wt/shop-quests)
   - [ ] Flying Wumpus video of the hero (a still image today)
-- [ ] 🟡 Shop page `/shop` (71%). Files: `ui/shop_page.rs`, `ui/shop_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
+- [ ] 🟡 Shop page `/shop` (86%). Files: `ui/shop_page.rs`, `ui/shop_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
   - [x] « En ce moment » feed from the client GETs: hero, carousel, marketing tiles, shelves, popular picks
   - [x] Cards: hover lift, price swap to Buy / Gift, bundle art, Nitro and Orbs prices, default avatar under decorations (wt/shop-quests)
   - [x] Timed sale countdown from `GET /storefront/promotions`, ticking every second (wt/shop-quests)
   - [x] Collection pages, Orbs tab, search and catalog filters
   - [x] Buy, Gift and wishlist go through the write guard
-  - [ ] Promotion tab in the header (« Black Friday », `navigation.tab` of the promotion)
+  - [x] Promotion tab in the header (« Black Friday », `navigation.tab` of the promotion) (wt/shop-quests-2)
   - [ ] Full payment modal (only its first step is drawn)
 - [ ] 🟡 Quests page `/quest-home` (67%). Files: `ui/quests_page.rs`, `ui/quest_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
   - [x] Sponsored hero: 56px logo, display-lg title wrapped at 540px, right-anchored art, left fade (wt/shop-quests)
