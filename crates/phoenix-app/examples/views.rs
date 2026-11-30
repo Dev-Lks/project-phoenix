@@ -776,7 +776,12 @@ fn main() -> anyhow::Result<()> {
                     ss::roles::open_role(id, app, cx);
                     ss::with_state(|s| {
                         if let Some(e) = s.role.as_mut() {
-                            e.hoist = !e.hoist;
+                            if scene == "gs-role-members" {
+                                e.tab = ss::roles::Tab::Members;
+                                s.data.insert("counts", serde_json::json!({ id.to_string(): 500 }));
+                            } else {
+                                e.hoist = !e.hoist;
+                            }
                         }
                     });
                 }
