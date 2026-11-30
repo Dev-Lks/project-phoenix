@@ -1070,7 +1070,11 @@ impl Backend for MockBackend {
     }
 
     fn channel_permissions(&self, channel: Id) -> Option<u64> {
-        (crate::mock_stage::enabled() && self.stage_channel() == Some(channel)).then_some(crate::ui::stage::STAGE_MODERATOR | crate::ui::stage::REQUEST_TO_SPEAK)
+        (crate::mock_stage::enabled() && self.stage_channel() == Some(channel)).then_some(crate::ui::stage::STAGE_MODERATOR | crate::ui::stage::REQUEST_TO_SPEAK | crate::ui::stage::MENTION_EVERYONE)
+    }
+
+    fn everyone_overwrite(&self, channel: Id) -> Option<(u64, u64, u64)> {
+        (crate::mock_stage::enabled() && self.stage_channel() == Some(channel)).then_some((crate::ui::stage::REQUEST_TO_SPEAK, crate::ui::stage::REQUEST_TO_SPEAK, 0))
     }
 
     fn guild_features(&self, guild: Id) -> Vec<String> {

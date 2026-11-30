@@ -838,6 +838,15 @@ impl Backend for DiscordBackend {
         Some(s.cache.permissions_in(sf(channel)).bits())
     }
 
+    fn everyone_overwrite(&self, channel: Id) -> Option<(u64, u64, u64)> {
+        let s = self.inner.session().ok()?;
+        let c = s.cache.channel(sf(channel))?;
+        let g = c.guild_id?;
+        let everyone = s.cache.roles_permissions_in(sf(channel), &[])?.bits();
+        let (allow, deny) = c.permission_overwrites.iter().find(|o| o.id.0 == g.0).map_or((0, 0), |o| (o.allow.bits(), o.deny.bits()));
+        Some((everyone, allow, deny))
+    }
+
     fn overwrites_match(&self, a: Id, b: Id) -> Option<bool> {
         let s = self.inner.session().ok()?;
         let norm = |id: Id| {

@@ -63,16 +63,22 @@ pub struct Field {
     pub area: Option<Entity<TextareaState>>,
     pub max_len: Option<usize>,
     pub disabled: bool,
+    pub required: bool,
     limit: Option<gpui::Subscription>,
 }
 
 impl Field {
     pub fn new(label: SharedString, placeholder: SharedString, initial: impl Into<String>) -> Self {
-        Self { label, placeholder, initial: initial.into(), input: None, rows: 1, area: None, max_len: None, disabled: false, limit: None }
+        Self { label, placeholder, initial: initial.into(), input: None, rows: 1, area: None, max_len: None, disabled: false, required: false, limit: None }
     }
 
     pub fn rows(mut self, rows: usize) -> Self {
         self.rows = rows.max(1);
+        self
+    }
+
+    pub fn required(mut self) -> Self {
+        self.required = true;
         self
     }
 
@@ -539,7 +545,7 @@ fn form(f: &Form, cx: &mut Context<PhoenixApp>) -> AnyElement {
         body = body.child(div().mt(z(8.)).ml(z(16.)).child(gpui::img(im.clone()).w(z(w)).h(z(h)).object_fit(gpui::ObjectFit::Contain)));
     }
     for (n, fl) in f.fields.iter().enumerate() {
-        let mut col = div().id(("aform-field", n)).flex().flex_col().child(label(fl.label.clone()));
+        let mut col = div().id(("aform-field", n)).flex().flex_col().child(field_label(fl.label.clone(), fl.required));
         if let Some(a) = &fl.area {
             col = col.child(area_box(a, fl.rows));
         } else if let Some(i) = &fl.input {

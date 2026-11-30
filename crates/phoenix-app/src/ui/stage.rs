@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, Context, FontWeight, Hsla, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, Window, div, prelude::*};
 use phoenix_api::rest::stage::{PRIVACY_GUILD_ONLY, StageCall};
 
-use crate::actions::{ADMINISTRATOR, ActionRequest, MANAGE_CHANNELS, MOVE_MEMBERS, MUTE_MEMBERS};
+use crate::actions::{ADMINISTRATOR, ActionRequest, MANAGE_CHANNELS, MANAGE_ROLES, MOVE_MEMBERS, MUTE_MEMBERS};
 use crate::app::PhoenixApp;
 use crate::discord_backend::convert::sf;
 use crate::model::{Channel, ChannelKind, Id, VoiceFlags};
@@ -17,6 +17,8 @@ pub const REQUEST_TO_SPEAK: u64 = 1 << 32;
 pub const STAGE_MODERATOR: u64 = MANAGE_CHANNELS | MUTE_MEMBERS | MOVE_MEMBERS;
 pub const SIDEBAR_W: f32 = 320.;
 pub const TOPIC_MAX: usize = 120;
+pub const MENTION_EVERYONE: u64 = 1 << 17;
+pub const NOTIFY_MEMBER_LIMIT: u32 = 50_000;
 
 thread_local! {
     static SIDEBAR: Cell<Option<Id>> = const { Cell::new(None) };
@@ -95,6 +97,22 @@ pub fn can_mute(app: &PhoenixApp, ch: &Channel) -> bool {
 
 pub fn is_moderator(app: &PhoenixApp, ch: &Channel) -> bool {
     has_all(perms(app, ch), STAGE_MODERATOR)
+}
+
+pub fn can_manage_requests(perms: u64) -> bool {
+    perms & ADMINISTRATOR != 0 || perms & (MANAGE_CHANNELS | MANAGE_ROLES) != 0
+}
+
+pub fn everyone_can_request(everyone: u64) -> bool {
+    everyone & REQUEST_TO_SPEAK == REQUEST_TO_SPEAK
+}
+
+pub fn toggled_overwrite(allow: u64, deny: u64, perm: u64, on: bool) -> (u64, u64) {
+    if on { (allow | perm, deny & !perm) } else { (allow & !perm, deny | perm) }
+}
+
+pub fn notify_by_default(member_count: Option<u32>) -> bool {
+    member_count.is_some_and(|n| n <= NOTIFY_MEMBER_LIMIT)
 }
 
 fn can_request(app: &PhoenixApp, ch: &Channel) -> bool {
@@ -212,26 +230,30 @@ impl PhoenixApp {
         let editing = live(chan);
         let current = topic(chan).unwrap_or_default();
         let guild = chan.guild;
-        let (title, submit) = if editing {
-            (crate::t!("stage.edit"), crate::t!("common.save"))
+        let notify = !editing && has_all(perms(self, chan), MENTION_EVERYONE);
+        let members = guild.and_then(|g| self.guilds.iter().find(|x| x.id == g)).and_then(|g| g.member_count);
+        let (title, subtitle, submit) = if editing {
+            (crate::t!("stage.edit"), crate::t!("stage.edit_body"), crate::t!("stage.save_changes"))
         } else {
-            (crate::t!("stage.start"), crate::t!("stage.start"))
+            (crate::t!("stage.start_title"), crate::t!("stage.start_body"), crate::t!("stage.start"))
         };
-        let field = crate::ui::modals::Field::new(crate::t!("stage.topic_label"), crate::t!("stage.topic_placeholder"), current).max_len(TOPIC_MAX);
+        let field = crate::ui::modals::Field::new(crate::t!("stage.topic_label"), crate::t!("stage.topic_placeholder"), current).max_len(TOPIC_MAX).required();
         crate::actions::open_modal(
             crate::ui::modals::Modal::Form(crate::ui::modals::Form {
                 title,
-                subtitle: (!editing).then(|| crate::t!("stage.start_body")),
+                subtitle: Some(subtitle),
                 fields: vec![field],
                 choices: Vec::new(),
                 choice: None,
-                check: None,
+                check: notify.then(|| (crate::t!("stage.notify_everyone"), notify_by_default(members))),
                 submit,
                 danger: false,
                 preview: None,
                 width: 440.,
                 on_submit: Rc::new(move |a, v, _, cx| {
-                    let topic = v.into_iter().next().unwrap_or_default().trim().to_owned();
+                    let mut v = v.into_iter();
+                    let topic = v.next().unwrap_or_default().trim().to_owned();
+                    let send_start_notification = notify && v.next().as_deref() == Some("1");
                     if topic.is_empty() {
                         a.parity_toast(crate::t!("stage.topic_required"), cx);
                         return;
@@ -240,7 +262,7 @@ impl PhoenixApp {
                         a.stage_call(StageCall::Edit { channel: sf(ch), topic, privacy_level: PRIVACY_GUILD_ONLY }, cx);
                         return;
                     }
-                    let start = StageCall::Start { channel: sf(ch), topic, privacy_level: PRIVACY_GUILD_ONLY, send_start_notification: false };
+                    let start = StageCall::Start { channel: sf(ch), topic, privacy_level: PRIVACY_GUILD_ONLY, send_start_notification };
                     a.action(ActionRequest::Stage(start), cx, move |a, r, cx| match r {
                         Ok(_) => {
                             if let Some(g) = guild {
@@ -255,6 +277,31 @@ impl PhoenixApp {
         );
         cx.notify();
     }
+
+    pub fn stage_set_everyone_requests(&mut self, ch: Id, on: bool, cx: &mut Context<Self>) {
+        let Some(g) = stage_channel(self, ch).and_then(|c| c.guild) else { return };
+        let (_, allow, deny) = self.backend.everyone_overwrite(ch).unwrap_or_default();
+        let (allow, deny) = toggled_overwrite(allow, deny, REQUEST_TO_SPEAK, on);
+        self.admin_toast(phoenix_api::rest::guild_manage::AdminCall::SetOverwrite { channel: sf(ch), target: sf(g), kind: 0, allow, deny }, None, cx);
+    }
+}
+
+fn requests_toggle(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let on = app.backend.everyone_overwrite(ch).is_some_and(|(e, _, _)| everyone_can_request(e));
+    div()
+        .id("stage-rts-toggle")
+        .flex()
+        .items_center()
+        .gap(z(8.))
+        .group(crate::ui::controls::SWITCH_ROW)
+        .cursor_pointer()
+        .child(text(16., 20., FontWeight::MEDIUM, t(idx::TEXT_STRONG), crate::t!("stage.allow_requests")).flex_1())
+        .child(crate::ui::controls::switch(("stage-rts-switch", ch.0), on))
+        .on_click(cx.listener(move |a, _, _, cx| {
+            a.stage_set_everyone_requests(ch, !on, cx);
+            cx.notify();
+        }))
+        .into_any_element()
 }
 
 fn text(size: f32, line: f32, weight: FontWeight, color: Hsla, s: impl Into<SharedString>) -> gpui::Div {
@@ -426,6 +473,7 @@ pub fn sidebar(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> Option
         return None;
     }
     let mods = can_mute(app, chan);
+    let manage = can_manage_requests(perms(app, chan));
     let reqs = requests(chan);
     let all = audience(app, chan);
     let q = if mods { query(cx) } else { String::new() };
@@ -509,7 +557,7 @@ pub fn sidebar(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> Option
             .rounded_l(z(8.))
             .overflow_hidden()
             .child(header)
-            .when(mods, |d| {
+            .when(mods || manage, |d| {
                 d.child(
                     div()
                         .flex_none()
@@ -518,7 +566,8 @@ pub fn sidebar(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> Option
                         .gap(z(20.))
                         .pt(z(20.))
                         .px(z(16.))
-                        .child(QUERY.with(|q| crate::ui::modals::server_settings::kit::search_box(q.borrow().as_ref()))),
+                        .when(manage, |d| d.child(requests_toggle(app, ch, cx)))
+                        .when(mods, |d| d.child(QUERY.with(|q| crate::ui::modals::server_settings::kit::search_box(q.borrow().as_ref())))),
                 )
             })
             .child(list)
@@ -868,6 +917,25 @@ pub fn user_items(app: &PhoenixApp, ch: Id, user: Id, e: &gpui::Entity<PhoenixAp
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn everyone_request_toggle_follows_the_client_overwrite_math() {
+        assert_eq!(toggled_overwrite(0, REQUEST_TO_SPEAK, REQUEST_TO_SPEAK, true), (REQUEST_TO_SPEAK, 0));
+        assert_eq!(toggled_overwrite(REQUEST_TO_SPEAK | 1, 0, REQUEST_TO_SPEAK, false), (1, REQUEST_TO_SPEAK));
+        assert!(everyone_can_request(REQUEST_TO_SPEAK | 1));
+        assert!(!everyone_can_request(1));
+        assert!(can_manage_requests(MANAGE_ROLES));
+        assert!(can_manage_requests(MANAGE_CHANNELS));
+        assert!(can_manage_requests(ADMINISTRATOR));
+        assert!(!can_manage_requests(MUTE_MEMBERS));
+    }
+
+    #[test]
+    fn start_notification_defaults_on_up_to_fifty_thousand_members() {
+        assert!(notify_by_default(Some(50_000)));
+        assert!(!notify_by_default(Some(50_001)));
+        assert!(!notify_by_default(None));
+    }
 
     fn f(suppress: bool, hand: Option<i64>) -> VoiceFlags {
         VoiceFlags { suppress, hand, ..Default::default() }
