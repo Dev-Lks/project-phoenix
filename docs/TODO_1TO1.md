@@ -27,7 +27,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Home | 77% |
 | Navigation | 96% |
 | Voice | 80% |
-| Server | 56% |
+| Server | 62% |
 
 ## Difficulty
 
@@ -192,16 +192,16 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Connections, linked accounts (85%). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] Nitro promo card
 
-### Server (56%)
+### Server (62%)
 
 - [x] Create a channel or category
 - [x] Server notifications and privacy
 - [x] Member list
-- [ ] 🔴 Server settings, 21 sections (29%). Files: `ui/modals/server_settings/`, `actions/admin.rs`, `phoenix-api`. Parity: [docs/parity/settings.md](parity/settings.md)
+- [ ] 🔴 Server settings, 21 sections (57%). Files: `ui/modals/server_settings/`, `actions/admin.rs`, `phoenix-api`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] 🔴 Roles and permissions editor
   - [x] Emoji, stickers and soundboard management (rename on blur and delete emoji, delete sounds; commits ffb4fe9bd, 916619df0, a6e6a972a)
-  - [ ] 🟡 Members, invites, bans
-  - [ ] 🔴 AutoMod rules
+  - [x] Members, invites, bans (members-search with signal, role and join date filters, 202 retry)
+  - [x] AutoMod rules (setup cards with the client texts, create rows, client defaults)
   - [x] Audit log (older pages on scroll like the client: 832d4a81b)
   - [ ] 🟡 Community, onboarding
   - [x] Server Tag screen: conversation preview with the client's own sample avatars (read from the cached chunk), the live tag and badge on Lily, the current-tag card with the adopt button, and the lead text links to Server Profile and Access

@@ -196,7 +196,7 @@ fn start_new(guild: Id, kind: u8, existing: usize) -> impl Fn(&mut PhoenixApp, &
     }
 }
 
-fn setup_card(guild: Id, kind: u8, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+fn setup_card(app: &PhoenixApp, guild: Id, kind: u8, cx: &mut Context<PhoenixApp>) -> gpui::Div {
     let label = if kind == trigger::KEYWORD { crate::t!("gs2.am_create") } else { crate::t!("gs2.am_setup") };
     div()
         .mb(z(8.))
@@ -209,8 +209,33 @@ fn setup_card(guild: Id, kind: u8, cx: &mut Context<PhoenixApp>) -> gpui::Div {
         .flex()
         .items_center()
         .child(div().mr(z(16.)).p(z(8.)).rounded_full().bg(t(idx::BACKGROUND_MOD_SUBTLE)).child(icon(trigger_icon(kind), 24., idx::ICON_DEFAULT)))
-        .child(div().flex_1().min_w_0().child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, default_name(kind))))
-        .child(crate::ui::modals::server_settings::kit::btn_sm(SharedString::from(format!("gs2-am-setup-{kind}")), label, crate::ui::controls::BtnKind::Primary).on_click(cx.listener(start_new(guild, kind, 0))))
+        .child({
+            let sample = new_rule(kind, "", 0);
+            let mut acts = div().flex().flex_wrap().gap_x(z(16.)).gap_y(z(4.)).mt(z(8.));
+            for (n, (a, (label, _))) in sample.actions.iter().zip(action_lines(app, &sample)).enumerate() {
+                acts = acts.child(div().id(("gs2-am-setup-act", kind as usize * 8 + n)).flex().items_center().gap(z(6.)).child(icon(action_icon(a.kind), 16., idx::ICON_SUBTLE)).child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_SUBTLE, label.to_lowercase())));
+            }
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, default_name(kind)))
+                .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, default_desc(kind)).mt(z(4.)))
+                .when(kind == trigger::KEYWORD, |d| d.child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.am_desc_keyword_sub"))))
+                .child(acts)
+        })
+        .child(div().ml(z(16.)).flex_none().child(crate::ui::modals::server_settings::kit::btn_sm(SharedString::from(format!("gs2-am-setup-{kind}")), label, crate::ui::controls::BtnKind::Primary).on_click(cx.listener(start_new(guild, kind, 0)))))
+}
+
+pub fn default_desc(kind: u8) -> SharedString {
+    match kind {
+        trigger::SPAM => crate::t!("gs2.am_desc_spam"),
+        trigger::KEYWORD_PRESET => crate::t!("gs2.am_desc_preset"),
+        trigger::MENTION_SPAM => crate::t!("gs2.am_desc_mentions"),
+        trigger::MEMBER_PROFILE => crate::t!("gs2.am_desc_profile"),
+        _ => crate::t!("gs2.am_desc_keyword"),
+    }
 }
 
 fn add_row(guild: Id, kind: u8, existing: usize, cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
@@ -522,7 +547,7 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
             let list: Vec<&AutomodRule> = rules.iter().filter(|r| r.trigger_type == kind).collect();
             let fresh = draft.as_ref().filter(|d| d.id.is_none() && d.trigger_type == kind).cloned();
             if list.is_empty() && fresh.is_none() {
-                p = p.child(setup_card(guild, kind, cx));
+                p = p.child(setup_card(app, guild, kind, cx));
                 continue;
             }
             for r in list.iter().copied().chain(fresh.as_ref()) {
