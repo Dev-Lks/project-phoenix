@@ -465,7 +465,8 @@ pub fn pick(app: &mut PhoenixApp, item: PickItem, keep_open: bool, window: &mut 
                 PickItem::Unicode(ix) => emoji::toned(*ix, tone),
                 PickItem::Custom(e) => e.token(),
             };
-            app.composer.update(cx, |s, cx| s.insert(text, window, cx));
+            let area = app.composer.clone();
+            crate::ui::chat::rich_input::insert_at_cursor(app, &area, text, window, cx);
             if !keep_open {
                 close(app, window, cx);
             }
@@ -476,7 +477,7 @@ pub fn pick(app: &mut PhoenixApp, item: PickItem, keep_open: bool, window: &mut 
                 PickItem::Custom(e) => e.token(),
             };
             if let Some(edit) = app.chat.edit.as_ref().map(|e| e.input.clone()) {
-                edit.update(cx, |s, cx| s.insert(text, window, cx));
+                crate::ui::chat::rich_input::insert_at_cursor(app, &edit, text, window, cx);
             }
             if !keep_open {
                 close(app, window, cx);

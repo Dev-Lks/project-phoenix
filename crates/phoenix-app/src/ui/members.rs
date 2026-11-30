@@ -720,7 +720,14 @@ pub fn member_row_in(
         })
         .on_click(move |ev, window, cx| {
             let at = ev.position();
-            e.update(cx, |a, cx| a.open_profile(uid, g, at, window, cx));
+            let shift = ev.modifiers().shift;
+            e.update(cx, |a, cx| {
+                if shift {
+                    crate::ui::chat::rich_input::insert_mention(a, format!("<@{}>", uid.0), window, cx)
+                } else {
+                    a.open_profile(uid, g, at, window, cx)
+                }
+            });
         })
         .on_mouse_down(gpui::MouseButton::Right, move |ev, window, cx| {
             cx.stop_propagation();

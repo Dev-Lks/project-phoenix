@@ -107,6 +107,38 @@ fn composer_markdown_is_styled_while_typing(cx: &mut TestAppContext) {
     assert!(ranges(&mut h).is_empty());
 }
 
+#[gpui::test]
+fn inserted_mentions_are_pills_without_a_render(cx: &mut TestAppContext) {
+    let mut h = setup(cx);
+    let state = |h: &mut Harness| {
+        h.act(|a, _, cx| {
+            let s = a.composer.read(cx);
+            (s.value().to_string(), s.tokens().iter().map(|t| (t.range(), t.token().text().to_string())).collect::<Vec<_>>())
+        })
+    };
+    h.act(|a, w, cx| {
+        a.prefs.synced.proto.insert("md-preview", 1);
+        a.prefs.synced.proto.insert("legacy-input", 0);
+        a.composer.update(cx, |s, cx| {
+            s.set_value("hi there".to_string(), w, cx);
+            s.set_selected_range(3..3, cx);
+        });
+        crate::ui::chat::rich_input::insert_mention(a, "<@42>".into(), w, cx);
+    });
+    assert_eq!(state(&mut h), ("hi <@42>there".to_string(), vec![(3..8, "<@42>".to_string())]));
+    h.act(|a, w, cx| {
+        a.composer.update(cx, |s, cx| s.set_selected_range(13..13, cx));
+        crate::ui::chat::rich_input::insert_mention(a, "<#7>".into(), w, cx);
+        crate::ui::chat::rich_input::insert_mention(a, "<@&9>".into(), w, cx);
+        let area = a.composer.clone();
+        crate::ui::chat::rich_input::insert_at_cursor(a, &area, "<:cat:5>".into(), w, cx);
+    });
+    let (text, toks) = state(&mut h);
+    assert_eq!(text, "hi <@42>there<#7><@&9><:cat:5>");
+    assert_eq!(toks.iter().map(|t| t.1.as_str()).collect::<Vec<_>>(), ["<@42>", "<#7>", "<@&9>", "<:cat:5>"]);
+    h.act(|a, _, cx| assert!(!crate::ui::chat::rich_input::needs_sync(a, cx)));
+}
+
 fn caret_after(h: &mut Harness, text: &str, preview: bool) -> f32 {
     h.act(|a, w, cx| {
         a.prefs.synced.proto.insert("md-preview", preview as u64);

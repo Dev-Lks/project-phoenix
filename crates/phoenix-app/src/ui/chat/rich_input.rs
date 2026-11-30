@@ -381,6 +381,21 @@ pub fn set_value_at_end(s: &mut gpui_component::input::TextareaState, value: Str
     s.set_selected_range(end..end, cx);
 }
 
+pub fn insert_mention(app: &mut PhoenixApp, raw: String, window: &mut Window, cx: &mut Context<PhoenixApp>) {
+    let area = app.composer.clone();
+    let text = insertion(app, raw);
+    area.update(cx, |s, cx| {
+        s.focus(window, cx);
+        s.replace(text, window, cx);
+    });
+    sync_area(app, &area, cx);
+}
+
+pub fn insert_at_cursor(app: &mut PhoenixApp, area: &Area, text: String, window: &mut Window, cx: &mut Context<PhoenixApp>) {
+    area.update(cx, |s, cx| s.insert(text, window, cx));
+    sync_area(app, area, cx);
+}
+
 pub fn sync(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let composer = app.composer.clone();
     sync_area(app, &composer, cx);

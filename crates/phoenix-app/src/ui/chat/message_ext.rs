@@ -807,7 +807,14 @@ pub fn open_user(
     move |ev, w, cx| {
         cx.stop_propagation();
         let pos = ev.position();
+        let shift = ev.modifiers().shift;
         e.update(cx, |a, cx| {
+            if shift {
+                if a.selected_channel.is_some() {
+                    crate::ui::chat::rich_input::insert_mention(a, format!("<@{}>", user.0), w, cx);
+                }
+                return;
+            }
             let guild = a.channels.get(&ch).and_then(|c| c.guild);
             a.open_profile(user, guild, pos, w, cx)
         });

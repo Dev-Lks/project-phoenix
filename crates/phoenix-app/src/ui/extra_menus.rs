@@ -558,15 +558,7 @@ pub fn viewer_items(e: &Ent, v: &crate::media::ViewerImage, dev: bool) -> Vec<Me
 }
 
 fn insert_mention(e: &Ent, raw: String) -> MenuItem {
-    act(e, crate::t!("menu.mention"), move |a, w, cx| {
-        let raw = raw.clone();
-        a.composer.update(cx, |s, cx| {
-            let v = s.value().to_string();
-            let sep = if v.is_empty() || v.ends_with(' ') { "" } else { " " };
-            crate::ui::chat::rich_input::set_value_at_end(s, format!("{v}{sep}{raw} "), w, cx);
-            s.focus(w, cx);
-        })
-    })
+    act(e, crate::t!("menu.mention"), move |a, w, cx| crate::ui::chat::rich_input::insert_mention(a, raw.clone(), w, cx))
 }
 
 fn copy_text(label: SharedString, text: String) -> MenuItem {

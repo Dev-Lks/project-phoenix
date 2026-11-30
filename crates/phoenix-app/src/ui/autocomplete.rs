@@ -317,6 +317,7 @@ pub fn accept(app: &mut PhoenixApp, index: usize, window: &mut Window, cx: &mut 
         s.set_selected_range(range, cx);
         s.replace(text, window, cx);
     });
+    crate::ui::chat::rich_input::sync_area(app, &area, cx);
     cx.notify();
 }
 

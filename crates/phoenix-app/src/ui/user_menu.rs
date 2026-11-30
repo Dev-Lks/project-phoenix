@@ -76,14 +76,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     if app.selected_channel.is_some() {
         items.push(act(
             crate::t!("menu.mention"),
-            Rc::new(move |a, _, w, cx| {
-                a.composer.update(cx, |s, cx| {
-                    let v = s.value().to_string();
-                    let sep = if v.is_empty() || v.ends_with(' ') { "" } else { " " };
-                    crate::ui::chat::rich_input::set_value_at_end(s, format!("{v}{sep}<@{}> ", u.0), w, cx);
-                    s.focus(w, cx);
-                })
-            }),
+            Rc::new(move |a, _, w, cx| crate::ui::chat::rich_input::insert_mention(a, format!("<@{}>", u.0), w, cx)),
         ));
     }
     if !me {

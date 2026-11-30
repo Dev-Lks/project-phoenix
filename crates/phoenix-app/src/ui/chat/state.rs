@@ -455,6 +455,7 @@ impl PhoenixApp {
             super::rich_input::set_value_at_end(s, content.to_string(), window, cx);
             s.focus(window, cx);
         });
+        super::rich_input::sync_area(self, &input, cx);
         let sub = cx.subscribe_in(&input, window, |this, input, ev: &InputEvent, window, cx| match ev {
             InputEvent::PressEnter { shift: false, .. } => this.save_edit(window, cx),
             InputEvent::Change => {
