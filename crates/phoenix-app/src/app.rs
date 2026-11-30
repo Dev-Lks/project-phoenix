@@ -1868,7 +1868,7 @@ impl Render for PhoenixApp {
             Screen::Main => {
                 let title = ui::title_bar::render(self, window, cx).into_any_element();
                 let regions = self.regions.get_or_insert_with(|| ui::region::Regions::new(cx));
-                let rail = regions.rail();
+                let rail = regions.rail(ui::region::rail_style());
                 let sidebar = regions.sidebar();
                 let pane = regions.pane();
                 let notice = ui::join_flow::lurker_banner(self, cx)
