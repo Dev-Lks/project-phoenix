@@ -34,6 +34,16 @@ pub fn ensure_search(window: &mut Window, cx: &mut Context<PhoenixApp>) {
     QUERY.with(|q| *q.borrow_mut() = Some(input));
 }
 
+pub fn set_query(text: &str, window: &mut Window, cx: &mut App) {
+    if let Some(i) = QUERY.with(|q| q.borrow().clone()) {
+        i.update(cx, |s, cx| s.set_value(text.to_string(), window, cx));
+    }
+}
+
+pub fn open_sidebar(ch: Id) {
+    SIDEBAR.with(|s| s.set(Some(ch)));
+}
+
 fn query(cx: &App) -> String {
     QUERY.with(|q| q.borrow().as_ref().map(|i| i.read(cx).value().trim().to_string()).unwrap_or_default())
 }

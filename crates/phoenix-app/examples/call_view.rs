@@ -14,6 +14,9 @@ fn main() -> anyhow::Result<()> {
     let no_strip = rest.iter().any(|a| a == "nostrip");
     let dm = rest.iter().any(|a| a == "dm");
     let toasts = rest.iter().any(|a| a == "toasts");
+    let stage = rest.iter().any(|a| a == "stage");
+    let audience = rest.iter().any(|a| a == "audience");
+    let audq = rest.iter().find_map(|a| a.strip_prefix("audq=").map(str::to_owned));
     let voice_only = rest.iter().any(|a| a == "voiceonly");
     let portrait = rest.iter().any(|a| a == "portrait");
     let pip_drag = rest.iter().find_map(|a| a.strip_prefix("pipdrag=").map(str::to_owned));
@@ -93,7 +96,8 @@ fn main() -> anyhow::Result<()> {
                     dms.sort_by_key(|c| c.0);
                     dms.first().copied()
                 } else {
-                    app.channels.values().find(|c| c.name.as_ref() == "Lounge").map(|c| c.id)
+                    let name = if stage { "Stage" } else { "Lounge" };
+                    app.channels.values().find(|c| c.name.as_ref() == name).map(|c| c.id)
                 };
                 let Some(lounge) = target else { return };
                 let recipients = app.channels.get(&lounge).map(|c| c.voice_users.clone()).unwrap_or_default();
@@ -105,7 +109,7 @@ fn main() -> anyhow::Result<()> {
                 {
                     ch.voice_users.insert(0, me);
                 }
-                if !dm && let Some(ch) = app.channels.get_mut(&lounge) {
+                if !dm && !stage && let Some(ch) = app.channels.get_mut(&lounge) {
                     for u in [Id(3), Id(4), Id(5), Id(6), Id(7)] {
                         if !ch.voice_users.contains(&u) {
                             ch.voice_users.push(u);
@@ -129,6 +133,9 @@ fn main() -> anyhow::Result<()> {
                 app.open_channel_chat(lounge, cx);
                 phoenix_app::ui::call_view::show(lounge);
                 phoenix_app::ui::call_view::set_chat_open(lounge, with_chat);
+                if audience {
+                    phoenix_app::ui::stage::open_sidebar(lounge);
+                }
                 if focus_grid {
                     phoenix_app::ui::call_view::set_focus(phoenix_app::ui::call_view::Focus::Grid);
                 }
@@ -423,6 +430,10 @@ fn main() -> anyhow::Result<()> {
     pump(&mut cx, 2);
     cx.advance_clock(std::time::Duration::from_secs(2));
     let _ = cx.capture_screenshot(win.into())?;
+    if let Some(q) = &audq {
+        cx.update_window(win.into(), |_, window, cx| phoenix_app::ui::stage::set_query(q, window, cx))?;
+        pump(&mut cx, 2);
+    }
     phoenix_app::ui::call_view::touch();
     cx.update_window(win.into(), |_, window, _| window.refresh())?;
     pump(&mut cx, 2);
