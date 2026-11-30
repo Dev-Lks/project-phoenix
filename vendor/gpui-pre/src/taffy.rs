@@ -34,6 +34,7 @@ pub struct TaffyLayoutEngine {
     /// Unrounded absolute border-box top-left per-node coordinate in device pixels.
     absolute_outer_origins: FxHashMap<LayoutId, Point<f32>>,
     root_origins: FxHashMap<LayoutId, Point<f32>>,
+    root_sizes: FxHashMap<LayoutId, Size<f32>>,
     snap_bases: FxHashMap<LayoutId, Point<f32>>,
     computed_layouts: FxHashSet<LayoutId>,
     layout_bounds_scratch_space: Vec<LayoutId>,
@@ -50,6 +51,7 @@ impl TaffyLayoutEngine {
             absolute_layout_bounds: FxHashMap::default(),
             absolute_outer_origins: FxHashMap::default(),
             root_origins: FxHashMap::default(),
+            root_sizes: FxHashMap::default(),
             snap_bases: FxHashMap::default(),
             computed_layouts: FxHashSet::default(),
             layout_bounds_scratch_space: Vec::new(),
@@ -61,6 +63,7 @@ impl TaffyLayoutEngine {
         self.absolute_layout_bounds.clear();
         self.absolute_outer_origins.clear();
         self.root_origins.clear();
+        self.root_sizes.clear();
         self.snap_bases.clear();
         self.computed_layouts.clear();
     }
@@ -68,8 +71,9 @@ impl TaffyLayoutEngine {
     /// PHOENIX PATCH (cached view origin): lays `id` out as a root placed at
     /// `origin`, its unsnapped absolute top-left in device pixels, so its
     /// descendants snap exactly as they would inside the parent's layout.
-    pub fn set_root_origin(&mut self, id: LayoutId, origin: Point<f32>) {
+    pub fn set_root_placement(&mut self, id: LayoutId, origin: Point<f32>, size: Size<f32>) {
         self.root_origins.insert(id, origin);
+        self.root_sizes.insert(id, size);
         self.forget_bounds(id);
     }
 
@@ -253,10 +257,18 @@ impl TaffyLayoutEngine {
             AvailableSpace::MinContent => AvailableSpace::MinContent,
             AvailableSpace::MaxContent => AvailableSpace::MaxContent,
         };
-        let available_space = size(
+        let mut available_space = size(
             transform(available_space.width),
             transform(available_space.height),
         );
+        if let Some(exact) = self.root_sizes.get(&id) {
+            if let AvailableSpace::Definite(_) = available_space.width {
+                available_space.width = AvailableSpace::Definite(Pixels(exact.width));
+            }
+            if let AvailableSpace::Definite(_) = available_space.height {
+                available_space.height = AvailableSpace::Definite(Pixels(exact.height));
+            }
+        }
 
         self.taffy
             .compute_layout_with_measure(
@@ -380,6 +392,11 @@ impl TaffyLayoutEngine {
     // 1dp residual into descendants.
 
     /// PHOENIX PATCH: raw (unsnapped) border-box size, in logical px.
+    pub fn device_size_unsnapped(&self, id: LayoutId) -> Size<f32> {
+        let size = self.taffy.layout(id.into()).expect(EXPECT_MESSAGE).size;
+        Size { width: size.width, height: size.height }
+    }
+
     pub fn layout_size_unsnapped(&mut self, id: LayoutId, scale_factor: f32) -> Size<Pixels> {
         let size = self.taffy.layout(id.into()).expect(EXPECT_MESSAGE).size;
         Size { width: Pixels(size.width / scale_factor), height: Pixels(size.height / scale_factor) }
