@@ -112,30 +112,42 @@ fn text_el(id: u64, t: &RichText, range: std::ops::Range<usize>) -> gpui::AnyEle
 
 fn line_el(id: u64, t: &RichText) -> Div {
     let size = 19.25;
-    let mut row = div().flex().flex_wrap().min_w_0().items_end().when(paragraph_rtl(&t.text), |d| d.flex_row_reverse());
+    let rtl = paragraph_rtl(&t.text);
+    let mut items: Vec<(std::ops::Range<usize>, gpui::AnyElement)> = Vec::new();
     let mut last = 0;
     let mut k = 0u64;
-    let push = |row: Div, range: std::ops::Range<usize>, k: &mut u64| -> Div {
-        let mut row = row;
+    let mut push = |items: &mut Vec<(std::ops::Range<usize>, gpui::AnyElement)>, range: std::ops::Range<usize>| {
         for r in words(&t.text, range) {
-            row = row.child(div().flex_none().h(z(18.)).child(text_el(id << 12 | *k, t, r)));
-            *k += 1;
+            items.push((r.clone(), div().flex_none().h(z(18.)).child(text_el(id << 12 | k, t, r)).into_any_element()));
+            k += 1;
         }
-        row
     };
     for (r, token) in &t.emoji {
         if last < r.start {
-            row = push(row, last..r.start, &mut k);
+            push(&mut items, last..r.start);
         }
-        row = row.child(
-            div().flex_none().ml(z(1.4)).mr(z(0.7)).size(z(size)).overflow_hidden().child(crate::media::emoji::emoji_element(token, size * crate::theme::zoom())),
-        );
+        items.push((
+            r.clone(),
+            div()
+                .flex_none()
+                .ml(z(1.4))
+                .mr(z(0.7))
+                .size(z(size))
+                .overflow_hidden()
+                .child(crate::media::emoji::emoji_element(token, size * crate::theme::zoom()))
+                .into_any_element(),
+        ));
         last = r.end;
     }
     if last < t.text.len() {
-        row = push(row, last..t.text.len(), &mut k);
+        push(&mut items, last..t.text.len());
     }
-    row
+    let row = div().flex().flex_wrap().min_w_0().items_end().when(rtl, |d| d.flex_row_reverse());
+    let (ranges, els): (Vec<_>, Vec<_>) = items.into_iter().unzip();
+    let neutral: Vec<std::ops::Range<usize>> = t.emoji.iter().map(|(r, _)| r.clone()).collect();
+    let levels = crate::ui::bidi::item_levels(&t.text, &ranges, &neutral, rtl);
+    let base = || div().flex_wrap().items_end();
+    row.children(crate::ui::bidi::nest(levels.into_iter().zip(els).collect(), u8::from(rtl), &base))
 }
 
 fn words(text: &str, range: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {

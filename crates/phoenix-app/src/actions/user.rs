@@ -113,6 +113,39 @@ impl PhoenixApp {
         cx.notify();
     }
 
+    pub fn add_profile_role(&mut self, guild: Id, user: Id, role: &crate::model::Role, cx: &mut Context<Self>) {
+        let mut roles = crate::ui::profile::member_role_ids(self, guild, user);
+        if roles.contains(&role.id) {
+            return;
+        }
+        roles.push(role.id);
+        let id = role.id;
+        self.set_local_role(guild, user, id, true);
+        self.action(ActionRequest::SetMemberRoles { guild, user, roles }, cx, move |a, r, cx| {
+            if r.is_err() {
+                a.set_local_role(guild, user, id, false);
+                a.parity_toast(crate::t!("profile.role_update_failed"), cx);
+                cx.notify();
+            }
+        });
+        cx.notify();
+    }
+
+    fn set_local_role(&mut self, guild: Id, user: Id, role: Id, on: bool) {
+        let edit = |roles: &mut Vec<Id>| {
+            roles.retain(|r| *r != role);
+            if on {
+                roles.push(role);
+            }
+        };
+        if let Some(m) = self.members.get_mut(&guild).and_then(|m| m.iter_mut().find(|m| m.user == user)) {
+            edit(&mut m.roles);
+        }
+        if let Some(p) = self.people.profiles.get_mut(&user) {
+            edit(&mut p.roles);
+        }
+    }
+
     pub fn open_mod_view(&mut self, guild: Id, user: Id, cx: &mut Context<Self>) {
         crate::ui::mod_view::open(self, guild, user, cx);
     }

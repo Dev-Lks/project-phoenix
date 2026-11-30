@@ -6511,6 +6511,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "ttf-parser",
+ "unicode-bidi",
  "unicode-segmentation",
  "wayland-client",
  "wayland-protocols",

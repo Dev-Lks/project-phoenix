@@ -1,4 +1,6 @@
 pub mod add_server;
+pub mod bidi;
+pub mod role_picker;
 pub mod guild_template;
 pub mod a11y;
 pub mod region;
