@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod app;
+pub mod app_menu;
 pub mod assets;
 pub mod auth;
 pub mod autostart;
@@ -151,6 +152,7 @@ fn init_base(cx: &mut App) {
     gpui::set_smooth_wheel_scroll(std::env::var_os("PHX_INSTANT_WHEEL").is_none());
     Theme::change(ThemeMode::Dark, None, cx);
     app::bind_keys(cx);
+    app_menu::install(cx);
     media::lru::init(cx);
     theme::hot::watch(cx);
 }

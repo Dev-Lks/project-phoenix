@@ -26,9 +26,68 @@ fn run(timeouts_ms: Vec<u32>, on: Shared) -> Option<()> {
     wl::run(timeouts_ms, on)
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(any(windows, target_os = "macos"))]
+fn run(timeouts_ms: Vec<u32>, on: Shared) -> Option<()> {
+    let mut idled = vec![false; timeouts_ms.len()];
+    loop {
+        let idle = native::idle_ms()?;
+        for (i, change) in poll_changes(&timeouts_ms, &mut idled, idle) {
+            (*on.lock())(i, change);
+        }
+        std::thread::sleep(std::time::Duration::from_secs(5));
+    }
+}
+
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 fn run(_: Vec<u32>, _: Shared) -> Option<()> {
     None
+}
+
+pub fn poll_changes(timeouts_ms: &[u32], idled: &mut [bool], idle_ms: u64) -> Vec<(usize, bool)> {
+    let mut out = Vec::new();
+    for (i, (t, was)) in timeouts_ms.iter().zip(idled.iter_mut()).enumerate() {
+        let now = idle_ms >= u64::from(*t);
+        if now != *was {
+            *was = now;
+            out.push((i, now));
+        }
+    }
+    out
+}
+
+#[cfg(windows)]
+mod native {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+
+    pub fn idle_ms() -> Option<u64> {
+        let mut info = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+        // SAFETY: info is a valid, initialised LASTINPUTINFO with cbSize set, as the API requires.
+        let ok = unsafe { GetLastInputInfo(&mut info) };
+        if ok == 0 {
+            return None;
+        }
+        // SAFETY: GetTickCount has no preconditions.
+        let now = unsafe { GetTickCount() };
+        Some(u64::from(now.wrapping_sub(info.dwTime)))
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod native {
+    const HID_SYSTEM_STATE: i32 = 1;
+    const ANY_INPUT_EVENT: u32 = u32::MAX;
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGEventSourceSecondsSinceLastEventType(state: i32, event_type: u32) -> f64;
+    }
+
+    pub fn idle_ms() -> Option<u64> {
+        // SAFETY: plain query on the HID system state, no pointers involved.
+        let secs = unsafe { CGEventSourceSecondsSinceLastEventType(HID_SYSTEM_STATE, ANY_INPUT_EVENT) };
+        (secs.is_finite() && secs >= 0.).then(|| (secs * 1000.) as u64)
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -132,7 +191,18 @@ mod wl {
 
 #[cfg(test)]
 mod tests {
-    use super::lock_change;
+    use super::{lock_change, poll_changes};
+
+    #[test]
+    fn polled_idle_reports_each_threshold_once() {
+        let t = [60_000, 600_000];
+        let mut idled = [false, false];
+        assert!(poll_changes(&t, &mut idled, 1_000).is_empty());
+        assert_eq!(poll_changes(&t, &mut idled, 61_000), vec![(0, true)]);
+        assert!(poll_changes(&t, &mut idled, 62_000).is_empty());
+        assert_eq!(poll_changes(&t, &mut idled, 700_000), vec![(1, true)]);
+        assert_eq!(poll_changes(&t, &mut idled, 10), vec![(0, false), (1, false)]);
+    }
 
     #[test]
     fn lock_changes_fire_once_per_transition() {

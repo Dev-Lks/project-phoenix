@@ -77,13 +77,35 @@ fn absolute_env(name: &str) -> Option<PathBuf> {
 pub fn config_home() -> Option<PathBuf> {
     absolute_env("XDG_CONFIG_HOME")
         .or_else(|| if cfg!(windows) { absolute_env("APPDATA") } else { None })
+        .or_else(|| macos_home("Library/Application Support", ".config"))
         .or_else(|| Some(home()?.join(".config")))
 }
 
 pub fn cache_home() -> Option<PathBuf> {
     absolute_env("XDG_CACHE_HOME")
         .or_else(|| absolute_env("LOCALAPPDATA"))
+        .or_else(|| macos_home("Library/Caches", ".cache"))
         .or_else(|| Some(home()?.join(".cache")))
+}
+
+fn macos_home(native: &str, xdg: &str) -> Option<PathBuf> {
+    if !cfg!(target_os = "macos") || is_sandboxed() {
+        return None;
+    }
+    let home = home()?;
+    let root = home.join(native);
+    migrate_dir(&home.join(xdg).join(APP_DIR), &root.join(APP_DIR));
+    Some(root)
+}
+
+pub fn migrate_dir(old: &std::path::Path, new: &std::path::Path) -> bool {
+    if new.exists() || !old.is_dir() {
+        return false;
+    }
+    if let Some(parent) = new.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    std::fs::rename(old, new).is_ok()
 }
 
 pub fn config_dir() -> Option<PathBuf> {
@@ -116,6 +138,20 @@ mod tests {
         assert_eq!(cache_dir(), Some(root.join(".cache").join(APP_DIR)));
         assert!(env_dir("HOME").is_none());
         assert!(downloads_dir().starts_with(&root));
+    }
+
+    #[test]
+    fn migrate_dir_moves_once_and_never_overwrites() {
+        let root = sandbox_root().unwrap();
+        let old = root.join(".config").join(APP_DIR);
+        let new = root.join("Library").join(APP_DIR);
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("prefs.json"), "{}").unwrap();
+        assert!(migrate_dir(&old, &new));
+        assert!(new.join("prefs.json").is_file() && !old.exists());
+        std::fs::create_dir_all(&old).unwrap();
+        assert!(!migrate_dir(&old, &new));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
