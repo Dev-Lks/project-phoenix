@@ -1,7 +1,6 @@
 use parking_lot::RwLock;
 use serde_json::Value;
 
-use crate::model::User;
 pub use phoenix_backend::types::subscriptions::{Member, Squad, Credit, Subs, Subscription};
 
 pub const NITRO_APP: &str = "521842831262875670";

@@ -5,7 +5,6 @@ use gpui_component::input::{Input, InputState};
 use crate::{
     actions::{open_modal, with_modal},
     app::PhoenixApp,
-    model::Id,
     theme::{c, generated::idx, tok, z},
     ui::{
         controls::{BtnKind, button},
@@ -368,6 +367,7 @@ impl PhoenixApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Id;
 
     #[test]
     fn draft_carries_the_clear_after_deadline() {

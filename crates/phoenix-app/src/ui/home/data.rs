@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use gpui::SharedString;
 
-use crate::model::{Channel, Id, ImageRef};
+use crate::model::{Channel, Id};
 pub use phoenix_backend::types::home::{RelationshipKind, Relationship, GuildFolder, ChannelExtra, InvitePreview, InviteUser, InviteKind, NavEvent, RelAction, NavRequest, NavReply};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
