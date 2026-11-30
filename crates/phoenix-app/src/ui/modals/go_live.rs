@@ -355,7 +355,8 @@ pub fn settings_items(app: &PhoenixApp, entity: gpui::Entity<PhoenixApp>) -> Vec
         });
     };
     let mut res_items = Vec::new();
-    for r in OPTION_RESOLUTIONS {
+    let camera = crate::ui::go_live::camera_source();
+    for r in OPTION_RESOLUTIONS.into_iter().filter(|&r| !(camera && r == 0)) {
         let (e, set) = (entity.clone(), set.clone());
         let ok = stream::allowed(perks, r, q.fps, false);
         res_items.push(MenuItem::radio(resolution_label(r), q.resolution == r, move |_, _, cx| {
@@ -388,9 +389,11 @@ pub fn settings_items(app: &PhoenixApp, entity: gpui::Entity<PhoenixApp>) -> Vec
     let mut items = vec![
         MenuItem::Custom(group_label(crate::t!("golive.mode"))),
         radio(crate::t!("golive.gaming"), Preset::Video).with_subtext(preset_sub(Preset::Video)),
-        radio(crate::t!("golive.docs"), Preset::Documents).with_subtext(preset_sub(Preset::Documents)),
-        radio(crate::t!("golive.custom"), Preset::Custom),
     ];
+    if !camera {
+        items.push(radio(crate::t!("golive.docs"), Preset::Documents).with_subtext(preset_sub(Preset::Documents)));
+    }
+    items.push(radio(crate::t!("golive.custom"), Preset::Custom));
     if q.preset == Preset::Custom {
         items.push(MenuItem::Separator);
         items.push(MenuItem::submenu(crate::t!("golive.resolution"), res_items));

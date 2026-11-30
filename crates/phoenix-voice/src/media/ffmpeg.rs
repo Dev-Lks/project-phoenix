@@ -88,9 +88,14 @@ pub fn x264_threads(width: u32, height: u32, fps: u32) -> u32 {
     if u64::from(width) * u64::from(height) * u64::from(fps) <= 1920 * 1080 * 60 { 1 } else { 2 }
 }
 
+pub fn x264_rate_args(config: &VideoEncoderConfig) -> Vec<String> {
+    let max = (config.bitrate_bps / 1000).max(100);
+    let min = (config.min_bitrate_bps / 1000).min(max);
+    vec!["-b:v".into(), format!("{max}k"), "-minrate".into(), format!("{min}k"), "-maxrate".into(), format!("{max}k"), "-bufsize".into(), format!("{}k", max * 2)]
+}
+
 impl FfmpegH264 {
     pub fn spawn(config: &VideoEncoderConfig) -> Result<Self> {
-        let kbps = (config.bitrate_bps / 1000).max(100);
         let profile = match config.h264_profile.unwrap_or(H264Profile::ConstrainedBaseline) {
             H264Profile::ConstrainedBaseline => "baseline",
             H264Profile::Main => "main",
@@ -100,7 +105,7 @@ impl FfmpegH264 {
             .arg(format!("{}x{}", config.width, config.height))
             .args(["-r", &config.fps.to_string(), "-i", "-", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", profile])
             .args(["-pix_fmt", "yuv420p", "-bf", "0", "-g", &config.keyframe_interval.max(1).to_string()])
-            .args(["-b:v", &format!("{kbps}k"), "-maxrate", &format!("{kbps}k"), "-bufsize", &format!("{}k", kbps * 2)])
+            .args(x264_rate_args(config))
             .args(["-x264-params", &format!("aud=1:repeat-headers=1:sliced-threads=0:threads={}", x264_threads(config.width, config.height, config.fps))])
             .args(["-f", "h264", "-"])
             .stdin(Stdio::piped())
@@ -176,7 +181,7 @@ impl VideoEncoder for FfmpegH264 {
     }
 
     fn set_bitrate(&mut self, bps: u32) -> Result<()> {
-        self.config.bitrate_bps = bps;
+        self.config.bitrate_bps = bps.max(self.config.min_bitrate_bps);
         Ok(())
     }
 }
@@ -545,6 +550,16 @@ impl Drop for FfmpegDecoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn x264_gets_the_client_min_and_max_bitrates() {
+        let screen = VideoEncoderConfig::new(crate::codec::Codec::H264, 1920, 1080, 30, 9_000_000, true);
+        assert_eq!((screen.min_bitrate_bps, screen.target_bitrate_bps), (500_000, 600_000));
+        assert_eq!(x264_rate_args(&screen), ["-b:v", "9000k", "-minrate", "500k", "-maxrate", "9000k", "-bufsize", "18000k"]);
+        let cam = VideoEncoderConfig::new(crate::codec::Codec::H264, 1280, 720, 30, 2_500_000, false);
+        assert_eq!(cam.min_bitrate_bps, 150_000);
+        assert_eq!(x264_rate_args(&cam)[3], "150k");
+    }
 
     #[test]
     fn pending_access_units_all_leave_with_their_capture_time() {

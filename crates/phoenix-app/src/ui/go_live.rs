@@ -9,6 +9,11 @@ use crate::voice::{StreamSource, VoiceControl};
 thread_local! {
     static QUALITY: Cell<Quality> = Cell::new(Quality::default());
     static NOTIFY_FRIENDS: Cell<bool> = const { Cell::new(false) };
+    static CAMERA_SOURCE: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn camera_source() -> bool {
+    CAMERA_SOURCE.with(Cell::get)
 }
 
 pub fn notify_friends() -> bool {
@@ -57,7 +62,13 @@ pub fn live(app: &PhoenixApp) -> bool {
 }
 
 pub fn start(app: &PhoenixApp, source: StreamSource) {
-    let q = quality();
+    let mut q = quality();
+    let camera = matches!(source, StreamSource::Camera(_));
+    CAMERA_SOURCE.with(|c| c.set(camera));
+    if camera {
+        q = crate::voice::stream::for_camera(q);
+        set_quality(q);
+    }
     let (resolution, fps) = crate::voice::stream::resolve(q, perks(app));
     drop(app.backend.voice_control(VoiceControl::StartStream { source, resolution, fps, sound: q.sound }));
 }

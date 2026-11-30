@@ -99,6 +99,14 @@ pub fn resolve(q: Quality, perks: Perks) -> (u32, u32) {
         .map_or((720, 30), |&(r, f, _)| (r, f))
 }
 
+pub fn for_camera(q: Quality) -> Quality {
+    Quality {
+        preset: if q.preset == Preset::Documents { Preset::Video } else { q.preset },
+        resolution: if q.resolution == 0 { 720 } else { q.resolution },
+        ..q
+    }
+}
+
 pub fn frame_size(resolution: u32, source: Option<(u32, u32)>) -> (u32, u32) {
     let (sw, sh) = source.filter(|&(w, h)| w > 0 && h > 0).unwrap_or((1920, 1080));
     let h = if resolution == 0 { sh } else { resolution.min(sh) };
@@ -216,6 +224,14 @@ mod tests {
         assert_eq!(frame_size(720, Some((1920, 1080))), (1280, 720));
         assert_eq!(frame_size(0, Some((2560, 1440))), (2560, 1440));
         assert_eq!(frame_size(1080, None), (1920, 1080));
+    }
+
+    #[test]
+    fn camera_sources_drop_screen_share_and_source_resolution() {
+        let q = for_camera(Quality { preset: Preset::Documents, resolution: 0, fps: 15, sound: true });
+        assert_eq!((q.preset, q.resolution, q.fps), (Preset::Video, 720, 15));
+        let custom = Quality { preset: Preset::Custom, resolution: 1080, fps: 60, sound: false };
+        assert_eq!(for_camera(custom), custom);
     }
 
     #[test]

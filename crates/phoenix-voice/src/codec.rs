@@ -181,6 +181,10 @@ pub fn fallback_after(local: &LocalCapabilities, remote_accepts: &[Codec], curre
         .find(|c| c.sendable() && remote_accepts.contains(c))
 }
 
+pub const DESKTOP_MIN_BPS: u32 = 500_000;
+pub const DESKTOP_TARGET_BPS: u32 = 600_000;
+pub const VIDEO_FLOOR_BPS: u32 = 150_000;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct VideoEncoderConfig {
     pub codec: Codec,
@@ -188,6 +192,8 @@ pub struct VideoEncoderConfig {
     pub height: u32,
     pub fps: u32,
     pub bitrate_bps: u32,
+    pub min_bitrate_bps: u32,
+    pub target_bitrate_bps: u32,
     pub h264_profile: Option<H264Profile>,
     pub keyframe_interval: u32,
 }
@@ -205,6 +211,8 @@ impl VideoEncoderConfig {
             height: height & !1,
             fps,
             bitrate_bps,
+            min_bitrate_bps: if screen { DESKTOP_MIN_BPS } else { VIDEO_FLOOR_BPS }.min(bitrate_bps),
+            target_bitrate_bps: if screen { DESKTOP_TARGET_BPS.min(bitrate_bps) } else { bitrate_bps },
             h264_profile,
             keyframe_interval: fps.saturating_mul(4),
         }
