@@ -46,10 +46,49 @@ pub(crate) fn slice_runs(runs: &[TextRun], range: std::ops::Range<usize>) -> Vec
     out
 }
 
-fn line_rich(line: &str, color: Hsla, ellipsis: bool) -> RichText {
+fn whole_rich(bio: &str, color: Hsla) -> RichText {
     let mut n = 0;
-    let src = if ellipsis { format!("{line}…") } else { line.to_owned() };
-    rich_inline(&parse_inline(&src, &NoResolve, &mut n), &|_| true, color)
+    rich_inline(&parse_inline(bio.trim_end(), &NoResolve, &mut n), &|_| true, color)
+}
+
+fn shift(r: &std::ops::Range<usize>, range: &std::ops::Range<usize>) -> Option<std::ops::Range<usize>> {
+    (r.start >= range.start && r.end <= range.end).then(|| r.start - range.start..r.end - range.start)
+}
+
+fn sub_rich(t: &RichText, range: std::ops::Range<usize>) -> RichText {
+    let text = t.text[range.clone()].to_owned();
+    let runs = slice_runs(&t.runs, range.clone());
+    let mut click_ranges = Vec::new();
+    let mut click_targets = Vec::new();
+    for (cr, tg) in t.click_ranges.iter().zip(&t.click_targets) {
+        if let Some(r) = shift(cr, &range) {
+            click_ranges.push(r);
+            click_targets.push(tg.clone());
+        }
+    }
+    let emoji = t.emoji.iter().filter_map(|(r, tok)| shift(r, &range).map(|r| (r, tok.clone()))).collect();
+    RichText { text: text.into(), runs, click_ranges, click_targets, emoji }
+}
+
+pub fn is_rtl_char(ch: char) -> bool {
+    matches!(ch as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
+}
+
+pub fn paragraph_rtl(text: &str) -> bool {
+    text.chars().find(|ch| is_rtl_char(*ch) || ch.is_alphabetic()).is_some_and(is_rtl_char)
+}
+
+fn line_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    for (i, ch) in text.char_indices() {
+        if ch == '\n' {
+            out.push(start..i);
+            start = i + 1;
+        }
+    }
+    out.push(start..text.len());
+    out
 }
 
 fn text_el(id: u64, t: &RichText, range: std::ops::Range<usize>) -> gpui::AnyElement {
@@ -71,15 +110,14 @@ fn text_el(id: u64, t: &RichText, range: std::ops::Range<usize>) -> gpui::AnyEle
     InteractiveText::new(("profile-bio", id), styled).on_click(ranges, move |ix, _w, cx| cx.open_url(&urls[ix])).into_any_element()
 }
 
-fn line_el(id: u64, t: &RichText, wrap: bool) -> Div {
+fn line_el(id: u64, t: &RichText) -> Div {
     let size = 19.25;
-    let mut row = div().flex().min_w_0().items_end();
-    row = if wrap { row.flex_wrap() } else { row.overflow_hidden().whitespace_nowrap().h(z(if t.emoji.is_empty() { 18. } else { size })) };
+    let mut row = div().flex().flex_wrap().min_w_0().items_end().when(paragraph_rtl(&t.text), |d| d.flex_row_reverse());
     let mut last = 0;
     let mut k = 0u64;
     let push = |row: Div, range: std::ops::Range<usize>, k: &mut u64| -> Div {
         let mut row = row;
-        for r in if wrap { words(&t.text, range.clone()) } else { vec![range] } {
+        for r in words(&t.text, range) {
             row = row.child(div().flex_none().h(z(18.)).child(text_el(id << 12 | *k, t, r)));
             *k += 1;
         }
@@ -120,43 +158,38 @@ fn words(text: &str, range: std::ops::Range<usize>) -> Vec<std::ops::Range<usize
     out
 }
 
+fn plain_el(id: u64, t: &RichText) -> Div {
+    if t.text.is_empty() {
+        return div().h(z(18.));
+    }
+    if !t.emoji.is_empty() {
+        return line_el(id, t);
+    }
+    div().w_full().when(paragraph_rtl(&t.text), |d| d.text_right()).child(text_el(id, t, 0..t.text.len()))
+}
+
 pub fn bio(bio: &str, clamp: bool, color: Hsla) -> Div {
-    let lines: Vec<&str> = bio.lines().filter(|l| !l.trim().is_empty()).collect();
     let id = {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         bio.hash(&mut h);
         h.finish() >> 16
     };
+    let whole = whole_rich(bio, color);
+    let lines = line_ranges(&whole.text);
     let mut col = div().flex().flex_col().min_w_0().text_size(z(14.)).line_height(z(18.)).text_color(color);
-    if lines.len() == 1 || !clamp {
-        for (n, l) in lines.iter().enumerate() {
-            let t = line_rich(l, color, false);
-            let el = if t.emoji.is_empty() {
-                div().child(text_el(id ^ n as u64, &t, 0..t.text.len()))
-            } else {
-                line_el(id ^ n as u64, &t, true)
-            };
-            col = col.child(if clamp { el.line_clamp(3).max_h(z(54.)).overflow_hidden() } else { el });
-        }
-        return col;
+    for (n, r) in lines.into_iter().enumerate() {
+        col = col.child(plain_el(id ^ n as u64, &sub_rich(&whole, r)));
     }
-    let joined = lines.join("\n");
-    let t = line_rich(&joined, color, false);
-    if t.emoji.is_empty() {
-        return col.child(div().child(text_el(id, &t, 0..t.text.len())).line_clamp(3).max_h(z(54.)).overflow_hidden());
-    }
-    let more = lines.len() > 3;
-    for (n, l) in lines.iter().take(3).enumerate() {
-        let t = line_rich(l, color, more && n == 2);
-        col = col.child(line_el(id ^ n as u64, &t, false));
+    if clamp {
+        col = col.max_h(z(54.)).overflow_hidden();
     }
     col
 }
 
 pub fn bio_is_long(bio: &str) -> bool {
-    let lines: Vec<&str> = bio.lines().filter(|l| !l.trim().is_empty()).collect();
-    lines.len() > 3 || (lines.len() == 1 && bio.chars().count() > 120)
+    let lines = bio.trim_end().lines().count();
+    lines > 3 || (lines == 1 && bio.chars().count() > 120)
 }
 
 #[cfg(test)]
@@ -180,8 +213,24 @@ mod tests {
     }
 
     #[test]
+    fn bold_spans_lines_and_rtl_is_per_paragraph() {
+        let t = whole_rich("**\u{627}\u{641}\u{636}\u{644} \u{628}\u{648}\u{62a}.\n Bot Drox Support**", gpui::black());
+        assert!(!t.text.contains('*'));
+        let lines = line_ranges(&t.text);
+        assert_eq!(lines.len(), 2);
+        assert!(paragraph_rtl(&t.text[lines[0].clone()]));
+        assert!(!paragraph_rtl(&t.text[lines[1].clone()]));
+        let second = sub_rich(&t, lines[1].clone());
+        assert_eq!(second.text.as_ref(), " Bot Drox Support");
+        assert!(second.runs.iter().all(|r| r.font.weight == gpui::FontWeight::BOLD));
+        assert_eq!(second.runs.iter().map(|r| r.len).sum::<usize>(), second.text.len());
+        assert!(!paragraph_rtl("123 abc"));
+        assert!(!paragraph_rtl(""));
+    }
+
+    #[test]
     fn bio_markdown_runs() {
-        let t = line_rich("**bold** *it* __u__ ~~s~~ `c` 😀", gpui::black(), false);
+        let t = whole_rich("**bold** *it* __u__ ~~s~~ `c` 😀", gpui::black());
         assert_eq!(t.text.as_ref(), "bold it u s c 😀");
         assert_eq!(t.emoji.len(), 1);
         assert!(t.runs.iter().any(|r| r.font.weight == gpui::FontWeight::BOLD));

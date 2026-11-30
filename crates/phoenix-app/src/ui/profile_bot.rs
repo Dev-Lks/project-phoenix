@@ -227,7 +227,7 @@ pub fn card(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixels>
         }
         _ => {
             if let Some(p) = i.prof.filter(|p| !p.bio.is_empty()) {
-                panel = panel.child(crate::ui::profile::bio_block(p.bio.clone(), false));
+                panel = panel.child(crate::ui::profile::bio_block(p.bio.clone(), false, None));
             }
             panel = panel.children(crate::ui::profile::roles_section(app, guild, uid, cx));
             if let Some(p) = i.prof {

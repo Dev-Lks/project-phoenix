@@ -178,6 +178,7 @@ pub const MAP: &[(&str, &[&str])] = &[
     ("discord-logo", &["ClydeIcon"]),
     ("quests", &["QuestsIcon"]),
     ("note", &["PaperPlusIcon"]),
+    ("note-filled", &["PaperIcon"]),
     ("user-check", &["UserCheckIcon"]),
     ("user-clock", &["UserClockIcon"]),
     ("ribbon", &["RibbonIcon"]),

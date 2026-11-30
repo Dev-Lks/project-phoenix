@@ -534,7 +534,7 @@ fn render_inner(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
         .gap(z(12.))
         .child(div().mb(z(-4.)).child(name_block(&i, false, Some(copy_name))));
     if let Some(bio) = i.prof.map(|p| p.bio.clone()).filter(|b| !b.is_empty()) {
-        body = body.child(crate::ui::profile::bio_block(bio, true));
+        body = body.child(crate::ui::profile::bio_block(bio, true, None));
     }
     if let Some(w) = crate::ui::profile_board::get(app, me, cx).widgets.first() {
         let col = crate::ui::settings::profile_widgets::WidgetColors {
