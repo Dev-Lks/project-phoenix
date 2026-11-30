@@ -116,7 +116,7 @@ fn header(app: &PhoenixApp, guild: Id, r: &AutomodRule, open: bool, cx: &mut Con
         }))
         .child(div().mr(z(16.)).p(z(8.)).rounded_full().bg(t(idx::BACKGROUND_MOD_SUBTLE)).child(icon(trigger_icon(r.trigger_type), 24., idx::ICON_DEFAULT)))
         .child(div().flex_1().min_w_0().flex().flex_col().child(head).when(!open, |d| d.child(actions)))
-        .child(
+        .when(r.id.is_some(), |d| d.child(
             div()
                 .flex()
                 .items_center()
@@ -149,7 +149,86 @@ fn header(app: &PhoenixApp, guild: Id, r: &AutomodRule, open: bool, cx: &mut Con
                         })
                         .child(icon("more-horizontal", 20., idx::ICON_DEFAULT)),
                 ),
-        )
+        ))
+}
+
+pub const CONTENT_TYPES: [u8; 4] = [trigger::MENTION_SPAM, trigger::SPAM, trigger::KEYWORD_PRESET, trigger::KEYWORD];
+
+pub fn max_count(kind: u8) -> usize {
+    if kind == trigger::KEYWORD { 6 } else { 1 }
+}
+
+pub fn default_name(kind: u8) -> SharedString {
+    match kind {
+        trigger::SPAM => crate::t!("gs2.am_name_spam"),
+        trigger::KEYWORD_PRESET => crate::t!("gs2.am_name_preset"),
+        trigger::MENTION_SPAM => crate::t!("gs2.am_name_mentions"),
+        trigger::MEMBER_PROFILE => crate::t!("gs2.am_name_profile"),
+        _ => crate::t!("gs2.am_name_keyword"),
+    }
+}
+
+pub fn new_rule(kind: u8, name: &str, existing: usize) -> AutomodRule {
+    use phoenix_api::rest::guild_server::{AutomodAction, TriggerMetadata};
+    let trigger_metadata = match kind {
+        trigger::MENTION_SPAM => TriggerMetadata { mention_total_limit: Some(20), mention_raid_protection_enabled: Some(false), ..Default::default() },
+        _ => TriggerMetadata::default(),
+    };
+    let first = if kind == trigger::MEMBER_PROFILE { action::BLOCK_INTERACTION } else { action::BLOCK_MESSAGE };
+    AutomodRule {
+        id: None,
+        name: if existing > 0 { format!("{name} {}", existing + 1) } else { name.to_owned() },
+        event_type: if kind == trigger::MEMBER_PROFILE { 2 } else { 1 },
+        trigger_type: kind,
+        trigger_metadata,
+        actions: vec![AutomodAction { kind: first, metadata: serde_json::json!({}) }],
+        enabled: true,
+        exempt_roles: Vec::new(),
+        exempt_channels: Vec::new(),
+    }
+}
+
+fn start_new(guild: Id, kind: u8, existing: usize) -> impl Fn(&mut PhoenixApp, &gpui::ClickEvent, &mut gpui::Window, &mut Context<PhoenixApp>) + 'static {
+    move |_, _, _, cx| {
+        let r = new_rule(kind, &default_name(kind), existing);
+        super::with(|s| s.rule_draft = Some((guild, r)));
+        cx.notify();
+    }
+}
+
+fn setup_card(guild: Id, kind: u8, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+    let label = if kind == trigger::KEYWORD { crate::t!("gs2.am_create") } else { crate::t!("gs2.am_setup") };
+    div()
+        .mb(z(8.))
+        .bg(t(idx::BACKGROUND_SURFACE_HIGH))
+        .border_1()
+        .border_color(t(idx::BORDER_SUBTLE))
+        .rounded(z(8.))
+        .px(z(16.))
+        .py(z(12.))
+        .flex()
+        .items_center()
+        .child(div().mr(z(16.)).p(z(8.)).rounded_full().bg(t(idx::BACKGROUND_MOD_SUBTLE)).child(icon(trigger_icon(kind), 24., idx::ICON_DEFAULT)))
+        .child(div().flex_1().min_w_0().child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, default_name(kind))))
+        .child(crate::ui::modals::server_settings::kit::btn_sm(SharedString::from(format!("gs2-am-setup-{kind}")), label, crate::ui::controls::BtnKind::Primary).on_click(cx.listener(start_new(guild, kind, 0))))
+}
+
+fn add_row(guild: Id, kind: u8, existing: usize, cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(SharedString::from(format!("gs2-am-add-{kind}")))
+        .mb(z(8.))
+        .h(z(60.))
+        .px(z(16.))
+        .rounded(z(8.))
+        .border_1()
+        .border_color(t(idx::BORDER_SUBTLE))
+        .flex()
+        .items_center()
+        .gap(z(8.))
+        .cursor_pointer()
+        .on_click(cx.listener(start_new(guild, kind, existing)))
+        .child(icon("plus-circle", 20., idx::TEXT_LINK))
+        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_LINK, crate::t!("gs2.am_create_named", name = default_name(kind))))
 }
 
 fn step(n: usize, head: SharedString, body: AnyElement) -> gpui::Div {
@@ -432,35 +511,46 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     let rules = parse_rules(&rules);
     sync_draft(guild, cx);
     let draft = super::with(|s| s.rule_draft.clone()).filter(|(g, _)| *g == guild).map(|(_, r)| r);
-    let groups = [("gs2.am_members", true), ("gs2.am_content", false)];
-    for (key, members) in groups {
-        let list: Vec<&AutomodRule> = rules.iter().filter(|r| (r.trigger_type == trigger::MEMBER_PROFILE) == members).collect();
-        if list.is_empty() {
+    let profile: Vec<u8> = if rules.iter().any(|r| r.trigger_type == trigger::MEMBER_PROFILE) { vec![trigger::MEMBER_PROFILE] } else { Vec::new() };
+    let groups: [(&str, Vec<u8>); 2] = [("gs2.am_members", profile), ("gs2.am_content", CONTENT_TYPES.to_vec())];
+    for (key, kinds) in groups {
+        if kinds.is_empty() {
             continue;
         }
         p = p.child(div().mt(z(16.)).mb(z(12.)).child(text(20., 24., FontWeight::NORMAL, idx::TEXT_STRONG, crate::t!(key))));
-        for r in list {
-            let open = draft.as_ref().is_some_and(|d| d.id == r.id);
-            let shown = if open { draft.clone().unwrap_or_else(|| r.clone()) } else { r.clone() };
-            let mut card = div()
-                .mb(z(8.))
-                .bg(t(if open { idx::BACKGROUND_BASE_LOWER } else { idx::BACKGROUND_SURFACE_HIGH }))
-                .border_1()
-                .border_color(t(idx::BORDER_SUBTLE))
-                .rounded(z(8.))
-                .flex()
-                .flex_col()
-                .child(header(app, guild, &shown, open, cx));
-            if open {
-                card = card.child(editor(app, guild, &shown, cx));
+        for kind in kinds {
+            let list: Vec<&AutomodRule> = rules.iter().filter(|r| r.trigger_type == kind).collect();
+            let fresh = draft.as_ref().filter(|d| d.id.is_none() && d.trigger_type == kind).cloned();
+            if list.is_empty() && fresh.is_none() {
+                p = p.child(setup_card(guild, kind, cx));
+                continue;
             }
-            p = p.child(card);
+            for r in list.iter().copied().chain(fresh.as_ref()) {
+                let open = draft.as_ref().is_some_and(|d| d.id == r.id && d.trigger_type == r.trigger_type);
+                let shown = if open { draft.clone().unwrap_or_else(|| r.clone()) } else { r.clone() };
+                let mut card = div()
+                    .mb(z(8.))
+                    .bg(t(if open { idx::BACKGROUND_BASE_LOWER } else { idx::BACKGROUND_SURFACE_HIGH }))
+                    .border_1()
+                    .border_color(t(idx::BORDER_SUBTLE))
+                    .rounded(z(8.))
+                    .flex()
+                    .flex_col()
+                    .child(header(app, guild, &shown, open, cx));
+                if open {
+                    card = card.child(editor(app, guild, &shown, cx));
+                }
+                p = p.child(card);
+            }
+            if fresh.is_none() && !list.is_empty() && list.len() < max_count(kind) {
+                p = p.child(add_row(guild, kind, list.len(), cx));
+            }
         }
     }
     if let Some(g) = g {
         p = p.child(super::safety::content_filter(guild, &g, cx));
     }
-    let dirty = draft.as_ref().is_some_and(|d| rules.iter().any(|r| r.id == d.id && r != d));
+    let dirty = draft.as_ref().is_some_and(|d| d.id.is_none() || rules.iter().any(|r| r.id == d.id && r != d));
     if let Some(d) = draft.filter(|_| dirty) {
         let reset: crate::ui::modals::settings_layout::Act = Rc::new(move |_, _, _| {
             super::with(|s| s.rule_draft = None);
@@ -470,7 +560,8 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
             let r = d.clone();
             super::with(|s| s.rule_draft = None);
             super::forget_prefix(guild, "am-");
-            write(a, ServerCall::EditAutomodRule { guild: sf(guild), rule: r }, None, cx);
+            let call = if r.id.is_none() { ServerCall::CreateAutomodRule { guild: sf(guild), rule: r } } else { ServerCall::EditAutomodRule { guild: sf(guild), rule: r } };
+            write(a, call, None, cx);
         });
         p = p.child(div().mt(z(16.)).child(crate::ui::modals::settings_layout::unsaved_bar(reset, save, cx)));
     }
@@ -481,6 +572,21 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
 mod tests {
     use super::*;
     use phoenix_api::rest::guild_server::TriggerMetadata;
+
+    #[test]
+    fn new_rules_follow_the_client_defaults() {
+        let r = new_rule(trigger::KEYWORD, "Bloquer des mots personnalisés", 2);
+        assert_eq!((r.name.as_str(), r.event_type, r.enabled, r.id), ("Bloquer des mots personnalisés 3", 1, true, None));
+        assert_eq!(r.actions.iter().map(|a| a.kind).collect::<Vec<_>>(), vec![action::BLOCK_MESSAGE]);
+        let m = new_rule(trigger::MENTION_SPAM, "x", 0);
+        assert_eq!((m.name.as_str(), m.trigger_metadata.mention_total_limit), ("x", Some(20)));
+        let u = new_rule(trigger::MEMBER_PROFILE, "x", 0);
+        assert_eq!((u.event_type, u.actions[0].kind), (2, action::BLOCK_INTERACTION));
+        assert_eq!((max_count(trigger::KEYWORD), max_count(trigger::SPAM)), (6, 1));
+        let req = phoenix_api::rest::guild_server::build(&ServerCall::CreateAutomodRule { guild: phoenix_api::models::Snowflake(9), rule: r });
+        assert_eq!((req.method.as_str(), req.path.as_str()), ("POST", "/guilds/9/auto-moderation/rules"));
+        assert!(req.body.unwrap().get("id").is_none());
+    }
 
     #[test]
     fn rule_summaries_match_the_client() {
