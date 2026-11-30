@@ -1355,6 +1355,7 @@ impl PhoenixApp {
                 if self.selected_guild == Some(guild) {
                     self.rebuild_members();
                 }
+                crate::ui::modals::server_settings::roles_changed(self, guild, cx);
             }
             AppEvent::GuildUnread { guild, unread, mentions } => {
                 if let Some(g) = self.guilds.iter_mut().find(|g| g.id == guild) {

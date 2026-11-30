@@ -218,6 +218,14 @@ pub struct State {
     pub msearch_wait: bool,
     pub emoji_names: HashMap<u64, (String, Entity<InputState>)>,
     pub subs: Vec<gpui::Subscription>,
+    pub saving: usize,
+    pub save_error: Option<SharedString>,
+    pub save_replies: Vec<SaveReply>,
+}
+
+pub enum SaveReply {
+    Role(Value),
+    Order(Value),
 }
 
 #[derive(Clone, Debug)]
@@ -297,6 +305,9 @@ impl State {
             msearch_wait: false,
             emoji_names: HashMap::new(),
             subs: Vec::new(),
+            saving: 0,
+            save_error: None,
+            save_replies: Vec::new(),
         }
     }
 
@@ -625,6 +636,7 @@ fn reset(a: &mut PhoenixApp, w: &mut Window, cx: &mut Context<PhoenixApp>) {
             r.reset();
         }
         s.role_drafts.clear();
+        s.save_error = None;
         s.areas.clear();
         s.inputs.remove("name");
         if s.key() == "menu.gs.access" {
@@ -647,23 +659,105 @@ fn save(a: &mut PhoenixApp, _w: &mut Window, cx: &mut Context<PhoenixApp>) {
         cx.notify();
         return;
     }
+    if with_state(|s| s.saving > 0).unwrap_or(true) {
+        return;
+    }
     let calls = with_state(|s| pending_writes(s, cx)).unwrap_or_default();
-    for call in calls {
-        a.admin_toast(call, None, cx);
+    if calls.is_empty() {
+        with_state(|s| saved(s, cx));
+        load(a, cx);
+        cx.notify();
+        return;
     }
     with_state(|s| {
-        s.uploads.clear();
-        s.edits = Edits::default();
-        s.role_order = None;
-        if let Some(r) = s.role.as_mut() {
-            r.commit();
-        }
-        s.role_drafts.clear();
-        s.data.remove("guild");
-        s.data.remove("roles");
-        s.data.remove("widget");
+        s.saving = calls.len();
+        s.save_error = None;
+        s.save_replies.clear();
     });
-    load(a, cx);
+    for call in calls {
+        let kind = match &call {
+            AdminCall::EditRole { .. } => Some(SaveReply::Role as fn(Value) -> SaveReply),
+            AdminCall::ReorderRoles { .. } => Some(SaveReply::Order as fn(Value) -> SaveReply),
+            _ => None,
+        };
+        a.admin(call, cx, move |a, r, cx| {
+            match with_state(|s| save_reply(s, r.map(|v| kind.map(|k| k(v))), cx)).flatten() {
+                Some(true) => load(a, cx),
+                Some(false) => {
+                    crate::ui::unsaved::block();
+                }
+                None => {}
+            }
+            cx.notify();
+        });
+    }
+    cx.notify();
+}
+
+pub fn save_reply(s: &mut State, r: Result<Option<SaveReply>, String>, cx: &gpui::App) -> Option<bool> {
+    s.saving = s.saving.saturating_sub(1);
+    match r {
+        Ok(Some(reply)) => s.save_replies.push(reply),
+        Ok(None) => {}
+        Err(e) => s.save_error = Some(e.into()),
+    }
+    if s.saving > 0 {
+        return None;
+    }
+    if s.save_error.is_some() {
+        s.save_replies.clear();
+        return Some(false);
+    }
+    saved(s, cx);
+    Some(true)
+}
+
+fn saved(s: &mut State, cx: &gpui::App) {
+    if let Some(mut list) = s.data.remove("roles") {
+        for e in s.role_drafts.iter().chain(s.role.as_ref()) {
+            if let Some(r) = list.as_array_mut().and_then(|l| l.iter_mut().find(|r| kit::n(r, "id") == e.id)) {
+                e.apply_to(r, cx);
+            }
+        }
+        if let Some(order) = &s.role_order {
+            roles::set_positions(&mut list, order);
+        }
+        for reply in std::mem::take(&mut s.save_replies) {
+            match reply {
+                SaveReply::Role(v) => roles::merge_role(&mut list, &v),
+                SaveReply::Order(v) if v.is_array() => list = v,
+                SaveReply::Order(_) => {}
+            }
+        }
+        s.data.insert("roles", list);
+    }
+    s.save_replies.clear();
+    s.save_error = None;
+    s.uploads.clear();
+    s.edits = Edits::default();
+    s.role_order = None;
+    if let Some(r) = s.role.as_mut() {
+        r.commit(cx);
+    }
+    s.role_drafts.clear();
+    s.data.remove("guild");
+    s.data.remove("widget");
+}
+
+pub fn roles_changed(a: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
+    if with_state(|s| s.guild == guild && s.saving == 0 && s.data.contains_key("roles")) != Some(true) {
+        return;
+    }
+    a.admin(AdminCall::Roles { guild: sf(guild) }, cx, move |_, r, cx| {
+        if let Ok(v) = r {
+            with_state(|s| {
+                if s.guild == guild && s.saving == 0 {
+                    roles::gateway_roles(s, v, cx);
+                }
+            });
+        }
+        cx.notify();
+    });
 }
 
 pub fn pending_writes(s: &State, cx: &gpui::App) -> Vec<AdminCall> {
@@ -740,7 +834,8 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
     let notice = if s.key() == "menu.gs.access" && s.role.is_none() {
         access::bar(s).map(|(text, can_save)| settings_layout::unsaved_bar_with(text, Rc::new(reset), can_save.then(|| Rc::new(save) as settings_layout::Act), cx))
     } else if s.dirty(cx) {
-        Some(settings_layout::unsaved_bar(Rc::new(reset), Rc::new(save), cx))
+        let text = settings_layout::BarText { error: s.save_error.clone(), save_disabled: s.saving > 0, ..Default::default() };
+        Some(settings_layout::unsaved_bar_with(text, Rc::new(reset), Some(Rc::new(save)), cx))
     } else {
         crate::ui::server_pages::notice(app, s.guild, s.key(), cx)
     };

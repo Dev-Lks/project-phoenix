@@ -167,3 +167,5 @@ The [Clips guide](https://support.discord.com/hc/en-us/articles/16861982215703-C
 Clips store a bounded H.264 buffer in memory after a window is explicitly selected. The manual save produces a local MP4. The current implementation captures video on Windows and requires FFmpeg. The save length is aligned to an available keyframe.
 
 Game Overlay uses a movable, topmost Phoenix window for windowed and borderless games on Windows. Its voice widget reads the current channel roster and speaking flags. Windows registers the clip and overlay keybinds while their features are available.
+
+- ✅ (30/11) Server settings > Roles, "Save changes": the bar now waits for every PATCH (roles, positions), closes on success with the saved values as the new baseline (name included) and the list updated from the replies; on error it stays, shows the API error and shakes. GUILD_ROLE_UPDATE refreshes the open roles list and a clean editor. Source: user report on the real client, behaviour of the official unsaved-changes notice.

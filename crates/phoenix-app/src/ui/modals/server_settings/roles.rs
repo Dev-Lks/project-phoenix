@@ -155,7 +155,14 @@ impl Editor {
         self.link_inputs.clear();
     }
 
-    pub fn commit(&mut self) {
+    fn typed_name(&self, cx: &gpui::App) -> Option<String> {
+        self.name.as_ref().map(|i| i.read(cx).value().trim().to_owned()).filter(|n| !n.is_empty() && !self.everyone)
+    }
+
+    pub fn commit(&mut self, cx: &gpui::App) {
+        if let Some(n) = self.typed_name(cx) {
+            self.name0 = n;
+        }
         self.colors0 = self.colors;
         self.perms0 = self.perms;
         self.hoist0 = self.hoist;
@@ -166,7 +173,7 @@ impl Editor {
     }
 
     pub fn edit(&self, cx: &gpui::App) -> Option<RoleEdit> {
-        let name = self.name.as_ref().map(|i| i.read(cx).value().trim().to_owned()).filter(|n| !n.is_empty() && *n != self.name0 && !self.everyone);
+        let name = self.typed_name(cx).filter(|n| *n != self.name0);
         let e = RoleEdit {
             name,
             colors: (self.colors != self.colors0).then_some(self.colors),
@@ -178,6 +185,72 @@ impl Editor {
             ..Default::default()
         };
         (e != RoleEdit::default()).then_some(e)
+    }
+
+    pub fn apply_to(&self, r: &mut Value, cx: &gpui::App) {
+        let Some(o) = r.as_object_mut() else { return };
+        if let Some(n) = self.typed_name(cx) {
+            o.insert("name".into(), Value::from(n));
+        }
+        o.insert("color".into(), Value::from(self.colors.primary));
+        o.insert(
+            "colors".into(),
+            serde_json::json!({ "primary_color": self.colors.primary, "secondary_color": self.colors.secondary, "tertiary_color": self.colors.tertiary }),
+        );
+        o.insert("permissions".into(), Value::from(self.perms.to_string()));
+        o.insert("hoist".into(), Value::from(self.hoist));
+        o.insert("mentionable".into(), Value::from(self.mention));
+        match &self.icon {
+            Some(IconDraft::Unicode(u)) => {
+                o.insert("unicode_emoji".into(), Value::from(u.clone()));
+                o.insert("icon".into(), Value::Null);
+            }
+            Some(IconDraft::Clear) => {
+                o.insert("unicode_emoji".into(), Value::Null);
+                o.insert("icon".into(), Value::Null);
+            }
+            _ => {}
+        }
+    }
+}
+
+pub fn merge_role(roles: &mut Value, reply: &Value) {
+    let id = kit::n(reply, "id");
+    let (Some(list), Some(fresh)) = (roles.as_array_mut(), reply.as_object()) else { return };
+    if let Some(o) = list.iter_mut().find(|r| kit::n(r, "id") == id).and_then(Value::as_object_mut) {
+        for (k, v) in fresh {
+            o.insert(k.clone(), v.clone());
+        }
+    }
+}
+
+pub fn set_positions(roles: &mut Value, order: &[u64]) {
+    let Some(list) = roles.as_array_mut() else { return };
+    for (id, pos) in positions(order) {
+        if let Some(o) = list.iter_mut().find(|r| kit::n(r, "id") == id.0).and_then(Value::as_object_mut) {
+            o.insert("position".into(), Value::from(pos));
+        }
+    }
+}
+
+pub fn gateway_roles(s: &mut State, fresh: Value, cx: &gpui::App) {
+    if !fresh.is_array() {
+        return;
+    }
+    s.data.insert("roles", fresh);
+    let Some(e) = s.role.as_ref() else { return };
+    if has_changes(e, cx) {
+        return;
+    }
+    if let Some(r) = s.list("roles").iter().find(|r| kit::n(r, "id") == e.id).cloned() {
+        let mut next = Editor::new(&r, e.everyone);
+        let old = s.role.take();
+        if let Some(old) = old {
+            next.tab = old.tab;
+            next.members = old.members;
+            next.perm_search = old.perm_search;
+        }
+        s.role = Some(next);
     }
 }
 
@@ -2478,6 +2551,79 @@ mod tests {
                 })
                 .collect();
             assert_eq!(roles, vec![2, 3]);
+        });
+    }
+
+    fn saving_state() -> State {
+        let mut s = State::new(crate::model::Id(1), 0);
+        s.data.insert("roles", json!([{ "id": "1", "name": "@everyone", "position": 0, "permissions": "0" }, { "id": "2", "name": "a", "position": 2, "permissions": "0", "hoist": false }, { "id": "3", "name": "b", "position": 1, "permissions": "0" }]));
+        s
+    }
+
+    #[gpui::test]
+    fn a_successful_save_closes_the_bar_and_updates_the_list(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            let mut s = saving_state();
+            let r = s.list("roles")[1].clone();
+            let mut e = Editor::new(&r, false);
+            e.perms = 8;
+            e.hoist = true;
+            e.colors = RoleColors { primary: 0xE91E63, secondary: None, tertiary: None };
+            s.role = Some(e);
+            s.role_order = Some(vec![3, 2]);
+            assert!(s.dirty(cx));
+            s.saving = 2;
+            assert_eq!(super::super::save_reply(&mut s, Ok(Some(super::super::SaveReply::Role(json!({ "id": "2", "icon": "abc" })))), cx), None);
+            assert!(s.dirty(cx));
+            assert_eq!(super::super::save_reply(&mut s, Ok(None), cx), Some(true));
+            assert!(!s.dirty(cx));
+            assert!(s.save_error.is_none());
+            let saved = s.list("roles").iter().find(|r| kit::n(r, "id") == 2).cloned().unwrap();
+            assert_eq!(saved["permissions"], "8");
+            assert_eq!(saved["hoist"], true);
+            assert_eq!(saved["color"], 0xE91E63);
+            assert_eq!(saved["icon"], "abc");
+            assert_eq!(saved["position"], 1);
+            assert_eq!(sorted_roles(&s).iter().map(|r| kit::n(r, "id")).collect::<Vec<_>>()[..2], [3, 2]);
+            assert_eq!(s.role.as_ref().map(|e| e.perms0), Some(8));
+        });
+    }
+
+    #[gpui::test]
+    fn a_failed_save_keeps_the_changes_and_shows_the_error(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            let mut s = saving_state();
+            let r = s.list("roles")[1].clone();
+            let mut e = Editor::new(&r, false);
+            e.perms = 8;
+            s.role = Some(e);
+            s.saving = 2;
+            assert_eq!(super::super::save_reply(&mut s, Err("Missing Permissions".into()), cx), None);
+            assert_eq!(super::super::save_reply(&mut s, Ok(None), cx), Some(false));
+            assert!(s.dirty(cx));
+            assert_eq!(s.save_error.as_ref().map(|e| e.to_string()), Some("Missing Permissions".into()));
+            assert_eq!(s.list("roles")[1]["permissions"], "0");
+            assert!(s.save_replies.is_empty());
+        });
+    }
+
+    #[gpui::test]
+    fn a_gateway_role_update_refreshes_the_list_and_a_clean_editor(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            let mut s = saving_state();
+            let r = s.list("roles")[1].clone();
+            let mut e = Editor::new(&r, false);
+            e.tab = Tab::Permissions;
+            s.role = Some(e);
+            gateway_roles(&mut s, json!([{ "id": "1", "position": 0 }, { "id": "2", "name": "renamed", "position": 2, "permissions": "16", "hoist": true }]), cx);
+            assert_eq!(s.list("roles").len(), 2);
+            let e = s.role.as_ref().unwrap();
+            assert_eq!((e.name0.as_str(), e.perms0, e.hoist0, e.tab), ("renamed", 16, true, Tab::Permissions));
+            s.role.as_mut().unwrap().perms = 8;
+            gateway_roles(&mut s, json!([{ "id": "2", "name": "again", "permissions": "32" }]), cx);
+            let e = s.role.as_ref().unwrap();
+            assert_eq!((e.name0.as_str(), e.perms), ("renamed", 8));
+            assert_eq!(s.list("roles")[0]["name"], "again");
         });
     }
 
