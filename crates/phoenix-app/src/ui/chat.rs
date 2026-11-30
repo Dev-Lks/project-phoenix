@@ -1373,6 +1373,7 @@ pub(crate) fn message(
                 None => (None, (crate::t!("chat.reply_deleted"), Vec::new()), None),
             },
         };
+        selection::note_reply(msg.id.0, ru.as_ref().and_then(|u| u.tag.as_ref()).map(|t| t.0.as_ref()));
         let (reply_key, reply_trailing) = reply_placeholder(app, found.map(|p| &entry.msgs[p]).or(msg.reply_ref.as_deref()), msg.reply_voice, preview.is_empty());
         let reply_edited = found.map(|p| &entry.msgs[p]).filter(|m| m.edited && !m.content.trim().is_empty()).map(|m| m.edited_at);
         let found = found.or_else(|| msg.reply_preview.as_ref().map(|_| usize::MAX));
@@ -1522,6 +1523,7 @@ pub(crate) fn message(
                 let motion = if hovered { crate::fonts::Motion::Loop } else { crate::fonts::Motion::Still };
                 let name_len = name.len();
                 selection::note(id.0, selection::AUTHOR_BLOCK, name.clone(), &[]);
+                selection::note_header(id.0, author.and_then(|u| u.tag.as_ref()).map(|t| t.0.as_ref()), (!compact).then_some(&r.time_full));
                 if author_role_gradient.is_none() {
                     let run = gpui::TextRun {
                         len: name_len,
