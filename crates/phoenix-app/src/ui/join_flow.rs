@@ -1449,7 +1449,7 @@ mod tests {
     #[test]
     fn splash_url_matches_the_client_cdn_path() {
         assert_eq!(super::splash_url(Id(7), "abc", 1920., 1.5).as_ref(), "https://cdn.discordapp.com/splashes/7/abc.jpg?size=4096");
-        assert_eq!(super::splash_url(Id(7), "abc", 1000., 1.), "https://cdn.discordapp.com/splashes/7/abc.jpg?size=1024");
+        assert_eq!(super::splash_url(Id(7), "abc", 1000., 1.).as_ref(), "https://cdn.discordapp.com/splashes/7/abc.jpg?size=1024");
     }
 
     #[test]
