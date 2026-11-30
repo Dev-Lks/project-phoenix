@@ -38,7 +38,8 @@ fn request_size(a: &Attachment, (bw, bh): (f32, f32)) -> (u32, u32) {
 
 fn cell(a: &Attachment, frame: (f32, f32), k: Corners, cx: &App) -> gpui::Div {
     let key = a.url.clone();
-    let spoiler = a.is_spoiler() && !media::is_revealed(&key, cx);
+    let spoiler = a.obscured() && !media::is_revealed(&key, cx);
+    let harm = a.harm_obscured();
     let (rw, rh) = request_size(a, frame);
     let src = if a.kind == AttachmentKind::Video { media::video_poster(&a.url, rw, rh) } else { media::resized(&a.url, rw, rh) };
     let viewer = media::ViewerImage {
@@ -122,7 +123,7 @@ fn cell(a: &Attachment, frame: (f32, f32), k: Corners, cx: &App) -> gpui::Div {
             d.group(group.clone())
                 .bg(crate::ui::chat::tk(crate::theme::generated::idx::SPOILER_BACKGROUND_COLOR_HIDDEN))
                 .child(img(crate::ui::chat::spoiler_blur(&a.url, video, (550., 350.))).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover))
-                .child(div().absolute().inset_0().flex().items_center().justify_center().child(crate::ui::chat::spoiler_pill(group)))
+                .child(div().absolute().inset_0().flex().items_center().justify_center().child(crate::ui::chat::obscure_label(group, harm, false)))
         })
         .children(alt.map(|t| {
             if video { super::alt_text::video_badge(alt_key, t, group.clone()) } else { super::alt_text::badge(alt_key, t) }

@@ -249,6 +249,7 @@ pub fn message(m: &api::Message) -> model::Message {
                     kind,
                     original: a.url.clone().into(),
                     spoiler: a.flags & 8 != 0 || a.filename.starts_with("SPOILER_"),
+                    harm: model::Attachment::harm_from_flags(a.flags),
                     description: a.description.clone().filter(|d| !d.is_empty()).map(Into::into),
                     voice: (kind == model::AttachmentKind::Audio && (m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0 || a.waveform.is_some()))
                         .then(|| model::VoiceMeta {

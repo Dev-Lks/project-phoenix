@@ -710,6 +710,7 @@ fn as_attachment(m: &api::UnfurledMedia, name: Option<&str>, size: u64, spoiler:
         kind,
         original: m.url.clone().into(),
         spoiler,
+        harm: 0,
         description: None,
         voice: None,
     }
@@ -760,7 +761,7 @@ fn gallery(items: &[api::GalleryItem], msg: Id, ix: usize, cx: &App) -> AnyEleme
         [a] if matches!(a.kind, crate::model::AttachmentKind::Image | crate::model::AttachmentKind::Video) => {
             let size = crate::media::fit(a.width, a.height, 600., 350.);
             if a.spoiler
-                && let Some(cover) = crate::ui::chat::spoiler_cover(a.url.clone(), &a.url, a.kind == crate::model::AttachmentKind::Video, size, cx)
+                && let Some(cover) = crate::ui::chat::spoiler_cover(a.url.clone(), &a.url, a.kind == crate::model::AttachmentKind::Video, size, false, cx)
             {
                 return cover;
             }

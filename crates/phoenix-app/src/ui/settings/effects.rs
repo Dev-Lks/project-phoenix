@@ -15,6 +15,11 @@ static ALT_TEXT: AtomicBool = AtomicBool::new(false);
 static STICKER_MODE: AtomicU8 = AtomicU8::new(0);
 static OS_REDUCED_MOTION: AtomicBool = AtomicBool::new(false);
 static SWITCH_ICONS: AtomicBool = AtomicBool::new(false);
+static HARM_FILTERS: [AtomicU8; 3] = [AtomicU8::new(0), AtomicU8::new(0), AtomicU8::new(0)];
+static HARM_CONTEXT: AtomicU8 = AtomicU8::new(0);
+
+pub const HARM_EXPLICIT: u8 = 1;
+pub const HARM_GORE: u8 = 2;
 
 struct AppliedMotion(ReduceMotionPreference);
 
@@ -67,6 +72,35 @@ pub fn sync(app: &PhoenixApp, cx: &mut App) {
     ALT_TEXT.store(p.synced.flag("alt-text"), Relaxed);
     phoenix_voice::udp::set_qos(p.local.flag("vo-qos", false));
     crate::ui::profile_theme::set_sync_with_app(p.local.flag("theme-profiles", false));
+    for (i, (x, g)) in [("cf-servers", "cfv-servers"), ("cf-friends", "cfv-friends"), ("cf-others", "cfv-others")].into_iter().enumerate() {
+        HARM_FILTERS[i].store(harm_mask(p.synced.pick(x), p.synced.pick(g)), Relaxed);
+    }
+}
+
+pub fn harm_mask(explicit: usize, gore: usize) -> u8 {
+    (if explicit >= 1 { HARM_EXPLICIT } else { 0 }) | (if gore >= 1 { HARM_GORE } else { 0 })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HarmContext {
+    Own,
+    Guild,
+    FriendDm,
+    NonFriendDm,
+}
+
+pub fn set_harm_context(c: HarmContext) {
+    let mask = match c {
+        HarmContext::Own => 0,
+        HarmContext::Guild => HARM_FILTERS[0].load(Relaxed),
+        HarmContext::FriendDm => HARM_FILTERS[1].load(Relaxed),
+        HarmContext::NonFriendDm => HARM_FILTERS[2].load(Relaxed),
+    };
+    HARM_CONTEXT.store(mask, Relaxed);
+}
+
+pub fn harm_obscured(harm: u8) -> bool {
+    harm & HARM_CONTEXT.load(Relaxed) != 0
 }
 
 pub fn spoilers_always() -> bool {
@@ -143,5 +177,15 @@ mod tests {
         assert!(!effective_reduced_motion(&p, true));
         p.reduced_motion = true;
         assert!(effective_reduced_motion(&p, false));
+    }
+
+    #[test]
+    fn content_filters_obscure_flagged_media_when_set_to_blur_or_block() {
+        assert_eq!(harm_mask(0, 0), 0);
+        assert_eq!(harm_mask(1, 0), HARM_EXPLICIT);
+        assert_eq!(harm_mask(2, 2), HARM_EXPLICIT | HARM_GORE);
+        assert_eq!(crate::model::Attachment::harm_from_flags(16), HARM_EXPLICIT);
+        assert_eq!(crate::model::Attachment::harm_from_flags(64 | 8), HARM_GORE);
+        assert_eq!(crate::model::Attachment::harm_from_flags(128 | 32), 0);
     }
 }

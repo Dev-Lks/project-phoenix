@@ -1254,6 +1254,7 @@ pub(crate) fn message(
     }
     content = content.children(invite_embed::render(app, entity, msg.author, &msg.content, cx));
     if !msg.attachments.is_empty() {
+        crate::ui::settings::effects::set_harm_context(harm_context(app, msg));
         media_actions::set_owner((msg.author == app.me.id).then(|| media_actions::Owner {
             channel: msg.channel,
             message: msg.id,
@@ -1272,6 +1273,7 @@ pub(crate) fn message(
             }
         }
         media_actions::set_owner(None);
+        crate::ui::settings::effects::set_harm_context(crate::ui::settings::effects::HarmContext::Own);
     }
     let spoilered = !msg.embeds.is_empty() && msg.content.contains("||") && crate::markdown::has_spoiler_link(&msg.content);
     for (ei, e) in msg.embeds.iter().filter(show_embed).enumerate() {
@@ -2200,6 +2202,19 @@ fn gif_image_fallback(sources: &[SharedString], animated: bool) -> AnyElement {
         .into_any_element()
 }
 
+pub(crate) fn harm_context(app: &PhoenixApp, msg: &Message) -> crate::ui::settings::effects::HarmContext {
+    use crate::ui::settings::effects::HarmContext as H;
+    if msg.author == app.me.id {
+        H::Own
+    } else if app.channel_guild(msg.channel).is_some() {
+        H::Guild
+    } else if app.nav.relationships.iter().any(|r| r.user == msg.author && r.kind == crate::ui::home::data::RelationshipKind::Friend) {
+        H::FriendDm
+    } else {
+        H::NonFriendDm
+    }
+}
+
 pub(crate) fn spoiler_pill(group: SharedString) -> gpui::Div {
     div()
         .px(z(12.))
@@ -2214,6 +2229,20 @@ pub(crate) fn spoiler_pill(group: SharedString) -> gpui::Div {
         .child(letter_spaced(&crate::t!("chat.spoiler").to_uppercase(), 0.5))
 }
 
+pub(crate) fn obscure_label(group: SharedString, harm: bool, single: bool) -> AnyElement {
+    if !harm {
+        return spoiler_pill(group).into_any_element();
+    }
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(z(8.))
+        .child(gpui::svg().path(crate::icons::path("media-nsfw")).size(z(24.)).flex_none().text_color(gpui::white()))
+        .when(single, |d| d.child(div().text_size(z(14.)).line_height(z(18.)).text_color(tk(idx::TEXT_OVERLAY_LIGHT)).child(crate::t!("chat.sensitive_content"))))
+        .into_any_element()
+}
+
 pub(crate) fn letter_spaced(text: &str, spacing: f32) -> gpui::Div {
     div().flex_none().letter_spacing(z(spacing)).child(SharedString::from(text.to_owned()))
 }
@@ -2223,7 +2252,7 @@ pub(crate) fn spoiler_blur(url: &str, video: bool, (w, h): (f32, f32)) -> Shared
     if video { media::video_poster(url, tw, th) } else { media::resized(url, tw, th) }
 }
 
-pub(crate) fn spoiler_cover(key: SharedString, url: &str, video: bool, (w, h): (f32, f32), cx: &App) -> Option<AnyElement> {
+pub(crate) fn spoiler_cover(key: SharedString, url: &str, video: bool, (w, h): (f32, f32), harm: bool, cx: &App) -> Option<AnyElement> {
     if media::is_revealed(&key, cx) {
         return None;
     }
@@ -2240,7 +2269,7 @@ pub(crate) fn spoiler_cover(key: SharedString, url: &str, video: bool, (w, h): (
             .bg(tk(idx::SPOILER_BACKGROUND_COLOR_HIDDEN))
             .group("spoiler-cover")
             .child(img(tiny).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover))
-            .child(div().absolute().inset_0().flex().items_center().justify_center().child(spoiler_pill("spoiler-cover".into())))
+            .child(div().absolute().inset_0().flex().items_center().justify_center().child(obscure_label("spoiler-cover".into(), harm, true)))
             .on_click(move |_, _, cx| media::reveal(key.clone(), cx))
             .into_any_element(),
     )
@@ -2281,7 +2310,7 @@ pub(crate) fn attachment(a: &Attachment, cx: &App) -> AnyElement {
 
 fn attachment_inner(a: &Attachment, cx: &App) -> AnyElement {
     let remote = attach::loadable(&a.url);
-    let spoiler = a.is_spoiler();
+    let spoiler = a.obscured();
     let inline = crate::ui::settings::effects::inline_attachments();
     match a.kind {
         AttachmentKind::Sticker(media::StickerFormat::Lottie) if !a.url.is_empty() => {
@@ -2312,7 +2341,7 @@ fn attachment_inner(a: &Attachment, cx: &App) -> AnyElement {
         }
         AttachmentKind::Image | AttachmentKind::Video if remote && inline => {
             let size = media::fit(a.width, a.height, media::MAX_W, media::MAX_H);
-            if spoiler && let Some(cover) = spoiler_cover(a.url.clone(), &a.url, a.kind == AttachmentKind::Video, size, cx) {
+            if spoiler && let Some(cover) = spoiler_cover(a.url.clone(), &a.url, a.kind == AttachmentKind::Video, size, a.harm_obscured(), cx) {
                 return div().mt(z(4.)).child(cover).into_any_element();
             }
             if a.kind == AttachmentKind::Video {
@@ -2678,7 +2707,7 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
         let gifv = e.kind.as_deref() == Some("gifv");
         let fav = embed_favorite(e);
         if let Some(key) = spoiler.clone()
-            && let Some(cover) = spoiler_cover(key, &m.url, false, size, cx)
+            && let Some(cover) = spoiler_cover(key, &m.url, false, size, false, cx)
         {
             return div().mt(z(4.)).child(cover).into_any_element();
         }

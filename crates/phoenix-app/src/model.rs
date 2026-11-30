@@ -193,6 +193,7 @@ pub struct Attachment {
     pub kind: AttachmentKind,
     pub original: SharedString,
     pub spoiler: bool,
+    pub harm: u8,
     pub description: Option<SharedString>,
     pub voice: Option<VoiceMeta>,
 }
@@ -206,6 +207,19 @@ pub struct VoiceMeta {
 impl Attachment {
     pub fn is_spoiler(&self) -> bool {
         self.spoiler || self.filename.starts_with("SPOILER_")
+    }
+
+    pub fn harm_from_flags(flags: u64) -> u8 {
+        use crate::ui::settings::effects::{HARM_EXPLICIT, HARM_GORE};
+        (if flags & 16 != 0 { HARM_EXPLICIT } else { 0 }) | (if flags & 64 != 0 { HARM_GORE } else { 0 })
+    }
+
+    pub fn harm_obscured(&self) -> bool {
+        crate::ui::settings::effects::harm_obscured(self.harm)
+    }
+
+    pub fn obscured(&self) -> bool {
+        self.is_spoiler() || self.harm_obscured()
     }
 }
 
