@@ -9,6 +9,7 @@ pub enum Kind {
     Rail,
     Sidebar,
     Pane,
+    Picker,
 }
 
 pub struct Region {
@@ -21,6 +22,7 @@ pub struct Regions {
     rail: Entity<Region>,
     sidebar: Entity<Region>,
     pane: Entity<Region>,
+    picker: Entity<Region>,
 }
 
 thread_local! {
@@ -38,7 +40,12 @@ fn region(app: &Entity<PhoenixApp>, kind: Kind, cx: &mut Context<PhoenixApp>) ->
 impl Regions {
     pub fn new(cx: &mut Context<PhoenixApp>) -> Self {
         let app = cx.entity();
-        Self { rail: region(&app, Kind::Rail, cx), sidebar: region(&app, Kind::Sidebar, cx), pane: region(&app, Kind::Pane, cx) }
+        Self {
+            rail: region(&app, Kind::Rail, cx),
+            sidebar: region(&app, Kind::Sidebar, cx),
+            pane: region(&app, Kind::Pane, cx),
+            picker: region(&app, Kind::Picker, cx),
+        }
     }
 
     pub fn rail(&self) -> AnyElement {
@@ -53,6 +60,10 @@ impl Regions {
 
     pub fn pane(&self) -> AnyElement {
         place(&self.pane, StyleRefinement::default().flex_1().min_w_0().h_full())
+    }
+
+    pub fn picker(&self) -> AnyElement {
+        place(&self.picker, StyleRefinement::default().absolute().inset_0())
     }
 }
 
@@ -78,6 +89,12 @@ pub fn notify_pane(app: &Entity<PhoenixApp>, cx: &mut App) {
     }
 }
 
+pub fn notify_picker(app: &PhoenixApp, cx: &mut App) -> bool {
+    let Some(picker) = app.regions.as_ref().map(|r| r.picker.clone()) else { return false };
+    picker.update(cx, |_, cx| cx.notify());
+    true
+}
+
 pub fn kept(view: EntityId) -> bool {
     KEPT.with_borrow(|k| k.contains(&view))
 }
@@ -94,6 +111,7 @@ impl Render for Region {
             Kind::Rail => crate::ui::server_bar::render(app, cx).into_any_element(),
             Kind::Sidebar => crate::ui::sidebar::render(app, cx),
             Kind::Pane => div().size_full().flex().child(crate::ui::home::main_pane(app, window, cx)).into_any_element(),
+            Kind::Picker => div().size_full().children(crate::ui::pickers::cached_picker(app, window, cx)).into_any_element(),
         });
         crate::media::lru::scope(el)
     }
