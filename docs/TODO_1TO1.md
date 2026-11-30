@@ -1,7 +1,7 @@
 # Road to 1:1: the todo list
 
-**Progress: 96%** of a 1:1 match with the official Discord client (2026).
-Last updated: 2026-11-30.
+**Progress: 93%** of a 1:1 match with the official Discord client (2026).
+Last updated: 2026-11-30 (gap sweep: 6 new sub-boxes).
 
 ## How the percentage is computed (official rule, every agent applies it as written)
 
@@ -16,7 +16,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
 4. A sub-box marked ➖ (behind an experiment that is not active for the reference account, so the official client does not show it either) counts as checked.
 5. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 100.16 / 104 = **96%**. Two agents applying these rules to the same file must get the same number.
+Today: 96.58 / 104 = **93%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -90,9 +90,9 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Profiles | 95% |
 | Navigation | 100% |
 | Account | 100% |
-| Chat | 94% |
+| Chat | 89% |
 | Server | 97% |
-| Settings | 100% |
+| Settings | 78% |
 | Home | 97% |
 | Voice | 90% |
 
@@ -180,7 +180,7 @@ A box is checked only after the full path below. No shortcuts.
 - [x] Family Center `/family-center` (9070aab0a): Activité, Ma famille and Paramètres tabs rebuilt from module `98429c807e05ccab.js`, adult variant, read only. The helpline footer (`ld`) is empty for the reference account (live CDP 30/11, Ma famille ends on « Aucun membre de la famille n'est encore connecté. »); the teen variant needs a teen account. Files: `ui/settings/nested.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
 - [x] Activities shelf: the launcher from the voice buttons, `GET /activities/shelf`, joining running activities in the browser (1bd143edd). Files: `ui/chat/app_launcher.rs`, `ui/call_activity.rs`. Parity: [docs/parity/home.md](parity/home.md)
 
-### Chat (94%)
+### Chat (89%)
 
 - [x] Messages: grouping, markdown, embeds, system messages
 - [x] Attachments, mosaic, spoilers, viewer
@@ -203,8 +203,10 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Open a post from a link: `/channels/g/parent/threads/post[/message]` opens the post (it opened the parent forum)
   - [x] Thread toolbar: forum post sidebar and full view toolbars (dumps), copy link « Copié » for 2 s, jump to top only once stuck
 - [ ] 🟡 Media channels, type 16 (50%): a real one exists (HypeProtect, `📸〢médias`, found by GET on 2026-11-30) and renders as the client's media gallery (`isMediaPost` 16:9, aspect kept); not compared live because opening it in the official client sends a read ack. Files: `ui/forum.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
-- [x] 🟢 Emoji, GIF and sticker pickers. Files: `ui/pickers/gif.rs`. Parity: [docs/parity/pickers.md](parity/pickers.md)
+- [ ] 🟢 Emoji, GIF and sticker pickers (1 of 3). Files: `ui/pickers/gif.rs`. Parity: [docs/parity/pickers.md](parity/pickers.md)
   - [x] "Trending" GIF tile on real data: shows the first trending GIF since 24dd2a3 (checked on the real account 2026-11-30, wt/leftovers)
+  - [ ] 🟢 « NOUVEAU » tag on a newly added server emoji: green outline around the tile and green « NOUVEAU » pill under it in « Émojis populaires » (gap sweep 2026-11-30). Files: `ui/pickers/emoji.rs`
+  - [ ] 🟢 Order of « Émojis populaires sur <serveur> »: Phoenix swaps the 2nd to 5th emoji compared with the client on the same account (gap sweep 2026-11-30). Files: `ui/pickers/emoji.rs`
 
 ### Profiles (95%)
 
@@ -251,9 +253,13 @@ A box is checked only after the full path below. No shortcuts.
   - [ ] Running an activity inside Phoenix (needs a web view, see activities.md)
   - [ ] Voice effects (native media engine, no JS reference)
 
-### Settings (100%)
+### Settings (78%)
 
-- [x] User settings: pages and visuals
+- [ ] 🟡 User settings: pages and visuals (gap sweep 2026-11-30, 1 of 4). Files: `ui/settings`. Parity: [docs/parity/settings.md](parity/settings.md)
+  - [x] Pages and visuals
+  - [ ] 🟡 Sidebar sub-sections: the selected page lists its sections under it (Apparence: Thème, Icône de l'appli, Messages, Boîte de discussion, Rechercher, Mode streamer; Voix & Vidéo: Voix, Caméra, Streaming, Sons, Soundboard, Avancé) with the active one marked by a left bar, and the sidebar scrolls so the selected page sits near the top (Phoenix leaves it at the bottom, rows scroll under the search field). Files: `ui/settings/mod.rs`
+  - [ ] 🟢 Voice & Video device selects: the client clips the label at the edge without an ellipsis, and the output select shows « Paramètres audio système par défaut: … » where Phoenix shows the device name. Files: `ui/settings/voice.rs`
+  - [ ] 🟢 Sidebar header avatar: the client draws the avatar decoration around the avatar, Phoenix shows the bare avatar. Files: `ui/settings/mod.rs`
 - [x] Profile editor and collections
 - [x] 🟡 User settings that really apply (wt/startup-email): every option applies or is enforced by Discord (audit 2026-11-30), 13 are never synced. Files: `ui/settings`, `ui/settings/synced_map.rs`. Parity: [docs/parity/settings-wiring.md](parity/settings-wiring.md)
   - [x] Streamer mode
