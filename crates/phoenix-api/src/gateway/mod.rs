@@ -1,5 +1,6 @@
 pub mod events;
 pub mod zlib;
+pub mod zstd;
 
 use std::collections::VecDeque;
 use std::time::{Duration, SystemTime};
@@ -19,6 +20,7 @@ pub use events::*;
 use crate::models::{ChannelId, GuildId};
 use crate::props::ClientProperties;
 use zlib::ZlibStream;
+use zstd::ZstdStream;
 
 pub const GATEWAY_URL: &str = "wss://gateway.discord.gg";
 
@@ -238,11 +240,11 @@ impl GatewayConfig {
         }
     }
 
-    fn connect_url(&self, base: &str) -> String {
+    fn connect_url(&self, base: &str, zlib_only: bool) -> String {
         let base = base.trim_end_matches('/');
         let mut u = format!("{base}/?encoding=json&v=9");
         if self.compress {
-            u.push_str("&compress=zlib-stream");
+            u.push_str(if zlib_only { "&compress=zlib-stream" } else { "&compress=zstd-stream" });
         }
         u
     }
@@ -451,6 +453,21 @@ struct Runner {
     last_ack: Option<SystemTime>,
     qos: QosState,
     derived_qos: Option<String>,
+    zlib_only: bool,
+}
+
+enum Inflater {
+    Zlib(ZlibStream),
+    Zstd(ZstdStream),
+}
+
+impl Inflater {
+    fn push(&mut self, frame: &[u8]) -> Result<Option<String>, String> {
+        match self {
+            Self::Zlib(z) => z.push(frame),
+            Self::Zstd(z) => z.push(frame),
+        }
+    }
 }
 
 async fn run(
@@ -462,7 +479,7 @@ async fn run(
     loop {
         r.healthy = false;
         let base = r.session.resume_url.clone().filter(|_| r.session.resumable()).unwrap_or_else(|| r.config.url.clone());
-        let url = r.config.connect_url(&base);
+        let url = r.config.connect_url(&base, r.zlib_only);
         tracing::info!(%url, resume = r.session.resumable(), "gateway connecting");
         let delay = match r.connection(&url).await {
             Outcome::Shutdown => return,
@@ -514,6 +531,7 @@ impl Runner {
             last_ack: None,
             qos,
             derived_qos,
+            zlib_only: false,
         }
     }
 
@@ -572,7 +590,7 @@ impl Runner {
         let _ = self.ev_tx.send(ev);
     }
 
-    fn decode(z: &mut ZlibStream, msg: WsMessage) -> Result<Frame, String> {
+    fn decode(z: &mut Inflater, msg: WsMessage) -> Result<Frame, String> {
         Ok(match msg {
             WsMessage::Text(t) => Frame::Text(t.to_string()),
             WsMessage::Binary(b) => match z.push(&b)? {
@@ -675,7 +693,7 @@ impl Runner {
             Some(Err(e)) => return self.errored(e.to_string()),
             None => return self.errored("connect timed out before HELLO".into()),
         };
-        let mut z = ZlibStream::new();
+        let mut z = if self.zlib_only { Inflater::Zlib(ZlibStream::new()) } else { Inflater::Zstd(ZstdStream::new()) };
 
         let interval = loop {
             let msg = match timeout_at(deadline, ws.next()).await {
@@ -703,7 +721,10 @@ impl Runner {
                 }
                 Ok(Frame::Close(code, reason)) => return self.on_close(code, reason),
                 Ok(Frame::Ignore) => {}
-                Err(e) => return self.errored(format!("zlib: {e}")),
+                Err(e) => {
+                    self.inflate_failed(&z);
+                    return self.errored(format!("inflate: {e}"));
+                }
             }
         };
         self.emit(GatewayEvent::Connected { heartbeat_interval: interval });
@@ -789,8 +810,9 @@ impl Runner {
                         Ok(Frame::Ignore) => continue,
                         Ok(Frame::Close(code, reason)) => return self.on_close(code, reason),
                         Err(e) => {
+                            self.inflate_failed(&z);
                             Self::close(&mut ws, 4000, "decode error").await;
-                            return self.disconnected(None, format!("zlib: {e}"));
+                            return self.disconnected(None, format!("inflate: {e}"));
                         }
                     };
                     let p = match serde_json::from_str::<Incoming>(&text) {
@@ -887,6 +909,13 @@ impl Runner {
         self.disconnected(None, reason)
     }
 
+    fn inflate_failed(&mut self, z: &Inflater) {
+        if matches!(z, Inflater::Zstd(_)) {
+            tracing::warn!("zstd-stream decode failed, falling back to zlib-stream");
+            self.zlib_only = true;
+        }
+    }
+
     fn on_close(&mut self, code: Option<u16>, reason: String) -> Outcome {
         if let Some(c) = code {
             if fatal_close(c) {
@@ -937,7 +966,8 @@ mod tests {
     #[test]
     fn url_building() {
         let c = GatewayConfig::new("t");
-        assert_eq!(c.connect_url("wss://gateway.discord.gg/"), "wss://gateway.discord.gg/?encoding=json&v=9&compress=zlib-stream");
+        assert_eq!(c.connect_url("wss://gateway.discord.gg/", false), "wss://gateway.discord.gg/?encoding=json&v=9&compress=zstd-stream");
+        assert_eq!(c.connect_url("wss://gateway.discord.gg/", true), "wss://gateway.discord.gg/?encoding=json&v=9&compress=zlib-stream");
     }
 
     #[test]

@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use phoenix_api::gateway::zlib::ZlibEncoder;
+use phoenix_api::gateway::zstd::ZstdEncoder;
 use phoenix_api::gateway::{GatewayConfig, GatewayEvent};
 use phoenix_api::models::Snowflake;
 use phoenix_api::Gateway;
@@ -16,8 +17,13 @@ use tokio_tungstenite::tungstenite::Message;
 
 struct Conn {
     ws: WebSocketStream<TcpStream>,
-    z: ZlibEncoder,
+    z: Encoder,
     query: String,
+}
+
+enum Encoder {
+    Zlib(ZlibEncoder),
+    Zstd(ZstdEncoder),
 }
 
 impl Conn {
@@ -30,11 +36,19 @@ impl Conn {
         })
         .await
         .unwrap();
-        Conn { ws, z: ZlibEncoder::new(), query }
+        let z = if query.contains("compress=zstd-stream") { Encoder::Zstd(ZstdEncoder::new()) } else { Encoder::Zlib(ZlibEncoder::new()) };
+        Conn { ws, z, query }
     }
 
     async fn send(&mut self, v: Value) {
-        let data = self.z.encode(v.to_string().as_bytes());
+        let data = match &mut self.z {
+            Encoder::Zlib(z) => z.encode(v.to_string().as_bytes()),
+            Encoder::Zstd(z) => {
+                let data = z.encode(v.to_string().as_bytes());
+                self.ws.send(Message::Binary(data.into())).await.unwrap();
+                return;
+            }
+        };
         let (a, b) = data.split_at(data.len() / 2);
         self.ws.send(Message::Binary(a.to_vec().into())).await.unwrap();
         self.ws.send(Message::Binary(b.to_vec().into())).await.unwrap();
@@ -99,7 +113,7 @@ async fn hello_identify_ready_heartbeat_reconnect_resume() {
     let (handle, mut rx) = Gateway::spawn(cfg);
 
     let mut c = Conn::accept(&listener).await;
-    assert!(c.query.contains("v=9") && c.query.contains("compress=zlib-stream"), "{}", c.query);
+    assert!(c.query.contains("v=9") && c.query.contains("compress=zstd-stream"), "{}", c.query);
     c.hello(150).await;
     let ident = c.recv_non_heartbeat(true).await;
     assert_eq!(ident["op"], 2);
