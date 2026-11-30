@@ -125,6 +125,17 @@ impl Probe<'_> {
     }
 }
 
+fn toggle_soundboard(p: &mut Probe, v: &Entity<PhoenixApp>) {
+    p.cx.update_window(p.win, |_, window, cx| v.update(cx, |app, cx| phoenix_app::ui::pickers::soundboard::toggle(app, window, cx))).ok();
+}
+
+fn sb_shot(p: &mut Probe, dir: &str, n: usize) {
+    p.frame();
+    if let Ok(img) = p.cx.capture_screenshot(p.win) {
+        let _ = img.save(format!("{dir}/sb{n:03}.png"));
+    }
+}
+
 fn cpu_secs() -> f64 {
     let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
     let f: Vec<&str> = stat.rsplit_once(')').map_or("", |(_, r)| r).split_whitespace().collect();
@@ -383,16 +394,13 @@ pub fn run() -> anyhow::Result<()> {
             std::thread::sleep(Duration::from_millis(10));
             p.frame();
         }
-        let toggle = |p: &mut Probe| {
-            p.cx.update_window(p.win, |_, window, cx| v.update(cx, |app, cx| phoenix_app::ui::pickers::soundboard::toggle(app, window, cx))).ok();
-        };
         p.live("open_soundboard_picker", 240, |p, i| {
             if i % 60 == 0 || i % 60 == 40 {
-                toggle(p);
+                toggle_soundboard(p, &v);
             }
         });
         if let Some(dir) = std::env::var("PHX_SB_SHOTS").ok().filter(|d| !d.is_empty()) {
-            toggle(p);
+            toggle_soundboard(&mut p, &v);
             for _ in 0..30 {
                 p.frame();
             }
@@ -404,18 +412,12 @@ pub fn run() -> anyhow::Result<()> {
                     Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))
                 })
                 .unwrap_or((left + 48. + 8. + 148. - 16., top + 64. + 32. + 20.));
-            let shot = |p: &mut Probe, n: usize| {
-                p.frame();
-                if let Ok(img) = p.cx.capture_screenshot(p.win) {
-                    let _ = img.save(format!("{dir}/sb{n:03}.png"));
-                }
-            };
-            shot(p, 0);
+            sb_shot(&mut p, &dir, 0);
             p.input(mouse(sx - 60., sy));
             for _ in 0..15 {
                 p.frame();
             }
-            shot(p, 1);
+            sb_shot(&mut p, &dir, 1);
             let modifiers = Modifiers::default();
             let position = point(px(sx), px(sy));
             p.input(mouse(sx, sy));
@@ -425,9 +427,9 @@ pub fn run() -> anyhow::Result<()> {
                 for _ in 0..6 {
                     p.frame();
                 }
-                shot(p, n);
+                sb_shot(&mut p, &dir, n);
             }
-            toggle(p);
+            toggle_soundboard(&mut p, &v);
         }
         p.cx.update(|cx| v.update(cx, |app, cx| app.join_voice(None, cx)));
         p.frame();
