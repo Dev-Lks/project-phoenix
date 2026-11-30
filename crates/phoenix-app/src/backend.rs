@@ -332,6 +332,9 @@ pub trait Backend: Send + Sync + 'static {
     fn member_timed_out(&self, _guild: Id, _user: Id) -> bool {
         false
     }
+    fn member_timeout_until(&self, _guild: Id, _user: Id) -> Option<String> {
+        None
+    }
     fn premium_group_member(&self) -> bool {
         false
     }

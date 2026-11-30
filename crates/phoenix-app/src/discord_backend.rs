@@ -916,6 +916,11 @@ impl Backend for DiscordBackend {
         s.cache.member(sf(guild), sf(user)).is_some_and(|m| phoenix_api::models::timed_out(m.communication_disabled_until.as_deref(), now))
     }
 
+    fn member_timeout_until(&self, guild: Id, user: Id) -> Option<String> {
+        let s = self.inner.session().ok()?;
+        s.cache.member(sf(guild), sf(user)).and_then(|m| m.communication_disabled_until.clone())
+    }
+
     fn member_can_view(&self, channel: Id, user: Id) -> bool {
         let Ok(s) = self.inner.session() else { return true };
         s.cache

@@ -279,12 +279,12 @@ pub(crate) async fn request_with(allowed: bool, rest: RestClient, req: ParityReq
             let ch = rest.create_forum_post_with_files(sf(forum), &title, &content, &ids(&tags), uploads).await.map_err(e)?;
             ParityReply::Channel(id(ch.id))
         }
-        ParityRequest::Moderate { guild, user, action } => {
-            let (g, u) = (sf(guild), sf(user));
+        ParityRequest::Moderate { guild, user, action, reason } => {
+            let (g, u, why) = (sf(guild), sf(user), reason.as_deref());
             match action {
-                ModAction::Timeout(s) => rest.timeout_member(g, u, s).await,
-                ModAction::Kick => rest.kick_member(g, u).await,
-                ModAction::Ban(s) => rest.ban_member(g, u, s).await,
+                ModAction::Timeout(s) => rest.timeout_member(g, u, s, why).await,
+                ModAction::Kick => rest.kick_member(g, u, why).await,
+                ModAction::Ban(s) => rest.ban_member(g, u, s, why).await,
                 ModAction::Unban => rest.unban_member(g, u).await,
             }
             .map_err(e)?;

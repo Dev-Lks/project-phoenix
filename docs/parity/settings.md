@@ -376,3 +376,15 @@ Source: `52b6e35ba37f71f0.js` `SP` (CSS module 660594, `0c7dd462d28d1bf8.css` `*
 | CTA | claim: « Je veux y aller maintenant » opens the claim modal (chunks 878140/532203, not cached); upsell: « Obtenir Nitro » premium button | claim opens the Nitro home, upsell opens Paramètres › Nitro | ⚠ claim modal not reproduced (it would claim the offer) |
 | footer | upsell without an Xbox connection: `divider_` 1px `--border-subtle`, `bottom_` padding 12 24 gap 8, GiftIcon sm `--icon-strong`, body-sm/normal « Déjà membre du Game Pass ? Lie ton compte » (link → connect Xbox) | `rewards::render` → `connections::connect("xbox")` | ✅ |
 | ≤ 485 px | `top_` column, CTA full width | | ❌ not done |
+
+## Community settings (2026-11-30, wt/mod-community)
+
+Sources: settings module 783832 (`ut`, `ue`, `c3`, `c8`) and the Enable Community modal 218595 (chunk 9d49f570680c3234), constants 124759.
+
+- Not a community: intro page `Are you building a Community?`, lead 52EgsM, `Enable Community` (admins only, pjG+T3 otherwise), OzLWLE, rjhrqC and the three cards (Grow your community, Keep members engaged, Stay informed).
+- Wizard steps: intro, Keep your community safe (only when verification or the explicit media filter is missing), Set up the basics (rules default `Create one for me` = "1", updates channel), Update default settings (only when notifications are not Mentions Only or @everyone has a risky permission), One last step (agree checkbox gates Finish Setup).
+- Finish: PATCH the @everyone role without the 14 risky bits (ADMINISTRATOR, KICK, BAN, MANAGE_GUILD, MANAGE_CHANNELS, MANAGE_ROLES, MANAGE_MESSAGES, MANAGE_GUILD_EXPRESSIONS, CREATE_GUILD_EXPRESSIONS, MANAGE_EVENTS, CREATE_EVENTS, MODERATE_MEMBERS, MENTION_EVERYONE, MANAGE_OFFICIAL_MESSAGES 1<<53), then PATCH the guild with COMMUNITY, rules and updates channels, verification 1, filter 2 and notifications 1 when missing.
+- Community page: banner (dismiss is global), selects for rules (None + text channels, Manage Server), updates (Optional hint, plus 0H6Cdy when updates and safety are both empty, admins only), safety (text channels), primary language (all locales except en-GB), description (300 chars, placeholder Nvfowl). Every change waits in the unsaved bar, the save sends all fields like `saveGuild`; a `rules_channel_id` error shows 7IrBYt.
+- Disable Community removes COMMUNITY, DISCOVERABLE and PREVIEW_ENABLED and clears the rules and updates channels, pending in the unsaved bar; with DISCOVERABLE it asks first (Are you sure? / Confirm / Never Mind).
+- Not reproduced: the intro artwork and the floating server chips, the wizard graphic and gradient, the Join Discord's Admin Server button (eligibility call).
+- Demo: `views out.png dark gs-community`, `gs-community-intro`, `gs-community-dirty`, `gs-community-wizard-N`; moderation: `mod-kick`, `mod-ban`, `mod-ban-other`, `mod-timeout`, `mod-untimeout`.

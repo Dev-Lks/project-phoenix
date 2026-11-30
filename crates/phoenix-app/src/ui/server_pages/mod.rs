@@ -265,6 +265,7 @@ pub fn open_sub(guild: Id, s: &str) {
             open_modal(guild, "verification");
         }
         "wizard" => set_flag(guild, "onboarding-wizard", true),
+        w if w.starts_with("community-wizard") => community::request_wizard(w.split(':').nth(1).and_then(|n| n.parse().ok()).unwrap_or(0)),
         w if w.starts_with("upload-sticker") || w.starts_with("upload-sound") => {
             let (kind, path) = w.split_once('=').unwrap_or((w, ""));
             if kind == "upload-sound" {
@@ -383,6 +384,7 @@ pub fn content(app: &PhoenixApp, guild: Id, key: &str, cx: &mut Context<PhoenixA
 pub fn notice(app: &PhoenixApp, guild: Id, key: &str, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     match key {
         "menu.gs.onboarding" => onboarding::notice(app, guild, cx),
+        "menu.gs.community" => community::notice(app, guild, cx),
         "menu.gs.tag" => tag::notice(app, guild, cx),
         _ => None,
     }
@@ -400,6 +402,8 @@ pub fn modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElemen
         "delete" => Some(delete::modal(app, guild, cx)),
         "verification" => Some(safety::verification_modal(app, guild, cx)),
         "obw-editor" => guide_editors::modal(app, guild, cx),
+        "community-wizard" => community::wizard_modal(app, cx),
+        "community-disable" => Some(community::disable_modal(guild, cx)),
         _ => None,
     }
 }
