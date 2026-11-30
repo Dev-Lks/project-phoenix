@@ -36,6 +36,51 @@ pub const BAN_HISTORY: [(&str, u32); 7] = [
     ("mod.ban.7d", 604_800),
 ];
 
+pub const BAN_DEFAULT_DELETE: u32 = 3600;
+
+pub const BAN_REASONS: [&str; 4] = ["mod2.reason_spam", "mod2.reason_hacked", "mod2.reason_rules", "mod2.reason_other"];
+
+pub const REASON_MAX: usize = 512;
+
+pub fn reason_area_key(kind: ModKind) -> &'static str {
+    match kind {
+        ModKind::Timeout(_) => "mod-reason-timeout",
+        ModKind::Kick => "mod-reason-kick",
+        ModKind::Ban(_) => "mod-reason-ban",
+    }
+}
+
+pub fn mod_reason(kind: ModKind, ban_pick: Option<usize>, typed: Option<&str>) -> Option<String> {
+    let clip = |t: &str| t.chars().take(REASON_MAX).collect::<String>();
+    let out = match kind {
+        ModKind::Timeout(0) => return None,
+        ModKind::Ban(_) => match ban_pick {
+            Some(3) => typed.filter(|t| !t.is_empty()).map_or_else(|| "other".to_owned(), clip),
+            Some(i) => crate::t!(BAN_REASONS[i.min(2)]).to_string(),
+            None => String::new(),
+        },
+        _ => clip(typed.unwrap_or_default()),
+    };
+    Some(out).filter(|r| !r.trim().is_empty())
+}
+
+pub fn countdown_label(secs: i64) -> String {
+    let s = secs.max(0);
+    let (d, h, m, sec) = (s / 86_400, s / 3600 % 24, s / 60 % 60, s % 60);
+    let mut parts = Vec::new();
+    if d > 0 {
+        parts.push(format!("{d}d"));
+    }
+    if d > 0 || h > 0 {
+        parts.push(format!("{h}h"));
+    }
+    if d > 0 || h > 0 || m > 0 {
+        parts.push(format!("{m}m"));
+    }
+    parts.push(format!("{sec}s"));
+    parts.join(" ")
+}
+
 pub fn has_perm(perms: u64, bit: u64) -> bool {
     perms & ADMINISTRATOR != 0 || perms & bit != 0
 }
@@ -318,7 +363,23 @@ impl PhoenixApp {
     }
 
     pub fn open_moderation(&mut self, guild: Id, user: Id, kind: ModKind, cx: &mut Context<Self>) {
-        self.parity.moderation = Some(ModDialog { guild, user, kind });
+        crate::ui::server_pages::forget_prefix(guild, "mod-reason");
+        self.parity.moderation = Some(ModDialog { guild, user, kind, ban_reason: None, open_select: None });
+        cx.notify();
+    }
+
+    pub fn quick_timeout(&mut self, guild: Id, user: Id, cx: &mut Context<Self>) {
+        let name = self.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
+        self.parity_request(ParityRequest::Moderate { guild, user, action: ModAction::Timeout(TIMEOUTS[0].1), reason: None }, cx, move |a, r, cx| match r {
+            Ok(_) => a.parity_toast(crate::t!("mod2.timed_out", name = name).to_string(), cx),
+            Err(_) => a.parity_toast(crate::t!("mod2.error").to_string(), cx),
+        });
+    }
+
+    fn close_moderation(&mut self, cx: &mut Context<Self>) {
+        if let Some(d) = self.parity.moderation.take() {
+            crate::ui::server_pages::forget_prefix(d.guild, "mod-reason");
+        }
         cx.notify();
     }
 
@@ -329,18 +390,24 @@ impl PhoenixApp {
             ModKind::Kick => ModAction::Kick,
             ModKind::Ban(s) => ModAction::Ban(s),
         };
+        let typed = crate::ui::server_pages::area_value(d.guild, reason_area_key(d.kind), cx);
+        let reason = mod_reason(d.kind, d.ban_reason, typed.as_deref());
+        crate::ui::server_pages::forget_prefix(d.guild, "mod-reason");
         let name = self.users.get(&d.user).map(|u| u.display_name.to_string()).unwrap_or_default();
-        self.parity_request(ParityRequest::Moderate { guild: d.guild, user: d.user, action }, cx, move |a, r, cx| match r {
+        self.parity_request(ParityRequest::Moderate { guild: d.guild, user: d.user, action, reason }, cx, move |a, r, cx| match r {
             Ok(_) => a.parity_toast(
                 match d.kind {
-                    ModKind::Timeout(0) => crate::t!("mod.timeout_removed", name = name).to_string(),
-                    ModKind::Timeout(_) => crate::t!("mod.timed_out", name = name).to_string(),
+                    ModKind::Timeout(0) => crate::t!("mod2.removed").to_string(),
+                    ModKind::Timeout(_) => crate::t!("mod2.timed_out", name = name).to_string(),
                     ModKind::Kick => crate::t!("mod.kicked", name = name).to_string(),
                     ModKind::Ban(_) => crate::t!("mod.banned", name = name).to_string(),
                 },
                 cx,
             ),
-            Err(e) => a.parity_toast(crate::t!("common.failed", e = e.0).to_string(), cx),
+            Err(e) => match d.kind {
+                ModKind::Timeout(_) => a.parity_toast(crate::t!("mod2.error").to_string(), cx),
+                _ => a.parity_toast(crate::t!("common.failed", e = e.0).to_string(), cx),
+            },
         });
         cx.notify();
     }
@@ -437,7 +504,10 @@ pub fn moderation_items(app: &PhoenixApp, user: Id, guild: Option<Id>, entity: &
     let mut items = Vec::new();
     let item = |label: String, kind: ModKind| {
         let e = entity.clone();
-        MenuItem::danger(label, None, move |_, _, cx: &mut App| e.update(cx, |a, cx| a.open_moderation(g, user, kind, cx)))
+        MenuItem::danger(label, None, move |ev: &gpui::ClickEvent, _, cx: &mut App| {
+            let quick = matches!(kind, ModKind::Timeout(s) if s > 0) && (ev.modifiers().control || ev.modifiers().platform);
+            e.update(cx, |a, cx| if quick { a.quick_timeout(g, user, cx) } else { a.open_moderation(g, user, kind, cx) })
+        })
     };
     if has_perm(perms, MODERATE_MEMBERS) {
         let e = entity.clone();
@@ -458,7 +528,7 @@ pub fn moderation_items(app: &PhoenixApp, user: Id, guild: Option<Id>, entity: &
             items.push(item(crate::t!("mod.kick_user", name = name).to_string(), ModKind::Kick));
         }
         if !bot && has_perm(perms, BAN_MEMBERS) {
-            items.push(item(crate::t!("mod.ban_user", name = name).to_string(), ModKind::Ban(0)));
+            items.push(item(crate::t!("mod.ban_user", name = name).to_string(), ModKind::Ban(BAN_DEFAULT_DELETE)));
         }
     }
     if !items.is_empty() {
@@ -2040,117 +2110,213 @@ pub fn prepare(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoen
     }
 }
 
-fn radio_row(id: (&'static str, u64), label: gpui::SharedString, on: bool) -> gpui::Stateful<gpui::Div> {
+fn mod_heading(s: impl Into<SharedString>, required: bool) -> gpui::Div {
     div()
-        .id(id)
-        .px(z(12.))
-        .py(z(10.))
-        .rounded(z(4.))
-        .cursor_pointer()
-        .bg(if on { c(Palette::BG_MOD_SELECTED) } else { c(Palette::BG_SECONDARY) })
-        .hover(|s| s.bg(c(Palette::BG_MOD_HOVER)))
         .flex()
-        .items_center()
-        .gap(z(10.))
-        .child(
+        .gap(z(4.))
+        .text_size(z(12.))
+        .line_height(z(16.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(c(tok(idx::TEXT_STRONG)))
+        .child(s.into())
+        .when(required, |d| d.child(div().text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child("*")))
+}
+
+fn mod_reason_area(guild: Id, kind: ModKind, rows: usize, placeholder: Option<SharedString>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let key = reason_area_key(kind);
+    let empty = crate::ui::server_pages::area_value(guild, key, cx).is_none_or(|v| v.is_empty());
+    let h = rows as f32 * 20. + 22.;
+    let field = crate::ui::server_pages::area_field(guild, key, "", rows, h, cx);
+    match placeholder.filter(|_| empty) {
+        Some(p) => div()
+            .relative()
+            .child(field)
+            .child(div().absolute().top(z(11.)).left(z(11.)).right(z(11.)).text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_MUTED))).child(p))
+            .into_any_element(),
+        None => field.into_any_element(),
+    }
+}
+
+fn mod_dropdown(
+    id: &'static str,
+    slot: u8,
+    d: ModDialog,
+    options: Vec<SharedString>,
+    selected: usize,
+    pick: impl Fn(&mut ModDialog, usize) + 'static,
+    cx: &mut Context<PhoenixApp>,
+) -> AnyElement {
+    let (e1, e2) = (cx.entity(), cx.entity());
+    let toggle: std::rc::Rc<dyn Fn(&mut App)> = std::rc::Rc::new(move |cx: &mut App| {
+        e1.update(cx, |a, cx| {
+            if let Some(m) = a.parity.moderation.as_mut() {
+                m.open_select = if m.open_select == Some(slot) { None } else { Some(slot) };
+            }
+            cx.notify();
+        })
+    });
+    let pick: crate::ui::modals::settings_form::OnPick = std::rc::Rc::new(move |i: usize, _: &mut Window, cx: &mut App| {
+        e2.update(cx, |a, cx| {
+            if let Some(m) = a.parity.moderation.as_mut() {
+                pick(m, i);
+                m.open_select = None;
+            }
+            cx.notify();
+        })
+    });
+    crate::ui::modals::settings_form::dropdown(id, options, selected, d.open_select == Some(slot), toggle, pick, cx)
+}
+
+fn duration_buttons(d: ModDialog, secs: u64, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+    let mut row = div().flex().gap(z(4.)).p(z(4.)).rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)));
+    for (i, (label, s)) in TIMEOUTS.iter().enumerate() {
+        let on = secs == *s;
+        let value = *s;
+        row = row.child(
             div()
-                .size(z(20.))
-                .rounded_full()
-                .border_2()
-                .border_color(if on { c(Palette::BLURPLE) } else { c(Palette::INTERACTIVE) })
+                .id(("timeout-opt", i as u64))
+                .flex_1()
+                .min_w_0()
+                .h(z(32.))
+                .rounded(z(4.))
                 .flex()
                 .items_center()
                 .justify_center()
-                .when(on, |d| d.child(div().size(z(10.)).rounded_full().bg(c(Palette::BLURPLE)))),
-        )
-        .child(div().text_size(z(16.)).text_color(c(Palette::TEXT_NORMAL)).child(label))
+                .cursor_pointer()
+                .when(on, |b| b.bg(c(tok(idx::BACKGROUND_BASE_LOWEST))))
+                .when(!on, |b| b.hover(|h| h.bg(c(tok(idx::BACKGROUND_MOD_NORMAL)))))
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(c(tok(if on { idx::TEXT_STRONG } else { idx::TEXT_DEFAULT })))
+                .child(div().truncate().child(crate::t!(label)))
+                .on_click(cx.listener(move |a, _, _, cx| {
+                    if let Some(m) = a.parity.moderation.as_mut()
+                        && m.guild == d.guild
+                    {
+                        m.kind = ModKind::Timeout(value);
+                    }
+                    cx.notify();
+                })),
+        );
+    }
+    row
 }
 
 fn moderation_dialog(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let d = app.parity.moderation?;
-    let name = app.users.get(&d.user).map(|u| u.name.to_string()).unwrap_or_else(|| crate::t!("common.this_user").to_string());
-    let guild = app.guilds.iter().find(|g| g.id == d.guild).map(|g| g.name.to_string()).unwrap_or_default();
-    let e = cx.entity();
-    let set = move |kind: ModKind| {
-        let e = e.clone();
-        move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
-            e.update(cx, |a, cx| {
-                if let Some(m) = a.parity.moderation.as_mut() {
-                    m.kind = kind;
-                }
-                cx.notify();
-            })
-        }
-    };
-    let (title, confirm, body): (String, gpui::SharedString, Vec<AnyElement>) = match d.kind {
-        ModKind::Timeout(0) => (
-            crate::t!("mod.remove_timeout_title", name = name).to_string(),
-            crate::t!("mod.remove_timeout"),
-            vec![div().text_color(c(Palette::TEXT_NORMAL)).child(crate::t!("mod.remove_timeout_body", name = name).to_string()).into_any_element()],
-        ),
-        ModKind::Timeout(secs) => {
-            let mut col = div().flex().flex_col().gap(z(4.)).child(
-                div().text_size(z(12.)).font_weight(FontWeight::BOLD).text_color(c(Palette::TEXT_MUTED)).child(crate::t!("mod.duration")),
-            );
-            for (i, (label, s)) in TIMEOUTS.iter().enumerate() {
-                col = col.child(radio_row(("timeout-opt", i as u64), crate::t!(label), secs == *s).on_click(set(ModKind::Timeout(*s))));
-            }
+    let user = app.users.get(&d.user);
+    let username = user.map(|u| u.name.to_string()).unwrap_or_else(|| crate::t!("common.this_user").to_string());
+    let shown = user.map(|u| if u.display_name.is_empty() { u.name.to_string() } else { u.display_name.to_string() }).unwrap_or_else(|| username.clone());
+    let text_el = |s: String| div().text_color(c(tok(idx::TEXT_DEFAULT))).child(s).into_any_element();
+    let (title, confirm, danger, body): (String, SharedString, bool, Vec<AnyElement>) = match d.kind {
+        ModKind::Timeout(0) => {
+            let left = app
+                .backend
+                .member_timeout_until(d.guild, d.user)
+                .and_then(|u| chrono::DateTime::parse_from_rfc3339(&u).ok())
+                .map(|u| countdown_label(u.timestamp() - chrono::Utc::now().timestamp()))
+                .unwrap_or_default();
             (
-                crate::t!("mod.timeout_user", name = name).to_string(),
-                crate::t!("mod.timeout"),
+                crate::t!("mod2.remove_title").to_string(),
+                crate::t!("mod2.remove_confirm"),
+                true,
                 vec![
-                    div()
-                        .text_color(c(Palette::TEXT_NORMAL))
-                        .child(crate::t!("mod.timeout_note"))
-                        .into_any_element(),
-                    col.into_any_element(),
+                    text_el(crate::t!("mod2.remove_left", name = username, left = left).to_string()),
+                    text_el(crate::t!("mod2.remove_body").to_string()),
                 ],
             )
         }
-        ModKind::Kick => (
-            crate::t!("mod.kick_title", name = name).to_string(),
-            crate::t!("mod.kick"),
+        ModKind::Timeout(secs) => (
+            crate::t!("mod.timeout_user", name = shown).to_string(),
+            crate::t!("mod2.timeout"),
+            false,
             vec![
+                text_el(crate::t!("mod2.timeout_sub").to_string()),
                 div()
-                    .text_color(c(Palette::TEXT_NORMAL))
-                    .child(crate::t!("mod.kick_body", name = name, guild = guild).to_string())
+                    .flex()
+                    .flex_col()
+                    .gap(z(16.))
+                    .child(div().flex().flex_col().gap(z(8.)).child(mod_heading(crate::t!("mod2.duration"), false)).child(duration_buttons(d, secs, cx)))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(z(8.))
+                            .child(mod_heading(crate::t!("mod2.reason"), false))
+                            .child(mod_reason_area(d.guild, d.kind, 4, Some(crate::t!("mod2.reason_ph")), cx)),
+                    )
+                    .into_any_element(),
+            ],
+        ),
+        ModKind::Kick => (
+            crate::t!("mod2.kick_title", name = username).to_string(),
+            crate::t!("mod2.kick"),
+            true,
+            vec![
+                text_el(crate::t!("mod2.kick_sub", name = format!("@{shown}")).to_string()),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(z(8.))
+                    .child(mod_heading(crate::t!("mod2.kick_reason"), false))
+                    .child(mod_reason_area(d.guild, d.kind, 2, None, cx))
                     .into_any_element(),
             ],
         ),
         ModKind::Ban(del) => {
-            let mut col = div().flex().flex_col().gap(z(4.)).child(
-                div().text_size(z(12.)).font_weight(FontWeight::BOLD).text_color(c(Palette::TEXT_MUTED)).child(crate::t!("mod.delete_history")),
-            );
-            for (i, (label, s)) in BAN_HISTORY.iter().enumerate() {
-                col = col.child(radio_row(("ban-opt", i as u64), crate::t!(label), del == *s).on_click(set(ModKind::Ban(*s))));
+            let reasons: Vec<SharedString> = BAN_REASONS.iter().map(|k| crate::t!(k)).collect();
+            let history: Vec<SharedString> = BAN_HISTORY.iter().map(|(k, _)| crate::t!(k)).collect();
+            let at = BAN_HISTORY.iter().position(|(_, s)| *s == del).unwrap_or(1);
+            let mut reason = div()
+                .flex()
+                .flex_col()
+                .gap(z(8.))
+                .child(mod_heading(crate::t!("mod2.ban_reason"), true))
+                .child(mod_dropdown("mod-ban-reason", 0, d, reasons, d.ban_reason.unwrap_or(usize::MAX), |m, i| m.ban_reason = Some(i), cx));
+            if d.ban_reason == Some(3) {
+                reason = reason.child(mod_reason_area(d.guild, d.kind, 5, None, cx));
             }
             (
-                crate::t!("mod.ban_title", name = name).to_string(),
-                crate::t!("mod.ban"),
+                crate::t!("mod2.ban_title", name = format!("@{shown}")).to_string(),
+                crate::t!("mod2.ban"),
+                true,
                 vec![
+                    div().into_any_element(),
                     div()
-                        .text_color(c(Palette::TEXT_NORMAL))
-                        .child(crate::t!("mod.ban_body", name = name, guild = guild).to_string())
+                        .flex()
+                        .flex_col()
+                        .gap(z(24.))
+                        .child(reason)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(z(8.))
+                                .child(mod_heading(crate::t!("mod2.delete_history"), false))
+                                .child(mod_dropdown("mod-ban-history", 1, d, history, at, |m, i| m.kind = ModKind::Ban(BAN_HISTORY[i.min(BAN_HISTORY.len() - 1)].1), cx)),
+                        )
                         .into_any_element(),
-                    col.into_any_element(),
                 ],
             )
         }
     };
     let (e1, e2) = (cx.entity(), cx.entity());
-    Some(crate::ui::modal::confirm(crate::ui::modal::Confirm {
-        title: title.into(),
-        body,
-        confirm_label: confirm,
-        danger: true,
-        on_confirm: std::rc::Rc::new(move |_, cx| e1.update(cx, |a, cx| a.confirm_moderation(cx))),
-        on_cancel: std::rc::Rc::new(move |_, cx| {
-            e2.update(cx, |a, cx| {
-                a.parity.moderation = None;
-                cx.notify();
-            })
-        }),
-    }))
+    Some(crate::ui::modal::confirm_labeled(
+        crate::ui::modal::Confirm {
+            title: title.into(),
+            body,
+            confirm_label: confirm,
+            danger,
+            on_confirm: std::rc::Rc::new(move |_, cx| e1.update(cx, |a, cx| a.confirm_moderation(cx))),
+            on_cancel: std::rc::Rc::new(move |_, cx| e2.update(cx, |a, cx| a.close_moderation(cx))),
+        },
+        crate::t!("mod2.cancel"),
+        {
+            let e3 = cx.entity();
+            std::rc::Rc::new(move |_, cx| e3.update(cx, |a, cx| a.close_moderation(cx)))
+        },
+    ))
 }
 
 pub const GROUP_DM_MAX: usize = 9;
@@ -2541,6 +2707,23 @@ fn thread_facepile(app: &PhoenixApp, ids: &[Id], count: u32) -> Option<gpui::Div
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn moderation_reasons_follow_the_client() {
+        use super::{BAN_DEFAULT_DELETE, ModKind, countdown_label, mod_reason};
+        assert_eq!(BAN_DEFAULT_DELETE, 3600);
+        assert_eq!(mod_reason(ModKind::Kick, None, Some("  ")), None);
+        assert_eq!(mod_reason(ModKind::Kick, None, Some("spam")).as_deref(), Some("spam"));
+        assert_eq!(mod_reason(ModKind::Ban(0), Some(3), None).as_deref(), Some("other"));
+        assert_eq!(mod_reason(ModKind::Ban(0), Some(3), Some("raid")).as_deref(), Some("raid"));
+        assert!(mod_reason(ModKind::Ban(0), Some(0), None).is_some());
+        assert_eq!(mod_reason(ModKind::Ban(0), None, None), None);
+        assert_eq!(mod_reason(ModKind::Timeout(0), None, Some("x")), None);
+        assert_eq!(mod_reason(ModKind::Timeout(60), None, Some(&"a".repeat(600))).map(|r| r.len()), Some(512));
+        assert_eq!(countdown_label(59), "59s");
+        assert_eq!(countdown_label(3 * 3600 + 5), "3h 0m 5s");
+        assert_eq!(countdown_label(-4), "0s");
+    }
+
     #[test]
     fn channel_head_sticks_then_leaves_with_its_card() {
         use gpui::px;

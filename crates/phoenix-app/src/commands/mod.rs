@@ -178,7 +178,7 @@ pub enum ParityRequest {
     EndPoll { channel: Id, message: Id },
     ForumPosts { forum: Id, tags: Vec<Id>, offset: u32, by_creation: bool, archived: bool, match_all: bool },
     CreatePost { forum: Id, title: String, content: String, tags: Vec<Id>, files: Vec<PostFile> },
-    Moderate { guild: Id, user: Id, action: ModAction },
+    Moderate { guild: Id, user: Id, action: ModAction, reason: Option<String> },
     BulkDelete { channel: Id, messages: Vec<Id> },
     CreateGroupDm(Vec<Id>),
     GuildFolders(Vec<FolderSync>),

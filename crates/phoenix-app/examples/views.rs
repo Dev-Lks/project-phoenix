@@ -307,6 +307,43 @@ fn main() -> anyhow::Result<()> {
                             _ => phoenix_app::actions::open_modal(Modal::BurstUpsell, Some(&mut *window)),
                         }
                     }
+                    m if m.starts_with("mod-") => {
+                        use phoenix_app::commands::state::ModKind;
+                        let g = app.guilds.first().map(|g| g.id);
+                        app.select_guild(g, cx);
+                        let user = app.users.keys().copied().filter(|u| *u != app.me.id).min_by_key(|u| u.0);
+                        if let (Some(g), Some(u)) = (g, user) {
+                            let kind = match &m["mod-".len()..] {
+                                "kick" => ModKind::Kick,
+                                "ban" | "ban-other" => ModKind::Ban(phoenix_app::ui::inbox::BAN_DEFAULT_DELETE),
+                                "untimeout" => ModKind::Timeout(0),
+                                _ => ModKind::Timeout(60),
+                            };
+                            app.open_moderation(g, u, kind, cx);
+                            if m == "mod-ban-other" {
+                                if let Some(d) = app.parity.moderation.as_mut() {
+                                    d.ban_reason = Some(3);
+                                }
+                            }
+                        }
+                    }
+                    m if m.starts_with("gs-community") => {
+                        let g = phoenix_app::model::Id(100);
+                        let me = app.me.id;
+                        if let Some(guild) = app.guilds.iter_mut().find(|x| x.id == g) {
+                            guild.owner = Some(me);
+                        }
+                        app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index("menu.gs.community"), cx);
+                        if let Some(step) = m.strip_prefix("gs-community-wizard-").and_then(|n| n.parse().ok()) {
+                            phoenix_app::ui::server_pages::community::request_wizard(step);
+                        }
+                        if m == "gs-community-intro" {
+                            phoenix_app::ui::server_pages::community::preview_without_community(g);
+                        }
+                        if m == "gs-community-dirty" {
+                            phoenix_app::ui::server_pages::community::preview_edit(g);
+                        }
+                    }
                     m if m.starts_with("gs-tag") => {
                         let g = phoenix_app::model::Id(100);
                         let me = app.me.id;

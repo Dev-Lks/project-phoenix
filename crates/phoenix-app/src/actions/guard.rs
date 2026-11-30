@@ -47,7 +47,7 @@ fn moderation_action(req: &ActionRequest) -> Option<(Method, String)> {
 }
 
 fn moderation_parity(req: &ParityRequest) -> Option<(Method, String)> {
-    let ParityRequest::Moderate { guild, user, action } = req else { return None };
+    let ParityRequest::Moderate { guild, user, action, .. } = req else { return None };
     let (g, u) = (guild.0, user.0);
     Some(match action {
         ModAction::Timeout(_) => (Method::PATCH, format!("/guilds/{g}/members/{u}")),
@@ -168,7 +168,7 @@ mod tests {
         assert!(!read_only_action(&ActionRequest::SetMemberRoles { guild: Id(1), user: Id(2), roles: vec![] }));
         assert!(!read_only_action(&ActionRequest::SetRole { guild: Id(1), user: Id(2), role: Id(3), add: true }));
         for action in [ModAction::Kick, ModAction::Ban(0), ModAction::Timeout(60), ModAction::Timeout(0), ModAction::Unban] {
-            assert!(!read_only_parity(&ParityRequest::Moderate { guild: Id(1), user: Id(2), action }));
+            assert!(!read_only_parity(&ParityRequest::Moderate { guild: Id(1), user: Id(2), action, reason: None }));
         }
         assert!(read_only_parity(&ParityRequest::SavedMessages));
     }
@@ -202,7 +202,7 @@ mod tests {
     }
 
     fn moderate(action: ModAction) -> ParityRequest {
-        ParityRequest::Moderate { guild: Id(1), user: Id(2), action }
+        ParityRequest::Moderate { guild: Id(1), user: Id(2), action, reason: None }
     }
 
     async fn untouched(listener: &tokio::net::TcpListener) -> bool {

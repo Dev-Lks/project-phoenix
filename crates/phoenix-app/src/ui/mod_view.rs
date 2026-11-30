@@ -688,7 +688,7 @@ fn header_card(app: &PhoenixApp, x: &Ctx, cx: &mut Context<PhoenixApp>) -> Div {
     if in_guild {
         actions.push(action("modview-kick", "mod/user-minus", crate::t!("modview.kick"), !can(KICK_MEMBERS), cx, move |a, cx| a.open_moderation(g, uid, ModKind::Kick, cx)));
     }
-    actions.push(action("modview-ban", "mod/hammer", crate::t!("modview.ban"), !can(BAN_MEMBERS), cx, move |a, cx| a.open_moderation(g, uid, ModKind::Ban(0), cx)));
+    actions.push(action("modview-ban", "mod/hammer", crate::t!("modview.ban"), !can(BAN_MEMBERS), cx, move |a, cx| a.open_moderation(g, uid, ModKind::Ban(crate::ui::inbox::BAN_DEFAULT_DELETE), cx)));
     if in_guild {
         let (label, kind) = if timed_out {
             (crate::t!("modview.remove_timeout"), ModKind::Timeout(0))

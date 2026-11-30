@@ -273,6 +273,8 @@ pub struct ModDialog {
     pub guild: Id,
     pub user: Id,
     pub kind: ModKind,
+    pub ban_reason: Option<usize>,
+    pub open_select: Option<u8>,
 }
 
 pub struct GroupDmPicker {

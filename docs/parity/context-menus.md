@@ -193,3 +193,16 @@ Source: the 183 distinct `navId:"…"` found in the cached and live client JS (`
 Counts: 183 client navIds; right-click menus for the element types of the 29/11 brief: 41; before this pass 33 ✅, 8 ❌/⚠; after: 35 ✅, 6 ❌/⚠. Second pass (29/11): unknown user, soundboard sound, PiP, watched stream and attachment link done, text selection outside messages n/a; 40 ✅, 1 ❌ (Voice Connected panel).
 
 Third pass (29/11, wt/ctxmenus-gap): every element type of the brief re-checked against the tables above; the only remaining ❌ (Voice Connected panel, `rtc-channel`) is done: 41 ✅ of 41. System message menus belong to another branch. Still open, ⚠ only: emoji/sticker favorites (frecency write), text selection in messages, minor trailing icons.
+
+## Member moderation modals (2026-11-30, wt/mod-community)
+
+Sources: user context menu module 291247 (`useAdminActionItems`), kick modal 547166 (chunk 62ff1197c69e5465), ban modal 333179 (chunk adb0860bdeaec4b8), timeout modal 797472 (chunk ac10f43b631441ee), remove timeout modal 21754 (chunk 11803f7c007c5011).
+
+- Menu order: Timeout / Remove Timeout From, Kick, Ban. Ctrl or Cmd click on Timeout times out for 60 s right away and shows the `{user} Timed Out` toast.
+- Kick: title `Kick {user} from Server`, subtitle with `@name`, textarea `Reason for Kick` (2 rows, 512 chars), Cancel / Kick (critical).
+- Ban: title `Ban @{name}?`, required select `Reason for Ban` (Suspicious or spam account, Compromised or hacked account, Breaking server rules, Other); Other shows a 5 row textarea. The value sent is the option label, the typed text for Other, or `other` when nothing was typed. `Delete Message History` select, default Previous Hour (3600 s). Cancel / Ban.
+- Timeout: title `Timeout {user}`, subtitle Ns83GT, `Duration` segmented buttons (60 secs, 5 mins, 10 mins, 1 hour, 1 day, 1 week, default 60 secs), `Reason` textarea (4 rows, placeholder GakiH1). Cancel / Timeout (brand primary). Error toast epyCuh.
+- Remove timeout: title `Remove Timeout`, subtitle `{username} has {countdown} remaining in timeout.`, body KtENkK, Cancel / Remove Timeout (critical), toast `Timeout Removed`.
+- The reason goes in the `X-Audit-Log-Reason` header, URI encoded like `encodeURIComponent`.
+- Quarantine: the 2026 client has no manual quarantine action for moderators. Quarantine is AutoMod's (`automod_quarantined_username`, flag filter on the Members page, already done).
+- Not reproduced yet: the live countdown tick and the exact segmented button CSS (module 456439).

@@ -68,6 +68,7 @@ pub struct SafetyEdit {
     pub preferred_locale: Option<String>,
     pub description: Option<String>,
     pub features: Option<Vec<String>>,
+    pub default_message_notifications: Option<u8>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -321,6 +322,9 @@ pub fn build(call: &ServerCall) -> ApiReq {
             }
             if let Some(x) = &edit.features {
                 b["features"] = json!(x);
+            }
+            if let Some(x) = edit.default_message_notifications {
+                b["default_message_notifications"] = json!(x);
             }
             req(Method::PATCH, format!("/guilds/{guild}"), Some(b))
         }
