@@ -437,7 +437,7 @@ fn trigger(app: &mut PhoenixApp, b: &Keybind, cx: &mut Context<PhoenixApp>) {
         }
         Action::ToggleCamera if app.voice_channel.is_some() => {
             let on = !crate::ui::voice_panel::flags(app.me.id).video;
-            drop(app.backend.voice_control(VoiceControl::SetCamera(on)));
+            crate::ui::camera_preview::set_camera(app, on, cx);
         }
         Action::NavigateBack => app.history_step(true, cx),
         Action::NavigateForward => app.history_step(false, cx),

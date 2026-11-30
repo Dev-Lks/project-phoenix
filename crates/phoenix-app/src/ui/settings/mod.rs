@@ -475,6 +475,10 @@ pub struct SettingsState {
     pub clips_scanning: bool,
 }
 
+pub fn set_proto_bool(app: &mut PhoenixApp, id: &'static str, v: bool, cx: &mut Context<PhoenixApp>) {
+    pages::set_proto_bool(app, id, v, cx);
+}
+
 pub fn open(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if app.screen == crate::app::Screen::Main {
         app.settings = Some(SettingsState::default());

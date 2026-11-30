@@ -141,6 +141,10 @@ fn get_bool(app: &PhoenixApp, id: &str, b: Bind) -> bool {
     }
 }
 
+pub(super) fn set_proto_bool(app: &mut PhoenixApp, id: &'static str, v: bool, cx: &mut Cx) {
+    set_bool(app, id, Bind::Proto, v, cx);
+}
+
 fn set_bool(app: &mut PhoenixApp, id: &'static str, b: Bind, v: bool, cx: &mut Cx) {
     match b {
         Bind::Ui(_) => {

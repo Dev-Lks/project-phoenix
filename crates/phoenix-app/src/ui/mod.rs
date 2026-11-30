@@ -116,6 +116,7 @@ pub mod burst;
 pub mod voice_elsewhere;
 pub mod no_input;
 pub mod game_mention;
+pub mod camera_preview;
 pub mod voice_panel;
 pub mod go_live;
 pub mod voice_row;

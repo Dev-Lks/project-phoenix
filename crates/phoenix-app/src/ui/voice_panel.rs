@@ -638,8 +638,7 @@ fn camera_button(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoEle
             }),
         )
         .on_click(cx.listener(move |a, _, _, cx| {
-            drop(a.backend.voice_control(crate::voice::VoiceControl::SetCamera(!on)));
-            cx.notify();
+            crate::ui::camera_preview::set_camera(a, !on, cx);
         }))
 }
 

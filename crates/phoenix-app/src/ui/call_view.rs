@@ -2571,8 +2571,7 @@ fn bottom_controls(app: &PhoenixApp, level: Collapse, fullscreen: bool, selected
                             if me.video { crate::t!("voice.camera_off") } else { crate::t!("voice.camera_on") },
                             |a, cx| {
                                 let on = !crate::ui::voice_panel::flags(a.me.id).video;
-                                drop(a.backend.voice_control(crate::voice::VoiceControl::SetCamera(on)));
-                                cx.notify();
+                                crate::ui::camera_preview::set_camera(a, on, cx);
                             },
                             cx,
                         )),
