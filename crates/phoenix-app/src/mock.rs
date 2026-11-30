@@ -141,7 +141,7 @@ impl MockBackend {
                 unread: gi % 3 == 1,
                 mentions: if gi == 3 { 4 } else if gi == 5 { 1 } else { 0 },
                 banner_color: *banner,
-                owner: Some(Id(2)),
+                owner: Some(if gi == 1 { ME } else { Id(2) }),
                 discoverable: gi == 0,
                 community: true,
                 boosts: [18, 3, 0, 7, 1, 14][gi % 6],
