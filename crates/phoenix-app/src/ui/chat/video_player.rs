@@ -453,9 +453,11 @@ fn fetch(cx: &mut App, key: &SharedString) {
     let http = cx.http_client();
     cx.spawn(async move |cx| {
         let local = src.strip_prefix("local/").map(PathBuf::from);
-        let path = match local {
-            Some(p) => Some(p),
-            None => {
+        let stream = crate::media::ytdlp::page(&src).map(str::to_owned);
+        let path = match (local, stream) {
+            (Some(p), _) => Some(p),
+            (None, Some(page)) => cx.background_spawn(async move { crate::media::ytdlp::stream_source(&page) }).await,
+            (None, None) => {
                 use futures::AsyncReadExt;
                 let mut bytes = Vec::new();
                 let ok = match http.get(&src, Default::default(), true).await {
@@ -480,11 +482,18 @@ fn fetch(cx: &mut App, key: &SharedString) {
             None => None,
         };
         cx.update(|cx| {
+            let failed = probed.is_none();
             if let Some(p) = store(cx).players.get_mut(&k) {
                 p.load = probed.map_or(Load::Failed, |(path, pr)| Load::Ready(path, pr));
                 if matches!(p.load, Load::Failed) {
                     p.state = State::Paused;
                 }
+            }
+            if failed && let Some(page) = crate::media::ytdlp::page(&k).map(str::to_owned) {
+                if let Some(p) = store(cx).players.remove(&k) {
+                    retire(cx, p.image);
+                }
+                cx.open_url(&page);
             }
             ensure_ticker(cx);
             cx.refresh_windows();
@@ -549,6 +558,23 @@ fn restart_session(cx: &mut App, key: &SharedString) {
         p.session = None;
         p.started = false;
     }
+}
+
+pub fn has_player(cx: &App, key: &SharedString) -> bool {
+    cx.try_global::<Store>().is_some_and(|s| s.players.contains_key(key))
+}
+
+pub fn play_stream(cx: &mut App, key: &SharedString) {
+    let others: Vec<SharedString> = store(cx).players.iter().filter(|(k, p)| *k != key && p.state == State::Playing).map(|(k, _)| k.clone()).collect();
+    for k in others {
+        set_state(cx, &k, State::Paused, false);
+        restart_session(cx, &k);
+    }
+    ensure(cx, key, key, false);
+    if store(cx).players.get(key).is_some_and(|p| p.state != State::Playing) {
+        toggle(cx, key);
+    }
+    cx.refresh_windows();
 }
 
 pub fn toggle(cx: &mut App, key: &SharedString) {

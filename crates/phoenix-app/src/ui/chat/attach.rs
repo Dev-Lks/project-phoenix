@@ -319,7 +319,7 @@ pub fn video_card(a: &Attachment, (w, h): (f32, f32), cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-pub fn video_embed_actions(url: SharedString) -> AnyElement {
+pub fn video_embed_actions(url: SharedString, stream: Option<SharedString>) -> AnyElement {
     let open = url.clone();
     div()
         .absolute()
@@ -343,7 +343,13 @@ pub fn video_embed_actions(url: SharedString) -> AnyElement {
                         .hover(|s| s.opacity(1.))
                         .cursor_pointer()
                         .child(named_icon("play", 24., gpui::white()))
-                        .on_click(move |_, _, cx| cx.open_url(&url)),
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            match &stream {
+                                Some(k) => super::video_player::play_stream(cx, k),
+                                None => cx.open_url(&url),
+                            }
+                        }),
                 )
                 .child(
                     div()
@@ -354,11 +360,42 @@ pub fn video_embed_actions(url: SharedString) -> AnyElement {
                         .hover(|s| s.opacity(1.))
                         .cursor_pointer()
                         .child(named_icon("call/popout", 24., gpui::white()))
-                        .on_click(move |_, _, cx| cx.open_url(&open)),
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            cx.open_url(&open);
+                        }),
                 ),
         )
         .into_any_element()
 }
+
+pub fn stream_open_button(url: SharedString) -> AnyElement {
+    let group = SharedString::from(format!("vext-stream-{url}"));
+    div()
+        .id(gpui::ElementId::Name(group.clone()))
+        .absolute()
+        .top(z(8.))
+        .right(z(8.))
+        .size(z(32.))
+        .rounded(z(16.))
+        .bg(c(tok(idx::OPACITY_BLACK_60)))
+        .flex()
+        .items_center()
+        .justify_center()
+        .opacity(0.)
+        .group_hover(EMBED_STREAM_GROUP, |s| s.opacity(0.6))
+        .hover(|s| s.opacity(1.))
+        .cursor_pointer()
+        .tooltip(crate::ui::tooltip::tip(crate::t!("msg.open_link")))
+        .child(named_icon("call/popout", 20., gpui::white()))
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            cx.open_url(&url);
+        })
+        .into_any_element()
+}
+
+pub const EMBED_STREAM_GROUP: &str = "embed-stream";
 
 pub fn upload_progress_card(
     app: &crate::app::PhoenixApp,
@@ -484,5 +521,46 @@ mod tests {
         assert_eq!(human_size(4_213_337).as_ref(), "4.02 MB");
         assert_eq!(human_size(1_610_612_736).as_ref(), "1.50 GB");
         assert_eq!(human_size(1_024_500).as_ref(), "1,000.49 KB");
+    }
+}
+
+#[cfg(test)]
+mod embed_click_tests {
+    use super::video_embed_actions;
+    use gpui::{Modifiers, div, point, prelude::*, px};
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    struct Scene(Rc<Cell<u32>>);
+
+    impl gpui::Render for Scene {
+        fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let hits = self.0.clone();
+            div().size(px(600.)).child(
+                div()
+                    .id("thumb")
+                    .debug_selector(|| "thumb".into())
+                    .relative()
+                    .size(px(400.))
+                    .on_click(move |_, _, _| hits.set(hits.get() + 1))
+                    .child(video_embed_actions("https://example.com/v".into(), None)),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn embed_play_and_open_buttons_never_open_the_viewer(cx: &mut gpui::TestAppContext) {
+        let hits = Rc::new(Cell::new(0));
+        let h = hits.clone();
+        let (_, cx) = cx.add_window_view(move |_, _| Scene(h));
+        cx.run_until_parked();
+        let center = cx.debug_bounds("thumb").unwrap().center();
+        let zoom = crate::theme::zoom();
+        cx.simulate_click(point(center.x - px(15. * zoom), center.y), Modifiers::none());
+        assert_eq!(hits.get(), 0);
+        cx.simulate_click(point(center.x + px(12. * zoom), center.y), Modifiers::none());
+        assert_eq!(hits.get(), 0);
+        cx.simulate_click(point(center.x, center.y + px(150.)), Modifiers::none());
+        assert_eq!(hits.get(), 1);
     }
 }
