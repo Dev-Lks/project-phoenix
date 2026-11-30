@@ -97,7 +97,7 @@ fn title_text(t: SharedString) -> Div {
 }
 
 fn desc_text(t: SharedString) -> Div {
-    div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(t)
+    crate::ui::bidi::sentence(t).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE)))
 }
 
 fn item(title: SharedString, desc: Option<AnyElement>, trailing: Option<AnyElement>, top: bool) -> Div {
