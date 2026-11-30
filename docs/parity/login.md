@@ -141,8 +141,52 @@ the MockBackend and unit tests only, no real login request.
 | Rate limit | `retry_after` | `login.rate_limited` | ✅ |
 | Network | request failure | `login.network_error` | ✅ |
 | Disabled (20013) / scheduled for deletion (20011) | `i1`: card 480, title `j3rC+U` / `ZFWofo`, subtitle `6eNTWe` / `pCBti+`, full-width « Return to Login » (`JhDw5o`, `loginReset` clears both fields), « Change your mind? Restore Account » (`js2rr5`) that replays the login with `undelete: true`; QR column not shown | `AccountStatus`, `ui::login::account_status`, `restore_account` sends `undelete: true`, `return_to_login` clears the fields, QR socket closed meanwhile | ✅ (margins title 8 / subtitle 20 / link 4 from the `cWXVcV` margin helpers, inferred) |
-| Phone IP authorization (70007) | `PHONE_IP_AUTHORIZATION` form `w55Oco` / `CfRZBj` with a code, `verifyPhone` + `authorizeIPAddress` | server message shown under the fields | ❌ phone form not built |
-| Suspended user (`suspended_user_token`) | `LOGIN_SUSPENDED_USER` page | server message | ❌ |
+| Phone IP authorization (70007) | `PHONE_IP_AUTHORIZATION`: form `952116` (see below), `verifyPhone` + `authorizeIPAddress` then the same login again | `ui::login_gate::phone_form`, `auth::gate` | ✅ (30/11, see below) |
+| Suspended user (`suspended_user_token`) | `LOGIN_SUSPENDED_USER` → route `/account-standing`, `SuspendedUserSafetyHubPage` | `ui::login_gate::suspended_page` | ✅ (30/11, see below; appeal modal ❌) |
 | QR expiry | server closes the socket (`timeout_ms` only logged), client reconnects with backoff 1.5 s → 30 s; `cancel` restarts | same | ✅ |
 
 Demo: `views out.png dark login-disabled|login-deletion` (`disabled@phoenix.demo`, `deleted@phoenix.demo`; « Restore Account » logs in).
+
+## New login location by phone and suspended account (30/11)
+
+Sources: login view `m4_341010.js` (`case PHONE_IP_AUTHORIZATION`, callbacks `W` = `handleIPAuthorize`, `z` =
+`handleResendCode`, `M` = `loginReset`), main bundle `web.4d3b6015e03beace.js` (`AuthenticationActionCreators.login` catch,
+`verifyPhone`, `resendCode`, `authorizeIPAddress`, `CLOSE_SUSPENDED_USER`, routes `VERIFY_PHONE` / `RESEND_PHONE` /
+`AUTHORIZE_IP` / `SAFETY_HUB_SUSPENDED`), form module `952116` (menus-a dump `1f68e3bb94ea39b8.js`), code input module `13008`
+(CDN chunk `cbd453a156cb3bca.js`, chunk 989545), suspended page `187686` (`791932b9ee1a271e.js`), standing panel `37380`
+(`955f8484886e96b9.js`), safety hub fetch `308645` and lists `985481` (`5e13100faa0b9ee1.js`), CSS `391839dced060a99.css`
+(`*_urGCPP`), `a2e0b1d3e3652d2c.css` (`*_v0Hfhf`, `*_tVJ6Al`, `*_jnOVoy`), inline notice `*_0v8Ae1`, margins `221851`
+(`marginBottom8_cWXVcV`), strings from `c30ca8ac7df748ab.js` (en) / `0b30c1ba36f2f9a4.js` (fr). All chunks fetched by GET from
+the CDN. No real login: checked with phoenix-api tests on a local HTTP server, the MockBackend and the `views` demo.
+
+### Phone code (70007)
+
+| Point | Client | Phoenix | State |
+|---|---|---|---|
+| Trigger | `POST /auth/login` error code 70007 (`PHONE_VERIFICATION_REQUIRED`) with a password → `LOGIN_PHONE_IP_AUTHORIZATION_REQUIRED` | `AccountStatus::PhoneAuthorization` | ✅ |
+| Box | `AuthBox` (480, padding 32) `tag=form`; vertical flex: title `w55Oco` (`marginBottom8`), subtitle `CfRZBj` with the `$link` « Resend Code » | `login_gate::phone_form` | ✅ |
+| Code | `13008`: 6 one-character inputs, a spacer after the third, digits only (`keyDown` blocks other keys but arrows / backspace), backspace on an empty box goes back, first box autofocused, `onSubmit` as soon as the 6 boxes hold digits | one hidden input drawn as 6 boxes, `gate::digits` keeps 6 ASCII digits, submit on the 6th | ✅ behaviour; ⚠ box size, gap and spacer width inferred (40×48, margin 4, spacer 16, font 24): CSS module `835624` is in none of the 718 lazy CSS files nor the login page CSS |
+| Submit | `POST /phone-verifications/verify {phone: login, code}` with `X-Fingerprint` → `{token}`, `POST /auth/authorize-ip {token}`, then `handleLogin()` with the same e-mail and password | `RestClient::verify_phone`, `authorize_ip`, `submit_login` | ✅ |
+| Resend | `POST /phone-verifications/resend {phone: login}` with `X-Fingerprint`, result ignored | `gate::resend` | ✅ |
+| Error | `e.body.message` under the code (`body-sm/normal`), nothing when there is no message | `phone_err`, red 14/18 line | ✅ (the error class `z3` of `128468` is not in the cache either, margin 8 inferred) |
+| Cancel | secondary full-width « Cancel » (`ETE/oC`) → `loginReset`: back to the login form, e-mail and password kept | `gate::cancel_phone` | ✅ |
+
+### Suspended account
+
+| Point | Client | Phoenix | State |
+|---|---|---|---|
+| Trigger | any login (password, MFA, passkey) error whose body has `suspended_user_token` → `LOGIN_SUSPENDED_USER`, checked before the error code | `login_err`, `keep_suspended` (token kept in memory only) | ✅ |
+| Page | `container_urGCPP` (`--background-base-low`, column, centered, top padding = title bar) with the nagbar then `pageContainer_urGCPP` (max 740, padding 64 40 80, gap 32, scroll) | `suspended_page` | ✅ |
+| Nagbar | `$T` DANGER: `MG+Bzb` (body-md, `text-overlay-light`) + « Learn More » (`9JceHN`) to `support.discord.com/hc/articles/18210965981847`; hidden when the age check is `VERIFIED` | same, no close button | ✅ (age-check states not built, see below) |
+| Standing | `37380` card: avatar 80 in the 92 circle (no current user, so the default avatar), « Your account is suspended », health bar | `settings::nested::standing_card` shared with Settings › Account Standing | ✅ |
+| Data | `POST /safety-hub/suspended/@me {token}`: `classifications` + `guild_classifications`, `account_standing.state` | `RestClient::suspended_safety_hub`, `Backend::suspended_hub` | ✅ |
+| Violations | sorted by id time, newest first; active = `max_expiration_time > now`; two dropdowns (`dropdown_tVJ6Al`, header 40 icon box `WarningIcon`, `IeV2oY` / `fZAHBT` count, `XJ2YVR` / `SzGV0g`, caret 18); 3 shown, « See {n} more » adds up to 3; row: « NEW » badge under 24 h (brand border) else `moment().to()`; `QY4g5t` / `Lb0HVv` (owner, `member_type` 1) / `rmpEPD` with the description bold; empty texts `reLFaV` + `ERdH1o`, `RV3AXf` | `violations`, `violation_row`, `SuspendedHub::split`, `SuspendedView` paging | ✅ (trophy art of the empty state not drawn) |
+| Fetch failure | DANGER nagbar `TDRvqs` + « Retry » `R1AN4F` | same | ✅ |
+| Token expired | 400 code 20087 → `SUSPENDED_USER_TOKEN_EXPIRED`: critical inline notice `rL1kLX` with « Log In » (`SrY+jH`) → `CLOSE_SUSPENDED_USER`: token dropped, back to the logged-out login | `HubState::Expired`, `gate::close_suspended` (fields cleared like a fresh login view) | ✅ (`rL1kLX` has no French entry in the fr bundle, the client shows English, so does Phoenix) |
+| Violation click | opens the classification modal (chunk list in `J`, module `163002`) with the appeal (`/safety-hub/suspended/request-review/{id}`) | not clickable | ❌ appeal modal not built |
+| Age check | `AGE_VERIFICATION_*` notices (`T`, `y`, `U`, `k`) | not built | ❌ |
+
+Demo: `views out.png dark login-location|login-location-partial|login-location-error|login-suspended|login-suspended-open|login-suspended-expired`
+(accounts `location@phoenix.demo`, code `123456`; `suspended@phoenix.demo`; `suspended-expired@phoenix.demo`).
+Tests: `rest::auth::tests::{new_location_phone_code_follows_the_client_calls, suspended_login_keeps_the_token_and_reads_the_safety_hub}`,
+`mock::tests::mock_phone_and_suspended_logins`, `auth::gate::tests`, `ui::login_gate::tests`.

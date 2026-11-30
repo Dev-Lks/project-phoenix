@@ -21,6 +21,8 @@ const ACCOUNT: &str = "\u{3}account\u{3}";
 pub enum AccountStatus {
     Disabled,
     ScheduledForDeletion,
+    PhoneAuthorization,
+    Suspended,
 }
 
 impl AccountStatus {
@@ -28,10 +30,44 @@ impl AccountStatus {
         match code {
             20011 => Some(Self::ScheduledForDeletion),
             20013 => Some(Self::Disabled),
+            70007 => Some(Self::PhoneAuthorization),
             _ => None,
         }
     }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Disabled => "disabled",
+            Self::ScheduledForDeletion => "deletion",
+            Self::PhoneAuthorization => "phone",
+            Self::Suspended => "suspended",
+        }
+    }
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Violation {
+    pub id: u64,
+    pub description: String,
+    pub expires: Option<chrono::DateTime<chrono::Utc>>,
+    pub guild: Option<(String, bool)>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SuspendedHub {
+    pub state: u64,
+    pub violations: Vec<Violation>,
+}
+
+impl SuspendedHub {
+    pub fn split(&self, now: chrono::DateTime<chrono::Utc>) -> (Vec<Violation>, Vec<Violation>) {
+        let mut sorted = self.violations.clone();
+        sorted.sort_by_key(|v| std::cmp::Reverse(v.id >> 22));
+        sorted.into_iter().partition(|v| v.expires.is_some_and(|e| e > now))
+    }
+}
+
+pub const SUSPENDED_EXPIRED: &str = "\u{3}suspended-expired\u{3}";
 
 impl BackendError {
     pub fn fields(login: Option<String>, password: Option<String>) -> Self {
@@ -43,14 +79,13 @@ impl BackendError {
         Some(((!l.is_empty()).then_some(l), (!p.is_empty()).then_some(p)))
     }
     pub fn account(status: AccountStatus) -> Self {
-        Self(format!("{ACCOUNT}{}", if status == AccountStatus::Disabled { "disabled" } else { "deletion" }))
+        Self(format!("{ACCOUNT}{}", status.key()))
     }
     pub fn account_status(&self) -> Option<AccountStatus> {
-        match self.0.strip_prefix(ACCOUNT)? {
-            "disabled" => Some(AccountStatus::Disabled),
-            "deletion" => Some(AccountStatus::ScheduledForDeletion),
-            _ => None,
-        }
+        let key = self.0.strip_prefix(ACCOUNT)?;
+        [AccountStatus::Disabled, AccountStatus::ScheduledForDeletion, AccountStatus::PhoneAuthorization, AccountStatus::Suspended]
+            .into_iter()
+            .find(|s| s.key() == key)
     }
     pub fn rejected(msg: impl std::fmt::Display) -> Self {
         Self(format!("{REJECTED}{msg}"))
@@ -310,6 +345,16 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
     fn cancel_remote_auth(&self) {}
+    fn authorize_ip(&self, _login: String, _code: String) -> BoxFuture<()> {
+        Box::pin(async { Err(BackendError(String::new())) })
+    }
+    fn resend_phone_code(&self, _login: String) -> BoxFuture<()> {
+        Box::pin(async { Ok(()) })
+    }
+    fn suspended_hub(&self) -> BoxFuture<SuspendedHub> {
+        Box::pin(async { Err(BackendError(SUSPENDED_EXPIRED.into())) })
+    }
+    fn close_suspended(&self) {}
     fn notify_prefs(&self) -> Option<crate::notifications::NotifyPrefs> {
         None
     }

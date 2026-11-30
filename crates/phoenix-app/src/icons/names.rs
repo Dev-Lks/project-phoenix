@@ -44,6 +44,7 @@ pub const MAP: &[(&str, &[&str])] = &[
     ("palette", &["PaintPaletteIcon"]),
     ("info", &["CircleInformationIcon"]),
     ("warning", &["CircleWarningIcon", "CircleErrorIcon"]),
+    ("standing/warning", &["WarningIcon"]),
     ("mic", &["MicrophoneIcon"]),
     ("mic-off", &["MicrophoneSlashIcon"]),
     ("mic-deny", &["MicrophoneDenyIcon", "MicrophoneSlashIcon"]),
