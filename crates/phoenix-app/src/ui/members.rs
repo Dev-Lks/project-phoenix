@@ -668,7 +668,7 @@ pub fn member_row_in(
             let e = e.clone();
             move |h, _, cx| {
                 if crate::ui::avatar_deco::set_hover(crate::ui::avatar_deco::hover_key(1, uid.0), *h, cx) {
-                    crate::ui::region::notify_members(&e, cx);
+                    e.update(cx, |_, cx| cx.notify());
                 }
             }
         })

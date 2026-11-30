@@ -158,10 +158,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                         .children(crate::ui::forum::render(app, cx)),
                 )
                 .when(search_results && !has_split, |d| d.child(div().flex_none().w(search_width)))
-                .when(show_members && !search_results, |d| match app.regions.as_ref() {
-                    Some(r) => d.child(r.members()),
-                    None => d.child(members::render(app, cx)),
-                })
+                .when(show_members && !search_results, |d| d.child(members::render(app, cx)))
                 .when(!search_results, |d| {
                     d.children(crate::ui::dm_profile_panel::render(app, cx)).children(crate::ui::group_dm::members_panel(app, cx))
                 }),
