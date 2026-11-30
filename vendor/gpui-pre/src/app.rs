@@ -1419,7 +1419,9 @@ impl App {
 
     /// Schedules all windows in the application to be redrawn. This can be called
     /// multiple times in an update cycle and still result in a single redraw.
+    #[track_caller]
     pub fn refresh_windows(&mut self) {
+        crate::frame_trace::cause(std::panic::Location::caller());
         self.pending_effects.push_back(Effect::RefreshWindows);
     }
 
@@ -3193,7 +3195,16 @@ impl App {
     }
 
     /// Tell GPUI that an entity has changed and observers of it should be notified.
+    #[track_caller]
     pub fn notify(&mut self, entity_id: EntityId) {
+        self.notify_from(entity_id, Some(std::panic::Location::caller()));
+    }
+
+    pub(crate) fn notify_from(
+        &mut self,
+        entity_id: EntityId,
+        caller: Option<&'static std::panic::Location<'static>>,
+    ) {
         let window_invalidators = mem::take(
             self.window_invalidators_by_entity
                 .entry(entity_id)
@@ -3220,6 +3231,9 @@ impl App {
                     .push_back(Effect::Notify { emitter: entity_id });
             }
         } else {
+            if let Some(caller) = caller {
+                crate::frame_trace::cause(caller);
+            }
             for invalidator in &live_invalidators {
                 invalidator.invalidate_view(entity_id, self);
             }

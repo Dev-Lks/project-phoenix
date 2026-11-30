@@ -198,6 +198,7 @@ Gain estimé sur le temps de frame en release, sauf mention. Risque visuel : nul
 - `frames` et `bench` en `profile.bench`.
 - real_shots `PHX_VOICE_CAMERA`, `PHX_VOICE_STREAM`, `PHX_STREAM_WATCH` dans le salon vocal de test : temps de frame et CPU par tuile.
 - `PHX_TIMINGS=1` : gateway, REST, médias, changement de salon.
+- `PHX_FRAME_TRACE=1` : chaque seconde où la fenêtre dessine, nombre d'images et fichier:ligne des `notify`, `refresh` et `request_animation_frame` qui les ont demandées, plus la durée de chaque pause sans image (`[frame-trace] idle …`). Au repos il ne doit rien afficher.
 
 ## Profil `bench` et réglages du release (29/11)
 
