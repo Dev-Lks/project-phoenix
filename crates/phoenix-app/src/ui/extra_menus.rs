@@ -30,6 +30,7 @@ pub enum Target {
     AnnouncementSend { channel: Id, can_thread: bool },
     ModViewRoles { user: Id, guild: Id },
     QuestMore(Box<crate::ui::quests_page::Quest>),
+    QuestBarMore(Box<crate::ui::quests_page::Quest>),
     SecurityKey { id: String, name: SharedString, last: bool },
     BoostBar(Id),
     Role { guild: Id, role: u64 },
@@ -195,7 +196,7 @@ pub fn quest_link(quest: u64) -> String {
     format!("https://discord.com/quests/{quest}")
 }
 
-fn quest_items(e: &Ent, q: &crate::ui::quests_page::Quest) -> Vec<MenuItem> {
+fn quest_major_items(e: &Ent, q: &crate::ui::quests_page::Quest) -> Vec<MenuItem> {
     let quest = q.id;
     let mut items = Vec::new();
     if let Some((label, url)) = q.cta.clone().zip(q.cta_link.clone()) {
@@ -206,6 +207,25 @@ fn quest_items(e: &Ent, q: &crate::ui::quests_page::Quest) -> Vec<MenuItem> {
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(quest_link(quest)));
         share.update(cx, |a, cx| a.parity_toast(crate::t!("viewer.link_copied"), cx));
     }));
+    items
+}
+
+fn quest_bar_items(e: &Ent, q: &crate::ui::quests_page::Quest) -> Vec<MenuItem> {
+    let quest = q.id;
+    let mut items = quest_major_items(e, q);
+    items.push(MenuItem::Separator);
+    items.push(act(e, crate::t!("quests.view_more"), |a, _, cx| a.open_home_view(crate::ui::home::data::HomeView::Quests, cx)).with_icon("quests"));
+    items.push(
+        act(e, crate::t!("quests.hide"), move |a, _, cx| {
+            a.blocked_write(crate::actions::guard::GuardedWrite::quest_dismiss(quest, crate::ui::quest_bar::QUEST_BAR_V2), cx)
+        })
+        .with_subtext(crate::t!("quests.hide_hint")),
+    );
+    items
+}
+
+fn quest_items(e: &Ent, q: &crate::ui::quests_page::Quest) -> Vec<MenuItem> {
+    let mut items = quest_major_items(e, q);
     items.push(MenuItem::Separator);
     let why = e.clone();
     let detail = q.clone();
@@ -711,6 +731,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         Target::AnnouncementSend { channel, can_thread } => announcement_items(*channel, *can_thread),
         Target::ModViewRoles { user, guild } => mod_view_role_items(app, &e, *user, *guild),
         Target::QuestMore(q) => quest_items(&e, q),
+        Target::QuestBarMore(q) => quest_bar_items(&e, q),
         Target::SecurityKey { id, name, last } => security_key_items(&e, id.clone(), name.clone(), *last),
         Target::BoostBar(g) => boost_bar_items(app, &e, *g),
         Target::SearchResult { channel, msg, author, pinned, kind, link } => {
