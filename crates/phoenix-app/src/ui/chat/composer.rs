@@ -458,7 +458,7 @@ fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
                                                 .flex()
                                                 .items_center()
                                                 .text_color(super::tk(idx::CHANNEL_TEXT_AREA_PLACEHOLDER))
-                                                .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(placeholder)),
+                                                .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(crate::ui::bidi::label(placeholder))),
                                         )
                                     }),
                             )

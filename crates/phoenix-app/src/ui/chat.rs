@@ -449,7 +449,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
     let search_ph = if is_dm && crate::ui::search::cross_dm(app) {
         crate::t!("search.in_dms")
     } else {
-        SharedString::from(format!("{} {}", crate::t!("search.placeholder"), scope))
+        crate::t!("search.placeholder_in", name = scope)
     };
     let pad_start = if is_group_dm { space::md() / 2. } else { space::md() };
     div()
@@ -1677,7 +1677,7 @@ fn edited_marker(ts: i64) -> impl IntoElement {
         .line_height(z(10.))
         .font_weight(FontWeight::NORMAL)
         .text_color(tk(idx::TEXT_MUTED))
-        .child(crate::t!("chat.edited"))
+        .child(crate::ui::bidi::label(crate::t!("chat.edited")))
 }
 
 fn with_edited(t: &RichText) -> (SharedString, Vec<gpui::TextRun>) {
@@ -1718,7 +1718,7 @@ fn edited_overlay(layout: gpui::TextLayout, at: usize) -> impl IntoElement {
             let text_size = window.text_style().font_size.to_pixels(window.rem_size());
             let size = z(10.);
             let font = edited_font();
-            let label = crate::t!("chat.edited");
+            let label = crate::ui::bidi::label(crate::t!("chat.edited"));
             let run = gpui::TextRun { len: label.len(), font: font.clone(), color: c(Palette::TEXT_MUTED), background_color: None, underline: None, strikethrough: None };
             let ts = window.text_system().clone();
             let id = ts.resolve_font(&font);

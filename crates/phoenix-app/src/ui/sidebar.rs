@@ -919,7 +919,7 @@ fn dm_top(entity: &Entity<PhoenixApp>, cx: &App) -> impl IntoElement {
                     let hover = hero.is_some() && !selected;
                     icon(i, 20. * crate::theme::zoom(), t(base)).when(hover, |s| s.group_hover("quests-row", |s| s.text_color(t(idx::ICON_STRONG))))
                 })
-                .child(div().flex_1().min_w_0().text_ellipsis().child(label))
+                .child(crate::ui::bidi::align(div().flex_1().min_w_0().text_ellipsis(), &label).child(label))
                 .when(quest.onboarding, |d| d.child(text_badge(crate::t!("dm.quests_new"), idx::BADGE_PRIMARY_BACKGROUND, idx::BADGE_PRIMARY_TEXT)))
                 .when(quest.hero_badge, |d| d.child(text_badge(crate::t!("dm.quests_new"), idx::BADGE_EXPRESSIVE_BACKGROUND, idx::BADGE_EXPRESSIVE_TEXT)))
                 .when(count > 0, |d| d.child(badge(count).bg(c(Palette::NOTIFICATION))))
@@ -956,7 +956,10 @@ fn dm_top(entity: &Entity<PhoenixApp>, cx: &App) -> impl IntoElement {
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(t(idx::CHANNELS_DEFAULT))
                 .hover(|s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER)))
-                .child(div().flex_1().min_w_0().mr(z(10.)).text_ellipsis().child(crate::t!("dm.header")))
+                .child({
+                    let h = crate::t!("dm.header");
+                    crate::ui::bidi::align(div().flex_1().min_w_0().mr(z(10.)).text_ellipsis(), &h).child(h)
+                })
                 .child({
                     let btn = |id: &'static str, glyph: gpui::Svg| {
                         div()
@@ -1995,7 +1998,7 @@ fn guild_top(app: &PhoenixApp, entity: Entity<PhoenixApp>, cx: &App) -> impl Int
                 .when(!on, |d| d.hover(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER)).text_color(t(idx::INTERACTIVE_TEXT_HOVER))))
                 .child(gpui::svg().path(crate::icons::path(glyph)).size(z(20.)).flex_none().text_color(t(if on { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::CHANNEL_ICON })))
                 .child(
-                    div()
+                    crate::ui::bidi::align(div(), &label)
                         .flex_1()
                         .min_w_0()
                         .text_size(z(16.))

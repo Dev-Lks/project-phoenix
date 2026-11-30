@@ -1,10 +1,80 @@
 use std::ops::Range;
 
-use gpui::{AnyElement, Div, IntoElement, ParentElement, Styled};
-use unicode_bidi::{BidiInfo, Level};
+use gpui::{AnyElement, Div, IntoElement, ParentElement, SharedString, Styled};
+use unicode_bidi::{BidiClass, BidiInfo, Level};
 
 pub fn has_rtl(text: &str) -> bool {
     text.chars().any(crate::ui::profile_bio::is_rtl_char)
+}
+
+pub fn align<E: Styled>(e: E, text: &str) -> E {
+    if crate::i18n::is_rtl() && has_rtl(text) {
+        e.text_right()
+    } else {
+        e
+    }
+}
+
+pub fn label(text: impl Into<SharedString>) -> SharedString {
+    let text = text.into();
+    if !crate::i18n::is_rtl() || !has_rtl(&text) {
+        return text;
+    }
+    rtl_display(&text).map_or(text, SharedString::from)
+}
+
+fn mirror(ch: char) -> Option<char> {
+    Some(match ch {
+        '(' => ')',
+        ')' => '(',
+        '[' => ']',
+        ']' => '[',
+        '{' => '}',
+        '}' => '{',
+        '<' => '>',
+        '>' => '<',
+        '«' => '»',
+        '»' => '«',
+        _ => return None,
+    })
+}
+
+fn rtl_display(text: &str) -> Option<String> {
+    let first = text.chars().find(|ch| crate::ui::profile_bio::is_rtl_char(*ch) || ch.is_alphabetic())?;
+    if !crate::ui::profile_bio::is_rtl_char(first) {
+        return None;
+    }
+    let info = BidiInfo::new(text, None);
+    let chars: Vec<(char, u8, BidiClass)> = text
+        .char_indices()
+        .map(|(i, ch)| (ch, info.levels[i].number(), info.original_classes[i]))
+        .collect();
+    let glue = |(ch, l, c): (char, u8, BidiClass)| {
+        l % 2 == 1 && !ch.is_whitespace() && mirror(ch).is_none() && !matches!(c, BidiClass::L | BidiClass::R | BidiClass::AL | BidiClass::EN | BidiClass::AN | BidiClass::NSM)
+    };
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let start = i;
+        while i < chars.len() && glue(chars[i]) {
+            i += 1;
+        }
+        if i > start && i < chars.len() && chars[i].2 == BidiClass::L && chars[i].1 % 2 == 0 {
+            let mut end = i;
+            while end < chars.len() && chars[end].1 % 2 == 0 {
+                end += 1;
+            }
+            out.extend(chars[i..end].iter().map(|c| c.0));
+            out.extend(chars[start..i].iter().map(|c| c.0));
+            i = end;
+            continue;
+        }
+        i = start;
+        let (ch, l, _) = chars[i];
+        out.push(if l % 2 == 1 { mirror(ch).unwrap_or(ch) } else { ch });
+        i += 1;
+    }
+    (out != text).then_some(out)
 }
 
 pub fn item_levels(text: &str, items: &[Range<usize>], neutral: &[Range<usize>], rtl_base: bool) -> Vec<u8> {
@@ -132,6 +202,24 @@ mod tests {
 
     fn words(text: &str) -> Vec<Range<usize>> {
         crate::ui::chat::message_ext::words(text, 0..text.len())
+    }
+
+    #[test]
+    fn rtl_label_keeps_mention_prefix_on_the_name() {
+        assert_eq!(rtl_display("مراسلة @Wumpus").as_deref(), Some("مراسلة Wumpus@"));
+    }
+
+    #[test]
+    fn rtl_label_mirrors_brackets() {
+        assert_eq!(rtl_display("(معدّلة)").as_deref(), Some(")معدّلة("));
+        assert_eq!(rtl_display("صفحة (Nitro)").as_deref(), Some("صفحة )Nitro("));
+    }
+
+    #[test]
+    fn latin_labels_are_untouched() {
+        assert_eq!(rtl_display("Message @Wumpus"), None);
+        assert_eq!(rtl_display("Nitro صفحة"), None);
+        assert_eq!(rtl_display("الأصدقاء"), None);
     }
 
     #[test]

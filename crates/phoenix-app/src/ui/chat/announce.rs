@@ -498,7 +498,7 @@ pub fn render(app: &PhoenixApp, channel: Id, window: &mut Window, cx: &mut Conte
                     .flex()
                     .items_center()
                     .text_color(c(tok(idx::CHANNEL_TEXT_AREA_PLACEHOLDER)))
-                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(placeholder)),
+                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(crate::ui::bidi::label(placeholder))),
             )
         });
     let emoji_open = matches!(
