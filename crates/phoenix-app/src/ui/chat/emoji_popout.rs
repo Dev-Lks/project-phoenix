@@ -285,12 +285,29 @@ fn join(app: &mut PhoenixApp, g: u64, cx: &mut Context<PhoenixApp>) {
     cx.notify();
 }
 
+pub(super) fn acronym_icon(name: &str) -> gpui::Div {
+    div()
+        .mt(z(1.))
+        .size(z(30.))
+        .rounded_full()
+        .overflow_hidden()
+        .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
+        .text_color(c(tok(idx::TEXT_DEFAULT)))
+        .text_size(z(10.))
+        .line_height(z(30.))
+        .font_weight(FontWeight::NORMAL)
+        .whitespace_nowrap()
+        .flex()
+        .justify_center()
+        .child(crate::model::acronym(name))
+}
+
 pub(super) fn guild_row(entity: &Entity<PhoenixApp>, g: &SourceGuild, joined: bool, join_in_top: bool) -> gpui::Div {
     let clickable = joined || g.discoverable;
     let (gid, disc) = (g.id, g.discoverable);
     let icon = match &g.icon {
-        Some(u) => img(ImageSource::from(u.clone())).size(z(32.)).rounded(z(10.)).into_any_element(),
-        None => crate::ui::invite::guild_icon(None, &g.name, f32::from(z(32.))),
+        Some(u) => img(ImageSource::from(u.clone())).mt(z(1.)).size(z(30.)).rounded_full().into_any_element(),
+        None => acronym_icon(&g.name).into_any_element(),
     };
     let e1 = entity.clone();
     let icon = div()

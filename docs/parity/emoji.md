@@ -120,6 +120,7 @@ Module `r$` of `2420b0c09d1ff9a5.js` (message sticker): `Popout align=center ani
 | Guild data `GET /stickers/{id}/guild` only when the guild is not joined or is discoverable | `fetch_guild` | ✅ |
 | CTA Get Nitro / Join Server (`riu2R5`, `R = !S && !joined && found && premium`) | `emoji_popout::cta_button` | ✅ (join never run in tests) |
 | Guild section "This sticker is from" / "Get this sticker from", guild row shared with emoji | `guild_row` | ✅ |
+| Guild icon without image (CDP 30/11, dpr 1.5): `icon_qqAqr1 noIcon iconSizeSmall` 30.3 px circle in a 32 px mask, `background-base-lower` (same as the guild section, so no visible tile), acronym 10 px / 30 px normal `text-default` centred; image icons are the same circle. Card measured 288 wide, sticker 48, name 16/20 semibold, description 14/18, centred on the sticker 8 px to its right | `emoji_popout::acronym_icon` | ✅ |
 | Show More Stickers (not joined): up to 12 other stickers 32 px, the others dim to .5 on hover | `more_stickers` | ✅ (no 2× enlarge on hover) |
 | Pack sticker: name heading-sm, "This is a **pack** sticker." (`auckXz`), 3 other stickers 80 px, View More Stickers (`GPy3Ar`) opens the sticker picker | `pack_body` | ✅ (picker opens on its first category) |
 | Pack not in the loaded Nitro packs (`OzB6e3`) | falls back to the unknown sticker card | ⚠ |
