@@ -1,6 +1,6 @@
 # Road to 1:1: the todo list
 
-**Progress: 95%** of a 1:1 match with the official Discord client (2026).
+**Progress: 96%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed (official rule, every agent applies it as written)
@@ -16,7 +16,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
 4. A sub-box marked ➖ (behind an experiment that is not active for the reference account, so the official client does not show it either) counts as checked.
 5. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 99.13 / 104 = **95%**. Two agents applying these rules to the same file must get the same number.
+Today: 100.16 / 104 = **96%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -91,7 +91,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Navigation | 100% |
 | Account | 100% |
 | Chat | 94% |
-| Server | 89% |
+| Server | 97% |
 | Settings | 100% |
 | Home | 97% |
 | Voice | 90% |
@@ -269,25 +269,25 @@ A box is checked only after the full path below. No shortcuts.
 - [x] Connections, linked accounts. Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [x] Nitro Rewards card: Xbox Game Pass offer from module 660594 / `SP` in `52b6e35ba37f71f0.js`, claim or upsell from the subscription like `ij`, « Lie ton compte » footer without an Xbox connection (`ui/settings/rewards.rs`)
 
-### Server (89%)
+### Server (97%)
 
 - [x] Create a channel or category
 - [x] Server notifications and privacy
 - [x] Member list
-- [ ] 🔴 Server settings, 21 sections (71%). Files: `ui/modals/server_settings/`, `actions/admin.rs`, `phoenix-api`. Parity: [docs/parity/settings.md](parity/settings.md)
+- [ ] 🔴 Server settings, 21 sections (86%). Files: `ui/modals/server_settings/`, `actions/admin.rs`, `phoenix-api`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] 🔴 Roles and permissions editor
   - [x] Emoji, stickers and soundboard management (rename on blur and delete emoji, delete sounds; commits ffb4fe9bd, 916619df0, a6e6a972a)
   - [x] Members, invites, bans (members-search with signal, role and join date filters, 202 retry)
   - [x] AutoMod rules (setup cards with the client texts, create rows, client defaults)
   - [x] Audit log (older pages on scroll like the client: 832d4a81b)
-  - [ ] 🟡 Community, onboarding
+  - [x] Community, onboarding (intro artwork, wizard graphic, Admin Server button, enabled onboarding review with its switch; wt/onboard-admin)
   - [x] Server Tag screen: conversation preview with the client's own sample avatars (read from the cached chunk), the live tag and badge on Lily, the current-tag card with the adopt button, and the lead text links to Server Profile and Access
 - [x] Channel settings (wt/srv-chan-events, real account renders 30/11). Files: `ui/modals/channel_settings.rs`. Parity: [docs/parity/channel-settings.md](parity/channel-settings.md)
   - [x] Overview and permissions
   - [x] Full editing through the unsaved changes bar (`PATCH /channels/{id}` body measured live)
   - [x] Webhooks: create, rename, avatar, move to another channel, delete
   - [x] Integrations and invites
-- [ ] 🟡 Member moderation: kick, ban, timeout (70%): modals exist, check the flows against the client. Files: `ui/modals/member.rs`, `actions/admin.rs`. Parity: [docs/parity/context-menus.md](parity/context-menus.md)
+- [x] Member moderation: kick, ban, timeout (modals, reasons, live remove-timeout countdown, duration buttons; wt/mod-community, wt/onboard-admin). Files: `ui/modals/member.rs`, `actions/admin.rs`. Parity: [docs/parity/context-menus.md](parity/context-menus.md)
 - [x] Onboarding, rules, membership screen. Files: `ui/join_flow.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
   - [x] Onboarding questions: cover, two column option cards, Skip / Next / Finish (wt/srv-chan-events, d88c58679)
   - [x] Rules step that waits for the last rule (wt/srv-chan-events, d88c58679)
