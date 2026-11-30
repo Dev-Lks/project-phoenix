@@ -3220,8 +3220,30 @@ impl ClipboardItem {
             entries: vec![ClipboardEntry::String(ClipboardString {
                 text,
                 metadata: Some(metadata),
+                html: None,
             })],
         }
+    }
+
+    // PHOENIX PATCH (clipboard-html)
+    /// Create a new ClipboardItem::String with a text/html flavour
+    pub fn new_string_with_html(text: String, html: String) -> Self {
+        Self {
+            entries: vec![ClipboardEntry::String(ClipboardString {
+                text,
+                metadata: None,
+                html: Some(html),
+            })],
+        }
+    }
+
+    // PHOENIX PATCH (clipboard-html)
+    /// Returns the HTML flavour of the first string entry that has one.
+    pub fn html(&self) -> Option<&str> {
+        self.entries.iter().find_map(|e| match e {
+            ClipboardEntry::String(s) => s.html.as_deref(),
+            _ => None,
+        })
     }
 
     /// Create a new ClipboardItem::String with the given text and associated metadata
@@ -3246,7 +3268,7 @@ impl ClipboardItem {
         let mut answer = String::new();
 
         for entry in self.entries.iter() {
-            if let ClipboardEntry::String(ClipboardString { text, metadata: _ }) = entry {
+            if let ClipboardEntry::String(ClipboardString { text, .. }) = entry {
                 answer.push_str(text);
             }
         }
@@ -3629,6 +3651,9 @@ pub struct ClipboardString {
     pub text: String,
     /// Optional metadata associated with this clipboard string.
     pub metadata: Option<String>,
+    // PHOENIX PATCH (clipboard-html): optional text/html flavour offered next to the text.
+    /// Optional HTML flavour of this clipboard string.
+    pub html: Option<String>,
 }
 
 impl ClipboardString {
@@ -3637,6 +3662,7 @@ impl ClipboardString {
         Self {
             text,
             metadata: None,
+            html: None,
         }
     }
 
@@ -3681,6 +3707,7 @@ impl From<String> for ClipboardString {
         Self {
             text: value,
             metadata: None,
+            html: None,
         }
     }
 }
