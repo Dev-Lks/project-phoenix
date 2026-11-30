@@ -106,15 +106,11 @@ pub fn frame_size(resolution: u32, source: Option<(u32, u32)>) -> (u32, u32) {
     (w & !1, h & !1)
 }
 
+pub const BITRATE_HIGH: u32 = 9_000_000;
+pub const BITRATE_DEFAULT: u32 = 3_500_000;
+
 pub fn bitrate(resolution: u32, fps: u32) -> u32 {
-    let px = match resolution {
-        0 | 1440 => 2560 * 1440,
-        1080 => 1920 * 1080,
-        720 => 1280 * 720,
-        _ => 854 * 480,
-    } as f64;
-    let bpp = if fps >= 60 { 0.07 } else if fps >= 30 { 0.09 } else { 0.14 };
-    ((px * f64::from(fps.max(5)) * bpp) as u32).clamp(1_000_000, 8_000_000)
+    if (resolution == 0 && fps >= 10) || resolution > 720 || fps > 30 { BITRATE_HIGH } else { BITRATE_DEFAULT }
 }
 
 pub fn key(guild: Option<u64>, channel: u64, owner: u64) -> String {
@@ -220,6 +216,17 @@ mod tests {
         assert_eq!(frame_size(720, Some((1920, 1080))), (1280, 720));
         assert_eq!(frame_size(0, Some((2560, 1440))), (2560, 1440));
         assert_eq!(frame_size(1080, None), (1920, 1080));
+    }
+
+    #[test]
+    fn bitrate_follows_set_desktop_encoding_options() {
+        assert_eq!(bitrate(720, 30), 3_500_000);
+        assert_eq!(bitrate(480, 15), 3_500_000);
+        assert_eq!(bitrate(0, 5), 3_500_000);
+        assert_eq!(bitrate(0, 15), 9_000_000);
+        assert_eq!(bitrate(720, 60), 9_000_000);
+        assert_eq!(bitrate(1080, 30), 9_000_000);
+        assert_eq!(bitrate(1440, 60), 9_000_000);
     }
 
     #[test]
