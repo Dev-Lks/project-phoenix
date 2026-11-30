@@ -266,7 +266,7 @@ fn layer(text: Body, b: Bounds<Pixels>, side: Side, view_h: f32) -> gpui::AnyEle
     let card_h = match text {
         Body::Badge(_) => BADGE_H,
         Body::Asset(..) => ASSET_H,
-        Body::Icon(_, _, n) if !n.is_empty() => ICON_NOTE_H,
+        Body::Icon(_, _, ref n) if !n.is_empty() => ICON_NOTE_H,
         _ => CARD_H,
     };
     let need = zz(GAP + card_h + EDGE);
