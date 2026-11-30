@@ -95,6 +95,7 @@ pub struct PhoenixApp {
     pub login_token: Entity<InputState>,
     pub login_with_token: bool,
     pub login_mfa: Entity<InputState>,
+    pub login_phone: Entity<InputState>,
     pub login_mfa_step: bool,
     pub login_error: Option<SharedString>,
     pub login_account: Option<crate::backend::AccountStatus>,
@@ -293,6 +294,7 @@ impl PhoenixApp {
         let login_password = cx.new(|cx| InputState::new(window, cx).masked(true));
         let login_token = cx.new(|cx| InputState::new(window, cx).masked(true));
         let login_mfa = cx.new(|cx| InputState::new(window, cx).placeholder(crate::t!("login_mfa.code_placeholder")));
+        let login_phone = cx.new(|cx| InputState::new(window, cx));
         let max_rows = ((f32::from(window.viewport_size().height) * 0.5 / 22.).floor() as usize).max(2);
         let composer = cx.new(|cx| gpui_component::input::TextareaState::new(window, cx).auto_grow(1, max_rows).submit_on_enter(true));
 
@@ -323,6 +325,11 @@ impl PhoenixApp {
         subs.push(cx.subscribe_in(&login_mfa, window, |this, _, ev: &InputEvent, window, cx| {
             if let InputEvent::Change = ev {
                 crate::auth::on_code_change(this, window, cx);
+            }
+        }));
+        subs.push(cx.subscribe_in(&login_phone, window, |this, _, ev: &InputEvent, window, cx| {
+            if let InputEvent::Change = ev {
+                crate::auth::gate::on_phone_change(this, window, cx);
             }
         }));
         for input in [&login_email, &login_password, &login_token, &login_mfa] {
@@ -455,6 +462,7 @@ impl PhoenixApp {
             login_token,
             login_with_token: false,
             login_mfa,
+            login_phone,
             login_mfa_step: false,
             login_error: None,
             login_account: None,
@@ -581,8 +589,12 @@ impl PhoenixApp {
                     }
                     Err(e) => match e.account_status() {
                         Some(status) => {
+                            let entering = this.login_account != Some(status);
                             this.login_account = Some(status);
-                            crate::auth::retry_qr(this, cx)
+                            crate::auth::retry_qr(this, cx);
+                            if entering {
+                                crate::auth::gate::enter(this, status, cx)
+                            }
                         }
                         None => {
                             this.login_account = None;
@@ -1911,6 +1923,7 @@ impl Render for PhoenixApp {
         ui::a11y::sync(window);
         crate::auth::ensure_qr(self, cx);
         crate::auth::sync(self, window, cx);
+        crate::auth::gate::sync(self, window, cx);
         crate::theme::sync(&self.prefs, window, cx);
         crate::sounds::set_focused(window.is_window_active());
         phoenix_api::props::set_app_skeleton(self.screen == Screen::Main);

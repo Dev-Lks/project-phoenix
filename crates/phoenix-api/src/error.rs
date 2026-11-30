@@ -22,6 +22,8 @@ pub struct ApiErrorBody {
     pub captcha_session_id: Option<String>,
     #[serde(default)]
     pub should_serve_invisible: bool,
+    #[serde(default)]
+    pub suspended_user_token: Option<String>,
 }
 
 impl ApiErrorBody {

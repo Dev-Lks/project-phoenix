@@ -85,6 +85,11 @@ fn api_err(e: ApiError) -> BackendError {
 
 fn login_err(e: ApiError) -> BackendError {
     if let ApiError::Api { body, .. } = &e
+        && body.suspended_user_token.is_some()
+    {
+        return BackendError::account(AccountStatus::Suspended);
+    }
+    if let ApiError::Api { body, .. } = &e
         && body.code == 50035
     {
         let login = body.field_error("login").or_else(|| body.field_error("email"));
@@ -125,6 +130,7 @@ struct Inner {
     mfa_ticket: Mutex<Option<Secret>>,
     mfa_instance: Mutex<Option<String>>,
     mfa_opts: Mutex<crate::auth::MfaOptions>,
+    suspended_token: Mutex<Option<Secret>>,
     remote_auth: Mutex<Option<tokio::task::AbortHandle>>,
     pre_rest: Mutex<Option<RestClient>>,
     pre_session_pages: Mutex<Vec<Vec<api::Message>>>,
@@ -188,6 +194,7 @@ impl DiscordBackend {
                 mfa_ticket: Mutex::new(None),
                 mfa_instance: Mutex::new(None),
                 mfa_opts: Mutex::new(Default::default()),
+                suspended_token: Mutex::new(None),
                 remote_auth: Mutex::new(None),
                 pre_rest: Mutex::new(None),
                 pre_session_pages: Mutex::new(Vec::new()),
@@ -615,7 +622,8 @@ impl Backend for DiscordBackend {
                     }
                     let rest = RestClient::unauthenticated(inner.props.clone());
                     rest.ensure_fingerprint().await;
-                    match account::password_login(&rest, login.trim(), &password, undelete).await.map_err(login_err)? {
+                    let res = account::password_login(&rest, login.trim(), &password, undelete).await.map_err(|e| account::keep_suspended(&inner, e));
+                    match res.map_err(login_err)? {
                         LoginResponse::Token { token, .. } => connect(inner, Secret::new(token), true).await,
                         LoginResponse::MfaRequired { ticket, totp, sms, backup, webauthn, login_instance_id, .. } => {
                             account::mfa_required(&inner, ticket, login_instance_id, crate::auth::MfaOptions { totp, sms, backup, webauthn })
@@ -668,6 +676,22 @@ impl Backend for DiscordBackend {
 
     fn cancel_remote_auth(&self) {
         self.cancel_remote_auth_impl()
+    }
+
+    fn authorize_ip(&self, login: String, code: String) -> BoxFuture<()> {
+        self.authorize_ip_impl(login, code)
+    }
+
+    fn resend_phone_code(&self, login: String) -> BoxFuture<()> {
+        self.resend_phone_code_impl(login)
+    }
+
+    fn suspended_hub(&self) -> BoxFuture<crate::backend::SuspendedHub> {
+        self.suspended_hub_impl()
+    }
+
+    fn close_suspended(&self) {
+        self.inner.suspended_token.lock().take();
     }
 
     fn load_settings(&self) -> BoxFuture<crate::ui::settings::SyncedSettings> {
@@ -962,6 +986,7 @@ impl Backend for DiscordBackend {
         self.spawn(move |inner| async move {
             inner.mfa_ticket.lock().take();
             inner.mfa_instance.lock().take();
+            inner.suspended_token.lock().take();
             inner.pre_rest.lock().take();
             if let Some(s) = inner.session.lock().take() {
                 s.gateway.shutdown();

@@ -43,7 +43,59 @@ pub fn login_mfa_body(ticket: &str, code: &str, login_instance_id: Option<&str>)
     })
 }
 
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct SafetyGuildMetadata {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub member_type: Option<u8>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct SafetyClassification {
+    pub id: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub max_expiration_time: Option<String>,
+    #[serde(default)]
+    pub guild_metadata: Option<SafetyGuildMetadata>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct SafetyAccountStanding {
+    #[serde(default)]
+    pub state: u64,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct SafetyHub {
+    #[serde(default)]
+    pub classifications: Vec<SafetyClassification>,
+    #[serde(default)]
+    pub guild_classifications: Option<Vec<SafetyClassification>>,
+    #[serde(default)]
+    pub account_standing: SafetyAccountStanding,
+}
+
 impl RestClient {
+    pub async fn verify_phone(&self, phone: &str, code: &str) -> Result<String> {
+        let t: TokenBody = self.call(Method::POST, "/phone-verifications/verify", Body::Json(json!({ "phone": phone, "code": code }))).await?;
+        Ok(t.token)
+    }
+
+    pub async fn authorize_ip(&self, token: &str) -> Result<()> {
+        self.call_empty(Method::POST, "/auth/authorize-ip", Body::Json(json!({ "token": token }))).await
+    }
+
+    pub async fn resend_phone_code(&self, phone: &str) -> Result<()> {
+        self.call_empty(Method::POST, "/phone-verifications/resend", Body::Json(json!({ "phone": phone }))).await
+    }
+
+    pub async fn suspended_safety_hub(&self, token: &str) -> Result<SafetyHub> {
+        self.call(Method::POST, "/safety-hub/suspended/@me", Body::Json(json!({ "token": token }))).await
+    }
+
     pub async fn login_mfa_sms_send(&self, ticket: &str) -> Result<String> {
         #[derive(Deserialize)]
         struct P {
@@ -146,6 +198,61 @@ mod tests {
             seen[1].1,
             json!({"code":"123456","ticket":"tkt","login_source":null,"gift_code_sku_id":null,"login_instance_id":"inst"})
         );
+    }
+
+    #[tokio::test]
+    async fn new_location_phone_code_follows_the_client_calls() {
+        let (rest, server) = serve(vec![
+            ("200 OK", r#"{"fingerprint":"222.def","assignments":[]}"#),
+            ("400 Bad Request", r#"{"message":"Invalid Form Body","code":50035,"errors":{"login":{"_errors":[{"code":"PHONE_VERIFICATION_REQUIRED","message":"x"}]}}}"#),
+            ("204 No Content", ""),
+            ("200 OK", r#"{"token":"phone-tok"}"#),
+            ("204 No Content", ""),
+            ("200 OK", r#"{"user_id":"1","token":"tok"}"#),
+        ])
+        .await;
+        timeout(rest.ensure_fingerprint()).await;
+        assert!(timeout(rest.login("+33600000000", "pw")).await.is_err());
+        timeout(rest.resend_phone_code("+33600000000")).await.unwrap();
+        let token = timeout(rest.verify_phone("+33600000000", "123456")).await.unwrap();
+        assert_eq!(token, "phone-tok");
+        timeout(rest.authorize_ip(&token)).await.unwrap();
+        assert!(matches!(timeout(rest.login("+33600000000", "pw")).await.unwrap(), LoginResponse::Token { .. }));
+        let seen = server.await.unwrap();
+        assert!(seen[2].0.starts_with("POST /phone-verifications/resend "));
+        assert_eq!(seen[2].1, json!({"phone":"+33600000000"}));
+        assert!(seen[2].2.contains("x-fingerprint: 222.def"));
+        assert!(seen[3].0.starts_with("POST /phone-verifications/verify "));
+        assert_eq!(seen[3].1, json!({"phone":"+33600000000","code":"123456"}));
+        assert!(seen[3].2.contains("x-fingerprint: 222.def"));
+        assert!(seen[4].0.starts_with("POST /auth/authorize-ip "));
+        assert_eq!(seen[4].1, json!({"token":"phone-tok"}));
+        assert!(seen[5].0.starts_with("POST /auth/login "));
+    }
+
+    #[tokio::test]
+    async fn suspended_login_keeps_the_token_and_reads_the_safety_hub() {
+        let (rest, server) = serve(vec![
+            ("400 Bad Request", r#"{"message":"Account suspended","code":20013,"suspended_user_token":"sut"}"#),
+            (
+                "200 OK",
+                r#"{"classifications":[{"id":"1300000000000000000","description":"Spam","max_expiration_time":"2099-01-01T00:00:00+00:00"}],"guild_classifications":[{"id":"1200000000000000000","description":"Raids","guild_metadata":{"name":"Srv","member_type":1}}],"account_standing":{"state":500},"username":"u"}"#,
+            ),
+            ("400 Bad Request", r#"{"message":"Invalid token","code":20087}"#),
+        ])
+        .await;
+        let err = timeout(rest.login("a@b.c", "pw")).await.unwrap_err();
+        let Error::Api { body, .. } = &err else { panic!() };
+        assert_eq!(body.suspended_user_token.as_deref(), Some("sut"));
+        let hub = timeout(rest.suspended_safety_hub("sut")).await.unwrap();
+        assert_eq!(hub.account_standing.state, 500);
+        assert_eq!(hub.classifications[0].description, "Spam");
+        assert_eq!(hub.guild_classifications.as_ref().unwrap()[0].guild_metadata.as_ref().unwrap().member_type, Some(1));
+        let expired = timeout(rest.suspended_safety_hub("old")).await.unwrap_err();
+        assert!(matches!(&expired, Error::Api { body, .. } if body.code == 20087));
+        let seen = server.await.unwrap();
+        assert!(seen[1].0.starts_with("POST /safety-hub/suspended/@me "));
+        assert_eq!(seen[1].1, json!({"token":"sut"}));
     }
 
     #[tokio::test]

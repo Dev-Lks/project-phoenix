@@ -1,3 +1,5 @@
+pub mod gate;
+
 use gpui::{Context, SharedString};
 
 use phoenix_api::rest::auth::LoginMfaType;
@@ -194,6 +196,8 @@ pub enum QrState {
 #[derive(Default)]
 pub struct LoginUi {
     pub mfa: MfaFlow,
+    pub phone: gate::PhoneForm,
+    pub suspended: gate::SuspendedView,
     pub qr: QrState,
     pub qr_backoff_ms: u64,
     pub qr_retry_gen: u64,

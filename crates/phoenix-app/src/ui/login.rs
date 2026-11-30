@@ -152,7 +152,11 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     if let Some(status) = app.login_account
         && !app.login_with_token
     {
-        return backdrop().child(account_status(app, status, cx)).into_any_element();
+        return match status {
+            crate::backend::AccountStatus::PhoneAuthorization => backdrop().child(super::login_gate::phone_form(app, window, cx)).into_any_element(),
+            crate::backend::AccountStatus::Suspended => super::login_gate::suspended_page(app, cx),
+            _ => backdrop().child(account_status(app, status, cx)).into_any_element(),
+        };
     }
     let err: Option<&str> = app.login_error.as_ref().map(AsRef::<str>::as_ref);
     let (err_login, err_password) = match err.and_then(BackendError::field_errors) {
@@ -408,7 +412,7 @@ fn qr_code(modules: &[bool], n: usize) -> AnyElement {
         .into_any_element()
 }
 
-fn card() -> gpui::Div {
+pub(super) fn card() -> gpui::Div {
     div().rounded(z(8.)).bg(c(tok(idx::MODAL_BACKGROUND))).shadow(vec![gpui::BoxShadow {
         color: gpui::hsla(0., 0., 0., 0.2),
         offset: gpui::point(px(0.), z(2.)),

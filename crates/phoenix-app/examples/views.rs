@@ -632,6 +632,9 @@ fn main() -> anyhow::Result<()> {
             "login-invalid" => "invalid@phoenix.demo",
             "login-disabled" => "disabled@phoenix.demo",
             "login-deletion" => "deleted@phoenix.demo",
+            "login-location" | "login-location-partial" | "login-location-error" => "location@phoenix.demo",
+            "login-suspended" | "login-suspended-open" => "suspended@phoenix.demo",
+            "login-suspended-expired" => "suspended-expired@phoenix.demo",
             _ => "mfa@phoenix.demo",
         };
         if !scene.starts_with("login-qr") && scene != "login" {
@@ -663,6 +666,15 @@ fn main() -> anyhow::Result<()> {
                     "login-mfa-error" => {
                         app.login_mfa.update(cx, |s, cx| s.set_value("000000", window, cx));
                         auth::submit_mfa(app, cx);
+                    }
+                    "login-location-partial" => app.login_phone.update(cx, |s, cx| s.set_value("123", window, cx)),
+                    "login-location-error" => {
+                        app.login_phone.update(cx, |s, cx| s.set_value("000000", window, cx));
+                        auth::gate::submit_phone(app, "000000".into(), window, cx);
+                    }
+                    "login-suspended-open" => {
+                        auth::gate::toggle(app, 0, cx);
+                        auth::gate::toggle(app, 1, cx);
                     }
                     _ => {}
                 }

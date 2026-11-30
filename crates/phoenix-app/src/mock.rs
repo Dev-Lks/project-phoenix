@@ -59,6 +59,8 @@ struct Inner {
     roles: Vec<(Id, Vec<Role>)>,
     sent_uploads: Vec<Vec<Upload>>,
     mfa: Option<crate::auth::MfaOptions>,
+    ip_authorized: bool,
+    suspended: Option<String>,
     settings: crate::ui::settings::SyncedSettings,
 }
 
@@ -295,6 +297,8 @@ impl MockBackend {
                 roles,
                 sent_uploads: Vec::new(),
                 mfa: None,
+                ip_authorized: false,
+                suspended: None,
                 settings: Default::default(),
             })),
             latency: Duration::from_millis(120),
@@ -454,6 +458,27 @@ impl MockBackend {
                 sink(ev());
             }
         });
+    }
+}
+
+pub fn mock_suspended_hub(now: chrono::DateTime<chrono::Utc>) -> crate::backend::SuspendedHub {
+    let snowflake = |at: chrono::DateTime<chrono::Utc>| ((at.timestamp_millis() - 1_420_070_400_000).max(0) as u64) << 22;
+    let day = chrono::Duration::days(1);
+    let v = |at, description: &str, expires, guild: Option<(&str, bool)>| crate::backend::Violation {
+        id: snowflake(at),
+        description: description.into(),
+        expires: Some(expires),
+        guild: guild.map(|(n, o)| (n.to_owned(), o)),
+    };
+    crate::backend::SuspendedHub {
+        state: 500,
+        violations: vec![
+            v(now - chrono::Duration::hours(3), "Spam", now + day * 90, None),
+            v(now - day * 12, "Harassment", now + day * 60, None),
+            v(now - day * 40, "Raids", now + day * 30, Some(("Phoenix Lounge", true))),
+            v(now - day * 70, "Self-bots", now + day * 10, None),
+            v(now - day * 300, "Spam", now - day * 120, None),
+        ],
     }
 }
 
@@ -677,6 +702,44 @@ impl Backend for MockBackend {
         }
     }
 
+    fn authorize_ip(&self, login: String, code: String) -> BoxFuture<()> {
+        let inner = self.inner.clone();
+        let ok = login == "location@phoenix.demo" && code == "123456";
+        let wait = self.delayed(|| ());
+        Box::pin(async move {
+            wait.await?;
+            if !ok {
+                return Err(BackendError("Invalid verification code".into()));
+            }
+            if let Ok(mut i) = inner.lock() {
+                i.ip_authorized = true;
+            }
+            Ok(())
+        })
+    }
+
+    fn resend_phone_code(&self, _login: String) -> BoxFuture<()> {
+        self.delayed(|| ())
+    }
+
+    fn suspended_hub(&self) -> BoxFuture<crate::backend::SuspendedHub> {
+        let who = self.inner.lock().ok().and_then(|i| i.suspended.clone());
+        let wait = self.delayed(|| ());
+        Box::pin(async move {
+            wait.await?;
+            match who.as_deref() {
+                Some("suspended@phoenix.demo") => Ok(mock_suspended_hub(chrono::Utc::now())),
+                _ => Err(BackendError(crate::backend::SUSPENDED_EXPIRED.into())),
+            }
+        })
+    }
+
+    fn close_suspended(&self) {
+        if let Ok(mut i) = self.inner.lock() {
+            i.suspended = None;
+        }
+    }
+
     fn send_mfa_sms(&self) -> BoxFuture<String> {
         self.delayed(|| "+*******1234".to_owned())
     }
@@ -701,13 +764,21 @@ impl Backend for MockBackend {
 
     fn login(&self, creds: Credentials) -> BoxFuture<ReadyData> {
         let inner = self.inner.clone();
+        let ip_ok = inner.lock().is_ok_and(|i| i.ip_authorized);
         if let Credentials::Password { login, undelete, .. } = &creds
             && let Some(status) = match login.as_str() {
                 "disabled@phoenix.demo" if !undelete => Some(crate::backend::AccountStatus::Disabled),
                 "deleted@phoenix.demo" if !undelete => Some(crate::backend::AccountStatus::ScheduledForDeletion),
+                "location@phoenix.demo" if !ip_ok => Some(crate::backend::AccountStatus::PhoneAuthorization),
+                "suspended@phoenix.demo" | "suspended-expired@phoenix.demo" => Some(crate::backend::AccountStatus::Suspended),
                 _ => None,
             }
         {
+            if status == crate::backend::AccountStatus::Suspended
+                && let Ok(mut i) = inner.lock()
+            {
+                i.suspended = Some(login.clone());
+            }
             let wait = self.delayed(|| ());
             return Box::pin(async move {
                 wait.await?;
@@ -1349,6 +1420,34 @@ mod tests {
         assert!(!b.needs_mfa());
         assert!(mock_mfa("someone@example.com").is_none());
         assert_eq!(mock_mfa("key@phoenix.demo").map(|o| o.methods()), Some(vec![MfaMethod::Webauthn]));
+    }
+
+    #[test]
+    fn mock_phone_and_suspended_logins() {
+        use crate::backend::AccountStatus;
+        let b = MockBackend::synchronous();
+        let pw = |login: &str| Credentials::Password { login: login.into(), password: "pw".into(), undelete: false };
+        let phone = futures::executor::block_on(b.login(pw("location@phoenix.demo"))).err().unwrap();
+        assert_eq!(phone.account_status(), Some(AccountStatus::PhoneAuthorization));
+        assert_eq!(futures::executor::block_on(b.authorize_ip("location@phoenix.demo".into(), "000000".into())).err().unwrap().0, "Invalid verification code");
+        assert!(futures::executor::block_on(b.resend_phone_code("location@phoenix.demo".into())).is_ok());
+        futures::executor::block_on(b.authorize_ip("location@phoenix.demo".into(), "123456".into())).unwrap();
+        assert!(futures::executor::block_on(b.login(pw("location@phoenix.demo"))).is_ok());
+        let suspended = futures::executor::block_on(b.login(pw("suspended@phoenix.demo"))).err().unwrap();
+        assert_eq!(suspended.account_status(), Some(AccountStatus::Suspended));
+        let hub = futures::executor::block_on(b.suspended_hub()).unwrap();
+        assert_eq!(hub.state, 500);
+        let (active, expired) = hub.split(chrono::Utc::now());
+        assert_eq!((active.len(), expired.len()), (4, 1));
+        assert!(active.windows(2).all(|w| w[0].id > w[1].id));
+        b.close_suspended();
+        assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, crate::backend::SUSPENDED_EXPIRED);
+        futures::executor::block_on(b.login(pw("suspended-expired@phoenix.demo"))).err().unwrap();
+        assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, crate::backend::SUSPENDED_EXPIRED);
+        assert_eq!(AccountStatus::from_code(70007), Some(AccountStatus::PhoneAuthorization));
+        for s in [AccountStatus::Disabled, AccountStatus::ScheduledForDeletion, AccountStatus::PhoneAuthorization, AccountStatus::Suspended] {
+            assert_eq!(BackendError::account(s).account_status(), Some(s));
+        }
     }
 
     #[test]

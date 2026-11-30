@@ -58,6 +58,42 @@ pub(super) async fn password_login(rest: &RestClient, login: &str, password: &st
     rest.login_undelete(login, password, undelete, solution.as_ref()).await
 }
 
+pub(super) fn keep_suspended(inner: &Inner, e: ApiError) -> ApiError {
+    if let ApiError::Api { body, .. } = &e
+        && let Some(t) = body.suspended_user_token.as_deref()
+    {
+        *inner.suspended_token.lock() = Some(Secret::new(t.to_owned()));
+    }
+    e
+}
+
+fn phone_err(e: ApiError) -> BackendError {
+    match &e {
+        ApiError::Api { body, .. } if !body.message.is_empty() => err(body.message.clone()),
+        _ => err(String::new()),
+    }
+}
+
+pub(super) fn violation(c: phoenix_api::rest::auth::SafetyClassification) -> Option<crate::backend::Violation> {
+    Some(crate::backend::Violation {
+        id: c.id.parse().ok()?,
+        description: c.description,
+        expires: c
+            .max_expiration_time
+            .as_deref()
+            .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+            .map(|t| t.with_timezone(&chrono::Utc)),
+        guild: c.guild_metadata.map(|g| (g.name, g.member_type == Some(1))),
+    })
+}
+
+pub(super) fn hub_err(e: ApiError) -> BackendError {
+    match &e {
+        ApiError::Api { status: 400, body, .. } if body.code == 20087 => err(crate::backend::SUSPENDED_EXPIRED),
+        _ => err(String::new()),
+    }
+}
+
 fn mfa_err(e: ApiError) -> BackendError {
     match &e {
         ApiError::CaptchaRequired { .. } | ApiError::RateLimited { .. } => api_err(e),
@@ -76,10 +112,46 @@ impl DiscordBackend {
             let ticket = inner.mfa_ticket.lock().clone().ok_or_else(|| err(crate::t!("login_mfa.error_generic").to_string()))?;
             let instance = inner.mfa_instance.lock().clone();
             let rest = RestClient::unauthenticated(inner.props.clone());
-            let token = rest.login_mfa(method.api(), ticket.expose(), &code, instance.as_deref()).await.map_err(mfa_err)?;
+            let token = rest
+                .login_mfa(method.api(), ticket.expose(), &code, instance.as_deref())
+                .await
+                .map_err(|e| keep_suspended(&inner, e))
+                .map_err(|e| match &e {
+                    ApiError::Api { body, .. } if body.suspended_user_token.is_some() => {
+                        crate::backend::BackendError::account(crate::backend::AccountStatus::Suspended)
+                    }
+                    _ => mfa_err(e),
+                })?;
             inner.mfa_ticket.lock().take();
             inner.mfa_instance.lock().take();
             connect(inner, Secret::new(token), true).await
+        })
+    }
+
+    pub(super) fn authorize_ip_impl(&self, login: String, code: String) -> BoxFuture<()> {
+        self.spawn(move |inner| async move {
+            let rest = RestClient::unauthenticated(inner.props.clone());
+            rest.ensure_fingerprint().await;
+            let token = rest.verify_phone(login.trim(), &code).await.map_err(phone_err)?;
+            rest.authorize_ip(&token).await.map_err(phone_err)
+        })
+    }
+
+    pub(super) fn resend_phone_code_impl(&self, login: String) -> BoxFuture<()> {
+        self.spawn(move |inner| async move {
+            let rest = RestClient::unauthenticated(inner.props.clone());
+            rest.ensure_fingerprint().await;
+            rest.resend_phone_code(login.trim()).await.map_err(phone_err)
+        })
+    }
+
+    pub(super) fn suspended_hub_impl(&self) -> BoxFuture<crate::backend::SuspendedHub> {
+        self.spawn(move |inner| async move {
+            let token = inner.suspended_token.lock().clone().ok_or_else(|| err(crate::backend::SUSPENDED_EXPIRED))?;
+            let rest = RestClient::unauthenticated(inner.props.clone());
+            let hub = rest.suspended_safety_hub(token.expose()).await.map_err(hub_err)?;
+            let violations = hub.classifications.into_iter().chain(hub.guild_classifications.unwrap_or_default()).filter_map(violation).collect();
+            Ok(crate::backend::SuspendedHub { state: hub.account_standing.state, violations })
         })
     }
 

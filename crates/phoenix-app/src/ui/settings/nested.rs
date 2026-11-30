@@ -317,7 +317,10 @@ fn devices(cx: &mut Cx) -> Div {
 }
 
 fn standing(app: &PhoenixApp) -> Div {
-    let state = super::account::standing();
+    div().flex().flex_col().pt(z(11.)).pb(z(10.)).child(standing_card(super::account::standing(), Some(&app.me)))
+}
+
+pub fn standing_card(state: Standing, user: Option<&crate::model::User>) -> Div {
     let hook = gpui::HighlightStyle { color: Some(state.color()), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
     let raw = state.title();
     let (plain, hl) = bracketed(&raw, hook);
@@ -365,35 +368,33 @@ fn standing(app: &PhoenixApp) -> Div {
         .child(sizer)
         .child(div().absolute().top(z(12.)).left_0().w_full().h(z(4.)).bg(c(tok(idx::BACKGROUND_MOD_STRONG))))
         .children(Standing::ALL.iter().enumerate().map(|(i, s)| option(i, *s).absolute().top_0().left(relative(lefts[i]))));
-    div().flex().flex_col().pt(z(11.)).pb(z(10.)).child(
-        div()
-            .pt(z(8.))
-            .mb(z(32.))
-            .flex()
-            .gap(z(16.))
-            .child(
-                div().ml(z(16.)).flex().justify_center().child(
-                    div()
-                        .size(z(92.))
-                        .rounded_full()
-                        .bg(c(tok(idx::BACKGROUND_MOD_STRONG)))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(crate::ui::avatar(Some(&app.me), 80.)),
-                ),
-            )
-            .child(
+    div()
+        .pt(z(8.))
+        .mb(z(32.))
+        .flex()
+        .gap(z(16.))
+        .child(
+            div().ml(z(16.)).flex().justify_center().child(
                 div()
-                    .flex_1()
-                    .min_w_0()
+                    .size(z(92.))
+                    .rounded_full()
+                    .bg(c(tok(idx::BACKGROUND_MOD_STRONG)))
                     .flex()
-                    .flex_col()
-                    .gap(z(24.))
-                    .child(div().flex().flex_col().gap(z(8.)).child(title).child(links(state.description(), idx::TEXT_DEFAULT, 14., 18.)))
-                    .child(health),
+                    .items_center()
+                    .justify_center()
+                    .child(crate::ui::avatar(user, 80.)),
             ),
-    )
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(z(24.))
+                .child(div().flex().flex_col().gap(z(8.)).child(title).child(links(state.description(), idx::TEXT_DEFAULT, 14., 18.)))
+                .child(health),
+        )
 }
 
 fn bracketed(t: &str, style: gpui::HighlightStyle) -> (String, Vec<(std::ops::Range<usize>, gpui::HighlightStyle)>) {
