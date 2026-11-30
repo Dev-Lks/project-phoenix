@@ -78,11 +78,12 @@ fn mock_unreads() -> bool {
     std::env::var_os("PHX_MOCK_UNREADS").is_some()
 }
 
+pub fn fixed_now() -> Option<i64> {
+    std::env::var("PHX_FIXED_NOW").ok()?.parse().ok()
+}
+
 pub fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+    fixed_now().unwrap_or_else(|| SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0))
 }
 
 fn dm_peer_state() -> Option<String> {
@@ -630,7 +631,7 @@ impl Backend for MockBackend {
             let personal = has_nitro.then(|| sub::Subscription {
                 plan: "sp.su.plan_nitro_month",
                 tier: 2,
-                period_end: Some((chrono::Utc::now() + chrono::Duration::days(30)).fixed_offset()),
+                period_end: chrono::DateTime::from_timestamp(now() + 30 * 86_400, 0).map(|d| d.fixed_offset()),
                 canceled: false,
             }).into_iter().collect();
             Ok(Some(sub::Subs { squad: has_nitro.then_some(sub::Squad { members }), credits, personal: Some(personal) }))
@@ -1133,7 +1134,7 @@ impl Backend for MockBackend {
                 })
             }
             ParityRequest::ScheduledEvents { .. } => Box::pin(async {
-                let now = chrono::Utc::now().timestamp();
+                let now = now();
                 Ok(ParityReply::Events(vec![
                     crate::commands::GuildEvent {
                         id: Id(9_000_001),
