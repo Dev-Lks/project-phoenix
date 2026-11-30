@@ -1,6 +1,6 @@
 # Road to 1:1: the todo list
 
-**Progress: 82%** of a 1:1 match with the official Discord client (2026).
+**Progress: 84%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed
@@ -9,7 +9,7 @@ We listed everything the 2026 client offers: pages, views, modals, popouts, menu
 
 - Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
 - Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 85.4 / 104 = 82%.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 87.2 / 104 = 84%.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -26,7 +26,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Themes | 80% |
 | Home | 77% |
 | Navigation | 96% |
-| Voice | 65% |
+| Voice | 80% |
 | Server | 53% |
 
 ## Difficulty
@@ -168,7 +168,7 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Speakers and audience
   - [ ] Raise hand
   - [ ] Stage moderation
-- [ ] 🔴 Soundboard (in progress: code merged in c455f1405 and c0a40e42f; the volume menu is proven by a real render; still pending: a visible proof of the favourite star, which agents cannot write, and a picker-open benchmark, which the bench does not have yet. When checked: score 77.0 / 104 = 74%, Voice (7.85 → 9.65) / 12 = 80%). Files: `ui/pickers/soundboard.rs`, `voice/soundboard.rs`, `ui/voice_effects.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md#soundboard-lot-1-wtvoice-2026-11-24)
+- [x] 🔴 Soundboard (100%). Files: `ui/pickers/soundboard.rs`, `voice/soundboard.rs`, `ui/voice_effects.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md#soundboard-lot-1-wtvoice-2026-11-24). Merged in c455f1405; proofs: volume menu on a real render (test voice channel), favourite star on demo data (`frames` with `PHX_SB_SHOTS`), benchmark `open_soundboard_picker` in `frames` (int-bin a6e6a972a, dev build: p50 15 µs, p95 60 µs); the before/after timing against `phoenix-bench-bin-new` is still to run
   - [x] Soundboard messages shown
   - [x] Picker (default, server, favourite and frequent sounds, search, preview, volume menu, favourite toggle)
   - [x] Playback (send, VOICE_CHANNEL_EFFECT_SEND, soundboard volume and per-user mute, tile ring and emoji effect)
