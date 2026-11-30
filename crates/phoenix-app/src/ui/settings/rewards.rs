@@ -214,14 +214,14 @@ pub fn render(cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let footer = offer == Offer::Upsell && !has_xbox;
     let (title, cta): (SharedString, _) = match offer {
         Offer::Claim => (
-            crate::t!("sp.cn.xbox_claim").into(),
+            crate::t!("sp.cn.xbox_claim"),
             controls::button_sm("rewards-xbox-cta", crate::t!("sp.cn.xbox_go"), BtnKind::OverlayPrimary).on_click(cx.listener(|app, _, _, cx| {
                 app.settings = None;
                 app.open_home_view(crate::ui::home::data::HomeView::Nitro, cx);
             })),
         ),
         Offer::Upsell => (
-            crate::t!("sp.cn.xbox_upsell").into(),
+            crate::t!("sp.cn.xbox_upsell"),
             controls::button_sm("rewards-xbox-cta", crate::t!("sp.cn.get_nitro"), BtnKind::OverlayPrimary)
                 .on_click(super::view::select_page(super::Page::Nitro, cx)),
         ),
