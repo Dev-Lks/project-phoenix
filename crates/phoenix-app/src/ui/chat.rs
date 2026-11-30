@@ -2271,6 +2271,8 @@ pub(crate) fn letter_spaced(text: &str, spacing: f32) -> gpui::Div {
     div().flex_none().letter_spacing(z(spacing)).child(SharedString::from(text.to_owned()))
 }
 
+pub(crate) const SPOILER_BLUR: f32 = 44.;
+
 pub(crate) fn spoiler_blur(url: &str, video: bool, (w, h): (f32, f32)) -> SharedString {
     let (tw, th) = (((w / 24.) as u32).max(2), ((h / 24.) as u32).max(2));
     if video { media::video_poster(url, tw, th) } else { media::resized(url, tw, th) }
@@ -2292,7 +2294,7 @@ pub(crate) fn spoiler_cover(key: SharedString, url: &str, video: bool, (w, h): (
             .cursor_pointer()
             .bg(tk(idx::SPOILER_BACKGROUND_COLOR_HIDDEN))
             .group("spoiler-cover")
-            .child(img(tiny).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover))
+            .child(img(tiny).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover).filter_blur(z(SPOILER_BLUR)))
             .child(div().absolute().inset_0().flex().items_center().justify_center().child(obscure_label("spoiler-cover".into(), kind, true)))
             .on_click(move |_, _, cx| media::reveal(key.clone(), cx))
             .into_any_element(),
