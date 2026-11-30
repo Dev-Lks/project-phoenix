@@ -861,11 +861,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
             let members: Vec<Id> = app.nav.folders.iter().filter(|x| x.id == Some(f)).flat_map(|x| x.guilds.clone()).collect();
             let unread = app.guilds.iter().any(|g| members.contains(&g.id) && (g.unread || g.mentions > 0));
             if unread {
-                items.push(act(&e, crate::t!("menu.mark_folder_read"), move |a, _, cx| {
-                    for g in members.clone() {
-                        a.mark_nav_read(Target::Guild(g), cx);
-                    }
-                }));
+                items.push(act(&e, crate::t!("menu.mark_folder_read"), move |a, _, cx| a.mark_guilds_read(members.clone(), cx)));
             } else {
                 items.push(MenuItem::disabled(crate::t!("menu.mark_folder_read"), None));
             }
@@ -905,22 +901,28 @@ impl PhoenixApp {
                 NavRequest::AckChannel(id)
             }
             Target::Folder(_) | Target::Favorites | Target::FavoritesAdd | Target::RtcChannel(_) | Target::ChannelHeader(_) | Target::SidebarBlank(_) => return,
-            Target::Guild(g) => {
-                for id in self.guild_channels.get(&g).cloned().unwrap_or_default() {
-                    if let Some(ch) = self.channels.get_mut(&id) {
-                        ch.unread = false;
-                        ch.mentions = 0;
-                    }
-                }
-                if let Some(guild) = self.guilds.iter_mut().find(|x| x.id == g) {
-                    guild.unread = false;
-                    guild.mentions = 0;
-                }
-                NavRequest::AckGuild(g)
-            }
+            Target::Guild(g) => return self.mark_guilds_read(vec![g], cx),
         };
         self.rebuild_sidebar();
         self.nav_request(req, cx, |_, _, _| {});
+        cx.notify();
+    }
+
+    pub fn mark_guilds_read(&mut self, guilds: Vec<Id>, cx: &mut Context<Self>) {
+        for g in &guilds {
+            for id in self.guild_channels.get(g).cloned().unwrap_or_default() {
+                if let Some(ch) = self.channels.get_mut(&id) {
+                    ch.unread = false;
+                    ch.mentions = 0;
+                }
+            }
+            if let Some(guild) = self.guilds.iter_mut().find(|x| x.id == *g) {
+                guild.unread = false;
+                guild.mentions = 0;
+            }
+        }
+        self.rebuild_sidebar();
+        self.nav_request(NavRequest::AckGuilds(guilds), cx, |_, _, _| {});
         cx.notify();
     }
 

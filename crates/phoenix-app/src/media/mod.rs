@@ -115,6 +115,11 @@ pub fn signed_url_expired(url: &str, now: i64) -> bool {
     url.split(['?', '&']).skip(1).find_map(|p| p.strip_prefix("ex=")).and_then(|h| i64::from_str_radix(h, 16).ok()).is_some_and(|ex| ex <= now + 3600)
 }
 
+pub fn attachment_link_stale(url: &str, now: i64) -> bool {
+    let ex = url.split(['?', '&', '#']).skip(1).find_map(|p| p.strip_prefix("ex="));
+    ex.and_then(|h| i64::from_str_radix(h, 16).ok()).is_none_or(|ex| ex <= now + 3600)
+}
+
 pub fn static_variant(url: &str) -> SharedString {
     if let Some(i) = url.find(".gif") {
         let mut s = url.to_owned();
@@ -418,6 +423,9 @@ mod tests {
         assert!(super::signed_url_expired(u, 0x6b064152 - 3600));
         assert!(!super::signed_url_expired(u, 0x6b064152 - 3601));
         assert!(!super::signed_url_expired("https://cdn.discordapp.com/avatars/1/a.png?size=128", i64::MAX / 2));
+        assert!(super::attachment_link_stale("https://cdn.discordapp.com/attachments/1/2/report.pdf", 0));
+        assert!(super::attachment_link_stale(u, 0x6b064152 - 3600));
+        assert!(!super::attachment_link_stale(u, 0x6b064152 - 3601));
     }
 
     #[test]

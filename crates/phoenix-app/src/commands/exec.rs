@@ -158,6 +158,10 @@ pub(crate) async fn request_with(allowed: bool, rest: RestClient, req: ParityReq
             rest.dismiss_mention(sf(m)).await.map_err(e)?;
             ParityReply::Done
         }
+        ParityRequest::RefreshAttachmentUrl(url) => {
+            let r = rest.refresh_attachment_urls(&[url.as_str()]).await.map_err(e)?;
+            ParityReply::Url(r.into_iter().next().map_or(url, |u| u.refreshed))
+        }
         ParityRequest::SavedMessages => {
             let s = rest.get_saved_messages().await.map_err(e)?;
             let msgs: Vec<_> = s.results.iter().filter_map(|r| r.message.as_ref()).collect();

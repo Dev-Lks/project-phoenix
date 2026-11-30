@@ -72,6 +72,16 @@ pub fn click(app: &mut PhoenixApp, text: &str, url: &str, window: &mut gpui::Win
         window.refresh();
         return;
     }
+    if crate::markdown::attachment_link(url).is_some() && crate::media::attachment_link_stale(url, chrono::Utc::now().timestamp()) {
+        app.parity_request(crate::commands::ParityRequest::RefreshAttachmentUrl(url.to_owned()), cx, {
+            let url = url.to_owned();
+            move |_, r, cx| match r {
+                Ok(crate::commands::ParityReply::Url(u)) => cx.open_url(&u),
+                _ => cx.open_url(&url),
+            }
+        });
+        return;
+    }
     if trusted(app, text, url) {
         cx.open_url(url);
         return;

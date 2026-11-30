@@ -1003,15 +1003,20 @@ impl Backend for DiscordBackend {
 
     fn nav(&self, req: crate::ui::home::data::NavRequest) -> BoxFuture<crate::ui::home::data::NavReply> {
         self.with_session(move |_, s| async move {
-            if let crate::ui::home::data::NavRequest::AckGuild(g) = req
+            if let crate::ui::home::data::NavRequest::AckGuilds(guilds) = &req
                 && !acks_disabled()
             {
                 let now = chrono::Utc::now().timestamp_millis().max(0) as u64;
                 let entries = {
                     let mut a = s.adapter.lock();
-                    let entries = nav::guild_read_states(&s.cache, &a.prefs.ctx(), sf(g), now);
-                    for (c, m) in &entries {
-                        a.mark_read(*c, *m);
+                    let ctx = a.prefs.ctx();
+                    let entries: Vec<(u64, u64, u64)> = guilds.iter().flat_map(|g| nav::guild_read_states(&s.cache, &ctx, sf(*g), now)).collect();
+                    for &(c, m, t) in &entries {
+                        if t == convert::READ_STATE_GUILD_EVENT {
+                            a.prefs.events.ack(c, m);
+                        } else {
+                            a.mark_read(c, m);
+                        }
                     }
                     entries
                 };

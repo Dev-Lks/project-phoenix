@@ -159,7 +159,7 @@ pub enum NavRequest {
     MessageRequest { channel: Id, accept: bool },
     RejectMessageRequests(Vec<Id>),
     AckChannel(Id),
-    AckGuild(Id),
+    AckGuilds(Vec<Id>),
     Mute { guild: Option<Id>, channel: Option<Id>, muted: bool, secs: Option<u32> },
     NotifyLevel { guild: Option<Id>, channel: Option<Id>, level: u8 },
     GuildNotify { guild: Id, fields: serde_json::Value },

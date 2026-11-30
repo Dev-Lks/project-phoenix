@@ -437,6 +437,79 @@ fn snowflake_value(v: &Value) -> Option<u64> {
     }
 }
 
+pub const READ_STATE_GUILD_EVENT: u64 = 1;
+
+#[derive(Default, Debug)]
+pub struct EventReads {
+    pub acked: HashMap<u64, u64>,
+    pub latest: HashMap<u64, u64>,
+    pub gone: HashSet<u64>,
+}
+
+impl EventReads {
+    pub fn from_read_state(v: Option<&Value>) -> Self {
+        let mut out = Self::default();
+        let entries = match v {
+            Some(Value::Array(a)) => a,
+            Some(Value::Object(o)) => match o.get("entries") {
+                Some(Value::Array(a)) => a,
+                _ => return out,
+            },
+            _ => return out,
+        };
+        for e in entries {
+            if e.get("read_state_type").and_then(Value::as_u64) != Some(READ_STATE_GUILD_EVENT) {
+                continue;
+            }
+            let Some(g) = e.get("id").and_then(snowflake_value) else { continue };
+            out.acked.insert(g, e.get("last_acked_id").and_then(snowflake_value).unwrap_or(0));
+        }
+        out
+    }
+
+    pub fn ack(&mut self, guild: u64, event: u64) -> bool {
+        let e = self.acked.entry(guild).or_default();
+        let moved = *e != event;
+        *e = event;
+        moved
+    }
+
+    pub fn on_event(&mut self, data: &Value, me: u64, deleted: bool) -> Option<u64> {
+        let g = data.get("guild_id").and_then(snowflake_value)?;
+        let ev = data.get("id").and_then(snowflake_value)?;
+        if deleted || !matches!(data.get("status").and_then(Value::as_u64), Some(1 | 2)) {
+            self.gone.insert(ev);
+            return Some(g);
+        }
+        self.gone.remove(&ev);
+        if data.get("creator_id").and_then(snowflake_value) == Some(me) {
+            self.ack(g, ev);
+        }
+        let l = self.latest.entry(g).or_default();
+        *l = (*l).max(ev);
+        Some(g)
+    }
+
+    pub fn last_event(&self, g: &api::Guild) -> Option<u64> {
+        g.guild_scheduled_events
+            .iter()
+            .filter(|e| matches!(e.get("status").and_then(Value::as_u64), Some(1 | 2)))
+            .filter_map(|e| e.get("id").and_then(snowflake_value))
+            .chain(self.latest.get(&g.id.0).copied())
+            .filter(|e| !self.gone.contains(e))
+            .max()
+    }
+
+    pub fn unread(&self, g: &api::Guild) -> Option<u64> {
+        let last = self.last_event(g)?;
+        let acked = self.acked.get(&g.id.0).copied().or_else(|| {
+            let joined = chrono::DateTime::parse_from_rfc3339(g.joined_at.as_deref()?).ok()?;
+            Some(crate::ui::inbox_unreads::snowflake_from_ms(joined.timestamp_millis().max(0) as u64))
+        });
+        (last > acked.unwrap_or(0)).then_some(last)
+    }
+}
+
 pub fn parse_read_state(v: Option<&Value>) -> HashMap<u64, ReadMark> {
     let mut out = HashMap::new();
     let entries = match v {
@@ -655,6 +728,7 @@ fn channel_kind(k: api::ChannelType) -> Option<model::ChannelKind> {
 pub struct ReadCtx<'a> {
     pub reads: &'a HashMap<u64, ReadMark>,
     pub mutes: &'a MuteSettings,
+    pub events: &'a EventReads,
 }
 
 impl ReadCtx<'_> {
@@ -791,6 +865,7 @@ pub fn roles(g: &api::Guild) -> Vec<model::Role> {
 pub fn guild_with_threads(cache: &Cache, g: &api::Guild, channels: &[model::Channel], rc: &ReadCtx) -> model::Guild {
     let muted = rc.mutes.guilds.contains(&g.id.0);
     let mut out = guild(g, channels, muted);
+    out.unread |= !muted && rc.events.unread(g).is_some();
     for t in cache.guild_channels(g.id) {
         let Some(m) = t.member.as_ref() else { continue };
         if !t.kind.is_thread() || t.thread_metadata.as_ref().is_some_and(|m| m.archived) {
@@ -849,12 +924,14 @@ pub struct Prefs {
     pub reads: HashMap<u64, ReadMark>,
     pub mutes: MuteSettings,
     pub blocked: HashSet<u64>,
+    pub events: EventReads,
 }
 
 impl Prefs {
     pub fn from_ready(r: &Ready) -> Self {
         Self {
             reads: parse_read_state(r.read_state.as_ref()),
+            events: EventReads::from_read_state(r.read_state.as_ref()),
             mutes: parse_mutes(r.user_guild_settings.as_ref()),
             blocked: r
                 .relationships
@@ -865,7 +942,7 @@ impl Prefs {
         }
     }
     pub fn ctx(&self) -> ReadCtx<'_> {
-        ReadCtx { reads: &self.reads, mutes: &self.mutes }
+        ReadCtx { reads: &self.reads, mutes: &self.mutes, events: &self.events }
     }
 }
 
@@ -1490,6 +1567,21 @@ impl Adapter {
                 }
                 if let Some(acts) = all.and_then(|s| s.get("activities")).and_then(Value::as_array) {
                     out.push(AppEvent::Activities { user: id(self.me), activities: crate::presence::parse_activities(acts) });
+                }
+            }
+            GatewayEvent::Unknown { name, data } if name == "GUILD_FEATURE_ACK" => {
+                if data.get("ack_type").and_then(Value::as_u64) == Some(READ_STATE_GUILD_EVENT)
+                    && let (Some(g), Some(ev)) = (data.get("resource_id").and_then(snowflake_value), data.get("entity_id").and_then(snowflake_value))
+                    && self.prefs.events.ack(g, ev)
+                {
+                    self.guild_state(cache, api::Snowflake(g), &mut out);
+                }
+            }
+            GatewayEvent::Unknown { name, data }
+                if matches!(name.as_str(), "GUILD_SCHEDULED_EVENT_CREATE" | "GUILD_SCHEDULED_EVENT_UPDATE" | "GUILD_SCHEDULED_EVENT_DELETE") =>
+            {
+                if let Some(g) = self.prefs.events.on_event(data, self.me.0, name == "GUILD_SCHEDULED_EVENT_DELETE") {
+                    self.guild_state(cache, api::Snowflake(g), &mut out);
                 }
             }
             GatewayEvent::Unknown { name, data } if name == "USER_GUILD_SETTINGS_UPDATE" => {

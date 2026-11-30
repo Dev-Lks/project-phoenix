@@ -72,7 +72,7 @@ impl Backend for Probe {
         self.mock.mark_unread(channel, last_read)
     }
     fn nav(&self, req: NavRequest) -> BoxFuture<NavReply> {
-        if matches!(req, NavRequest::AckChannel(_) | NavRequest::AckGuild(_)) {
+        if matches!(req, NavRequest::AckChannel(_) | NavRequest::AckGuilds(_)) {
             self.ack();
         }
         self.mock.nav(req)

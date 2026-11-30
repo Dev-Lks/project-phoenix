@@ -299,3 +299,48 @@ fn hide_muted_keeps_the_client_category_headers() {
     assert!(!keep(false, true, &[true]));
     assert!(!keep(false, false, &[true, true]));
 }
+
+#[test]
+fn guild_event_read_state_lights_the_guild_until_acked() {
+    let rs = serde_json::json!({"entries": [
+        {"id": "1369382919948210248", "read_state_type": 1, "last_acked_id": "1446201930290413500", "badge_count": 0},
+        {"id": "1369382919948210249", "read_state_type": 0, "last_message_id": "1446201930290413600"}
+    ]});
+    let mut ev = EventReads::from_read_state(Some(&rs));
+    assert_eq!(ev.acked.get(&1369382919948210248), Some(&1446201930290413500));
+    assert_eq!(ev.acked.len(), 1);
+    let g = api::Guild {
+        id: api::Snowflake(1369382919948210248),
+        guild_scheduled_events: vec![
+            serde_json::json!({"id": "1446201930290413588", "status": 1}),
+            serde_json::json!({"id": "1446201930290413700", "status": 3}),
+        ],
+        ..Default::default()
+    };
+    assert_eq!(ev.unread(&g), Some(1446201930290413588));
+    assert!(ev.ack(1369382919948210248, 1446201930290413588));
+    assert_eq!(ev.unread(&g), None);
+    let new = serde_json::json!({"guild_id": "1369382919948210248", "id": "1446201930290413800", "status": 1, "creator_id": "7"});
+    assert_eq!(ev.on_event(&new, 8, false), Some(1369382919948210248));
+    assert_eq!(ev.unread(&g), Some(1446201930290413800));
+    assert_eq!(ev.on_event(&new, 8, true), Some(1369382919948210248));
+    assert_eq!(ev.unread(&g), None);
+    let mine = serde_json::json!({"guild_id": "1369382919948210248", "id": "1446201930290413900", "status": 1, "creator_id": "8"});
+    ev.on_event(&mine, 8, false);
+    assert_eq!(ev.unread(&g), None);
+}
+
+#[test]
+fn guild_feature_ack_from_another_client_clears_the_event_dot() {
+    let mut a = Adapter::new(api::Snowflake(8), Prefs::from_ready(&Ready::default()));
+    let cache = Cache::default();
+    let out = a.map(
+        &cache,
+        &GatewayEvent::Unknown {
+            name: "GUILD_FEATURE_ACK".into(),
+            data: serde_json::json!({"ack_type": 1, "entity_id": "1446201930290413588", "resource_id": "1369382919948210248"}),
+        },
+    );
+    assert_eq!(a.prefs.events.acked.get(&1369382919948210248), Some(&1446201930290413588));
+    assert!(out.iter().any(|e| matches!(e, AppEvent::GuildChannels { .. })));
+}

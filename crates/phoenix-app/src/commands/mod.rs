@@ -169,6 +169,7 @@ pub enum ParityRequest {
     ModalSubmit { guild: Option<Id>, channel: Id, app: Id, modal: Id, custom_id: String, fields: Vec<(String, String)> },
     Mentions { before: Option<Id>, guild: Option<Id>, everyone: bool, roles: bool },
     DismissMention(Id),
+    RefreshAttachmentUrl(String),
     SavedMessages,
     ScheduledMessages,
     ContentInventory,
@@ -253,6 +254,7 @@ pub enum ParityReply {
     Onboarding(Vec<OnboardingPrompt>),
     Guide(Box<guide::GuildGuide>),
     Thread(crate::model::Channel),
+    Url(String),
 }
 
 pub struct Resync(pub ReadyData);

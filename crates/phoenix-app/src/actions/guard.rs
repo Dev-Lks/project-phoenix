@@ -100,6 +100,7 @@ pub fn read_only_parity(req: &ParityRequest) -> bool {
             | ParityRequest::Mentions { .. }
             | ParityRequest::SavedMessages
             | ParityRequest::ScheduledMessages
+            | ParityRequest::RefreshAttachmentUrl(_)
     )
 }
 
