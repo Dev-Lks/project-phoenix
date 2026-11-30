@@ -75,6 +75,7 @@ thread_local! {
     static HOME: RefCell<Option<std::rc::Rc<Home>>> = const { RefCell::new(None) };
     static CAROUSEL: RefCell<std::collections::HashMap<usize, usize>> = RefCell::new(std::collections::HashMap::new());
     static REQUESTED: Cell<bool> = const { Cell::new(false) };
+    static WISH_REQUESTED: Cell<bool> = const { Cell::new(false) };
     static TAB: Cell<usize> = const { Cell::new(0) };
     static ORBS_HOME: RefCell<Option<std::rc::Rc<Home>>> = const { RefCell::new(None) };
     static ORBS_REQUESTED: Cell<bool> = const { Cell::new(false) };
@@ -177,6 +178,23 @@ fn start_wish_click(id: SharedString, cx: &mut Context<PhoenixApp>) {
     .detach();
 }
 
+pub(crate) fn ensure_wishlist(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    if WISH_REQUESTED.with(|r| r.replace(true)) {
+        return;
+    }
+    let wishlist = app.backend.wishlist(app.me.id);
+    cx.spawn(async move |this, cx| {
+        let items = wishlist.await.unwrap_or_default();
+        WISHED.with(|w| *w.borrow_mut() = items);
+        let _ = this.update(cx, |_, cx| cx.notify());
+    })
+    .detach();
+}
+
+pub fn wishlist_empty() -> bool {
+    WISHED.with(|w| w.borrow().is_empty())
+}
+
 pub fn wished(sku: u64) -> Option<crate::ui::profile_wishlist::WishItem> {
     let sku = sku.to_string();
     WISHED.with(|w| w.borrow().iter().find(|it| it.sku.as_ref() == sku).cloned())
@@ -253,45 +271,67 @@ fn categories(v: &Value) -> impl Iterator<Item = &Value> {
     v.get("categories").and_then(Value::as_array).into_iter().flatten()
 }
 
-pub fn parse_collection_sale(b: &Value) -> Option<CollectionSale> {
-    let promo = b.get("collection_sale").or_else(|| b.get("promotion"))?;
-    let percent_off = promo.get("percent_off").and_then(Value::as_u64).filter(|&p| p > 0)? as u32;
-    let ends_at = promo
-        .get("ends_at")
-        .and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()).map(|dt| dt.timestamp())))?;
-    let style = match promo.get("countdown_style").and_then(Value::as_str) {
-        Some("LIGHT" | "light") => CountdownStyle::Light,
-        Some("GRADIENT_V1" | "gradient_v1") => CountdownStyle::GradientV1,
-        Some("TRANSPARENT" | "transparent") => CountdownStyle::Transparent,
-        _ => CountdownStyle::Dark,
-    };
-    let show_cta = promo.get("show_countdown_cta").and_then(Value::as_bool).unwrap_or(true);
-    let align_left = matches!(promo.get("countdown_position").and_then(Value::as_str), Some("LEFT" | "left"));
-    let collection_name = promo
-        .get("collection_name")
-        .or_else(|| b.get("name"))
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned()
-        .into();
-    let category = promo
-        .get("category_sku_id")
-        .or_else(|| b.get("category_sku_id"))
-        .and_then(Value::as_str)
-        .and_then(|s| s.parse().ok());
-    Some(CollectionSale { collection_name, category, percent_off, ends_at, style, show_cta, align_left })
+fn rfc3339(v: Option<&Value>) -> Option<i64> {
+    v?.as_str().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()).map(|dt| dt.timestamp())
 }
 
-pub fn countdown_parts(remaining_secs: u64) -> [(u8, u8); 4] {
+pub fn promotion_sale(promos: &Value, b: &Value, now: i64) -> Option<CollectionSale> {
+    let category = b.get("category_sku_id")?.as_str()?;
+    promos.get("promotions").and_then(Value::as_array).into_iter().flatten().find_map(|p| {
+        let meta = p.get("tenant_metadata")?.get("collectibles")?;
+        if meta.get("type")?.as_str()? != "COLLECTION_SALE" || meta.get("collection_id")?.as_str()? != category {
+            return None;
+        }
+        let discount = p.get("reward_config")?.get("discount")?;
+        if discount.get("type")?.as_u64()? != DISCOUNT_PERCENT || discount.get("fiat_enabled")?.as_bool() != Some(true) {
+            return None;
+        }
+        let percent_off = u32::try_from(discount.get("amount")?.as_u64()?).ok().filter(|&n| n > 0)?;
+        let ends_at = rfc3339(p.get("ends_at"))?;
+        if rfc3339(p.get("starts_at")).is_some_and(|s| s > now) || ends_at <= now {
+            return None;
+        }
+        let style = match meta.get("countdown_style").and_then(Value::as_str) {
+            Some("LIGHT") => CountdownStyle::Light,
+            Some("GRADIENT_V1") => CountdownStyle::GradientV1,
+            Some("TRANSPARENT") => CountdownStyle::Transparent,
+            _ => CountdownStyle::Dark,
+        };
+        Some(CollectionSale {
+            collection_name: b.get("name").and_then(Value::as_str).unwrap_or_default().to_owned().into(),
+            category: category.parse().ok(),
+            percent_off,
+            ends_at,
+            style,
+            show_cta: meta.get("show_countdown_cta").and_then(Value::as_bool).unwrap_or(true),
+            align_left: meta.get("countdown_position").and_then(Value::as_str) == Some("LEFT"),
+        })
+    })
+}
+
+const DISCOUNT_PERCENT: u64 = 2;
+
+const CARD_AVATAR: &str = "https://discord.com/assets/d11a9f2f62494f22.png";
+
+pub fn is_decoration(product: &Value) -> bool {
+    product.get("items").and_then(Value::as_array).is_some_and(|i| i.len() == 1 && i[0].get("type").and_then(Value::as_u64) == Some(0))
+}
+
+pub fn countdown_parts(remaining_secs: u64) -> Vec<(u8, u8)> {
     let d = (remaining_secs / 86_400).min(99);
     let h = (remaining_secs % 86_400) / 3_600;
     let m = (remaining_secs % 3_600) / 60;
     let s = remaining_secs % 60;
     let pair = |n: u64| ((n / 10) as u8, (n % 10) as u8);
-    [pair(d), pair(h), pair(m), pair(s)]
+    let all = [pair(d), pair(h), pair(m), pair(s)];
+    all[usize::from(d == 0)..].to_vec()
 }
 
 pub fn parse_home(home: &Value, catalog: &Value) -> Home {
+    parse_home_with(home, catalog, &Value::Null, 0)
+}
+
+pub fn parse_home_with(home: &Value, catalog: &Value, promos: &Value, now: i64) -> Home {
     let mut cards = std::collections::HashMap::new();
     for c in categories(catalog).chain(categories(home)) {
         let bg = url(c, "pdp_bg_url");
@@ -310,7 +350,7 @@ pub fn parse_home(home: &Value, catalog: &Value) -> Home {
                 logo: url(b, "hero_logo_url"),
                 backdrop: b.get("banner_display_config").and_then(|c| c.get("background_style")).and_then(Value::as_str).and_then(backdrop),
                 skus: skus(b, "ranked_sku_ids"),
-                sale: parse_collection_sale(b),
+                sale: promotion_sale(promos, b, now),
             }),
             Some(1) => blocks.push(Block::Marketing(
                 b.get("subblocks")
@@ -421,13 +461,7 @@ fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if REQUESTED.with(|r| r.replace(true)) {
         return;
     }
-    let wishlist = app.backend.wishlist(app.me.id);
-    cx.spawn(async move |this, cx| {
-        let items = wishlist.await.unwrap_or_default();
-        WISHED.with(|w| *w.borrow_mut() = items);
-        let _ = this.update(cx, |_, cx| cx.notify());
-    })
-    .detach();
+    ensure_wishlist(app, cx);
     let orbs = app.backend.orbs_balance();
     cx.spawn(async move |this, cx| {
         if let Ok(b) = orbs.await {
@@ -438,15 +472,22 @@ fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
     .detach();
     let fut = app.backend.shop_storefront();
     let home = app.backend.shop_home();
+    let promos = app.backend.storefront_promotions();
     cx.spawn(async move |this, cx| {
         let v = fut.await.unwrap_or(Value::Null);
         let h = home.await.unwrap_or(Value::Null);
-        let built = cx.background_executor().spawn(async move { (parse(&v), parse_home(&h, &v), crate::ui::shop_collection::parse_categories(&v)) }).await;
+        let p = promos.await.unwrap_or(Value::Null);
+        let now = chrono::Utc::now().timestamp();
+        let built = cx.background_executor().spawn(async move { (parse(&v), parse_home_with(&h, &v, &p, now), crate::ui::shop_collection::parse_categories(&v)) }).await;
+        let ticking = built.1.blocks.iter().any(|b| matches!(b, Block::Hero { sale: Some(_), .. }));
         let skus = home_skus(&built.1);
         CARDS.with(|c| *c.borrow_mut() = Some(built.0));
         HOME.with(|c| *c.borrow_mut() = Some(std::rc::Rc::new(built.1)));
         CATEGORIES.with(|c| *c.borrow_mut() = std::rc::Rc::new(built.2));
         let _ = this.update(cx, |_, cx| cx.notify());
+        if ticking {
+            tick_countdown(this.clone(), cx);
+        }
         for chunk in skus.chunks(PRICING_CHUNK) {
             let Ok(fut) = this.update(cx, |a, _| a.backend.storefront_pricing(chunk.to_vec())) else { return };
             let Ok(v) = fut.await else { continue };
@@ -456,6 +497,25 @@ fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
             }
             SALES.with(|m| m.borrow_mut().extend(sales));
             let _ = this.update(cx, |_, cx| cx.notify());
+        }
+    })
+    .detach();
+}
+
+fn tick_countdown(this: gpui::WeakEntity<PhoenixApp>, cx: &gpui::AsyncApp) {
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+            let now = chrono::Utc::now().timestamp();
+            let live = HOME.with(|h| h.borrow().as_ref().is_some_and(|h| h.blocks.iter().any(|b| matches!(b, Block::Hero { sale: Some(s), .. } if s.ends_at > now - 1))));
+            let alive = this.update(cx, |a, cx| {
+                if a.selected_guild.is_none() && a.nav.home == crate::ui::home::data::HomeView::Shop && TAB.with(Cell::get) == 0 && COLLECTION.with(Cell::get).is_none() {
+                    cx.notify();
+                }
+            });
+            if alive.is_err() || !live {
+                break;
+            }
         }
     })
     .detach();
@@ -751,6 +811,7 @@ pub(crate) fn card_sized(app: &PhoenixApp, k: &ShopCard, width: f32, height: f32
     let wish = wished(k.sku);
     let sku = k.sku;
     let card_key = crate::ui::states::key(("shop-card", group.as_ref()));
+    let deco = is_decoration(&k.product);
     crate::ui::states::track(div().id(group.clone()), card_key)
         .group(group.clone())
         .w(z(width))
@@ -786,7 +847,17 @@ pub(crate) fn card_sized(app: &PhoenixApp, k: &ShopCard, width: f32, height: f32
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(img(u.to_string()).size(z(150.)).object_fit(gpui::ObjectFit::Contain));
+                    .child(if deco {
+                        div()
+                            .relative()
+                            .size(z(144.))
+                            .flex_none()
+                            .child(img(CARD_AVATAR).absolute().top(z(12.)).left(z(12.)).size(z(120.)).rounded_full())
+                            .child(img(u.to_string()).absolute().inset_0().size(z(144.)))
+                            .into_any_element()
+                    } else {
+                        img(u.to_string()).size(z(150.)).object_fit(gpui::ObjectFit::Contain).into_any_element()
+                    });
                 crate::ui::states::eased_fade(card_key, 250, crate::ui::states::EASE, lift, |d, t| d.top(z(-6. * t)).bottom(z(6. * t)))
             }))
             .child(div().absolute().left_0().right_0().bottom_0().h(z(146.)).bg(gpui::linear_gradient(
@@ -895,7 +966,8 @@ pub(crate) fn card_sized(app: &PhoenixApp, k: &ShopCard, width: f32, height: f32
                 .child(
                     div()
                         .relative()
-                        .h(z(46.))
+                        .h(z(24.))
+                        .group_hover(group.clone(), |s| s.h(z(46.)))
                         .child(
                             div()
                                 .absolute()
@@ -1189,8 +1261,8 @@ fn countdown_banner(sale: &CollectionSale, now_secs: i64, cx: &mut Context<Phoen
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(z(20.))
-                .line_height(z(24.))
+                .text_size(z(24.))
+                .line_height(z(20.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(num_fg)
                 .child(d.to_string())
@@ -1212,8 +1284,8 @@ fn countdown_banner(sale: &CollectionSale, now_secs: i64, cx: &mut Context<Phoen
         .child(div().flex().when(sale.align_left, |d| d.justify_start()).when(!sale.align_left, |d| d.justify_center()).child(timer))
         .child(
             div()
-                .text_size(z(14.))
-                .line_height(z(18.))
+                .text_size(z(16.))
+                .line_height(z(20.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(copy_fg)
                 .when(!sale.align_left, |d| d.text_center())
@@ -1231,9 +1303,9 @@ fn countdown_banner(sale: &CollectionSale, now_secs: i64, cx: &mut Context<Phoen
                     .items_center()
                     .justify_center()
                     .cursor_pointer()
-                    .text_size(z(14.))
-                    .line_height(z(18.))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(z(16.))
+                    .line_height(z(20.))
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(cta_fg)
                     .on_click(cx.listener(move |_, _, _, cx| {
                         if let Some(c) = category {
@@ -1676,31 +1748,45 @@ mod tests {
     }
 
     #[test]
+    fn decoration_cards_get_the_avatar_preview() {
+        assert!(super::is_decoration(&serde_json::json!({"items": [{"type": 0}]})));
+        assert!(!super::is_decoration(&serde_json::json!({"items": [{"type": 2}]})));
+        assert!(!super::is_decoration(&serde_json::json!({"items": [{"type": 0}, {"type": 1}]})));
+    }
+
+    #[test]
     fn countdown_splits_days_hours_minutes_seconds() {
-        assert_eq!(super::countdown_parts(0), [(0, 0), (0, 0), (0, 0), (0, 0)]);
+        assert_eq!(super::countdown_parts(0), [(0, 0), (0, 0), (0, 0)]);
+        assert_eq!(super::countdown_parts(6 * 3_600 + 59 * 60), [(0, 6), (5, 9), (0, 0)]);
         assert_eq!(super::countdown_parts(2 * 86_400 + 13 * 3_600 + 45 * 60 + 9), [(0, 2), (1, 3), (4, 5), (0, 9)]);
         assert_eq!(super::countdown_parts(120 * 86_400), [(9, 9), (0, 0), (0, 0), (0, 0)]);
     }
 
     #[test]
-    fn parses_collection_sale_promotion() {
-        let b = serde_json::json!({
-            "name": "Dark Mode Friday",
-            "category_sku_id": "42",
-            "collection_sale": {
-                "percent_off": 25,
-                "ends_at": "2026-12-01T00:00:00Z",
-                "countdown_style": "LIGHT",
-                "show_countdown_cta": true,
-                "countdown_position": "LEFT"
-            }
-        });
-        let s = super::parse_collection_sale(&b).expect("sale");
+    fn the_hero_sale_comes_from_the_storefront_promotions() {
+        let promos = serde_json::json!({"promotions": [{
+            "id": "1569497511247347803",
+            "application_id": "1096190356233670716",
+            "reward_config": {"discount": {"type": 2, "amount": 25, "fiat_enabled": true}},
+            "starts_at": "2026-11-23T16:45:00+00:00",
+            "ends_at": "2026-12-01T07:59:00+00:00",
+            "tenant_metadata": {"collectibles": {"type": "COLLECTION_SALE", "collection_id": "42", "countdown_style": "LIGHT", "show_countdown_cta": true, "countdown_position": "RIGHT"}}
+        }]});
+        let b = serde_json::json!({"type": 0, "name": "Dark Mode Friday", "category_sku_id": "42"});
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-30T01:00:00+00:00").unwrap().timestamp();
+        let s = super::promotion_sale(&promos, &b, now).expect("sale");
         assert_eq!(s.collection_name.as_ref(), "Dark Mode Friday");
         assert_eq!(s.category, Some(42));
         assert_eq!(s.percent_off, 25);
         assert_eq!(s.style, super::CountdownStyle::Light);
-        assert!(s.show_cta && s.align_left);
+        assert!(s.show_cta && !s.align_left);
+        assert_eq!(s.ends_at - now, 86_400 + 6 * 3600 + 59 * 60);
+        let other = serde_json::json!({"type": 0, "name": "x", "category_sku_id": "7"});
+        assert!(super::promotion_sale(&promos, &other, now).is_none());
+        let after = chrono::DateTime::parse_from_rfc3339("2026-12-01T08:00:00+00:00").unwrap().timestamp();
+        assert!(super::promotion_sale(&promos, &b, after).is_none());
+        let before = chrono::DateTime::parse_from_rfc3339("2026-11-20T00:00:00+00:00").unwrap().timestamp();
+        assert!(super::promotion_sale(&promos, &b, before).is_none());
     }
 
     #[test]

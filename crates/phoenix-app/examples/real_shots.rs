@@ -558,6 +558,9 @@ impl Backend for ReadOnly {
     fn storefront_pricing(&self, skus: Vec<u64>) -> BoxFuture<serde_json::Value> {
         self.0.storefront_pricing(skus)
     }
+    fn storefront_promotions(&self) -> BoxFuture<serde_json::Value> {
+        self.0.storefront_promotions()
+    }
     fn shop_search(&self, query: String) -> BoxFuture<serde_json::Value> {
         self.0.shop_search(query)
     }

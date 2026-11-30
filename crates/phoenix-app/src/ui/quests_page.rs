@@ -826,9 +826,12 @@ pub fn columns(width: f32) -> usize {
 fn header_bar(cx: &mut Context<PhoenixApp>) -> AnyElement {
     let balance = BALANCE.with(|b| b.get());
     let claimed_tab = CLAIMED_TAB.with(|c| c.get());
-    let tab = |id: &'static str, label: SharedString, _on: bool, claimed: bool| {
+    let tab = |id: &'static str, label: SharedString, on: bool, claimed: bool| {
         div()
             .id(id)
+            .border_b_2()
+            .border_color(if on { tk(idx::ICON_STRONG) } else { gpui::transparent_black() })
+            .when(!on, |d| d.hover(|s| s.border_color(tk(idx::BRAND_500))))
             .on_click(move |_, w, _| {
                 CLAIMED_TAB.with(|c| c.set(claimed));
                 POPOUT.with(|p| p.set(None));
@@ -878,8 +881,8 @@ fn sponsored_hero(h: Sponsored, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let btn = |id: &'static str, light: bool| {
         div()
             .id(id)
-            .h(z(40.))
-            .px(z(16.))
+            .h(z(38.))
+            .px(z(15.))
             .rounded(z(8.))
             .flex()
             .items_center()
@@ -911,9 +914,18 @@ fn sponsored_hero(h: Sponsored, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .border_1()
         .border_color(tk(idx::BORDER_SUBTLE))
         .bg(gpui::black())
-        .children(h.image.clone().map(|u| img(u).absolute().inset_0().size_full().rounded(z(16.)).object_fit(gpui::ObjectFit::Cover)))
-        .child(div().absolute().inset_0().bg(gpui::linear_gradient(0., gpui::linear_color_stop(gpui::black().opacity(0.7), 0.), gpui::linear_color_stop(gpui::black().opacity(0.), 0.6))))
-        .children(h.sponsor.clone().map(|u| img(u).absolute().top(z(32.)).left(z(32.)).h(z(32.)).max_w(z(160.)).object_fit(gpui::ObjectFit::Contain)))
+        .children(h.image.clone().map(|u| img(u).absolute().top_0().bottom_0().right_0().w_full().min_w(z(HERO_ASSET_MIN_W)).object_fit(gpui::ObjectFit::Cover)))
+        .child(div().absolute().top_0().bottom_0().left_0().w(z(192.)).bg(gpui::linear_gradient(
+            90.,
+            gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER), 0.),
+            gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER).opacity(0.83), 1.),
+        )))
+        .child(div().absolute().top_0().bottom_0().left(z(192.)).w(z(408.)).bg(gpui::linear_gradient(
+            90.,
+            gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER).opacity(0.83), 0.),
+            gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER).opacity(0.), 1.),
+        )))
+        .children(h.sponsor.clone().map(|u| img(u).absolute().top(z(32.)).left(z(32.)).h(z(56.)).max_w(z(132.)).object_fit(gpui::ObjectFit::Contain)))
         .child(
             div()
                 .absolute()
@@ -922,11 +934,10 @@ fn sponsored_hero(h: Sponsored, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .px(z(8.))
                 .py(z(4.))
                 .rounded(z(8.))
-                .bg(gpui::black().opacity(0.56))
-                .text_size(z(12.))
-                .line_height(z(16.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(gpui::white())
+                .bg(gpui::black().opacity(0.5))
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .text_color(tk(idx::TEXT_STRONG))
                 .child(crate::t!("quests.sponsored")),
         )
         .child(
@@ -938,14 +949,22 @@ fn sponsored_hero(h: Sponsored, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .flex_col()
                 .justify_end()
                 .gap(z(16.))
-                .child(text(44., 44., FontWeight::BOLD, tk(idx::TEXT_STRONG), h.title.to_uppercase()))
-                .when(!h.subtitle.is_empty(), |d| d.child(text(16., 20., FontWeight::NORMAL, tk(idx::TEXT_STRONG), h.subtitle.clone()).opacity(0.8)))
+                .child(
+                    div()
+                        .max_w(z(540.))
+                        .flex()
+                        .flex_col()
+                        .gap(z(8.))
+                        .child(text(44., 44., FontWeight::BOLD, tk(idx::TEXT_STRONG), h.title.to_uppercase()).font_family(crate::fonts::display_family(crate::fonts::NITRO)))
+                        .when(!h.subtitle.is_empty(), |d| d.child(text(16., 20., FontWeight::NORMAL, tk(idx::TEXT_STRONG), h.subtitle.clone()).opacity(0.8))),
+                )
                 .child(row),
         )
         .into_any_element()
 }
 
 const HERO_H: f32 = 500.;
+const HERO_ASSET_MIN_W: f32 = 1234.;
 
 fn hero(cx: &mut Context<PhoenixApp>) -> AnyElement {
     if let Some(h) = HERO.with(|h| h.borrow().as_ref().and_then(|h| h.sponsored.clone())) {
