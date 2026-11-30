@@ -606,6 +606,9 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     let zoom = crate::theme::zoom();
 
     let stage = ch.kind == ChannelKind::Stage;
+    if stage {
+        crate::ui::stage::ensure_search(window, cx);
+    }
     let mut tiles = call_tiles(app, ch_id, &crate::ui::stage::tile_users(app, ch));
     if stage {
         tiles.retain(|t| !t.invite);

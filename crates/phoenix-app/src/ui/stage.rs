@@ -22,6 +22,28 @@ thread_local! {
     static SIDEBAR: Cell<Option<Id>> = const { Cell::new(None) };
     static START_SKIPPED: Cell<Option<Id>> = const { Cell::new(None) };
     static LEAVE_MENU: Cell<Option<Point<Pixels>>> = const { Cell::new(None) };
+    static QUERY: std::cell::RefCell<Option<gpui::Entity<gpui_component::input::InputState>>> = const { std::cell::RefCell::new(None) };
+}
+
+pub fn ensure_search(window: &mut Window, cx: &mut Context<PhoenixApp>) {
+    if QUERY.with(|q| q.borrow().is_some()) {
+        return;
+    }
+    let input = cx.new(|cx| gpui_component::input::InputState::new(window, cx).placeholder(crate::t!("stage.search_audience")));
+    cx.observe(&input, |_, _, cx| cx.notify()).detach();
+    QUERY.with(|q| *q.borrow_mut() = Some(input));
+}
+
+fn query(cx: &App) -> String {
+    QUERY.with(|q| q.borrow().as_ref().map(|i| i.read(cx).value().trim().to_string()).unwrap_or_default())
+}
+
+pub fn filter_audience<'a>(query: &str, people: impl IntoIterator<Item = (Id, [&'a str; 3])>) -> Vec<Id> {
+    people
+        .into_iter()
+        .filter(|(_, names)| query.is_empty() || names.iter().any(|n| !n.is_empty() && crate::ui::search_query::fuzzy(query, n)))
+        .map(|(u, _)| u)
+        .collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -395,7 +417,18 @@ pub fn sidebar(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> Option
     }
     let mods = can_mute(app, chan);
     let reqs = requests(chan);
-    let crowd = audience(app, chan);
+    let all = audience(app, chan);
+    let q = if mods { query(cx) } else { String::new() };
+    let searching = !q.is_empty();
+    let names: Vec<(Id, [String; 3])> = all
+        .iter()
+        .map(|&u| {
+            let user = app.users.get(&u);
+            let field = |f: fn(&crate::model::User) -> &SharedString| user.map(|x| f(x).to_string()).unwrap_or_default();
+            (u, [field(|x| &x.name), field(|x| &x.display_name), app.member_nick(u).map(|n| n.to_string()).unwrap_or_default()])
+        })
+        .collect();
+    let crowd = filter_audience(&q, names.iter().map(|(u, [a, b, c])| (*u, [a.as_str(), b.as_str(), c.as_str()])));
     let mut list = div().id("stage-audience-list").flex_1().min_h_0().px(z(16.)).overflow_y_scroll().flex().flex_col();
     if !reqs.is_empty() {
         list = list.child(section_header(crate::t!("stage.requests_count", n = reqs.len())));
@@ -403,8 +436,17 @@ pub fn sidebar(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> Option
             list = list.child(member_row(app, ch, u, mods, cx));
         }
     }
-    list = list.child(section_header(crate::t!("stage.audience_count", n = crowd.len())));
+    list = list.child(section_header(if searching {
+        crate::t!("stage.audience_filtered", n = crowd.len(), total = all.len())
+    } else {
+        crate::t!("stage.audience_count", n = crowd.len())
+    }));
     if crowd.is_empty() {
+        let (title, body) = if searching {
+            (crate::t!("stage.nobody_found"), crate::t!("stage.no_audience_match", query = q.clone()))
+        } else {
+            (crate::t!("stage.no_listeners"), crate::t!("stage.no_listeners_body"))
+        };
         list = list.child(
             div()
                 .h(z(88.))
@@ -413,8 +455,8 @@ pub fn sidebar(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> Option
                 .items_center()
                 .justify_center()
                 .text_center()
-                .child(text(20., 24., FontWeight::SEMIBOLD, t(idx::TEXT_STRONG), crate::t!("stage.no_listeners")))
-                .child(text(14., 18., FontWeight::NORMAL, t(idx::TEXT_DEFAULT), crate::t!("stage.no_listeners_body")).mt(z(8.))),
+                .child(text(20., 24., FontWeight::SEMIBOLD, t(idx::TEXT_STRONG), title))
+                .child(text(14., 18., FontWeight::NORMAL, t(idx::TEXT_DEFAULT), body).mt(z(8.))),
         );
     }
     for &u in &crowd {
@@ -457,6 +499,18 @@ pub fn sidebar(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> Option
             .rounded_l(z(8.))
             .overflow_hidden()
             .child(header)
+            .when(mods, |d| {
+                d.child(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .flex_col()
+                        .gap(z(20.))
+                        .pt(z(20.))
+                        .px(z(16.))
+                        .child(QUERY.with(|q| crate::ui::modals::server_settings::kit::search_box(q.borrow().as_ref()))),
+                )
+            })
             .child(list)
             .into_any_element(),
     )
@@ -815,6 +869,15 @@ mod tests {
         assert_eq!(rts(f(false, Some(1))), Rts::Awaiting);
         assert_eq!(rts(f(false, None)), Rts::OnStage);
         assert_eq!(rts(f(true, None)), Rts::None);
+    }
+
+    #[test]
+    fn audience_search_matches_username_global_name_or_nick() {
+        let people = [(Id(1), ["roxas", "Roxas", ""]), (Id(2), ["glados", "GLaDOS", "Caroline"]), (Id(3), ["wheatley", "", ""])];
+        assert_eq!(filter_audience("", people), vec![Id(1), Id(2), Id(3)]);
+        assert_eq!(filter_audience("crl", people), vec![Id(2)]);
+        assert_eq!(filter_audience("WHT", people), vec![Id(3)]);
+        assert!(filter_audience("zz", people).is_empty());
     }
 
     #[test]
