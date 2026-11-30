@@ -507,7 +507,7 @@ fn upload_badge(cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
                 .justify_center()
                 .child(
                     svg()
-                        .path(art.ring.to_string_lossy().to_string())
+                        .path(format!("local/{}", art.ring.to_string_lossy()))
                         .size(z(80.))
                         .text_color(c(Palette::INTERACTIVE)),
                 )
@@ -522,7 +522,7 @@ fn upload_badge(cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(svg().path(art.plus.to_string_lossy().to_string()).size(z(24.)).text_color(gpui::white())),
+                        .child(svg().path(format!("local/{}", art.plus.to_string_lossy())).size(z(24.)).text_color(gpui::white())),
                 ),
         );
     } else {
