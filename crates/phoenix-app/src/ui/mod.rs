@@ -1,3 +1,4 @@
+pub mod backdrop;
 pub mod add_server;
 pub mod bidi;
 pub mod role_picker;
