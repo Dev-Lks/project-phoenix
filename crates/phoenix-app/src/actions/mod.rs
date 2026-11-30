@@ -94,6 +94,9 @@ pub fn with_modal<R>(f: impl FnOnce(&mut Option<Modal>) -> R) -> R {
 
 pub fn overlays(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
     crate::ui::modals::prepare(window, cx);
+    if crate::ui::modals::add_account::is_open() {
+        return vec![crate::ui::modals::add_account::render(app, window, cx)];
+    }
     crate::ui::modals::render(app, cx).into_iter().collect()
 }
 

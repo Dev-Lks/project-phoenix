@@ -1,4 +1,5 @@
 pub mod accept_invite;
+pub mod add_account;
 pub mod account_edit;
 pub mod accounts;
 pub mod app_install;
@@ -145,6 +146,7 @@ pub enum Modal {
     CreateEvent(Box<create_event::State>),
     FavThreads(crate::ui::favorites::ThreadSettings),
     SwitchAccounts,
+    AddAccount,
     Ignore(crate::model::Id),
     GdmCleanup(gdm_cleanup::Cleanup),
     CustomStatus(custom_status::CustomStatus),
@@ -309,6 +311,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             Modal::CreateEvent(s) => create_event::render(app, s, cx),
             Modal::FavThreads(s) => crate::ui::favorites::render_thread_settings(s, cx),
             Modal::SwitchAccounts => accounts::render(app, cx),
+            Modal::AddAccount => return None,
             Modal::Ignore(u) => ignore::render(app, *u, cx),
             Modal::GdmCleanup(s) => gdm_cleanup::render(app, s, cx),
             Modal::CustomStatus(s) => custom_status::render(app, s, cx),

@@ -698,10 +698,23 @@ impl PhoenixApp {
 
     pub fn add_account(&mut self, cx: &mut Context<Self>) {
         crate::actions::close_modal();
-        self.logout(cx);
+        self.people.close_overlays();
+        self.login_error = None;
+        self.login_account = None;
+        self.login_mfa_step = false;
+        self.login_with_token = false;
+        self.login_ui.adding = true;
+        self.login_ui.clear_fields = true;
+        self.login_ui.qr = crate::auth::QrState::Idle;
+        crate::actions::open_modal(crate::ui::modals::Modal::AddAccount, None);
+        cx.notify();
     }
 
     pub fn apply_ready(&mut self, r: ReadyData, cx: &mut Context<Self>) {
+        if self.login_ui.adding {
+            crate::actions::close_modal();
+            crate::ui::modals::add_account::end(self);
+        }
         self.persist_chat_position();
         let mine = self.people.activities.remove(&r.me.id);
         let known_presences = std::mem::take(&mut self.presences);
@@ -1933,6 +1946,7 @@ impl Render for PhoenixApp {
         }
         ui::chat::selection::begin_frame(self.selected_channel.map(|c| c.0));
         ui::a11y::sync(window);
+        crate::ui::modals::add_account::sync(self, window, cx);
         crate::auth::ensure_qr(self, cx);
         crate::auth::sync(self, window, cx);
         crate::auth::gate::sync(self, window, cx);

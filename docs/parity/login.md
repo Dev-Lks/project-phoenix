@@ -16,7 +16,7 @@ from the CDN, never committed: artwork `d8680b1c1576ecc8.svg` (1440×900, `xMinY
 | Columns | form 416, gap 64, QR 240, both vertically centered (374 high) | same | ✅ |
 | Title / subtitle | 24/32 semibold `text-strong`; 16/20 `text-default`, mt 8; block mt 20 | same | ✅ |
 | Labels | `body-md/medium` 16/20 `text-strong`, sentence case (no more uppercase), `*` in `text-feedback-critical` ml 4, mb 8 | same, `^upper` removed from the mappings | ✅ |
-| Inputs | e-mail 44 high, password 40 high with an eye button 32 (icon 16, `EyeIcon` / `EyeSlashIcon`); bg `input-background-default`, 1 px `input-border-default`, hover `input-border-hover`, focus `input-border-active` + 2 px | same; the eye toggles the mask | ✅ |
+| Inputs | e-mail 44 high (`input_b-mzk1`: 16 px text, padding-inline 10), password 40 high (`md_0PLWhS` = `--control-input-height-md`, `input_0PLWhS` padding-inline 12, `hasTrailing` end padding 4) with an eye button 32 (icon 16, `EyeIcon` / `EyeSlashIcon`); bg `input-background-default`, 1 px `input-border-default`, radius 8, hover `input-border-hover`, focus `input-border-active` + 2 px inset outline | same; the gpui `Input` no longer adds its own 12 px padding and 14 px text (30/11: the text sat 24 px from the edge, user report), the eye toggles the mask | ✅ |
 | Field error | under the control, gap 4: `CircleErrorIcon` xs + `body-xs/normal` `text-feedback-critical`; error colors on the field | same (`login`/`email` and `password` keys, 988dfc04) | ✅ |
 | Forgot / button / footer | link 14/18 `text-link` mt 4 mb 20; primary button 40 high, radius 8, 1 px `rgba(255,255,255,.08)`, 16/20 medium, mb 8; « Need an account? » 14/16 `text-muted` + link, mt 4 | same | ✅ |
 | Token login | not in the client | Phoenix link kept under the footer | ➖ Phoenix only |
@@ -190,3 +190,22 @@ Demo: `views out.png dark login-location|login-location-partial|login-location-e
 (accounts `location@phoenix.demo`, code `123456`; `suspended@phoenix.demo`; `suspended-expired@phoenix.demo`).
 Tests: `rest::auth::tests::{new_location_phone_code_follows_the_client_calls, suspended_login_keeps_the_token_and_reads_the_safety_hub}`,
 `mock::tests::mock_phone_and_suspended_logins`, `auth::gate::tests`, `ui::login_gate::tests`.
+
+# Add an account (multi-account login modal, 30/11)
+
+Reference: chunk `36109fba7f8f4680.js` (201490, module 365225, multi-account login) and `4ad5a1344101c47d.js` (28386,
+module 623161, switch accounts), fetched by GET from the CDN; openers in module 347853 of the main bundle; login action
+creators in module 830215 (`login({isMultiAccount})` posts `/auth/login` without the current token and, on success,
+calls `switchAccountToken`, which only then dispatches `LOGOUT {isSwitchingAccount}` for the old session). Strings
+`bPP34Q`, `rvx0T4`, `13/7kX`, `3PatSz`. No real login was made: checked with the MockBackend and unit tests.
+
+| Point | Client | Phoenix | State |
+|---|---|---|---|
+| Entry | « Ajouter un compte » in Switch accounts closes it and opens the login modal over the app | `add_account` opens `Modal::AddAccount`; the session, the screen and the gateway stay as they are | ✅ |
+| Modal | size `lg` (`--modal-width-large` 800), title « Ajouter un compte », subtitle `rvx0T4`; body: form and QR (`785161`, `isMultiAccount`) side by side, gap 32; footer: « Retour » secondary md on the left, « Continuer » primary with a loading state | same, through `card_with`; form and QR reuse the login page pieces | ✅ |
+| Form | e-mail or phone (`tUjnxr`), password revealable, « Tu as oublié ton mot de passe ? » | same fields and link | ✅ |
+| Back / close | « Retour » closes and reopens Switch accounts; the X closes; both dispatch `LOGIN_RESET {isMultiAccount: true}` | same; closing in any way cancels the QR socket, resets A2F and clears the fields | ✅ |
+| Session | the old token keeps working until the new one is valid | the backend keeps the running session and its gateway until the new account gets READY, then shuts it down and clears the snapshot and the message cache; a failure leaves everything untouched | ✅ |
+| A2F, disabled, deletion, new location | rendered inside the same modal | the matching login cards, in a modal frame | ✅ |
+| Suspended | the modal closes and the suspended flow starts | not handled in the modal (the form stays) | ❌ |
+| 5 accounts | `HAuRSM` error in Switch accounts, the modal does not open | not done | ❌ |

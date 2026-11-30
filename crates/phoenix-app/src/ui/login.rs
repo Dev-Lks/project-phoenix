@@ -28,7 +28,7 @@ const QR_W: f32 = 240.;
 const QR_BOX: f32 = 176.;
 const QR_SIDE: f32 = 160.;
 
-fn label(text: SharedString) -> impl IntoElement {
+pub(crate) fn label(text: SharedString) -> impl IntoElement {
     div()
         .mb(z(8.))
         .flex()
@@ -39,7 +39,7 @@ fn label(text: SharedString) -> impl IntoElement {
         .child(div().ml(z(4.)).text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child("*"))
 }
 
-fn error_line(error: Option<&str>) -> Option<impl IntoElement> {
+pub(crate) fn error_line(error: Option<&str>) -> Option<impl IntoElement> {
     error.map(|e| {
         div()
             .mt(z(4.))
@@ -64,7 +64,7 @@ fn error_line(error: Option<&str>) -> Option<impl IntoElement> {
     })
 }
 
-fn field(state: &Entity<InputState>, h: f32, error: bool, trailing: Option<AnyElement>, window: &Window, cx: &App) -> impl IntoElement {
+pub(crate) fn field(state: &Entity<InputState>, h: f32, pad: f32, error: bool, trailing: Option<AnyElement>, window: &Window, cx: &App) -> impl IntoElement {
     let focused = state.read(cx).focus_handle(cx).is_focused(window);
     let border = if error {
         idx::INPUT_BORDER_ERROR_DEFAULT
@@ -75,8 +75,8 @@ fn field(state: &Entity<InputState>, h: f32, error: bool, trailing: Option<AnyEl
     };
     div()
         .h(z(h))
-        .pl(z(12.))
-        .pr(z(if trailing.is_some() { 4. } else { 12. }))
+        .pl(z(pad))
+        .pr(z(if trailing.is_some() { 4. } else { pad }))
         .rounded(z(8.))
         .border_1()
         .border_color(c(tok(border)))
@@ -88,11 +88,11 @@ fn field(state: &Entity<InputState>, h: f32, error: bool, trailing: Option<AnyEl
         .gap(z(4.))
         .text_size(z(16.))
         .text_color(c(tok(if error { idx::INPUT_TEXT_ERROR_DEFAULT } else { idx::INPUT_TEXT_DEFAULT })))
-        .child(div().flex_1().min_w_0().child(Input::new(state).appearance(false).bordered(false)))
+        .child(div().flex_1().min_w_0().child(Input::new(state).appearance(false).bordered(false).px_0().py_0().text_size(z(16.)).line_height(z(20.))))
         .children(trailing)
 }
 
-fn text_link(id: &'static str, text: SharedString) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn text_link(id: &'static str, text: SharedString) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .text_size(z(14.))
@@ -119,7 +119,7 @@ fn backdrop() -> gpui::Div {
         .child(img(LOGO).absolute().top(z(48.)).left(z(48.)).w(z(124.)).h(z(24.)))
 }
 
-fn reveal_button(revealed: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub(crate) fn reveal_button(revealed: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
     div()
         .id("login-reveal")
         .size(z(32.))
@@ -189,7 +189,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
             .flex_col()
             .mb(z(20.))
             .child(label(crate::t!("login.token")))
-            .child(field(&app.login_token, 44., err.is_some(), None, window, cx))
+            .child(field(&app.login_token, 44., 10., err.is_some(), None, window, cx))
             .children(error_line(err))
             .child(
                 div()
@@ -210,7 +210,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                     .flex()
                     .flex_col()
                     .child(label(crate::t!("login.email")))
-                    .child(field(&app.login_email, 44., err_login.is_some(), None, window, cx))
+                    .child(field(&app.login_email, 44., 10., err_login.is_some(), None, window, cx))
                     .children(error_line(err_login)),
             )
             .child(
@@ -218,7 +218,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                     .flex()
                     .flex_col()
                     .child(label(crate::t!("login.password")))
-                    .child(field(&app.login_password, 40., err_password.is_some(), Some(reveal), window, cx))
+                    .child(field(&app.login_password, 40., 12., err_password.is_some(), Some(reveal), window, cx))
                     .children(error_line(err_password)),
             )
             .child(div().mt(z(4.)).mb(z(20.)).flex().child(text_link("login-forgot", crate::t!("login.forgot"))))
@@ -332,7 +332,7 @@ fn qr_box(inner: AnyElement) -> impl IntoElement {
         .child(inner)
 }
 
-fn qr_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
+pub(crate) fn qr_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     let col = div().w(z(QR_W)).flex_none().flex().flex_col().items_center().justify_center();
     match &app.login_ui.qr {
         QrState::Scanned { name, avatar } => col
@@ -422,7 +422,7 @@ pub(super) fn card() -> gpui::Div {
     }])
 }
 
-fn account_status(app: &PhoenixApp, status: crate::backend::AccountStatus, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub(crate) fn account_status(app: &PhoenixApp, status: crate::backend::AccountStatus, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let disabled = status == crate::backend::AccountStatus::Disabled;
     let (title, body) = if disabled {
         (crate::t!("login.account.disabled_title"), crate::t!("login.account.disabled_body"))

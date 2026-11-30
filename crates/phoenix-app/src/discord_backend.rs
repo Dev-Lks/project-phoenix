@@ -248,19 +248,17 @@ async fn store_op<T: Send + 'static>(
 }
 
 async fn connect(inner: Arc<Inner>, token: Secret, remember: bool) -> Result<ReadyData, BackendError> {
-    if let Some(old) = inner.session.lock().take() {
-        old.gateway.shutdown();
-    }
+    let adding = inner.session.lock().is_some();
     let t0 = Instant::now();
     crate::perf::mark("connect_start");
     let rest = RestClient::new(token.expose(), inner.props.clone());
     let mut cfg = GatewayConfig::new(token.expose());
     cfg.properties = inner.props.clone();
-    cfg.raw_dispatch = Some(snapshot::hook());
+    cfg.raw_dispatch = (!adding).then(snapshot::hook);
     cfg.derived_qos = qos_store::load(token.expose());
     let (foregrounded, rtc_connected) = activity();
     cfg.qos = phoenix_api::gateway::QosPayload::new(foregrounded, rtc_connected);
-    let core = if remember { None } else { tokio::task::spawn_blocking(snapshot::take_core).await.ok().flatten() };
+    let core = if remember || adding { None } else { tokio::task::spawn_blocking(snapshot::take_core).await.ok().flatten() };
     if let Some(c) = &core {
         cfg.resume = c.resume.clone();
         crate::perf::mark("gateway_resume_attempt");
@@ -303,6 +301,9 @@ async fn connect(inner: Arc<Inner>, token: Secret, remember: bool) -> Result<Rea
         }
     };
 
+    if adding {
+        replace_session(&inner).await;
+    }
     let uid = ready.user.id.0;
     let acct = crate::saved_accounts::SavedAccount {
         id: uid,
@@ -332,6 +333,18 @@ async fn connect(inner: Arc<Inner>, token: Secret, remember: bool) -> Result<Rea
         self_presence::resend(&s);
     }
     Ok(data)
+}
+
+async fn replace_session(inner: &Arc<Inner>) {
+    let old = inner.session.lock().take();
+    if let Some(old) = old {
+        old.gateway.shutdown();
+        let _ = tokio::task::spawn_blocking(|| {
+            snapshot::clear();
+            msg_cache::clear();
+        })
+        .await;
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

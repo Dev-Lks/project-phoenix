@@ -202,6 +202,8 @@ pub struct LoginUi {
     pub qr_backoff_ms: u64,
     pub qr_retry_gen: u64,
     pub reveal_password: bool,
+    pub adding: bool,
+    pub clear_fields: bool,
 }
 
 pub const QR_BACKOFF_MIN_MS: u64 = 1500;
@@ -234,7 +236,7 @@ pub fn qr_matrix(url: &str) -> Option<(Vec<bool>, usize)> {
 }
 
 pub fn ensure_qr(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    if app.screen != crate::app::Screen::Login || app.logging_in || app.login_mfa_step || app.login_account.is_some() || app.login_ui.qr != QrState::Idle {
+    if (app.screen != crate::app::Screen::Login && !app.login_ui.adding) || app.logging_in || app.login_mfa_step || app.login_account.is_some() || app.login_ui.qr != QrState::Idle {
         return;
     }
     let Some(fut) = app.backend.remote_auth() else {

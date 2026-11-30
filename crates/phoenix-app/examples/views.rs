@@ -303,6 +303,7 @@ fn main() -> anyhow::Result<()> {
                                 }
                             }
                             "accounts" => phoenix_app::actions::open_modal(Modal::SwitchAccounts, Some(&mut *window)),
+                            "addaccount" => app.add_account(cx),
                             "update" => phoenix_app::actions::open_modal(Modal::Update, Some(&mut *window)),
                             _ => phoenix_app::actions::open_modal(Modal::BurstUpsell, Some(&mut *window)),
                         }
