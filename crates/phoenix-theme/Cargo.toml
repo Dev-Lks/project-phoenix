@@ -1,0 +1,25 @@
+[package]
+name = "phoenix-theme"
+version.workspace = true
+edition.workspace = true
+description = "Discord Phoenix - colour tokens, theme state, icons and profile themes"
+
+[lib]
+name = "phoenix_theme"
+path = "src/lib.rs"
+
+[dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.12" }
+base64 = "0.23"
+futures = "0.3"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+notify = { version = "8.2", optional = true }
+parking_lot = "0.13"
+phoenix-base = { path = "../phoenix-base" }
+phoenix-i18n = { path = "../phoenix-i18n" }
+regex = "1"
+serde_json = "1"
+tracing = "0.1"
+
+[features]
+hot-reload = ["dep:notify"]

@@ -69,7 +69,7 @@ mod imp {
     }
 
     fn path() -> Option<PathBuf> {
-        std::env::var_os("PHX_HOT_THEME").map(PathBuf::from).or_else(|| crate::paths::config_file("hot-theme.json"))
+        std::env::var_os("PHX_HOT_THEME").map(PathBuf::from).or_else(|| phoenix_base::paths::config_file("hot-theme.json"))
     }
 
     fn load(file: &Path) {

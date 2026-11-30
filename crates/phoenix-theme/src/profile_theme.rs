@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
-use crate::theme::generated::idx;
+use crate::generated::idx;
 
 thread_local! {
     static ACTIVE: Cell<Option<(u32, u32)>> = const { Cell::new(None) };
@@ -44,7 +44,7 @@ fn app_scheme() -> Scheme {
 }
 
 fn app_is_light() -> bool {
-    crate::theme::active() == crate::ui::settings::AppTheme::Light
+    crate::active() == crate::AppTheme::Light
 }
 
 pub fn lookup(i: usize) -> Option<u32> {
@@ -97,8 +97,8 @@ pub fn lookup(i: usize) -> Option<u32> {
         },
     };
     v.or_else(|| match (s, app_is_light()) {
-        (Scheme::Light, false) => Some(crate::theme::generated::THEMES[1][i]),
-        (Scheme::Dark, true) => Some(crate::theme::generated::THEMES[0][i]),
+        (Scheme::Light, false) => Some(crate::generated::THEMES[1][i]),
+        (Scheme::Dark, true) => Some(crate::generated::THEMES[0][i]),
         _ => None,
     })
 }
@@ -356,7 +356,7 @@ mod tests {
 mod resolve_tests {
     #[test]
     fn primary_button_resolves_inside_scope() {
-        use crate::theme::{generated::idx, resolve, tok};
+        use crate::{generated::idx, resolve, tok};
         let v = super::scoped(Some((0xFF_D7_00, 0xFF_99_99)), || resolve(tok(idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT)));
         assert_eq!(v & 0xFF, 0xFF);
         assert_ne!(v, resolve(tok(idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT)));

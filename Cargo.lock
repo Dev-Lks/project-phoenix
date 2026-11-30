@@ -6499,6 +6499,7 @@ dependencies = [
  "phoenix-api",
  "phoenix-base",
  "phoenix-i18n",
+ "phoenix-theme",
  "phoenix-voice",
  "png 0.18.1",
  "qrcode",
@@ -6553,6 +6554,23 @@ dependencies = [
  "serde_json",
  "sys-locale",
  "tokio",
+]
+
+[[package]]
+name = "phoenix-theme"
+version = "0.1.0-beta.3"
+dependencies = [
+ "base64 0.23.1",
+ "futures",
+ "gpui-pre",
+ "image",
+ "notify",
+ "parking_lot 0.13.0",
+ "phoenix-base",
+ "phoenix-i18n",
+ "regex",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

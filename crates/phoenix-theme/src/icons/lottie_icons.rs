@@ -163,7 +163,7 @@ pub fn extract(js: &str) -> Vec<(Lottie, Value)> {
         if !raw.contains("\"markers\":[") {
             continue;
         }
-        if let Ok(v) = serde_json::from_str::<Value>(&crate::ui::voice_effects::unescape_js(raw))
+        if let Ok(v) = serde_json::from_str::<Value>(&phoenix_base::discord_cache::unescape_js(raw))
             && let Some(k) = Lottie::identify(&v)
         {
             out.push((k, v));
@@ -256,9 +256,8 @@ mod tests {
 
     #[test]
     fn no_lottie_json_in_repo() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut bad = Vec::new();
-        let mut stack = vec![root.to_path_buf()];
+        let mut stack = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../phoenix-app")];
         while let Some(d) = stack.pop() {
             for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
                 let p = e.path();

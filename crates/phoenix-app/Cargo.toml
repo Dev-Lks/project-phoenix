@@ -28,6 +28,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 phoenix-api = { path = "../phoenix-api" }
 phoenix-base = { path = "../phoenix-base" }
 phoenix-i18n = { path = "../phoenix-i18n" }
+phoenix-theme = { path = "../phoenix-theme" }
 phoenix-voice = { path = "../phoenix-voice", features = ["audio"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
@@ -64,7 +65,7 @@ wayland-client = { version = "0.31", features = ["system"] }
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 
 [features]
-hot-reload = ["dep:notify"]
+hot-reload = ["dep:notify", "phoenix-theme/hot-reload"]
 dev-tools = []
 
 [dev-dependencies]

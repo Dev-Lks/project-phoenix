@@ -1,14 +1,13 @@
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
-use gpui::{App, Hsla, Pixels, Rgba, Window, px, rgb, rgba};
-use gpui_component::theme::{Theme, ThemeMode};
-
-use crate::ui::settings::AppTheme;
+use gpui::{Hsla, Pixels, Rgba, px, rgb, rgba};
 
 pub mod client_mix;
 pub mod client_theme;
 pub mod generated;
 pub mod hot;
+pub mod icons;
+pub mod profile_theme;
 
 use generated::idx;
 
@@ -32,13 +31,34 @@ pub fn c_for(hex: u32, theme: AppTheme) -> Hsla {
     }
 }
 
-#[allow(non_snake_case)]
-pub fn FONT_UI() -> &'static str {
-    crate::fonts::ui_family()
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AppTheme {
+    #[default]
+    Dark,
+    Light,
+    Ash,
+    Onyx,
 }
-#[allow(non_snake_case)]
-pub fn FONT_MONO() -> &'static str {
-    crate::fonts::mono_family()
+
+impl AppTheme {
+    pub const ALL: [AppTheme; 4] = [AppTheme::Light, AppTheme::Ash, AppTheme::Dark, AppTheme::Onyx];
+    pub fn label(self) -> gpui::SharedString {
+        match self {
+            Self::Dark => phoenix_i18n::t!("settings.theme.dark"),
+            Self::Light => phoenix_i18n::t!("settings.theme.light"),
+            Self::Ash => phoenix_i18n::t!("settings.theme.ash"),
+            Self::Onyx => phoenix_i18n::t!("settings.theme.onyx"),
+        }
+    }
+    pub fn swatch(self) -> u32 {
+        use crate::{generated::idx, tok};
+        match self {
+            Self::Dark => tok(idx::PLUM_20),
+            Self::Light => tok(idx::WHITE),
+            Self::Ash => tok(idx::PRIMARY_600),
+            Self::Onyx => tok(idx::BLACK),
+        }
+    }
 }
 
 pub const fn tok(i: usize) -> u32 {
@@ -102,17 +122,17 @@ fn is_token(hex: u32) -> bool {
     hex & 0xFF00_0000 == TOKEN && ((hex & 0xFFFF) as usize) < TOKEN_COUNT
 }
 
-static THEME: AtomicU8 = AtomicU8::new(0);
-static HIGH_CONTRAST: AtomicBool = AtomicBool::new(false);
+pub static THEME: AtomicU8 = AtomicU8::new(0);
+pub static HIGH_CONTRAST: AtomicBool = AtomicBool::new(false);
 
 pub fn high_contrast() -> bool {
     HIGH_CONTRAST.load(Ordering::Relaxed)
 }
-static ZOOM: AtomicU32 = AtomicU32::new(100);
-static FONT_PX: AtomicU32 = AtomicU32::new(16);
-static DENSITY: AtomicU8 = AtomicU8::new(Density::Cozy as u8);
-static SATURATION: AtomicU32 = AtomicU32::new(100);
-static USER_COLORS: AtomicBool = AtomicBool::new(false);
+pub static ZOOM: AtomicU32 = AtomicU32::new(100);
+pub static FONT_PX: AtomicU32 = AtomicU32::new(16);
+pub static DENSITY: AtomicU8 = AtomicU8::new(Density::Cozy as u8);
+pub static SATURATION: AtomicU32 = AtomicU32::new(100);
+pub static USER_COLORS: AtomicBool = AtomicBool::new(false);
 
 pub fn desaturate_rgb(v: u32, percent: u32) -> u32 {
     if percent >= 100 {
@@ -203,7 +223,7 @@ pub mod space {
     pub fn spine_left() -> f32 { [20., 24., 28.][density() as usize] }
     pub fn category_before() -> f32 { if density() == super::Density::Compact { 8. } else { 16. } }
 }
-static STYLE_GEN: AtomicU32 = AtomicU32::new(0);
+pub static STYLE_GEN: AtomicU32 = AtomicU32::new(0);
 
 pub fn bump_style_generation() {
     STYLE_GEN.fetch_add(1, Ordering::Relaxed);
@@ -213,7 +233,7 @@ pub fn style_generation() -> u32 {
     STYLE_GEN.load(Ordering::Relaxed)
 }
 
-fn theme_index(t: AppTheme) -> u8 {
+pub fn theme_index(t: AppTheme) -> u8 {
     match t {
         AppTheme::Dark => 0,
         AppTheme::Light => 1,
@@ -227,7 +247,7 @@ pub fn resolve(hex: u32) -> u32 {
         if let Some(v) = hot::color((hex & 0xFFFF) as usize) {
             return v;
         }
-        if let Some(v) = crate::ui::profile_theme::lookup((hex & 0xFFFF) as usize) {
+        if let Some(v) = crate::profile_theme::lookup((hex & 0xFFFF) as usize) {
             return v;
         }
         let i = (hex & 0xFFFF) as usize;
@@ -274,47 +294,7 @@ pub fn effective_density(set: Density, responsive: bool, css_w: f32, css_h: f32)
     }
 }
 
-pub fn sync(prefs: &crate::ui::settings::Prefs, window: &mut Window, cx: &mut App) {
-    let os_dark = matches!(window.appearance(), gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark);
-    let t = theme_index(crate::ui::settings::effective_theme(prefs, os_dark));
-    let prev = THEME.swap(t, Ordering::Relaxed);
-    let pz = ZOOM.swap(prefs.local.zoom.clamp(50, 200), Ordering::Relaxed);
-    let pf = FONT_PX.swap(prefs.local.font_size.round().clamp(12., 24.) as u32, Ordering::Relaxed);
-    let vp = window.viewport_size();
-    let density = effective_density(prefs.synced.density, prefs.synced.responsive_density, f32::from(vp.width), f32::from(vp.height));
-    let pd = DENSITY.swap(density as u8, Ordering::Relaxed);
-    let ps = SATURATION.swap(prefs.local.saturation.min(100), Ordering::Relaxed);
-    let uc = prefs.local.flag("sat-custom", false);
-    if USER_COLORS.swap(uc, Ordering::Relaxed) != uc {
-        STYLE_GEN.fetch_add(1, Ordering::Relaxed);
-    }
-    let hc = prefs.local.flag("contrast", false);
-    if HIGH_CONTRAST.swap(hc, Ordering::Relaxed) != hc {
-        STYLE_GEN.fetch_add(1, Ordering::Relaxed);
-    }
-    if client_theme::set_active(crate::ui::settings::client_source(prefs), hc, usize::from(t)) {
-        STYLE_GEN.fetch_add(1, Ordering::Relaxed);
-    }
-    if ps != prefs.local.saturation.min(100) {
-        STYLE_GEN.fetch_add(1, Ordering::Relaxed);
-    }
-    static LOCALE: std::sync::Mutex<&str> = std::sync::Mutex::new("");
-    let locale = crate::i18n::locale();
-    let locale_changed = LOCALE.lock().map(|mut l| std::mem::replace(&mut *l, locale) != locale).unwrap_or(false);
-    if locale_changed || prev != t || pz != zoom_raw() || pf != FONT_PX.load(Ordering::Relaxed) || pd != density as u8 {
-        STYLE_GEN.fetch_add(1, Ordering::Relaxed);
-    }
-    window.set_page_zoom(page_zoom());
-    if window.rem_size() != px(16.) {
-        window.set_rem_size(px(16.));
-    }
-    if prev != t {
-        let mode = if t == 1 { ThemeMode::Light } else { ThemeMode::Dark };
-        Theme::change(mode, Some(window), cx);
-    }
-}
-
-fn zoom_raw() -> u32 {
+pub fn zoom_raw() -> u32 {
     ZOOM.load(Ordering::Relaxed)
 }
 
@@ -343,16 +323,6 @@ pub fn fz(v: f32) -> Pixels {
 }
 
 pub const DEFAULT_AVATAR: [u32; 5] = [0x5865F2, 0x757E8A, 0x3BA55C, 0xFAA61A, 0xED4245];
-
-pub fn presence_color(p: crate::model::Presence) -> Hsla {
-    use crate::model::Presence::*;
-    c(match p {
-        Online => Palette::GREEN,
-        Idle => Palette::YELLOW,
-        Dnd => Palette::RED,
-        Offline => Palette::GREY,
-    })
-}
 
 pub fn role_color(v: Option<u32>) -> Hsla {
     v.map(c).unwrap_or_else(|| c(Palette::TEXT_NORMAL))

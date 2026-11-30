@@ -37,35 +37,7 @@ pub use view::render;
 
 actions!(phoenix_settings, [OpenSettings]);
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum AppTheme {
-    #[default]
-    Dark,
-    Light,
-    Ash,
-    Onyx,
-}
-
-impl AppTheme {
-    pub const ALL: [AppTheme; 4] = [AppTheme::Light, AppTheme::Ash, AppTheme::Dark, AppTheme::Onyx];
-    pub fn label(self) -> gpui::SharedString {
-        match self {
-            Self::Dark => crate::t!("settings.theme.dark"),
-            Self::Light => crate::t!("settings.theme.light"),
-            Self::Ash => crate::t!("settings.theme.ash"),
-            Self::Onyx => crate::t!("settings.theme.onyx"),
-        }
-    }
-    pub fn swatch(self) -> u32 {
-        use crate::theme::{generated::idx, tok};
-        match self {
-            Self::Dark => tok(idx::PLUM_20),
-            Self::Light => tok(idx::WHITE),
-            Self::Ash => tok(idx::PRIMARY_600),
-            Self::Onyx => tok(idx::BLACK),
-        }
-    }
-}
+pub use crate::theme::AppTheme;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SyncedSettings {

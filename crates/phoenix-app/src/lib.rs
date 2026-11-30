@@ -20,7 +20,7 @@ pub mod clips;
 pub use phoenix_i18n as i18n;
 pub use phoenix_i18n::t;
 pub mod fonts;
-pub mod icons;
+pub use phoenix_theme::icons;
 pub use phoenix_base::idle;
 pub mod local_update;
 pub mod logging {

@@ -14,7 +14,7 @@ pub mod member_application;
 pub mod autocomplete;
 pub mod avatar_deco;
 pub mod mobile_status;
-pub mod profile_theme;
+pub use phoenix_theme::profile_theme;
 pub mod profile_games;
 pub mod profile_board;
 pub mod profile_bot;

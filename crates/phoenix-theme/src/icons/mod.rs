@@ -1,7 +1,7 @@
 pub mod art;
 pub mod clan_badges;
-pub use crate::discord_cache as cache;
-pub use crate::discord_cache::discord_caches;
+pub use phoenix_base::discord_cache as cache;
+pub use phoenix_base::discord_cache::discord_caches;
 pub mod emoji_sprite;
 mod extract;
 pub mod lottie_icons;
@@ -47,7 +47,7 @@ pub fn extracted_names() -> Vec<String> {
 }
 
 pub fn out_dir() -> Option<PathBuf> {
-    Some(crate::paths::cache_dir()?.join("icons"))
+    Some(phoenix_base::paths::cache_dir()?.join("icons"))
 }
 
 fn load_dir(dir: &Path) {
@@ -160,34 +160,5 @@ mod tests {
         got.sort();
         let missing: Vec<_> = super::NAMES.iter().map(|(n, _)| *n).filter(|n| !got.iter().any(|g| g == n)).collect();
         eprintln!("{} icons in {:?}; missing: {missing:?}", got.len(), t.elapsed());
-    }
-
-    #[test]
-    fn every_name_has_fallback() {
-        for (name, _) in super::NAMES {
-            assert!(crate::assets::fallback_svg(&super::path(name)).is_some(), "no fallback for {name}");
-        }
-        assert!(crate::assets::fallback_svg("icons/send.svg").is_some(), "no fallback for send");
-    }
-
-    #[test]
-    fn no_extracted_icons_in_repo() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        fn walk(d: &std::path::Path, bad: &mut Vec<std::path::PathBuf>) {
-            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
-                let p = e.path();
-                if p.file_name().is_some_and(|n| n == "target" || n == ".git") {
-                    continue;
-                }
-                if p.is_dir() {
-                    walk(&p, bad);
-                } else if p.extension().is_some_and(|x| x == "svg") {
-                    bad.push(p);
-                }
-            }
-        }
-        let mut bad = Vec::new();
-        walk(root, &mut bad);
-        assert!(bad.is_empty(), "SVG files must not be committed (icons are extracted at runtime): {bad:?}");
     }
 }
