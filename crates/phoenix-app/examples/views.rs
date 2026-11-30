@@ -269,6 +269,10 @@ fn main() -> anyhow::Result<()> {
                     }
                     m if m.starts_with("gs-tag") => {
                         let g = phoenix_app::model::Id(100);
+                        let me = app.me.id;
+                        if let Some(guild) = app.guilds.iter_mut().find(|x| x.id == g) {
+                            guild.owner = Some(me);
+                        }
                         app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index("menu.gs.tag"), cx);
                         if m != "gs-tag" && m != "gs-tag-enter" {
                             phoenix_app::ui::server_pages::tag::set_badge(g, 3);
