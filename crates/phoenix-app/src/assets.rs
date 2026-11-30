@@ -130,6 +130,7 @@ fn svg_for(path: &str) -> Option<&'static str> {
         "icons/picker/sparkle.svg" => f!(r#"<path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z"/>"#),
         "icons/event/location.svg" => s!(r#"<path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.5"/>"#),
         "icons/chevron.svg" => s!(r#"<path d="m6 9 6 6 6-6"/>"#),
+        "icons/standing/warning.svg" => s!(r#"<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>"#),
         "icons/shop/theme-anime.svg" | "icons/shop/theme-gaming.svg" | "icons/shop/theme-cozy.svg" | "icons/shop/theme-scifi.svg" | "icons/shop/theme-food.svg" | "icons/shop/theme-fantasy.svg" | "icons/shop/theme-animals.svg" | "icons/shop/theme-nature.svg" | "icons/shop/theme-movies.svg" | "icons/shop/theme-dark.svg" => s!(r#"<circle cx="12" cy="12" r="8"/>"#),
         "icons/friends/discovery-arrow.svg" => s!(r#"<path d="m9 6 6 6-6 6"/>"#),
         "icons/x-neutral.svg" => f!(r#"<path d="M13.9 10.6 21 2.5h-1.7l-6.2 7L8.2 2.5H2.5l7.5 10.6-7.5 8.4h1.7l6.5-7.4 5.2 7.4h5.7zm-2.3 2.6-.8-1.1L4.8 3.8h2.6l4.9 6.9.8 1.1 6.3 8.9h-2.6z"/>"#),
