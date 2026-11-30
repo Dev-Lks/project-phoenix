@@ -1869,7 +1869,6 @@ impl Render for PhoenixApp {
                 let title = ui::title_bar::render(self, window, cx).into_any_element();
                 let regions = self.regions.get_or_insert_with(|| ui::region::Regions::new(cx));
                 let rail = regions.rail(ui::region::rail_style());
-                let sidebar = regions.sidebar();
                 let pane = regions.pane();
                 let notice = ui::join_flow::lurker_banner(self, cx)
                     .or_else(|| ui::voice_elsewhere::notice(self, cx))
@@ -1890,7 +1889,7 @@ impl Render for PhoenixApp {
                         .child(div().flex_1().min_h_0().flex().child(el))
                         .into_any_element()
                 };
-                let sidebar = below_notice(sidebar, false);
+                let sidebar = below_notice(ui::sidebar::render(self, cx).into_any_element(), false);
                 let panels = ui::sidebar::panels(self, cx).into_any_element();
                 let pane = below_notice(pane, true);
                 let left_col = div()
