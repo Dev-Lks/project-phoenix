@@ -4,7 +4,6 @@ pub mod bidi;
 pub mod role_picker;
 pub mod guild_template;
 pub mod a11y;
-pub mod region;
 pub mod unsaved;
 pub mod spinner;
 pub mod boot;
