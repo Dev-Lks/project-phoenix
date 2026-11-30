@@ -372,7 +372,7 @@ impl Backend for ReadOnly {
     fn nav(&self, req: phoenix_app::ui::home::data::NavRequest) -> BoxFuture<phoenix_app::ui::home::data::NavReply> {
         use phoenix_app::ui::home::data::NavRequest as R;
         match req {
-            R::FetchInvite(_) | R::FetchInviteEvent(..) | R::TopEmojis(_) => self.0.nav(req),
+            R::FetchInvite(_) | R::FetchInviteEvent(..) | R::TopEmojis(_) | R::ResolveTemplate(_) => self.0.nav(req),
             _ => denied(),
         }
     }
