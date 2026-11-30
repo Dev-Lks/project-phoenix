@@ -103,6 +103,7 @@ pub fn window_options(cx: &App) -> WindowOptions {
         app_id: Some(APP_ID.into()),
         icon: window_icon(),
         window_min_size: Some(MIN_SIZE),
+        inactive_frame_interval: None,
         ..Default::default()
     }
 }
