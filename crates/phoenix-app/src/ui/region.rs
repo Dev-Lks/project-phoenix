@@ -7,7 +7,6 @@ use crate::app::PhoenixApp;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Rail,
-    Sidebar,
     Pane,
 }
 
@@ -19,7 +18,6 @@ pub struct Region {
 
 pub struct Regions {
     rail: Entity<Region>,
-    sidebar: Entity<Region>,
     pane: Entity<Region>,
 }
 
@@ -39,16 +37,11 @@ fn region(app: &Entity<PhoenixApp>, kind: Kind, cx: &mut Context<PhoenixApp>) ->
 impl Regions {
     pub fn new(cx: &mut Context<PhoenixApp>) -> Self {
         let app = cx.entity();
-        Self { rail: region(&app, Kind::Rail, cx), sidebar: region(&app, Kind::Sidebar, cx), pane: region(&app, Kind::Pane, cx) }
+        Self { rail: region(&app, Kind::Rail, cx), pane: region(&app, Kind::Pane, cx) }
     }
 
     pub fn rail(&self, style: StyleRefinement) -> AnyElement {
         place(&self.rail, style)
-    }
-
-    pub fn sidebar(&self) -> AnyElement {
-        let w = crate::ui::sidebar_resize::width() + crate::theme::m::sidebar_extra_w();
-        place(&self.sidebar, StyleRefinement::default().w(crate::theme::z(w)).flex_none().h_full())
     }
 
     pub fn pane(&self) -> AnyElement {
@@ -101,7 +94,6 @@ impl Render for Region {
         let kind = self.kind;
         let el = app.update(cx, |app, cx| match kind {
             Kind::Rail => crate::ui::server_bar::render(app, cx).into_any_element(),
-            Kind::Sidebar => crate::ui::sidebar::render(app, cx),
             Kind::Pane => div().size_full().flex().child(crate::ui::home::main_pane(app, window, cx)).into_any_element(),
         });
         CURRENT.set(prev);
