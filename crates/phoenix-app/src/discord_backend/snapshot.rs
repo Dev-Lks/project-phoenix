@@ -10,7 +10,7 @@ use std::{
 
 use phoenix_api::{
     Cache, GatewayEvent,
-    gateway::{RawDispatchHook, ResumeState, events::Ready, expand, parse_dispatch},
+    gateway::{RawDispatchHook, RawPayload, ResumeState, events::Ready, expand, parse_dispatch},
 };
 
 use crate::{
@@ -91,7 +91,7 @@ fn write_atomic(p: &std::path::Path, bytes: &[u8]) {
 
 struct Rec {
     name: String,
-    raw: String,
+    raw: RawPayload,
     seq: Option<u64>,
 }
 
@@ -108,12 +108,12 @@ impl Files {
                 self.journal = open_private(&self.jp, false).ok().map(BufWriter::new);
                 self.size = 0;
                 if let Some(p) = file("READY") {
-                    write_atomic(&p, r.raw.as_bytes());
+                    write_atomic(&p, r.raw.as_str().as_bytes());
                 }
             }
             "READY_SUPPLEMENTAL" => {
                 if let Some(p) = file("READY_SUPPLEMENTAL") {
-                    write_atomic(&p, r.raw.as_bytes());
+                    write_atomic(&p, r.raw.as_str().as_bytes());
                 }
             }
             "TYPING_START" => {}
@@ -123,9 +123,11 @@ impl Files {
                     self.size = fs::metadata(&self.jp).map_or(0, |m| m.len());
                 }
                 if let Some(w) = self.journal.as_mut() {
-                    let line = format!("{}\t{}\t{}\n", r.seq.unwrap_or(0), r.name, r.raw);
-                    self.size += line.len() as u64;
-                    if w.write_all(line.as_bytes()).is_err() || self.size > JOURNAL_CAP {
+                    let seq = r.seq.unwrap_or(0).to_string();
+                    let raw = r.raw.as_str();
+                    self.size += (seq.len() + r.name.len() + raw.len() + 3) as u64;
+                    let wrote = [seq.as_bytes(), b"\t", r.name.as_bytes(), b"\t", raw.as_bytes(), b"\n"].iter().try_for_each(|b| w.write_all(b));
+                    if wrote.is_err() || self.size > JOURNAL_CAP {
                         self.journal = None;
                         self.size = u64::MAX;
                         let _ = fs::remove_file(&self.jp);
@@ -166,8 +168,11 @@ pub fn hook() -> RawDispatchHook {
         let _ = std::thread::Builder::new().name("phoenix-snapshot".into()).spawn(move || writer(rx));
         Mutex::new(tx)
     });
-    Arc::new(move |name: &str, raw: &str, seq: Option<u64>| {
-        let rec = Rec { name: name.to_owned(), raw: raw.to_owned(), seq };
+    Arc::new(move |name: &str, raw: RawPayload, seq: Option<u64>| {
+        if name == "TYPING_START" {
+            return;
+        }
+        let rec = Rec { name: name.to_owned(), raw, seq };
         let _ = tx.lock().unwrap_or_else(|e| e.into_inner()).send(rec);
     })
 }
