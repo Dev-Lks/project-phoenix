@@ -1,6 +1,6 @@
 # Road to 1:1: the todo list
 
-**Progress: 88%** of a 1:1 match with the official Discord client (2026).
+**Progress: 89%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed (official rule, every agent applies it as written)
@@ -15,7 +15,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
 3. **Score = Σ(weight × completion) / Σ(weight)**, rounded to the nearest integer. Area percentages use the same formula over the items of the area.
 4. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 91.2 / 104 = **88%**. Two agents applying these rules to the same file must get the same number.
+Today: 92.1 / 104 = **89%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -91,8 +91,8 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Account | 90% |
 | Chat | 93% |
 | Server | 86% |
-| Settings | 78% |
-| Home | 77% |
+| Settings | 83% |
+| Home | 80% |
 | Voice | 77% |
 
 ## Difficulty
@@ -153,12 +153,12 @@ A box is checked only after the full path below. No shortcuts.
 
 - [x] Friends (tabs, add, requests)
 - [x] DM list and group DMs
-- [ ] 🟡 Nitro page `/store` (80%). Files: `ui/home/nitro.rs`, `ui/settings/boost.rs`. Parity: [docs/parity/home.md](parity/home.md)
+- [x] Nitro page `/store`. Files: `ui/home/nitro.rs`, `ui/settings/boost.rs`. Parity: [docs/parity/home.md](parity/home.md)
   - [x] Hero, time-based greeting, avatar and name
   - [x] What's New cards with hover and "Take me there"
   - [x] Tenure reward card first (« RÉCOMPENSE », « Abonné depuis »)
   - [x] Wishlist heart: pink when the Nitro SKU is wishlisted, tooltips, add / remove through the write guard (wt/shop-quests)
-  - [ ] Flying Wumpus video of the hero (a still image today)
+  - [x] Flying Wumpus video of the hero: the client's alpha VP9 webm, decoded by libvpx (9abcf299f)
 - [ ] 🟡 Shop page `/shop` (86%). Files: `ui/shop_page.rs`, `ui/shop_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
   - [x] « En ce moment » feed from the client GETs: hero, carousel, marketing tiles, shelves, popular picks
   - [x] Cards: hover lift, price swap to Buy / Gift, bundle art, Nitro and Orbs prices, default avatar under decorations (wt/shop-quests)
@@ -166,7 +166,7 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Collection pages, Orbs tab, search and catalog filters
   - [x] Buy, Gift and wishlist go through the write guard
   - [x] Promotion tab in the header (« Black Friday », `navigation.tab` of the promotion) (wt/shop-quests-2)
-  - [ ] Full payment modal (only its first step is drawn)
+  - [ ] Full payment modal (only its first step is drawn; the later steps post an invoice preview in the official client, so they cannot be compared live, see docs/parity/home.md)
 - [ ] 🟡 Quests page `/quest-home` (67%). Files: `ui/quests_page.rs`, `ui/quest_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
   - [x] Sponsored hero: 56px logo, display-lg title wrapped at 540px, right-anchored art, left fade (wt/shop-quests)
   - [x] Tabs with the selected and hover underline, Orbs balance (wt/shop-quests)
@@ -255,10 +255,10 @@ A box is checked only after the full path below. No shortcuts.
   - [ ] Startup options
   - [ ] Email preferences
   - [ ] The other options listed in the parity file
-- [ ] 🟡 Billing, subscriptions, gifts (50%): billing API not called. Files: `ui/settings/billing.rs`, `ui/settings/gift.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
-  - [ ] Payment methods
-  - [ ] Transactions
-  - [ ] Subscriptions
+- [x] Billing, subscriptions, gifts (wt/billing, b922e66e2). Files: `ui/settings/billing.rs`, `ui/settings/gift.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
+  - [x] Payment methods: GET `billing/payment-sources` and `country-code`
+  - [x] Transactions: GET `billing/history`, 10 per page, cursor, expandable purchase details and refund block (b922e66e2)
+  - [x] Subscriptions: GET `billing/subscriptions`, Nitro Squad members and unconsumed credit entitlements
 - [ ] 🟢 Connections, linked accounts (85%). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] Nitro promo card
 
