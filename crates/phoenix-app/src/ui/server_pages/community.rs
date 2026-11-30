@@ -850,7 +850,7 @@ pub fn wizard_modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<An
     };
     let last = w.step + 1 >= list.len();
     let enabled = !last || (w.agreed && !w.saving);
-    let next_btn = button("com2-wiz-next", next, BtnKind::Primary);
+    let next_btn = button("com2-wiz-next", next.clone(), BtnKind::Primary);
     let next_btn = if enabled {
         next_btn
             .on_click(cx.listener(move |a, _, _, cx| {
