@@ -193,6 +193,7 @@ pub struct OnboardingPrompt {
     pub id: Id,
     pub title: String,
     pub single_select: bool,
+    pub is_new: bool,
     pub options: Vec<OnboardingOption>,
 }
 
@@ -204,6 +205,7 @@ pub struct OnboardingOption {
     pub emoji_id: Option<Id>,
     pub emoji_name: Option<String>,
     pub animated: bool,
+    pub unseen: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -593,6 +595,7 @@ pub fn parse_onboarding(v: &serde_json::Value) -> Vec<OnboardingPrompt> {
                                 emoji_id: emoji.and_then(|e| sid(e, "id")),
                                 emoji_name: emoji.and_then(|e| e.get("name")).and_then(|x| x.as_str()).map(str::to_owned),
                                 animated: emoji.and_then(|e| e.get("animated")).and_then(|x| x.as_bool()).unwrap_or(false),
+                                unseen: !seen(v, "onboarding_responses_seen", o),
                             })
                         })
                         .collect()
@@ -602,14 +605,38 @@ pub fn parse_onboarding(v: &serde_json::Value) -> Vec<OnboardingPrompt> {
                 id: sid(p, "id")?,
                 title: s(p, "title"),
                 single_select: p.get("single_select").and_then(|x| x.as_bool()).unwrap_or(false),
+                is_new: !seen(v, "onboarding_prompts_seen", p),
                 options,
             })
         })
         .collect()
 }
 
+fn seen(v: &serde_json::Value, map: &str, item: &serde_json::Value) -> bool {
+    let Some(id) = item.get("id").and_then(|x| x.as_str()) else { return false };
+    v.get(map).and_then(|m| m.get(id)).is_some_and(|x| !x.is_null())
+}
+
+pub fn shows_new_badge(prompt: &OnboardingPrompt, option: &OnboardingOption, selected: bool) -> bool {
+    !prompt.is_new && !selected && option.unseen
+}
+
 #[cfg(test)]
 mod onboarding_tests {
+    #[test]
+    fn new_badge_needs_a_seen_prompt_and_an_unseen_answer() {
+        let v = serde_json::json!({ "onboarding_prompts_seen": { "1": 1700000000 }, "onboarding_responses_seen": { "2": 1700000000 }, "prompts": [
+            { "id": "1", "title": "Topics", "options": [{ "id": "2", "title": "AI" }, { "id": "3", "title": "Games" }] },
+            { "id": "4", "title": "Fresh", "options": [{ "id": "5", "title": "Art" }] }
+        ]});
+        let p = super::parse_onboarding(&v);
+        assert!(!p[0].is_new && p[1].is_new);
+        assert!(!super::shows_new_badge(&p[0], &p[0].options[0], false));
+        assert!(super::shows_new_badge(&p[0], &p[0].options[1], false));
+        assert!(!super::shows_new_badge(&p[0], &p[0].options[1], true));
+        assert!(!super::shows_new_badge(&p[1], &p[1].options[0], false));
+    }
+
     #[test]
     fn parses_prompts() {
         let v = serde_json::json!({ "prompts": [{ "id": "1", "title": "Topics", "single_select": false, "options": [

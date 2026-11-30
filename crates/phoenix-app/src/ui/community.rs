@@ -67,8 +67,9 @@ fn emoji_token(o: &OnboardingOption) -> Option<String> {
     }
 }
 
-fn option(o: &OnboardingOption) -> gpui::Div {
+fn option(p: &OnboardingPrompt, o: &OnboardingOption) -> gpui::Div {
     div()
+        .relative()
         .rounded(z(12.))
         .border_1()
         .border_color(t(idx::BORDER_SUBTLE))
@@ -98,6 +99,9 @@ fn option(o: &OnboardingOption) -> gpui::Div {
                     d.child(div().mt(z(4.)).text_size(z(12.)).line_height(z(16.)).text_color(t(idx::TEXT_DEFAULT)).child(o.description.clone()))
                 }),
         )
+        .when(crate::commands::shows_new_badge(p, o, false), |d| {
+            d.child(div().absolute().top(z(-10.)).right(z(-10.)).flex().child(crate::ui::sidebar::text_badge(crate::t!("dm.quests_new"), idx::BADGE_PRIMARY_BACKGROUND, idx::BADGE_PRIMARY_TEXT)))
+        })
 }
 
 fn prompt(p: &OnboardingPrompt) -> gpui::Div {
@@ -105,7 +109,7 @@ fn prompt(p: &OnboardingPrompt) -> gpui::Div {
     for pair in p.options.chunks(2) {
         let mut row = div().flex().gap(z(8.));
         for o in pair {
-            row = row.child(option(o).flex_1().min_w_0());
+            row = row.child(option(p, o).flex_1().min_w_0());
         }
         if pair.len() == 1 {
             row = row.child(div().flex_1());

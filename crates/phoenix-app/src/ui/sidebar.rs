@@ -822,7 +822,7 @@ fn other_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, r: SidebarRow, ix: u
     }
 }
 
-fn text_badge(label: SharedString, bg: usize, fg: usize) -> gpui::Div {
+pub fn text_badge(label: SharedString, bg: usize, fg: usize) -> gpui::Div {
     div()
         .relative()
         .flex_none()
