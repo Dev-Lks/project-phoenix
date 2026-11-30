@@ -40,6 +40,10 @@ pub fn drop_empty_categories(rows: &[SidebarRow], collapsed: &std::collections::
         .collect()
 }
 
+pub fn keep_hidden_muted_category(followed_by_channel: bool, collapsed: bool, children_muted: &[bool]) -> bool {
+    followed_by_channel || children_muted.is_empty() || (collapsed && children_muted.iter().any(|m| !m))
+}
+
 pub fn build_rows(app: &mut PhoenixApp) {
     let anchor = app.sidebar_list.logical_scroll_top();
     let anchor_row = anchor.item_ix.checked_sub(1).and_then(|i| app.sidebar_rows.get(i).copied());
@@ -114,12 +118,23 @@ pub fn build_rows(app: &mut PhoenixApp) {
                 }
             }
             if hide_muted {
+                let ids = app.guild_channels.get(&g).map(Vec::as_slice).unwrap_or_default();
                 let keep: Vec<SidebarRow> = rows
                     .iter()
                     .enumerate()
                     .filter(|(i, r)| match r {
                         SidebarRow::Category(cat) => {
-                            app.collapsed.contains(cat) || matches!(rows.get(i + 1), Some(SidebarRow::Channel(_)))
+                            let kids: Vec<bool> = ids
+                                .iter()
+                                .filter_map(|id| app.channels.get(id))
+                                .filter(|c| c.parent == Some(*cat) && crate::ui::view_as::visible(app, g, c.id))
+                                .map(|c| c.muted)
+                                .collect();
+                            keep_hidden_muted_category(
+                                matches!(rows.get(i + 1), Some(SidebarRow::Channel(_))),
+                                app.collapsed.contains(cat),
+                                &kids,
+                            )
                         }
                         _ => true,
                     })

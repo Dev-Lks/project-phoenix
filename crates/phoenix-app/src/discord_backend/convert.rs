@@ -694,19 +694,24 @@ fn channel(c: &api::Channel, position: i32, rc: &ReadCtx, voice_users: Vec<Id>) 
 
 pub fn guild_channels(cache: &Cache, guild: api::Snowflake, rc: &ReadCtx) -> Vec<model::Channel> {
     let perms_known = cache.current_user().is_some_and(|me| cache.member(guild, me.id).is_some());
-    let all: Vec<_> = cache
+    let listed: Vec<_> = cache
         .guild_channels(guild)
         .into_iter()
         .filter(|c| !c.is_obfuscated() && !c.kind.is_thread() && channel_kind(c.kind).is_some())
         .filter(|c| !c.is_guild_resource() || !rc.mutes.opt_in.contains(&guild.0))
-        .filter(|c| !perms_known || cache.permissions_in(c.id).contains(api::Permissions::VIEW_CHANNEL))
+        .collect();
+    let perms = |c: &api::Channel| if perms_known { cache.permissions_in(c.id) } else { api::Permissions::all() };
+    let all: Vec<_> = listed
+        .iter()
+        .filter(|c| c.kind != api::ChannelType::GuildCategory && perms(c).contains(api::Permissions::VIEW_CHANNEL))
+        .cloned()
         .collect();
     let key = |c: &api::Channel| (c.kind.is_voice(), c.position.unwrap_or(0), c.id.0);
-    let mut top: Vec<_> = all.iter().filter(|c| c.kind != api::ChannelType::GuildCategory && c.parent_id.is_none()).collect();
+    let mut top: Vec<_> = all.iter().filter(|c| c.parent_id.is_none()).collect();
     top.sort_by_key(|c| key(c));
-    let mut cats: Vec<_> = all.iter().filter(|c| c.kind == api::ChannelType::GuildCategory).collect();
+    let mut cats: Vec<_> = listed.iter().filter(|c| c.kind == api::ChannelType::GuildCategory).collect();
     cats.sort_by_key(|c| (c.position.unwrap_or(0), c.id.0));
-
+    let manage = api::Permissions::MANAGE_CHANNELS | api::Permissions::VIEW_CHANNEL;
     let mut voice: HashMap<u64, Vec<Id>> = HashMap::new();
     for v in cache.voice_states(Some(guild)) {
         if let Some(ch) = v.channel_id {
@@ -716,8 +721,9 @@ pub fn guild_channels(cache: &Cache, guild: api::Snowflake, rc: &ReadCtx) -> Vec
 
     let mut ordered: Vec<&api::Channel> = top.iter().map(|c| &***c).collect();
     for cat in cats {
-        let mut kids: Vec<_> = all.iter().filter(|c| c.parent_id == Some(cat.id) && c.kind != api::ChannelType::GuildCategory).collect();
-        if kids.is_empty() {
+        let mut kids: Vec<_> = all.iter().filter(|c| c.parent_id == Some(cat.id)).collect();
+        let childless = !listed.iter().any(|c| c.parent_id == Some(cat.id) && c.kind != api::ChannelType::GuildCategory);
+        if !show_category(!kids.is_empty(), childless, perms(cat).contains(manage)) {
             continue;
         }
         kids.sort_by_key(|c| key(c));
@@ -726,9 +732,8 @@ pub fn guild_channels(cache: &Cache, guild: api::Snowflake, rc: &ReadCtx) -> Vec
     }
     for c in &all {
         if let Some(p) = c.parent_id
-            && c.kind != api::ChannelType::GuildCategory
             && !ordered.iter().any(|o| o.id == c.id)
-            && !all.iter().any(|x| x.id == p)
+            && !listed.iter().any(|x| x.id == p && x.kind == api::ChannelType::GuildCategory)
         {
             ordered.push(c);
         }
@@ -738,6 +743,10 @@ pub fn guild_channels(cache: &Cache, guild: api::Snowflake, rc: &ReadCtx) -> Vec
         .enumerate()
         .filter_map(|(i, c)| channel(c, i as i32, rc, voice.remove(&c.id.0).unwrap_or_default()))
         .collect()
+}
+
+pub fn show_category(has_visible_children: bool, childless: bool, can_manage_and_view: bool) -> bool {
+    has_visible_children || (childless && can_manage_and_view)
 }
 
 pub fn dm_channel(c: &api::Channel, rc: &ReadCtx) -> Option<model::Channel> {

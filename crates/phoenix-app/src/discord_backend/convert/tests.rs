@@ -273,3 +273,29 @@ fn age_restricted_guilds_and_embed_scan_state_come_from_the_payload() {
     let empty: api::Embed = serde_json::from_str(r#"{"type":"image","thumbnail":{"url":"https://x/b.png","width":0,"height":0}}"#).unwrap();
     assert_eq!(embed_unscanned(&empty, false), 0);
 }
+
+#[test]
+fn empty_categories_follow_the_client_rule() {
+    let (cache, r) = ready_cache();
+    let g = r.guilds.iter().find(|g| !g.unavailable).unwrap().id;
+    let raw = format!(r#"{{"id":"700000000000000079","type":4,"guild_id":"{g}","name":"empty","position":9}}"#);
+    cache.apply(&parse_dispatch("CHANNEL_CREATE", &raw));
+    let chs = guild_channels(&cache, g, &Prefs::from_ready(&r).ctx());
+    let last = chs.last().expect("channels listed");
+    assert!(last.id == Id(700000000000000079) && last.kind == model::ChannelKind::Category);
+    assert!(show_category(true, false, false));
+    assert!(show_category(false, true, true));
+    assert!(!show_category(false, true, false));
+    assert!(!show_category(false, false, true));
+}
+
+#[test]
+fn hide_muted_keeps_the_client_category_headers() {
+    use crate::ui::sidebar::keep_hidden_muted_category as keep;
+    assert!(keep(true, false, &[false]));
+    assert!(keep(false, false, &[]));
+    assert!(keep(false, true, &[]));
+    assert!(keep(false, true, &[true, false]));
+    assert!(!keep(false, true, &[true]));
+    assert!(!keep(false, false, &[true, true]));
+}
