@@ -273,13 +273,17 @@ fn discovery_notice_text() -> gpui::AnyElement {
     let lead = crate::t!("chat.discovery_notice");
     let more = crate::t!("chat.discovery_more");
     if crate::i18n::is_rtl() && crate::ui::bidi::has_rtl(&lead) {
+        let core = lead.trim();
+        let word = core.trim_end_matches(|ch: char| ch.is_ascii_punctuation() || matches!(ch, '،' | '؛' | '؟' | '…'));
+        let punct = &core[word.len()..];
         return div()
             .flex()
             .flex_wrap()
             .flex_row_reverse()
             .justify_start()
             .gap(z(4.))
-            .child(crate::ui::bidi::label(lead.trim().to_owned()))
+            .child(crate::ui::bidi::label(word.to_owned()))
+            .when(!punct.is_empty(), |d| d.child(div().ml(z(-4.)).child(punct.to_owned())))
             .child(div().border_b_1().border_color(tk(idx::TEXT_DEFAULT)).line_height(z(16.)).child(crate::ui::bidi::label(more)))
             .into_any_element();
     }
