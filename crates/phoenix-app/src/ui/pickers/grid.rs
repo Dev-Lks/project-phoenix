@@ -382,7 +382,7 @@ fn render_row(ix: usize, cx: &mut App) -> AnyElement {
                     .bottom(px(-NEWLY_BADGE_H))
                     .when(align_right, |d| d.right_0())
                     .when(!align_right, |d| d.left_0())
-                    .w(px(CELL + 2.))
+                    .min_w(px(CELL + 2.))
                     .h(px(NEWLY_BADGE_H))
                     .rounded_b(px(4.))
                     .bg(gpui::rgb(NEWLY_GREEN))
