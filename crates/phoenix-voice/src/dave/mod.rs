@@ -1,6 +1,7 @@
 pub mod frame;
 pub mod mls;
 pub mod openmls_session;
+pub mod persisted_key;
 pub mod ratchet;
 pub mod session;
 

@@ -46,6 +46,8 @@ pub struct Ready {
     #[serde(default)]
     pub auth_session_id_hash: Option<String>,
     #[serde(default)]
+    pub static_client_session_id: Option<String>,
+    #[serde(default)]
     pub ad_personalization_toggles_disabled: Option<bool>,
     #[serde(default)]
     pub swp_message_promotion_locked: Option<bool>,

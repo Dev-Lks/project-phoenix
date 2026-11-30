@@ -75,6 +75,7 @@ pub struct VoiceConfig {
     pub info: VoiceConnectInfo,
     pub channel_id: u64,
     pub user_id: u64,
+    pub persistent_key: Option<crate::dave::persisted_key::PersistentKey>,
 }
 
 impl VoiceConfig {
@@ -633,7 +634,11 @@ async fn run(
     mut audio_in: Box<dyn FnMut(AudioIn) + Send>,
     events: &mpsc::UnboundedSender<VoiceEvent>,
 ) -> Result<()> {
-    let mls = OpenMlsSession::new(cfg.user_id, cfg.dave_group_id()?)?;
+    let signer = match cfg.persistent_key.clone() {
+        Some(k) => tokio::task::spawn_blocking(move || crate::dave::persisted_key::load_or_create(&k)).await.ok().flatten(),
+        None => None,
+    };
+    let mls = OpenMlsSession::with_signer(cfg.user_id, cfg.dave_group_id()?, signer)?;
     let (gw, mut gev, _task) = gateway::spawn(cfg.info.clone(), None, ReconnectPolicy::default());
     let mut dave = DaveSession::new(Box::new(mls), cfg.user_id);
     let mut media: Option<Media> = None;
@@ -1108,6 +1113,7 @@ mod video_tests {
             },
             channel_id: 42,
             user_id: 1,
+            persistent_key: None,
         };
         assert_eq!(cfg.dave_group_id().unwrap(), 42);
         cfg.info.stream = true;

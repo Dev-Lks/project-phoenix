@@ -47,8 +47,15 @@ pub struct OpenMlsSession {
 
 impl OpenMlsSession {
     pub fn new(user_id: u64, group_id: u64) -> Result<Self> {
+        Self::with_signer(user_id, group_id, None)
+    }
+
+    pub fn with_signer(user_id: u64, group_id: u64, signer: Option<SignatureKeyPair>) -> Result<Self> {
         let provider = OpenMlsRustCrypto::default();
-        let signer = SignatureKeyPair::new(CIPHERSUITE.signature_algorithm()).map_err(mls("signature key"))?;
+        let signer = match signer {
+            Some(s) => s,
+            None => SignatureKeyPair::new(CIPHERSUITE.signature_algorithm()).map_err(mls("signature key"))?,
+        };
         signer.store(provider.storage()).map_err(mls("store signer"))?;
         let credential = CredentialWithKey {
             credential: BasicCredential::new(user_id.to_be_bytes().to_vec()).into(),
@@ -357,6 +364,26 @@ mod tests {
         assert_eq!(kp.ciphersuite(), CIPHERSUITE);
         assert_eq!(kp.extensions().iter().count(), 0);
         assert_eq!(kp.leaf_node().extensions().iter().count(), 0);
+    }
+
+    #[test]
+    fn a_persisted_key_signs_every_key_package() {
+        use std::sync::Arc;
+        use crate::dave::persisted_key::{load_or_create, PersistentKey};
+        let store = Arc::new(crate::dave::persisted_key::tests::MemStore::default());
+        let key = PersistentKey { store, session_id: "s1".into() };
+        let public = |s: &mut OpenMlsSession| {
+            let kp = KeyPackageIn::tls_deserialize_exact(s.key_package().unwrap())
+                .unwrap()
+                .validate(s.provider.crypto(), ProtocolVersion::Mls10)
+                .unwrap();
+            kp.leaf_node().signature_key().as_slice().to_vec()
+        };
+        let mut a = OpenMlsSession::with_signer(7, 42, load_or_create(&key)).unwrap();
+        let mut b = OpenMlsSession::with_signer(7, 43, load_or_create(&key)).unwrap();
+        let mut t = OpenMlsSession::new(7, 42).unwrap();
+        assert_eq!(public(&mut a), public(&mut b));
+        assert_ne!(public(&mut a), public(&mut t));
     }
 
     #[test]

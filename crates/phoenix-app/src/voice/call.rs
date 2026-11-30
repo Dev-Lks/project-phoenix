@@ -769,7 +769,7 @@ impl VoiceManager {
         let endpoint = info.endpoint.split(':').next().unwrap_or_default().to_string();
         let s2 = sink.clone();
         let (conn, mut events) = connection::connect(
-            VoiceConfig { info, channel_id: t.channel, user_id: me },
+            VoiceConfig { info, channel_id: t.channel, user_id: me, persistent_key: super::dave_key::config() },
             out_rx,
             Box::new(move |a| {
                 if let Some(s) = s2.lock().as_ref() {
@@ -1233,7 +1233,7 @@ fn on_stream_server(st: &mut State, me: u64, su: &phoenix_api::gateway::events::
         let generation = o.generation;
         let info = stream_info(endpoint, server_id, me, session_id, su.token.clone());
         let (audio_tx, audio_rx) = mpsc::unbounded_channel();
-        let (conn, events) = connection::connect(VoiceConfig { info, channel_id: st.target.map_or(0, |t| t.channel), user_id: me }, audio_rx, Box::new(|_: connection::AudioIn| {}));
+        let (conn, events) = connection::connect(VoiceConfig { info, channel_id: st.target.map_or(0, |t| t.channel), user_id: me, persistent_key: super::dave_key::config() }, audio_rx, Box::new(|_: connection::AudioIn| {}));
         o.conn = Some(conn);
         o.soundshare = None;
         o.audio_tx = Some(audio_tx);
@@ -1250,7 +1250,7 @@ fn on_stream_server(st: &mut State, me: u64, su: &phoenix_api::gateway::events::
     let sink = st.running.as_ref().map(|r| r.sink.clone());
     let info = stream_info(endpoint, server_id, me, session_id, su.token.clone());
     let (conn, events) = connection::connect(
-        VoiceConfig { info, channel_id: super::stream::parse_key(&su.stream_key).map_or(0, |k| k.channel), user_id: me },
+        VoiceConfig { info, channel_id: super::stream::parse_key(&su.stream_key).map_or(0, |k| k.channel), user_id: me, persistent_key: super::dave_key::config() },
         mpsc::unbounded_channel().1,
         Box::new(move |mut a: connection::AudioIn| {
             a.user_id = owner | STREAM_AUDIO_BIT;

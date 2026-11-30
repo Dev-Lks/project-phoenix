@@ -371,6 +371,7 @@ impl Prefs {
         let local = LocalPrefs::load();
         crate::notifications::set_enabled(local.notifications_on());
         crate::sounds::sync_prefs(&local);
+        crate::voice::dave_key::sync_prefs(&local);
         Self { synced: SyncedSettings::default(), local }
     }
 }
@@ -584,6 +585,7 @@ pub fn update_local(app: &mut PhoenixApp, f: impl FnOnce(&mut LocalPrefs), cx: &
     }
     crate::notifications::set_enabled(app.prefs.local.notifications_on());
     crate::sounds::sync_prefs(&app.prefs.local);
+    crate::voice::dave_key::sync_prefs(&app.prefs.local);
     app.prefs.local.save();
     cx.notify();
 }

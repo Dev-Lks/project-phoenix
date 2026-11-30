@@ -1,4 +1,5 @@
 pub mod call;
+pub mod dave_key;
 pub mod prefs;
 pub mod priority;
 pub mod roster;
