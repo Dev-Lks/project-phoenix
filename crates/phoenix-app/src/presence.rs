@@ -560,34 +560,43 @@ impl People {
         *self = Self::default();
     }
 
-    pub fn on_presence(&mut self, user: Id, p: Presence) {
+    pub fn on_presence(&mut self, user: Id, p: Presence) -> bool {
+        let mut changed = false;
         for rows in self.lists.values_mut() {
             for r in rows.iter_mut() {
                 if let ListEntry::Member(m, _) = r
                     && m.user == user
+                    && m.presence != p
                 {
                     m.presence = p;
+                    changed = true;
                 }
             }
         }
+        changed
     }
 
-    pub fn on_activities(&mut self, user: Id, acts: Vec<Activity>) {
+    pub fn on_activities(&mut self, user: Id, acts: Vec<Activity>) -> bool {
         let sum = summary(&acts);
+        let mut changed = false;
         for rows in self.lists.values_mut() {
             for r in rows.iter_mut() {
                 if let ListEntry::Member(m, _) = r
                     && m.user == user
+                    && m.activity != sum
                 {
                     m.activity = sum.clone();
+                    changed = true;
                 }
             }
         }
         if acts.is_empty() {
-            self.activities.remove(&user);
-        } else {
+            changed |= self.activities.remove(&user).is_some();
+        } else if self.activities.get(&user) != Some(&acts) {
             self.activities.insert(user, acts);
+            changed = true;
         }
+        changed
     }
 
     pub fn any_overlay(&self) -> bool {

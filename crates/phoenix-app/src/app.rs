@@ -1183,18 +1183,21 @@ impl PhoenixApp {
                 }
             }
             AppEvent::PresenceUpdate { user, presence } => {
-                if user == self.me.id {
+                let mut changed = false;
+                if user == self.me.id && self.presence != presence {
                     self.presence = presence;
+                    changed = true;
                 }
-                if user == self.me.id {
-                    self.presence = presence;
-                }
-                self.people.on_presence(user, presence);
-                self.presences.insert(user, presence);
+                changed |= self.people.on_presence(user, presence);
+                changed |= self.presences.insert(user, presence) != Some(presence);
                 for ms in self.members.values_mut() {
-                    for m in ms.iter_mut().filter(|m| m.user == user) {
+                    for m in ms.iter_mut().filter(|m| m.user == user && m.presence != presence) {
                         m.presence = presence;
+                        changed = true;
                     }
+                }
+                if !changed {
+                    return;
                 }
                 self.rebuild_members();
             }
@@ -1351,7 +1354,9 @@ impl PhoenixApp {
                 {
                     self.people.custom_status = activities.iter().find(|x| x.kind == crate::presence::ActivityKind::Custom).and_then(|x| x.state.clone());
                 }
-                ui::members::on_event(self, ev, cx)
+                if !ui::members::on_event(self, ev, cx) {
+                    return;
+                }
             }
             AppEvent::PresenceReset => {
                 let me = self.me.id;

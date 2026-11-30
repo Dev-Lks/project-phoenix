@@ -12,7 +12,7 @@ use crate::{
     theme::{Palette, c, generated::idx, m, role_color, space, tok},
 };
 
-pub fn on_event(app: &mut PhoenixApp, ev: AppEvent, cx: &mut Context<PhoenixApp>) {
+pub fn on_event(app: &mut PhoenixApp, ev: AppEvent, cx: &mut Context<PhoenixApp>) -> bool {
     match ev {
         AppEvent::MemberListRows { guild, rows } => {
             app.people.lists.insert(guild, rows);
@@ -29,11 +29,14 @@ pub fn on_event(app: &mut PhoenixApp, ev: AppEvent, cx: &mut Context<PhoenixApp>
             {
                 activities.insert(0, c);
             }
-            app.people.on_activities(user, activities)
+            if !app.people.on_activities(user, activities) {
+                return false;
+            }
         }
-        _ => return,
+        _ => return false,
     }
     cx.notify();
+    true
 }
 
 pub fn sync_server_list(app: &mut PhoenixApp) -> bool {
