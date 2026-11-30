@@ -240,6 +240,23 @@ impl MockBackend {
                     pos += 1;
                 }
             }
+            if gi == 0
+                && let Some(parent) = channels.iter().find(|c| c.guild == Some(gid) && c.name.as_ref() == "Text Channels").map(|c| c.id)
+            {
+                channels.push(Channel {
+                    id: MEDIA_CHANNEL,
+                    guild: Some(gid),
+                    parent: Some(parent),
+                    name: "gallery".into(),
+                    topic: Some("Share your screenshots and art".into()),
+                    kind: ChannelKind::Forum,
+                    position: pos,
+                    unread: false,
+                    muted: false,
+                    mentions: 0,
+                    voice_users: vec![],
+                });
+            }
             let role_list = vec![
                 Role { id: Id(gid.0 * 10 + 1), name: "Admin".into(), color: Some(0xE74C3C), position: 3, hoist: true, icon: None, managed: false, connection: false },
                 Role { id: Id(gid.0 * 10 + 2), name: "Moderator".into(), color: Some(0x3498DB), position: 2, hoist: true, icon: None, managed: false, connection: false },
@@ -515,6 +532,64 @@ pub fn mock_mfa_check(method: crate::auth::MfaMethod, code: &str) -> Result<(), 
 }
 
 const DEMO_TAG_GUILD: Id = Id(100);
+pub const MEDIA_CHANNEL: Id = Id(9_160_000);
+const MEDIA_TAGS: [(u64, &str); 3] = [(9_160_101, "Screenshots"), (9_160_102, "Art"), (9_160_103, "Setups")];
+
+fn media_posts(users: &[Id]) -> Vec<crate::commands::ForumPost> {
+    let people = crate::demo_media::PEOPLE;
+    let image = |k: usize| {
+        let p = &people[k % people.len()];
+        let (id, hash) = p.avatar;
+        let ext = if hash.starts_with("a_") { "gif" } else { "png" };
+        Attachment {
+            id: Id(9_160_500 + k as u64),
+            filename: format!("{}.{ext}", p.name).into(),
+            url: format!("{}/avatars/{id}/{hash}.{ext}?size=1024", phoenix_api::models::CDN_BASE).into(),
+            width: 1024,
+            height: 1024,
+            is_image: true,
+            kind: AttachmentKind::Image,
+            ..Default::default()
+        }
+    };
+    let posts: [(&str, &[usize], &[u64], u32); 6] = [
+        ("My new desk setup", &[0], &[9_160_103], 14),
+        ("Fan art of the Phoenix logo", &[1, 2], &[9_160_102], 6),
+        ("Screenshot dump from last weekend", &[3, 4, 5, 6, 7, 8], &[9_160_101], 22),
+        ("Animated avatar test", &[people.len() - 1], &[9_160_102], 3),
+        ("Three angles", &[9, 10, 11], &[9_160_101, 9_160_103], 9),
+        ("Sunset", &[12], &[], 1),
+    ];
+    posts
+        .iter()
+        .enumerate()
+        .map(|(k, (title, imgs, tags, count))| {
+            let thread = Id(9_160_200 + k as u64);
+            let author = users.get(k % users.len().max(1) + 1).copied().unwrap_or(ME);
+            crate::commands::ForumPost {
+                thread,
+                title: (*title).to_string(),
+                tags: tags.iter().map(|t| Id(*t)).collect(),
+                message_count: *count,
+                first_message: Some(Message {
+                    id: thread,
+                    channel: thread,
+                    author,
+                    timestamp: now() - 3_600 * (k as i64 * 7 + 2),
+                    attachments: imgs.iter().map(|i| image(*i)).collect(),
+                    ..Default::default()
+                }),
+                owner: Some(author),
+                last_message: None,
+                member_ids_preview: users.iter().skip(k).take(3).copied().collect(),
+                member_count: 3,
+                pinned: k == 0,
+                archived: false,
+                locked: false,
+            }
+        })
+        .collect()
+}
 
 const DEMO_INVITE: &str = "phoenix-demo";
 
@@ -541,6 +616,17 @@ impl Backend for MockBackend {
             _ => Box::pin(async { Err(BackendError(crate::t!("backend.offline").to_string())) }),
         }
     }
+    fn is_media_channel(&self, channel: Id) -> bool {
+        channel == MEDIA_CHANNEL
+    }
+
+    fn forum_tags(&self, forum: Id) -> Vec<crate::commands::ForumTag> {
+        if forum != MEDIA_CHANNEL {
+            return Vec::new();
+        }
+        MEDIA_TAGS.iter().map(|(id, name)| crate::commands::ForumTag { id: Id(*id), name: (*name).into(), emoji: None, moderated: false }).collect()
+    }
+
     fn load_settings(&self) -> BoxFuture<crate::ui::settings::SyncedSettings> {
         let settings = self.inner.lock().unwrap().settings.clone();
         Box::pin(async move { Ok(settings) })
@@ -1259,6 +1345,14 @@ impl Backend for MockBackend {
     fn parity(&self, req: crate::commands::ParityRequest) -> BoxFuture<crate::commands::ParityReply> {
         use crate::commands::{ForumPost, ParityReply, ParityRequest};
         match req {
+            ParityRequest::ForumPosts { forum, .. } if forum == MEDIA_CHANNEL => {
+                let inner = self.inner.clone();
+                self.delayed(move || {
+                    let users: Vec<Id> = inner.lock().map(|i| i.users.iter().map(|u| u.id).collect()).unwrap_or_default();
+                    ParityReply::ForumPosts { posts: media_posts(&users), has_more: false }
+                })
+            }
+            ParityRequest::ArchivedThreads { channel } if channel == MEDIA_CHANNEL => Box::pin(async { Ok(ParityReply::ForumPosts { posts: vec![], has_more: false }) }),
             ParityRequest::ArchivedThreads { .. } => {
                 let inner = self.inner.clone();
                 self.delayed(move || {
@@ -1517,4 +1611,17 @@ mod tests {
         assert_eq!(AccountStatus::from_code(50035), None);
         assert_eq!(BackendError("disabled".into()).account_status(), None);
     }
+
+    #[test]
+    fn demo_media_channel_has_a_gallery() {
+        let b = MockBackend::new();
+        assert!(b.is_media_channel(MEDIA_CHANNEL));
+        assert!(!b.is_media_channel(Id(1)));
+        assert_eq!(b.forum_tags(MEDIA_CHANNEL).len(), 3);
+        let posts = media_posts(&[Id(1), Id(2), Id(3)]);
+        assert!(posts.iter().all(|p| p.first_message.as_ref().is_some_and(|m| !m.attachments.is_empty())));
+        assert!(posts.iter().any(|p| p.first_message.as_ref().is_some_and(|m| m.attachments.len() > 4)));
+        assert!(posts.iter().flat_map(|p| p.first_message.iter().flat_map(|m| m.attachments.iter())).any(crate::ui::forum::is_gif));
+    }
 }
+

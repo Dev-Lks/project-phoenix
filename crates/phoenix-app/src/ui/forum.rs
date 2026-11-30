@@ -1294,7 +1294,27 @@ pub(crate) fn mosaic(n: usize, w: f32, h: f32) -> Vec<(f32, f32, f32, f32)> {
     }
 }
 
-fn media_mosaic(urls: &[SharedString], total: usize, w: f32, h: f32, keep_ratio: bool) -> gpui::Div {
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub(crate) struct MediaBadges {
+    pub video: bool,
+    pub gif: bool,
+}
+
+pub(crate) fn is_gif(a: &crate::model::Attachment) -> bool {
+    let name = a.filename.to_ascii_lowercase();
+    a.kind == AttachmentKind::Image && (name.ends_with(".gif") || a.url.split('?').next().is_some_and(|u| u.to_ascii_lowercase().ends_with(".gif")))
+}
+
+fn media_badge(path: &'static str, size: f32) -> gpui::Div {
+    div()
+        .flex()
+        .rounded(z(4.))
+        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
+        .shadow(crate::ui::inbox::low_shadow())
+        .child(gpui::svg().path(crate::icons::path(path)).size(z(size)).flex_none().text_color(c(tok(idx::TEXT_STRONG))))
+}
+
+fn media_mosaic(urls: &[SharedString], total: usize, w: f32, h: f32, keep_ratio: bool, badges: MediaBadges) -> gpui::Div {
     let frames = mosaic(urls.len().min(4), w, h);
     div()
         .relative()
@@ -1317,6 +1337,19 @@ fn media_mosaic(urls: &[SharedString], total: usize, w: f32, h: f32, keep_ratio:
                 .when(keep_ratio, |d| d.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
                 .child(img(u.clone()).size_full().object_fit(if keep_ratio { gpui::ObjectFit::Contain } else { gpui::ObjectFit::Cover }))
         }))
+        .when(badges.video || badges.gif, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .top(z(6.))
+                    .left(z(6.))
+                    .flex()
+                    .flex_row_reverse()
+                    .gap(z(8.))
+                    .when(badges.video, |r| r.child(media_badge("play", 22.)))
+                    .when(badges.gif, |r| r.child(media_badge("gif", 29.))),
+            )
+        })
         .when(total > 4, |d| {
             d.child(
                 div()
@@ -1350,7 +1383,14 @@ fn grid_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, width
     let author = author_id.and_then(|u| app.users.get(&u));
     let guild = app.channels.get(&p.thread).and_then(|ch| ch.guild).or(app.selected_guild);
     let (author_color, author_gradient) = author_id.map_or((None, None), |u| app.author_role_style_in(guild, u));
-    let images: Vec<SharedString> = first.map(|m| m.attachments.iter().filter(|a| a.kind == AttachmentKind::Image).map(|a| a.url.clone()).collect()).unwrap_or_default();
+    let media_atts: Vec<&crate::model::Attachment> =
+        first.map(|m| m.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Image | AttachmentKind::Video)).collect()).unwrap_or_default();
+    let (mw, mh) = grid_media_size(width, if media { SIXTEEN_BY_NINE } else { THREE_BY_TWO });
+    let images: Vec<SharedString> = media_atts
+        .iter()
+        .map(|a| if a.kind == AttachmentKind::Video { crate::media::video_poster(&a.url, (mw * 2.) as u32, (mh * 2.) as u32) } else { a.url.clone() })
+        .collect();
+    let badges = MediaBadges { video: media_atts.iter().any(|a| a.kind == AttachmentKind::Video), gif: media_atts.iter().any(|a| is_gif(a)) };
     let media_total = first.map_or(0, |m| m.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Image | AttachmentKind::Video)).count());
     let reaction = first.and_then(|m| m.reactions.iter().max_by_key(|r| r.count)).cloned();
     let first_id = first.map(|m| m.id);
@@ -1365,7 +1405,6 @@ fn grid_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, width
     let new_count = crate::discord_backend::forum_unreads::label(p.thread.0, p.message_count, unread);
     let post_tags: Vec<&ForumTag> = p.tags.iter().filter_map(|t| tags.iter().find(|x| x.id == *t)).collect();
     let has_tags = p.pinned || !post_tags.is_empty();
-    let (mw, mh) = grid_media_size(width, if media { SIXTEEN_BY_NINE } else { THREE_BY_TWO });
     let tag_row = {
         let shadow = crate::ui::inbox::low_shadow();
         div()
@@ -1398,7 +1437,7 @@ fn grid_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, width
     let body = if !images.is_empty() {
         div()
             .relative()
-            .child(media_mosaic(&images[..images.len().min(4)], media_total, mw, mh, media))
+            .child(media_mosaic(&images[..images.len().min(4)], media_total, mw, mh, media, badges))
             .when(has_tags, |d| d.child(div().absolute().bottom(z(-2.)).left(z(18.)).child(tag_row)))
     } else {
         let preview: SharedString =
@@ -1743,6 +1782,7 @@ fn compose_card(app: &PhoenixApp, forum: Id, comp: &ForumCompose, tags: &[ForumT
         cx.notify();
     });
     let (ready, tag_missing) = compose_ready(app, forum, comp, cx);
+    let media = app.backend.is_media_channel(forum);
     let title_text = comp.title.read(cx).value().to_string();
     let body_text = comp.body.read(cx).value().to_string();
     let can_preview = !title_text.trim().is_empty() && !body_text.trim().is_empty();
@@ -1873,10 +1913,31 @@ fn compose_card(app: &PhoenixApp, forum: Id, comp: &ForumCompose, tags: &[ForumT
                             )
                         }),
                 )
-                .child(upload_tile(forum, comp, cx)),
+                .when(!media, |d| d.child(upload_tile(forum, comp, cx))),
         )
         .when_some(comp.error.clone(), |d, er| {
             d.child(div().px(z(46.)).pt(z(4.)).text_size(z(14.)).text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child(er))
+        })
+        .when(media, |d| {
+            d.child(
+                div()
+                    .id("compose-media-section")
+                    .mt(z(8.))
+                    .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
+                    .pt(z(24.))
+                    .px(z(48.))
+                    .pb(z(16.))
+                    .child(
+                        div()
+                            .text_size(z(16.))
+                            .line_height(z(20.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(tok(idx::TEXT_MUTED)))
+                            .child(crate::t!("forum.media_upload_title")),
+                    )
+                    .child(div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("forum.media_upload_sub")))
+                    .child(div().pt(z(16.)).flex().flex_row().gap(z(8.)).child(upload_tile(forum, comp, cx))),
+            )
         })
         .child(
             div().px(z(8.)).when(!usable.is_empty(), |d| {
@@ -2502,5 +2563,14 @@ mod tests {
         let four = mosaic(6, 400., 300.);
         assert_eq!(four.len(), 4);
         assert_eq!(four[1], (0., 152., 198., 148.));
+    }
+
+    #[test]
+    fn gif_badge_follows_the_file_type() {
+        let a = |name: &str, url: &str, kind| crate::model::Attachment { filename: name.to_string().into(), url: url.to_string().into(), kind, ..Default::default() };
+        assert!(is_gif(&a("cat.GIF", "https://cdn.discordapp.com/x", AttachmentKind::Image)));
+        assert!(is_gif(&a("", "https://cdn.discordapp.com/a/b.gif?size=1024", AttachmentKind::Image)));
+        assert!(!is_gif(&a("cat.png", "https://cdn.discordapp.com/a/b.png", AttachmentKind::Image)));
+        assert!(!is_gif(&a("clip.gif", "https://cdn.discordapp.com/a/clip.gif", AttachmentKind::Video)));
     }
 }

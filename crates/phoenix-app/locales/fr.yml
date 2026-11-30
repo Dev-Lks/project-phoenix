@@ -6008,6 +6008,8 @@ forum.slowmode_tip: "Mode lent activé. Les membres peuvent créer un post toute
 forum.slowmode_sep: " et "
 forum.more_tags: "Voir plus de tags"
 forum.find_tag: "Entrer un tag..."
+forum.media_upload_title: "Uploade ton média"
+forum.media_upload_sub: "Ajoute n'importe quelle vidéo, photo et fichiers que tu veux partager avec les membres."
 tb.configure: "Configurer"
 kb.none: "Aucun raccourci clavier"
 kb.portal_bound: "Ton ordinateur a cette action associée à **{trigger}**."
