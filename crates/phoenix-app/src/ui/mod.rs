@@ -285,6 +285,10 @@ pub fn avatar_typing(user: Option<&User>, size: f32, p: Presence, deco: Option<S
 }
 
 pub fn typing_cutout(content: impl IntoElement, size: f32, p: Presence) -> Div {
+    typing_cutout_colored(content, size, presence_color(p))
+}
+
+pub fn typing_cutout_colored(content: impl IntoElement, size: f32, color: Hsla) -> Div {
     let g = typing_geometry(size);
     let (px_, py, pw, ph) = g.pill;
     let (dx, dy, dr) = g.dots;
@@ -309,7 +313,7 @@ pub fn typing_cutout(content: impl IntoElement, size: f32, p: Presence) -> Div {
         .flex_none()
         .size(px(size))
         .child(blob_mask::cut(content, [g.hole]))
-        .child(div().absolute().left(px(px_)).top(px(py)).w(px(pw)).h(px(ph)).rounded(px(ph / 2.)).bg(presence_color(p)))
+        .child(div().absolute().left(px(px_)).top(px(py)).w(px(pw)).h(px(ph)).rounded(px(ph / 2.)).bg(color))
         .child(dots)
 }
 

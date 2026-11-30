@@ -627,6 +627,7 @@ pub fn member_row_in(
     let tag = user.and_then(|u| u.tag.clone());
     let acts = app.people.activities.get(&uid).map(Vec::as_slice).unwrap_or(&[]);
     let streaming = !offline && acts.iter().any(|a| a.kind == crate::presence::ActivityKind::Streaming);
+    let typing = member_typing(&app.typing, app.selected_channel, uid, offline);
     let in_voice = match g {
         Some(g) => app
             .guild_channels
@@ -744,13 +745,20 @@ pub fn member_row_in(
                             };
                             let deco = crate::ui::avatar_deco::source(user, Some(crate::ui::avatar_deco::hover_key(1, uid.0)));
                             let play = sel || crate::ui::avatar_deco::plays(crate::ui::avatar_deco::hover_key(1, uid.0));
-                            if mem.presence == crate::model::Presence::Online && crate::ui::mobile_status::is_mobile(uid.0) {
+                            if typing {
+                                let pill = if streaming { c(tok(idx::PLATFORM_TWITCH)) } else { crate::theme::presence_color(mem.presence) };
+                                crate::ui::typing_cutout_colored(
+                                    div().relative().size(px(32.)).child(crate::ui::avatar_hover(user, 32., play)).when_some(deco, |d, src| d.child(crate::ui::avatar_deco::layer(src, 32.))),
+                                    32.,
+                                    pill,
+                                )
+                            } else if mem.presence == crate::model::Presence::Online && crate::ui::mobile_status::is_mobile(uid.0) {
                                 mobile_avatar(user, cut, deco, play)
                             } else {
                                 crate::ui::avatar_with_status_deco_hover(user, 32., mem.presence, c(Palette::BG_SECONDARY), cut, deco, play)
                             }
                         })
-                        .when(streaming, |d| d.child(streaming_dot())),
+                        .when(streaming && !typing, |d| d.child(streaming_dot())),
                 )
                 .child(
                     div()
@@ -836,6 +844,10 @@ pub fn member_row_in(
                 .when(has_plate, |d| d.child(crate::ui::nameplate::width_probe(crate::ui::nameplate::Place::Member, uid.0))),
         ))
         .into_any_element()
+}
+
+pub fn member_typing(typing: &std::collections::HashMap<Id, Vec<(Id, std::time::Instant)>>, channel: Option<Id>, user: Id, offline: bool) -> bool {
+    !offline && channel.and_then(|ch| typing.get(&ch)).is_some_and(|v| v.iter().any(|(who, _)| *who == user))
 }
 
 fn streaming_dot() -> gpui::Div {
@@ -1109,6 +1121,17 @@ pub(crate) fn status_emoji(token: &str, size: f32) -> gpui::Div {
 mod tests {
     use super::*;
     use crate::presence::{Activity, ActivityKind};
+
+    #[test]
+    fn member_row_shows_typing_only_for_the_open_channel_and_online_members() {
+        let mut typing = std::collections::HashMap::new();
+        typing.insert(Id(10), vec![(Id(1), std::time::Instant::now())]);
+        assert!(member_typing(&typing, Some(Id(10)), Id(1), false));
+        assert!(!member_typing(&typing, Some(Id(10)), Id(1), true));
+        assert!(!member_typing(&typing, Some(Id(10)), Id(2), false));
+        assert!(!member_typing(&typing, Some(Id(11)), Id(1), false));
+        assert!(!member_typing(&typing, None, Id(1), false));
+    }
 
     struct StatusRow(f32);
 
