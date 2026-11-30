@@ -96,8 +96,11 @@ fn main() -> anyhow::Result<()> {
                     dms.sort_by_key(|c| c.0);
                     dms.first().copied()
                 } else {
-                    let name = if stage { "Stage" } else { "Lounge" };
-                    app.channels.values().find(|c| c.name.as_ref() == name).map(|c| c.id)
+                    if stage {
+                        app.channels.values().find(|c| c.name.as_ref() == "Stage" && !c.voice_users.is_empty()).map(|c| c.id)
+                    } else {
+                        app.channels.values().find(|c| c.name.as_ref() == "Lounge").map(|c| c.id)
+                    }
                 };
                 let Some(lounge) = target else { return };
                 let recipients = app.channels.get(&lounge).map(|c| c.voice_users.clone()).unwrap_or_default();
