@@ -71,7 +71,7 @@ pub fn emoji_renames(s: &State, cx: &gpui::App) -> Vec<AdminCall> {
     ids.sort();
     ids.into_iter().filter_map(|id| {
         let (old, input) = &s.emoji_names[id];
-        rename_for(s.guild.0, *id, old, input.read(cx).value())
+        rename_for(s.guild.0, *id, old, &input.read(cx).value())
     }).collect()
 }
 
