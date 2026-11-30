@@ -1802,7 +1802,7 @@ fn solo_tile(w: f32, h: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .rounded(z(8.))
         .overflow_hidden()
         .bg(lower)
-        .child(div().absolute().inset_0().bg(gpui::linear_gradient(
+        .child(div().absolute().inset_0().rounded(z(8.)).bg(gpui::linear_gradient(
             270.,
             gpui::linear_color_stop(t(idx::BACKGROUND_TILE_GRADIENT_PINK_END), 0.),
             gpui::linear_color_stop(t(idx::BACKGROUND_TILE_GRADIENT_PINK_START), 0.8),
@@ -1812,6 +1812,7 @@ fn solo_tile(w: f32, h: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .absolute()
                 .inset_0()
                 .size_full()
+                .rounded(z(8.))
                 .object_fit(gpui::ObjectFit::Fill),
         )
         .child(
