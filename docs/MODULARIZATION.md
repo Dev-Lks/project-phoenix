@@ -214,5 +214,8 @@ Integrator step times (`Finished` lines of `~/.local/share/phoenix-queue/logs/ba
 | 16:00 to 17:40 (8 batches) | none | 1 min 16 to 2 min 06 | 1 min 44 to 2 min 57 |
 | batch-183336 (step 1 merged) | phoenix-base | 1 min 02 (+ hot-reload pass 1 min 47) | 1 min 05 to 1 min 24 |
 
-Steps 2 (phoenix-i18n) and 3 (phoenix-theme, which takes `generated.rs` out of phoenix-app) are queued as `wt/modsplit-2` and `wt/modsplit-3`; their numbers will be added here after they merge.
+| batch-184712 / 185555 (steps 2, 3 in flight) | phoenix-base | 1 min 12 to 1 min 32 | 48 s to 1 min 18 |
+| batch-190412 (first batch after step 3) | base, i18n, theme | 2 min 42 | 2 min 21 |
+
+The first batch after step 3 also rebuilt the three new crates and the test binaries from scratch, so it is not representative; later batches will show the steady-state cost. Expected gain until step 6 stays modest (about -15 % on UI edits, see "Estimated gain"); theme, icons and translation edits no longer re-type-check `generated.rs` with phoenix-app.
 Deviation from the plan: `fonts` stays in phoenix-app until step 4 because it still names `model::User`; `theme::sync`, `presence_color` and `FONT_UI`/`FONT_MONO` stay in a thin `theme.rs` in phoenix-app over `pub use phoenix_theme::*`.
