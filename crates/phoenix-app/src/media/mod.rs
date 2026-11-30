@@ -265,14 +265,7 @@ pub fn sticker_url(id: u64, format: StickerFormat) -> Option<SharedString> {
     Some(format!("https://media.discordapp.net/stickers/{id}.{ext}?size=320").into())
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum StickerFormat {
-    #[default]
-    Png,
-    Apng,
-    Lottie,
-    Gif,
-}
+pub use crate::model::StickerFormat;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewerImage {

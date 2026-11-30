@@ -6499,6 +6499,7 @@ dependencies = [
  "phoenix-api",
  "phoenix-base",
  "phoenix-i18n",
+ "phoenix-model",
  "phoenix-theme",
  "phoenix-voice",
  "png 0.18.1",
@@ -6554,6 +6555,17 @@ dependencies = [
  "serde_json",
  "sys-locale",
  "tokio",
+]
+
+[[package]]
+name = "phoenix-model"
+version = "0.1.0-beta.3"
+dependencies = [
+ "gpui-pre",
+ "parking_lot 0.13.0",
+ "phoenix-base",
+ "phoenix-i18n",
+ "serde_json",
 ]
 
 [[package]]

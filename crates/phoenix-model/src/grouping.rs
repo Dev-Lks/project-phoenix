@@ -1,4 +1,4 @@
-use crate::model::{Message, MessageKind};
+use crate::{Message, MessageKind};
 
 pub const GROUP_WINDOW_SECS: i64 = 7 * 60;
 
@@ -29,7 +29,7 @@ pub fn starts_group(prev: Option<&Message>, cur: &Message, utc_offset_secs: i64)
         return true;
     }
     let silent = |m: &Message| m.flags & FLAG_SUPPRESS_NOTIFICATIONS != 0;
-    let ephemeral = |m: &Message| m.flags & crate::model::FLAG_EPHEMERAL != 0;
+    let ephemeral = |m: &Message| m.flags & crate::FLAG_EPHEMERAL != 0;
     let split = if non_default(cur) {
         is_user_message(prev) || matches!(cur.kind, MessageKind::Reply) || cur.type_id == 19 || cur.reply_to.is_some()
     } else {
@@ -65,7 +65,7 @@ pub fn group_flags(msgs: &[Message], utc_offset_secs: i64) -> Vec<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Id;
+    use crate::Id;
 
     fn msg(id: u64, author: u64, ts: i64) -> Message {
         Message {
@@ -133,7 +133,7 @@ mod tests {
         assert!(starts_group(Some(&silent), &pinging, 0));
         let app = Message { application_id: Some(Id(7)), ..msg(2, 1, T0 + 1) };
         assert!(starts_group(Some(&base), &app, 0));
-        let threaded = Message { thread: Some(crate::model::ThreadRef::default()), ..msg(2, 1, T0 + 1) };
+        let threaded = Message { thread: Some(crate::ThreadRef::default()), ..msg(2, 1, T0 + 1) };
         assert!(starts_group(Some(&base), &threaded, 0));
         let post = Id(1574814389830422673);
         let starter = Message { id: post, channel: post, ..msg(0, 1, 0) };

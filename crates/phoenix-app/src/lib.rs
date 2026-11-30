@@ -10,8 +10,8 @@ pub mod deeplink;
 pub mod diagnostics;
 pub use phoenix_base::discord_cache;
 pub mod discord_backend;
-pub mod grouping;
-pub mod guild_live;
+pub use phoenix_model::grouping;
+pub use phoenix_model::guild_live;
 pub mod history_ui;
 pub mod history_detached;
 pub mod hwaccel;
@@ -31,7 +31,7 @@ pub mod logging {
     }
 }
 pub mod markdown;
-pub mod member_index;
+pub use phoenix_model::member_index;
 pub mod media;
 pub use phoenix_base::memory;
 pub mod demo_account;
@@ -58,7 +58,7 @@ pub use phoenix_base::perf;
 pub use phoenix_base::prefs;
 pub mod presence;
 pub mod richtext;
-pub mod saved_accounts;
+pub use phoenix_model::saved_accounts;
 pub mod search_highlight;
 pub mod shortcuts;
 pub mod sounds;
@@ -66,7 +66,7 @@ pub mod spell;
 pub mod splash;
 pub mod streamer;
 pub mod theme;
-pub mod thread_recent;
+pub use phoenix_model::thread_recent;
 pub mod tts;
 #[cfg(target_os = "linux")]
 pub mod tray;

@@ -1,6 +1,6 @@
 use std::{cell::RefCell, collections::HashMap};
 
-use crate::model::{Id, Member};
+use crate::{Id, Member};
 
 const SCAN: usize = 48;
 

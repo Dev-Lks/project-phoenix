@@ -16,13 +16,13 @@ impl SavedAccount {
         self.global_name.as_deref().filter(|n| !n.is_empty()).unwrap_or(&self.username)
     }
 
-    pub fn avatar_ref(&self) -> crate::model::ImageRef {
+    pub fn avatar_ref(&self) -> crate::ImageRef {
         match &self.avatar {
             Some(h) => {
                 let ext = if h.starts_with("a_") { "gif" } else { "png" };
-                crate::model::ImageRef::Url(format!("https://cdn.discordapp.com/avatars/{}/{h}.{ext}?size=80", self.id).into())
+                crate::ImageRef::Url(format!("https://cdn.discordapp.com/avatars/{}/{h}.{ext}?size=80", self.id).into())
             }
-            None => crate::model::ImageRef::Default(((self.id >> 22) % 6) as u8),
+            None => crate::ImageRef::Default(((self.id >> 22) % 6) as u8),
         }
     }
 }
@@ -56,17 +56,17 @@ pub fn upsert(list: &mut Vec<SavedAccount>, acct: SavedAccount) {
 }
 
 pub fn load() -> Vec<SavedAccount> {
-    if crate::paths::is_sandboxed() {
+    if phoenix_base::paths::is_sandboxed() {
         return Vec::new();
     }
-    crate::paths::config_file(FILE).and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|v| parse(&v)).unwrap_or_default()
+    phoenix_base::paths::config_file(FILE).and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|v| parse(&v)).unwrap_or_default()
 }
 
 pub fn save(list: &[SavedAccount]) {
-    if crate::paths::is_sandboxed() {
+    if phoenix_base::paths::is_sandboxed() {
         return;
     }
-    let Some(p) = crate::paths::config_file(FILE) else { return };
+    let Some(p) = phoenix_base::paths::config_file(FILE) else { return };
     if let Some(dir) = p.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -125,6 +125,6 @@ mod tests {
         assert_eq!(a.display_name(), "u175928847299117063");
         a.global_name = Some("Nom".into());
         assert_eq!(a.display_name(), "Nom");
-        assert!(matches!(a.avatar_ref(), crate::model::ImageRef::Default(_)));
+        assert!(matches!(a.avatar_ref(), crate::ImageRef::Default(_)));
     }
 }

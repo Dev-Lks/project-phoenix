@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use gpui::SharedString;
 use parking_lot::RwLock;
 
-use crate::model::{Id, ImageRef};
+use crate::{Id, ImageRef};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Recent {
@@ -31,11 +31,11 @@ pub fn get(thread: Id) -> Option<Recent> {
 pub fn ago(secs: i64) -> SharedString {
     let s = secs.max(0);
     match s {
-        0..3600 => crate::t!("thread.ago_min", n = (s / 60).max(1)),
-        3600..86_400 => crate::t!("thread.ago_h", n = s / 3600),
-        86_400..2_592_000 => crate::t!("thread.ago_d", n = s / 86_400),
-        2_592_000..31_104_000 => crate::t!("thread.ago_30d"),
-        _ => crate::t!("thread.ago_1y"),
+        0..3600 => phoenix_i18n::t!("thread.ago_min", n = (s / 60).max(1)),
+        3600..86_400 => phoenix_i18n::t!("thread.ago_h", n = s / 3600),
+        86_400..2_592_000 => phoenix_i18n::t!("thread.ago_d", n = s / 86_400),
+        2_592_000..31_104_000 => phoenix_i18n::t!("thread.ago_30d"),
+        _ => phoenix_i18n::t!("thread.ago_1y"),
     }
 }
 
