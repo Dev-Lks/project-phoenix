@@ -630,6 +630,8 @@ struct Ctx {
     home: Value,
     rules_channel: Option<String>,
     banner: bool,
+    enabled: bool,
+    verification: u64,
 }
 
 fn load(app: &PhoenixApp, guild: Id, ob: &Value, cx: &mut Context<PhoenixApp>) -> Option<Ctx> {
@@ -666,6 +668,8 @@ fn load(app: &PhoenixApp, guild: Id, ob: &Value, cx: &mut Context<PhoenixApp>) -
         draft,
         home: home.unwrap_or(Value::Null),
         banner: super::features(&g).iter().any(|f| f == "BANNER"),
+        enabled: ob.get("enabled").and_then(Value::as_bool).unwrap_or(false),
+        verification: g.get("verification_level").and_then(Value::as_u64).unwrap_or(0),
         rules_channel: g
             .get("rules_channel_id")
             .and_then(Value::as_str)
@@ -2670,11 +2674,7 @@ fn review_step(c: &Ctx, cx: &mut Context<PhoenixApp>) -> AnyElement {
             .border_t_1()
             .border_color(t(idx::BORDER_SUBTLE))
     };
-    div()
-        .w_full()
-        .rounded(z(8.))
-        .overflow_hidden()
-        .child(
+    let header = (!c.enabled).then(|| {
             div()
                 .px(z(16.))
                 .py(z(12.))
@@ -2724,18 +2724,23 @@ fn review_step(c: &Ctx, cx: &mut Context<PhoenixApp>) -> AnyElement {
                         }))
                         .child(
                             button_sm("obw-enable", crate::t!("gs2.obw.enable"), BtnKind::Primary)
-                                .on_click(cx.listener(move |a, _, _, cx| {
-                                    a.blocked_write(
-                                        GuardedWrite::put_onboarding(
-                                            guild.0,
-                                            json!({ "enabled": true }),
-                                        ),
-                                        cx,
-                                    );
-                                })),
+                                .on_click({
+                                    let home = c.home.clone();
+                                    let ok = home_valid(&c.home, &c.list);
+                                    cx.listener(move |a, _, _, cx| {
+                                        for w in toggle_writes(guild.0, false, &home, ok) {
+                                            a.blocked_write(w, cx);
+                                        }
+                                    })
+                                }),
                         ),
                 ),
-        )
+    });
+    let rows = div()
+        .w_full()
+        .rounded(z(8.))
+        .overflow_hidden()
+        .children(header)
         .child(review_row(
             ("obw-r", 0),
             crate::t!(if c.advanced {
@@ -2779,7 +2784,108 @@ fn review_step(c: &Ctx, cx: &mut Context<PhoenixApp>) -> AnyElement {
             3,
             guild,
             cx,
-        ))
+        ));
+    if c.enabled {
+        return enabled_review(c, rows, cx);
+    }
+    let warn = (c.verification >= 4).then(|| {
+        div()
+            .mt(z(16.))
+            .flex()
+            .items_center()
+            .gap(z(8.))
+            .child(icon("warning", 12., idx::TEXT_MUTED))
+            .child(div().flex_1().min_w_0().child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED, crate::t!("gs2.obw.roles_warning"))))
+    });
+    div().w_full().child(rows).children(warn).into_any_element()
+}
+
+pub const EXAMPLES_URL: &str = "https://support.discord.com/hc/en-us/articles/10394859532823";
+
+pub fn toggle_writes(guild: u64, enabled: bool, home: &Value, home_ok: bool) -> Vec<GuardedWrite> {
+    let mut w = vec![GuardedWrite::put_onboarding(guild, json!({ "enabled": !enabled }))];
+    if !enabled && home_ok {
+        let mut body = home.clone();
+        body["enabled"] = json!(true);
+        w.push(GuardedWrite::put_home_settings(guild, body));
+    }
+    w
+}
+
+fn enabled_review(c: &Ctx, rows: gpui::Div, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let guild = c.guild;
+    let advanced = c.advanced;
+    let data = preview_data(c);
+    let home = c.home.clone();
+    let bullet = |k: &'static str| {
+        text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT, format!("\u{2022} {}", crate::t!(k)))
+    };
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .child(div().mb(z(8.)).child(text(20., 24., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.obw.on_title"))))
+        .child(div().mb(z(8.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.obw.on_lead"))))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .child(link(crate::t!("gs2.obw.examples")).id("obw-on-ex").on_click(|_, _, cx| cx.open_url(EXAMPLES_URL)))
+                .child(div().mx(z(8.)).child(dot()))
+                .child(link(crate::t!("gs2.obw.preview")).id("obw-on-pv").on_click(cx.listener(move |_, _, _, cx| {
+                    crate::actions::close_modal();
+                    crate::ui::join_flow::open_onboarding_preview(guild, data.clone(), cx);
+                })))
+                .child(div().mx(z(8.)).child(dot()))
+                .child(link(crate::t!(if advanced { "gs2.obw.to_regular" } else { "gs2.obw.to_advanced" }))),
+        )
+        .child(
+            div()
+                .mt(z(16.))
+                .p(z(16.))
+                .rounded(z(8.))
+                .bg(t(idx::BACKGROUND_BASE_LOWER))
+                .flex()
+                .flex_col()
+                .child(div().mb(z(8.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.obw.recent"))))
+                .child(bullet("gs2.obw.recent1"))
+                .child(bullet("gs2.obw.recent2")),
+        )
+        .child(
+            div()
+                .w_full()
+                .rounded(z(8.))
+                .overflow_hidden()
+                .child(
+                    div()
+                        .mt(z(24.))
+                        .px(z(16.))
+                        .py(z(12.))
+                        .rounded_tl(z(8.))
+                        .rounded_tr(z(8.))
+                        .bg(t(idx::BACKGROUND_BASE_LOWEST))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(z(16.))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .gap(z(4.))
+                                .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!("gs2.obw.on_switch")))
+                                .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("gs2.obw.on_switch_desc"))),
+                        )
+                        .child(crate::ui::controls::switch("obw-on-switch", true).on_click(cx.listener(move |a, _, _, cx| {
+                            for w in toggle_writes(guild.0, true, &home, false) {
+                                a.blocked_write(w, cx);
+                            }
+                        }))),
+                )
+                .child(rows),
+        )
         .into_any_element()
 }
 
@@ -3192,6 +3298,21 @@ mod tests {
         assert_eq!(home_status(&res, &l).0, Status::Required);
         let ok = json!({ "welcome_message": { "author_ids": ["5"], "message": "Salut" }, "new_member_actions": [{ "channel_id": "10" }] });
         assert_eq!(home_status(&ok, &l), (Status::Good, "gs2.obw.r_home_done"));
+    }
+
+    #[test]
+    fn toggling_matches_the_client_requests() {
+        let home = json!({ "welcome_message": { "message": "hi", "author_ids": ["1"] }, "new_member_actions": [] });
+        let on = toggle_writes(5, false, &home, true);
+        assert_eq!(on.len(), 2);
+        assert_eq!(on[0].path, "/guilds/5/onboarding");
+        assert_eq!(on[0].body, Some(json!({ "enabled": true })));
+        assert_eq!(on[1].path, "/guilds/5/new-member-welcome");
+        assert_eq!(on[1].body.as_ref().and_then(|b| b.get("enabled")), Some(&json!(true)));
+        assert_eq!(toggle_writes(5, false, &home, false).len(), 1);
+        let off = toggle_writes(5, true, &home, true);
+        assert_eq!(off.len(), 1);
+        assert_eq!(off[0].body, Some(json!({ "enabled": false })));
     }
 
     #[test]
