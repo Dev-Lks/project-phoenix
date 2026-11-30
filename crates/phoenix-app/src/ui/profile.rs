@@ -772,8 +772,12 @@ pub(crate) fn role_dot(r: &crate::model::Role) -> Div {
         return dot.rounded_full().bg(role_color(r.color.or(Some(0x99AAB5))));
     };
     let rgb = |v: u32| gpui::Hsla::from(gpui::rgb(v));
-    let half = |from: u32, to: u32| div().w(z(6.)).h_full().bg(gpui::linear_gradient(90., gpui::linear_color_stop(rgb(from), 0.), gpui::linear_color_stop(rgb(to), 1.)));
-    dot.flex().child(half(a, b).rounded_l(z(6.))).child(half(b, t).rounded_r(z(6.)))
+    let disc = |from: u32, to: u32, lo: f32, hi: f32| {
+        div().size(z(12.)).flex_none().rounded_full().bg(gpui::linear_gradient(90., gpui::linear_color_stop(rgb(from), lo), gpui::linear_color_stop(rgb(to), hi)))
+    };
+    dot.flex()
+        .child(div().w(z(6.)).h_full().overflow_hidden().child(disc(a, b, 0., 0.5)))
+        .child(div().w(z(6.)).h_full().overflow_hidden().child(div().ml(z(-6.)).child(disc(b, t, 0.5, 1.))))
 }
 
 fn role_pill_w(text: f32, r: &crate::model::Role, removable: bool) -> f32 {
@@ -1025,11 +1029,11 @@ pub(crate) fn bio_block(bio: SharedString, clamp: bool, full: Option<(Id, gpui::
                     .mt(z(18.))
                     .text_size(z(12.))
                     .line_height(z(16.))
-                    .text_color(c(tok(idx::TEXT_DEFAULT)))
+                    .text_color(c(tok(idx::TEXT_STRONG)))
                     .when_some(full, |d, (uid, e)| {
-                        d.underline()
+                        d.when(crate::ui::settings::effects::underline_links(), |d| d.underline())
                             .cursor_pointer()
-                            .hover(|s| s.text_color(c(tok(idx::TEXT_STRONG))))
+                            .hover(|s| s.underline())
                             .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_profile_modal(uid, cx)))
                     })
                     .child(crate::t!("profile.view_full_bio")),
