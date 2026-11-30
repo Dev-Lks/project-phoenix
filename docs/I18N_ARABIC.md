@@ -95,3 +95,4 @@ Brief agent (étape 0 + 1, premier lot) : ajouter `ar` à `LANGUAGES` après `ko
 - 30/11 nuit (lot 16) : rendu MCP du lot 15 (modale d'invitation OK) ; traduits : salons et rôles (`community.*`), erreurs hors ligne, assistant Communauté (`com2.*`), boutique, quêtes. Couverture : 4209 clés environ.
 - 30/11 nuit (lot 18) : compteurs de la carte d'invitation rendus mot par mot en arabe (`bidi::words`), le nombre disparaissait ; carte d'invitation de démo prouvée. Traduits : notifications, commandes slash, parcours d'adhésion. Couverture : environ 66 %.
 - 30/11 nuit (lot 19) : espace rétabli entre nombre et mot dans les compteurs de la carte d'invitation ; `a11y.*` et libellés/sections de `cperm.*` traduits.
+- 30/11 nuit (lot 20) : titres de section du profil passés par `bidi::label` (parenthèses de « ملاحظة (مرئية لك فقط) ») ; traduits : widgets du tableau (`board.*`), boosts, vue modération.
