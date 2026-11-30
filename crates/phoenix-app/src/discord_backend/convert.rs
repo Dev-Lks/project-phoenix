@@ -814,6 +814,7 @@ pub fn guild(g: &api::Guild, channels: &[model::Channel], muted: bool) -> model:
         system_channel_flags: g.properties.system_channel_flags.unwrap_or(0),
         rules_channel: g.properties.rules_channel_id.map(id),
         member_count: g.member_count,
+        splash: g.properties.splash.clone().map(Into::into),
     }
 }
 

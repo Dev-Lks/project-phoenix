@@ -157,6 +157,7 @@ impl MockBackend {
                 system_channel_flags: 0,
                 rules_channel: None,
                 member_count: None,
+                splash: None,
             });
             let layout: &[(&str, &[(&str, ChannelKind)])] = &[
                 (

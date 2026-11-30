@@ -61,6 +61,7 @@ pub struct Guild {
     pub system_channel_flags: u64,
     pub rules_channel: Option<Id>,
     pub member_count: Option<u32>,
+    pub splash: Option<SharedString>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

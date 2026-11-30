@@ -784,14 +784,33 @@ fn panel(id: &'static str, scroller: gpui::Stateful<gpui::Div>, nav: gpui::Div, 
         .child(nav.flex_none().flex().flex_wrap().items_center().justify_between().gap(z(12.)).p(z(20.)).rounded_b(z(12.)).bg(c(tok(idx::BACKGROUND_BASE_LOWER))))
 }
 
-fn page(id: &'static str, _cx: &mut Context<PhoenixApp>, content: impl IntoElement, footer: Option<SharedString>) -> AnyElement {
+pub fn splash_url(guild: Id, splash: &str, width: f32, scale: f32) -> SharedString {
+    let size = ((width * scale).max(1.) as u32).next_power_of_two().clamp(16, 4096);
+    format!("https://cdn.discordapp.com/splashes/{}/{splash}.jpg?size={size}", guild.0).into()
+}
+
+fn splash_of(app: &PhoenixApp, guild: Id) -> Option<SharedString> {
+    let hash = app.guilds.iter().find(|g| g.id == guild)?.splash.clone()?;
+    Some(splash_url(guild, &hash, 1920., 1.5))
+}
+
+fn page(id: &'static str, splash: Option<SharedString>, content: impl IntoElement, footer: Option<SharedString>) -> AnyElement {
+    let shade = c(tok(idx::PRIMARY_800));
     div()
         .id(id)
         .absolute()
         .inset_0()
         .overflow_hidden()
-        .bg(c(tok(idx::BG_ANIMATED_GRADIENT_BACKGROUND_NOT_BLACK)))
-        .rounded(z(16.))
+        .when(splash.is_none(), |d| d.bg(c(tok(idx::BG_ANIMATED_GRADIENT_BACKGROUND_NOT_BLACK))).rounded(z(16.)))
+        .when_some(splash, |d, url| {
+            d.child(gpui::img(url).absolute().top_0().left_0().size_full().object_fit(gpui::ObjectFit::Cover)).child(
+                div().absolute().top_0().left_0().size_full().bg(gpui::linear_gradient(
+                    180.,
+                    gpui::linear_color_stop(shade.opacity(0.5), 0.),
+                    gpui::linear_color_stop(shade, 1.),
+                )),
+            )
+        })
         .flex()
         .items_center()
         .justify_center()
@@ -1119,7 +1138,7 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
     });
     let privacy = Some(crate::t!("join_flow.privacy"));
     let Some(d) = data else {
-        return page("onboarding-page", cx, cover(app, guild), privacy);
+        return page("onboarding-page", splash_of(app, guild), cover(app, guild), privacy);
     };
     let total = d.prompts.len();
     let has_rules = verification.as_ref().is_some_and(|v| !v.rules.is_empty());
@@ -1139,7 +1158,7 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
                     .detach();
                 }
             }
-            page("onboarding-page", cx, cover(app, guild), privacy)
+            page("onboarding-page", splash_of(app, guild), cover(app, guild), privacy)
         }
         Step::Prompt(i) if i < total => {
             let prompt = &d.prompts[i];
@@ -1221,15 +1240,15 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
                     d.child(nav_button("onb-back", crate::t!("join_flow.back"), BtnKind::Secondary, Some(("nav/back", true)), false).on_click(cx.listener(move |a, _, _, cx| go(prev_step(Step::Prompt(i), total), a, guild, cx))))
                 }))
                 .child(div().flex().items_center().gap(z(16.)).when(!help.is_empty(), |d| d.child(help_line(&help))).child(next_btn));
-            page("onboarding-page", cx, panel("onb-prompt", scroller, nav, false), None)
+            page("onboarding-page", splash_of(app, guild), panel("onb-prompt", scroller, nav, false), None)
         }
-        _ => render_rules_step(verification, total, err, busy, guild, cx),
+        _ => render_rules_step(verification, total, err, busy, guild, splash_of(app, guild), cx),
     }
 }
 
-fn render_rules_step(v: Option<MemberVerification>, prompts: usize, err: Option<SharedString>, busy: bool, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn render_rules_step(v: Option<MemberVerification>, prompts: usize, err: Option<SharedString>, busy: bool, guild: Id, splash: Option<SharedString>, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let Some(v) = v else {
-        return page("rules-page", cx, div().child(txt(crate::t!("join_flow.loading"), 16., 20., FontWeight::NORMAL, idx::TEXT_MUTED)), None);
+        return page("rules-page", splash.clone(), div().child(txt(crate::t!("join_flow.loading"), 16., 20., FontWeight::NORMAL, idx::TEXT_MUTED)), None);
     };
     let (off, max) = RULES_SCROLL.with(|h| (f32::from(h.offset().y), f32::from(h.max_offset().y)));
     let read = STATE.with(|s| {
@@ -1277,15 +1296,15 @@ fn render_rules_step(v: Option<MemberVerification>, prompts: usize, err: Option<
                     }
                 }))),
         );
-    page("rules-page", cx, panel("rules-prompt", scroller, nav, true), None)
+    page("rules-page", splash, panel("rules-prompt", scroller, nav, true), None)
 }
 
-fn render_rules(_app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn render_rules(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let (v, err, busy) = STATE.with(|s| {
         let st = s.borrow();
         (st.verification.get(&guild).cloned(), st.error.clone(), st.busy)
     });
-    render_rules_step(v, 0, err, busy, guild, cx)
+    render_rules_step(v, 0, err, busy, guild, splash_of(app, guild), cx)
 }
 
 #[cfg(test)]
@@ -1425,6 +1444,12 @@ mod tests {
         toggle_option(&mut set, "a", false);
         toggle_option(&mut set, "b", false);
         assert_eq!(set.len(), 2);
+    }
+
+    #[test]
+    fn splash_url_matches_the_client_cdn_path() {
+        assert_eq!(super::splash_url(Id(7), "abc", 1920., 1.5).as_ref(), "https://cdn.discordapp.com/splashes/7/abc.jpg?size=4096");
+        assert_eq!(super::splash_url(Id(7), "abc", 1000., 1.), "https://cdn.discordapp.com/splashes/7/abc.jpg?size=1024");
     }
 
     #[test]
