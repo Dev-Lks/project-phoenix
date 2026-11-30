@@ -1040,7 +1040,7 @@ fn billing_refund(r: &super::billing::Refund) -> Div {
         .child(col)
 }
 
-fn billing_expanded(p: &super::billing::Payment) -> Div {
+fn billing_expanded(p: &super::billing::Payment) -> gpui::Stateful<Div> {
     let id = p.id.clone();
     let copied = BILLING_COPIED.read().as_deref() == Some(id.as_str());
     let copy = div().id(eid(format!("billing-copy-{id}"))).cursor_pointer().child(id.clone())
