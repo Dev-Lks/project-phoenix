@@ -7,6 +7,7 @@ pub mod spinner;
 pub mod boot;
 pub mod guild_badge;
 pub mod join_flow;
+pub mod member_application;
 pub mod autocomplete;
 pub mod avatar_deco;
 pub mod mobile_status;

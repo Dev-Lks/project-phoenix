@@ -273,6 +273,18 @@ fn main() -> anyhow::Result<()> {
                                     }
                                 }
                             }
+                            "application" => {
+                                if let Some(g) = g {
+                                    let form = phoenix_app::ui::member_application::parse_form(&serde_json::json!({"version": "1", "form_fields": [
+                                        {"field_type": "TERMS", "label": "Read and agree to the server rules", "values": ["Be kind to everyone", "No spam or self promotion"], "required": true},
+                                        {"field_type": "TEXT_INPUT", "label": "How did you find this server?", "required": true},
+                                        {"field_type": "PARAGRAPH", "label": "Tell us a bit about yourself", "required": false},
+                                        {"field_type": "MULTIPLE_CHOICE", "label": "Which platform do you use?", "choices": ["Linux", "Windows", "macOS"], "required": true}]}));
+                                    phoenix_app::ui::member_application::open(g, form, true, cx);
+                                    phoenix_app::ui::member_application::preview_answer(0, phoenix_app::ui::member_application::Answer::Agree(true));
+                                    phoenix_app::ui::member_application::preview_answer(3, phoenix_app::ui::member_application::Answer::Choice(0));
+                                }
+                            }
                             "report" => app.open_report(phoenix_api::rest::reporting::ReportTarget::Guild { guild: phoenix_api::models::Snowflake(g.map_or(1, |g| g.0)) }, cx),
                             "golive" => modals::go_live::open(Some(&mut *window)),
                             "follow" => {

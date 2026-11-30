@@ -145,6 +145,7 @@ pub enum NavRequest {
     FetchOnboarding(Id),
     FetchRoleMemberCounts(Id),
     FetchApplications(Vec<Id>),
+    SubmitApplication { guild: Id, body: serde_json::Value },
     SubmitOnboarding { guild: Id, options: Vec<String>, prompts: Vec<String> },
     FetchMemberVerification(Id),
     SubmitMemberVerification { guild: Id, version: String, rules: Vec<String> },

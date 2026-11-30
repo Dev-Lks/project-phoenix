@@ -694,6 +694,10 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             call(Method::PUT, format!("/guilds/{}/requests/@me", sf(guild)), Some(body)).await?;
             NavReply::Done
         }
+        NavRequest::SubmitApplication { guild, body } => {
+            call(Method::PUT, format!("/guilds/{}/requests/@me", sf(guild)), Some(body)).await?;
+            NavReply::Done
+        }
         NavRequest::JoinGuild(g) => {
             call(Method::PUT, format!("/guilds/{}/members/@me", sf(g)), Some(json!({}))).await?;
             NavReply::Done

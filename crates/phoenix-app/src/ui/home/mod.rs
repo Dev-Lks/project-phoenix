@@ -73,6 +73,9 @@ fn page_content(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
 }
 
 pub fn overlay(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+    if let Some(form) = crate::ui::member_application::render(app, window, cx) {
+        return Some(form);
+    }
     if let Some(screen) = crate::ui::join_flow::render_screen(app, cx) {
         return Some(screen);
     }
