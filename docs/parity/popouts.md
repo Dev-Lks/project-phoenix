@@ -499,3 +499,16 @@ Limites : l'opacité d'un groupe est appliquée à chaque primitive, alors que C
 - The widget list is only written on Save: `PUT /users/@me/widgets` with new widgets first, then the existing ones in API order (guarded write). ✅
 - "Récentes" and "Promoted" with rounded app icons belong to the composer App Launcher (strings `/eVltv` "Promoted", "Application Launcher", "Search Apps & Commands"), already in `ui/chat/app_launcher.rs`; it is not part of the profile editor. Opening it in the client sends PATCH settings-proto/1, so it was not reopened.
 - ❌ Search in the picker filters the suggested games locally; the client's remote game search endpoint was not captured.
+
+## Profile bio, note button and role list (30/11)
+
+| Item | Client source | Phoenix | Status |
+|---|---|---|---|
+| bio markdown | module 501925 `parseBioReact(userBio)` on the whole bio (bold/italic spans cross line breaks) | `profile_bio::bio` parses the whole bio once, then splits the rich text per line (`sub_rich`), blank lines kept | ✅ |
+| bio direction | paragraphs render `dir=auto` / `unicode-bidi: plaintext` with `text-align: start` (CSS embeds `XyW1ZT`, markup) | `paragraph_rtl` (first strong character) right-aligns RTL paragraphs and reverses the word row of emoji lines; the shaper (cosmic-text) already picks the paragraph direction for glyph order | ✅ |
+| bio colour in popout | 442228 `textColor:"text-strong"` | `bio_block(.., Some(..))` uses `--text-strong` | ✅ |
+| « Afficher la bio complète » | 442228: shown when `scrollHeight > clientHeight` or height > 57.75, text button `YDiPq8` → `openUserProfileModal` | underlined, opens the full profile | ✅ |
+| note button | module 243166 (`935922` `button_AMrbh3` / `visible_AMrbh3`): `PaperPlusIcon` + tooltip `1ZZtts` without note, `PaperIcon` + the note as tooltip with one, visible while the popout / panel is hovered (`isVisible`), click opens the profile on USER_INFO / NOTE | `profile_note::note_button` with `CARD_GROUP` on the popout card and DM panel | ✅ |
+| add role | 282c099a `Q`: `addButton_xL50-d` 24 px, gap 2, `PlusSmallIcon` sm; `showLabel` (label `e3Wlyw`, padding-inline-end 4, no tooltip) when the member has no role; list shown with only this button when `canAddRoles` (MANAGE_ROLES) | `roles_block` add button, popout keeps the list for MANAGE_ROLES with no roles | ✅ |
+| role pill context menu | 282c099a `K`: only with developer mode, a single item = devmode copy-id menu with `sMsaLg` (no remove entry) | `extra_menus::Target::ProfileRole` (popout and full profile) | ✅ |
+| remove × tooltip | `T+3Adg` | `profile.remove_role` now mapped to `T+3Adg` | ✅ |

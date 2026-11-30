@@ -114,8 +114,13 @@ impl PhoenixApp {
     }
 }
 
-pub fn note_button(uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub const CARD_GROUP: &str = "profile-note-card";
+
+pub fn note_button(uid: Id, note: Option<SharedString>, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let shown = editing(uid).is_some();
+    let note = note.filter(|n| !n.is_empty());
+    let icon = if note.is_some() { "note-filled" } else { "note" };
+    let tip = note.unwrap_or_else(|| crate::t!("profile.add_note"));
     div()
         .id(("profile-note-btn", uid.0))
         .size(z(24.))
@@ -127,13 +132,15 @@ pub fn note_button(uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .cursor_pointer()
         .opacity(if shown { 1. } else { 0. })
         .group_hover(NAME_ROW_GROUP, |s| s.opacity(1.))
+        .group_hover(CARD_GROUP, |s| s.opacity(1.))
         .text_color(c(tok(idx::ICON_SUBTLE)))
         .hover(|s| s.text_color(c(tok(idx::ICON_STRONG))))
-        .on_click(cx.listener(move |a, _, window, cx| {
+        .tooltip(crate::ui::tooltip::tip(tip))
+        .on_click(cx.listener(move |a, _, _, cx| {
             cx.stop_propagation();
-            a.start_note_edit(uid, window, cx)
+            a.open_profile_modal_at(uid, 0, cx)
         }))
-        .child(gpui::svg().path(crate::icons::path("note")).size(z(16.)).text_color(c(tok(idx::ICON_SUBTLE))))
+        .child(gpui::svg().path(crate::icons::path(icon)).size(z(16.)).text_color(c(tok(idx::ICON_SUBTLE))))
         .into_any_element()
 }
 

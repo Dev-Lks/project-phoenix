@@ -40,6 +40,7 @@ pub enum Target {
     Sound { id: Id, guild: Option<Id> },
     SoundboardVolume(Option<Id>),
     RoleMention { guild: Id, role: u64 },
+    ProfileRole(Id),
     SearchResult { channel: Id, msg: Id, author: Id, pinned: bool, kind: u8, link: Option<SharedString> },
 }
 
@@ -756,6 +757,12 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         ],
         Target::ChannelMention(ch) => channel_mention_items(app, &e, *ch),
         Target::RoleMention { guild, role } => role_mention_items(app, &e, *guild, *role),
+        Target::ProfileRole(role) => {
+            let id = role.0.to_string();
+            vec![MenuItem::action(crate::t!("gs.role.copy_id"), Some(crate::icons::path("id")), move |_, _, cx: &mut App| {
+                cx.write_to_clipboard(ClipboardItem::new_string(id.clone()))
+            })]
+        }
         Target::Role { guild, role } => {
             let items = crate::ui::modals::server_settings::roles::menu_items(app, &e, *guild, *role);
             if items.is_empty() {

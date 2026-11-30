@@ -784,10 +784,7 @@ fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::m
         .collect();
     let expanded = ROLES_EXPANDED.with(|e| e.borrow().contains(&uid));
     let total = roles.len();
-    let can_add = guild.is_some_and(|g| {
-        use crate::actions::{ADMINISTRATOR, MANAGE_ROLES};
-        app.backend.guild_permissions(g) & (ADMINISTRATOR | MANAGE_ROLES) != 0
-    });
+    let can_add = guild.is_some_and(|g| can_manage_roles(app, g));
     let add_w = if can_add { 28. } else { 0. };
     let expand_w = 2. + 6. + 8. + role_text_w(cx, &format!("+{total}")) + 4.;
     let second_row = (ROLE_ROW_W - expand_w - add_w).max(60.);
@@ -831,6 +828,7 @@ fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::m
                 }
             })
     });
+    let label = total == 0;
     let add_btn = can_add.then(|| {
         let e = entity.clone();
         div()
@@ -839,15 +837,20 @@ fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::m
             .flex_none()
             .items_center()
             .justify_center()
-            .size(z(24.))
+            .gap(z(2.))
+            .h(z(24.))
+            .min_w(z(24.))
+            .when(label, |d| d.pr(z(4.)))
             .rounded(z(8.))
             .cursor_pointer()
-            .group("profile-roles-add")
-            .tooltip(crate::ui::tooltip::tip(crate::t!("profile.add_role")))
+            .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
+            .hover(|s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
+            .when(!label, |d| d.tooltip(crate::ui::tooltip::tip(crate::t!("profile.add_role"))))
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
                 e.update(cx, |a, cx| a.stub(&crate::t!("profile.add_role"), cx));
             })
+            .group("profile-roles-add")
             .child(
                 gpui::svg()
                     .path(crate::icons::path("plus-small"))
@@ -855,7 +858,9 @@ fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::m
                     .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
                     .group_hover("profile-roles-add", |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))),
             )
+            .when(label, |d| d.child(div().text_size(z(12.)).line_height(z(16.)).child(crate::t!("profile.add_role"))))
     });
+    let dev = app.prefs.synced.developer_mode;
     div().mt(z(2.)).flex().flex_wrap().gap(z(4.)).children(roles.into_iter().take(shown).enumerate().map(|(i, r)| {
         let cap = if all { FULL_ROLE_ROW_W } else if !expanded && shown < total && i >= row2 { second_row } else { ROLE_ROW_W };
         let clipped = widths.get(i).is_some_and(|w| *w > cap);
@@ -901,6 +906,13 @@ fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::m
             .text_size(z(12.))
             .line_height(z(16.))
             .text_color(c(tok(idx::TEXT_DEFAULT)))
+            .when(dev, |d| {
+                let role = r.id;
+                d.on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
+                    cx.stop_propagation();
+                    crate::ui::extra_menus::open(crate::ui::extra_menus::Target::ProfileRole(role), ev.position, w)
+                })
+            })
             .child(role_circle(&r))
             .when(r.connection, |d| {
                 d.child(gpui::svg().path(crate::icons::path("link")).size(z(12.)).mr(z(4.)).flex_none().text_color(c(tok(idx::ICON_DEFAULT))))
@@ -915,6 +927,11 @@ fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::m
                 d.relative().tip(r.name.clone())
             })
     })).children(toggle).children(add_btn)
+}
+
+fn can_manage_roles(app: &PhoenixApp, guild: Id) -> bool {
+    use crate::actions::{ADMINISTRATOR, MANAGE_ROLES};
+    app.backend.guild_permissions(guild) & (ADMINISTRATOR | MANAGE_ROLES) != 0
 }
 
 pub(crate) fn member_role_ids(app: &PhoenixApp, guild: Id, user: Id) -> Vec<Id> {
@@ -954,8 +971,9 @@ pub(crate) fn role_removable(app: &PhoenixApp, guild: Id, target: Id, role: &cra
     top.is_some_and(|t| sorts_before(guild, t, role))
 }
 
-pub(crate) fn bio_block(bio: SharedString, clamp: bool) -> Div {
+pub(crate) fn bio_block(bio: SharedString, clamp: bool, full: Option<(Id, gpui::Entity<PhoenixApp>)>) -> Div {
     let long = clamp && crate::ui::profile_bio::bio_is_long(&bio);
+    let color = if full.is_some() { idx::TEXT_STRONG } else { idx::TEXT_DEFAULT };
     div()
         .flex()
         .flex_col()
@@ -963,15 +981,22 @@ pub(crate) fn bio_block(bio: SharedString, clamp: bool) -> Div {
             div()
                 .text_size(z(14.))
                 .line_height(z(18.))
-                .child(crate::ui::profile_bio::bio(&bio, clamp, c(tok(idx::TEXT_DEFAULT)))),
+                .child(crate::ui::profile_bio::bio(&bio, clamp, c(tok(color)))),
         )
         .when(long, |d| {
             d.child(
                 div()
+                    .id("profile-view-full-bio")
                     .mt(z(18.))
                     .text_size(z(12.))
                     .line_height(z(16.))
                     .text_color(c(tok(idx::TEXT_DEFAULT)))
+                    .when_some(full, |d, (uid, e)| {
+                        d.underline()
+                            .cursor_pointer()
+                            .hover(|s| s.text_color(c(tok(idx::TEXT_STRONG))))
+                            .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_profile_modal(uid, cx)))
+                    })
                     .child(crate::t!("profile.view_full_bio")),
             )
         })
@@ -1272,7 +1297,7 @@ fn popout_card_inner(
                 .child(name_block_clickable(
                     &i,
                     false,
-                    (uid != app.me.id && !app.prefs.local.streamer_hides_info()).then(|| crate::ui::profile_note::note_button(uid, cx)),
+                    (uid != app.me.id && !app.prefs.local.streamer_hides_info()).then(|| crate::ui::profile_note::note_button(uid, i.prof.map(|p| p.note.clone()), cx)),
                     true,
                     Some(cx.entity()),
                 )),
@@ -1292,7 +1317,7 @@ fn popout_card_inner(
                 body = body.children(mutuals_row(p, uid, app, &cx.entity()));
             }
             if !p.bio.is_empty() {
-                body = body.child(bio_block(p.bio.clone(), true));
+                body = body.child(bio_block(p.bio.clone(), true, Some((uid, e.clone()))));
             }
         }
     }
@@ -1331,7 +1356,7 @@ fn popout_card_inner(
     if let Some(s) = crate::ui::dm_profile_panel::stack(cards, uid, cx.entity()) {
         body = body.child(div().pb(z(8.)).child(s));
     }
-    if guild.is_some() && !i.roles.is_empty() {
+    if guild.is_some_and(|g| !i.roles.is_empty() || can_manage_roles(app, g)) {
         body = body.child(roles_block(app, guild, uid, i.roles.clone(), false, cx));
     }
 
@@ -1386,6 +1411,7 @@ fn popout_card_inner(
     let body = crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::ThinFade).min_h_0().child(body).children(crate::ui::chat::scrollbar::bar_for("profile-popout-body", crate::ui::chat::scrollbar::Bar::ThinFade));
     let inner = div().flex().flex_col().gap(z(8.)).pb(z(4.)).min_h_0().child(header).child(body).children(footer);
     let card = div()
+        .group(crate::ui::profile_note::CARD_GROUP)
         .relative()
         .w_full()
         .max_h_full()
@@ -1719,7 +1745,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
         }
         Some(p) => {
             if !p.bio.is_empty() {
-                pbody = pbody.child(bio_block(p.bio.clone(), false));
+                pbody = pbody.child(bio_block(p.bio.clone(), false, None));
             }
             let since = member_since_row(app, p, guild);
             pbody = pbody.child(div().flex().flex_col().gap(z(8.)).child(section_heading(crate::t!("profile.member_since"))).child(since));

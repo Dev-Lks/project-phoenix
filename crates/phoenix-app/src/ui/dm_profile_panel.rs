@@ -772,6 +772,7 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
             );
         let hide_notes = app.prefs.local.streamer_hides_info();
         let mut body = div()
+            .group(crate::ui::profile_note::CARD_GROUP)
             .mx(z(16.))
             .flex()
             .flex_col()
@@ -784,7 +785,7 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
                     .gap(z(8.))
                     .child(name_block_clickable(
                         &i, false,
-                        (!hide_notes).then(|| crate::ui::profile_note::note_button(uid, cx)),
+                        (!hide_notes).then(|| crate::ui::profile_note::note_button(uid, i.prof.map(|p| p.note.clone()), cx)),
                         false, Some(e.clone()),
                     ))
                     .children(
