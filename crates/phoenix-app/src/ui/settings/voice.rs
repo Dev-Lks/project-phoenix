@@ -267,6 +267,7 @@ fn select(
     cx: &mut Cx,
 ) -> Div {
     let default_label: SharedString = match options.first() {
+        Some(d) if crate::i18n::is_rtl() => format!("{d} - {}", crate::t!("voice.system_default")).into(),
         Some(d) => format!("{}: {d}", crate::t!("voice.system_default")).into(),
         None => crate::t!("voice.default"),
     };
@@ -752,8 +753,15 @@ fn mic_test_controls(place: MicTestPlace, in_call: bool, cx: &mut Cx) -> Div {
                     .text_size(z(14.))
                     .line_height(z(18.))
                     .text_color(c(tok(idx::TEXT_SUBTLE)))
-                    .child(crate::t!("voice.help"))
-                    .child(div().text_color(c(tok(idx::TEXT_LINK))).child(format!("{}.", crate::t!("voice.help_link")))),
+                    .when(crate::i18n::is_rtl(), |d| {
+                        d.flex_row_reverse()
+                            .child(crate::t!("voice.help"))
+                            .child(div().text_color(c(tok(idx::TEXT_LINK))).child(crate::t!("voice.help_link")))
+                            .child(div().mr(z(-4.)).text_color(c(tok(idx::TEXT_LINK))).child("."))
+                    })
+                    .when(!crate::i18n::is_rtl(), |d| {
+                        d.child(crate::t!("voice.help")).child(div().text_color(c(tok(idx::TEXT_LINK))).child(format!("{}.", crate::t!("voice.help_link"))))
+                    }),
             )
         })
         .when_some(err, |d, e| d.child(div().mt(z(8.)).text_size(z(12.)).text_color(c(Palette::RED)).child(SharedString::from(e))))
