@@ -834,6 +834,17 @@ pub fn frame_at(delays_ms: impl IntoIterator<Item = u64>, elapsed_ms: u64) -> us
     last
 }
 
+pub fn next_frame_ms(delays_ms: impl IntoIterator<Item = u64>, elapsed_ms: u64) -> Option<u64> {
+    let mut t = 0u64;
+    for d in delays_ms {
+        t += d.max(1);
+        if elapsed_ms < t {
+            return Some(t);
+        }
+    }
+    None
+}
+
 pub fn overlay(img: Arc<RenderImage>, started: Instant, emoji: f32) -> AnyElement {
     let g = 7.5 * emoji;
     let shift = (g + emoji) / 2.;
@@ -857,15 +868,19 @@ pub fn overlay(img: Arc<RenderImage>, started: Instant, emoji: f32) -> AnyElemen
 fn effect_frames(img: Arc<RenderImage>, started: Instant) -> impl IntoElement {
     gpui::canvas(
         |_, _, _| {},
-        move |b, _, window, _| {
-            let delays = (0..img.frame_count()).map(|i| {
-                let (n, d) = img.delay(i).numer_denom_ms();
-                u64::from(n) / u64::from(d.max(1))
-            });
+        move |b, _, window, cx| {
+            let delays: Vec<u64> = (0..img.frame_count())
+                .map(|i| {
+                    let (n, d) = img.delay(i).numer_denom_ms();
+                    u64::from(n) / u64::from(d.max(1))
+                })
+                .collect();
             let elapsed = started.elapsed().as_millis() as u64;
-            let ix = frame_at(delays, elapsed);
+            let ix = frame_at(delays.iter().copied(), elapsed);
             let _ = window.paint_image(b, b, gpui::Corners::default(), img.clone(), ix, false);
-            window.request_animation_frame();
+            if let Some(at) = next_frame_ms(delays, elapsed) {
+                window.request_animation_frame_at(started + std::time::Duration::from_millis(at), cx);
+            }
         },
     )
     .size_full()
@@ -983,6 +998,9 @@ mod tests {
         assert_eq!(frame_at([16, 16, 16], 17), 1);
         assert_eq!(frame_at([16, 16, 16], 999), 2);
         assert_eq!(frame_at(Vec::<u64>::new(), 5), 0);
+        assert_eq!(next_frame_ms([16, 16, 16], 0), Some(16));
+        assert_eq!(next_frame_ms([16, 16, 16], 17), Some(32));
+        assert_eq!(next_frame_ms([16, 16, 16], 48), None);
     }
 
     #[test]
