@@ -69,3 +69,54 @@ pub fn on_render(selected: Option<u64>, has_messages: bool) {
         HAS_PENDING.store(false, Ordering::Relaxed);
     }
 }
+
+static HISTS: Mutex<Option<HashMap<&'static str, Vec<f64>>>> = Mutex::new(None);
+static FRAME_WAIT: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
+static HAS_FRAME_WAIT: AtomicBool = AtomicBool::new(false);
+
+fn percentile(sorted: &[f64], p: f64) -> f64 {
+    sorted[((sorted.len() - 1) as f64 * p).round() as usize]
+}
+
+pub fn sample(metric: &'static str, ms: f64, every: usize) {
+    if !enabled() {
+        return;
+    }
+    let mut g = HISTS.lock().unwrap_or_else(|e| e.into_inner());
+    let v = g.get_or_insert_with(HashMap::new).entry(metric).or_default();
+    v.push(ms);
+    if v.len() >= every {
+        let mut s = std::mem::take(v);
+        drop(g);
+        s.sort_by(f64::total_cmp);
+        eprintln!(
+            "PHX_TIMING t={:.1} {metric} n={} p50={:.3}ms p95={:.3}ms max={:.3}ms",
+            since_start_ms(),
+            s.len(),
+            percentile(&s, 0.5),
+            percentile(&s, 0.95),
+            s[s.len() - 1]
+        );
+    }
+}
+
+pub fn stamp() -> Option<Instant> {
+    enabled().then(Instant::now)
+}
+
+pub fn event_handled(at: Option<Instant>) {
+    let Some(at) = at else { return };
+    sample("gateway_event_to_ui", at.elapsed().as_secs_f64() * 1000.0, 500);
+    FRAME_WAIT.lock().unwrap_or_else(|e| e.into_inner()).push(at);
+    HAS_FRAME_WAIT.store(true, Ordering::Relaxed);
+}
+
+pub fn frame_painted() {
+    if !HAS_FRAME_WAIT.swap(false, Ordering::Relaxed) {
+        return;
+    }
+    let waiting = std::mem::take(&mut *FRAME_WAIT.lock().unwrap_or_else(|e| e.into_inner()));
+    for at in waiting {
+        sample("gateway_event_to_frame", at.elapsed().as_secs_f64() * 1000.0, 500);
+    }
+}

@@ -332,9 +332,9 @@ impl PhoenixApp {
             }));
         }
 
-        let (tx, mut rx) = futures::channel::mpsc::unbounded::<AppEvent>();
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<(Option<std::time::Instant>, AppEvent)>();
         let sink: EventSink = Arc::new(move |ev| {
-            let _ = tx.unbounded_send(ev);
+            let _ = tx.unbounded_send((crate::perf::stamp(), ev));
         });
         backend.set_event_sink(sink);
         cx.spawn(async move |this, cx| {
@@ -343,7 +343,15 @@ impl PhoenixApp {
                 while let Ok(ev) = rx.try_recv() {
                     batch.push(ev);
                 }
-                if this.update(cx, |this, cx| batch.into_iter().for_each(|ev| this.handle_event(ev, cx))).is_err() {
+                if this
+                    .update(cx, |this, cx| {
+                        batch.into_iter().for_each(|(at, ev)| {
+                            this.handle_event(ev, cx);
+                            crate::perf::event_handled(at);
+                        })
+                    })
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -1855,6 +1863,7 @@ impl Render for PhoenixApp {
         if full {
             ui::profile_fx::sweep(cx);
         }
+        crate::perf::frame_painted();
         crate::perf::on_render(self.selected_channel.map(|c| c.0), self.selected_channel.and_then(|c| self.messages.get(&c)).is_some_and(|e| e.loaded_once));
         ui::context_menu::begin_frame();
         if full {

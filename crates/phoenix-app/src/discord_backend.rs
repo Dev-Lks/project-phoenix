@@ -417,6 +417,10 @@ fn tracing_warn(msg: &str) {
 
 async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<GatewayEvent>) {
     while let Some(ev) = rx.recv().await {
+        let t0 = crate::perf::stamp();
+        if let GatewayEvent::HeartbeatAck { latency } = &ev {
+            crate::perf::sample("gateway_heartbeat_ack", latency.as_secs_f64() * 1000.0, 10);
+        }
         if !inner.session.lock().as_ref().is_some_and(|cur| Arc::ptr_eq(cur, &s)) {
             return;
         }
@@ -480,6 +484,9 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
                 ids.drain(..ids.len().saturating_sub(100));
                 ensure_authors(&inner, &s, api::Snowflake(g), ids);
             }
+            if let Some(t0) = t0 {
+                crate::perf::span("gateway_pump_ready", t0);
+            }
             continue;
         }
         if let Some(e) = crate::commands::from_gateway(&ev) {
@@ -507,6 +514,9 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
         if fatal {
             inner.session.lock().take();
             return;
+        }
+        if let Some(t0) = t0 {
+            crate::perf::sample("gateway_pump_event", t0.elapsed().as_secs_f64() * 1000.0, 500);
         }
     }
 }
