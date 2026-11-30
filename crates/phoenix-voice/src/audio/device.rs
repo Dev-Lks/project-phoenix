@@ -384,13 +384,18 @@ fn encode_loop(
     let log = std::env::var_os("PHOENIX_SOUND_LOG").is_some();
     let mut last_log = Instant::now();
     let (mut sent, mut frames, mut in_db_sum) = (0u64, 0u64, 0f64);
+    let mut silence = super::silence::SilenceWatch::new();
     while !stop.load(Ordering::Relaxed) {
         let Ok(chunk) = rx.recv_timeout(Duration::from_millis(200)) else { continue };
         rs.process(&chunk, &mut pending);
         while pending.len() >= FRAME_SAMPLES {
             let mut frame: Vec<f32> = pending.drain(..FRAME_SAMPLES).collect();
+            let raw_db = level_db(&frame);
             if log {
-                in_db_sum += f64::from(level_db(&frame));
+                in_db_sum += f64::from(raw_db);
+            }
+            if let Some(detected) = silence.push(raw_db, Instant::now()) {
+                control.set_input_detected(Some(detected));
             }
             let (db, open) = proc.process(&control, &mut frame);
             control.set_input_level_db(db);

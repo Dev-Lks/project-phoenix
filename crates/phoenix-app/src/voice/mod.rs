@@ -66,6 +66,7 @@ pub enum VoiceUiEvent {
     Stream(StreamUiEvent),
     CameraFailed(MediaFailure),
     ScreenFailed(MediaFailure),
+    InputDetected(bool),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,6 +145,8 @@ pub struct VoiceUi {
     pub own_stream: Option<String>,
     pub watching: std::collections::BTreeSet<String>,
     pub stream_error: Option<String>,
+    pub input_detected: Option<bool>,
+    pub input_detected_once: bool,
 }
 
 impl VoiceUi {
@@ -162,6 +165,8 @@ impl VoiceUi {
                     self.mode = None;
                     self.own_stream = None;
                     self.watching.clear();
+                    self.input_detected = None;
+                    self.input_detected_once = false;
                 }
                 if s == VoiceStatus::Connected {
                     self.last_error = None;
@@ -194,6 +199,10 @@ impl VoiceUi {
                 }
             }
             VoiceUiEvent::Error(e) => self.last_error = Some(e),
+            VoiceUiEvent::InputDetected(d) => {
+                self.input_detected = Some(d);
+                self.input_detected_once |= d;
+            }
             VoiceUiEvent::SpeakingFlags { .. } | VoiceUiEvent::Clients { .. } | VoiceUiEvent::CameraFailed(_) | VoiceUiEvent::ScreenFailed(_) => {}
             VoiceUiEvent::Stream(e) => match e {
                 StreamUiEvent::Live(k) => {

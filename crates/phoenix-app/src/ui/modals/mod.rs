@@ -566,7 +566,7 @@ fn form(f: &Form, cx: &mut Context<PhoenixApp>) -> AnyElement {
             cx.notify();
         })));
     }
-    let alert = f.fields.is_empty() && f.choices.is_empty() && f.check.is_none() && (f.submit == crate::t!("common.okay") || f.submit == crate::t!("forum.got_it"));
+    let alert = f.fields.is_empty() && f.choices.is_empty() && (f.submit == crate::t!("common.okay") || f.submit == crate::t!("forum.got_it"));
     let footer = div()
         .flex()
         .gap(z(8.))

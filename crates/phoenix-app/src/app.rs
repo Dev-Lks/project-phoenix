@@ -1896,6 +1896,7 @@ impl Render for PhoenixApp {
                 let pane = regions.pane();
                 let notice = ui::join_flow::lurker_banner(self, cx)
                     .or_else(|| ui::voice_elsewhere::notice(self, cx))
+                    .or_else(|| ui::no_input::notice(self, cx))
                     .or_else(|| crate::streamer::notice(self, cx))
                     .or_else(|| ui::view_as::notice(self, cx));
                 let shift = notice.is_some();

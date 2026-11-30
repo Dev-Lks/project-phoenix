@@ -10,15 +10,16 @@ pub mod effects;
 #[cfg(feature = "audio")]
 pub mod processing;
 pub mod ogg;
+pub mod silence;
 #[cfg(feature = "audio")]
 pub mod voice_message;
 #[cfg(feature = "audio")]
 pub mod ogg_opus;
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -35,6 +36,8 @@ fn store_f32(a: &AtomicU32, v: f32) {
 pub const PRIORITY_SPEAKER_DUCKING: f32 = 0.1;
 pub const STREAM_USER_BIT: u64 = 1 << 63;
 pub const STREAM_DEFAULT_VOLUME: f32 = 0.18;
+
+pub type InputWatchHook = dyn Fn(bool) + Send + Sync;
 
 pub struct AudioControl {
     muted: AtomicBool,
@@ -57,6 +60,9 @@ pub struct AudioControl {
     ptt_pressed: AtomicBool,
     ptt_release_ms: AtomicU32,
     transmitting: AtomicBool,
+    input_detected: AtomicU8,
+    input_detected_once: AtomicBool,
+    input_watch: Mutex<Option<Arc<InputWatchHook>>>,
     #[cfg(feature = "opus")]
     mic_tests: AtomicU32,
 }
@@ -84,6 +90,9 @@ impl Default for AudioControl {
             ptt_pressed: AtomicBool::new(false),
             ptt_release_ms: AtomicU32::new(20),
             transmitting: AtomicBool::new(false),
+            input_detected: AtomicU8::new(0),
+            input_detected_once: AtomicBool::new(false),
+            input_watch: Mutex::new(None),
             #[cfg(feature = "opus")]
             mic_tests: AtomicU32::new(0),
         }
@@ -231,6 +240,33 @@ impl AudioControl {
     }
     pub fn set_transmitting(&self, v: bool) {
         self.transmitting.store(v, Ordering::Relaxed);
+    }
+    pub fn input_detected(&self) -> Option<bool> {
+        match self.input_detected.load(Ordering::Relaxed) {
+            1 => Some(true),
+            2 => Some(false),
+            _ => None,
+        }
+    }
+    pub fn input_detected_this_connection(&self) -> bool {
+        self.input_detected_once.load(Ordering::Relaxed)
+    }
+    pub fn set_input_detected(&self, v: Option<bool>) {
+        self.input_detected.store(match v { Some(true) => 1, Some(false) => 2, None => 0 }, Ordering::Relaxed);
+        if v == Some(true) {
+            self.input_detected_once.store(true, Ordering::Relaxed);
+        }
+        let hook = lock(&self.input_watch).clone();
+        if let (Some(h), Some(d)) = (hook, v) {
+            h(d);
+        }
+    }
+    pub fn reset_input_detection(&self) {
+        self.input_detected.store(0, Ordering::Relaxed);
+        self.input_detected_once.store(false, Ordering::Relaxed);
+    }
+    pub fn set_input_watch(&self, hook: Option<Arc<InputWatchHook>>) {
+        *lock(&self.input_watch) = hook;
     }
     #[cfg(feature = "opus")]
     fn mic_test_active(&self) -> bool {

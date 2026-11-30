@@ -616,6 +616,8 @@ fn stop(st: &mut State) {
 }
 
 fn start_engine(control: &Arc<AudioControl>, st: &State, out_tx: mpsc::UnboundedSender<AudioOut>) -> Option<AudioEngine> {
+    control.reset_input_detection();
+    control.set_input_watch(st.emit.clone().map(|emit| -> Arc<phoenix_voice::audio::InputWatchHook> { Arc::new(move |d| ui(&emit, VoiceUiEvent::InputDetected(d))) }));
     match AudioEngine::start(control.clone(), st.input.clone(), st.output.clone(), out_tx) {
         Ok(e) => Some(e),
         Err(e) => {
