@@ -77,10 +77,6 @@ A box there is checked only after the full path:
 
 The rule for recomputing the percentage is in the same file.
 
-## Translating
-
-Translations are done on Crowdin, not by editing the YAML files by hand. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
-
 ## Pull requests
 
 Using AI to save time is fine. The maintainer uses it too, and we don't care how the code was produced. But you have to master what you write and what you submit: understand it, test it, and be able to answer questions about it in review. Code quality has to be good, and verified.
