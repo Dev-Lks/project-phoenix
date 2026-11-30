@@ -295,8 +295,8 @@ fn requests_toggle(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> An
         .gap(z(8.))
         .group(crate::ui::controls::SWITCH_ROW)
         .cursor_pointer()
-        .child(text(16., 20., FontWeight::MEDIUM, t(idx::TEXT_STRONG), crate::t!("stage.allow_requests")).flex_1())
-        .child(crate::ui::controls::switch(("stage-rts-switch", ch.0), on))
+        .child(text(16., 20., FontWeight::MEDIUM, t(idx::TEXT_STRONG), crate::t!("stage.allow_requests")).flex_1().min_w_0())
+        .child(div().flex_none().child(crate::ui::controls::switch(("stage-rts-switch", ch.0), on)))
         .on_click(cx.listener(move |a, _, _, cx| {
             a.stage_set_everyone_requests(ch, !on, cx);
             cx.notify();
