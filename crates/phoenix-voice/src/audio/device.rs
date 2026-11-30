@@ -244,6 +244,10 @@ fn synthetic_source(tx: std_mpsc::Sender<Vec<f32>>, stop: Arc<AtomicBool>, voice
 }
 
 pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> Option<(Stream, (u32, usize))> {
+    if !crate::capture_guard::devices_allowed() {
+        tracing::info!("capture devices are forbidden in this session, the mic stays closed");
+        return None;
+    }
     let dev = find_device(true, name)?;
     let sc = pick_config(&dev, true)?;
     let fmt = sc.sample_format();

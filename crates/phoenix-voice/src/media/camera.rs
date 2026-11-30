@@ -322,6 +322,9 @@ impl Camera {
     where
         F: Fn(&VideoEncoderConfig) -> Result<Box<dyn VideoEncoder>> + Send + 'static,
     {
+        if !crate::capture_guard::devices_allowed() {
+            return Err(crate::Error::Unsupported("capture devices are forbidden in this session".into()));
+        }
         let CaptureParams { width, height, fps, bitrate } = params;
         let stop = Arc::new(AtomicBool::new(false));
         let keyframe = Arc::new(AtomicBool::new(false));

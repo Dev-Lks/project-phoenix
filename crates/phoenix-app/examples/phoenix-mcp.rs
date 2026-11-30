@@ -170,6 +170,7 @@ mod imp {
             tool("drag", "Drag from one element or point to another", Value::Object(drag), &[]),
             tool("key", "Press keys, e.g. \"escape\", \"ctrl-k\", [\"down\", \"enter\"]", json!({ "keys": { "type": ["string", "array"] } }), &["keys"]),
             tool("type_text", "Type text into the focused field", json!({ "text": { "type": "string" } }), &["text"]),
+            tool("attach_file", "Attach a file from the QA assets dir to the open channel composer", json!({ "path": { "type": "string" } }), &["path"]),
             tool("navigate", "Open a route: home, settings, /channels/<guild>/<channel>, /channels/@me/<dm>", json!({ "route": { "type": "string" } }), &["route"]),
             tool("state", "Current route, guild, channel, open menus and modal, focus, version, fps, frame time and RSS", json!({}), &[]),
             tool("wait_for", "Wait until an element id or text is on screen, or until state fields match (dotted keys, e.g. {\"menus.message\": true})", json!({

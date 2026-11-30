@@ -422,7 +422,9 @@ pub(crate) fn app_icon(cmd: &SlashCommand, size: f32) -> AnyElement {
 }
 
 fn popup() -> gpui::Div {
+    use crate::automation::Tag as _;
     div()
+        .tag(|| "autocomplete".into())
         .absolute()
         .left(z(8. + crate::theme::space::xs()))
         .right(z(16. + crate::theme::space::xs()))

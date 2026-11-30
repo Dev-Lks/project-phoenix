@@ -129,7 +129,7 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
 }
 
 pub fn tag_role(id: &str) -> &'static str {
-    const ROLES: [(&str, &str); 18] = [
+    const ROLES: [(&str, &str); 20] = [
         ("chat-messages-", "message"),
         ("message-avatar-", "avatar"),
         ("message-username-", "username"),
@@ -142,6 +142,8 @@ pub fn tag_role(id: &str) -> &'static str {
         ("private-channels___", "dm"),
         ("channels___", "channel"),
         ("menu-item-", "menuitem"),
+        ("autocomplete-item-", "option"),
+        ("autocomplete", "listbox"),
         ("settings-nav-", "tab"),
         ("hdr-", "button"),
         ("settings-", "page"),
@@ -220,6 +222,17 @@ fn press(at: Point<Pixels>, b: MouseButton, m: Modifiers, count: usize, out: &mu
 
 fn channel_allows_writes(cx: &Ctx, app: &App) -> bool {
     cx.offline || cx.app.read(app).selected_channel.is_some_and(|c| c.0 == SANDBOX || c.0 == VOICE)
+}
+
+pub const QA_ASSETS: &str = "/mnt/windata/project-phoenix/qa/assets";
+
+pub fn qa_asset(path: &str) -> Result<std::path::PathBuf, String> {
+    let root = std::fs::canonicalize(QA_ASSETS).map_err(|_| format!("{QA_ASSETS} does not exist"))?;
+    let p = std::fs::canonicalize(path).map_err(|_| format!("{path} does not exist"))?;
+    if !p.starts_with(&root) || !p.is_file() {
+        return Err(format!("only files under {QA_ASSETS} can be attached"));
+    }
+    Ok(p)
 }
 
 fn sends(ks: &Keystroke) -> bool {
@@ -325,6 +338,15 @@ pub fn plan(cx: &Ctx, tool: &str, a: &Value, app: &mut App) -> Result<Outcome, S
         "navigate" => Outcome::Done(navigate(cx, arg_str(a, "route").ok_or("give route")?, app)?),
         "state" => Outcome::Done(state(cx, app)?),
         "switch_account" => Outcome::Done(switch_account(cx, arg_str(a, "account").unwrap_or("demo"), app)?),
+        "attach_file" => {
+            let path = qa_asset(arg_str(a, "path").ok_or("give path")?)?;
+            if !channel_allows_writes(cx, app) {
+                return Err("attach_file only works in the test channels".into());
+            }
+            let shown = path.display().to_string();
+            cx.app.update(app, |a, cx| a.add_paths(vec![path], cx));
+            Outcome::Done(json!({ "attached": shown }))
+        }
         "logs" => Outcome::Done(logs(a.get("lines").and_then(Value::as_u64).unwrap_or(100).min(2000) as usize)),
         _ => return Err(format!("unknown tool {tool}")),
     })
@@ -506,6 +528,12 @@ mod tests {
         assert_eq!(tag_role("private-channels___9"), "dm");
         assert_eq!(tag_role("pins-popout"), "popout");
         assert_eq!(tag_role("composer"), "region");
+    }
+
+    #[test]
+    fn attachments_stay_in_the_qa_assets_dir() {
+        assert!(qa_asset("/etc/passwd").is_err());
+        assert!(qa_asset(&format!("{QA_ASSETS}/../../../../etc/passwd")).is_err());
     }
 
     #[test]

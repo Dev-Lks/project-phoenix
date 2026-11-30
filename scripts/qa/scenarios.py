@@ -162,8 +162,23 @@ def unpin():
     confirm_modal()
 
 
+ASSET = "/mnt/windata/project-phoenix/qa/assets/qa-image.png"
+
+
 def upload():
-    raise StepFailed("no automation tool can attach a file (no file dialog or paste/drop tool)")
+    mcp("navigate", {"route": ROUTE})
+    mcp("attach_file", {"path": ASSET})
+    time.sleep(1.5)
+    focus_composer()
+    mcp("type_text", {"text": f"{TAG} upload"})
+    from qa import pace
+    pace()
+    mcp("key", {"keys": "enter"})
+    wait_text(f"{TAG} upload", timeout=30)
+    row = own_row(f"{TAG} upload")
+    acc = [e for e in tree("message-accessories-")]
+    if not acc:
+        raise StepFailed(f"message sent but no attachment element on screen ({row['id']})")
 
 
 def slash_list():
@@ -331,8 +346,12 @@ STEPS = [
 
 if __name__ == "__main__":
     only = set(os.environ.get("PHX_QA_ONLY", "").split(",")) - {""}
+    voice = {"mute", "deafen", "join-voice", "leave-voice", "undeafen", "unmute"}
+    skip = voice if os.environ.get("PHX_QA_VOICE") != "1" else set()
     run = Run(OUT)
     for name, fn in STEPS:
+        if name in skip:
+            continue
         if not only or name in only:
             run.step(name, fn)
     print("report:", run.report())

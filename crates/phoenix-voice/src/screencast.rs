@@ -34,6 +34,10 @@ impl Drop for PortalSession {
 }
 
 pub fn pick(kind: Kind, done: impl FnOnce(Result<Picked, String>) + Send + 'static) {
+    if !crate::capture_guard::devices_allowed() {
+        done(Err("screen capture is forbidden in this session".into()));
+        return;
+    }
     let spawned = std::thread::Builder::new().name("phoenix-screencast-portal".into()).spawn(move || {
         futures_executor::block_on(async move {
             let (stop_tx, stop_rx) = oneshot::channel();

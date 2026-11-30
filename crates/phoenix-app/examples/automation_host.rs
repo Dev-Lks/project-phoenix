@@ -75,8 +75,10 @@ mod imp {
         pump(cx, win, 2);
         let img = cx.capture_screenshot(win)?;
         let scale = cx.update_window(win, |_, window, _| window.scale_factor())?;
+        let vw = cx.update_window(win, |_, window, _| f32::from(window.viewport_size().width))?;
         let img = match region {
             Some(b) => {
+                let scale = if vw > 0. { img.width() as f32 / vw } else { scale };
                 let x = (f32::from(b.origin.x) * scale).max(0.) as u32;
                 let y = (f32::from(b.origin.y) * scale).max(0.) as u32;
                 let w = ((f32::from(b.size.width) * scale) as u32).min(img.width().saturating_sub(x));
@@ -103,6 +105,7 @@ mod imp {
         if qa {
             let live = transport::dir().is_some_and(|d| std::os::unix::net::UnixStream::connect(d.join(format!("{QA_NAME}.sock"))).is_ok());
             anyhow::ensure!(!live, "a qa host is already running, only one real-account instance is allowed");
+            phoenix_voice::capture_guard::forbid_devices();
         } else {
             phoenix_app::demo_account::start_offline();
         }

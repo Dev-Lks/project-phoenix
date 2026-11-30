@@ -5,3 +5,5 @@
 Writes only happen in the test channels: text `1576039645127385188`, voice `1574900893613039696`. Messages start with `[Test Phoenix] QA <hhmmss>`, sends are spaced by `PHX_QA_GAP` seconds (default 30), and the run deletes only the messages it sent. The mic is muted and the headset deafened before joining voice.
 
 Steps: open channel, send text, typing, mention, emoji, reply, edit, react, unreact, pin, unpin, upload image, slash command list, thread create, poll create, delete own messages, mute, deafen, join voice, leave voice, undeafen, unmute. `PHX_QA_ONLY=send-text,edit` runs a subset.
+
+Voice steps only run with `PHX_QA_VOICE=1`. The QA host forbids every capture device (mic, camera, screen) before it logs in, so joining voice never opens a real device. Uploads use `attach_file`, which only accepts files under `/mnt/windata/project-phoenix/qa/assets/` (the run uses `qa-image.png` there).

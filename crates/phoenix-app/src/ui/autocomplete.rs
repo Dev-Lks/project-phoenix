@@ -1,3 +1,4 @@
+use crate::automation::Tag as _;
 use gpui::{
     AnyElement, App, Context, Entity, Focusable, FontWeight, ParentElement, SharedString, Styled, Window,
     div, prelude::*,
@@ -492,6 +493,14 @@ fn popup(app: &PhoenixApp, max_h: f32, cx: &mut Context<PhoenixApp>) -> Option<A
             div().px(z(8.)).child(
                 div()
                     .id(("ac", i))
+                    .tag({
+                        let label = main.clone();
+                        move || {
+                            let tag = format!("autocomplete-item-{i}");
+                            crate::automation::note_text(&tag, &label);
+                            tag
+                        }
+                    })
                     .when(small, |d| d.px(z(8.)).py(z(4.)))
                     .when(!small, |d| d.p(z(8.)))
                     .rounded(z(3.))
@@ -532,6 +541,7 @@ fn popup(app: &PhoenixApp, max_h: f32, cx: &mut Context<PhoenixApp>) -> Option<A
     }
     Some(
         div()
+            .tag(|| "autocomplete".into())
             .absolute()
             .left(z(8.))
             .right(z(16.))
