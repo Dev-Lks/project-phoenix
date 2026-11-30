@@ -165,4 +165,6 @@ What it does:
    - `diff.png`, pixels over 24/255 different in red;
    - `deltas.md` and `deltas.json`: per element (`window`, `guilds`, `sidebar`, `chat`, `members`, then `list[k]` for the k-th visible row from the top, messages matched from the bottom), the rect on both sides, `dx dy dw dh` in CSS px, the dominant colour sampled in each screenshot and their largest channel difference, and the official font (size, weight, line height, colour).
 
+The Phoenix host gets the client's channel list width (`sidebarList_`, which the user can drag) through `PHX_SIDEBAR_W`, and the demo's Discovery notice is closed when the client shows no notice, so the chat area starts at the same height on both sides.
+
 Limits: Phoenix shows the demo data while the client shows the real account, so rows match by position, not by content; compare geometry, spacing and colours, not text. `ui_tree` has no styles, so fonts come from the client side only, and colours on the Phoenix side are sampled from pixels. The demo host has no theme switch: compare against a client in the same theme (`deltas.md` prints the client's theme classes).

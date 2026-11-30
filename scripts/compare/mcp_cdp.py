@@ -43,6 +43,8 @@ const lists = {
 const out = { vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, path: location.pathname,
   theme: [...document.documentElement.classList].filter(c => c.startsWith('theme-') || c.startsWith('density-') || c.startsWith('font-size-')).join(' '),
   active: document.activeElement ? document.activeElement.tagName + (document.activeElement.getAttribute('aria-label') ? ':' + document.activeElement.getAttribute('aria-label').slice(0, 40) : '') : null,
+  sidebarW: (document.querySelector('[class*=sidebarList_]')?.getBoundingClientRect().width) || null,
+  notice: !!document.querySelector('[class*=chat_] [class*=notice_], [class*=messagesWrapper_] ~ [class*=notice_]'),
   els: [{ id: 'window', role: 'window', bounds: [0, 0, innerWidth, innerHeight], style: style(document.body) }] };
 for (const [name, [roots, rows]] of Object.entries(lists)) {
   const root = one(roots);
@@ -193,7 +195,7 @@ class Phoenix:
         return False
 
 
-def capture_phoenix(route, w, h, scale, out, shared):
+def capture_phoenix(route, w, h, scale, out, shared, m=None):
     session = "compare-%d" % os.getpid()
     host = None
     lockf = None
@@ -204,6 +206,8 @@ def capture_phoenix(route, w, h, scale, out, shared):
         lockf = open(RENDER_LOCK, "w")
         fcntl.flock(lockf, fcntl.LOCK_EX)
         env = dict(os.environ, PHX_AUTOMATION="1", PHX_DEV="1", PHX_AUTOMATION_NAME=name, PHX_W=str(w), PHX_H=str(h), PHX_SCALE=str(scale))
+        if m and m.get("sidebarW"):
+            env["PHX_SIDEBAR_W"] = str(m["sidebarW"])
         cmd = [str(BIN / "automation_host")]
         nice = subprocess.run(["sh", "-c", "command -v phoenix-nice"], capture_output=True, text=True).stdout.strip()
         if nice:
@@ -225,6 +229,12 @@ def capture_phoenix(route, w, h, scale, out, shared):
             p.call("navigate", route=route)
             if route != "home":
                 p.wait_for(lambda: any(e["id"].startswith("chat#") for e in p.call("ui_tree")["elements"]), 15)
+            if m is not None and not m.get("notice"):
+                els = {e["id"]: e["bounds"] for e in p.call("ui_tree")["elements"]}
+                chat, side = els.get("chat"), els.get("sidebar")
+                if chat and side and chat[1] - side[1] > 30 * w / 1280:
+                    p.call("click", x=chat[0] + chat[2] - 10, y=chat[1] - 25)
+                    time.sleep(0.5)
             time.sleep(2.5)
             shot = p.call("screenshot")
             data = shot.get("png_base64") if isinstance(shot, dict) else None
@@ -404,11 +414,11 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     m = capture_discord(droute, out)
     log("discord: %s %dx%d dpr %s" % (m["path"], m["vw"], m["vh"], m["dpr"]))
-    ph = capture_phoenix(proute, m["vw"], m["vh"], m["dpr"], out, a.shared)
+    ph = capture_phoenix(proute, m["vw"], m["vh"], m["dpr"], out, a.shared, m)
     zoom = phoenix_zoom(ph, m["vw"])
     if not a.shared and abs(zoom - 1) > 0.01:
         log("phoenix page zoom %.3g, relaunching at %gx%g scale %.4g" % (zoom, m["vw"] * zoom, m["vh"] * zoom, m["dpr"] / zoom))
-        ph = capture_phoenix(proute, round(m["vw"] * zoom), round(m["vh"] * zoom), m["dpr"] / zoom, out, False)
+        ph = capture_phoenix(proute, round(m["vw"] * zoom), round(m["vh"] * zoom), m["dpr"] / zoom, out, False, m)
         zoom = phoenix_zoom(ph, round(m["vw"] * zoom))
     ph["zoom"] = zoom
     for e in ph["tree"]["elements"]:
