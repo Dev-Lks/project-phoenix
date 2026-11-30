@@ -1973,6 +1973,7 @@ pub fn links_modal(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyE
     let fetched = crate::ui::server_pages::fetch(app, s.guild, links_call(s.guild.0, e.id), cx).filter(Value::is_array).unwrap_or_else(|| serde_json::json!([]));
     let groups = e.links.clone().unwrap_or_else(|| fetched.clone());
     let used: Vec<String> = link_items(&groups).iter().map(|v| kit::s(v, "connection_type")).collect();
+    let ints = crate::ui::server_pages::fetch(app, s.guild, integrations_call(s.guild), cx).unwrap_or(Value::Null);
     let tiles = LINK_TYPES.iter().enumerate().filter(|(_, k)| !used.iter().any(|u| u == *k)).map(|(i, k)| {
         let kind = (*k).to_owned();
         let base = fetched.clone();
@@ -2002,7 +2003,6 @@ pub fn links_modal(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyE
             }))
             .into_any_element()
     });
-    let ints = crate::ui::server_pages::fetch(app, s.guild, integrations_call(s.guild), cx).unwrap_or(Value::Null);
     let apps: Vec<AnyElement> = super::role_links::linkable_apps(&ints)
         .iter()
         .enumerate()
