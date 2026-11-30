@@ -264,6 +264,13 @@ mod tests {
     }
 
     #[test]
+    fn friend_request_notes_hide_when_the_privacy_flag_is_set() {
+        assert!(get_bool(&read_all(&[]), "fr-msg"));
+        let encoded = change("fr-msg", 1).unwrap().encode();
+        assert!(!get_bool(&read_all(&encoded), "fr-msg"));
+    }
+
+    #[test]
     fn soundboard_volume_uses_the_float_wire_type() {
         let volume = 42.0_f32.to_bits();
         let encoded = change("sb-volume", volume.into()).unwrap().encode();

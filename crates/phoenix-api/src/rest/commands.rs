@@ -48,6 +48,8 @@ pub struct ApplicationCommand {
     pub options: Vec<CommandOption>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guild_id: Option<Snowflake>,
+    #[serde(default, skip_serializing)]
+    pub nsfw: bool,
 }
 
 fn one() -> u8 {

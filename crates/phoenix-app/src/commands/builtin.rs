@@ -30,6 +30,7 @@ fn make(id: &str, name: &str, desc: &str, options: Vec<Value>) -> SlashCommand {
         path: Vec::new(),
         leaf,
         guild_scoped: false,
+        nsfw: false,
     }
 }
 
