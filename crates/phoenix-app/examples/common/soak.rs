@@ -59,7 +59,8 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
     let track = std::env::var_os("PHX_SOAK_SITES").is_some();
     let t0 = Instant::now();
     for step in 0..=steps {
-        if track && step == plan.len().min(steps) {
+        let from = std::env::var("PHX_SOAK_SITES_FROM").ok().and_then(|x| x.parse().ok()).unwrap_or(plan.len().min(steps));
+        if track && step == from {
             sites::start();
         }
         if step > 0 {
