@@ -1785,11 +1785,7 @@ impl PhoenixApp {
             if b.is_empty() {
                 continue;
             }
-            b.sort_by(|x, y| {
-                let a = users.get(&members[*x].user).map(|u| u.display_name.to_lowercase());
-                let bb = users.get(&members[*y].user).map(|u| u.display_name.to_lowercase());
-                a.cmp(&bb)
-            });
+            b.sort_by_cached_key(|x| users.get(&members[*x].user).map(|u| u.display_name.to_lowercase()));
             let title = if bi < hoisted.len() {
                 hoisted[bi].name.to_uppercase()
             } else if bi == hoisted.len() {
