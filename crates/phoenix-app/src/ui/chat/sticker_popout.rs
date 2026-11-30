@@ -616,6 +616,7 @@ pub fn wrap(
                     crate::ui::tooltip::Body::Icon(
                         crate::icons::path("chat/sticker-small"),
                         tip_name,
+                        crate::t!("sticker.tooltip.learn_more"),
                     ),
                     crate::ui::tooltip::Side::Top,
                     300,

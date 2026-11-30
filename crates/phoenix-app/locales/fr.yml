@@ -1289,6 +1289,7 @@ emoji.popout.desc_joined: "Cet émoji vient de l'un de tes serveurs. Passe à Ni
 emoji.popout.desc_current_premium: "Cet émoji vient du serveur. Tu peux l'utiliser n'importe où."
 emoji.popout.desc_joined_premium: "Cet émoji vient de l'un de tes serveurs. Tape son nom dans la barre de discussion pour l'utiliser."
 emoji.popout.desc_app: "Cet émoji vient de l'application {app}"
+sticker.tooltip.learn_more: "Clique pour en savoir plus"
 sticker.popout.desc_current_premium: "Cet autocollant vient de ce serveur. Tu peux l'utiliser n'importe où."
 sticker.popout.desc_joined_premium: "Cet autocollant vient de l'un de tes serveurs. Tape son nom dans la barre de discussion pour l'utiliser."
 sticker.popout.desc_join: "Tu veux utiliser cet autocollant n'importe où ? Rejoins le serveur !"

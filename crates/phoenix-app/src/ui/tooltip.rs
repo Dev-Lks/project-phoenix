@@ -64,6 +64,7 @@ const GAP: f32 = 11.;
 const CARET: f32 = 5.;
 const SPAN: f32 = 240.;
 const CARD_H: f32 = 34.;
+const ICON_NOTE_H: f32 = 52.;
 const BADGE_H: f32 = 170.;
 const ASSET_H: f32 = 66.;
 const ASSET_SPAN: f32 = 300.;
@@ -84,7 +85,7 @@ pub enum Body {
     Rich(SharedString, SharedString),
     Badge(BadgeTip),
     Asset(SharedString, SharedString, SharedString),
-    Icon(SharedString, SharedString),
+    Icon(SharedString, SharedString, SharedString),
 }
 
 #[derive(Clone)]
@@ -205,9 +206,23 @@ fn card(body: Body) -> gpui::Div {
         Body::Badge(b) => (200., badge_card(b)),
         Body::Asset(token, title, body) => (272., asset_card(token, title, body)),
         Body::Plain(text) => (200., div().child(text)),
-        Body::Icon(icon, text) => (
+        Body::Icon(icon, text, note) => (
             200.,
-            div().flex().items_center().gap(z(4.)).child(gpui::svg().path(icon).size(z(16.)).mr(z(2.)).flex_none().text_color(c(tok(idx::TEXT_DEFAULT)))).child(text),
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .text_center()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(z(4.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(gpui::svg().path(icon).size(z(16.)).mr(z(2.)).flex_none().text_color(c(tok(idx::TEXT_DEFAULT))))
+                        .child(div().truncate().child(text)),
+                )
+                .when(!note.is_empty(), |d| d.child(div().font_weight(FontWeight::NORMAL).text_color(c(tok(idx::TEXT_MUTED))).child(note))),
         ),
         Body::Rich(title, note) => (
             272.,
@@ -251,6 +266,7 @@ fn layer(text: Body, b: Bounds<Pixels>, side: Side, view_h: f32) -> gpui::AnyEle
     let card_h = match text {
         Body::Badge(_) => BADGE_H,
         Body::Asset(..) => ASSET_H,
+        Body::Icon(_, _, n) if !n.is_empty() => ICON_NOTE_H,
         _ => CARD_H,
     };
     let need = zz(GAP + card_h + EDGE);
@@ -415,7 +431,7 @@ pub trait Tipped: ParentElement + Styled + Sized {
     fn tip_delayed(self, text: Body, side: Side, delay: u64) -> Self {
         let id = match &text {
             Body::Plain(t) => t.to_string(),
-            Body::Icon(i, t) => format!("{i}\n{t}"),
+            Body::Icon(i, t, n) => format!("{i}\n{t}\n{n}"),
             Body::Rich(t, n) => format!("{t}\n{n}"),
             Body::Badge(b) => format!("{}\n{}\n{}", b.icon, b.title, b.body.as_deref().unwrap_or_default()),
             Body::Asset(a, t, n) => format!("{a}\n{t}\n{n}"),
