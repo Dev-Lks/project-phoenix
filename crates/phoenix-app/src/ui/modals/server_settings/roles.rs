@@ -2403,7 +2403,7 @@ mod tests {
         assert!(!both.clear_disabled(1 << 28));
         assert!(both.clear_disabled(0));
         let admin = PermCtx { roles: vec![json!({ "id": "1", "permissions": "0" }), json!({ "id": "7", "permissions": "8" })], ..ctx(vec![7], 7) };
-        assert_eq!(admin.perm_block(28, 0), None);
+        assert_eq!(admin.perm_block(28, 8), None);
         assert_eq!(admin.perm_block(3, 8), Some("gs.role.perm_self_remove"));
     }
 
