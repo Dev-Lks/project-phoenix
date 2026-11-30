@@ -117,8 +117,22 @@ pub fn voice_activity_card(app: &crate::app::PhoenixApp, user: Id, entity: gpui:
     Some(div().id(("profile-voice-card", user.0)).pb(z(8.)).child(card).into_any_element())
 }
 
+fn stream_preview_progress(t: f32, reduced: bool) -> f32 {
+    if reduced {
+        1.
+    } else {
+        t
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stream_preview_appears_at_once_with_reduced_motion() {
+        assert_eq!(super::stream_preview_progress(0., true), 1.);
+        assert_eq!(super::stream_preview_progress(0.25, false), 0.25);
+    }
+
     use super::*;
     use gpui::size;
 
@@ -429,7 +443,10 @@ pub fn stream_preview(app: &crate::app::PhoenixApp, user: Id, entity: gpui::Enti
         .with_animation(
             ("stream-preview-in", user.0),
             gpui::Animation::new(std::time::Duration::from_millis(150)),
-            |d, t| d.opacity(t).ml(z(10. * t)),
+            |d, t| {
+                let t = stream_preview_progress(t, crate::ui::settings::effects::reduced_motion());
+                d.opacity(t).ml(z(10. * t))
+            },
         );
     Some(
         crate::media::lru::deferred(gpui::anchored().position(point(b.right() + z(17.), b.top() - z(12.))).child(card))

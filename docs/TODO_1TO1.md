@@ -156,9 +156,9 @@ A box is checked only after the full path below. No shortcuts.
 - [x] User settings: pages and visuals
 - [x] Profile editor and collections
 - [ ] 🟡 User settings that really apply (55%): 29 options save without effect, 13 are never synced. Files: `ui/settings`, `ui/settings/synced_map.rs`. Parity: [docs/parity/settings-wiring.md](parity/settings-wiring.md)
-  - [ ] Streamer mode
-  - [ ] High contrast
-  - [ ] Reduced motion
+  - [x] Streamer mode
+  - [x] High contrast
+  - [x] Reduced motion
   - [ ] Startup options
   - [ ] Email preferences
   - [ ] The other options listed in the parity file

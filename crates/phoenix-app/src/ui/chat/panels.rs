@@ -1314,7 +1314,7 @@ fn drop_inner(title: SharedString, ms: Option<f32>) -> Div {
         .flex_col()
         .items_center()
         .justify_center()
-        .child(upload_icons_at(ms))
+        .child(upload_icons_at(ms.filter(|_| !crate::ui::settings::effects::reduced_motion())))
         .child(
             div()
                 .w_full()
@@ -1344,6 +1344,13 @@ fn drop_inner(title: SharedString, ms: Option<f32>) -> Div {
         )
 }
 
+fn drop_scale(ms: f32, reduced: bool) -> f32 {
+    if reduced {
+        return 1.;
+    }
+    keyframes(&[(0., 0.99), (0.333334, 1.005), (0.541667, 0.995), (0.708334, 1.), (1., 1.)], ms / 800.)
+}
+
 pub fn drop_overlay(app: &PhoenixApp, zone: super::file_drop::Zone, channel: Option<crate::model::Id>, cx: &gpui::App) -> Option<AnyElement> {
     use crate::theme::generated::idx;
     use gpui::AnimationExt;
@@ -1360,7 +1367,7 @@ pub fn drop_overlay(app: &PhoenixApp, zone: super::file_drop::Zone, channel: Opt
                 gpui::Animation::new(std::time::Duration::from_millis(DROP_ANIM_MS as u64)),
                 move |d, t| {
                     let ms = t * DROP_ANIM_MS;
-                    let k = keyframes(&[(0., 0.99), (0.333334, 1.005), (0.541667, 0.995), (0.708334, 1.), (1., 1.)], ms / 800.);
+                    let k = drop_scale(ms, crate::ui::settings::effects::reduced_motion());
                     d.w(z(310. * k)).h(z(170. * k)).child(drop_inner(title.clone(), Some(ms)))
                 },
             )
@@ -1387,6 +1394,12 @@ pub fn drop_overlay(app: &PhoenixApp, zone: super::file_drop::Zone, channel: Opt
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn drop_card_does_not_bounce_with_reduced_motion() {
+        assert_eq!(super::drop_scale(0., true), 1.);
+        assert!((super::drop_scale(0., false) - 0.99).abs() < 1e-4);
+    }
+
     #[test]
     fn message_menu_follows_the_client_message_type_sets() {
         use super::{TypeRules, type_rules, wire_type};
