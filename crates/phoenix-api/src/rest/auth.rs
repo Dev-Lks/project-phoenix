@@ -202,7 +202,7 @@ mod tests {
         let body = err.captcha().unwrap().clone();
         assert_eq!(body.captcha_rqdata.as_deref(), Some("rqd"));
         let sol = CaptchaSolution::from_challenge("P1_key".into(), &body);
-        let ok = timeout(rest.login_with("a@b.c", "pw", Some(&sol))).await.unwrap();
+        let ok = timeout(rest.login_undelete("a@b.c", "pw", true, Some(&sol))).await.unwrap();
         assert!(matches!(ok, LoginResponse::Token { token, .. } if token == "tok"));
         let seen = server.await.unwrap();
         assert!(seen[0].0.starts_with("GET /experiments "));
@@ -210,6 +210,7 @@ mod tests {
             seen[1].1,
             json!({"login":"a@b.c","password":"pw","undelete":false,"login_source":null,"gift_code_sku_id":null})
         );
+        assert_eq!(seen[2].1["undelete"], json!(true));
         assert!(seen[1].2.contains("x-fingerprint: 111.abc") && !seen[1].2.contains("x-captcha-key"));
         assert!(seen[2].2.contains("x-captcha-key: p1_key"));
         assert!(seen[2].2.contains("x-captcha-rqtoken: rqt") && seen[2].2.contains("x-captcha-session-id: sid"));

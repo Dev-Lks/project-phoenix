@@ -739,10 +739,14 @@ impl RestClient {
     }
 
     pub async fn login_with(&self, login: &str, password: &str, captcha: Option<&CaptchaSolution>) -> Result<LoginResponse> {
+        self.login_undelete(login, password, false, captcha).await
+    }
+
+    pub async fn login_undelete(&self, login: &str, password: &str, undelete: bool, captcha: Option<&CaptchaSolution>) -> Result<LoginResponse> {
         let body = Body::Json(json!({
             "login": login,
             "password": password,
-            "undelete": false,
+            "undelete": undelete,
             "login_source": null,
             "gift_code_sku_id": null,
         }));

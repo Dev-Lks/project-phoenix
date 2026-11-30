@@ -97,6 +97,7 @@ pub struct PhoenixApp {
     pub login_mfa: Entity<InputState>,
     pub login_mfa_step: bool,
     pub login_error: Option<SharedString>,
+    pub login_account: Option<crate::backend::AccountStatus>,
     pub logging_in: bool,
     pub boot: crate::ui::boot::Boot,
 
@@ -456,6 +457,7 @@ impl PhoenixApp {
             login_mfa,
             login_mfa_step: false,
             login_error: None,
+            login_account: None,
             logging_in,
             boot: Default::default(),
             me: User {
@@ -527,7 +529,23 @@ impl PhoenixApp {
         }
     }
 
-    pub fn submit_login(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+    pub fn submit_login(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.login_with_undelete(false, window, cx)
+    }
+
+    pub fn restore_account(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.login_with_undelete(true, window, cx)
+    }
+
+    pub fn return_to_login(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.login_account = None;
+        self.login_email.update(cx, |s, cx| s.set_value("", window, cx));
+        self.login_password.update(cx, |s, cx| s.set_value("", window, cx));
+        self.login_error = None;
+        cx.notify();
+    }
+
+    fn login_with_undelete(&mut self, undelete: bool, _window: &mut Window, cx: &mut Context<Self>) {
         if self.logging_in {
             return;
         }
@@ -540,6 +558,7 @@ impl PhoenixApp {
             Credentials::Password {
                 login: self.login_email.read(cx).value().to_string(),
                 password: self.login_password.read(cx).value().to_string(),
+                undelete,
             }
         };
         self.logging_in = true;
@@ -553,10 +572,23 @@ impl PhoenixApp {
                 match res {
                     Ok(ready) => {
                         this.login_mfa_step = false;
+                        this.login_account = None;
                         this.apply_ready(ready, cx)
                     }
-                    Err(_) if this.backend.needs_mfa() => crate::auth::start_mfa(this, cx),
-                    Err(e) => this.login_error = Some(e.0.into()),
+                    Err(_) if this.backend.needs_mfa() => {
+                        this.login_account = None;
+                        crate::auth::start_mfa(this, cx)
+                    }
+                    Err(e) => match e.account_status() {
+                        Some(status) => {
+                            this.login_account = Some(status);
+                            crate::auth::retry_qr(this, cx)
+                        }
+                        None => {
+                            this.login_account = None;
+                            this.login_error = Some(e.0.into())
+                        }
+                    },
                 }
                 cx.notify();
             });

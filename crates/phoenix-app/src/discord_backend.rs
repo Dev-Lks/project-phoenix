@@ -40,7 +40,7 @@ use phoenix_api::gateway::events as api_ready;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::{
-    backend::{AppEvent, Backend, BackendError, BoxFuture, Credentials, EventSink, ReadyData},
+    backend::{AccountStatus, AppEvent, Backend, BackendError, BoxFuture, Credentials, EventSink, ReadyData},
     model::{Id, Message},
 };
 use convert::{Adapter, Prefs, sf};
@@ -92,6 +92,11 @@ fn login_err(e: ApiError) -> BackendError {
         if login.is_some() || password.is_some() {
             return BackendError::fields(login, password);
         }
+    }
+    if let ApiError::Api { body, .. } = &e
+        && let Some(status) = AccountStatus::from_code(body.code)
+    {
+        return BackendError::account(status);
     }
     if matches!(e, ApiError::Http(_)) {
         return err(crate::t!("login.network_error").to_string());
@@ -604,13 +609,13 @@ impl Backend for DiscordBackend {
                     }
                     connect(inner, Secret::new(t), true).await
                 }
-                Credentials::Password { login, password } => {
+                Credentials::Password { login, password, undelete } => {
                     if login.trim().is_empty() || password.is_empty() {
                         return Err(err("Enter your email and password."));
                     }
                     let rest = RestClient::unauthenticated(inner.props.clone());
                     rest.ensure_fingerprint().await;
-                    match account::password_login(&rest, login.trim(), &password).await.map_err(login_err)? {
+                    match account::password_login(&rest, login.trim(), &password, undelete).await.map_err(login_err)? {
                         LoginResponse::Token { token, .. } => connect(inner, Secret::new(token), true).await,
                         LoginResponse::MfaRequired { ticket, totp, sms, backup, webauthn, login_instance_id, .. } => {
                             account::mfa_required(&inner, ticket, login_instance_id, crate::auth::MfaOptions { totp, sms, backup, webauthn })

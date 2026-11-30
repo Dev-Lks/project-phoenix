@@ -125,3 +125,24 @@ helper `extractCaptchaPropsFromResponse`):
 - Window buttons: `title_bar::login_bar` draws them in the app; the `views` example did not force client decorations, so login renders lacked them. It now does for `login*` scenes.
 - Token link (user decision 28/11): not in the card, so the card matches the client. Ctrl+Shift+T on the login screen opens the token form (same binding as the main screen's group DM shortcut); « Se connecter avec un e-mail » shows only inside that form to go back.
 - Passkey: the client calls `POST /auth/passwordless/start` → `{challenge, ticket}`, runs `navigator.credentials.get` (desktop: native `discord_webauthn` module, absent from the Linux install, so Chromium WebAuthn), then `POST /auth/conditional/finish {credential, ticket}`. On Linux a native client can only reach USB/NFC security keys over CTAP2 (hidraw); platform passkeys and phone hybrid (BLE caBLE) are not available. Not implemented; the link stays.
+
+## Error states and QR, second pass (30/11)
+
+Source: login view `m4_341010.js` (`switch(loginStatus)`, `i1`, callbacks `V`/`X`/`Y`), `AuthenticationActionCreators.login`
+in `web.b63d846b329d6470.js`, QR module `785161`, strings from `en-0efc5a06ee614ee1.js` / `d54739dcc9f167ef.js`. Checked with
+the MockBackend and unit tests only, no real login request.
+
+| State | Client | Phoenix | State |
+|---|---|---|---|
+| Wrong password / unknown account | same 50035 `INVALID_LOGIN` on `login` and `password` (the API does not tell them apart) | field errors | ✅ |
+| New login location (e-mail) | 50035 field error `ACCOUNT_LOGIN_VERIFICATION_EMAIL` under the e-mail field | field error | ✅ (`login_states_follow_the_client`) |
+| 2FA required / wrong code | `MFA_STEP`; 60008 under the field | see the MFA section | ✅ |
+| Captcha | hCaptcha then replay | local page then replay | ✅ |
+| Rate limit | `retry_after` | `login.rate_limited` | ✅ |
+| Network | request failure | `login.network_error` | ✅ |
+| Disabled (20013) / scheduled for deletion (20011) | `i1`: card 480, title `j3rC+U` / `ZFWofo`, subtitle `6eNTWe` / `pCBti+`, full-width « Return to Login » (`JhDw5o`, `loginReset` clears both fields), « Change your mind? Restore Account » (`js2rr5`) that replays the login with `undelete: true`; QR column not shown | `AccountStatus`, `ui::login::account_status`, `restore_account` sends `undelete: true`, `return_to_login` clears the fields, QR socket closed meanwhile | ✅ (margins title 8 / subtitle 20 / link 4 from the `cWXVcV` margin helpers, inferred) |
+| Phone IP authorization (70007) | `PHONE_IP_AUTHORIZATION` form `w55Oco` / `CfRZBj` with a code, `verifyPhone` + `authorizeIPAddress` | server message shown under the fields | ❌ phone form not built |
+| Suspended user (`suspended_user_token`) | `LOGIN_SUSPENDED_USER` page | server message | ❌ |
+| QR expiry | server closes the socket (`timeout_ms` only logged), client reconnects with backoff 1.5 s → 30 s; `cancel` restarts | same | ✅ |
+
+Demo: `views out.png dark login-disabled|login-deletion` (`disabled@phoenix.demo`, `deleted@phoenix.demo`; « Restore Account » logs in).

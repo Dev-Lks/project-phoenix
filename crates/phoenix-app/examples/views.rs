@@ -593,6 +593,8 @@ fn main() -> anyhow::Result<()> {
             "login-mfa-key" => "key@phoenix.demo",
             "login-mfa" | "login-mfa-error" => "totp@phoenix.demo",
             "login-invalid" => "invalid@phoenix.demo",
+            "login-disabled" => "disabled@phoenix.demo",
+            "login-deletion" => "deleted@phoenix.demo",
             _ => "mfa@phoenix.demo",
         };
         if !scene.starts_with("login-qr") && scene != "login" {

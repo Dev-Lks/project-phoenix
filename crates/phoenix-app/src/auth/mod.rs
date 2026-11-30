@@ -230,7 +230,7 @@ pub fn qr_matrix(url: &str) -> Option<(Vec<bool>, usize)> {
 }
 
 pub fn ensure_qr(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    if app.screen != crate::app::Screen::Login || app.logging_in || app.login_mfa_step || app.login_ui.qr != QrState::Idle {
+    if app.screen != crate::app::Screen::Login || app.logging_in || app.login_mfa_step || app.login_account.is_some() || app.login_ui.qr != QrState::Idle {
         return;
     }
     let Some(fut) = app.backend.remote_auth() else {

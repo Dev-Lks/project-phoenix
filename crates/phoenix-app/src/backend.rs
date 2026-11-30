@@ -15,6 +15,23 @@ pub struct BackendError(pub String);
 
 const REJECTED: &str = "\u{1}rejected\u{1}";
 const FIELDS: &str = "\u{2}fields\u{2}";
+const ACCOUNT: &str = "\u{3}account\u{3}";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccountStatus {
+    Disabled,
+    ScheduledForDeletion,
+}
+
+impl AccountStatus {
+    pub fn from_code(code: u32) -> Option<Self> {
+        match code {
+            20011 => Some(Self::ScheduledForDeletion),
+            20013 => Some(Self::Disabled),
+            _ => None,
+        }
+    }
+}
 
 impl BackendError {
     pub fn fields(login: Option<String>, password: Option<String>) -> Self {
@@ -24,6 +41,16 @@ impl BackendError {
         let rest = msg.strip_prefix(FIELDS)?;
         let (l, p) = rest.split_once('\u{1f}')?;
         Some(((!l.is_empty()).then_some(l), (!p.is_empty()).then_some(p)))
+    }
+    pub fn account(status: AccountStatus) -> Self {
+        Self(format!("{ACCOUNT}{}", if status == AccountStatus::Disabled { "disabled" } else { "deletion" }))
+    }
+    pub fn account_status(&self) -> Option<AccountStatus> {
+        match self.0.strip_prefix(ACCOUNT)? {
+            "disabled" => Some(AccountStatus::Disabled),
+            "deletion" => Some(AccountStatus::ScheduledForDeletion),
+            _ => None,
+        }
     }
     pub fn rejected(msg: impl std::fmt::Display) -> Self {
         Self(format!("{REJECTED}{msg}"))
@@ -41,7 +68,7 @@ impl std::fmt::Display for BackendError {
 
 pub enum Credentials {
     Token(String),
-    Password { login: String, password: String },
+    Password { login: String, password: String, undelete: bool },
 }
 
 impl std::fmt::Debug for Credentials {

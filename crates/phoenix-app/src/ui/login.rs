@@ -149,6 +149,11 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     if app.login_mfa_step && !app.login_with_token {
         return backdrop().child(super::login_mfa::render(app, window, cx)).into_any_element();
     }
+    if let Some(status) = app.login_account
+        && !app.login_with_token
+    {
+        return backdrop().child(account_status(app, status, cx)).into_any_element();
+    }
     let err: Option<&str> = app.login_error.as_ref().map(AsRef::<str>::as_ref);
     let (err_login, err_password) = match err.and_then(BackendError::field_errors) {
         Some(fields) => fields,
@@ -400,5 +405,79 @@ fn qr_code(modules: &[bool], n: usize) -> AnyElement {
                 .justify_center()
                 .child(img(QR_LOGO).size(z(50.))),
         )
+        .into_any_element()
+}
+
+fn card() -> gpui::Div {
+    div().rounded(z(8.)).bg(c(tok(idx::MODAL_BACKGROUND))).shadow(vec![gpui::BoxShadow {
+        color: gpui::hsla(0., 0., 0., 0.2),
+        offset: gpui::point(px(0.), z(2.)),
+        blur_radius: z(10.),
+        spread_radius: px(0.),
+        inset: false,
+    }])
+}
+
+fn account_status(app: &PhoenixApp, status: crate::backend::AccountStatus, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let disabled = status == crate::backend::AccountStatus::Disabled;
+    let (title, body) = if disabled {
+        (crate::t!("login.account.disabled_title"), crate::t!("login.account.disabled_body"))
+    } else {
+        (crate::t!("login.account.deletion_title"), crate::t!("login.account.deletion_body"))
+    };
+    let button = div()
+        .id("login-account-return")
+        .w_full()
+        .h(z(40.))
+        .rounded(z(8.))
+        .border_1()
+        .border_color(rgba(0xffffff14))
+        .bg(c(Palette::BLURPLE))
+        .hover(|s| s.bg(c(0x4752C4)))
+        .cursor_pointer()
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(z(16.))
+        .line_height(z(20.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(gpui::white())
+        .on_click(cx.listener(|a, _, w, cx| a.return_to_login(w, cx)))
+        .child(crate::t!("login.account.return"));
+    let restore = div()
+        .mt(z(4.))
+        .flex()
+        .items_center()
+        .child(div().text_size(z(14.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("login.account.change_mind")))
+        .child(
+            text_link("login-account-restore", if app.logging_in { SharedString::from("…") } else { crate::t!("login.account.restore") })
+                .on_click(cx.listener(|a, _, w, cx| a.restore_account(w, cx))),
+        );
+    card()
+        .w(z(480.))
+        .p(z(32.))
+        .flex()
+        .flex_col()
+        .items_center()
+        .child(
+            div()
+                .mb(z(8.))
+                .text_size(z(24.))
+                .line_height(z(32.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .text_center()
+                .child(title),
+        )
+        .child(
+            div()
+                .mb(z(20.))
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .text_center()
+                .child(body),
+        )
+        .child(div().w_full().flex().flex_col().child(button).child(restore))
         .into_any_element()
 }

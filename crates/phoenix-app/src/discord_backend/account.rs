@@ -43,11 +43,11 @@ pub(super) fn captcha_solver() -> phoenix_api::captcha::Solver {
     phoenix_api::captcha::solver(|body| async move { phoenix_api::captcha::solve(&body, &captcha_text(), open_browser).await })
 }
 
-pub(super) async fn password_login(rest: &RestClient, login: &str, password: &str) -> Result<phoenix_api::rest::LoginResponse, ApiError> {
+pub(super) async fn password_login(rest: &RestClient, login: &str, password: &str, undelete: bool) -> Result<phoenix_api::rest::LoginResponse, ApiError> {
     let solver = captcha_solver();
     let mut solution = None;
     for _ in 0..3 {
-        match rest.login_with(login, password, solution.as_ref()).await {
+        match rest.login_undelete(login, password, undelete, solution.as_ref()).await {
             Err(ApiError::CaptchaRequired { body, sitekey }) => match solver((*body).clone()).await {
                 Some(s) => solution = Some(s),
                 None => return Err(ApiError::CaptchaRequired { body, sitekey }),
@@ -55,7 +55,7 @@ pub(super) async fn password_login(rest: &RestClient, login: &str, password: &st
             other => return other,
         }
     }
-    rest.login_with(login, password, solution.as_ref()).await
+    rest.login_undelete(login, password, undelete, solution.as_ref()).await
 }
 
 fn mfa_err(e: ApiError) -> BackendError {
@@ -519,5 +519,23 @@ mod mfa_tests {
         assert_eq!(bare.0, "Invalid Form Body");
         let captcha = super::super::login_err(ApiError::CaptchaRequired { sitekey: Some("k".into()), body: Box::default() });
         assert!(!captcha.0.contains("Some(") && !captcha.0.contains("sitekey"));
+    }
+
+    #[test]
+    fn login_states_follow_the_client() {
+        use crate::backend::AccountStatus;
+        assert_eq!(super::super::login_err(api(400, 20013, "Account disabled")).account_status(), Some(AccountStatus::Disabled));
+        assert_eq!(
+            super::super::login_err(api(400, 20011, "Account scheduled for deletion")).account_status(),
+            Some(AccountStatus::ScheduledForDeletion)
+        );
+        let location: ApiErrorBody = serde_json::from_str(
+            r#"{"message":"Invalid Form Body","code":50035,"errors":{"login":{"_errors":[{"code":"ACCOUNT_LOGIN_VERIFICATION_EMAIL","message":"New login location detected, please check your e-mail."}]}}}"#,
+        )
+        .unwrap();
+        let e = super::super::login_err(ApiError::Api { status: 400, body: Box::new(location), raw: String::new() });
+        assert_eq!(BackendError::field_errors(&e.0), Some((Some("New login location detected, please check your e-mail."), None)));
+        let limited = super::super::login_err(ApiError::RateLimited { retry_after: std::time::Duration::from_secs(12), global: false });
+        assert!(limited.0.contains("12") && limited.account_status().is_none());
     }
 }

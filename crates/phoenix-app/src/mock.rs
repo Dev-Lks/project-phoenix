@@ -701,6 +701,19 @@ impl Backend for MockBackend {
 
     fn login(&self, creds: Credentials) -> BoxFuture<ReadyData> {
         let inner = self.inner.clone();
+        if let Credentials::Password { login, undelete, .. } = &creds
+            && let Some(status) = match login.as_str() {
+                "disabled@phoenix.demo" if !undelete => Some(crate::backend::AccountStatus::Disabled),
+                "deleted@phoenix.demo" if !undelete => Some(crate::backend::AccountStatus::ScheduledForDeletion),
+                _ => None,
+            }
+        {
+            let wait = self.delayed(|| ());
+            return Box::pin(async move {
+                wait.await?;
+                Err(BackendError::account(status))
+            });
+        }
         if let Credentials::Password { login, .. } = &creds
             && login == "invalid@phoenix.demo"
         {
@@ -711,7 +724,7 @@ impl Backend for MockBackend {
                 Err(BackendError::fields(Some(msg.clone()), Some(msg)))
             });
         }
-        if let Credentials::Password { login, password } = &creds
+        if let Credentials::Password { login, password, .. } = &creds
             && !password.is_empty()
             && let Some(opts) = mock_mfa(login)
         {
@@ -726,7 +739,7 @@ impl Backend for MockBackend {
         }
         let ok = match &creds {
             Credentials::Token(t) => !t.trim().is_empty(),
-            Credentials::Password { login, password } => !login.is_empty() && !password.is_empty(),
+            Credentials::Password { login, password, .. } => !login.is_empty() && !password.is_empty(),
         };
         if ok {
             let peer = dm_peer_state();
@@ -1323,7 +1336,7 @@ mod tests {
     fn mock_mfa_walks_the_login_flow() {
         use crate::auth::{MfaMethod, MfaOptions};
         let b = MockBackend::synchronous();
-        let pw = |login: &str| Credentials::Password { login: login.into(), password: "pw".into() };
+        let pw = |login: &str| Credentials::Password { login: login.into(), password: "pw".into(), undelete: false };
         let first = futures::executor::block_on(b.login(pw("totp@phoenix.demo")));
         assert_eq!(first.err().map(|e| e.0), Some(String::new()));
         assert!(b.needs_mfa());
@@ -1336,5 +1349,22 @@ mod tests {
         assert!(!b.needs_mfa());
         assert!(mock_mfa("someone@example.com").is_none());
         assert_eq!(mock_mfa("key@phoenix.demo").map(|o| o.methods()), Some(vec![MfaMethod::Webauthn]));
+    }
+
+    #[test]
+    fn mock_account_status_screens() {
+        use crate::backend::AccountStatus;
+        let b = MockBackend::synchronous();
+        let pw = |login: &str, undelete| Credentials::Password { login: login.into(), password: "pw".into(), undelete };
+        let disabled = futures::executor::block_on(b.login(pw("disabled@phoenix.demo", false))).err().unwrap();
+        assert_eq!(disabled.account_status(), Some(AccountStatus::Disabled));
+        assert!(futures::executor::block_on(b.login(pw("disabled@phoenix.demo", true))).is_ok());
+        let deleted = futures::executor::block_on(b.login(pw("deleted@phoenix.demo", false))).err().unwrap();
+        assert_eq!(deleted.account_status(), Some(AccountStatus::ScheduledForDeletion));
+        assert!(futures::executor::block_on(b.login(pw("deleted@phoenix.demo", true))).is_ok());
+        assert_eq!(AccountStatus::from_code(20011), Some(AccountStatus::ScheduledForDeletion));
+        assert_eq!(AccountStatus::from_code(20013), Some(AccountStatus::Disabled));
+        assert_eq!(AccountStatus::from_code(50035), None);
+        assert_eq!(BackendError("disabled".into()).account_status(), None);
     }
 }
