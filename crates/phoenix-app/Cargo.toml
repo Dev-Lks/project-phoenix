@@ -60,6 +60,7 @@ sys-locale = "0.3"
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 notify-rust = "4.19"
+wry = { version = "=0.57.2", default-features = false, features = ["os-webview"], optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5.19", default-features = false, features = ["async-io"] }
@@ -71,6 +72,7 @@ wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 [features]
 hot-reload = ["dep:notify", "phoenix-theme/hot-reload"]
 dev-tools = []
+captcha-webview = ["dep:wry"]
 
 [dev-dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.12", features = ["test-support"] }

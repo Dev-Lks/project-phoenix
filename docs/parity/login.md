@@ -217,3 +217,21 @@ calls `switchAccountToken`, which only then dispatches `LOGOUT {isSwitchingAccou
 | A2F, disabled, deletion, new location | rendered inside the same modal | the matching login cards, in a modal frame | ✅ |
 | Suspended | `useEffect(() => { null != suspendedUserToken && onClose() })` in 365225: the modal closes and the suspended flow starts | the login error closes `Modal::AddAccount`, ends the add flow and shows `suspended_page` over the running session; « Log In » on an expired token drops it and goes back to the app | ✅ (30/11) |
 | 5 accounts | 623161: « Add an account » with `multiAccountUsers.length >= 5` sets the error instead of opening the modal; critical `InlineNotice` `HAuRSM` (`maxNumAccounts: 5`, « Sorry, you can only add 5 accounts. » / « Désolé, tu ne peux pas ajouter plus de 5 comptes. ») in `infoMessage_0D68cc` (margin-bottom 16) above the account list; reset when Switch accounts opens again | `accounts::request_add` with the saved account count, `accounts.limit` above the list, reset in `open_switch_accounts`; demo `views out.png dark modal-accounts-limit` | ✅ (30/11) |
+
+## Captcha modal inside the window (01/12)
+
+- Client: `showCaptcha` / `showCaptchaAsync` (chunk `b1d03f64dd3781dc.js`, module 165508) open modal 198725 in the app
+  layer, CSS module 423075 (`captchaContainer_UNGyxs`), strings `FpoiHe` « Wait! Are you human? » and `/CidxO`
+  « Please confirm you’re not a robot. ». The modal CSS chunk was not loaded in the running client and could not be
+  measured: card size and paddings reuse the standard Phoenix modal card (440 px, radius 12). ❌ to measure.
+- Phoenix: every captcha (login, friend request, message send, join) now goes through `ui::captcha`. The local page also
+  serves `/<uuid>/embed`: the full modal (scrim, card, close button, Escape and backdrop click cancel) in HTML with the
+  current theme tokens and hCaptcha `theme` light/dark. The token still returns over the local HTTP endpoint, then the
+  request is replayed with `X-Captcha-Key` / `X-Captcha-Rqtoken` / `X-Captcha-Session-Id`.
+- Embedded webview: feature `captcha-webview` (off by default), Windows (WebView2) and macOS (WKWebView) only, through
+  `wry =0.57.2` `build_as_child` with a transparent view covering the window. Created when the modal opens and dropped when
+  it closes. Build with `--features captcha-webview` on those platforms; not compiled by the Linux integrator.
+- Linux: no embedded view. wry child webviews need WebKitGTK and only work on X11 (`build_as_child` refuses Wayland; the
+  Wayland path requires a GTK widget tree, which GPUI windows do not have), and libwebkit2gtk would become a hard link
+  dependency. Phoenix shows the same modal natively and opens the challenge in the browser, with « Open the check » to
+  reopen it and Cancel to give up.

@@ -347,6 +347,7 @@ impl PhoenixApp {
             let _ = tx.unbounded_send((crate::perf::stamp(), ev));
         });
         backend.set_event_sink(crate::demo_account::gated(sink));
+        crate::ui::captcha::install(cx);
         cx.spawn(async move |this, cx| {
             while let Some(ev) = rx.next().await {
                 let mut batch = vec![ev];
@@ -2154,6 +2155,7 @@ impl Render for PhoenixApp {
             .when(self.screen == Screen::Login && !self.boot.showing(), |d| d.child(ui::title_bar::login_bar(window, cx)))
             .children(ui::window_chrome::resize_handles(window))
             .children(ui::incoming_call::render(self, cx))
+            .children(ui::captcha::render(window, cx))
             .when(ui::a11y::on(), |d| d.child(ui::a11y::announcer()));
         crate::media::lru::scope(root)
     }

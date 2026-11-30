@@ -1,6 +1,7 @@
 pub mod backdrop;
 pub mod add_server;
 pub mod bidi;
+pub mod captcha;
 pub mod role_picker;
 pub mod guild_template;
 pub mod a11y;

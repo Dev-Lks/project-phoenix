@@ -40,6 +40,9 @@ pub struct PageText {
     pub subtitle: String,
     pub done: String,
     pub cancel: String,
+    pub close: String,
+    pub css: String,
+    pub light: bool,
 }
 
 pub type SolveFuture = Pin<Box<dyn Future<Output = Option<CaptchaSolution>> + Send>>;
@@ -61,37 +64,54 @@ fn js_str(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into()).replace("</", "<\\/")
 }
 
-pub fn page(ch: &Challenge, text: &PageText, nonce: &str) -> String {
+pub fn page(ch: &Challenge, text: &PageText, nonce: &str, embed: bool) -> String {
     let lang = if text.lang.is_empty() { "en" } else { text.lang.as_str() };
     let rqdata = ch.rqdata.as_deref().map(js_str).unwrap_or_else(|| "null".into());
+    let css = text.css.replace(['<', '>', '{', '}'], "");
+    let (body_bg, chrome) = if embed {
+        (
+            "transparent",
+            format!(r#"<button id="x" type="button" aria-label="{}"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M17.3 18.7a1 1 0 0 0 1.4-1.4L13.42 12l5.3-5.3a1 1 0 0 0-1.42-1.4L12 10.58l-5.3-5.3a1 1 0 0 0-1.4 1.42L10.58 12l-5.3 5.3a1 1 0 1 0 1.42 1.4L12 13.42l5.3 5.3Z"/></svg></button>"#, esc_html(&text.close)),
+        )
+    } else {
+        ("var(--page)", String::new())
+    };
     format!(
         r#"<!doctype html><html lang="{lang_attr}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
-<style>html,body{{margin:0;height:100%;background:#121214;font-family:"gg sans","Noto Sans",Arial,sans-serif;color:#dbdee1}}
-main{{min-height:100%;display:flex;align-items:center;justify-content:center}}
-.card{{width:408px;box-sizing:border-box;padding:24px 16px 16px;background:#242429;border-radius:8px;box-shadow:0 8px 16px rgba(0,0,0,.24);text-align:center}}
-h1{{margin:0 0 8px;font-size:24px;line-height:30px;font-weight:600;color:#fbfbfb}}
-p{{margin:0 0 16px;font-size:16px;line-height:20px;color:#b5bac1}}
+<style>:root{{--page:#121214;--scrim:rgba(0,0,0,.7);--surface:#242429;--border:rgba(151,151,159,.12);--strong:#fbfbfb;--subtle:#b5bac1;--muted:#949ba4;--icon:#b5bac1;--icon-hover:rgba(151,151,159,.12);{css}}}
+html,body{{margin:0;height:100%;background:{body_bg};font-family:"gg sans","Noto Sans",Arial,sans-serif;color:var(--subtle);overflow:hidden}}
+main{{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:{scrim}}}
+.card{{position:relative;width:440px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:24px 24px 24px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 24px rgba(0,0,0,.24);text-align:center}}
+h1{{margin:0 0 8px;font-size:20px;line-height:24px;font-weight:600;color:var(--strong)}}
+p{{margin:0 0 16px;font-size:16px;line-height:20px;color:var(--subtle)}}
 #w{{display:flex;justify-content:center;min-height:78px}}
-button{{margin-top:16px;background:none;border:0;color:#949ba4;font:inherit;font-size:14px;cursor:pointer}}
-button:hover{{text-decoration:underline}}</style></head>
-<body><main><div class="card"><h1 id="t">{title}</h1><p id="s">{subtitle}</p><div id="w"></div><button id="c" type="button">{cancel}</button></div></main>
+#c{{margin-top:16px;background:none;border:0;color:var(--muted);font:inherit;font-size:14px;cursor:pointer}}
+#c:hover{{text-decoration:underline}}
+#x{{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;border-radius:8px;background:none;color:var(--icon);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}}
+#x:hover{{background:var(--icon-hover)}}</style></head>
+<body><main id="m"><div class="card" id="k">{chrome}<h1 id="t">{title}</h1><p id="s">{subtitle}</p><div id="w"></div>{cancel_btn}</div></main>
 <script>
-const N={nonce},RQ={rqdata},DONE={done};
+const N={nonce},RQ={rqdata},DONE={done},EMBED={embed};
 function post(p,b){{return fetch("/"+N+"/"+p,{{method:"POST",headers:{{"content-type":"text/plain"}},body:b||""}})}}
-function finish(){{document.getElementById("w").remove();document.getElementById("c").remove();document.getElementById("s").textContent=DONE;setTimeout(()=>window.close(),400)}}
-window.phxLoad=function(){{const id=hcaptcha.render("w",{{sitekey:{sitekey},theme:"dark",hl:{lang},size:{size},callback:t=>post("solved",t).then(finish),"error-callback":()=>{{}},"expired-callback":()=>hcaptcha.reset(id)}});if(RQ)hcaptcha.setData(id,{{rqdata:RQ}});if({invisible})hcaptcha.execute(id)}};
-document.getElementById("c").onclick=()=>post("cancel").then(()=>window.close());
+function finish(){{if(EMBED)return;document.getElementById("w").remove();document.getElementById("c").remove();document.getElementById("s").textContent=DONE;setTimeout(()=>window.close(),400)}}
+function cancel(){{post("cancel").then(()=>{{if(!EMBED)window.close()}})}}
+window.phxLoad=function(){{const id=hcaptcha.render("w",{{sitekey:{sitekey},theme:{theme},hl:{lang},size:{size},callback:t=>post("solved",t).then(finish),"error-callback":()=>{{}},"expired-callback":()=>hcaptcha.reset(id)}});if(RQ)hcaptcha.setData(id,{{rqdata:RQ}});if({invisible})hcaptcha.execute(id)}};
+for(const b of document.querySelectorAll("#c,#x"))b.onclick=cancel;
+if(EMBED){{document.getElementById("m").addEventListener("mousedown",e=>{{if(e.target.id==="m")cancel()}});document.addEventListener("keydown",e=>{{if(e.key==="Escape")cancel()}})}}
 </script><script src="{script}&amp;hl={lang_attr}" async defer></script></body></html>"#,
         lang_attr = esc_html(lang),
         lang = js_str(lang),
         title = esc_html(&text.title),
         subtitle = esc_html(&text.subtitle),
-        cancel = esc_html(&text.cancel),
+        cancel_btn = if embed { String::new() } else { format!(r#"<button id="c" type="button">{}</button>"#, esc_html(&text.cancel)) },
+        scrim = if embed { "var(--scrim)" } else { "transparent" },
+        theme = js_str(if text.light { "light" } else { "dark" }),
         done = js_str(&text.done),
         nonce = js_str(nonce),
         sitekey = js_str(&ch.sitekey),
         size = js_str(if ch.invisible { "invisible" } else { "normal" }),
         invisible = ch.invisible,
+        embed = embed,
         script = HCAPTCHA_SCRIPT.replace('&', "&amp;"),
     )
 }
@@ -102,7 +122,7 @@ enum Outcome {
     Continue,
 }
 
-async fn handle(stream: TcpStream, html: &str, nonce: &str) -> std::io::Result<Outcome> {
+async fn handle(stream: TcpStream, html: &str, embed_html: &str, nonce: &str) -> std::io::Result<Outcome> {
     let mut reader = BufReader::new(stream);
     let mut request = String::new();
     reader.read_line(&mut request).await?;
@@ -125,8 +145,10 @@ async fn handle(stream: TcpStream, html: &str, nonce: &str) -> std::io::Result<O
     let base_slash = format!("{base}/");
     let solved = format!("{base}/solved");
     let cancel = format!("{base}/cancel");
+    let embed = format!("{base}/embed");
     let (status, ctype, body, outcome) = match (method.as_str(), path.as_str()) {
         ("GET", p) if p == base || p == base_slash => ("200 OK", "text/html; charset=utf-8", html.to_owned(), Outcome::Continue),
+        ("GET", p) if p == embed => ("200 OK", "text/html; charset=utf-8", embed_html.to_owned(), Outcome::Continue),
         ("POST", p) if p == solved && len <= MAX_BODY => {
             let token = String::from_utf8_lossy(&payload).trim().to_owned();
             if token.is_empty() {
@@ -153,6 +175,7 @@ pub struct LocalPage {
     listener: TcpListener,
     nonce: String,
     html: String,
+    embed_html: String,
 }
 
 impl LocalPage {
@@ -162,8 +185,9 @@ impl LocalPage {
         }
         let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| Error::Protocol(format!("captcha listener: {e}")))?;
         let nonce = uuid::Uuid::new_v4().simple().to_string();
-        let html = page(ch, text, &nonce);
-        Ok(Self { listener, nonce, html })
+        let html = page(ch, text, &nonce, false);
+        let embed_html = page(ch, text, &nonce, true);
+        Ok(Self { listener, nonce, html, embed_html })
     }
 
     pub fn url(&self) -> String {
@@ -171,11 +195,15 @@ impl LocalPage {
         format!("http://127.0.0.1:{port}/{}", self.nonce)
     }
 
+    pub fn embed_url(&self) -> String {
+        format!("{}/embed", self.url())
+    }
+
     pub async fn wait(self) -> Option<String> {
         let serve = async {
             loop {
                 let Ok((stream, _)) = self.listener.accept().await else { return None };
-                match tokio::time::timeout(Duration::from_secs(10), handle(stream, &self.html, &self.nonce)).await {
+                match tokio::time::timeout(Duration::from_secs(10), handle(stream, &self.html, &self.embed_html, &self.nonce)).await {
                     Ok(Ok(Outcome::Solved(t))) => return Some(t),
                     Ok(Ok(Outcome::Cancelled)) => return None,
                     _ => {}
@@ -217,10 +245,13 @@ mod tests {
     #[test]
     fn page_escapes_server_strings() {
         let ch = Challenge::from_body(&body()).unwrap();
-        let html = page(&ch, &PageText { lang: "fr".into(), title: "<b>".into(), ..Default::default() }, "n");
+        let html = page(&ch, &PageText { lang: "fr".into(), title: "<b>".into(), css: "--surface:red}</style>".into(), ..Default::default() }, "n", false);
         assert!(html.contains("&lt;b&gt;"));
         assert!(!html.contains("rq\"</script>"));
         assert!(html.contains("hcaptcha.setData"));
+        assert!(!html.contains("red}</style>"));
+        let embed = page(&ch, &PageText { light: true, ..Default::default() }, "n", true);
+        assert!(embed.contains(r#"theme:"light""#) && embed.contains(r#"id="x""#) && !embed.contains(r#"id="c""#));
     }
 
     #[tokio::test]
@@ -246,6 +277,8 @@ mod tests {
         };
         let got = send(format!("GET {path} HTTP/1.1\r\nhost: x\r\n\r\n")).await;
         assert!(got.starts_with("HTTP/1.1 200") && got.contains("b2b02ab5"));
+        let got = send(format!("GET {path}/embed HTTP/1.1\r\nhost: x\r\n\r\n")).await;
+        assert!(got.starts_with("HTTP/1.1 200") && got.contains("const N=") && got.contains("EMBED=true"));
         assert!(send("POST /wrong/solved HTTP/1.1\r\ncontent-length: 3\r\n\r\nbad".into()).await.starts_with("HTTP/1.1 404"));
         send(format!("POST {path}/solved HTTP/1.1\r\ncontent-length: 7\r\n\r\nP1_abcd")).await;
         let key = waiter.await.unwrap().unwrap();

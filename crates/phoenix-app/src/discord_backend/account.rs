@@ -32,15 +32,36 @@ pub(super) fn open_browser(url: &str) {
 fn captcha_text() -> phoenix_api::captcha::PageText {
     phoenix_api::captcha::PageText {
         lang: crate::i18n::locale().split(['-', '_']).next().unwrap_or("en").to_owned(),
-        title: crate::t!("captcha.title").to_string(),
-        subtitle: crate::t!("captcha.subtitle").to_string(),
+        title: crate::t!("captcha.modal_title").to_string(),
+        subtitle: crate::t!("captcha.modal_subtitle").to_string(),
         done: crate::t!("captcha.done").to_string(),
         cancel: crate::t!("common.cancel").to_string(),
+        close: crate::t!("common.close").to_string(),
+        css: crate::ui::captcha::page_css(),
+        light: crate::theme::is_light(),
     }
 }
 
 pub(super) fn captcha_solver() -> phoenix_api::captcha::Solver {
-    phoenix_api::captcha::solver(|body| async move { phoenix_api::captcha::solve(&body, &captcha_text(), open_browser).await })
+    phoenix_api::captcha::solver(|body| async move {
+        let ch = phoenix_api::captcha::Challenge::from_body(&body)?;
+        let page = phoenix_api::captcha::LocalPage::bind(&ch, &captcha_text()).await.ok()?;
+        let key = match crate::ui::captcha::present(page.url(), page.embed_url()) {
+            Some(cancelled) => {
+                let key = tokio::select! {
+                    key = page.wait() => key,
+                    _ = cancelled => None,
+                };
+                crate::ui::captcha::dismiss();
+                key
+            }
+            None => {
+                open_browser(&page.url());
+                page.wait().await
+            }
+        };
+        Some(phoenix_api::rest::CaptchaSolution::from_challenge(key?, &body))
+    })
 }
 
 pub(super) async fn password_login(rest: &RestClient, login: &str, password: &str, undelete: bool) -> Result<phoenix_api::rest::LoginResponse, ApiError> {
