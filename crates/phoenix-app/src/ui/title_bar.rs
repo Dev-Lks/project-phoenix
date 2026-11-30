@@ -207,7 +207,11 @@ pub fn render(app: &PhoenixApp, window: &gpui::Window, cx: &mut Context<PhoenixA
                 .when(crate::updater::available_release().is_some(), |d| {
                     d.child(
                         bar_button_tinted("title-update", Icon::Download, tok(idx::ICON_FEEDBACK_WARNING), crate::t!("update.titlebar_tip"))
-                            .on_click(cx.listener(|_, _, w, cx| {
+                            .on_click(cx.listener(|a, _, w, cx| {
+                                if let crate::updater::UpdateStatus::ReadyToRestart { path, .. } = crate::updater::status() {
+                                    a.restart_for_update(path, w, cx);
+                                    return;
+                                }
                                 crate::actions::open_modal(crate::ui::modals::Modal::Update, Some(w));
                                 cx.notify();
                             })),

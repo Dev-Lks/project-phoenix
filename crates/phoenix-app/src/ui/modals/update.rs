@@ -216,7 +216,7 @@ pub fn render(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
 
     let primary_btn = match status {
         UpdateStatus::ReadyToRestart { path, .. } => button("update-restart", crate::t!("update.restart"), BtnKind::Warning)
-            .on_click(move |_, _, _| updater::restart_app(&path)),
+            .on_click(cx.listener(move |a, _, w, cx| a.restart_for_update(path.clone(), w, cx))),
         UpdateStatus::Downloading { .. } | UpdateStatus::Verifying(_) => {
             button("update-busy", crate::t!("update.downloading"), BtnKind::Secondary).opacity(0.6)
         }

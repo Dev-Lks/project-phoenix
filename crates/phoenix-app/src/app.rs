@@ -385,6 +385,7 @@ impl PhoenixApp {
                 });
             })
             .detach();
+            crate::local_update::spawn(cx);
         }
 
         let message_list = ListState::new(0, ListAlignment::Bottom, px(800.));

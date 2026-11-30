@@ -19,6 +19,7 @@ pub mod i18n;
 pub mod fonts;
 pub mod icons;
 pub mod idle;
+pub mod local_update;
 pub mod logging;
 pub mod markdown;
 pub mod member_index;
@@ -92,7 +93,7 @@ fn main_window_bounds(display: Option<Bounds<Pixels>>) -> WindowBounds {
 pub fn window_options(cx: &App) -> WindowOptions {
     let display = cx.primary_display();
     WindowOptions {
-        window_bounds: Some(main_window_bounds(display.as_ref().map(|d| d.visible_bounds()))),
+        window_bounds: Some(local_update::restored_bounds().unwrap_or_else(|| main_window_bounds(display.as_ref().map(|d| d.visible_bounds())))),
         display_id: display.map(|d| d.id()),
         titlebar: Some(TitlebarOptions {
             title: Some("Discord Phoenix".into()),

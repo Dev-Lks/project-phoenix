@@ -694,6 +694,12 @@ impl Backend for DiscordBackend {
         self.inner.suspended_token.lock().take();
     }
 
+    fn shutdown(&self) {
+        if let Some(s) = self.inner.session.lock().as_ref() {
+            s.gateway.shutdown();
+        }
+    }
+
     fn load_settings(&self) -> BoxFuture<crate::ui::settings::SyncedSettings> {
         self.load_settings_impl()
     }

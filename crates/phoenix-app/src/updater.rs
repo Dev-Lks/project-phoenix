@@ -356,7 +356,11 @@ fn set_status(next: UpdateStatus, on_change: &dyn Fn()) {
 }
 
 pub fn status() -> UpdateStatus {
-    state().read().clone()
+    let remote = state().read().clone();
+    match remote {
+        UpdateStatus::Downloading { .. } | UpdateStatus::Verifying(_) | UpdateStatus::ReadyToRestart { .. } => remote,
+        _ => crate::local_update::ready().unwrap_or(remote),
+    }
 }
 
 pub fn revision() -> u64 {
@@ -364,7 +368,11 @@ pub fn revision() -> u64 {
 }
 
 pub fn available_release() -> Option<ReleaseInfo> {
-    state().read().release().cloned()
+    status().release().cloned()
+}
+
+pub fn restart_ready() -> bool {
+    matches!(status(), UpdateStatus::ReadyToRestart { .. })
 }
 
 pub fn set_mock_available(release: ReleaseInfo) {

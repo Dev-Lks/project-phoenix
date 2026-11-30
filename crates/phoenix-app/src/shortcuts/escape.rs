@@ -193,6 +193,20 @@ impl PhoenixApp {
         cx.notify();
     }
 
+    pub fn restart_for_update(&mut self, exe: std::path::PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let guild = self.selected_guild.map(|g| g.0);
+        let channel = self.selected_channel.map(|c| c.0);
+        let url = crate::local_update::route_url(guild, channel);
+        let args: Vec<String> = std::env::args().collect();
+        let bounds = crate::local_update::encode_bounds(&window.window_bounds());
+        crate::local_update::schedule(crate::local_update::Restart {
+            exe,
+            args: crate::local_update::restart_args(&args, url.as_deref()),
+            bounds: Some(bounds),
+        });
+        self.quit(cx);
+    }
+
     pub fn quit(&mut self, cx: &mut Context<Self>) {
         if QUITTING.swap(true, Ordering::SeqCst) {
             return;
@@ -214,9 +228,17 @@ impl PhoenixApp {
                 let _ = tx.send(());
             }
         }
+        let restarting = crate::local_update::pending();
+        if restarting {
+            self.backend.shutdown();
+        }
         cx.spawn(async move |_, cx| {
             let timer = cx.background_executor().timer(std::time::Duration::from_millis(1500));
             futures::future::select(rx, Box::pin(timer)).await;
+            if restarting {
+                cx.background_executor().timer(std::time::Duration::from_millis(150)).await;
+                crate::local_update::exec_pending();
+            }
             cx.update(|cx| cx.quit());
         })
         .detach();

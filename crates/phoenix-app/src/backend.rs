@@ -355,6 +355,7 @@ pub trait Backend: Send + Sync + 'static {
         Box::pin(async { Err(BackendError(SUSPENDED_EXPIRED.into())) })
     }
     fn close_suspended(&self) {}
+    fn shutdown(&self) {}
     fn notify_prefs(&self) -> Option<crate::notifications::NotifyPrefs> {
         None
     }
