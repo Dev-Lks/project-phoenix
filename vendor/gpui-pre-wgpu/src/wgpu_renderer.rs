@@ -269,6 +269,7 @@ struct WgpuRendererCore {
     adapter_info: wgpu::AdapterInfo,
     target_format: wgpu::TextureFormat,
     max_texture_size: u32,
+    backdrop: Option<crate::backdrop_blur::Blurrer>,
 }
 
 /// GPU resources of a windowed renderer. A surface is only ever configured against the
@@ -505,7 +506,8 @@ impl WgpuRenderer {
         }
 
         let surface_config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | (surface_caps.usages & wgpu::TextureUsages::COPY_SRC),
             format: surface_format,
             color_space: wgpu::SurfaceColorSpace::Auto,
             width: clamped_width.max(1),
@@ -1297,9 +1299,15 @@ impl WgpuRenderer {
             .create_view(&wgpu::TextureViewDescriptor::default());
         let premultiplied_alpha =
             self.surface_config.alpha_mode == wgpu::CompositeAlphaMode::PreMultiplied;
+        let copyable = self
+            .surface_config
+            .usage
+            .contains(wgpu::TextureUsages::COPY_SRC)
+            .then_some(&frame.texture);
         if let Err(error) = core.render_frame(
             scene,
             &frame_view,
+            copyable,
             size,
             premultiplied_alpha,
             wgpu::Color::TRANSPARENT,
@@ -1486,6 +1494,7 @@ impl WgpuRendererCore {
             adapter_info: context.adapter.get_info(),
             target_format,
             max_texture_size,
+            backdrop: None,
         }
     }
 
@@ -1537,6 +1546,7 @@ impl WgpuRendererCore {
         &mut self,
         scene: &Scene,
         target_view: &wgpu::TextureView,
+        target: Option<&wgpu::Texture>,
         size: Size<DevicePixels>,
         premultiplied_alpha: bool,
         clear_color: wgpu::Color,
@@ -1595,7 +1605,7 @@ impl WgpuRendererCore {
             );
         }
 
-        self.record_frame(scene, target_view, clear_color)
+        self.record_frame(scene, target_view, target, size, clear_color)
             .inspect_err(|_| {
                 // Queue writes are staged before encoding; flush them even if the frame fails.
                 self.resources.queue.submit(std::iter::empty());
@@ -1606,6 +1616,8 @@ impl WgpuRendererCore {
         &mut self,
         scene: &Scene,
         frame_view: &wgpu::TextureView,
+        target: Option<&wgpu::Texture>,
+        size: Size<DevicePixels>,
         clear_color: wgpu::Color,
     ) -> Result<wgpu::SubmissionIndex> {
         let mut instance_offset = 0;
@@ -1625,6 +1637,14 @@ impl WgpuRendererCore {
                 )
             })?;
         self.prepare_texture_bind_groups(scene);
+        let backdrop_target = target.filter(|_| !scene.backdrop_blurs.is_empty());
+        if backdrop_target.is_some() {
+            let device = self.resources.device.clone();
+            let format = self.target_format;
+            self.backdrop
+                .get_or_insert_with(|| crate::backdrop_blur::Blurrer::new(&device, format))
+                .begin_frame(&device, scene.backdrop_blurs.len());
+        }
 
         let mut encoder =
             self.resources()
@@ -1755,6 +1775,45 @@ impl WgpuRendererCore {
                     // Surfaces are macOS-only for video playback and are not
                     // implemented by the WGPU renderer.
                     PrimitiveBatch::Surfaces(_surfaces) => {}
+                    PrimitiveBatch::BackdropBlurs(range) => {
+                        let Some(frame) = backdrop_target else {
+                            continue;
+                        };
+                        let device = self.resources.device.clone();
+                        let queue = self.resources.queue.clone();
+                        for index in range {
+                            let Some(blurrer) = self.backdrop.as_mut() else {
+                                break;
+                            };
+                            drop(pass);
+                            let group = blurrer.blur(
+                                &device,
+                                &queue,
+                                &mut encoder,
+                                frame,
+                                size,
+                                index,
+                                &scene.backdrop_blurs[index],
+                            );
+                            pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                                label: Some("main_pass_after_backdrop_blur"),
+                                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                                    view: frame_view,
+                                    resolve_target: None,
+                                    ops: wgpu::Operations {
+                                        load: wgpu::LoadOp::Load,
+                                        store: wgpu::StoreOp::Store,
+                                    },
+                                    depth_slice: None,
+                                })],
+                                depth_stencil_attachment: None,
+                                ..Default::default()
+                            });
+                            if let (Some(group), Some(blurrer)) = (group, self.backdrop.as_ref()) {
+                                blurrer.composite(&mut pass, &group);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -2666,8 +2725,18 @@ impl WgpuHeadlessRenderer {
             .ok_or_else(|| anyhow::anyhow!("Headless render target was not created"))?
             .view
             .clone();
-        self.core
-            .render_frame(scene, &view, size, false, wgpu::Color::BLACK)?;
+        let texture = self
+            .render_target
+            .as_ref()
+            .map(|target| target.texture.clone());
+        self.core.render_frame(
+            scene,
+            &view,
+            texture.as_ref(),
+            size,
+            false,
+            wgpu::Color::BLACK,
+        )?;
         Ok(())
     }
 
@@ -2950,6 +3019,38 @@ mod tests {
         assert_pixel(&image, 24, 16, RED);
         assert_pixel(&image, 40, 16, BLUE);
         assert_pixel(&image, 56, 16, BLUE);
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn headless_renderer_blurs_the_backdrop_inside_its_rounded_bounds() -> anyhow::Result<()> {
+        let mut renderer = WgpuHeadlessRenderer::new()?;
+        let mut scene = Scene::default();
+        scene.insert_primitive(solid_quad(0.0, 0.0, 32.0, 32.0, gpui::red()));
+        scene.insert_primitive(solid_quad(32.0, 0.0, 32.0, 32.0, gpui::blue()));
+        let bounds = Bounds {
+            origin: Point { x: 16.0.into(), y: 0.0.into() },
+            size: Size { width: 32.0.into(), height: 32.0.into() },
+        };
+        scene.insert_primitive(gpui::BackdropBlur {
+            order: 0,
+            sigma: 6.0,
+            bounds,
+            content_mask: ContentMask { bounds },
+            corner_radii: Corners::all(8.0.into()),
+            opacity: 1.0,
+        });
+        scene.finish();
+
+        let image = renderer.render_scene_to_image(&scene, device_size(64, 32))?;
+        assert_pixel(&image, 8, 16, RED);
+        assert_pixel(&image, 56, 16, BLUE);
+        assert_pixel(&image, 16, 0, RED);
+        let middle = image.get_pixel(32, 16).0;
+        assert!(middle[0] > 60 && middle[2] > 60, "{middle:?}");
+        let inside = image.get_pixel(20, 16).0;
+        assert!(inside[0] > 200, "{inside:?}");
         Ok(())
     }
 
@@ -3269,6 +3370,14 @@ mod tests {
         assert_eq!(std::mem::size_of::<GradientSpriteInstance>(), (28 + 68) * 4);
         assert_eq!(std::mem::offset_of!(GradientSpriteInstance, gradient), 28 * 4);
         assert_eq!(std::mem::offset_of!(GlyphGradient, stops), 8 * 4);
+    }
+
+    #[test]
+    fn blur_shader_is_valid_wgsl() {
+        validate_wgsl(
+            include_str!("shaders_blur.wgsl"),
+            naga::valid::Capabilities::empty(),
+        );
     }
 
     #[test]
