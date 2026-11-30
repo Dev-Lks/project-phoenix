@@ -394,6 +394,18 @@ pub fn run() -> anyhow::Result<()> {
             std::thread::sleep(Duration::from_millis(10));
             p.frame();
         }
+        p.cx.update(|cx| {
+            v.update(cx, |app, cx| {
+                app.deafened = false;
+                cx.notify();
+            })
+        });
+        p.frame();
+        toggle_soundboard(&mut p, &v);
+        p.frame();
+        println!("soundboard_opens={}", p.cx.update(|cx| phoenix_app::ui::pickers::soundboard::is_open(cx)));
+        toggle_soundboard(&mut p, &v);
+        p.frame();
         p.live("open_soundboard_picker", 240, |p, i| {
             if i % 60 == 0 || i % 60 == 40 {
                 toggle_soundboard(p, &v);
