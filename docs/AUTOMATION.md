@@ -90,7 +90,7 @@ Coordinates are window pixels (logical, after page zoom). Elements are addressed
 | `release` | | Gives the shared instance back. |
 | `restart` | | The offscreen host exits; the service starts it again on the current binary. |
 
-In the demo, guild `100` is the first server and `1006` its `#general`.
+In the demo, guild `100` is the first server and `1006` its `#general`. The demo account owns guild `101` (GPUI Devs), so its server menu has Server Settings.
 
 ## Safety
 
