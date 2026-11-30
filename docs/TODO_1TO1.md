@@ -1,6 +1,6 @@
 # Road to 1:1: the todo list
 
-**Progress: 84%** of a 1:1 match with the official Discord client (2026).
+**Progress: 85%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed
@@ -9,7 +9,7 @@ We listed everything the 2026 client offers: pages, views, modals, popouts, menu
 
 - Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
 - Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 87.6 / 104 = 84%.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 88.5 / 104 = 85%.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -20,7 +20,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | States | 100% |
 | Account | 90% |
 | Profiles | 87% |
-| Chat | 92% |
+| Chat | 96% |
 | Menus | 80% |
 | Settings | 80% |
 | Themes | 80% |
@@ -111,7 +111,7 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Family Center `/family-center` (0%, only the submenu entry exists). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
 - [ ] 🔴 Activities shelf (0%). Files: new view. Parity: [docs/parity/home.md](parity/home.md)
 
-### Chat (85%)
+### Chat (96%)
 
 - [x] Messages: grouping, markdown, embeds, system messages
 - [x] Attachments, mosaic, spoilers, viewer
@@ -128,12 +128,12 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Display
   - [ ] Create a poll from the composer
 - [x] 🔴 Voice messages: Alt+R and "+" menu, recording with the chosen microphone, live waveform, 20 min limit, Ogg Opus upload with `waveform` / `duration_secs` and `IS_VOICE_MESSAGE`, player with waveform, speed and seeking (701bd0d57, 924bef2a1, 9b711efd1; real send and playback in #phoenix on 2026-11-28, real-account renders 2026-11-30). Files: `ui/chat/voice_message.rs`, `phoenix-voice/src/audio/voice_message.rs`. Parity: [docs/parity/voice-messages.md](parity/voice-messages.md)
-- [ ] 🟡 Forums (70%). Files: `ui/forum.rs`. Parity: [docs/parity/forum.md](parity/forum.md)
-  - [ ] Follow a post
-  - [ ] Action bar reactions
-  - [ ] Open a post from a link
-  - [ ] Thread toolbar
-- [ ] 🟡 Media channels, type 16 (20%): check against a real channel. Files: `ui/forum.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
+- [x] 🟡 Forums (4de898f16, real-account renders 2026-11-30). Files: `ui/forum.rs`, `ui/chat/panels.rs`, `deeplink.rs`. Parity: [docs/parity/forum.md](parity/forum.md)
+  - [x] Follow a post: action bar button and post menu, `joinThread` / `leaveThread` with the client's location (write guard, never run)
+  - [x] Action bar reactions: chat reaction pills, `floor((width - 280) / 58)` limit, default reaction chip, client add button
+  - [x] Open a post from a link: `/channels/g/parent/threads/post[/message]` opens the post (it opened the parent forum)
+  - [x] Thread toolbar: forum post sidebar and full view toolbars (dumps), copy link « Copié » for 2 s, jump to top only once stuck
+- [ ] 🟡 Media channels, type 16 (50%): a real one exists (HypeProtect, `📸〢médias`, found by GET on 2026-11-30) and renders as the client's media gallery (`isMediaPost` 16:9, aspect kept); not compared live because opening it in the official client sends a read ack. Files: `ui/forum.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
 - [ ] 🟢 Emoji, GIF and sticker pickers (85%). Files: `ui/pickers/gif.rs`. Parity: [docs/parity/pickers.md](parity/pickers.md)
   - [ ] Empty "Trending" GIF tile on real data
 

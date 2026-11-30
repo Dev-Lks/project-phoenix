@@ -142,3 +142,6 @@ require a tag (`flags` 16), `absence` sorts by creation (`default_sort_order` 1)
 
 ## Post links
 - `/channels/{guild}/{parent}/threads/{post}[/{message}]` (client route `CHANNEL_THREAD_VIEW`) opens the post, not its parent forum; `/channels/{guild}/{post}` too. `deeplink::route`, test `web_links_cover_invites_channels_and_messages`. ✅ (was opening the forum)
+
+## Media channel (type 16), 2026-11-30
+- The account has one: guild 1199394703314010275, channel 1253692459691540510 (`📸〢médias`), found by `GET /channels/{id}` over the 65 forum-like channels of READY (`type` 16). Phoenix renders it with real data (real_shots, `compare/media-channel/phoenix-before.png`): gallery only, 16:9 media with the aspect kept, like `sx` in `10923e5c961551e9.js` (`t.isMediaPost()` → `SIXTEEN_BY_NINE`, `shouldMaintainAspectRatio`, classes `mediaPostContainer_x1LvFB` / `mediaPostThumbnail_x1LvFB` radius 0). ⚠ not compared live: opening it in the official client would send a read ack.
