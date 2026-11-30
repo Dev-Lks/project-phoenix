@@ -223,6 +223,8 @@ trait in `crates/phoenix-app/src/host.rs`, the only place that maps it onto `Pho
 | Theme, effective prefs | `phoenix_theme`, `phoenix_base::prefs` directly | globals, no trait needed |
 | i18n | `phoenix_i18n::t!` directly | no trait needed |
 
+Shared data types (sessions, connections, billing, collectibles, profile editor drafts, synced maps…) live in `phoenix_backend::types` since 234a7ddb7: component props use them directly, AppHost does not wrap them. The `Backend` trait itself is still in phoenix-app, so `H::Backend` stays opaque to UI crates until it moves.
+
 Rules: the trait only grows (add a default method when possible), one method per need, no
 `&mut PhoenixApp` escape hatch. A UI crate that needs another UI module (`ui::controls`,
 `ui::modal`, `ui::tooltip`, `ui::unsaved`) waits until that module is in `phoenix-ui-kit` or in
