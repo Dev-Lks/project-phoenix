@@ -1593,7 +1593,7 @@ mod tests {
         assert_eq!(d.connections.len(), 3);
         assert!(d.connections[0].provider && d.connections[0].provider_id == "twitch");
         assert!(!d.connections[1].provider && d.connections[1].application_id == "9");
-        assert_eq!(connection_description(&d.connections[1]).as_ref(), "Rank roles");
+        assert_eq!(connection_description(&d.connections[1]).to_string(), "Rank roles");
         assert!(!connection_description(&d.connections[0]).is_empty());
         assert!(!connection_description(&d.connections[2]).is_empty());
         let linked = vec![crate::ui::settings::connections::LinkedAccount { kind: "twitch".into(), ..Default::default() }];
