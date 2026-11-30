@@ -235,7 +235,7 @@ fn main() -> anyhow::Result<()> {
                                     cx,
                                 );
                             }
-                            "onboarding" => {
+                            "onboarding" | "onboarding-q" | "onboarding-rules" => {
                                 if let Some(g) = g {
                                     let v = serde_json::json!({"guild_id": g.0.to_string(), "enabled": true, "prompts": [
                                         {"id": "1", "title": "What brings you here?", "single_select": false, "required": true, "options": [
@@ -243,6 +243,13 @@ fn main() -> anyhow::Result<()> {
                                             {"id": "12", "title": "Design", "description": "Pixels and parity"},
                                             {"id": "13", "title": "Testing"}]}]});
                                     phoenix_app::ui::join_flow::open_onboarding_preview(g, phoenix_app::ui::join_flow::parse_onboarding(&v), cx);
+                                    let rules = phoenix_app::ui::join_flow::parse_member_verification(&serde_json::json!({"version": "1", "form_fields": [
+                                        {"field_type": "TERMS", "values": ["Be kind to everyone", "No spam or self promotion", "Keep it in the right channel"]}]}));
+                                    match &m["modal-".len()..] {
+                                        "onboarding-q" => phoenix_app::ui::join_flow::preview_jump(phoenix_app::ui::join_flow::Step::Prompt(0), Some((g, rules))),
+                                        "onboarding-rules" => phoenix_app::ui::join_flow::preview_jump(phoenix_app::ui::join_flow::Step::Rules, Some((g, rules))),
+                                        _ => {}
+                                    }
                                 }
                             }
                             "report" => app.open_report(phoenix_api::rest::reporting::ReportTarget::Guild { guild: phoenix_api::models::Snowflake(g.map_or(1, |g| g.0)) }, cx),

@@ -9,7 +9,8 @@ use serde_json::{Value, json};
 use crate::{
     app::PhoenixApp,
     model::Id,
-    theme::{Palette, c, ca, z},
+    theme::{Palette, c, ca, generated::idx, tok, z},
+    ui::controls::{BtnKind, button},
     ui::home::data::{NavReply, NavRequest},
 };
 
@@ -61,6 +62,68 @@ pub enum ActiveScreen {
     Rules(Id),
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Step {
+    #[default]
+    Cover,
+    Prompt(usize),
+    Rules,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NextLabel {
+    Skip,
+    Next,
+    Finish,
+}
+
+pub const COVER_DELAY: std::time::Duration = std::time::Duration::from_secs(3);
+
+pub fn first_step(prompts: usize) -> Option<Step> {
+    (prompts > 0).then_some(Step::Prompt(0))
+}
+
+pub fn next_step(step: Step, prompts: usize, has_rules: bool) -> Option<Step> {
+    match step {
+        Step::Cover => first_step(prompts),
+        Step::Prompt(i) if i + 1 < prompts => Some(Step::Prompt(i + 1)),
+        Step::Prompt(_) if has_rules => Some(Step::Rules),
+        _ => None,
+    }
+}
+
+pub fn prev_step(step: Step, prompts: usize) -> Option<Step> {
+    match step {
+        Step::Prompt(i) if i > 0 => Some(Step::Prompt(i - 1)),
+        Step::Rules if prompts > 0 => Some(Step::Prompt(prompts - 1)),
+        _ => None,
+    }
+}
+
+pub fn next_label(last: bool, none_selected: bool) -> NextLabel {
+    if last {
+        NextLabel::Finish
+    } else if none_selected {
+        NextLabel::Skip
+    } else {
+        NextLabel::Next
+    }
+}
+
+pub fn toggle_option(set: &mut HashSet<String>, option: &str, single: bool) {
+    if set.remove(option) {
+        return;
+    }
+    if single {
+        set.clear();
+    }
+    set.insert(option.to_string());
+}
+
+pub fn rules_read(offset: f32, max: f32, last_row: f32) -> bool {
+    max <= 0. || -offset + last_row >= max
+}
+
 #[derive(Default)]
 struct JoinFlowState {
     lurking: HashSet<Id>,
@@ -70,10 +133,11 @@ struct JoinFlowState {
     verification_levels: HashMap<Id, u8>,
     active_screen: Option<ActiveScreen>,
     onboarding: HashMap<Id, OnboardingData>,
-    onboarding_step: usize,
+    step: Step,
+    cover_shown: Option<std::time::Instant>,
     onboarding_selected: HashMap<String, HashSet<String>>,
     verification: HashMap<Id, MemberVerification>,
-    rules_accepted: bool,
+    rules_read: bool,
     error: Option<SharedString>,
     busy: bool,
     preview: bool,
@@ -239,7 +303,9 @@ pub fn open_onboarding_preview(guild: Id, data: OnboardingData, cx: &mut Context
     STATE.with(|s| {
         let mut st = s.borrow_mut();
         st.active_screen = Some(ActiveScreen::Onboarding(guild));
-        st.onboarding_step = 0;
+        st.step = Step::Cover;
+        st.cover_shown = None;
+        st.rules_read = false;
         st.onboarding_selected.clear();
         st.error = None;
         st.busy = false;
@@ -247,6 +313,16 @@ pub fn open_onboarding_preview(guild: Id, data: OnboardingData, cx: &mut Context
         st.onboarding.insert(guild, data);
     });
     cx.notify();
+}
+
+pub fn preview_jump(step: Step, rules: Option<(Id, MemberVerification)>) {
+    STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        st.step = step;
+        if let Some((g, v)) = rules {
+            st.verification.insert(g, v);
+        }
+    });
 }
 
 pub fn is_preview() -> bool {
@@ -257,11 +333,14 @@ pub fn open_onboarding(app: &mut PhoenixApp, guild: Id, cx: &mut Context<Phoenix
     STATE.with(|s| {
         let mut st = s.borrow_mut();
         st.active_screen = Some(ActiveScreen::Onboarding(guild));
-        st.onboarding_step = 0;
+        st.step = Step::Cover;
+        st.cover_shown = None;
+        st.rules_read = false;
         st.onboarding_selected.clear();
         st.error = None;
         st.preview = false;
     });
+    fetch_verification(app, guild, cx);
     app.nav_request(NavRequest::FetchOnboarding(guild), cx, move |_, res, cx| {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
@@ -282,9 +361,15 @@ pub fn open_rules(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>)
     STATE.with(|s| {
         let mut st = s.borrow_mut();
         st.active_screen = Some(ActiveScreen::Rules(guild));
-        st.rules_accepted = false;
+        st.step = Step::Rules;
+        st.rules_read = false;
         st.error = None;
     });
+    fetch_verification(app, guild, cx);
+    cx.notify();
+}
+
+fn fetch_verification(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
     app.nav_request(NavRequest::FetchMemberVerification(guild), cx, move |_, res, cx| {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
@@ -293,12 +378,12 @@ pub fn open_rules(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>)
                     st.verification.insert(guild, parse_member_verification(&v));
                 }
                 Ok(_) => {}
-                Err(e) => st.error = Some(e.0.into()),
+                Err(e) if st.step == Step::Rules => st.error = Some(e.0.into()),
+                Err(_) => {}
             }
         });
         cx.notify();
     });
-    cx.notify();
 }
 
 pub fn close_screen(cx: &mut Context<PhoenixApp>) {
@@ -531,306 +616,382 @@ pub fn render_screen(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
     }
 }
 
-fn render_onboarding(_app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let (data, step, selected, err, busy) = STATE.with(|s| {
-        let st = s.borrow();
-        (
-            st.onboarding.get(&guild).cloned(),
-            st.onboarding_step,
-            st.onboarding_selected.clone(),
-            st.error.clone(),
-            st.busy,
-        )
-    });
-    let mut body = div().p(z(24.)).flex().flex_col().gap(z(16.));
-    if let Some(d) = data {
-        let total = d.prompts.len();
-        if step < total {
-            let prompt = &d.prompts[step];
-            let pid = prompt.id.clone();
-            let single = prompt.single_select;
-            let chosen = selected.get(&pid).cloned().unwrap_or_default();
-            body = body
-                .child(
-                    div()
-                        .text_size(z(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(c(Palette::TEXT_MUTED))
-                        .child(crate::t!("join_flow.step_of", cur = step + 1, total = total)),
-                )
-                .child(
-                    div()
-                        .text_size(z(22.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(c(Palette::TEXT_HEADER))
-                        .child(prompt.title.clone()),
-                );
-            let mut opts = div().flex().flex_col().gap(z(8.));
-            for (idx, opt) in prompt.options.iter().enumerate() {
-                let oid = opt.id.clone();
-                let pid2 = pid.clone();
-                let active = chosen.contains(&oid);
-                opts = opts.child(
-                    div()
-                        .id(("onb-opt", idx))
-                        .p(z(12.))
-                        .rounded(z(8.))
-                        .bg(if active { ca(0x5865F233) } else { c(Palette::BG_SECONDARY) })
-                        .border_1()
-                        .border_color(if active { c(Palette::BLURPLE) } else { ca(0xFFFFFF14) })
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            STATE.with(|s| {
-                                let mut st = s.borrow_mut();
-                                let set = st.onboarding_selected.entry(pid2.clone()).or_default();
-                                if single {
-                                    set.clear();
-                                    set.insert(oid.clone());
-                                } else if !set.remove(&oid) {
-                                    set.insert(oid.clone());
-                                }
-                            });
-                            cx.notify();
-                        }))
-                        .child(
-                            div()
-                                .text_size(z(15.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(c(Palette::TEXT_HEADER))
-                                .child(opt.title.clone()),
-                        )
-                        .when(!opt.description.is_empty(), |el| {
-                            el.child(
-                                div()
-                                    .mt(z(2.))
-                                    .text_size(z(13.))
-                                    .text_color(c(Palette::TEXT_MUTED))
-                                    .child(opt.description.clone()),
-                            )
-                        }),
-                );
-            }
-            body = body.child(opts);
-        } else {
-            body = body
-                .child(
-                    div()
-                        .text_size(z(22.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(c(Palette::TEXT_HEADER))
-                        .child(crate::t!("join_flow.onb_done_title")),
-                )
-                .child(
-                    div()
-                        .text_size(z(14.))
-                        .text_color(c(Palette::TEXT_MUTED))
-                        .child(crate::t!("join_flow.onb_done_sub")),
-                );
-        }
-        body = body
-            .when_some(err, |d, e| d.child(div().text_size(z(12.)).text_color(c(Palette::RED)).child(e)))
-            .child(
+thread_local! {
+    static RULES_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
+}
+
+fn txt(t: impl Into<SharedString>, size: f32, line: f32, weight: FontWeight, color: usize) -> gpui::Div {
+    div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(t.into())
+}
+
+fn nav_button(id: &'static str, label: SharedString, kind: BtnKind, icon: Option<(&'static str, bool)>, disabled: bool) -> gpui::Stateful<gpui::Div> {
+    let fg = if matches!(kind, BtnKind::Primary) { idx::CONTROL_PRIMARY_TEXT_DEFAULT } else { idx::CONTROL_SECONDARY_TEXT_DEFAULT };
+    let b = button(id, SharedString::default(), kind).gap(z(8.));
+    let ic = |name: &'static str| gpui::svg().path(crate::icons::path(name)).flex_none().size(z(20.)).text_color(c(tok(fg)));
+    let b = match icon {
+        Some((name, true)) => b.child(ic(name)).child(label),
+        Some((name, false)) => b.child(label).child(ic(name)),
+        None => b.child(label),
+    };
+    b.when(disabled, |d| d.opacity(0.5).cursor_not_allowed())
+}
+
+fn panel(id: &'static str, scroller: gpui::Stateful<gpui::Div>, nav: gpui::Div, overlay: bool) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .w(z(800.))
+        .max_w(gpui::relative(0.9))
+        .h(z(640.))
+        .max_h(gpui::relative(0.9))
+        .rounded(z(12.))
+        .bg(c(tok(idx::MODAL_BACKGROUND)))
+        .flex()
+        .flex_col()
+        .relative()
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .child(scroller.flex_1().min_h_0().px(z(100.)).pt(z(80.)).pb(z(40.)))
+        .when(overlay, |d| {
+            d.child(
                 div()
-                    .mt(z(8.))
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom(z(78.))
+                    .h(z(80.))
+                    .bg(gpui::linear_gradient(
+                        0.,
+                        gpui::linear_color_stop(c(tok(idx::MODAL_BACKGROUND)), 0.),
+                        gpui::linear_color_stop(c(tok(idx::MODAL_BACKGROUND)).opacity(0.), 1.),
+                    )),
+            )
+        })
+        .child(nav.flex_none().flex().flex_wrap().items_center().justify_between().gap(z(12.)).p(z(20.)).rounded_b(z(12.)).bg(c(tok(idx::BACKGROUND_BASE_LOWER))))
+}
+
+fn page(id: &'static str, cx: &mut Context<PhoenixApp>, content: impl IntoElement, footer: Option<SharedString>) -> AnyElement {
+    div()
+        .id(id)
+        .absolute()
+        .inset_0()
+        .overflow_hidden()
+        .bg(c(tok(idx::BG_ANIMATED_GRADIENT_BACKGROUND_NOT_BLACK)))
+        .rounded(z(16.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .child(content)
+        .when_some(footer, |d, f| {
+            d.child(
+                div()
+                    .absolute()
+                    .bottom(z(16.))
+                    .left_0()
+                    .right_0()
                     .flex()
-                    .justify_between()
+                    .justify_center()
+                    .child(txt(f, 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT).text_center()),
+            )
+        })
+        .into_any_element()
+}
+
+fn cover(app: &PhoenixApp, guild: Id) -> gpui::Div {
+    let g = app.guilds.iter().find(|g| g.id == guild);
+    let name = g.map(|g| g.name.to_string()).unwrap_or_default();
+    let icon = match g.map(|g| &g.icon) {
+        Some(crate::model::ImageRef::Url(u)) => gpui::img(gpui::ImageSource::from(u.clone())).size(z(135.)).rounded(z(42.)).into_any_element(),
+        _ => div()
+            .size(z(135.))
+            .rounded(z(42.))
+            .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(z(40.))
+            .text_color(c(tok(idx::TEXT_STRONG)))
+            .child(crate::model::acronym(&name))
+            .into_any_element(),
+    };
+    div()
+        .h(z(640.))
+        .px(z(24.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(z(12.))
+                .child(icon)
+                .child(
+                    div()
+                        .max_w(z(500.))
+                        .p(z(24.))
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .text_center()
+                        .child(txt(crate::t!("join_flow.welcome", name = name), 20., 24., FontWeight::NORMAL, idx::TEXT_OVERLAY_LIGHT).mb(z(16.)))
+                        .child(txt(crate::t!("join_flow.customize"), 32., 40., FontWeight::MEDIUM, idx::TEXT_OVERLAY_LIGHT)),
+                ),
+        )
+}
+
+fn option_card(idx_: usize, opt: &OnboardingOption, selected: bool, pid: String, single: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let oid = opt.id.clone();
+    div()
+        .id(("onb-opt", idx_))
+        .relative()
+        .flex()
+        .items_center()
+        .rounded(z(12.))
+        .border_1()
+        .when(!selected, |d| {
+            d.bg(c(tok(idx::BACKGROUND_MOD_MUTED)))
+                .border_color(c(tok(idx::BORDER_SUBTLE)))
+                .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))).border_color(c(tok(idx::BORDER_MUTED))))
+                .active(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
+        })
+        .when(selected, |d| {
+            d.bg(c(tok(idx::OPACITY_BLURPLE_8)))
+                .border_color(c(tok(idx::BACKGROUND_BRAND)))
+                .active(|s| s.bg(c(tok(idx::OPACITY_BLURPLE_12))))
+        })
+        .cursor_pointer()
+        .on_click(cx.listener(move |_, _, _, cx| {
+            STATE.with(|s| toggle_option(s.borrow_mut().onboarding_selected.entry(pid.clone()).or_default(), &oid, single));
+            cx.notify();
+        }))
+        .child(
+            div()
+                .flex_grow()
+                .flex()
+                .items_center()
+                .px(z(16.))
+                .py(z(12.))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(z(4.))
+                        .child(txt(opt.title.clone(), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG))
+                        .when(!opt.description.is_empty(), |d| d.child(txt(opt.description.clone(), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT))),
+                ),
+        )
+        .when(selected, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .top(z(-10.))
+                    .right(z(-10.))
+                    .size(z(20.))
+                    .rounded_full()
+                    .bg(c(tok(idx::BRAND_500)))
+                    .flex()
                     .items_center()
-                    .child(
-                        div()
-                            .id("onb-close")
-                            .px(z(12.))
-                            .py(z(8.))
-                            .cursor_pointer()
-                            .text_size(z(14.))
-                            .text_color(c(Palette::TEXT_MUTED))
-                            .on_click(cx.listener(|_, _, _, cx| close_screen(cx)))
-                            .child(crate::t!("common.cancel")),
-                    )
-                    .child(
-                        div()
-                            .id("onb-next")
-                            .h(z(38.))
-                            .px(z(20.))
-                            .rounded(z(4.))
-                            .bg(c(Palette::BLURPLE))
-                            .text_color(gpui::white())
-                            .text_size(z(14.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .flex()
-                            .items_center()
-                            .when(!busy, |el| el.cursor_pointer())
-                            .on_click(cx.listener(move |a, _, _, cx| {
-                                if step + 1 < total {
-                                    STATE.with(|s| s.borrow_mut().onboarding_step += 1);
-                                    cx.notify();
-                                } else if step < total {
-                                    STATE.with(|s| s.borrow_mut().onboarding_step = total);
-                                    cx.notify();
-                                } else if is_preview() {
-                                    close_screen(cx);
-                                } else {
-                                    let (options, prompts) = STATE.with(|s| {
-                                        let mut st = s.borrow_mut();
-                                        st.busy = true;
-                                        let opts: Vec<String> =
-                                            st.onboarding_selected.values().flatten().cloned().collect();
-                                        let prm: Vec<String> = st
-                                            .onboarding
-                                            .get(&guild)
-                                            .map(|o| o.prompts.iter().map(|p| p.id.clone()).collect())
-                                            .unwrap_or_default();
-                                        (opts, prm)
-                                    });
-                                    a.nav_request(
-                                        NavRequest::SubmitOnboarding { guild, options, prompts },
-                                        cx,
-                                        |_, res, cx| {
-                                            if res.is_ok() {
-                                                close_screen(cx);
-                                            } else if let Err(e) = res {
-                                                STATE.with(|s| {
-                                                    let mut st = s.borrow_mut();
-                                                    st.busy = false;
-                                                    st.error = Some(e.0.into());
-                                                });
-                                                cx.notify();
-                                            }
-                                        },
-                                    );
-                                }
-                            }))
-                            .child(if step < total {
-                                crate::t!("join_flow.next")
-                            } else {
-                                crate::t!("join_flow.finish")
-                            }),
-                    ),
-            );
-    } else {
-        body = body.child(
-            div().text_size(z(14.)).text_color(c(Palette::TEXT_MUTED)).child(crate::t!("join_flow.loading")),
+                    .justify_center()
+                    .child(gpui::svg().path(crate::icons::path("check")).size(z(10.)).text_color(gpui::white())),
+            )
+        })
+        .into_any_element()
+}
+
+fn finish(a: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
+    if is_preview() {
+        close_screen(cx);
+        return;
+    }
+    let (options, prompts, rules) = STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        st.busy = true;
+        let opts: Vec<String> = st.onboarding_selected.values().flatten().cloned().collect();
+        let prm: Vec<String> = st.onboarding.get(&guild).map(|o| o.prompts.iter().map(|p| p.id.clone()).collect()).unwrap_or_default();
+        let rules = (st.step == Step::Rules).then(|| st.verification.get(&guild).cloned()).flatten();
+        (opts, prm, rules)
+    });
+    let done = move |res: Result<NavReply, crate::backend::BackendError>, cx: &mut Context<PhoenixApp>| match res {
+        Ok(_) => close_screen(cx),
+        Err(e) => {
+            STATE.with(|s| {
+                let mut st = s.borrow_mut();
+                st.busy = false;
+                st.error = Some(e.0.into());
+            });
+            cx.notify();
+        }
+    };
+    let onboarding = matches!(STATE.with(|s| s.borrow().active_screen), Some(ActiveScreen::Onboarding(_)));
+    match rules {
+        Some(v) => a.nav_request(NavRequest::SubmitMemberVerification { guild, version: v.version, rules: v.rules }, cx, move |a, res, cx| {
+            if onboarding {
+                a.nav_request(NavRequest::SubmitOnboarding { guild, options, prompts }, cx, move |_, res, cx| done(res, cx));
+            } else {
+                done(res, cx);
+            }
+        }),
+        None => a.nav_request(NavRequest::SubmitOnboarding { guild, options, prompts }, cx, move |_, res, cx| done(res, cx)),
+    }
+}
+
+fn go(step: Option<Step>, a: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
+    match step {
+        Some(s) => {
+            STATE.with(|st| {
+                let mut st = st.borrow_mut();
+                st.step = s;
+                st.rules_read = false;
+            });
+            cx.notify();
+        }
+        None => finish(a, guild, cx),
+    }
+}
+
+fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let (data, step, selected, verification, err, busy, shown) = STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        if st.step == Step::Cover && st.cover_shown.is_none() && st.onboarding.contains_key(&guild) {
+            st.cover_shown = Some(std::time::Instant::now());
+        }
+        (st.onboarding.get(&guild).cloned(), st.step, st.onboarding_selected.clone(), st.verification.get(&guild).cloned(), st.error.clone(), st.busy, st.cover_shown)
+    });
+    let privacy = Some(crate::t!("join_flow.privacy"));
+    let Some(d) = data else {
+        return page("onboarding-page", cx, cover(app, guild), privacy);
+    };
+    let total = d.prompts.len();
+    let has_rules = verification.as_ref().is_some_and(|v| !v.rules.is_empty());
+    match step {
+        Step::Cover => {
+            if let Some(t) = shown {
+                let wait = COVER_DELAY.saturating_sub(t.elapsed());
+                if wait.is_zero() {
+                    let next = next_step(Step::Cover, total, has_rules);
+                    cx.defer(move |a, cx| go(next, a, guild, cx));
+                } else {
+                    cx.spawn(async move |this, cx| {
+                        cx.background_executor().timer(wait).await;
+                        let _ = this.update(cx, |_, cx| cx.notify());
+                    })
+                    .detach();
+                }
+            }
+            page("onboarding-page", cx, cover(app, guild), privacy)
+        }
+        Step::Prompt(i) if i < total => {
+            let prompt = &d.prompts[i];
+            let chosen = selected.get(&prompt.id).cloned().unwrap_or_default();
+            let none = chosen.is_empty();
+            let blocked = none && prompt.required;
+            let last = i + 1 >= total && !has_rules;
+            let mut grid = div().grid().grid_cols(2).gap(z(12.)).mb(z(24.));
+            for (n, opt) in prompt.options.iter().enumerate() {
+                grid = grid.child(option_card(n, opt, chosen.contains(&opt.id), prompt.id.clone(), prompt.single_select, cx));
+            }
+            let scroller = div()
+                .id("onb-scroller")
+                .overflow_y_scroll()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .child(txt(crate::t!("join_flow.question_of", cur = i + 1, total = total), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED))
+                        .when(prompt.required, |d| {
+                            d.child(div().flex_none().size(z(4.)).mx(z(8.)).rounded(z(4.)).bg(c(tok(idx::BORDER_SUBTLE))))
+                                .child(txt(crate::t!("join_flow.required"), 14., 18., FontWeight::MEDIUM, idx::TEXT_BRAND))
+                        }),
+                )
+                .child(txt(prompt.title.clone(), 24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG).mt(z(8.)).mb(z(24.)))
+                .child(grid)
+                .when_some(err, |d, e| d.child(txt(e, 12., 16., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL)));
+            let label = match next_label(last, none) {
+                NextLabel::Finish => SharedString::from(format!("{} \u{1F389}", crate::t!("join_flow.finish"))),
+                NextLabel::Skip => crate::t!("join_flow.skip"),
+                NextLabel::Next => crate::t!("join_flow.next"),
+            };
+            let kind = if none && !last { BtnKind::Secondary } else { BtnKind::Primary };
+            let next_btn = nav_button("onb-next", label, kind, (!last).then_some(("nav/forward", false)), blocked || busy)
+                .when(blocked, |d| d.tooltip(crate::ui::tooltip::tip(crate::t!("join_flow.required_tip"))))
+                .on_click(cx.listener(move |a, _, _, cx| {
+                    if blocked || busy {
+                        return;
+                    }
+                    go(next_step(Step::Prompt(i), total, has_rules), a, guild, cx);
+                }));
+            let nav = div()
+                .child(div().flex().items_center().gap(z(16.)).when(i > 0, |d| {
+                    d.child(nav_button("onb-back", crate::t!("join_flow.back"), BtnKind::Secondary, Some(("nav/back", true)), false).on_click(cx.listener(move |a, _, _, cx| go(prev_step(Step::Prompt(i), total), a, guild, cx))))
+                }))
+                .child(div().flex().items_center().gap(z(16.)).child(next_btn));
+            page("onboarding-page", cx, panel("onb-prompt", scroller, nav, false), None)
+        }
+        _ => render_rules_step(verification, total, err, busy, guild, cx),
+    }
+}
+
+fn render_rules_step(v: Option<MemberVerification>, prompts: usize, err: Option<SharedString>, busy: bool, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let Some(v) = v else {
+        return page("rules-page", cx, div().child(txt(crate::t!("join_flow.loading"), 16., 20., FontWeight::NORMAL, idx::TEXT_MUTED)), None);
+    };
+    let (off, max) = RULES_SCROLL.with(|h| (f32::from(h.offset().y), f32::from(h.max_offset().y)));
+    let read = STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        st.rules_read |= rules_read(off, max, 50.);
+        st.rules_read
+    });
+    let mut rows = div().mt(z(32.)).px(z(16.)).rounded(z(12.)).bg(c(tok(idx::BACKGROUND_BASE_LOWER))).flex().flex_col();
+    let n = v.rules.len();
+    for (i, r) in v.rules.iter().enumerate() {
+        rows = rows.child(
+            div()
+                .flex()
+                .items_start()
+                .gap(z(8.))
+                .py(z(16.))
+                .when(i + 1 < n, |d| d.border_b_1().border_color(c(tok(idx::BORDER_SUBTLE))))
+                .child(txt(format!("{}.", i + 1), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED))
+                .child(txt(r.clone(), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).pl(z(8.)).min_w_0()),
         );
     }
-    crate::ui::invite::modal("onboarding-modal", cx, body)
+    let scroller = div()
+        .id("rules-scroller")
+        .overflow_y_scroll()
+        .track_scroll(&RULES_SCROLL.with(|h| h.clone()))
+        .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+        .child(txt(crate::t!("join_flow.last_step"), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED))
+        .child(txt(crate::t!("join_flow.rules_read_title"), 24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG))
+        .child(rows)
+        .when_some(err, |d, e| d.child(txt(e, 12., 16., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL).mt(z(8.))));
+    let disabled = !read || busy;
+    let nav = div()
+        .child(div().flex().items_center().gap(z(16.)).when(prompts > 0, |d| {
+            d.child(nav_button("rules-back", crate::t!("join_flow.back"), BtnKind::Secondary, Some(("nav/back", true)), false).on_click(cx.listener(move |a, _, _, cx| go(prev_step(Step::Rules, prompts), a, guild, cx))))
+        }))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(z(16.))
+                .child(txt(if read { crate::t!("join_flow.rules_done_hint") } else { crate::t!("join_flow.rules_read_hint") }, 12., 16., FontWeight::NORMAL, idx::TEXT_MUTED).ml(z(12.)).max_w(z(300.)).text_right())
+                .child(nav_button("rules-finish", SharedString::from(format!("{} \u{1F389}", crate::t!("join_flow.finish"))), BtnKind::Primary, None, disabled).on_click(cx.listener(move |a, _, _, cx| {
+                    if !disabled {
+                        finish(a, guild, cx);
+                    }
+                }))),
+        );
+    page("rules-page", cx, panel("rules-prompt", scroller, nav, true), None)
 }
 
 fn render_rules(_app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let (data, accepted, err, busy) = STATE.with(|s| {
+    let (v, err, busy) = STATE.with(|s| {
         let st = s.borrow();
-        (st.verification.get(&guild).cloned(), st.rules_accepted, st.error.clone(), st.busy)
+        (st.verification.get(&guild).cloned(), st.error.clone(), st.busy)
     });
-    let mut body = div().p(z(24.)).flex().flex_col().gap(z(12.));
-    body = body.child(
-        div()
-            .text_size(z(22.))
-            .font_weight(FontWeight::BOLD)
-            .text_color(c(Palette::TEXT_HEADER))
-            .child(crate::t!("join_flow.rules_title")),
-    );
-    if let Some(v) = data {
-        if !v.description.is_empty() {
-            body = body.child(div().text_size(z(14.)).text_color(c(Palette::TEXT_MUTED)).child(v.description.clone()));
-        }
-        let mut list = div().flex().flex_col().gap(z(8.));
-        for (i, r) in v.rules.iter().enumerate() {
-            list = list.child(
-                div()
-                    .p(z(10.))
-                    .rounded(z(6.))
-                    .bg(c(Palette::BG_SECONDARY))
-                    .text_size(z(14.))
-                    .text_color(c(Palette::TEXT_NORMAL))
-                    .child(format!("{}. {r}", i + 1)),
-            );
-        }
-        body = body
-            .child(list)
-            .child(
-                div()
-                    .id("rules-accept-check")
-                    .mt(z(8.))
-                    .flex()
-                    .items_center()
-                    .gap(z(8.))
-                    .cursor_pointer()
-                    .on_click(cx.listener(|_, _, _, cx| {
-                        STATE.with(|s| {
-                            let mut st = s.borrow_mut();
-                            st.rules_accepted = !st.rules_accepted;
-                        });
-                        cx.notify();
-                    }))
-                    .child(
-                        div()
-                            .size(z(18.))
-                            .rounded(z(4.))
-                            .border_1()
-                            .border_color(c(Palette::BLURPLE))
-                            .when(accepted, |d| d.bg(c(Palette::BLURPLE))),
-                    )
-                    .child(
-                        div()
-                            .text_size(z(14.))
-                            .text_color(c(Palette::TEXT_HEADER))
-                            .child(crate::t!("join_flow.rules_agree")),
-                    ),
-            )
-            .when_some(err, |d, e| d.child(div().text_size(z(12.)).text_color(c(Palette::RED)).child(e)))
-            .child(
-                div()
-                    .mt(z(8.))
-                    .flex()
-                    .justify_end()
-                    .gap(z(8.))
-                    .child(
-                        div()
-                            .id("rules-submit")
-                            .h(z(38.))
-                            .px(z(20.))
-                            .rounded(z(4.))
-                            .bg(c(Palette::BLURPLE))
-                            .text_color(gpui::white())
-                            .text_size(z(14.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .flex()
-                            .items_center()
-                            .when(accepted && !busy, |d| d.cursor_pointer())
-                            .when(!accepted || busy, |d| d.opacity(0.5))
-                            .on_click(cx.listener(move |a, _, _, cx| {
-                                if !accepted || busy {
-                                    return;
-                                }
-                                STATE.with(|s| s.borrow_mut().busy = true);
-                                a.nav_request(
-                                    NavRequest::SubmitMemberVerification {
-                                        guild,
-                                        version: v.version.clone(),
-                                        rules: v.rules.clone(),
-                                    },
-                                    cx,
-                                    |_, res, cx| {
-                                        if res.is_ok() {
-                                            close_screen(cx);
-                                        } else if let Err(e) = res {
-                                            STATE.with(|s| {
-                                                let mut st = s.borrow_mut();
-                                                st.busy = false;
-                                                st.error = Some(e.0.into());
-                                            });
-                                            cx.notify();
-                                        }
-                                    },
-                                );
-                            }))
-                            .child(crate::t!("join_flow.rules_submit")),
-                    ),
-            );
-    } else {
-        body = body.child(
-            div().text_size(z(14.)).text_color(c(Palette::TEXT_MUTED)).child(crate::t!("join_flow.loading")),
-        );
-    }
-    crate::ui::invite::modal("rules-modal", cx, body)
+    render_rules_step(v, 0, err, busy, guild, cx)
 }
 
 #[cfg(test)]
@@ -910,5 +1071,43 @@ mod tests {
         let ch2 = Id(889);
         accept_nsfw_guild(g);
         assert!(is_nsfw_accepted(ch2, Some(g)));
+    }
+
+    #[test]
+    fn steps_follow_the_client_order() {
+        assert_eq!(next_step(Step::Cover, 2, true), Some(Step::Prompt(0)));
+        assert_eq!(next_step(Step::Cover, 0, true), None);
+        assert_eq!(next_step(Step::Prompt(0), 2, false), Some(Step::Prompt(1)));
+        assert_eq!(next_step(Step::Prompt(1), 2, true), Some(Step::Rules));
+        assert_eq!(next_step(Step::Prompt(1), 2, false), None);
+        assert_eq!(next_step(Step::Rules, 2, true), None);
+        assert_eq!(prev_step(Step::Prompt(1), 2), Some(Step::Prompt(0)));
+        assert_eq!(prev_step(Step::Prompt(0), 2), None);
+        assert_eq!(prev_step(Step::Rules, 2), Some(Step::Prompt(1)));
+        assert_eq!(prev_step(Step::Rules, 0), None);
+    }
+
+    #[test]
+    fn next_button_label_and_selection() {
+        assert_eq!(next_label(true, true), NextLabel::Finish);
+        assert_eq!(next_label(false, true), NextLabel::Skip);
+        assert_eq!(next_label(false, false), NextLabel::Next);
+        let mut set = HashSet::new();
+        toggle_option(&mut set, "a", true);
+        toggle_option(&mut set, "b", true);
+        assert_eq!(set.len(), 1);
+        assert!(set.contains("b"));
+        toggle_option(&mut set, "b", true);
+        assert!(set.is_empty());
+        toggle_option(&mut set, "a", false);
+        toggle_option(&mut set, "b", false);
+        assert_eq!(set.len(), 2);
+    }
+
+    #[test]
+    fn rules_count_as_read_once_the_last_row_is_visible() {
+        assert!(rules_read(0., 0., 50.));
+        assert!(!rules_read(0., 300., 50.));
+        assert!(rules_read(-250., 300., 50.));
     }
 }
