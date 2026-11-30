@@ -1509,6 +1509,17 @@ impl Backend for DiscordBackend {
     fn storefront_promotions(&self) -> BoxFuture<serde_json::Value> {
         self.with_session(move |_, s| async move { s.rest.get_storefront_promotions().await.map_err(api_err) })
     }
+    fn game_shops(&self) -> BoxFuture<serde_json::Value> {
+        self.with_session(move |_, s| async move {
+            let cfg = s.rest.get_storefront_config().await.map_err(api_err)?;
+            let ids = crate::ui::shop_page::game_shop_ids(&cfg);
+            if ids.is_empty() {
+                return Ok(serde_json::Value::Null);
+            }
+            let apps = s.rest.get_public_applications(&ids).await.map_err(api_err)?;
+            Ok(serde_json::json!({"ids": ids.iter().map(u64::to_string).collect::<Vec<_>>(), "apps": apps}))
+        })
+    }
     fn shop_search(&self, query: String) -> BoxFuture<serde_json::Value> {
         self.with_session(move |_, s| async move { s.rest.get_shop_search(&query).await.map_err(api_err) })
     }

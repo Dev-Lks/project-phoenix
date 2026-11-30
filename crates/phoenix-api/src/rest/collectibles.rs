@@ -159,6 +159,15 @@ impl RestClient {
         self.call(Method::GET, STOREFRONT_PROMOTIONS, Body::None).await
     }
 
+    pub async fn get_storefront_config(&self) -> Result<Value> {
+        self.call(Method::GET, "/partner-sdk/storefront-config", Body::None).await
+    }
+
+    pub async fn get_public_applications(&self, ids: &[u64]) -> Result<Value> {
+        let q: Vec<String> = ids.iter().map(|i| format!("application_ids={i}")).collect();
+        self.call(Method::GET, &format!("/applications/public?{}", q.join("&")), Body::None).await
+    }
+
     pub async fn get_shop_search(&self, query: &str) -> Result<Value> {
         self.call(Method::GET, &format!("/shop/search?{query}"), Body::None).await
     }

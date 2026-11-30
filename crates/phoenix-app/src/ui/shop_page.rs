@@ -78,6 +78,9 @@ thread_local! {
     static WISH_REQUESTED: Cell<bool> = const { Cell::new(false) };
     static PROMO_TAB: RefCell<Option<(SharedString, u64)>> = const { RefCell::new(None) };
     static TAB: Cell<usize> = const { Cell::new(0) };
+    static GAME_SHOPS: RefCell<Vec<GameShop>> = const { RefCell::new(Vec::new()) };
+    static HEAD_MENU: Cell<Option<HeadMenu>> = const { Cell::new(None) };
+    static HEAD_BOUNDS: Cell<[Option<gpui::Bounds<gpui::Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static ORBS_HOME: RefCell<Option<std::rc::Rc<Home>>> = const { RefCell::new(None) };
     static ORBS_REQUESTED: Cell<bool> = const { Cell::new(false) };
     static CATEGORIES: RefCell<std::rc::Rc<Vec<crate::ui::shop_collection::Category>>> = RefCell::new(std::rc::Rc::new(Vec::new()));
@@ -468,11 +471,103 @@ pub fn orbs_balance(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<u6
     ORBS.with(Cell::get)
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct GameShop {
+    pub id: u64,
+    pub name: SharedString,
+    pub icon: Option<SharedString>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HeadMenu {
+    GameShops,
+    More,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum HeadTab {
+    Page(usize),
+    Browse,
+    GameShops,
+    Promo(SharedString, u64),
+}
+
+pub const HEAD_TAB_GAP: f32 = 32.;
+
+pub fn game_shop_ids(cfg: &Value) -> Vec<u64> {
+    cfg.get("storefronts")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter(|s| s.get("collectibles_shop_navigation_enabled").and_then(Value::as_bool) == Some(true))
+                .filter_map(|s| s.get("application_id")?.as_str()?.parse().ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub fn parse_game_shops(v: &Value) -> Vec<GameShop> {
+    let apps = v.get("apps").and_then(Value::as_array).cloned().unwrap_or_default();
+    v.get("ids")
+        .and_then(Value::as_array)
+        .map(|ids| {
+            ids.iter()
+                .filter_map(|i| i.as_str()?.parse::<u64>().ok())
+                .filter_map(|id| {
+                    let a = apps.iter().find(|a| a.get("id").and_then(Value::as_str) == Some(&id.to_string()))?;
+                    let name = a.get("name")?.as_str()?;
+                    let icon = a.get("icon").and_then(Value::as_str).map(|h| SharedString::from(format!("https://cdn.discordapp.com/app-icons/{id}/{h}.webp?size=32")));
+                    Some(GameShop { id, name: name.to_owned().into(), icon })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub fn head_tabs(game_shops: bool, promo: Option<(SharedString, u64)>) -> Vec<HeadTab> {
+    let mut v = vec![HeadTab::Page(0), HeadTab::Browse, HeadTab::Page(ORBS_TAB)];
+    if game_shops {
+        v.push(HeadTab::GameShops);
+    }
+    if let Some((t, id)) = promo {
+        v.push(HeadTab::Promo(t, id));
+    }
+    v
+}
+
+pub fn last_visible_tab(widths: &[f32], container: f32, more: f32, gap: f32) -> usize {
+    let (mut used, mut last) = (0., 0);
+    for (e, w) in widths.iter().copied().enumerate() {
+        let tail = if e + 1 == widths.len() { 0. } else { more + gap };
+        if used + w + tail > container {
+            break;
+        }
+        last = e;
+        used += w + gap;
+    }
+    last
+}
+
+fn text_w(window: &Window, text: &str, size: f32, weight: FontWeight) -> f32 {
+    let mut font = crate::richtext::ui_font();
+    font.weight = weight;
+    let run = gpui::TextRun { len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None };
+    f32::from(window.text_system().layout_line(text, gpui::px(size), &[run], None).width)
+}
+
 fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if REQUESTED.with(|r| r.replace(true)) {
         return;
     }
     ensure_wishlist(app, cx);
+    let shops = app.backend.game_shops();
+    cx.spawn(async move |this, cx| {
+        if let Ok(v) = shops.await {
+            GAME_SHOPS.with(|g| *g.borrow_mut() = parse_game_shops(&v));
+            let _ = this.update(cx, |_, cx| cx.notify());
+        }
+    })
+    .detach();
     let orbs = app.backend.orbs_balance();
     cx.spawn(async move |this, cx| {
         if let Ok(b) = orbs.await {
@@ -643,9 +738,6 @@ pub fn home_loaded() -> Option<std::rc::Rc<Home>> {
 
 fn header(width: f32, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     let search = search_input(window, cx);
-    let tabs = [crate::t!("shop.tab_now"), crate::t!("shop.tab_browse"), crate::t!("shop.tab_orbs"), crate::t!("shop.tab_more")];
-    let carets = [false, true, false, true];
-    let tabs_len = tabs.len();
     let sel = TAB.with(Cell::get);
     let compact = width < 980.;
     let collapsed = search_collapsed(width, SEARCH_OPEN.with(Cell::get), &search.read(cx).value());
@@ -653,63 +745,96 @@ fn header(width: f32, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl
     let promo = PROMO_TAB.with(|t| t.borrow().clone());
     let on_promo = promo.as_ref().is_some_and(|(_, id)| collection() == Some(*id));
     let sel = if on_promo { usize::MAX } else { sel };
-    let mut nav = div().min_w_0().overflow_hidden().flex().items_center().gap(z(if compact { 16. } else { 32. })).ml(z(if compact { 16. } else { 44. }));
-    for (i, (label, caret)) in tabs.into_iter().zip(carets).enumerate() {
-        if i == tabs_len - 1
-            && let Some((title, id)) = promo.clone()
-        {
-            nav = nav.child(
-                div()
-                    .id("shop-tab-promo")
-                    .flex_none()
-                    .h(z(48.))
-                    .pt(z(2.))
-                    .border_b_2()
-                    .border_color(if on_promo { tk(idx::TEXT_STRONG) } else { gpui::transparent_black() })
-                    .flex()
-                    .items_center()
-                    .gap(z(4.))
-                    .whitespace_nowrap()
-                    .cursor_pointer()
-                    .text_size(z(16.))
-                    .line_height(z(20.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(tk(idx::TEXT_DEFAULT))
-                    .hover(|s| s.text_color(tk(idx::TEXT_STRONG)))
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        open_collection(id);
-                        cx.notify();
-                    }))
-                    .child(glyph("tag", 16., tk(idx::TEXT_DEFAULT)))
-                    .child(title),
-            );
+    let shops = GAME_SHOPS.with(|g| g.borrow().clone());
+    let tabs = head_tabs(!shops.is_empty(), promo);
+    let gap = if compact { 16. } else { HEAD_TAB_GAP };
+    let label = |t: &HeadTab| -> SharedString {
+        match t {
+            HeadTab::Page(0) => crate::t!("shop.tab_now"),
+            HeadTab::Page(_) => crate::t!("shop.tab_orbs"),
+            HeadTab::Browse => crate::t!("shop.tab_browse"),
+            HeadTab::GameShops => crate::t!("shop.tab_game_shops"),
+            HeadTab::Promo(t, _) => t.clone(),
         }
-        nav = nav.child(
-            div()
-                .id(("shop-tab", i))
-                .flex_none()
-                .h(z(48.))
-                .pt(z(2.))
-                .border_b_2()
-                .border_color(if i == sel { tk(idx::TEXT_STRONG) } else { gpui::transparent_black() })
-                .flex()
-                .items_center()
-                .gap(z(2.))
-                .whitespace_nowrap()
-                .cursor_pointer()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(tk(idx::TEXT_DEFAULT))
-                .hover(|s| s.text_color(tk(idx::TEXT_STRONG)))
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    select_tab(i);
+    };
+    let tab_w = |t: &HeadTab| -> f32 {
+        let w = text_w(window, &label(t), 16., FontWeight::MEDIUM);
+        match t {
+            HeadTab::Browse | HeadTab::GameShops => w + 20.,
+            HeadTab::Promo(..) => w + 20.,
+            HeadTab::Page(_) => w,
+        }
+    };
+    let widths: Vec<f32> = tabs.iter().map(tab_w).collect();
+    let more_label = crate::t!("shop.tab_more");
+    let more_w = text_w(window, &more_label, 16., FontWeight::MEDIUM) + 20.;
+    let orbs_w = 24. + 20. + 2. + ORBS.with(Cell::get).map_or(0., |b| text_w(window, &b.to_string(), 16., FontWeight::SEMIBOLD));
+    let right_w = 10. + if collapsed { 32. } else { 256. } + 2. * if compact { 8. } else { 10. } + 32. + orbs_w;
+    let left_w = if compact { 14. + 24. + 16. } else { 20. + 24. + 44. } + 14.;
+    let last = last_visible_tab(&widths, width - left_w - right_w, more_w, gap);
+    let (shown, hidden) = tabs.split_at((last + 1).min(tabs.len()));
+    let hidden: Vec<HeadTab> = hidden.to_vec();
+    let menu_open = HEAD_MENU.with(Cell::get);
+    let tab_el = |id: gpui::ElementId, text: SharedString, selected: bool, icon: Option<&'static str>, caret: Option<bool>| {
+        div()
+            .id(id)
+            .flex_none()
+            .h(z(48.))
+            .pt(z(2.))
+            .border_b_2()
+            .border_color(if selected { tk(idx::TEXT_STRONG) } else { gpui::transparent_black() })
+            .flex()
+            .items_center()
+            .gap(z(if icon.is_some() { 4. } else { 2. }))
+            .whitespace_nowrap()
+            .cursor_pointer()
+            .text_size(z(16.))
+            .line_height(z(20.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(tk(idx::TEXT_DEFAULT))
+            .hover(|s| s.text_color(tk(idx::TEXT_STRONG)))
+            .when_some(icon, |d, i| d.child(glyph(i, 16., tk(idx::TEXT_DEFAULT))))
+            .child(text)
+            .when_some(caret, |d, open| d.child(glyph(if open { "chevron-up" } else { "chevron" }, 18., tk(idx::TEXT_DEFAULT))))
+    };
+    let mut nav = div().min_w_0().overflow_hidden().flex().items_center().gap(z(gap)).ml(z(if compact { 16. } else { 44. }));
+    for t in shown {
+        let el = match t.clone() {
+            HeadTab::Page(n) => tab_el(("shop-tab", n).into(), label(t), n == sel, None, None).on_click(cx.listener(move |_, _, _, cx| {
+                select_tab(n);
+                cx.notify();
+            })),
+            HeadTab::Browse => tab_el(("shop-tab", 1usize).into(), label(t), sel == 1, None, Some(false)).on_click(cx.listener(|_, _, _, cx| {
+                select_tab(1);
+                cx.notify();
+            })),
+            HeadTab::GameShops => tab_el("shop-tab-games".into(), label(t), false, None, Some(menu_open == Some(HeadMenu::GameShops)))
+                .child(gpui::canvas(|b, _, _| HEAD_BOUNDS.with(|m| m.set([Some(b), m.get()[1]])), |_, _, _, _| {}).absolute().size_full())
+                .relative()
+                .on_click(cx.listener(|_, _, _, cx| {
+                    HEAD_MENU.with(|m| m.set(if m.get() == Some(HeadMenu::GameShops) { None } else { Some(HeadMenu::GameShops) }));
                     cx.notify();
-                }))
-                .child(label)
-                .when(caret, |d| d.child(glyph("chevron", 18., tk(idx::TEXT_DEFAULT)))),
+                })),
+            HeadTab::Promo(_, id) => tab_el("shop-tab-promo".into(), label(t), on_promo, Some("tag"), None).on_click(cx.listener(move |_, _, _, cx| {
+                open_collection(id);
+                cx.notify();
+            })),
+        };
+        nav = nav.child(el);
+    }
+    if !hidden.is_empty() {
+        let hidden_sel = hidden.iter().any(|t| matches!(t, HeadTab::Page(n) if *n == sel) || matches!(t, HeadTab::Browse if sel == 1) || matches!(t, HeadTab::Promo(..) if on_promo));
+        nav = nav.child(
+            tab_el("shop-tab-more".into(), more_label, hidden_sel, None, Some(menu_open == Some(HeadMenu::More)))
+                .relative()
+                .child(gpui::canvas(|b, _, _| HEAD_BOUNDS.with(|m| m.set([m.get()[0], Some(b)])), |_, _, _, _| {}).absolute().size_full())
+                .on_click(cx.listener(|_, _, _, cx| {
+                    HEAD_MENU.with(|m| m.set(if m.get() == Some(HeadMenu::More) { None } else { Some(HeadMenu::More) }));
+                    cx.notify();
+                })),
         );
     }
+    let menu = menu_open.and_then(|m| head_menu(m, &hidden, &shops, label));
     let pill = |id: &'static str| {
         div()
             .id(id)
@@ -799,6 +924,64 @@ fn header(width: f32, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl
                         })),
                 ),
         )
+        .children(menu)
+}
+
+fn head_menu(which: HeadMenu, hidden: &[HeadTab], shops: &[GameShop], label: impl Fn(&HeadTab) -> SharedString) -> Option<AnyElement> {
+    use crate::ui::context_menu::{Dismiss, Handler, MenuItem};
+    let bounds = HEAD_BOUNDS.with(Cell::get)[match which {
+        HeadMenu::GameShops => 0,
+        HeadMenu::More => 1,
+    }]?;
+    let close = || HEAD_MENU.with(|m| m.set(None));
+    let game_items = || -> Vec<MenuItem> {
+        shops
+            .iter()
+            .map(|g| {
+                let on_click: Handler = std::rc::Rc::new(move |_: &gpui::ClickEvent, w: &mut Window, _: &mut gpui::App| {
+                    HEAD_MENU.with(|m| m.set(None));
+                    w.refresh();
+                });
+                let leading = match &g.icon {
+                    Some(u) => img(u.clone()).size(z(20.)).rounded(z(4.)).flex_none().into_any_element(),
+                    None => div().size(z(20.)).flex_none().into_any_element(),
+                };
+                MenuItem::Leading { label: g.name.clone(), leading, subtext: None, on_click: Some(on_click) }
+            })
+            .collect()
+    };
+    let items: Vec<MenuItem> = match which {
+        HeadMenu::GameShops => game_items(),
+        HeadMenu::More => hidden
+            .iter()
+            .map(|t| {
+                let target = t.clone();
+                let on_click: Handler = std::rc::Rc::new(move |_: &gpui::ClickEvent, w: &mut Window, _: &mut gpui::App| {
+                    match &target {
+                        HeadTab::Page(n) => select_tab(*n),
+                        HeadTab::Browse => select_tab(1),
+                        HeadTab::Promo(_, id) => open_collection(*id),
+                        HeadTab::GameShops => {}
+                    }
+                    HEAD_MENU.with(|m| m.set(None));
+                    w.refresh();
+                });
+                match t {
+                    HeadTab::GameShops => MenuItem::Submenu { label: label(t), items: game_items(), icon: None, subtext: None, danger: false, on_click: None },
+                    _ => MenuItem::Action { label: label(t), icon: None, subtext: None, danger: false, on_click },
+                }
+            })
+            .collect(),
+    };
+    if items.is_empty() {
+        close();
+        return None;
+    }
+    let dismiss: Dismiss = std::rc::Rc::new(|w: &mut Window, _: &mut gpui::App| {
+        HEAD_MENU.with(|m| m.set(None));
+        w.refresh();
+    });
+    Some(crate::ui::context_menu::render_anchored(gpui::point(bounds.left(), bounds.bottom() + z(4.)), gpui::Anchor::TopLeft, items, dismiss))
 }
 
 fn price_label(shown: &Shown) -> AnyElement {
@@ -1697,6 +1880,32 @@ pub fn render(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoeni
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn game_shops_follow_the_storefront_config() {
+        let cfg = serde_json::json!({"storefronts": [
+            {"application_id": "3", "collectibles_shop_navigation_enabled": true},
+            {"application_id": "4", "collectibles_shop_navigation_enabled": false},
+            {"application_id": "5", "collectibles_shop_navigation_enabled": true}]});
+        assert_eq!(game_shop_ids(&cfg), vec![3, 5]);
+        let v = serde_json::json!({"ids": ["3", "5"], "apps": [{"id": "5", "name": "B", "icon": "h"}, {"id": "3", "name": "A"}]});
+        let g = parse_game_shops(&v);
+        assert_eq!(g.iter().map(|g| g.name.as_ref()).collect::<Vec<_>>(), ["A", "B"]);
+        assert_eq!(g[1].icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/5/h.webp?size=32"));
+        assert!(parse_game_shops(&Value::Null).is_empty());
+    }
+
+    #[test]
+    fn header_tabs_overflow_into_more() {
+        assert_eq!(head_tabs(true, None), vec![HeadTab::Page(0), HeadTab::Browse, HeadTab::Page(ORBS_TAB), HeadTab::GameShops]);
+        let w = [80., 90., 40., 140.];
+        assert_eq!(last_visible_tab(&w, 1000., 50., 32.), 3);
+        assert_eq!(last_visible_tab(&w, 80. + 32. + 90. + 32. + 40. + 32. + 50., 50., 32.), 2);
+        assert_eq!(last_visible_tab(&w, 300., 50., 32.), 1);
+        assert_eq!(last_visible_tab(&w, 10., 50., 32.), 0);
+    }
+
     use super::{discount, parse, search_collapsed, wish_click_pink, wish_click_scale, wish_pulse_scale};
 
     #[test]
