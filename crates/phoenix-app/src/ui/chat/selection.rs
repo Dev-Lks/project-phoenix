@@ -30,7 +30,6 @@ struct Cell {
     len: usize,
     bounds: Bounds<Pixels>,
     layout: TextLayout,
-    view: gpui::EntityId,
 }
 
 #[derive(Clone, Default)]
@@ -78,12 +77,8 @@ pub const BODY_BASE: usize = 1;
 pub const EMBED_BASE: usize = 10_000;
 pub const EMBED_STRIDE: usize = 1_000;
 
-pub fn begin_view(view: gpui::EntityId) {
-    CELLS.with(|c| c.borrow_mut().retain(|c| c.view != view));
-}
-
 pub fn begin_frame(channel: Option<u64>) {
-    CELLS.with(|c| c.borrow_mut().retain(|c| crate::ui::region::kept(c.view)));
+    CELLS.with(|c| c.borrow_mut().clear());
     let changed = SEL.with(|s| {
         let mut s = s.borrow_mut();
         if s.channel != channel {
@@ -179,10 +174,9 @@ pub fn highlight(msg: u64, block: usize, start: usize, len: usize, runs: Vec<Tex
 
 pub fn probe(layout: TextLayout, msg: u64, block: usize, start: usize, len: usize) -> impl IntoElement {
     canvas(
-        move |_, window, _| {
+        move |_, _, _| {
             let bounds = layout.bounds();
-            let view = window.current_view();
-            CELLS.with(|c| c.borrow_mut().push(Cell { msg, block, start, len, bounds, layout: layout.clone(), view }));
+            CELLS.with(|c| c.borrow_mut().push(Cell { msg, block, start, len, bounds, layout: layout.clone() }));
         },
         |_, _, _, _| {},
     )

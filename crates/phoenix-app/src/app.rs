@@ -1972,10 +1972,7 @@ impl Render for PhoenixApp {
         }
         self.chat_sync_style();
         if ui::focus_ring::sync(window, cx) {
-            let e = cx.entity().downgrade();
-            cx.defer(move |cx| {
-                let _ = e.update(cx, |_, cx| cx.notify());
-            });
+            cx.notify();
         }
         let body = match self.screen {
             Screen::Login => ui::login::render(self, window, cx).into_any_element(),
@@ -1984,7 +1981,6 @@ impl Render for PhoenixApp {
                 let title = ui::title_bar::render(self, window, cx).into_any_element();
                 let regions = self.regions.get_or_insert_with(|| ui::region::Regions::new(cx));
                 let rail = regions.rail(ui::region::rail_style());
-                let pane = regions.pane();
                 let notice = crate::demo_account::notice(self, cx)
                     .or_else(|| ui::join_flow::lurker_banner(self, cx))
                     .or_else(|| ui::voice_elsewhere::notice(self, cx))
@@ -2008,7 +2004,7 @@ impl Render for PhoenixApp {
                 };
                 let sidebar = below_notice(ui::sidebar::render(self, cx).into_any_element(), false);
                 let panels = ui::sidebar::panels(self, cx).into_any_element();
-                let pane = below_notice(pane, true);
+                let pane = below_notice(ui::home::main_pane(self, window, cx), true);
                 let left_col = div()
                     .flex_none()
                     .h_full()

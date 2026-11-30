@@ -38,19 +38,10 @@ thread_local! {
     static HL_SUB: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     static ACTIVE: std::cell::RefCell<Option<ActiveMenu>> = const { std::cell::RefCell::new(None) };
     static HOVER_TICKET: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    static ACTIVE_VIEW: std::cell::Cell<Option<gpui::EntityId>> = const { std::cell::Cell::new(None) };
 }
 
 pub fn begin_frame() {
-    if !ACTIVE_VIEW.get().is_some_and(crate::ui::region::kept) {
-        ACTIVE.with(|a| a.borrow_mut().take());
-    }
-}
-
-pub fn begin_view(view: gpui::EntityId) {
-    if ACTIVE_VIEW.get() == Some(view) {
-        ACTIVE.with(|a| a.borrow_mut().take());
-    }
+    ACTIVE.with(|a| a.borrow_mut().take());
 }
 
 pub fn is_open() -> bool {
@@ -821,7 +812,6 @@ pub fn render_anchored_at(pos: Point<Pixels>, corner: gpui::Anchor, items: Vec<M
         move |_, _, w, _| {
             VIEW_H.with(|v| v.set(f32::from(w.viewport_size().height) / f32::from(z(1.))));
             ACTIVE.with(|a| *a.borrow_mut() = Some((nav, pos, kd)));
-            ACTIVE_VIEW.set(Some(w.current_view()));
         },
     )
     .absolute()
