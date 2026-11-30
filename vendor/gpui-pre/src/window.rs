@@ -5821,6 +5821,111 @@ impl Window {
         Ok(())
     }
 
+    /// PHOENIX PATCH (blur): paints `data` like `paint_image`, through the CSS filter chain
+    /// `filter` (its `sigma` in logical pixels). The filtered copy comes from
+    /// `crate::image_blur` and bleeds three deviations past `image_bounds`; only the
+    /// ancestors' content mask clips it. `mask` is a horizontal CSS `mask: linear-gradient(
+    /// 90deg, ...)` as (position, alpha) stops, positions being fractions of the visible
+    /// part of `bounds`; it is drawn as 2 device pixel strips.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    #[allow(clippy::too_many_arguments)]
+    pub fn paint_image_filtered(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        image_bounds: Bounds<Pixels>,
+        data: Arc<RenderImage>,
+        frame_index: usize,
+        grayscale: bool,
+        filter: crate::image_blur::ImageFilter,
+        mask: &[(f32, f32)],
+    ) -> Result<()> {
+        let scale = self.scale_factor();
+        let width = (f32::from(image_bounds.size.width) * scale).round().max(0.) as u32;
+        let height = (f32::from(image_bounds.size.height) * scale).round().max(0.) as u32;
+        let device = crate::image_blur::ImageFilter {
+            sigma: filter.sigma * scale,
+            ..filter
+        };
+        let Some(blurred) = crate::image_blur::blurred(&data, frame_index, width, height, device)
+        else {
+            return self.paint_image(bounds, image_bounds, Corners::default(), data, frame_index, grayscale);
+        };
+        for image in blurred.evicted {
+            self.drop_image(image).log_err();
+        }
+        let pad = px(blurred.pad / scale);
+        let visible = bounds.intersect(&image_bounds).dilate(pad);
+        let padded = image_bounds.dilate(pad);
+        if mask.is_empty() {
+            return self.paint_image(visible, padded, Corners::default(), blurred.image, 0, grayscale);
+        }
+        let mask_box = bounds.intersect(&self.content_mask().bounds);
+        if mask_box.size.width <= Pixels::ZERO {
+            return Ok(());
+        }
+        let alpha_at = |x: Pixels| {
+            let t = (x - mask_box.origin.x) / mask_box.size.width;
+            let first = mask[0];
+            if t <= first.0 {
+                return first.1;
+            }
+            for pair in mask.windows(2) {
+                let ((p0, a0), (p1, a1)) = (pair[0], pair[1]);
+                if t <= p1 {
+                    let span = p1 - p0;
+                    return if span <= 0.0 { a1 } else { a0 + (a1 - a0) * (t - p0) / span };
+                }
+            }
+            mask[mask.len() - 1].1
+        };
+        let strip = px(2.0 / scale);
+        let mut x = visible.origin.x;
+        while x < visible.right() {
+            let next = (x + strip).min(visible.right());
+            let alpha = alpha_at((x + next) / 2.0).clamp(0.0, 1.0);
+            if alpha > 0.0 {
+                let bounds = Bounds::from_corners(point(x, visible.top()), point(next, visible.bottom()));
+                let image = blurred.image.clone();
+                self.with_element_opacity(Some(alpha), |window| {
+                    window.paint_image(bounds, padded, Corners::default(), image, 0, grayscale)
+                })?;
+            }
+            x = next;
+        }
+        Ok(())
+    }
+
+    /// PHOENIX PATCH (blur): CSS `backdrop-filter: blur(sigma)` over `bounds`, clipped to
+    /// `corner_radii`. Paint it before the element's own background and content: what was
+    /// drawn under `bounds` earlier in the frame is blurred, what comes after is not.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    pub fn paint_backdrop_blur(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        sigma: Pixels,
+    ) {
+        self.invalidator.debug_assert_paint();
+        let opacity = self.element_opacity();
+        if sigma <= Pixels::ZERO || opacity <= 0.0 {
+            return;
+        }
+        let scale = self.scale_factor();
+        let blur = crate::BackdropBlur {
+            opacity,
+            order: 0,
+            sigma: f32::from(sigma) * scale,
+            bounds: self.snap_bounds(bounds),
+            content_mask: self.snapped_content_mask(),
+            corner_radii: corner_radii
+                .clamp_radii_for_quad_size(bounds.size)
+                .scale(scale),
+        };
+        self.next_frame.scene.insert_primitive(blur);
+    }
+
     /// PHOENIX PATCH (image sequences): paints `sheet`, a grid of `count` frames with
     /// `columns` frames per row, as one frame of `bounds` size, played at `fps` from
     /// `start` (plus `phase` frames) and held on the last frame. The frame is picked when
