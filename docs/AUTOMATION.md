@@ -124,6 +124,8 @@ With the variable absent, the code is inert: `main` never starts the server or i
 
 ## Phoenix Demo account
 
+Dev only: the account exists only in a dev build (debug profile or the `dev-tools` cargo feature, which the release build never enables) started with `PHX_DEV=1`. Without both, the account switcher is exactly the client's one: no Phoenix Demo entry, no badge, no notice bar, and `switch_account` is refused. The shared instance unit and `demo_test.sh` set `PHX_DEV=1`.
+
 The shared instance starts on the Phoenix Demo account: `automation_host` (and `PHOENIX_MOCK=1`) turn on offline mode before the first frame. In offline mode every REST call, upload, gateway connection and asset download is refused, and protected writes stay off whatever the settings say. The title bar shows a Demo badge.
 
 `phoenix-mcp call switch_account '{"account":"demo"}'` only accepts `demo`. On the shared instance it is a no-op that confirms the account (`state` also reports `"account": "demo"`). On a Phoenix started on the real account it is always refused: only the user switches their own Phoenix, from the account menu (Switch Accounts, then Phoenix Demo).

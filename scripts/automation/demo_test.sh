@@ -4,6 +4,7 @@ BIN=${PHX_BIN:-$HOME/discord-phoenix/int-bin}
 OUT=${1:-./automation-demo}
 mkdir -p "$OUT"
 export PHX_AUTOMATION=1
+export PHX_DEV=1
 export PHX_AUTOMATION_NAME="demo-test-$$"
 export PHX_MCP_SESSION="demo-test-$$"
 "$BIN/automation_host" >"$OUT/host.log" 2>&1 &

@@ -21,6 +21,23 @@ thread_local! {
     static PARKED: RefCell<Option<Parked>> = const { RefCell::new(None) };
 }
 
+pub const DEV_ENV: &str = "PHX_DEV";
+
+pub const BUILT: bool = cfg!(any(debug_assertions, feature = "dev-tools"));
+
+pub fn enabled_with(built: bool, var: Option<&std::ffi::OsStr>) -> bool {
+    built && var.is_some_and(|v| v == "1")
+}
+
+pub fn enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| enabled_with(BUILT, std::env::var_os(DEV_ENV).as_deref()))
+}
+
+pub fn shown() -> bool {
+    enabled() && active()
+}
+
 pub fn active() -> bool {
     phoenix_api::offline::active()
 }
@@ -51,19 +68,19 @@ pub fn saved_user(acct: &crate::saved_accounts::SavedAccount) -> crate::model::U
     }
 }
 
-pub fn targets_for(me: u64, demo: bool, parked: Option<u64>, saved: Vec<crate::saved_accounts::SavedAccount>) -> Vec<crate::model::User> {
+pub fn targets_for(offer: bool, me: u64, demo: bool, parked: Option<u64>, saved: Vec<crate::saved_accounts::SavedAccount>) -> Vec<crate::model::User> {
     if demo {
         return saved.iter().filter(|a| Some(a.id) == parked).map(saved_user).collect();
     }
     let mut out: Vec<_> = saved.iter().filter(|a| a.id != me && a.id != ID).map(saved_user).collect();
-    if me != ID {
+    if offer && me != ID {
         out.push(user());
     }
     out
 }
 
 pub fn targets(me: u64) -> Vec<crate::model::User> {
-    targets_for(me, active(), parked_id(), crate::saved_accounts::load())
+    targets_for(enabled(), me, active(), parked_id(), crate::saved_accounts::load())
 }
 
 pub fn badge() -> gpui::Div {
@@ -124,7 +141,7 @@ pub fn user() -> crate::model::User {
 pub fn notice(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
     use crate::theme::{c, generated::idx, m, tok, z};
     use gpui::{InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div};
-    if !active() {
+    if !shown() {
         return None;
     }
     parked_id()?;
@@ -187,7 +204,7 @@ impl PhoenixApp {
     }
 
     pub fn enter_demo(&mut self, cx: &mut Context<Self>) {
-        if active() {
+        if active() || !enabled() {
             return;
         }
         let Some(sink) = fresh_sink() else { return };
@@ -290,9 +307,19 @@ mod tests {
         let other = 500_000_000_000_000_000;
         let list = || vec![saved(real), saved(other)];
         let ids = |v: Vec<crate::model::User>| v.into_iter().map(|u| u.id.0).collect::<Vec<_>>();
-        assert_eq!(ids(targets_for(real, false, None, list())), vec![other, ID]);
-        assert_eq!(ids(targets_for(ID, true, Some(real), list())), vec![real]);
-        assert!(targets_for(ID, true, None, list()).is_empty());
+        assert_eq!(ids(targets_for(true, real, false, None, list())), vec![other, ID]);
+        assert_eq!(ids(targets_for(false, real, false, None, list())), vec![other]);
+        assert_eq!(ids(targets_for(true, ID, true, Some(real), list())), vec![real]);
+        assert!(targets_for(true, ID, true, None, list()).is_empty());
+    }
+
+    #[test]
+    fn the_demo_account_needs_a_dev_build_and_phx_dev() {
+        let one = std::ffi::OsStr::new("1");
+        assert!(enabled_with(true, Some(one)));
+        assert!(!enabled_with(false, Some(one)));
+        assert!(!enabled_with(true, None));
+        assert!(!enabled_with(true, Some(std::ffi::OsStr::new("0"))));
     }
 
     #[test]

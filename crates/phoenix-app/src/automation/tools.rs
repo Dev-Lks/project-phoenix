@@ -359,6 +359,9 @@ pub fn switch_account_allowed(offline: bool, demo_active: bool, target: &str) ->
 }
 
 fn switch_account(cx: &Ctx, target: &str, app: &mut App) -> Result<Value, String> {
+    if !crate::demo_account::enabled() {
+        return Err(format!("refused: the Phoenix Demo account needs a dev build with {}=1", crate::demo_account::DEV_ENV));
+    }
     let changed = switch_account_allowed(cx.offline, crate::demo_account::active(), target)?;
     if changed {
         cx.app.update(app, |a, cx| a.enter_demo(cx));

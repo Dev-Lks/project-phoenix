@@ -59,7 +59,7 @@ fn account_card(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div {
                             .items_center()
                             .gap(z(8.))
                             .child(name)
-                            .when(crate::demo_account::active(), |d| d.child(crate::demo_account::badge())),
+                            .when(crate::demo_account::shown(), |d| d.child(crate::demo_account::badge())),
                     )
                     .child(
                         div()

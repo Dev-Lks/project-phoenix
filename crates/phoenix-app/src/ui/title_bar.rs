@@ -204,7 +204,7 @@ pub fn render(app: &PhoenixApp, window: &gpui::Window, cx: &mut Context<PhoenixA
                 .flex()
                 .items_center()
                 .gap(z(12.))
-                .when(crate::demo_account::active(), |d| d.child(div().id("title-demo").child(crate::demo_account::badge())))
+                .when(crate::demo_account::shown(), |d| d.child(div().id("title-demo").child(crate::demo_account::badge())))
                 .when(crate::automation::enabled(), |d| {
                     d.child(
                         div()

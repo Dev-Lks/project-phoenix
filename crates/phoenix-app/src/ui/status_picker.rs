@@ -225,7 +225,7 @@ fn accounts_submenu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Sta
                 .font_weight(FontWeight::NORMAL)
                 .child(name),
         )
-        .when(crate::demo_account::active(), |d| d.child(crate::demo_account::badge()))
+        .when(crate::demo_account::shown(), |d| d.child(crate::demo_account::badge()))
         .child(svg().path(crate::icons::path("circle-check")).size(z(20.)).flex_none().text_color(c(tok(idx::BRAND_500))))
         .on_click(cx.listener(|a, _, w, cx| {
             set_accounts_sub(false, w);

@@ -667,7 +667,9 @@ impl PhoenixApp {
             return;
         }
         if id == crate::demo_account::ID {
-            self.enter_demo(cx);
+            if crate::demo_account::enabled() {
+                self.enter_demo(cx);
+            }
             return;
         }
         if crate::demo_account::active() {
