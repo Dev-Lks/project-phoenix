@@ -659,6 +659,10 @@ impl Backend for MockBackend {
         let v = crate::mock_showcase::emoji_source(emoji.0);
         Box::pin(async move { Ok(v) })
     }
+    fn sticker_json(&self, sticker: Id, guild: bool) -> BoxFuture<serde_json::Value> {
+        let v = crate::mock_showcase::sticker_json(sticker.0, guild);
+        Box::pin(async move { Ok(v) })
+    }
     fn premium_tier2(&self) -> bool {
         std::env::var_os("PHX_NO_PREMIUM").is_none()
     }

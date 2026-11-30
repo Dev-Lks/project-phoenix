@@ -190,7 +190,7 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
     push(5, Message { attachments: vec![at(AttachmentKind::File, "phoenix-0.1.0.tar.gz", 0, 0, 4_213_337)], ..Default::default() }, &mut out);
     push(
         5,
-        Message { attachments: vec![Attachment { filename: "Wumpus wave".into(), kind: AttachmentKind::Sticker(crate::media::StickerFormat::Png), ..Default::default() }], ..Default::default() },
+        Message { attachments: vec![Attachment { filename: "Wumpus wave".into(), url: crate::media::lottie::url(WUMPUS_WAVE), kind: AttachmentKind::Sticker(crate::media::StickerFormat::Lottie), ..Default::default() }], ..Default::default() },
         &mut out,
     );
     push(
@@ -319,6 +319,16 @@ fn media(name: &str) -> SharedString {
     match std::env::var("PHX_MOCK_MEDIA_DIR").map(|d| format!("{d}/{png}")) {
         Ok(p) if std::path::Path::new(&p).exists() => format!("local/{p}").into(),
         _ => format!("https://example.invalid/{name}").into(),
+    }
+}
+
+pub const WUMPUS_WAVE: u64 = 749054660769218631;
+
+pub fn sticker_json(sticker: u64, guild: bool) -> serde_json::Value {
+    match (sticker, guild) {
+        (WUMPUS_WAVE, false) => serde_json::json!({"id": WUMPUS_WAVE.to_string(), "name": "Wumpus wave", "description": "Hi from the demo server", "tags": "wave", "format_type": 3, "guild_id": "9002"}),
+        (WUMPUS_WAVE, true) => serde_json::json!({"id": "9002", "name": "Secret Garden", "icon": null, "features": [], "stickers": []}),
+        _ => serde_json::Value::Null,
     }
 }
 
