@@ -1,6 +1,6 @@
 # Road to 1:1: the todo list
 
-**Progress: 80%** of a 1:1 match with the official Discord client (2026).
+**Progress: 82%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed
@@ -9,7 +9,7 @@ We listed everything the 2026 client offers: pages, views, modals, popouts, menu
 
 - Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
 - Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 83.4 / 104 = 80%.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 85.4 / 104 = 82%.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -20,7 +20,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | States | 100% |
 | Account | 90% |
 | Profiles | 87% |
-| Chat | 85% |
+| Chat | 92% |
 | Menus | 80% |
 | Settings | 80% |
 | Themes | 80% |
@@ -68,9 +68,9 @@ A box is checked only after the full path below. No shortcuts.
 - [x] Channel list, categories, unreads
 - [x] Window chrome, title bar
 - [x] Quick switcher (Ctrl+K)
-- [ ] 🟢 Keyboard shortcuts (85%). Files: `shortcuts.rs`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
+- [ ] 🟢 Keyboard shortcuts (90%). Files: `shortcuts.rs`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
   - [x] Soundboard shortcut (Ctrl+Shift+B toggles the picker in a call, like `SEARCH_SOUNDBOARD` → `TOGGLE_SOUNDBOARD`)
-  - [ ] Voice message shortcut (opens a placeholder today)
+  - [x] Voice message shortcut (Alt+R opens the recorder, `RECORD_VOICE_MESSAGE`)
   - [ ] Easter eggs
 - [x] Add a server (wt/discovery). Files: `ui/add_server.rs`, `ui/guild_template.rs`, `ui/invite.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
   - [x] Join with an invite
@@ -127,7 +127,7 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟡 Polls (60%). Files: `ui/components.rs`, `ui/chat/composer.rs`. Parity: [docs/parity/message-content.md](parity/message-content.md)
   - [x] Display
   - [ ] Create a poll from the composer
-- [ ] 🔴 Voice messages: recording with Alt+R (0%, placeholder). Files: `ui/chat/composer.rs`, `phoenix-voice`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
+- [x] 🔴 Voice messages: Alt+R and "+" menu, recording with the chosen microphone, live waveform, 20 min limit, Ogg Opus upload with `waveform` / `duration_secs` and `IS_VOICE_MESSAGE`, player with waveform, speed and seeking (701bd0d57, 924bef2a1, 9b711efd1; real send and playback in #phoenix on 2026-11-28, real-account renders 2026-11-30). Files: `ui/chat/voice_message.rs`, `phoenix-voice/src/audio/voice_message.rs`. Parity: [docs/parity/voice-messages.md](parity/voice-messages.md)
 - [ ] 🟡 Forums (70%). Files: `ui/forum.rs`. Parity: [docs/parity/forum.md](parity/forum.md)
   - [ ] Follow a post
   - [ ] Action bar reactions

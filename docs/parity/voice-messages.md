@@ -109,3 +109,14 @@ A reply to the voice message was sent from the official client ("[Test Phoenix] 
 client officiel — réponse à un message vocal") and the voice message was pinned for the pins check,
 then unpinned. `real_shots` takes `PHX_VMSG=pos:F | play:F | volume:F | modal:<channel>` (silent,
 in memory only) to render those states on the real account.
+
+## Check of 2026-11-30
+
+* Drag to cancel: the desktop recorder (`bar_bWT6VE`) has none. The lock pill and slide constants
+  (`VOICE_MESSAGE_RECORDING_LOCK_PILL_*`, `*_ANDROID`, `*_IOS` in `web.55063002a61599e3.js`) belong to the
+  mobile hold-to-record flow; on desktop the recording is cancelled with the trash button.
+* Microphone: `Recorder::start` opens `voice::prefs().input_device`, the device chosen in Voice & Video.
+* Real account: `real_shots` with `PHX_JUMP` on the 10 s voice message of 2026-11-28 (1576191696453116087),
+  `PHX_VMSG=pos:0` and `play:0.45`, matches the 2026-11-25 crops (private compare folder `voicemsg/`).
+* The TODO row was still at 0 % although the flow was merged on 2026-11-24 and verified by a real send on
+  2026-11-28 (`docs/PROGRESS.md` row 60); it is now checked.
