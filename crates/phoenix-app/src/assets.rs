@@ -310,6 +310,7 @@ fn svg_for(path: &str) -> Option<&'static str> {
         "icons/rules-channel.svg" => s!(r#"<path d="M18 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h11v-3H8a2 2 0 0 0-2 2m12-2V4M8 10l2 2 4-4"/>"#),
         "icons/quests.svg" => s!(r#"<path d="M5 4h14v6a7 7 0 0 1-14 0zM9 21h6M12 17v4M8 9h8"/>"#),
         "icons/note.svg" => s!(r#"<path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7M7 8h6M7 12h8M7 16h4M19 14v8M15 18h8"/>"#),
+        "icons/note-filled.svg" => s!(r#"<path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V10l-7-7ZM7 8h6M7 12h10M7 16h8"/>"#),
         "icons/user-check.svg" => s!(r#"<circle cx="11" cy="7" r="4"/><path d="M3 21a8 8 0 0 1 11-7.4M15 18l2 2 4-4"/>"#),
         "icons/user-clock.svg" => s!(r#"<circle cx="11" cy="7" r="4"/><path d="M3 21a8 8 0 0 1 10-7.7"/><circle cx="18" cy="18" r="4"/><path d="M18 16v2l1.2 1.2"/>"#),
         "icons/ribbon.svg" => s!(r#"<circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/>"#),
