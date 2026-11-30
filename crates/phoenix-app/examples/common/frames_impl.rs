@@ -112,17 +112,120 @@ impl Probe<'_> {
             times.push(t.elapsed().as_micros() as u64);
         }
         let (a1, b1) = counts();
-        let over = times.iter().filter(|t| **t > 16_000).count();
-        times.sort_unstable();
+        let stats = stats(&mut times);
         println!(
-            "{name} p50_us={} p95_us={} max_us={} over16={over}/{frames} allocs={} bytes={}",
-            times[frames / 2],
-            times[frames * 95 / 100],
-            times[frames - 1],
+            "{name} {stats} allocs={} bytes={}",
             (a1 - a0) / frames as u64,
             (b1 - b0) / frames as u64
         );
     }
+}
+
+fn stats(times: &mut [u64]) -> String {
+    let n = times.len();
+    let over = |limit: u64| times.iter().filter(|t| **t > limit).count();
+    let (o8, o16) = (over(8_333), over(16_000));
+    times.sort_unstable();
+    format!(
+        "p50_us={} p95_us={} p99_us={} max_us={} over8={o8}/{n} over16={o16}/{n}",
+        times[n / 2],
+        times[n * 95 / 100],
+        times[(n * 99 / 100).min(n - 1)],
+        times[n - 1]
+    )
+}
+
+fn roles_scenes(p: &mut Probe, v: &Entity<PhoenixApp>) {
+    use phoenix_app::ui::modals::server_settings as ss;
+    let pick = p.cx.update(|cx| {
+        let a = v.read(cx);
+        a.guilds
+            .iter()
+            .filter(|g| ss::visible(a, g.id, "menu.gs.roles"))
+            .max_by_key(|g| (g.owner == Some(a.me.id), a.roles.get(&g.id).map_or(0, Vec::len)))
+            .map(|g| (g.id, a.roles.get(&g.id).cloned().unwrap_or_default()))
+    });
+    let Some((guild, roles)) = pick else {
+        println!("roles_scenes=skipped");
+        return;
+    };
+    let mut json: Vec<serde_json::Value> = roles
+        .iter()
+        .filter(|r| r.id != guild)
+        .map(|r| {
+            serde_json::json!({
+                "id": r.id.0.to_string(),
+                "name": r.name.to_string(),
+                "color": r.color.unwrap_or(0),
+                "position": r.position,
+                "hoist": r.hoist,
+                "managed": r.managed,
+                "permissions": "8",
+            })
+        })
+        .collect();
+    while json.len() < 24 {
+        let n = json.len() as u64;
+        json.push(serde_json::json!({"id": (900_000 + n).to_string(), "name": format!("Role {n}"), "color": 0x5865f2 + n as u32 * 4099, "position": 100 + n, "permissions": "0"}));
+    }
+    json.push(serde_json::json!({"id": guild.0.to_string(), "name": "@everyone", "position": 0, "permissions": "104324673"}));
+    let ids: Vec<u64> = json.iter().filter_map(|r| r["id"].as_str()?.parse().ok()).filter(|id| *id != guild.0).collect();
+    let open = |p: &mut Probe| {
+        let json = json.clone();
+        p.cx.update(|cx| {
+            v.update(cx, |app, cx| {
+                app.open_server_settings(guild, ss::section_index("menu.gs.roles"), cx);
+                ss::with_state(|s| {
+                    s.pending.remove("roles");
+                    s.data.insert("roles", serde_json::Value::Array(json));
+                });
+                cx.notify();
+            })
+        });
+    };
+    let close = |p: &mut Probe| {
+        phoenix_app::actions::close_modal();
+        p.cx.update_window(p.win, |_, window, _| window.refresh()).ok();
+    };
+    p.live("open_roles", 240, |p, i| match i % 60 {
+        0 => open(p),
+        40 => close(p),
+        _ => {}
+    });
+    open(p);
+    for _ in 0..10 {
+        p.frame();
+    }
+    println!("roles_open={} roles={}", ss::with_state(|_| ()).is_some(), ids.len());
+    let n = ids.len().max(1);
+    p.measure("drag_roles", 120, |_, i| {
+        ss::with_state(|s| s.drag = Some(ss::roles::Drag { id: ids[0], over: (i / 2) % n }));
+    });
+    ss::with_state(|s| s.drag = None);
+    p.measure("switch_role", 60, |p, i| {
+        let id = ids[i % n];
+        p.cx.update(|cx| v.update(cx, |app, cx| ss::roles::open_role(id, app, cx)));
+    });
+    ss::with_state(|s| {
+        if let Some(e) = s.role.as_mut() {
+            e.tab = ss::roles::Tab::Permissions;
+        }
+    });
+    for _ in 0..5 {
+        p.frame();
+    }
+    let queries = ["m", "ma", "man", "mana", "manag", "manage", "manage r", "manage ro", "manage", "", "s", "se", "sen", "send", ""];
+    p.measure("search_permissions", 60, |p, i| {
+        let q = queries[i % queries.len()];
+        p.cx.update_window(p.win, |_, window, cx| {
+            if let Some(input) = ss::with_state(|s| s.role.as_ref().and_then(|e| e.perm_search.clone())).flatten() {
+                input.update(cx, |st, cx| st.set_value(q, window, cx));
+            }
+        })
+        .ok();
+    });
+    close(p);
+    p.frame();
 }
 
 fn toggle_soundboard(p: &mut Probe, v: &Entity<PhoenixApp>) {
@@ -160,15 +263,8 @@ impl Probe<'_> {
         }
         let cpu = (cpu_secs() - c0) / w0.elapsed().as_secs_f64() * 100.;
         let total: u64 = times.iter().sum();
-        let over = times.iter().filter(|t| **t > 16_000).count();
-        times.sort_unstable();
-        println!(
-            "{name} p50_us={} p95_us={} max_us={} mean_us={} over16={over}/{frames} cpu_pct={cpu:.1}",
-            times[frames / 2],
-            times[frames * 95 / 100],
-            times[frames - 1],
-            total / frames as u64
-        );
+        let stats = stats(&mut times);
+        println!("{name} {stats} mean_us={} cpu_pct={cpu:.1}", total / frames as u64);
     }
 }
 
@@ -386,6 +482,7 @@ pub fn run() -> anyhow::Result<()> {
     p.measure("scroll_emoji_picker_back", 150, |p, _| p.input(wheel(1000., 450., 120.)));
     p.measure("hover_emoji_picker", 150, |p, i| p.input(mouse(820. + (i % 9) as f32 * 40., 400. + (i / 9 % 5) as f32 * 40.)));
     p.cx.update_window(p.win, |_, window, cx| v.update(cx, |app, cx| phoenix_app::ui::pickers::close(app, window, cx)))?;
+    roles_scenes(&mut p, &v);
     let voice = p.cx.update(|cx| v.read(cx).channels.values().find(|c| c.kind == phoenix_app::model::ChannelKind::Voice).map(|c| c.id));
     if let Some(ch) = voice {
         p.cx.update(|cx| v.update(cx, |app, cx| app.join_voice_without_sound(ch, cx)));
