@@ -15,6 +15,16 @@ pub fn align<E: Styled>(e: E, text: &str) -> E {
     }
 }
 
+pub fn words(text: SharedString) -> Div {
+    if !crate::i18n::is_rtl() || !has_rtl(&text) {
+        return gpui::div().child(text);
+    }
+    gpui::div()
+        .flex()
+        .flex_row_reverse()
+        .children(text.split_inclusive(' ').map(|w| gpui::div().child(SharedString::from(w.to_owned()))).collect::<Vec<_>>())
+}
+
 pub fn sentence(text: SharedString) -> Div {
     let core = text.trim_end();
     let word = core.trim_end_matches(|ch: char| ch.is_ascii_punctuation() || matches!(ch, '،' | '؛' | '؟' | '…'));

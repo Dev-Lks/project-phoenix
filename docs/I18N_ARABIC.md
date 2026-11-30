@@ -93,3 +93,4 @@ Brief agent (étape 0 + 1, premier lot) : ajouter `ar` à `LANGUAGES` après `ko
 - 30/11 nuit (lot 14) : `bidi::sentence` sépare la ponctuation finale des descriptions des Paramètres en arabe (rangée inversée). Traduits : barre d'actions de pièces jointes, appel, sondages, boîte de réception, forums. Couverture : 3685 clés (56,6 %).
 - 30/11 nuit (lot 15) : scène (stage), invitations et cartes d'invitation, événements, clips et overlay, Nitro. Couverture : 3982 clés environ (61 %).
 - 30/11 nuit (lot 16) : rendu MCP du lot 15 (modale d'invitation OK) ; traduits : salons et rôles (`community.*`), erreurs hors ligne, assistant Communauté (`com2.*`), boutique, quêtes. Couverture : 4209 clés environ.
+- 30/11 nuit (lot 18) : compteurs de la carte d'invitation rendus mot par mot en arabe (`bidi::words`), le nombre disparaissait ; carte d'invitation de démo prouvée. Traduits : notifications, commandes slash, parcours d'adhésion. Couverture : environ 66 %.
