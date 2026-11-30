@@ -53,6 +53,15 @@ impl DiscordBackend {
     }
 }
 
+impl DiscordBackend {
+    pub(super) fn games_autocomplete_impl(&self, query: String) -> BoxFuture<Vec<crate::ui::game_mention::GameHit>> {
+        self.with_session(move |_, s| async move {
+            let v = s.rest.request_json(Method::GET, &crate::ui::game_mention::path(&query), None).await.map_err(api_err)?;
+            Ok(crate::ui::game_mention::parse(&v))
+        })
+    }
+}
+
 pub(crate) fn shape_of(v: &Value) -> String {
     match v {
         Value::Object(o) => format!("{{{}}}", o.iter().map(|(k, x)| format!("{k}:{}", shape_of(x))).collect::<Vec<_>>().join(",")),

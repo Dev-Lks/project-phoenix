@@ -1423,6 +1423,9 @@ impl Backend for DiscordBackend {
     fn games(&self, ids: Vec<u64>) -> BoxFuture<Vec<crate::ui::profile_games::Game>> {
         self.games_impl(ids)
     }
+    fn games_autocomplete(&self, query: String) -> BoxFuture<Vec<crate::ui::game_mention::GameHit>> {
+        self.games_autocomplete_impl(query)
+    }
     fn recent_activity(&self, user: Id) -> BoxFuture<Vec<crate::ui::settings::profile_activity::RecentGame>> {
         self.recent_activity_impl(user)
     }

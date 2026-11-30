@@ -32,6 +32,7 @@ pub enum Kind {
     Emoji,
     Mention,
     Channel,
+    Game,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -40,6 +41,8 @@ pub enum Item {
     User(Id),
     Role { id: Id, name: SharedString, color: Option<u32> },
     Everyone(&'static str),
+    GameEntry,
+    Game(crate::ui::game_mention::GameHit),
     Channel(Id),
     Sticker { data: StickerData, source: Option<SharedString>, similar: Option<SharedString> },
 }
@@ -152,6 +155,9 @@ pub fn suggestions(app: &PhoenixApp, kind: Kind, q: &str) -> Vec<Item> {
                         scored.push((if q.is_empty() { 6 } else { 1 }, e.into(), Item::Everyone(e)));
                     }
                 }
+                if crate::ui::game_mention::enabled(app) && "game".starts_with(&q) {
+                    scored.push((if q.is_empty() { 6 } else { 1 }, "game".into(), Item::GameEntry));
+                }
             } else if let Some(msgs) = app.selected_channel.and_then(|c| app.messages.get(&c)) {
                 for m in msgs.msgs.iter().rev().take(200) {
                     consider(m.author, &mut scored);
@@ -178,7 +184,25 @@ pub fn suggestions(app: &PhoenixApp, kind: Kind, q: &str) -> Vec<Item> {
             scored.sort_by_key(|(s, p, _)| (*s, *p));
             scored.into_iter().take(MAX).map(|(_, _, i)| i).collect()
         }
+        Kind::Game => crate::ui::game_mention::closest(&q).map(|(_, r)| r).unwrap_or_default().into_iter().map(Item::Game).collect(),
     }
+}
+
+fn game_items(hits: Vec<crate::ui::game_mention::GameHit>) -> Vec<Item> {
+    hits.into_iter().map(Item::Game).collect()
+}
+
+pub fn games_arrived(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    let Some(a) = cx.try_global::<Autocomplete>().and_then(|a| a.active.as_ref()) else { return };
+    if a.kind != Kind::Game {
+        return;
+    }
+    let items = game_items(crate::ui::game_mention::closest(&a.query).map(|(_, r)| r).unwrap_or_default());
+    if let Some(a) = cx.global_mut::<Autocomplete>().active.as_mut() {
+        a.selected = a.selected.min(items.len().saturating_sub(1));
+        a.items = items;
+    }
+    cx.notify();
 }
 
 fn sticker_matches(app: &PhoenixApp, q: &str, cx: &App) -> Vec<Item> {
@@ -231,13 +255,20 @@ pub fn refresh(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoen
         let s = target(app, edit).read(cx);
         (s.value().to_string(), s.cursor())
     };
-    let next = token_at(&text, cursor).and_then(|(kind, query, start)| {
+    let game = crate::ui::game_mention::enabled(app).then(|| crate::ui::game_mention::query_at(&text, cursor)).flatten();
+    let next = if let Some((query, start)) = game {
+        let items = game_items(crate::ui::game_mention::results(app, &query, cx));
+        Some(Active { kind: Kind::Game, query, start, end: cursor, items, selected: 0, edit })
+    } else {
+        None
+    };
+    let next = next.or_else(|| token_at(&text, cursor).and_then(|(kind, query, start)| {
         let mut items = suggestions(app, kind, &query);
         if kind == Kind::Emoji && app.prefs.synced.flag("ac-stickers") {
             items = with_stickers(items, sticker_matches(app, &query, cx));
         }
         (!items.is_empty()).then_some(Active { kind, query, start, end: cursor, items, selected: 0, edit })
-    });
+    }));
     if next.as_ref().is_some_and(|a| a.kind == Kind::Emoji) && cx.has_global::<Pickers>() {
         crate::ui::pickers::sticker::load_packs(app, cx);
     }
@@ -255,6 +286,8 @@ pub fn insertion(app: &PhoenixApp, item: &Item, tone: u8) -> String {
         Item::User(id) => format!("<@{}>", id.0),
         Item::Role { id, .. } => format!("<@&{}>", id.0),
         Item::Everyone(e) => format!("@{e}"),
+        Item::GameEntry => crate::ui::game_mention::SENTINEL.to_owned(),
+        Item::Game(g) => crate::ui::game_mention::token(g.id),
         Item::Channel(id) => {
             let _ = app;
             format!("<#{}>", id.0)
@@ -293,6 +326,9 @@ pub fn on_key(app: &mut PhoenixApp, key: &str, _shift: bool, window: &mut Window
         return false;
     }
     let (n, sel) = (a.items.len(), a.selected);
+    if n == 0 {
+        return false;
+    }
     match key {
         "up" | "down" => {
             let next = if key == "up" { (sel + n - 1) % n } else { (sel + 1) % n };
@@ -371,12 +407,13 @@ pub fn render(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -
 }
 
 fn popup(app: &PhoenixApp, max_h: f32, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let a = cx.try_global::<Autocomplete>()?.active.as_ref()?;
+    let a = cx.try_global::<Autocomplete>()?.active.as_ref().filter(|a| !a.items.is_empty())?;
     let tone = cx.try_global::<Pickers>().map(|p| p.prefs.tone).unwrap_or(0);
     let title: SharedString = match a.kind {
         Kind::Emoji => crate::t!("ac.emoji", q = a.query),
         Kind::Mention => if a.query.is_empty() { crate::t!("members.members") } else { crate::t!("ac.members", q = a.query) },
         Kind::Channel => if a.query.is_empty() { crate::t!("ac.text_channels") } else { crate::t!("ac.channels", q = a.query) },
+        Kind::Game => if a.query.trim().is_empty() { crate::t!("ac.games") } else { crate::t!("ac.games_matching", q = a.query) },
     };
     let mut rows: Vec<AnyElement> = Vec::new();
     let mut selected_child = 0;
@@ -427,6 +464,15 @@ fn popup(app: &PhoenixApp, max_h: f32, cx: &mut Context<PhoenixApp>) -> Option<A
                 div().w(z(16.)).child("@").into_any_element(),
                 format!("@{e}").into(),
                 Some(if *e == "here" { crate::t!("ac.here") } else { crate::t!("ac.everyone") }),
+            ),
+            Item::GameEntry => (div().w(z(16.)).child("@").into_any_element(), "@game".into(), Some(crate::t!("ac.game_entry"))),
+            Item::Game(g) => (
+                match &g.icon {
+                    Some(u) => gpui::img(u.clone()).size(z(16.)).into_any_element(),
+                    None => div().size(z(16.)).into_any_element(),
+                },
+                g.name.clone(),
+                None,
             ),
             Item::Channel(id) => {
                 let ch = app.channels.get(id);

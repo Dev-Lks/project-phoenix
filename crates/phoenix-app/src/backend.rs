@@ -375,6 +375,9 @@ pub trait Backend: Send + Sync + 'static {
     fn games(&self, _ids: Vec<u64>) -> BoxFuture<Vec<crate::ui::profile_games::Game>> {
         Box::pin(async { Ok(Vec::new()) })
     }
+    fn games_autocomplete(&self, _query: String) -> BoxFuture<Vec<crate::ui::game_mention::GameHit>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
     fn recent_activity(&self, _user: Id) -> BoxFuture<Vec<crate::ui::settings::profile_activity::RecentGame>> {
         Box::pin(async { Ok(Vec::new()) })
     }
