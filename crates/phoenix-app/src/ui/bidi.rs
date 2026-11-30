@@ -146,7 +146,7 @@ mod tests {
         let t = "مرحبا بكم 😀";
         let ws = words(t);
         let e = t.find('😀').unwrap();
-        let levels = item_levels(t, &ws, &[e..t.len()], false);
+        let levels = item_levels(t, &ws, std::slice::from_ref(&(e..t.len())), false);
         assert_eq!(levels, vec![1, 1, 0]);
         assert_eq!(visual_order(&levels), vec![1, 0, 2]);
     }
@@ -156,7 +156,7 @@ mod tests {
         let t = "مرحبا 😀 بكم";
         let ws = words(t);
         let e = t.find('😀').unwrap();
-        let levels = item_levels(t, &ws, &[e..e + '😀'.len_utf8()], false);
+        let levels = item_levels(t, &ws, std::slice::from_ref(&(e..e + '😀'.len_utf8())), false);
         assert_eq!(levels, vec![1, 1, 1]);
         assert_eq!(visual_order(&levels), vec![2, 1, 0]);
     }
