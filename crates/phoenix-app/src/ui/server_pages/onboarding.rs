@@ -2734,7 +2734,7 @@ fn review_step(c: &Ctx, cx: &mut Context<PhoenixApp>) -> AnyElement {
                                     })
                                 }),
                         ),
-                ),
+                )
     });
     let rows = div()
         .w_full()
