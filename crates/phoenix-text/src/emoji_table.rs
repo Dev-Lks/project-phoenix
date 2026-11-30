@@ -1,4 +1,4 @@
-pub use super::emoji_data::EMOJI;
+pub use crate::emoji_data::EMOJI;
 
 pub const CATEGORIES: [&str; 8] = [
     "People",

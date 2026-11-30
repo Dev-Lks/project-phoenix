@@ -5,19 +5,12 @@ use gpui::{Context, SharedString};
 use serde_json::Value;
 
 use crate::app::PhoenixApp;
+pub use phoenix_backend::types::game_mention::{GameHit};
 
 pub const FILTER_GROUP: &str = "default";
 pub const SETTING: &str = "ac-games";
 pub const SENTINEL: &str = "@game";
 pub const MAX_QUERY: usize = 100;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GameHit {
-    pub id: u64,
-    pub name: SharedString,
-    pub icon: Option<SharedString>,
-    pub platforms: Vec<SharedString>,
-}
 
 #[derive(Default)]
 struct Cache {

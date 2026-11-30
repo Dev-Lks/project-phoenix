@@ -1,45 +1,6 @@
 use parking_lot::RwLock;
 use serde_json::Value;
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Source {
-    pub brand: String,
-    pub sub: String,
-    pub default: bool,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ReceiptIcon {
-    Nitro,
-    NitroBasic,
-    #[default]
-    Shop,
-    Application,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Payment {
-    pub id: String,
-    pub date: String,
-    pub description: String,
-    pub amount: String,
-    pub orbs: bool,
-    pub icon: ReceiptIcon,
-    pub gift: bool,
-    pub subtotal: Option<String>,
-    pub tax: String,
-    pub total: String,
-    pub refunded: Option<String>,
-    pub source: Option<String>,
-    pub refund: Option<Refund>,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Refund {
-    pub policy: u64,
-    pub eligible: bool,
-    pub window: Option<(u64, u64)>,
-}
+pub use phoenix_backend::types::billing::{Source, ReceiptIcon, Payment, Refund, History, Billing};
 
 pub const POLICY_GIFT: u64 = 2;
 pub const POLICY_IN_GAME: u64 = 5;
@@ -55,21 +16,6 @@ fn parse_refund(v: &Value) -> Option<Refund> {
 pub const FIRST_PAGE: u32 = 30;
 pub const NEXT_PAGE: u32 = 10;
 pub const PER_PAGE: usize = 10;
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct History {
-    pub receipts: Vec<Payment>,
-    pub cursor: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Billing {
-    pub country: Option<String>,
-    pub sources: Vec<Source>,
-    pub payments: Vec<Payment>,
-    pub cursor: Option<String>,
-    pub failed: bool,
-}
 
 static DATA: RwLock<Option<Billing>> = RwLock::new(None);
 

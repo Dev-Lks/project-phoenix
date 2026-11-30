@@ -1,15 +1,7 @@
 use gpui::SharedString;
 use parking_lot::RwLock;
 use serde_json::{Value, json};
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Session {
-    pub id_hash: String,
-    pub os: Option<String>,
-    pub platform: Option<String>,
-    pub location: Option<String>,
-    pub last_used: i64,
-}
+pub use phoenix_backend::types::sessions::{Session};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

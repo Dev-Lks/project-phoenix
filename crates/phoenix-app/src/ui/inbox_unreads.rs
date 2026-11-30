@@ -1,4 +1,5 @@
 use crate::model::{Id, Message};
+pub use phoenix_backend::types::inbox::{Kind, Entry};
 
 const DISCORD_EPOCH_MS: u64 = 1_420_070_400_000;
 const DAY_MS: u64 = 86_400_000;
@@ -13,13 +14,6 @@ pub enum Notify {
     #[default]
     Default,
     Nothing,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Messages,
-    Forum,
-    GuildEvents,
 }
 
 #[derive(Clone, Debug)]
@@ -39,17 +33,6 @@ pub struct Candidate {
     pub favorite: bool,
     pub unreads_all: bool,
     pub notify: Notify,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Entry {
-    pub channel: Id,
-    pub guild: Option<Id>,
-    pub kind: Kind,
-    pub oldest_read: Id,
-    pub newest: Id,
-    pub mentions: u32,
-    pub sort: u8,
 }
 
 pub fn snowflake_ms(id: u64) -> u64 {

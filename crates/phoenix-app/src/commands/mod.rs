@@ -18,6 +18,7 @@ use crate::{
     backend::ReadyData,
     model::{Id, Message},
 };
+pub use phoenix_backend::types::events::{GuildEvent};
 
 fn session_slot() -> &'static Mutex<String> {
     static S: OnceLock<Mutex<String>> = OnceLock::new();
@@ -208,21 +209,6 @@ pub struct OnboardingOption {
     pub emoji_name: Option<String>,
     pub animated: bool,
     pub unseen: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GuildEvent {
-    pub id: Id,
-    pub name: String,
-    pub description: String,
-    pub start: i64,
-    pub end: Option<i64>,
-    pub status: u8,
-    pub channel: Option<Id>,
-    pub location: Option<String>,
-    pub user_count: u32,
-    pub creator: Option<Id>,
-    pub image: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

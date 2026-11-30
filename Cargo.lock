@@ -6497,6 +6497,7 @@ dependencies = [
  "notify-rust",
  "parking_lot 0.13.0",
  "phoenix-api",
+ "phoenix-backend",
  "phoenix-base",
  "phoenix-i18n",
  "phoenix-media",
@@ -6525,6 +6526,20 @@ dependencies = [
  "wayland-protocols",
  "wuff",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "phoenix-backend"
+version = "0.1.0-beta.3"
+dependencies = [
+ "gpui-pre",
+ "phoenix-api",
+ "phoenix-base",
+ "phoenix-i18n",
+ "phoenix-model",
+ "phoenix-text",
+ "phoenix-theme",
+ "serde_json",
 ]
 
 [[package]]

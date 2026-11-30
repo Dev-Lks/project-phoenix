@@ -2,17 +2,7 @@ use gpui::{Div, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styl
 use serde_json::Value;
 
 use crate::theme::z;
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct RecentGame {
-    pub app_id: u64,
-    pub name: SharedString,
-    pub icon: Option<SharedString>,
-    pub ended_at: i64,
-    pub created: i64,
-    pub first_time: bool,
-    pub streak_days: Option<u64>,
-}
+pub use phoenix_backend::types::profile_activity::{RecentGame};
 
 pub fn parse_outbox(v: &Value) -> Vec<RecentGame> {
     v.get("entries")

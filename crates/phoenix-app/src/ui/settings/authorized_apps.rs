@@ -7,19 +7,7 @@ use crate::{
     theme::{c, generated::idx, tok, z},
     ui::controls::{self, BtnKind},
 };
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct AuthorizedApp {
-    pub token_id: u64,
-    pub app_id: u64,
-    pub name: String,
-    pub icon: Option<String>,
-    pub description: String,
-    pub terms: bool,
-    pub privacy: bool,
-    pub scopes: Vec<String>,
-    pub flags: u64,
-}
+pub use phoenix_backend::types::authorized_apps::{AuthorizedApp};
 
 const SOCIAL_LAYER_INTEGRATION_LIMITED: u64 = 1 << 10;
 const SOCIAL_LAYER_INTEGRATION: u64 = 1 << 27;

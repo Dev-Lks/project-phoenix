@@ -18,6 +18,7 @@ use crate::{
         home::data::{FriendsTab, HomeView, NavRequest, RelAction, Relationship, RelationshipKind},
     },
 };
+pub use phoenix_backend::types::friends::{Affinity};
 
 pub fn render(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     if app.nav.home == HomeView::MessageRequests {
@@ -1072,14 +1073,6 @@ fn active_now(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
         .h_full()
         .child(active_now_column(app, cx).track_scroll(&scroll))
         .children(crate::ui::chat::scrollbar::thin_scrollbar_div(&scroll))
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Affinity {
-    pub user: Id,
-    pub communication_rank: u32,
-    pub communication_probability: f64,
-    pub vc_probability: f64,
 }
 
 pub const AFFINITY_RANK_MAX: u32 = 15;

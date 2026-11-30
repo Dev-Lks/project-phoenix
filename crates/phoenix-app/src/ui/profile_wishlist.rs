@@ -1,14 +1,6 @@
 use gpui::SharedString;
 use serde_json::Value;
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct WishItem {
-    pub name: SharedString,
-    pub image: Option<SharedString>,
-    pub sku: SharedString,
-    pub wishlist: SharedString,
-    pub added_at: Option<i64>,
-}
+pub use phoenix_backend::types::wishlist::{WishItem};
 
 pub fn parse_ms(s: &str) -> Option<i64> {
     chrono::DateTime::parse_from_rfc3339(s).ok().map(|d| d.timestamp_millis())

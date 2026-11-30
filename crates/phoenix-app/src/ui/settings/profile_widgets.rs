@@ -2,29 +2,7 @@ use gpui::{Div, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styl
 use serde_json::Value;
 
 use crate::theme::{c, generated::idx, tok, z};
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct WidgetItem {
-    pub name: SharedString,
-    pub value: SharedString,
-    pub image: Option<SharedString>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct AppWidget {
-    pub app_id: u64,
-    pub name: SharedString,
-    pub icon: Option<SharedString>,
-    pub title: SharedString,
-    pub subtitle: SharedString,
-    pub hero: Option<SharedString>,
-    pub items: Vec<WidgetItem>,
-    pub contained: bool,
-    pub progress: Option<(f32, WidgetItem)>,
-    pub mini_stat: SharedString,
-    pub mini_hero: Option<SharedString>,
-    pub order: usize,
-}
+pub use phoenix_backend::types::profile_widgets::{WidgetItem, AppWidget};
 
 pub fn app_ids(profile_widgets: &[Value]) -> Vec<(usize, u64)> {
     profile_widgets

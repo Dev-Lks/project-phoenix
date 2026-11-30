@@ -1,6 +1,5 @@
-pub mod emoji;
-#[rustfmt::skip]
-pub mod emoji_data;
+pub use phoenix_text::emoji_data;
+pub use phoenix_text::emoji_table as emoji;
 mod gif;
 pub use gif::{is_picked_gif, pin_favorite_tile};
 pub mod grid;

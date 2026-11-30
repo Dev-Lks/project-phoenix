@@ -1,67 +1,6 @@
 use gpui::SharedString;
 use serde_json::Value;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Kind {
-    Decoration,
-    Effect,
-    Nameplate,
-    Frame,
-}
-
-impl Kind {
-    fn from_type(t: u64) -> Option<Self> {
-        Some(match t {
-            0 => Self::Decoration,
-            1 => Self::Effect,
-            2 => Self::Nameplate,
-            3 => Self::Frame,
-            _ => return None,
-        })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Collectible {
-    pub sku: u64,
-    pub kind: Kind,
-    pub name: SharedString,
-    pub preview: Option<SharedString>,
-    pub full: Option<SharedString>,
-    pub effects: Vec<EffectLayer>,
-    pub frame: Option<FrameSpec>,
-    pub persistent: bool,
-    pub static_frame: Option<SharedString>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct EffectLayer {
-    pub src: SharedString,
-    pub looping: bool,
-    pub start: u64,
-    pub duration: u64,
-    pub loop_delay: u64,
-    pub z: i64,
-    pub x: f32,
-    pub y: f32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Anchor {
-    Top,
-    Center,
-    Bottom,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct FrameSpec {
-    pub layers: Vec<(SharedString, Anchor, bool)>,
-    pub inner_width: f32,
-    pub overflow_top: f32,
-    pub overflow_bottom: f32,
-    pub overflow_horizontal: f32,
-    pub staple: Vec<bool>,
-}
+pub use phoenix_backend::types::collectibles::{Kind, Collectible, EffectLayer, Anchor, FrameSpec, ShopCatalog};
 
 fn effects(kind: Kind, item: &Value) -> Vec<EffectLayer> {
     if kind != Kind::Effect {
@@ -183,12 +122,6 @@ fn frame_layer(item: &Value) -> Option<String> {
     let is = |l: &&Value, k: &str, v: &str| l.get(k).and_then(Value::as_str) == Some(v);
     let l = layers.iter().find(|l| is(l, "type", "staple") && is(l, "order", "front")).or(layers.first())?;
     Some(format!("https://cdn.discordapp.com/media/v1/collectibles-shop/{sku}/{}/static", l.get("id")?.as_str()?))
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ShopCatalog {
-    pub nitro: Vec<Collectible>,
-    pub shop: Vec<Collectible>,
 }
 
 pub fn parse_shop(v: &Value) -> ShopCatalog {

@@ -1,0 +1,19 @@
+[package]
+name = "phoenix-backend"
+version.workspace = true
+edition.workspace = true
+description = "Discord Phoenix - backend data types and services"
+
+[lib]
+name = "phoenix_backend"
+path = "src/lib.rs"
+
+[dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.12" }
+phoenix-api = { path = "../phoenix-api" }
+phoenix-base = { path = "../phoenix-base" }
+phoenix-i18n = { path = "../phoenix-i18n" }
+phoenix-model = { path = "../phoenix-model" }
+phoenix-text = { path = "../phoenix-text" }
+phoenix-theme = { path = "../phoenix-theme" }
+serde_json = "1"

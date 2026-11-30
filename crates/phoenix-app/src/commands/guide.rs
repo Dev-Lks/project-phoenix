@@ -1,24 +1,7 @@
 use serde_json::Value;
 
 use crate::model::Id;
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GuideEmoji {
-    pub id: Option<Id>,
-    pub name: Option<String>,
-    pub animated: bool,
-}
-
-impl GuideEmoji {
-    pub fn token(&self) -> Option<String> {
-        match (self.id, self.name.as_deref()) {
-            (Some(id), n) => Some(format!("<{}:{}:{}>", if self.animated { "a" } else { "" }, n.unwrap_or("e"), id.0)),
-            (None, Some(n)) if n.is_ascii() => crate::ui::pickers::emoji::by_shortcode(n).map(|i| crate::ui::pickers::emoji::glyph(i).to_owned()),
-            (None, Some(n)) if !n.is_empty() => Some(n.to_owned()),
-            _ => None,
-        }
-    }
-}
+pub use phoenix_backend::types::guide::{GuideEmoji, GuideTrait, GuildProfile, ProfileGame};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuideEntry {
@@ -28,42 +11,6 @@ pub struct GuideEntry {
     pub emoji: GuideEmoji,
     pub icon: Option<String>,
     pub action_type: u8,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GuideTrait {
-    pub label: String,
-    pub emoji: GuideEmoji,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GuildProfile {
-    pub id: Id,
-    pub name: String,
-    pub icon_hash: Option<String>,
-    pub visibility: u8,
-    pub member_count: u64,
-    pub online_count: u64,
-    pub description: String,
-    pub tag: Option<String>,
-    pub badge_hash: Option<String>,
-    pub traits: Vec<GuideTrait>,
-    pub custom_banner_hash: Option<String>,
-    pub banner_hash: Option<String>,
-    pub brand_color_primary: Option<String>,
-    pub premium_tier: u8,
-    pub premium_subscription_count: u32,
-    pub features: Vec<String>,
-    pub games: Vec<ProfileGame>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ProfileGame {
-    pub id: u64,
-    pub name: String,
-    pub icon: Option<String>,
-    pub high: bool,
-    pub score: u64,
 }
 
 pub fn apply_games(games: &mut Vec<ProfileGame>, fetched: &Value) {
