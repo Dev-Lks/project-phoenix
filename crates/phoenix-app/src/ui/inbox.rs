@@ -1247,6 +1247,7 @@ fn unread_card(app: &PhoenixApp, card: &crate::commands::state::UnreadCard, ix: 
                     .right(z(24.))
                     .opacity(0.)
                     .group_hover(group, |s| s.opacity(1.))
+                    .child(crate::ui::backdrop::blur(z(4.), z(8.)))
                     .child(unread_jump_button(id).on_click(cx.listener(move |a, _, _, cx| a.jump_from_inbox(ch, id, cx)))),
             ),
         );
