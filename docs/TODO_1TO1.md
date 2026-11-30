@@ -16,7 +16,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
 4. A sub-box marked ➖ (behind an experiment that is not active for the reference account, so the official client does not show it either) counts as checked.
 5. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 98.96 / 104 = **95%**. Two agents applying these rules to the same file must get the same number.
+Today: 99.13 / 104 = **95%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -93,7 +93,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Chat | 94% |
 | Server | 89% |
 | Settings | 100% |
-| Home | 96% |
+| Home | 97% |
 | Voice | 90% |
 
 ## Difficulty
@@ -151,7 +151,7 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Quests entry of the sidebar
   - [x] ➖ behind an experiment that is not active: Games tab `/discovery/games` (`GlobalDiscoveryTab.GAMES`) only exists when `2026-10-game-discovery` is active for the account; it is not, so the client shows no Games tab and Phoenix neither (wt/onboard-shop, see navigation.md)
 
-### Home (96%)
+### Home (97%)
 
 - [x] Friends (tabs, add, requests)
 - [x] DM list and group DMs
@@ -170,12 +170,12 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Promotion tab in the header (« Black Friday », `navigation.tab` of the promotion) (wt/shop-quests-2)
   - [x] Header overflow: tabs that do not fit go into « Plus » (module 445927, gap 32), « Boutiques de jeux » menu from `GET /partner-sdk/storefront-config` (eab25c06a, wt/leftovers)
   - [ ] Full payment modal (only its first step is drawn; the later steps post an invoice preview in the official client, so they cannot be compared live, see docs/parity/home.md)
-- [ ] 🟡 Quests page `/quest-home` (67%). Files: `ui/quests_page.rs`, `ui/quest_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
+- [ ] 🟡 Quests page `/quest-home` (83%). Files: `ui/quests_page.rs`, `ui/quest_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
   - [x] Sponsored hero: 56px logo, display-lg title wrapped at 540px, right-anchored art, left fade (wt/shop-quests)
   - [x] Tabs with the selected and hover underline, Orbs balance (wt/shop-quests)
   - [x] Quest tiles, sort and filter, claimed tab, ⋯ menu, accept through the write guard
   - [x] Disclosure modal
-  - [ ] Blurred copies of the hero art (`heroAssetBlurredA/B`, needs an image blur)
+  - [x] Blurred copies of the hero art (`heroAssetBlurredA/B`, blur 10 / 5 px, brightness .5, saturate 120 %, masks 0–30 % / 30–70 %, GPUI image filter, wt/gpui-blur)
   - [ ] Video quest modal layout (its chunk is not in the cache)
 - [x] Family Center `/family-center` (9070aab0a): Activité, Ma famille and Paramètres tabs rebuilt from module `98429c807e05ccab.js`, adult variant, read only. The helpline footer (`ld`) is empty for the reference account (live CDP 30/11, Ma famille ends on « Aucun membre de la famille n'est encore connecté. »); the teen variant needs a teen account. Files: `ui/settings/nested.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
 - [x] Activities shelf: the launcher from the voice buttons, `GET /activities/shelf`, joining running activities in the browser (1bd143edd). Files: `ui/chat/app_launcher.rs`, `ui/call_activity.rs`. Parity: [docs/parity/home.md](parity/home.md)

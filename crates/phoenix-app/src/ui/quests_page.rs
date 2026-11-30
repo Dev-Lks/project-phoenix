@@ -877,7 +877,7 @@ fn header_bar(cx: &mut Context<PhoenixApp>) -> AnyElement {
         .into_any_element()
 }
 
-fn sponsored_hero(h: Sponsored, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn sponsored_hero(h: Sponsored, blurred: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let btn = |id: &'static str, light: bool| {
         div()
             .id(id)
@@ -914,7 +914,11 @@ fn sponsored_hero(h: Sponsored, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .border_1()
         .border_color(tk(idx::BORDER_SUBTLE))
         .bg(gpui::black())
-        .children(h.image.clone().map(|u| img(u).absolute().top_0().bottom_0().right_0().w_full().min_w(z(HERO_ASSET_MIN_W)).object_fit(gpui::ObjectFit::Cover)))
+        .children(h.image.clone().map(hero_asset))
+        .when(blurred, |d| {
+            d.children(h.image.clone().map(|u| hero_asset(u).css_filter(f32::from(z(HERO_BLUR_B)), HERO_BLUR_BRIGHTNESS, HERO_BLUR_SATURATE).mask_x([(0.3, 1.), (0.7, 0.)])))
+                .children(h.image.clone().map(|u| hero_asset(u).css_filter(f32::from(z(HERO_BLUR_A)), HERO_BLUR_BRIGHTNESS, HERO_BLUR_SATURATE).mask_x([(0., 1.), (0.3, 0.)])))
+        })
         .child(div().absolute().top_0().bottom_0().left_0().w(z(192.)).bg(gpui::linear_gradient(
             90.,
             gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER), 0.),
@@ -964,11 +968,20 @@ fn sponsored_hero(h: Sponsored, cx: &mut Context<PhoenixApp>) -> AnyElement {
 }
 
 const HERO_H: f32 = 500.;
+const HERO_BLUR_MIN_W: f32 = 725.;
+const HERO_BLUR_A: f32 = 10.;
+const HERO_BLUR_B: f32 = 5.;
+const HERO_BLUR_BRIGHTNESS: f32 = 0.5;
+const HERO_BLUR_SATURATE: f32 = 1.2;
+
+fn hero_asset(url: SharedString) -> gpui::Img {
+    img(url).absolute().top_0().bottom_0().right_0().w_full().min_w(z(HERO_ASSET_MIN_W)).object_fit(gpui::ObjectFit::Cover)
+}
 const HERO_ASSET_MIN_W: f32 = 1234.;
 
-fn hero(cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn hero(width: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
     if let Some(h) = HERO.with(|h| h.borrow().as_ref().and_then(|h| h.sponsored.clone())) {
-        return sponsored_hero(h, cx);
+        return sponsored_hero(h, width >= HERO_BLUR_MIN_W, cx);
     }
     let shop = crate::t!("quests.explore_shop");
     let terms = crate::t!("quests.terms");
@@ -1133,7 +1146,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                 .child(small_btn("quests-sort", sort_label(sort), "chevron", Popout::Sort, false))
                 .child(small_btn("quests-filter", crate::t!("quests.filter"), "inbox/filter", Popout::Filter, false)),
         );
-    let mut content = div().w_full().max_w(z(1350.)).mx_auto().px(z(20.)).py(z(24.)).flex().flex_col().child(hero(cx)).child(div().h(z(64.))).child(heading);
+    let mut content = div().w_full().max_w(z(1350.)).mx_auto().px(z(20.)).py(z(24.)).flex().flex_col().child(hero(inner, cx)).child(div().h(z(64.))).child(heading);
     match quests {
         None => content = content.child(text(16., 20., FontWeight::MEDIUM, tk(idx::TEXT_MUTED), crate::t!("common.loading")).mt(z(24.))),
         Some(list) => {
