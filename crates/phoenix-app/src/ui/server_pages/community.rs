@@ -603,28 +603,43 @@ pub fn notice(_app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> Opt
     if e == Edit::default() && desc.is_none() {
         return None;
     }
+    let key = super::save_key(guild, "community");
+    let reset_key = key.clone();
     let reset: crate::ui::modals::settings_layout::Act = Rc::new(move |_, _, _| {
+        crate::ui::save_batch::clear(&reset_key);
         EDITS.with(|m| m.borrow_mut().remove(&guild));
         super::forget_prefix(guild, "com2-desc");
     });
+    let save_key = key.clone();
     let save: crate::ui::modals::settings_layout::Act = Rc::new(move |a, _, cx| {
         let Some(g) = super::cached(guild, &guild_call(guild)) else { return };
         let e = edit(guild, |e| e.clone());
         let body = save_edit(&e, &g, pending_description(guild, &g, cx));
-        a.admin(AdminCall::Server(ServerCall::EditSafety { guild: sf(guild), edit: body.clone() }), cx, move |a, r, cx| match r {
-            Ok(_) => {
-                patch_cache(guild, |v| apply_edit(v, &body));
+        let call = AdminCall::Server(ServerCall::EditSafety { guild: sf(guild), edit: body.clone() });
+        crate::ui::save_batch::commit(
+            a,
+            &save_key,
+            vec![call],
+            move |_, r, _| {
+                patch_cache(guild, |v| {
+                    apply_edit(v, &body);
+                    if let Some(reply) = r.first() {
+                        super::merge_object(v, reply);
+                    }
+                });
                 EDITS.with(|m| m.borrow_mut().remove(&guild));
                 super::forget_prefix(guild, "com2-desc");
-                cx.notify();
-            }
-            Err(err) => {
-                let msg = if err.contains("rules_channel_id") { crate::t!("com2.bad_rules").to_string() } else { err };
-                a.parity_toast(msg, cx);
-            }
-        });
+            },
+            cx,
+        );
     });
-    Some(crate::ui::modals::settings_layout::unsaved_bar_with(Default::default(), reset, Some(save), cx))
+    let mut text = crate::ui::save_batch::bar_text(&key);
+    if let Some(err) = &text.error
+        && err.contains("rules_channel_id")
+    {
+        text.error = Some(crate::t!("com2.bad_rules"));
+    }
+    Some(crate::ui::modals::settings_layout::unsaved_bar_with(text, reset, Some(save), cx))
 }
 
 pub fn disable_modal(guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {

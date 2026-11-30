@@ -131,14 +131,40 @@ fn vanity_bar(guild: Id, code: &str, cx: &mut Context<PhoenixApp>) -> Option<Any
         return None;
     }
     let ok = vanity_ok(&typed);
-    let reset: crate::ui::modals::settings_layout::Act = std::rc::Rc::new(move |_, _, _| super::forget_input(guild, "vanity"));
+    let key = super::save_key(guild, "vanity");
+    let reset_key = key.clone();
+    let reset: crate::ui::modals::settings_layout::Act = std::rc::Rc::new(move |_, _, _| {
+        crate::ui::save_batch::clear(&reset_key);
+        super::forget_input(guild, "vanity")
+    });
+    let save_key = key.clone();
     let save: crate::ui::modals::settings_layout::Act = std::rc::Rc::new(move |a, _, cx| {
         let code = super::value(guild, "vanity", cx).unwrap_or_default();
-        if ok {
-            write(a, ServerCall::SetVanityUrl { guild: sf(guild), code }, None, cx);
+        if !ok {
+            crate::ui::unsaved::block();
+            return;
         }
+        let call = phoenix_api::rest::guild_manage::AdminCall::Server(ServerCall::SetVanityUrl { guild: sf(guild), code: code.clone() });
+        crate::ui::save_batch::commit(
+            a,
+            &save_key,
+            vec![call],
+            move |_, replies, _| {
+                super::update_cached(guild, &ServerCall::VanityUrl { guild: sf(guild) }, |v| {
+                    if let Some(o) = v.as_object_mut() {
+                        o.insert("code".into(), Value::from(code.trim()));
+                    }
+                    if let Some(r) = replies.first() {
+                        super::merge_object(v, r);
+                    }
+                });
+                super::forget_input(guild, "vanity");
+            },
+            cx,
+        );
     });
-    Some(div().mt(z(16.)).child(crate::ui::modals::settings_layout::unsaved_bar(reset, save, cx)).into_any_element())
+    let text = crate::ui::save_batch::bar_text(&key);
+    Some(div().mt(z(16.)).child(crate::ui::modals::settings_layout::unsaved_bar_with(text, reset, Some(save), cx)).into_any_element())
 }
 
 pub fn next_goal(boosts: u64) -> u64 {

@@ -373,32 +373,54 @@ pub fn pick_webhook_avatar(cx: &mut Context<PhoenixApp>) {
     crate::ui::file_pick::pick(&crate::ui::file_pick::IMAGES, cx, |_, path, _| with_state(|s| s.webhook_avatar = Some(path)));
 }
 
+pub fn save_key(channel: Id) -> String {
+    format!("cs-hook:{}", channel.0)
+}
+
 pub fn save_webhook(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let mut out = None;
     with_state(|s| {
         if let Some((id, name)) = webhook_dirty(s, cx) {
             let avatar = s.webhook_avatar.as_deref().and_then(crate::ui::file_pick::data_uri);
-            let here = s.channel;
-            let mut moved = None;
-            if let Some(w) = s.webhooks.iter_mut().flatten().find(|w| webhook_id(w) == Some(id)) {
-                w["name"] = json!(name);
-                moved = s.webhook_channel.filter(|c| Some(*c) != hook_channel(w));
-                if let Some(c) = moved {
-                    w["channel_id"] = json!(c.0.to_string());
-                }
-            }
-            if moved.is_some_and(|c| c != here) {
-                s.open_webhook = None;
-                if let Some(l) = &mut s.webhooks {
-                    l.retain(|x| webhook_id(x) != Some(id));
-                }
-            }
-            out = Some((id, webhook_body(&name, avatar, moved)));
+            let moved = s.webhooks.iter().flatten().find(|w| webhook_id(w) == Some(id)).and_then(|w| s.webhook_channel.filter(|c| Some(*c) != hook_channel(w)));
+            let body = webhook_body(&name, avatar, moved);
+            out = Some((s.channel, id, name, moved, body));
         }
     });
-    if let Some((id, body)) = out {
-        a.admin_toast(AdminCall::EditWebhook { webhook: phoenix_api::models::Snowflake(id), body }, None, cx);
-    }
+    let Some((here, id, name, moved, body)) = out else { return };
+    crate::ui::save_batch::commit(
+        a,
+        &save_key(here),
+        vec![AdminCall::EditWebhook { webhook: phoenix_api::models::Snowflake(id), body }],
+        move |_, replies, _| {
+            with_state(|s| {
+                if s.channel != here {
+                    return;
+                }
+                if let Some(w) = s.webhooks.iter_mut().flatten().find(|w| webhook_id(w) == Some(id)) {
+                    match replies.first().filter(|r| r.is_object()) {
+                        Some(r) => *w = r.clone(),
+                        None => {
+                            w["name"] = json!(name);
+                            if let Some(c) = moved {
+                                w["channel_id"] = json!(c.0.to_string());
+                            }
+                        }
+                    }
+                }
+                if moved.is_some_and(|c| c != here) {
+                    s.open_webhook = None;
+                    if let Some(l) = &mut s.webhooks {
+                        l.retain(|x| webhook_id(x) != Some(id));
+                    }
+                }
+                s.webhook_name = None;
+                s.webhook_avatar = None;
+                s.webhook_channel = None;
+            });
+        },
+        cx,
+    );
 }
 
 fn avatar_uploader(w: &Value, local: Option<&std::path::Path>, cx: &mut Context<PhoenixApp>) -> AnyElement {

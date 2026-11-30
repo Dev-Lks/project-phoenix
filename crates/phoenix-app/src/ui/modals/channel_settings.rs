@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::{
     Modal, input_box,
-    settings_layout::{Act, Pick, SideItem, overlay, overlay_with, unsaved_bar},
+    settings_layout::{Act, Pick, SideItem, overlay, overlay_with, unsaved_bar_with},
 };
 use crate::{
     actions::{admin::sf, with_modal},
@@ -722,6 +722,7 @@ fn render_thread(app: &PhoenixApp, s: &State, t: &ThreadFields, cx: &mut Context
         let reset: Act = Rc::new(|_, w, cx| {
             let mut input = None;
             with_state(|s| {
+                crate::ui::save_batch::clear(&save_key(s.channel));
                 s.slow = s.slow0;
                 if let Some(t) = s.thread.as_mut() {
                     t.auto = t.auto0;
@@ -734,7 +735,7 @@ fn render_thread(app: &PhoenixApp, s: &State, t: &ThreadFields, cx: &mut Context
             }
         });
         let save: Act = Rc::new(|a, _, cx| save_thread(a, cx));
-        unsaved_bar(reset, save, cx)
+        unsaved_bar_with(crate::ui::save_batch::bar_text(&save_key(s.channel)), reset, Some(save), cx)
     });
     overlay("thread-settings", items, 0, pick, crate::t!("admin.cs_overview"), content.into_any_element(), notice, cx)
 }
@@ -745,22 +746,37 @@ fn save_thread(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         if let Some(Modal::ChannelSettings(s)) = m
             && let Some(edit) = s.thread_dirty(cx)
         {
-            if let Some(n) = &edit.name {
-                s.name0 = n.clone();
-            }
-            s.slow0 = s.slow;
-            if let Some(t) = s.thread.as_mut() {
-                t.auto0 = t.auto;
-                t.flags0 = t.flags;
-            }
-            out = Some((s.channel, edit));
+            out = Some((s.channel, edit, s.slow, s.thread.as_ref().map(|t| (t.auto, t.flags))));
         }
     });
-    let Some((thread, edit)) = out else { return };
-    if let Some(n) = &edit.name {
-        a.apply_channel_overview(thread, n, "");
-    }
-    a.admin_toast(AdminCall::EditThread { thread: sf(thread), edit }, None, cx);
+    let Some((thread, edit, slow, fields)) = out else { return };
+    let name = edit.name.clone();
+    crate::ui::save_batch::commit(
+        a,
+        &save_key(thread),
+        vec![AdminCall::EditThread { thread: sf(thread), edit }],
+        move |a, replies, _| {
+            let name = replies.first().and_then(|r| r.get("name")).and_then(Value::as_str).map(str::to_owned).or(name);
+            if let Some(n) = &name {
+                a.apply_channel_overview(thread, n, "");
+            }
+            with_modal(|m| {
+                if let Some(Modal::ChannelSettings(s)) = m
+                    && s.channel == thread
+                {
+                    if let Some(n) = name {
+                        s.name0 = n;
+                    }
+                    s.slow0 = slow;
+                    if let (Some(t), Some((auto, flags))) = (s.thread.as_mut(), fields) {
+                        t.auto0 = auto;
+                        t.flags0 = flags;
+                    }
+                }
+            });
+        },
+        cx,
+    );
 }
 
 const SECTIONS: [(Section, &str, &str); 4] = [
@@ -819,27 +835,22 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
     let hook_notice = super::webhooks::webhook_dirty(s, cx).map(|_| {
         let reset: Act = Rc::new(|_, _, cx| {
             with_state(|s| {
+                crate::ui::save_batch::clear(&super::webhooks::save_key(s.channel));
                 s.webhook_name = None;
                 s.webhook_avatar = None;
                 s.webhook_channel = None;
             });
             cx.notify();
         });
-        let save: Act = Rc::new(|a, _, cx| {
-            super::webhooks::save_webhook(a, cx);
-            with_state(|s| {
-                s.webhook_name = None;
-                s.webhook_avatar = None;
-                s.webhook_channel = None;
-            });
-        });
-        unsaved_bar(reset, save, cx)
+        let save: Act = Rc::new(|a, _, cx| super::webhooks::save_webhook(a, cx));
+        unsaved_bar_with(crate::ui::save_batch::bar_text(&super::webhooks::save_key(s.channel)), reset, Some(save), cx)
     });
     let notice = dirty.then(|| {
         let reset: Act = Rc::new(|_, w, cx| {
             let mut inputs = Vec::new();
             let mut area = None;
             with_state(|s| {
+                crate::ui::save_batch::clear(&save_key(s.channel));
                 s.v = s.v0.clone();
                 s.tags = s.tags0.clone();
                 s.default_reaction = s.default_reaction0.clone();
@@ -855,7 +866,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
             }
         });
         let save: Act = Rc::new(|a, _, cx| save(a, cx));
-        unsaved_bar(reset, save, cx)
+        unsaved_bar_with(crate::ui::save_batch::bar_text(&save_key(s.channel)), reset, Some(save), cx)
     });
     let notice = notice.or(hook_notice);
     let extra = match (&s.add_members, s.confirm_delete, &s.security) {
@@ -875,6 +886,10 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
     overlay_with("channel-settings", items, selected, pick, title, content, notice, extra, cx)
 }
 
+pub fn save_key(channel: Id) -> String {
+    format!("cs:{}", channel.0)
+}
+
 pub fn save(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let mut out = None;
     with_modal(|m| {
@@ -884,36 +899,76 @@ pub fn save(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
                 let name = if name.trim().is_empty() { s.name0.clone() } else { crate::actions::admin::channel_name(s.kind, &name) };
                 let mut body = patch_body(&name, &topic, &s.v0, &s.v);
                 forum_extras(&mut body, &s.tags0, &s.tags, &s.default_reaction0, &s.default_reaction);
-                s.tags0 = s.tags.clone();
-                s.default_reaction0 = s.default_reaction.clone();
-                s.name0 = name.clone();
-                s.topic0 = topic.clone();
-                s.v0 = s.v.clone();
                 (body, name, topic)
             });
             let removed: Vec<Id> = s.overwrites0.iter().filter(|o| !s.overwrites.iter().any(|x| x.id == o.id && (x.allow != 0 || x.deny != 0))).map(|o| o.id).collect();
             let changed: Vec<Overwrite> = s.overwrites.iter().filter(|o| (o.allow != 0 || o.deny != 0) && !s.overwrites0.contains(o)).cloned().collect();
-            s.overwrites.retain(|o| o.allow != 0 || o.deny != 0 || Some(o.id) == s.guild);
-            s.overwrites0 = s.overwrites.clone();
-            out = Some((s.channel, overview, changed, removed));
+            let mut kept = s.overwrites.clone();
+            kept.retain(|o| o.allow != 0 || o.deny != 0 || Some(o.id) == s.guild);
+            let snapshot = (s.v.clone(), s.tags.clone(), s.default_reaction.clone(), kept);
+            out = Some((s.channel, overview, changed, removed, snapshot));
         }
     });
-    let Some((channel, overview, changed, removed)) = out else { return };
-    if let Some((body, name, topic)) = overview {
-        a.apply_channel_overview(channel, &name, &topic);
-        a.admin_toast(AdminCall::PatchChannel { channel: sf(channel), body }, None, cx);
+    let Some((channel, overview, changed, removed, (v, tags, reaction, kept))) = out else { return };
+    let mut calls = Vec::new();
+    let names = overview.as_ref().map(|(_, n, t)| (n.clone(), t.clone()));
+    if let Some((body, _, _)) = overview {
+        calls.push(AdminCall::PatchChannel { channel: sf(channel), body });
     }
+    let patched = !calls.is_empty();
     for o in changed {
-        a.admin_toast(AdminCall::SetOverwrite { channel: sf(channel), target: sf(o.id), kind: o.kind, allow: o.allow, deny: o.deny }, None, cx);
+        calls.push(AdminCall::SetOverwrite { channel: sf(channel), target: sf(o.id), kind: o.kind, allow: o.allow, deny: o.deny });
     }
     for t in removed {
-        a.admin_toast(AdminCall::DeleteOverwrite { channel: sf(channel), target: sf(t) }, None, cx);
+        calls.push(AdminCall::DeleteOverwrite { channel: sf(channel), target: sf(t) });
     }
+    crate::ui::save_batch::commit(
+        a,
+        &save_key(channel),
+        calls,
+        move |a, replies, _| {
+            let (name, topic) = saved_names(names, replies.first().filter(|r| patched && r.is_object()));
+            if patched {
+                a.apply_channel_overview(channel, &name, &topic);
+            }
+            with_modal(|m| {
+                if let Some(Modal::ChannelSettings(s)) = m
+                    && s.channel == channel
+                {
+                    if patched {
+                        s.name0 = name.clone();
+                        s.topic0 = topic.clone();
+                        s.v0 = v;
+                        s.tags0 = tags;
+                        s.default_reaction0 = reaction;
+                    }
+                    s.overwrites = kept.clone();
+                    s.overwrites0 = kept;
+                }
+            });
+        },
+        cx,
+    );
+}
+
+pub fn saved_names(sent: Option<(String, String)>, reply: Option<&Value>) -> (String, String) {
+    let (n, t) = sent.unwrap_or_default();
+    let field = |k: &str, d: String| reply.and_then(|r| r.get(k)).and_then(Value::as_str).map_or(d, str::to_owned);
+    (field("name", n), field("topic", t))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_names_prefer_the_reply() {
+        let sent = Some(("phoenix".to_owned(), "a".to_owned()));
+        assert_eq!(saved_names(sent.clone(), None), ("phoenix".into(), "a".into()));
+        let r = json!({"name": "phoenix-2", "topic": null});
+        assert_eq!(saved_names(sent, Some(&r)), ("phoenix-2".into(), "a".into()));
+        assert_eq!(saved_names(None, None), (String::new(), String::new()));
+    }
 
     #[test]
     fn tri_state() {

@@ -234,26 +234,58 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     let draft = Draft::read(guild, &meta, cx);
     let orig = Draft::original(&g, &meta);
     if let Some(d) = draft.filter(|d| *d != orig || picked.is_some()) {
-        let reset: crate::ui::modals::settings_layout::Act = std::rc::Rc::new(move |_, _, _| forget_draft(guild));
+        let key = super::save_key(guild, "presence");
+        let reset_key = key.clone();
+        let reset: crate::ui::modals::settings_layout::Act = std::rc::Rc::new(move |_, _, _| {
+            crate::ui::save_batch::clear(&reset_key);
+            forget_draft(guild)
+        });
         let reasons0: Vec<Value> = meta.get("reasons_to_join").and_then(Value::as_array).cloned().unwrap_or_default();
+        let save_key = key.clone();
         let save: crate::ui::modals::settings_layout::Act = std::rc::Rc::new(move |a, _, cx| {
             let (meta_patch, desc) = d.patch(&orig, &reasons0);
-            if let Some(patch) = meta_patch {
-                super::write(a, ServerCall::EditDiscoveryMetadata { guild: sf(guild), patch }, None, cx);
-            }
-            if let Some(description) = desc {
-                a.admin_toast(
-                    phoenix_api::rest::guild_manage::AdminCall::EditGuild { guild: sf(guild), edit: phoenix_api::rest::guild_manage::GuildEdit { description: Some(description), ..Default::default() } },
-                    None,
-                    cx,
-                );
-            }
             if let Some(w) = splash_draft(guild).map(|p| splash_write(guild, &p)) {
                 a.blocked_write(w, cx);
             }
-            forget_draft(guild);
+            let mut calls = Vec::new();
+            let has_meta = meta_patch.is_some();
+            if let Some(patch) = meta_patch.clone() {
+                calls.push(phoenix_api::rest::guild_manage::AdminCall::Server(ServerCall::EditDiscoveryMetadata { guild: sf(guild), patch }));
+            }
+            if let Some(description) = desc.clone() {
+                calls.push(phoenix_api::rest::guild_manage::AdminCall::EditGuild { guild: sf(guild), edit: phoenix_api::rest::guild_manage::GuildEdit { description: Some(description), ..Default::default() } });
+            }
+            crate::ui::save_batch::commit(
+                a,
+                &save_key,
+                calls,
+                move |_, replies, _| {
+                    let mut replies = replies.into_iter();
+                    if has_meta {
+                        let reply = replies.next().unwrap_or(Value::Null);
+                        super::update_cached(guild, &ServerCall::DiscoveryMetadata { guild: sf(guild) }, |v| {
+                            if let Some(p) = &meta_patch {
+                                super::merge_object(v, p);
+                            }
+                            super::merge_object(v, &reply);
+                        });
+                    }
+                    if let Some(description) = desc {
+                        let reply = replies.next().unwrap_or(Value::Null);
+                        super::update_cached(guild, &ServerCall::Guild { guild: sf(guild) }, |v| {
+                            if let Some(o) = v.as_object_mut() {
+                                o.insert("description".into(), Value::from(description));
+                            }
+                            super::merge_object(v, &reply);
+                        });
+                    }
+                    forget_draft(guild);
+                },
+                cx,
+            );
         });
-        p = p.child(div().mt(z(16.)).child(crate::ui::modals::settings_layout::unsaved_bar(reset, save, cx)));
+        let text = crate::ui::save_batch::bar_text(&key);
+        p = p.child(div().mt(z(16.)).child(crate::ui::modals::settings_layout::unsaved_bar_with(text, reset, Some(save), cx)));
     }
     p.into_any_element()
 }

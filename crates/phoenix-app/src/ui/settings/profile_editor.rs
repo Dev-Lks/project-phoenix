@@ -324,7 +324,10 @@ fn save(app: &mut PhoenixApp, cx: &mut Cx) {
                         e.avatar = None;
                         e.banner = None;
                     }
-                    Err(err) => e.error = Some(err.0.into()),
+                    Err(err) => {
+                        e.error = Some(err.0.into());
+                        crate::ui::unsaved::block();
+                    }
                 }
             }
             cx.notify();

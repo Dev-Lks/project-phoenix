@@ -577,18 +577,33 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     }
     let dirty = draft.as_ref().is_some_and(|d| d.id.is_none() || rules.iter().any(|r| r.id == d.id && r != d));
     if let Some(d) = draft.filter(|_| dirty) {
+        let key = super::save_key(guild, "automod");
+        let reset_key = key.clone();
         let reset: crate::ui::modals::settings_layout::Act = Rc::new(move |_, _, _| {
+            crate::ui::save_batch::clear(&reset_key);
             super::with(|s| s.rule_draft = None);
             super::forget_prefix(guild, "am-");
         });
+        let save_key = key.clone();
         let save: crate::ui::modals::settings_layout::Act = Rc::new(move |a, _, cx| {
             let r = d.clone();
-            super::with(|s| s.rule_draft = None);
-            super::forget_prefix(guild, "am-");
             let call = if r.id.is_none() { ServerCall::CreateAutomodRule { guild: sf(guild), rule: r } } else { ServerCall::EditAutomodRule { guild: sf(guild), rule: r } };
-            write(a, call, None, cx);
+            crate::ui::save_batch::commit(
+                a,
+                &save_key,
+                vec![phoenix_api::rest::guild_manage::AdminCall::Server(call)],
+                move |_, replies, _| {
+                    if let Some(rule) = replies.first().filter(|v| v.is_object()) {
+                        super::update_cached(guild, &ServerCall::AutomodRules { guild: sf(guild) }, |list| super::upsert_by_id(list, rule));
+                    }
+                    super::with(|s| s.rule_draft = None);
+                    super::forget_prefix(guild, "am-");
+                },
+                cx,
+            );
         });
-        p = p.child(div().mt(z(16.)).child(crate::ui::modals::settings_layout::unsaved_bar(reset, save, cx)));
+        let text = crate::ui::save_batch::bar_text(&key);
+        p = p.child(div().mt(z(16.)).child(crate::ui::modals::settings_layout::unsaved_bar_with(text, reset, Some(save), cx)));
     }
     p.into_any_element()
 }

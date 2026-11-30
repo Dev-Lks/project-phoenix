@@ -312,6 +312,37 @@ pub fn set_flag(guild: Id, key: &str, v: bool) {
     });
 }
 
+pub fn update_cached(guild: Id, call: &ServerCall, f: impl FnOnce(&mut Value)) {
+    let k = (guild, phoenix_api::rest::guild_server::build(call).path);
+    with(|s| {
+        if let Some(Load::Ready(v)) = s.data.get_mut(&k) {
+            f(v);
+        }
+    });
+}
+
+pub fn merge_object(cur: &mut Value, reply: &Value) {
+    if let (Some(c), Some(r)) = (cur.as_object_mut(), reply.as_object()) {
+        for (k, v) in r {
+            c.insert(k.clone(), v.clone());
+        }
+    }
+}
+
+pub fn upsert_by_id(list: &mut Value, item: &Value) {
+    let Some(l) = list.as_array_mut() else { return };
+    let id = item.get("id").cloned();
+    match l.iter_mut().find(|x| id.is_some() && x.get("id") == id.as_ref()) {
+        Some(x) => *x = item.clone(),
+        None if item.is_object() => l.push(item.clone()),
+        None => {}
+    }
+}
+
+pub fn save_key(guild: Id, page: &str) -> String {
+    format!("gs:{}:{page}", guild.0)
+}
+
 pub fn cached(guild: Id, call: &ServerCall) -> Option<Value> {
     let k = (guild, phoenix_api::rest::guild_server::build(call).path);
     with(|s| match s.data.get(&k) {
