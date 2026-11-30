@@ -60,15 +60,25 @@ pub fn set_locale(code: &str) {
     }
 }
 
+static TESTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn use_test_defaults() {
+    TESTING.store(true, Ordering::Relaxed);
+}
+
+fn testing() -> bool {
+    cfg!(test) || TESTING.load(Ordering::Relaxed)
+}
+
 fn env_locale() -> Option<String> {
-    if cfg!(test) {
+    if testing() {
         return None;
     }
     std::env::var("PHOENIX_LOCALE").ok().filter(|s| !s.is_empty())
 }
 
 pub fn local_locale() -> Option<String> {
-    if cfg!(test) {
+    if testing() {
         return None;
     }
     let path = phoenix_base::paths::config_file(LOCAL_LOCALE_FILE)?;
@@ -98,7 +108,7 @@ fn current() -> &'static AtomicUsize {
         let forced = env_locale().or_else(local_locale);
         let code = match forced.as_deref() {
             Some(code) => languages::normalize(code),
-            None if cfg!(test) => "en-US",
+            None if testing() => "en-US",
             None => sys_locale::get_locales()
                 .find_map(|code| languages::supported_code(&code))
                 .unwrap_or("en-US"),

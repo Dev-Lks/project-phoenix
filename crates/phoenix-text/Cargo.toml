@@ -17,6 +17,7 @@ flate2 = "1"
 futures = "0.3"
 memchr = "2"
 parking_lot = "0.13"
+phoenix-api = { path = "../phoenix-api" }
 phoenix-base = { path = "../phoenix-base" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-model = { path = "../phoenix-model" }

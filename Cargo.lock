@@ -6582,6 +6582,7 @@ dependencies = [
  "gpui-pre-platform",
  "memchr",
  "parking_lot 0.13.0",
+ "phoenix-api",
  "phoenix-base",
  "phoenix-i18n",
  "phoenix-model",
