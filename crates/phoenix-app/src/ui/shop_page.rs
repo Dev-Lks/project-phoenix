@@ -76,6 +76,7 @@ thread_local! {
     static CAROUSEL: RefCell<std::collections::HashMap<usize, usize>> = RefCell::new(std::collections::HashMap::new());
     static REQUESTED: Cell<bool> = const { Cell::new(false) };
     static WISH_REQUESTED: Cell<bool> = const { Cell::new(false) };
+    static PROMO_TAB: RefCell<Option<(SharedString, u64)>> = const { RefCell::new(None) };
     static TAB: Cell<usize> = const { Cell::new(0) };
     static ORBS_HOME: RefCell<Option<std::rc::Rc<Home>>> = const { RefCell::new(None) };
     static ORBS_REQUESTED: Cell<bool> = const { Cell::new(false) };
@@ -311,6 +312,16 @@ pub fn promotion_sale(promos: &Value, b: &Value, now: i64) -> Option<CollectionS
 
 const DISCOUNT_PERCENT: u64 = 2;
 
+pub fn promotion_tab(promos: &Value) -> Option<(SharedString, u64)> {
+    promos.get("promotions").and_then(Value::as_array).into_iter().flatten().find_map(|p| {
+        let meta = p.get("tenant_metadata")?.get("collectibles")?;
+        let nav = meta.get("shared").and_then(|s| s.get("navigation")).or_else(|| meta.get("navigation"))?;
+        let title = nav.get("tab")?.get("title")?.as_str().filter(|t| !t.is_empty())?;
+        let id = meta.get("collection_id")?.as_str()?.parse().ok()?;
+        Some((SharedString::from(title.to_owned()), id))
+    })
+}
+
 const CARD_AVATAR: &str = "https://discord.com/assets/d11a9f2f62494f22.png";
 
 pub fn is_decoration(product: &Value) -> bool {
@@ -477,6 +488,7 @@ fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
         let v = fut.await.unwrap_or(Value::Null);
         let h = home.await.unwrap_or(Value::Null);
         let p = promos.await.unwrap_or(Value::Null);
+        PROMO_TAB.with(|t| *t.borrow_mut() = promotion_tab(&p));
         let now = chrono::Utc::now().timestamp();
         let built = cx.background_executor().spawn(async move { (parse(&v), parse_home_with(&h, &v, &p, now), crate::ui::shop_collection::parse_categories(&v)) }).await;
         let ticking = built.1.blocks.iter().any(|b| matches!(b, Block::Hero { sale: Some(_), .. }));
@@ -633,12 +645,45 @@ fn header(width: f32, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl
     let search = search_input(window, cx);
     let tabs = [crate::t!("shop.tab_now"), crate::t!("shop.tab_browse"), crate::t!("shop.tab_orbs"), crate::t!("shop.tab_more")];
     let carets = [false, true, false, true];
+    let tabs_len = tabs.len();
     let sel = TAB.with(Cell::get);
     let compact = width < 980.;
     let collapsed = search_collapsed(width, SEARCH_OPEN.with(Cell::get), &search.read(cx).value());
     let search_focus = search.clone();
+    let promo = PROMO_TAB.with(|t| t.borrow().clone());
+    let on_promo = promo.as_ref().is_some_and(|(_, id)| collection() == Some(*id));
+    let sel = if on_promo { usize::MAX } else { sel };
     let mut nav = div().min_w_0().overflow_hidden().flex().items_center().gap(z(if compact { 16. } else { 32. })).ml(z(if compact { 16. } else { 44. }));
     for (i, (label, caret)) in tabs.into_iter().zip(carets).enumerate() {
+        if i == tabs_len - 1
+            && let Some((title, id)) = promo.clone()
+        {
+            nav = nav.child(
+                div()
+                    .id("shop-tab-promo")
+                    .flex_none()
+                    .h(z(48.))
+                    .pt(z(2.))
+                    .border_b_2()
+                    .border_color(if on_promo { tk(idx::TEXT_STRONG) } else { gpui::transparent_black() })
+                    .flex()
+                    .items_center()
+                    .gap(z(4.))
+                    .whitespace_nowrap()
+                    .cursor_pointer()
+                    .text_size(z(16.))
+                    .line_height(z(20.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(tk(idx::TEXT_DEFAULT))
+                    .hover(|s| s.text_color(tk(idx::TEXT_STRONG)))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        open_collection(id);
+                        cx.notify();
+                    }))
+                    .child(glyph("tag", 16., tk(idx::TEXT_DEFAULT)))
+                    .child(title),
+            );
+        }
         nav = nav.child(
             div()
                 .id(("shop-tab", i))
@@ -1745,6 +1790,13 @@ mod tests {
         assert!(matches!(&h.blocks[1], Block::Marketing(t) if t.len() == 2 && t[1].category == 51));
         assert!(matches!(&h.blocks[2], Block::Shelf { skus, button: Some(b), category: Some(60), .. } if skus == &vec![3] && b.as_ref() == "Tout voir"));
         assert_eq!(h.blocks[3], Block::Picks(vec![3, 1]));
+    }
+
+    #[test]
+    fn the_promotion_adds_its_navigation_tab() {
+        let promos = serde_json::json!({"promotions": [{"tenant_metadata": {"collectibles": {"type": "COLLECTION_SALE", "collection_id": "1569495262420799619", "navigation": {"tab": {"title": "Black Friday", "icon": "TAG"}}}}}]});
+        assert_eq!(super::promotion_tab(&promos), Some(("Black Friday".into(), 1569495262420799619)));
+        assert_eq!(super::promotion_tab(&serde_json::json!({"promotions": []})), None);
     }
 
     #[test]
