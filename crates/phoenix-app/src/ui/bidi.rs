@@ -59,9 +59,9 @@ fn rtl_display(text: &str) -> Option<String> {
         while i < chars.len() && glue(chars[i]) {
             i += 1;
         }
-        if i > start && i < chars.len() && chars[i].2 == BidiClass::L && chars[i].1 % 2 == 0 {
+        if i > start && i < chars.len() && chars[i].2 == BidiClass::L && chars[i].1.is_multiple_of(2) {
             let mut end = i;
-            while end < chars.len() && chars[end].1 % 2 == 0 {
+            while end < chars.len() && chars[end].1.is_multiple_of(2) {
                 end += 1;
             }
             out.extend(chars[i..end].iter().map(|c| c.0));
