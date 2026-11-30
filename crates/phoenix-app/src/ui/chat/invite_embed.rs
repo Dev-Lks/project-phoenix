@@ -846,7 +846,7 @@ fn profile_card(
             .items_center()
             .gap(z(4.))
             .child(dot(on))
-            .child(subtle(s))
+            .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).child(crate::ui::bidi::words(s)))
     };
     let member = app.guilds.iter().any(|g| g.id == gid);
     let gated = features
