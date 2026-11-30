@@ -6,7 +6,7 @@ pub mod guild_template;
 pub mod a11y;
 pub mod region;
 pub mod save_batch;
-pub mod unsaved;
+pub use phoenix_ui_kit::unsaved;
 pub mod spinner;
 pub mod boot;
 pub mod guild_badge;

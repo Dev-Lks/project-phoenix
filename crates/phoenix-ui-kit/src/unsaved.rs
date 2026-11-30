@@ -7,7 +7,7 @@ use gpui::{
     AnimationExt, AnyElement, Hsla, IntoElement, ParentElement, Rgba, SharedString, Styled, div,
 };
 
-use crate::theme::{c, generated::idx, tok, z};
+use phoenix_theme::{c, generated::idx, tok, z};
 
 pub const EMPHASIS: Duration = Duration::from_millis(1000);
 pub const PROFILE_EMPHASIS: Duration = Duration::from_millis(2500);
@@ -113,7 +113,7 @@ fn emphasized_at(now: Instant) -> bool {
 }
 
 fn reduced() -> bool {
-    crate::ui::settings::effects::reduced_motion()
+    phoenix_base::prefs::reduced_motion()
 }
 
 pub fn shake_offset(frame: u32, intensity: f32) -> (f32, f32) {
@@ -209,7 +209,7 @@ pub fn ghost(paint_ghost: impl Fn(SharedString, Palette) -> AnyElement + 'static
     if reduced() {
         return None;
     }
-    let message = message.unwrap_or_else(|| crate::t!("admin.unsaved"));
+    let message = message.unwrap_or_else(|| phoenix_i18n::t!("admin.unsaved"));
     Some(
         div()
             .relative()
