@@ -1761,7 +1761,8 @@ static SYSTEM: &[B] = &[
 ];
 
 fn language_row(app: &PhoenixApp, cx: &mut Context<'_, PhoenixApp>) -> AnyElement {
-    let cur = crate::i18n::languages::normalize(&app.prefs.synced.locale);
+    let local = crate::i18n::local_locale();
+    let cur = crate::i18n::languages::normalize(local.as_deref().unwrap_or(&app.prefs.synced.locale));
     let langs = crate::i18n::languages::LANGUAGES;
     let ix = crate::i18n::languages::index_of(cur);
     let opts: Vec<SharedString> = langs.iter().map(|l| SharedString::from(l.native)).collect();
@@ -1796,7 +1797,14 @@ fn language_row(app: &PhoenixApp, cx: &mut Context<'_, PhoenixApp>) -> AnyElemen
             if let Some(s) = a.settings.as_mut() {
                 s.open_select = None;
             }
-            save(a, SettingsPatch::Locale(crate::i18n::languages::LANGUAGES[i].code.into()), cx)
+            let code = crate::i18n::languages::LANGUAGES[i].code;
+            if crate::i18n::languages::is_local_only(code) {
+                crate::i18n::set_local_locale(Some(code));
+                cx.notify();
+                return;
+            }
+            crate::i18n::set_local_locale(None);
+            save(a, SettingsPatch::Locale(code.into()), cx)
         },
         cx,
     );

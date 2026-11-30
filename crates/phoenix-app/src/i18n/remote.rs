@@ -52,7 +52,7 @@ pub fn load_cached_only(locale: &str) -> Option<MessageTable> {
 }
 
 pub fn ensure_loaded(locale: &str) {
-    if locale == "en-US" || crate::paths::is_sandboxed() {
+    if locale == "en-US" || super::languages::is_local_only(locale) || crate::paths::is_sandboxed() {
         return;
     }
     if load_cached_only(locale).is_some() {
@@ -74,7 +74,7 @@ pub fn ensure_loaded(locale: &str) {
 }
 
 pub fn load_blocking(locale: &str) -> Option<MessageTable> {
-    if locale == "en-US" {
+    if locale == "en-US" || super::languages::is_local_only(locale) {
         return None;
     }
     if let Some(t) = load_cached_only(locale) {

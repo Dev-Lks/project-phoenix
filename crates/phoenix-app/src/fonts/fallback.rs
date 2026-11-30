@@ -210,6 +210,7 @@ fn preferred_script_fonts(locale: &str) -> &'static [&'static str] {
         "zh-TW" => &["Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei"],
         "th" => &["Noto Sans Thai", "Thonburi", "Leelawadee UI"],
         "hi" => &["Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI"],
+        "ar" => &["Noto Sans Arabic", "Geeza Pro", "Segoe UI"],
         _ => &[],
     }
 }

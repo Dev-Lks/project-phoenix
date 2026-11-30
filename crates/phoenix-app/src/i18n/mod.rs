@@ -11,6 +11,8 @@ use gpui::SharedString;
 
 const LOCAL_EN: &str = include_str!("../../locales/en.yml");
 const LOCAL_FR: &str = include_str!("../../locales/fr.yml");
+const LOCAL_AR: &str = include_str!("../../locales/ar.yml");
+const LOCAL_LOCALE_FILE: &str = "locale_local";
 
 static CURRENT: OnceLock<AtomicUsize> = OnceLock::new();
 
@@ -19,6 +21,11 @@ type Table = HashMap<&'static str, &'static str>;
 fn local_tables() -> &'static (Table, Table) {
     static T: OnceLock<(Table, Table)> = OnceLock::new();
     T.get_or_init(|| (parse_yml(LOCAL_EN), parse_yml(LOCAL_FR)))
+}
+
+fn arabic_table() -> &'static Table {
+    static T: OnceLock<Table> = OnceLock::new();
+    T.get_or_init(|| parse_yml(LOCAL_AR))
 }
 
 fn parse_yml(src: &'static str) -> Table {
@@ -30,6 +37,10 @@ fn parse_yml(src: &'static str) -> Table {
         }
         let Some((k, v)) = l.split_once(':') else { continue };
         let v = v.trim();
+        let v = match v.rfind("\" # ") {
+            Some(i) if v.starts_with('"') => &v[..=i],
+            _ => v,
+        };
         let v = v.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(v);
         m.insert(k.trim(), v);
     }
@@ -37,7 +48,7 @@ fn parse_yml(src: &'static str) -> Table {
 }
 
 pub fn set_locale(code: &str) {
-    let forced = env_locale();
+    let forced = env_locale().or_else(local_locale);
     let target = forced.as_deref().unwrap_or(code);
     let idx = languages::index_of(target);
     current().store(idx, Ordering::Relaxed);
@@ -56,9 +67,35 @@ fn env_locale() -> Option<String> {
     std::env::var("PHOENIX_LOCALE").ok().filter(|s| !s.is_empty())
 }
 
+pub fn local_locale() -> Option<String> {
+    if cfg!(test) {
+        return None;
+    }
+    let path = crate::paths::config_file(LOCAL_LOCALE_FILE)?;
+    let code = std::fs::read_to_string(path).ok()?;
+    let code = code.trim();
+    languages::supported_code(code).filter(|c| languages::is_local_only(c)).map(str::to_owned)
+}
+
+pub fn set_local_locale(code: Option<&str>) {
+    let Some(path) = crate::paths::config_file(LOCAL_LOCALE_FILE) else { return };
+    match code {
+        Some(code) => {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(&path, code);
+            set_locale(code);
+        }
+        None => {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
 fn current() -> &'static AtomicUsize {
     CURRENT.get_or_init(|| {
-        let forced = env_locale();
+        let forced = env_locale().or_else(local_locale);
         let code = match forced.as_deref() {
             Some(code) => languages::normalize(code),
             None if cfg!(test) => "en-US",
@@ -93,7 +130,9 @@ pub fn decimal(n: f64, frac: usize) -> String {
 
 fn local_lookup(code: &str, key: &str) -> Option<&'static str> {
     let (en, fr) = local_tables();
-    if code == "fr" {
+    if code == "ar" {
+        arabic_table().get(key).or_else(|| en.get(key)).copied()
+    } else if code == "fr" {
         fr.get(key).or_else(|| en.get(key)).copied()
     } else {
         en.get(key).copied()
@@ -114,6 +153,7 @@ pub fn t(key: &str, args: &[(&str, &str)]) -> SharedString {
 
 pub fn t_in(code: &str, key: &str, args: &[(&str, &str)]) -> SharedString {
     if code != "en-US"
+        && !languages::is_local_only(code)
         && let Some(mapping) = messages::mappings().get(key)
         && let Some(table) = remote::get(code)
         && let Some(ast) = table.get(mapping.hash)
@@ -258,5 +298,48 @@ mod tests {
         assert_eq!(t_in("fr", "chat.typing_one", &[("a", "Bob")]).as_ref(), "Bob est en train d'écrire…");
         assert_eq!(t_in("en-US", "no.such.key", &[]).as_ref(), "no.such.key");
         assert_eq!(t_in("de", "status.online", &[]).as_ref(), "Online");
+    }
+
+    fn holes(s: &str) -> Vec<String> {
+        let mut v: Vec<String> = s.split('{').skip(1).filter_map(|p| p.split_once('}').map(|x| x.0.to_owned())).collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn arabic_keys_exist_and_keep_placeholders() {
+        let (en, _) = local_tables();
+        let ar = arabic_table();
+        assert!(ar.len() >= 500, "first Arabic batch has {} keys", ar.len());
+        for (k, av) in ar {
+            let ev = en.get(k).unwrap_or_else(|| panic!("ar.yml has a key not in en.yml: {k}"));
+            assert_eq!(holes(ev), holes(av), "placeholder mismatch for {k} in ar");
+            assert!(!av.contains("# review"), "review marker kept in the value of {k}");
+        }
+    }
+
+    #[test]
+    fn arabic_has_no_duplicate_keys() {
+        let mut seen = std::collections::HashSet::new();
+        for line in LOCAL_AR.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            let key = line.split_once(':').map(|(k, _)| k.trim()).unwrap_or(line);
+            assert!(seen.insert(key), "duplicate key in ar.yml: {key}");
+        }
+    }
+
+    #[test]
+    fn arabic_lookup_falls_back_to_english() {
+        assert_eq!(t_in("ar", "status.online", &[]).as_ref(), "متصل");
+        assert_eq!(t_in("ar", "chat.typing_one", &[("a", "Bob")]).as_ref(), "Bob يكتب...");
+        assert_eq!(t_in("ar", "settings.theme.ash", &[]).as_ref(), "رمادي");
+        let en_only = local_tables().0.keys().find(|k| !arabic_table().contains_key(*k)).expect("untranslated key");
+        assert_eq!(t_in("ar", en_only, &[]), t_in("en-US", en_only, &[]));
+        assert!(intl::data("ar").rtl);
+        assert_eq!(intl::plural("ar", 0.0), "zero");
+        assert_eq!(intl::plural("ar", 2.0), "two");
+        assert_eq!(intl::plural("ar", 5.0), "few");
+        assert_eq!(intl::plural("ar", 11.0), "many");
+        assert_eq!(intl::plural("ar", 102.0), "other");
+        assert_eq!(intl::number("ar", 1234), "1,234");
     }
 }
