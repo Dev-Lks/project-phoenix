@@ -320,7 +320,7 @@ fn navigate(cx: &Ctx, route: &str, app: &mut App) -> Result<Value, String> {
             return Ok(json!({ "route": "home" }));
         }
         "settings" => {
-            cx.app.update(app, |a, cx| crate::ui::settings::open(a, cx));
+            cx.app.update(app, crate::ui::settings::open);
             return Ok(json!({ "route": "settings" }));
         }
         r if r.starts_with("/channels/") => format!("{}://-{r}", crate::deeplink::PROTOCOL),
