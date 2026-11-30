@@ -1334,7 +1334,11 @@ fn media_mosaic(urls: &[SharedString], total: usize, w: f32, h: f32, keep_ratio:
                 .h(z(fh))
                 .rounded(z(2.))
                 .overflow_hidden()
-                .when(keep_ratio, |d| d.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
+                .when(keep_ratio, |d| {
+                    d.child(img(u.clone()).absolute().left(z(-fw / 4.)).top(z(-fh / 4.)).w(z(fw * 1.5)).h(z(fh * 1.5)).object_fit(gpui::ObjectFit::Cover))
+                        .child(crate::ui::backdrop::blur(z(0.), z(4.)))
+                        .child(div().absolute().inset_0().bg(gpui::rgba(0x1c1b25e6)))
+                })
                 .child(img(u.clone()).size_full().object_fit(if keep_ratio { gpui::ObjectFit::Contain } else { gpui::ObjectFit::Cover }))
         }))
         .when(badges.video || badges.gif, |d| {
@@ -2231,16 +2235,33 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
                 ),
         );
     } else if v.loaded && v.posts.is_empty() && v.archived.is_empty() && !v.loading && !v.archived_loading {
+        let filtered = v.tags.len();
+        let name = app.channels.get(&forum).map(|ch| ch.name.to_string()).unwrap_or_default();
+        let (title, sub) = match filtered {
+            0 => (crate::t!("forum.empty_title"), crate::t!("forum.empty_prompt", channel = name)),
+            1 => (crate::t!("forum.empty_tag_one"), crate::t!("forum.empty_tag_sub_one")),
+            _ => (crate::t!("forum.empty_tag_other"), crate::t!("forum.empty_tag_sub_other")),
+        };
         col = col.child(
             div()
-                .p(z(48.))
+                .id("forum-empty")
+                .mt(z(16.))
+                .p(z(16.))
+                .rounded(z(8.))
+                .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap(z(8.))
-                .child(icon(Icon::Forum, 64., c(Palette::INTERACTIVE_MUTED)))
-                .child(div().text_size(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(c(Palette::TEXT_HEADER)).child(crate::t!("forum.empty")))
-                .child(div().text_size(z(14.)).text_color(c(Palette::TEXT_MUTED)).child(crate::t!("forum.empty_sub"))),
+                .text_center()
+                .child(div().mt(z(8.)).mb(z(4.)).text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(title))
+                .child(div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(sub))
+                .child(div().h(z(16.)))
+                .child(crate::ui::controls::button("forum-empty-create", crate::t!("forum.create_post"), crate::ui::controls::BtnKind::Secondary).on_click(cx.listener(
+                    move |a, _, _, cx| {
+                        a.parity.forum_compose_request = Some(forum);
+                        cx.notify();
+                    },
+                ))),
         );
     }
     let query = search_input(forum).map(|i| i.read(cx).value().trim().to_lowercase()).unwrap_or_default();

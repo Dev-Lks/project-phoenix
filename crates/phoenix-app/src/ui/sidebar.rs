@@ -1031,7 +1031,7 @@ pub(crate) fn is_rules_channel(app: &PhoenixApp, ch: &crate::model::Channel) -> 
     app.guilds.iter().any(|guild| Some(guild.id) == ch.guild && guild.rules_channel == Some(ch.id))
 }
 
-fn decorated_icon(kind: ChannelKind, rules: bool, color: gpui::Hsla, locked: bool, nsfw: bool, bg: gpui::Hsla, hover: Option<SharedString>) -> AnyElement {
+fn decorated_icon(kind: ChannelKind, special: Option<&'static str>, color: gpui::Hsla, locked: bool, nsfw: bool, bg: gpui::Hsla, hover: Option<SharedString>) -> AnyElement {
     let hov = move |g: gpui::Svg| match hover.clone() {
         Some(h) => g.group_hover(h, |s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER))),
         None => g,
@@ -1040,7 +1040,7 @@ fn decorated_icon(kind: ChannelKind, rules: bool, color: gpui::Hsla, locked: boo
         .relative()
         .size(z(20.))
         .flex_none()
-        .map(|d| match channel_icon_override(kind, rules, locked && !nsfw) {
+        .map(|d| match special.or_else(|| channel_icon_override(kind, false, locked && !nsfw)) {
             Some(name) => d.child(hov(gpui::svg().path(crate::icons::path(name)).size(z(20.)).flex_none().text_color(color))),
             None => d.child(hov(icon(channel_icon(kind), 20., color))),
         })
@@ -1216,7 +1216,13 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
         });
         decorated_icon(
             ch.kind,
-            is_rules_channel(app, ch),
+            if is_rules_channel(app, ch) {
+                Some("rules-channel")
+            } else if ch.kind == ChannelKind::Forum && app.backend.is_media_channel(id) {
+                Some("image")
+            } else {
+                None
+            },
             col,
             extra.is_some_and(|e| e.locked),
             extra.is_some_and(|e| e.nsfw),

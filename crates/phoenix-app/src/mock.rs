@@ -337,7 +337,12 @@ impl MockBackend {
 
     fn history(inner: &mut Inner, channel: Id) -> &[Message] {
         if !inner.history.contains_key(&channel) {
-            let mut h = Self::generate_history(inner, channel);
+            let users: Vec<Id> = inner.users.iter().map(|u| u.id).collect();
+            let media = media_posts(&users).into_iter().find(|p| p.thread == channel).and_then(|p| p.first_message);
+            let mut h = match media {
+                Some(first) => vec![first],
+                None => Self::generate_history(inner, channel),
+            };
             if inner.channels.iter().any(|c| c.id == channel && c.guild == Some(Id(101)) && c.name.as_ref() == "off-topic")
                 && let Some(m) = h.last_mut()
             {
@@ -1622,6 +1627,10 @@ mod tests {
         assert!(posts.iter().all(|p| p.first_message.as_ref().is_some_and(|m| !m.attachments.is_empty())));
         assert!(posts.iter().any(|p| p.first_message.as_ref().is_some_and(|m| m.attachments.len() > 4)));
         assert!(posts.iter().flat_map(|p| p.first_message.iter().flat_map(|m| m.attachments.iter())).any(crate::ui::forum::is_gif));
+        let mut i = b.inner.lock().unwrap();
+        let opened = MockBackend::history(&mut i, posts[1].thread);
+        assert_eq!(opened.len(), 1);
+        assert_eq!(opened[0].attachments.len(), 2);
     }
 }
 
