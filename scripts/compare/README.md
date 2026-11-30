@@ -52,3 +52,5 @@ Adds a `profile popout` / `profile modal` region. `real_shots` opens the same us
 profile (`PHX_PROFILE`, `PHX_PROFILE_KIND`, `PHX_PROFILE_BOX`) at Discord's position.
 
     compare.py --open-member 3 --no-effects   # hide animated profile effects on both sides (frame-stable score)
+
+For a layout comparison with element rects, colours and fonts, see `mcp_cdp.py` in docs/AUTOMATION.md ("Comparing with the official client").

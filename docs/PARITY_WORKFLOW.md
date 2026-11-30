@@ -76,6 +76,8 @@ Les noms, messages, URLs et autres contenus réels n’apparaissent jamais dans 
 
 **<u>THESE SCREENSHOTS ARE NOT FINAL VERSIONS.</u>**
 
+Pour la géométrie (positions, tailles, couleurs de fond, polices) d’une vue, utilise d’abord `scripts/compare/mcp_cdp.py` (voir `docs/AUTOMATION.md`, « Comparing with the official client ») plutôt qu’un rendu `real_shots` ou `views` : il mesure le client officiel par CDP en lecture seule et Phoenix par l’automatisation, à la même taille et à la même échelle, et sort un côte à côte, une superposition et le tableau des écarts.
+
 ## 6. Triage et état des lignes
 
 - `✅` : implémenté et vérifié avec une preuve citée (endpoint public, observation visuelle documentée, test ou comparaison reproductible).

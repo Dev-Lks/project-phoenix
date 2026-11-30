@@ -5,7 +5,7 @@ Phoenix can be driven by a test agent the way the official client is driven over
 There are two pieces:
 
 - the automation server inside Phoenix (`crates/phoenix-app/src/automation*`), which listens on a Unix socket;
-- `phoenix-mcp`, a stdio MCP bridge (`crates/phoenix-app/examples/phoenix_mcp.rs`) that speaks JSON-RPC 2.0 to the agent and relays each tool call to the socket.
+- `phoenix-mcp`, a stdio MCP bridge (`crates/phoenix-app/examples/phoenix-mcp.rs`) that speaks JSON-RPC 2.0 to the agent and relays each tool call to the socket.
 
 ## Hosts
 
@@ -41,6 +41,16 @@ The bridge picks the socket from `PHX_AUTOMATION_SOCKET` (full path), else `PHX_
 ```sh
 claude mcp add phoenix -e PHX_MCP_SESSION=qa-menus -- ~/discord-phoenix/int-bin/phoenix-mcp
 ```
+
+For Codex, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.phoenix]
+command = "/home/yohan/discord-phoenix/int-bin/phoenix-mcp"
+args = []
+```
+
+The integrator builds the example `phoenix-mcp` (`crates/phoenix-app/examples/phoenix-mcp.rs`) and links it into `int-bin/` on every publish.
 
 From a shell or a script, the same binary has a one-shot mode:
 
@@ -131,3 +141,28 @@ The shared instance starts on the Phoenix Demo account: `automation_host` (and `
 `phoenix-mcp call switch_account '{"account":"demo"}'` only accepts `demo`. On the shared instance it is a no-op that confirms the account (`state` also reports `"account": "demo"`). On a Phoenix started on the real account it is always refused: only the user switches their own Phoenix, from the account menu (Switch Accounts, then Phoenix Demo).
 
 When the user switches by hand, voice is left, the gateway is suspended with close code 4000 (the session stays resumable), the media client is swapped for the local demo one and the mock data is loaded. A notice bar with "Back to my account" stays visible the whole time. Going back resumes from the on-disk snapshot when the session is still valid, and identifies otherwise. Events from the previous backend are dropped by a generation check on the event sink, and navigation prefs are not written while the demo is active.
+
+## Comparing with the official client
+
+`scripts/compare/mcp_cdp.py` puts one view of the official client next to the same view of Phoenix, measured at the same window size and the same device scale. Agents use it instead of `real_shots` or `views` renders for layout checks.
+
+```sh
+~/discord-phoenix-ref/.venv/bin/python scripts/compare/mcp_cdp.py channel
+~/discord-phoenix-ref/.venv/bin/python scripts/compare/mcp_cdp.py dm
+~/discord-phoenix-ref/.venv/bin/python scripts/compare/mcp_cdp.py current --phoenix-route /channels/100/1006
+```
+
+What it does:
+
+1. Official client, read-only, under `flock /tmp/discord-cdp-driver.lock`: it notes the route, reads the viewport, `devicePixelRatio`, theme classes, and for the window, the guild rail, channel list, message list and member list (and every visible row in them) the rect, background colour and font from the computed styles, then takes `Page.captureScreenshot`. It never resizes the window and never touches zoom or settings.
+   - `channel` and `current` stay on the route the client already shows.
+   - `dm` opens Home then Friends (`/channels/@me`). It refuses when the guild rail shows unread DMs (Home could open one and ack it). `--discord-route /channels/<g>/<c>` opens a channel from the current sidebar and refuses when its row is unread or mentioned. After the capture it goes back with `history.back()` to the noted route, and it stops restoring if the route changed in between (the user is using Discord).
+2. Phoenix: a private `automation_host` on the demo data (`PHX_AUTOMATION=1`, `PHX_DEV=1`, demo account), sized to the client's viewport and scale, under `flock /tmp/phoenix-render.lock` and `phoenix-nice`. The demo runs at a 125 % page zoom, so the script measures it from `ui_tree` and relaunches once with the window scaled by the zoom and the scale divided by it: both screenshots then have the same device pixels and the same CSS layout. It navigates (default `home` for `dm`, `/channels/100/1006` for `channel`), takes `screenshot` and `ui_tree`, then calls `restart` so the host exits. `--shared` uses the shared instance instead (1280×800 at scale 1, so sizes only match approximately).
+3. Output in `/mnt/windata/project-phoenix/compare/mcp-cdp/<date>-<view>/` (private data, never commit or post it):
+   - `discord.png`, `phoenix.png`;
+   - `side_by_side.png` with the official boxes in green and the Phoenix boxes in pink;
+   - `overlay.png`, the two shots blended at 50 % with both sets of boxes;
+   - `diff.png`, pixels over 24/255 different in red;
+   - `deltas.md` and `deltas.json`: per element (`window`, `guilds`, `sidebar`, `chat`, `members`, then `list[k]` for the k-th visible row from the top, messages matched from the bottom), the rect on both sides, `dx dy dw dh` in CSS px, the dominant colour sampled in each screenshot and their largest channel difference, and the official font (size, weight, line height, colour).
+
+Limits: Phoenix shows the demo data while the client shows the real account, so rows match by position, not by content; compare geometry, spacing and colours, not text. `ui_tree` has no styles, so fonts come from the client side only, and colours on the Phoenix side are sampled from pixels. The demo host has no theme switch: compare against a client in the same theme (`deltas.md` prints the client's theme classes).
