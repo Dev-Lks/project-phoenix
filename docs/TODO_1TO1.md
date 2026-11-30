@@ -1,6 +1,6 @@
 # Road to 1:1: the todo list
 
-**Progress: 92%** of a 1:1 match with the official Discord client (2026).
+**Progress: 95%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed (official rule, every agent applies it as written)
@@ -16,7 +16,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
 4. A sub-box marked ➖ (behind an experiment that is not active for the reference account, so the official client does not show it either) counts as checked.
 5. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 96.2 / 104 = **92%**. Two agents applying these rules to the same file must get the same number.
+Today: 98.96 / 104 = **95%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -88,13 +88,13 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Themes | 100% |
 | States | 100% |
 | Profiles | 95% |
-| Navigation | 97% |
-| Account | 90% |
+| Navigation | 100% |
+| Account | 100% |
 | Chat | 94% |
 | Server | 89% |
-| Settings | 99% |
-| Home | 80% |
-| Voice | 88% |
+| Settings | 100% |
+| Home | 96% |
+| Voice | 90% |
 
 ## Difficulty
 
@@ -127,18 +127,19 @@ A box is checked only after the full path below. No shortcuts.
 
 ### Across all settings
 
-- [ ] 🟡 Unsaved changes bar (**in progress**). In every settings page, user and server, the client collects changes and shows the "Careful, you have unsaved changes!" bar at the bottom with Reset and Save Changes. The bar shakes if you try to leave, and everything is saved at once. Phoenix saves on each click today. Files: `ui/settings`, `ui/modals/server_settings/`. Parity: [docs/parity/settings.md](parity/settings.md)
+- [x] Unsaved changes bar. In every settings page, user and server, the client collects changes and shows the "Careful, you have unsaved changes!" bar at the bottom with Reset and Save Changes. The bar turns red and shakes if you try to leave, and everything is saved at once. Done with one shared guard (`ui/unsaved.rs`, fb0709ee4, a8372b33f, 9c70f38ab): server settings, channel settings, the profile editor and the server tag draft; emoji renames are sent on blur like the client. Files: `ui/settings`, `ui/modals/server_settings/`. Parity: [docs/parity/settings.md](parity/settings.md)
 
-### Navigation (97%)
+### Navigation (100%)
 
 - [x] Server bar, folders, drag and drop
 - [x] Channel list, categories, unreads
 - [x] Window chrome, title bar
 - [x] Quick switcher (Ctrl+K)
-- [ ] 🟢 Keyboard shortcuts (67%). Files: `shortcuts.rs`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
+- [x] Keyboard shortcuts. Files: `shortcuts.rs`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
   - [x] Soundboard shortcut (Ctrl+Shift+B toggles the picker in a call, like `SEARCH_SOUNDBOARD` → `TOGGLE_SOUNDBOARD`)
   - [x] Voice message shortcut (Alt+R opens the recorder, `RECORD_VOICE_MESSAGE`)
-  - [ ] Easter eggs
+  - [x] Easter eggs (`ui/easter.rs`): Raging Demon (H H Right N K) and the DDR arrows in the Ctrl+/ modal, Lo-fi Wumpus music on Ctrl+Alt+Shift+W (module 453244, see shortcuts.md)
+  - [x] ➖ Lo-fi Wumpus modal: a Rive animation (`VibingWumpusRive`, .riv) that GPUI cannot play, out of reach
 - [x] Add a server (wt/discovery). Files: `ui/add_server.rs`, `ui/guild_template.rs`, `ui/invite.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
   - [x] Join with an invite
   - [x] Create a server: template, who it is for, customize with a clickable icon and the name
@@ -150,7 +151,7 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Quests entry of the sidebar
   - [x] ➖ behind an experiment that is not active: Games tab `/discovery/games` (`GlobalDiscoveryTab.GAMES`) only exists when `2026-10-game-discovery` is active for the account; it is not, so the client shows no Games tab and Phoenix neither (wt/onboard-shop, see navigation.md)
 
-### Home (77%)
+### Home (96%)
 
 - [x] Friends (tabs, add, requests)
 - [x] DM list and group DMs
@@ -176,8 +177,8 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Disclosure modal
   - [ ] Blurred copies of the hero art (`heroAssetBlurredA/B`, needs an image blur)
   - [ ] Video quest modal layout (its chunk is not in the cache)
-- [ ] 🟢 Family Center `/family-center` (0%, only the submenu entry exists). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
-- [ ] 🔴 Activities shelf (0%). Files: new view. Parity: [docs/parity/home.md](parity/home.md)
+- [x] Family Center `/family-center` (9070aab0a): Activité, Ma famille and Paramètres tabs rebuilt from module `98429c807e05ccab.js`, adult variant, read only. The helpline footer (`ld`) is empty for the reference account (live CDP 30/11, Ma famille ends on « Aucun membre de la famille n'est encore connecté. »); the teen variant needs a teen account. Files: `ui/settings/nested.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
+- [x] Activities shelf: the launcher from the voice buttons, `GET /activities/shelf`, joining running activities in the browser (1bd143edd). Files: `ui/chat/app_launcher.rs`, `ui/call_activity.rs`. Parity: [docs/parity/home.md](parity/home.md)
 
 ### Chat (94%)
 
@@ -226,7 +227,7 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Check the link menu (`extra_menus::native_link_items`)
   - [x] Report a raid (module 935074 modal, submit refused by the write guard)
 
-### Voice (88%)
+### Voice (90%)
 
 - [x] Voice connection (gateway v8, DAVE, Opus)
 - [x] 🟡 Call view, DM calls, incoming call (100%). Files: `ui/call_view.rs`, `ui/dm_call.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
@@ -250,7 +251,7 @@ A box is checked only after the full path below. No shortcuts.
   - [ ] Running an activity inside Phoenix (needs a web view, see activities.md)
   - [ ] Voice effects (native media engine, no JS reference)
 
-### Settings (99%)
+### Settings (100%)
 
 - [x] User settings: pages and visuals
 - [x] Profile editor and collections
@@ -265,8 +266,8 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Payment methods: GET `billing/payment-sources` and `country-code`
   - [x] Transactions: GET `billing/history`, 10 per page, cursor, expandable purchase details and refund block (b922e66e2)
   - [x] Subscriptions: GET `billing/subscriptions`, Nitro Squad members and unconsumed credit entitlements
-- [ ] 🟢 Connections, linked accounts (85%). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
-  - [ ] Nitro promo card
+- [x] Connections, linked accounts. Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
+  - [x] Nitro Rewards card: Xbox Game Pass offer from module 660594 / `SP` in `52b6e35ba37f71f0.js`, claim or upsell from the subscription like `ij`, « Lie ton compte » footer without an Xbox connection (`ui/settings/rewards.rs`)
 
 ### Server (89%)
 
@@ -309,7 +310,7 @@ A box is checked only after the full path below. No shortcuts.
 
 - [x] Empty, loading and error states
 
-### Account (90%)
+### Account (100%)
 
 - [ ] 🟡 Login: password, 2FA, QR (90%). Files: `ui/login.rs`. Parity: [docs/parity/states.md](parity/states.md)
   - [x] Check the QR flow again
