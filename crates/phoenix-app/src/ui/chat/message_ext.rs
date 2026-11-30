@@ -364,7 +364,7 @@ fn count_label(n: u32) -> gpui::Div {
     div().text_size(z(16.)).line_height(z(16.)).font_weight(FontWeight::SEMIBOLD).w(z(12. * n.to_string().len() as f32)).text_center()
 }
 
-fn normal_pill(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, ix: usize, r: &crate::model::Reaction) -> AnyElement {
+pub(super) fn normal_pill(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, ix: usize, r: &crate::model::Reaction) -> AnyElement {
     let (ch, id) = (msg.channel, msg.id);
     let hc = crate::theme::high_contrast();
     let e = entity.clone();
@@ -436,7 +436,7 @@ fn normal_pill(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, ix:
         .into_any_element()
 }
 
-fn burst_pill(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, ix: usize, r: &crate::model::Reaction) -> AnyElement {
+pub(super) fn burst_pill(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, ix: usize, r: &crate::model::Reaction) -> AnyElement {
     use crate::ui::burst;
     use crate::ui::chat::burst_tip;
     let (ch, id) = (msg.channel, msg.id);

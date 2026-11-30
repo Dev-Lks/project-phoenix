@@ -744,7 +744,33 @@ thread_local! {
     static THREAD_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
 }
 
-fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, scroll: &gpui::ScrollHandle, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+thread_local! {
+    static POST_LINK_COPIED: std::cell::Cell<Option<crate::model::Id>> = const { std::cell::Cell::new(None) };
+}
+
+pub fn forum_bar_max_reactions(width: f32) -> usize {
+    ((width - 280.) / 58.).floor().max(0.) as usize
+}
+
+fn copy_post_link(thread: crate::model::Id, link: String, cx: &mut gpui::App) {
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(link));
+    POST_LINK_COPIED.with(|c| c.set(Some(thread)));
+    cx.refresh_windows();
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(std::time::Duration::from_secs(2)).await;
+        cx.update(|cx| {
+            POST_LINK_COPIED.with(|c| {
+                if c.get() == Some(thread) {
+                    c.set(None);
+                }
+            });
+            cx.refresh_windows();
+        });
+    })
+    .detach();
+}
+
+fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, width: gpui::Pixels, scroll: &gpui::ScrollHandle, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     use crate::theme::{generated::idx, tok};
     let ch = app.channels.get(&thread).or_else(|| app.nav.find_thread(thread));
     let forum = ch.and_then(|c| c.parent).or(app.selected_channel)?;
@@ -752,59 +778,81 @@ fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, scroll: &gpui::Scr
     if f.kind != crate::model::ChannelKind::Forum {
         return None;
     }
+    let entity: Entity<PhoenixApp> = cx.entity();
     let link = format!("https://discord.com/channels/{}/{}", f.guild.map_or(0, |g| g.0), thread.0);
     let followed = app.backend.is_thread_joined(thread);
-    let starter = app.messages.get(&thread).and_then(|e| e.msgs.first());
+    let starter = app.messages.get(&thread).and_then(|e| e.msgs.first()).filter(|m| m.id == thread);
+    let max = forum_bar_max_reactions(f32::from(width) / crate::theme::zoom());
 
-    let mut reacts = div().flex_1().min_w_0().flex().items_center().flex_wrap().gap(z(4.)).mr(z(20.));
-    if let Some(m) = starter {
-        for (i, r) in m.reactions.iter().enumerate() {
-            let token = reaction_token(r);
-            let bg = if r.me { c(tok(idx::BACKGROUND_BRAND)).opacity(0.15) } else { c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)) };
-            let border = if r.me { c(tok(idx::BORDER_FOCUS)) } else { c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)) };
-            let count_color = if r.me { c(tok(idx::TEXT_BRAND)) } else { c(tok(idx::TEXT_DEFAULT)) };
-            reacts = reacts.child(
-                div()
-                    .id(("forum-post-react", i))
-                    .h(z(28.))
-                    .px(z(6.))
-                    .rounded(z(8.))
-                    .bg(bg)
-                    .border_1()
-                    .border_color(border)
-                    .flex()
-                    .items_center()
-                    .gap(z(4.))
-                    .child(crate::media::emoji::emoji_element(&token, 18.))
-                    .child(
-                        div()
-                            .text_size(z(14.))
-                            .line_height(z(16.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(count_color)
-                            .child(r.count.to_string()),
-                    ),
-            );
+    let mut reacts = div().flex_1().min_w_0().flex().items_center().overflow_hidden().mr(z(20.));
+    let starter = starter.map(|m| Message { reactions: m.reactions.iter().map(|r| crate::model::Reaction { emoji: reaction_token(r).into(), ..r.clone() }).collect(), ..m.clone() });
+    if let Some(m) = starter.as_ref() {
+        let has = !m.reactions.is_empty();
+        if !has {
+            let default = app
+                .backend
+                .forum_settings(forum)
+                .and_then(|s| s.reaction)
+                .map(|(id, name)| crate::model::Reaction { emoji: crate::ui::forum::default_emoji_token(id, &name).into(), count: 0, me: false, emoji_id: id, ..Default::default() });
+            if let Some(r) = default {
+                reacts = reacts.child(crate::ui::forum::card_reaction(&r, false, thread, Some(m.id), cx));
+            }
         }
+        let mut pills = div().flex().items_center().flex_wrap().gap(z(4.));
+        let mut shown = 0;
+        for (ix, r) in m.reactions.iter().enumerate() {
+            if shown >= max {
+                break;
+            }
+            if r.burst_count > 0 {
+                pills = pills.child(super::message_ext::burst_pill(app, &entity, m, ix, r));
+            }
+            if r.count > 0 {
+                pills = pills.child(super::message_ext::normal_pill(app, &entity, m, ix, r));
+            }
+            shown += 1;
+        }
+        if has {
+            reacts = reacts.child(pills);
+        }
+        let (ch_id, mid) = (m.channel, m.id);
+        reacts = reacts.child(
+            div()
+                .id("forum-post-add-react")
+                .h(z(24.))
+                .min_w(z(32.))
+                .mx(z(2.))
+                .py(z(2.))
+                .when(!has, |d| d.px(z(8.)))
+                .flex_none()
+                .rounded(z(8.))
+                .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
+                .border_1()
+                .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
+                .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
+                .hover(|s| {
+                    s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
+                        .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_HOVER)))
+                        .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_HOVER)))
+                })
+                .active(|s| {
+                    s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_ACTIVE)))
+                        .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_ACTIVE)))
+                        .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_ACTIVE)))
+                })
+                .cursor_pointer()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(z(8.))
+                .text_size(z(14.))
+                .line_height(z(16.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(icon(ChatIcon::AddReaction, 18., gpui::Hsla::from(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))))
+                .when(!has, |d| d.child(crate::t!("forum.add_reaction")))
+                .on_click(cx.listener(move |a, _, _, cx| a.open_emoji_picker(EmojiTarget::Reaction { channel: ch_id, msg: mid }, cx))),
+        );
     }
-    reacts = reacts.child(
-        div()
-            .id("forum-post-add-react")
-            .w(z(32.))
-            .h(z(28.))
-            .flex_none()
-            .rounded(z(8.))
-            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-            .border_1()
-            .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
-            .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-            .cursor_pointer()
-            .flex()
-            .items_center()
-            .justify_center()
-            .tip(crate::t!("forum.add_reaction"))
-            .child(gpui::svg().path(crate::icons::path("emoji")).size(z(18.)).flex_none().text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))),
-    );
 
     let btn = |id: &'static str, path: &'static str, tip: SharedString| {
         div()
@@ -823,36 +871,51 @@ fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, scroll: &gpui::Scr
             .tip(tip)
             .child(gpui::svg().path(crate::icons::path(path)).size(z(16.)).flex_none().text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
     };
-    let follow_btn = div()
-        .id("forum-post-follow")
-        .h(z(32.))
-        .px(z(12.))
-        .flex_none()
-        .rounded(z(8.))
-        .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-        .border_1()
-        .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
-        .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-        .cursor_pointer()
-        .flex()
-        .items_center()
-        .gap(z(4.))
-        .tip(crate::t!("forum.follow_tip"))
-        .child(
-            gpui::svg()
-                .path(crate::icons::path(if followed { "check" } else { "bell" }))
-                .size(z(16.))
-                .flex_none()
-                .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))),
-        )
-        .child(
-            div()
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
-                .child(if followed { crate::t!("forum.following") } else { crate::t!("forum.follow") }),
-        );
+    let text_btn = |id: &'static str, path: &'static str, label: SharedString| {
+        div()
+            .id(id)
+            .h(z(32.))
+            .px(z(12.))
+            .flex_none()
+            .rounded(z(8.))
+            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
+            .border_1()
+            .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
+            .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
+            .cursor_pointer()
+            .flex()
+            .items_center()
+            .gap(z(4.))
+            .child(gpui::svg().path(crate::icons::path(path)).size(z(16.)).flex_none().text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
+            .child(
+                div()
+                    .text_size(z(14.))
+                    .line_height(z(18.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
+                    .child(label),
+            )
+    };
+    let lurking = f.guild.is_some_and(crate::ui::join_flow::is_lurking);
+    let follow_btn = (!lurking).then(|| {
+        text_btn("forum-post-follow", if followed { "check" } else { "bell" }, if followed { crate::t!("forum.following") } else { crate::t!("forum.follow") })
+            .tip(crate::t!("forum.follow_tip"))
+            .on_click(cx.listener(move |a, _, _, cx| {
+                if followed {
+                    a.leave_thread(thread, crate::actions::thread::Place::ForumToolbar, cx);
+                } else {
+                    a.join_thread(thread, crate::actions::thread::Place::ForumToolbar, cx);
+                }
+            }))
+    });
+    let copied = POST_LINK_COPIED.with(|c| c.get()) == Some(thread);
+    let link_btn = if copied {
+        text_btn("forum-post-link", "check", crate::t!("invite.copied")).tip(crate::t!("menu.copy_link"))
+    } else {
+        btn("forum-post-link", "chat/link", crate::t!("menu.copy_link"))
+    }
+    .on_click(move |_, _, cx| copy_post_link(thread, link.clone(), cx));
+    let stuck = f32::from(scroll.offset().y) < 0.;
     let top = scroll.clone();
     Some(
         div()
@@ -870,14 +933,14 @@ fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, scroll: &gpui::Scr
                     .flex()
                     .items_center()
                     .gap(z(4.))
-                    .child(follow_btn)
-                    .child(btn("forum-post-link", "chat/link", crate::t!("menu.copy_link")).on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(link.clone()));
-                    }))
-                    .child(btn("forum-post-top", "nav/up", crate::t!("forum.go_top")).on_click(cx.listener(move |_, _, _, cx| {
-                        top.scroll_to_item(0);
-                        cx.notify();
-                    }))),
+                    .children(follow_btn)
+                    .child(link_btn)
+                    .when(stuck, |d| {
+                        d.child(btn("forum-post-top", "nav/up", crate::t!("forum.go_top")).on_click(cx.listener(move |_, _, _, cx| {
+                            top.scroll_to_item(0);
+                            cx.notify();
+                        })))
+                    }),
             )
             .into_any_element(),
     )
@@ -932,7 +995,7 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
     let id = t.thread.id;
     let scroll = THREAD_SCROLL.with(|h| h.clone());
     let mut body = div().id("thread-msgs").flex_1().min_h_0().overflow_y_scroll().track_scroll(&scroll).flex().flex_col().pb(z(8.));
-    if let Some(bar) = forum_post_bar(app, id, &scroll, cx) {
+    if let Some(bar) = forum_post_bar(app, id, width, &scroll, cx) {
         body = body.child(bar);
     }
     let tname = t.thread.name.clone();
@@ -1398,6 +1461,14 @@ mod tests {
     fn drop_card_does_not_bounce_with_reduced_motion() {
         assert_eq!(super::drop_scale(0., true), 1.);
         assert!((super::drop_scale(0., false) - 0.99).abs() < 1e-4);
+    }
+
+    #[test]
+    fn forum_toolbar_reaction_budget_follows_the_client_width_rule() {
+        assert_eq!(super::forum_bar_max_reactions(100.), 0);
+        assert_eq!(super::forum_bar_max_reactions(338.), 1);
+        assert_eq!(super::forum_bar_max_reactions(400.), 2);
+        assert_eq!(super::forum_bar_max_reactions(860.), 10);
     }
 
     #[test]

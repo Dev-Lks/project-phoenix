@@ -85,6 +85,14 @@ pub fn route(path: &str, event: Option<Id>) -> Target {
             if guild_id.is_none() && *guild != "@me" {
                 return Target::Other(path.to_owned());
             }
+            let rest = match rest {
+                [parent, "threads", thread, tail @ ..] if snowflake(parent).is_some() && snowflake(thread).is_some() => {
+                    let mut r = vec![*thread];
+                    r.extend_from_slice(tail);
+                    r
+                }
+                _ => rest.to_vec(),
+            };
             let channel = rest.first().and_then(|c| snowflake(c));
             let message = channel.and(rest.get(1).and_then(|m| snowflake(m)));
             Target::Channel { guild: guild_id, channel, message }
@@ -396,6 +404,10 @@ mod tests {
         assert_eq!(parse("https://discord.com/channels/1/2/3"), ch(Some(1), Some(2), Some(3)));
         assert_eq!(parse("https://canary.discord.com/channels/@me/9"), ch(None, Some(9), None));
         assert_eq!(parse("https://discord.com/channels/1/2/notanid"), ch(Some(1), Some(2), None));
+        assert_eq!(parse("https://discord.com/channels/1/2/threads/3"), ch(Some(1), Some(3), None));
+        assert_eq!(parse("https://discord.com/channels/1/2/threads/3/4"), ch(Some(1), Some(3), Some(4)));
+        assert_eq!(parse("discord://-/channels/1/2/threads/3"), ch(Some(1), Some(3), None));
+        assert_eq!(parse("https://discord.com/channels/1/2/threads/x"), ch(Some(1), Some(2), None));
         assert_eq!(parse("https://discord.com/app"), None);
         assert_eq!(parse("https://discord.gg/"), None);
         assert_eq!(parse("https://discord.new/hgM48av5Q69A"), Some(Target::Template { code: "hgM48av5Q69A".into() }));

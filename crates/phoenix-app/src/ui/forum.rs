@@ -1052,14 +1052,14 @@ fn footer_time(now: i64, p: &ForumPost) -> String {
     if now - ts > 30 * 86_400 { crate::t!("forum.over_30d").to_string() } else { ago(now, ts) }
 }
 
-fn default_emoji_token(id: Option<Id>, name: &str) -> String {
+pub(crate) fn default_emoji_token(id: Option<Id>, name: &str) -> String {
     match id {
         Some(id) => format!("<:{}:{}>", if name.is_empty() { "_" } else { name }, id.0),
         None => name.to_string(),
     }
 }
 
-fn card_reaction(r: &crate::model::Reaction, count: bool, thread: Id, msg: Option<Id>, cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn card_reaction(r: &crate::model::Reaction, count: bool, thread: Id, msg: Option<Id>, cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
     let rc = r.clone();
     div()
         .id(if count { "card-reaction" } else { "card-default-reaction" })
