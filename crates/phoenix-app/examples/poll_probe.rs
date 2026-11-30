@@ -23,14 +23,14 @@ fn main() -> anyhow::Result<()> {
         println!("guard ok: {gname} / {cname}");
         let question = "[Test Phoenix] envoyé depuis le client Rust (Phoenix) — création de sondage";
         let answers = vec![("Oui".to_string(), Some((None, "👍".to_string()))), ("Non".to_string(), Some((None, "👎".to_string()))), ("Sans avis".to_string(), None)];
-        let mut body = phoenix_api::rest::forum::poll_body(question, &answers, 1, true);
+        let (mut body, headers) = phoenix_api::rest::forum::poll_send(question, &answers, 1, true);
         if let Ok(extra) = std::env::var("PROBE_EXTRA") {
             for (k, v) in serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&extra)? {
                 body[k] = v;
             }
         }
         println!("body keys {:?}", body.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()));
-        let sent = rest.request_json(reqwest::Method::POST, &format!("/channels/{SANDBOX}/messages"), Some(body)).await?;
+        let sent = rest.request_json_with(reqwest::Method::POST, &format!("/channels/{SANDBOX}/messages"), Some(body), &headers).await?;
         let id = sent["id"].as_str().unwrap_or_default().to_string();
         let raw = rest.request_json(reqwest::Method::GET, &format!("/channels/{SANDBOX}/messages/{id}"), None).await?;
         let poll = &raw["poll"];

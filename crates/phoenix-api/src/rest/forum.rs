@@ -164,7 +164,9 @@ impl RestClient {
     }
 
     pub async fn create_poll(&self, channel: ChannelId, question: &str, answers: &[PollAnswerInput], hours: u32, multi: bool) -> Result<Message> {
-        self.call(Method::POST, &format!("/channels/{channel}/messages"), Body::Json(poll_body(question, answers, hours, multi))).await
+        let (body, headers) = poll_send(question, answers, hours, multi);
+        let v = self.request_json_with(Method::POST, &format!("/channels/{channel}/messages"), Some(body), &headers).await?;
+        Ok(serde_json::from_value(v)?)
     }
 
     pub async fn end_poll(&self, channel: ChannelId, message: MessageId) -> Result<Message> {
@@ -210,9 +212,32 @@ pub fn poll_body(question: &str, answers: &[PollAnswerInput], hours: u32, multi:
     })
 }
 
+pub fn poll_send(question: &str, answers: &[PollAnswerInput], hours: u32, multi: bool) -> (Value, Vec<(&'static str, String)>) {
+    use base64::Engine as _;
+    let mut body = poll_body(question, answers, hours, multi);
+    let poll = body["poll"].take();
+    let nonce = body["nonce"].take();
+    let body = json!({ "mobile_network_type": "unknown", "content": "", "nonce": nonce, "tts": false, "flags": 0, "poll": poll });
+    let context = base64::engine::general_purpose::STANDARD.encode(r#"{"location":"poll_creation"}"#);
+    (body, vec![("x-context-properties", context)])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn poll_send_matches_the_client_queue_body() {
+        let (b, h) = poll_send("Q", &[("A".into(), None)], 24, false);
+        let mut keys: Vec<&str> = b.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["content", "flags", "mobile_network_type", "nonce", "poll", "tts"]);
+        assert_eq!(b["mobile_network_type"], "unknown");
+        assert_eq!(b["tts"], false);
+        assert_eq!(b["flags"], 0);
+        assert!(b["nonce"].as_str().is_some_and(|n| !n.is_empty()));
+        assert_eq!(h, [("x-context-properties", "eyJsb2NhdGlvbiI6InBvbGxfY3JlYXRpb24ifQ==".to_owned())]);
+    }
 
     #[test]
     fn poll_message_body() {
