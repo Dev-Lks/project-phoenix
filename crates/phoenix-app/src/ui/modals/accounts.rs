@@ -10,8 +10,25 @@ use crate::{
     },
 };
 
+pub const MAX_ACCOUNTS: usize = 5;
+
 thread_local! {
     static MENU: std::cell::Cell<Option<gpui::Point<gpui::Pixels>>> = const { std::cell::Cell::new(None) };
+    static LIMIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub fn limit_shown() -> bool {
+    LIMIT.with(std::cell::Cell::get)
+}
+
+pub fn request_add(app: &mut PhoenixApp, saved: usize, cx: &mut Context<PhoenixApp>) {
+    if saved >= MAX_ACCOUNTS {
+        LIMIT.with(|l| l.set(true));
+        cx.notify();
+        return;
+    }
+    LIMIT.with(|l| l.set(false));
+    app.add_account(cx);
 }
 
 fn account_card(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div {
@@ -118,9 +135,10 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
     }
     let add = button("acct-add", crate::t!("status.add_account"), BtnKind::Secondary)
         .flex_1()
-        .on_click(cx.listener(|a, _, _, cx| a.add_account(cx)));
+        .on_click(cx.listener(|a, _, _, cx| request_add(a, crate::saved_accounts::load().len(), cx)));
     let footer = div().w_full().flex().when(!demo, |d| d.child(add));
-    let mut body = div().relative().pb(z(16.)).child(list);
+    let limit = limit_shown().then(|| div().mb(z(16.)).child(crate::ui::login_gate::inline_notice(crate::t!("accounts.limit", n = MAX_ACCOUNTS), None)));
+    let mut body = div().relative().pb(z(16.)).children(limit).child(list);
     if let Some(pos) = MENU.with(|m| m.get()) {
         let e = cx.entity();
         let back = e.clone();
@@ -160,6 +178,7 @@ impl PhoenixApp {
     pub fn open_switch_accounts(&mut self, cx: &mut Context<Self>) {
         self.people.close_overlays();
         MENU.with(|m| m.set(None));
+        LIMIT.with(|l| l.set(false));
         crate::actions::open_modal(crate::ui::modals::Modal::SwitchAccounts, None);
         cx.notify();
     }

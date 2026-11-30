@@ -590,6 +590,10 @@ impl PhoenixApp {
                     }
                     Err(e) => match e.account_status() {
                         Some(status) => {
+                            if status == crate::backend::AccountStatus::Suspended && this.login_ui.adding {
+                                crate::actions::close_modal();
+                                crate::ui::modals::add_account::end(this);
+                            }
                             let entering = this.login_account != Some(status);
                             this.login_account = Some(status);
                             crate::auth::retry_qr(this, cx);
@@ -1975,6 +1979,7 @@ impl Render for PhoenixApp {
         }
         let body = match self.screen {
             Screen::Login => ui::login::render(self, window, cx).into_any_element(),
+            Screen::Main if self.login_account == Some(crate::backend::AccountStatus::Suspended) => ui::login_gate::suspended_page(self, cx),
             Screen::Main => {
                 let title = ui::title_bar::render(self, window, cx).into_any_element();
                 let regions = self.regions.get_or_insert_with(|| ui::region::Regions::new(cx));

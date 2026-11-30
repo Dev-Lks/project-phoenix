@@ -213,4 +213,51 @@ mod tests {
             })
             .unwrap();
     }
+
+    #[gpui::test]
+    fn a_suspended_account_closes_the_modal_and_opens_the_safety_hub(cx: &mut gpui::TestAppContext) {
+        let window = signed_in(cx);
+        window
+            .update(cx, |app, window, cx| {
+                app.add_account(cx);
+                type_login(app, "suspended@phoenix.demo", window, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        window
+            .update(cx, |app, window, cx| {
+                assert!(!is_open());
+                assert!(!app.login_ui.adding);
+                assert!(app.screen == Screen::Main);
+                assert_eq!(app.login_account, Some(AccountStatus::Suspended));
+                assert!(matches!(app.login_ui.suspended.hub, crate::auth::gate::HubState::Ready(_)));
+                crate::auth::gate::close_suspended(app, window, cx);
+                assert_eq!(app.login_account, None);
+                assert!(app.screen == Screen::Main);
+            })
+            .unwrap();
+    }
+
+    #[gpui::test]
+    fn five_saved_accounts_show_the_limit_instead_of_the_modal(cx: &mut gpui::TestAppContext) {
+        use crate::ui::modals::accounts::{MAX_ACCOUNTS, limit_shown, request_add};
+        let window = signed_in(cx);
+        window
+            .update(cx, |app, _, cx| {
+                app.open_switch_accounts(cx);
+                assert!(!limit_shown());
+                request_add(app, MAX_ACCOUNTS, cx);
+                assert!(limit_shown());
+                assert!(!is_open());
+                assert!(!app.login_ui.adding);
+                app.open_switch_accounts(cx);
+                assert!(!limit_shown());
+                request_add(app, MAX_ACCOUNTS - 1, cx);
+                assert!(!limit_shown());
+                assert!(is_open());
+                assert!(app.login_ui.adding);
+            })
+            .unwrap();
+        crate::actions::close_modal();
+    }
 }

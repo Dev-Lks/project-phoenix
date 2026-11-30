@@ -139,7 +139,7 @@ fn nagbar(message: SharedString, action: gpui::Stateful<gpui::Div>) -> gpui::Div
         .child(action)
 }
 
-fn inline_notice(message: SharedString, action: Option<AnyElement>) -> gpui::Div {
+pub(crate) fn inline_notice(message: SharedString, action: Option<AnyElement>) -> gpui::Div {
     div()
         .w_full()
         .flex()

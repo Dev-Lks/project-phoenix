@@ -304,6 +304,10 @@ fn main() -> anyhow::Result<()> {
                             }
                             "accounts" => phoenix_app::actions::open_modal(Modal::SwitchAccounts, Some(&mut *window)),
                             "addaccount" => app.add_account(cx),
+                            "accounts-limit" => {
+                                app.open_switch_accounts(cx);
+                                modals::accounts::request_add(app, modals::accounts::MAX_ACCOUNTS, cx);
+                            }
                             "update" => phoenix_app::actions::open_modal(Modal::Update, Some(&mut *window)),
                             _ => phoenix_app::actions::open_modal(Modal::BurstUpsell, Some(&mut *window)),
                         }
