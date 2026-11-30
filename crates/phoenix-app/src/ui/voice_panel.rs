@@ -966,6 +966,7 @@ pub fn server_tag(tag: &(SharedString, Option<SharedString>), size: f32) -> AnyE
         .child(
             div()
                 .flex_none()
+                .whitespace_nowrap()
                 .text_size(z(12.))
                 .line_height(z(16.))
                 .font_weight(FontWeight::SEMIBOLD)

@@ -747,6 +747,7 @@ fn guild_tag_pill(
         .text_size(z(12.))
         .line_height(z(16.))
         .text_color(c(tok(idx::TEXT_STRONG)))
+        .whitespace_nowrap()
         .when_some(badge, |d, b| d.child(img(b).size(z(14.)).mr(z(2.)).flex_none()))
         .child(t)
 }
