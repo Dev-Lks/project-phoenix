@@ -507,8 +507,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
                                     .gap(z(8.))
                                     .child(button("golive-go", crate::t!("golive.choose"), BtnKind::Primary).when(ready, |b| b.on_click(go)).when(!ready, |b| b.opacity(0.5)))
                                     .child(
-                                        div()
-                                            .id("golive-options")
+                                        crate::ui::states::track(div().id("golive-options"), crate::ui::states::key("golive-options"))
                                             .relative()
                                             .size(z(40.))
                                             .flex_none()
@@ -523,7 +522,14 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
                                             .justify_center()
                                             .tip(crate::t!("golive.options"))
                                             .child(gpui::canvas(|b, _, _| COG.with(|c| c.set(Some(b))), |_, _, _, _| {}).absolute().size_full())
-                                            .child(svg().path(crate::icons::path("gear")).size(z(20.)).text_color(t(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
+                                            .child(crate::ui::hover_icon::icon(
+                                                crate::ui::states::key("golive-options"),
+                                                crate::icons::lottie_icons::Lottie::Settings,
+                                                false,
+                                                20. * crate::theme::zoom(),
+                                                (t(idx::CONTROL_SECONDARY_TEXT_DEFAULT), t(idx::CONTROL_SECONDARY_TEXT_DEFAULT)),
+                                                || svg().path(crate::icons::path("gear")).size(z(20.)).text_color(t(idx::CONTROL_SECONDARY_TEXT_DEFAULT)).into_any_element(),
+                                            ))
                                             .on_click(cx.listener(|_, _, _, cx| update(cx, |s| s.menu = !s.menu))),
                                     ),
                             ),

@@ -70,6 +70,45 @@ pub fn parse(v: &Value) -> Vec<Collection> {
     cols.into_iter().map(|(_, c)| c).collect()
 }
 
+pub fn parse_shelf(v: &Value, title: SharedString) -> Option<Collection> {
+    let apps: std::collections::HashMap<&str, &Value> = v.get("applications")?.as_array()?.iter().filter_map(|a| Some((a.get("id")?.as_str()?, a))).collect();
+    let assets = v.get("assets");
+    let mut items: Vec<(i64, LauncherApp)> = v
+        .get("activities")?
+        .as_array()?
+        .iter()
+        .filter_map(|act| {
+            let sid = act.get("application_id")?.as_str()?;
+            let a = apps.get(sid)?;
+            let id: u64 = sid.parse().ok()?;
+            let s = |k: &str| a.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
+            let cover = assets
+                .and_then(|m| m.get(sid))
+                .and_then(Value::as_array)
+                .and_then(|l| l.iter().find(|x| x.get("name").and_then(Value::as_str) == Some("embedded_cover")))
+                .and_then(|x| x.get("id")?.as_str())
+                .map(|asset| SharedString::from(format!("https://cdn.discordapp.com/app-assets/{id}/{asset}.png?size=512")))
+                .or_else(|| s("cover_image").map(|h| format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=512").into()));
+            Some((
+                act.get("shelf_rank").and_then(Value::as_i64).unwrap_or(i64::MAX),
+                LauncherApp {
+                    id,
+                    name: s("name").unwrap_or_default().to_owned().into(),
+                    description: s("description").unwrap_or_default().lines().next().unwrap_or_default().to_owned().into(),
+                    icon: s("icon").map(|h| format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=160").into()),
+                    cover,
+                },
+            ))
+        })
+        .collect();
+    items.sort_by_key(|(r, _)| *r);
+    (!items.is_empty()).then(|| Collection { title, cards: true, apps: items.into_iter().map(|(_, a)| a).collect() })
+}
+
+pub fn activity_url(app_id: u64) -> String {
+    format!("https://discord.com/application-directory/{app_id}")
+}
+
 pub fn search(cols: &[Collection], q: &str) -> Vec<LauncherApp> {
     let q = q.trim().to_lowercase();
     let mut seen = std::collections::HashSet::new();
@@ -132,6 +171,7 @@ pub fn recents(ids: &[u64], cols: &[Collection], cmds: &[SlashCommand]) -> Vec<L
 struct Open {
     input: Entity<InputState>,
     _sub: gpui::Subscription,
+    voice: bool,
 }
 
 thread_local! {
@@ -140,6 +180,52 @@ thread_local! {
     static REQUESTED: Cell<bool> = const { Cell::new(false) };
     static EXPANDED: RefCell<Vec<SharedString>> = const { RefCell::new(Vec::new()) };
     static ANCHOR: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
+    static PENDING_VOICE: Cell<bool> = const { Cell::new(false) };
+    static SHELF: RefCell<Option<Collection>> = const { RefCell::new(None) };
+    static SHELF_GUILD: Cell<Option<Option<u64>>> = const { Cell::new(None) };
+}
+
+pub fn voice_open() -> bool {
+    PENDING_VOICE.get() || OPEN.with(|o| o.borrow().as_ref().is_some_and(|o| o.voice))
+}
+
+pub fn open_activities(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    if voice_open() {
+        PENDING_VOICE.set(false);
+        OPEN.with(|o| o.borrow_mut().take());
+        cx.notify();
+        return;
+    }
+    OPEN.with(|o| o.borrow_mut().take());
+    PENDING_VOICE.set(true);
+    let guild = app.voice_channel.and_then(|ch| app.channel_guild(ch)).map(|g| g.0);
+    if SHELF_GUILD.get() != Some(guild) {
+        SHELF_GUILD.set(Some(guild));
+        SHELF.with(|s| *s.borrow_mut() = None);
+        let fut = app.backend.activity_shelf(guild.map(crate::model::Id));
+        cx.spawn(async move |this, cx| {
+            let v = fut.await.unwrap_or(Value::Null);
+            let col = parse_shelf(&v, crate::t!("launcher.activities"));
+            if col.is_none() {
+                SHELF_GUILD.set(None);
+            }
+            SHELF.with(|s| *s.borrow_mut() = col);
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
+    }
+    cx.notify();
+}
+
+fn make_input(window: &mut Window, cx: &mut Context<PhoenixApp>, voice: bool) {
+    let input = cx.new(|cx| InputState::new(window, cx).placeholder(crate::t!("launcher.search")));
+    let sub = cx.subscribe_in(&input, window, |_, _, ev: &InputEvent, _, cx| {
+        if matches!(ev, InputEvent::Change) {
+            cx.notify();
+        }
+    });
+    input.update(cx, |s, cx| s.focus(window, cx));
+    OPEN.with(|o| *o.borrow_mut() = Some(Open { input, _sub: sub, voice }));
 }
 
 pub fn is_open() -> bool {
@@ -155,14 +241,8 @@ pub fn toggle(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoeni
         close(app, window, cx);
         return;
     }
-    let input = cx.new(|cx| InputState::new(window, cx).placeholder(crate::t!("launcher.search")));
-    let sub = cx.subscribe_in(&input, window, |_, _, ev: &InputEvent, _, cx| {
-        if matches!(ev, InputEvent::Change) {
-            cx.notify();
-        }
-    });
-    input.update(cx, |s, cx| s.focus(window, cx));
-    OPEN.with(|o| *o.borrow_mut() = Some(Open { input, _sub: sub }));
+    PENDING_VOICE.set(false);
+    make_input(window, cx, false);
     EXPANDED.with(|e| e.borrow_mut().clear());
     crate::ui::pickers::load_frecency(app, cx);
     crate::ui::chat::slash::ensure_loaded(app, cx);
@@ -183,12 +263,17 @@ pub fn toggle(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoeni
 }
 
 pub fn close(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> bool {
-    let was = OPEN.with(|o| o.borrow_mut().take()).is_some();
-    if was {
+    let pending = PENDING_VOICE.replace(false);
+    let was = OPEN.with(|o| o.borrow_mut().take());
+    if let Some(o) = &was
+        && !o.voice
+    {
         app.composer.update(cx, |s, cx| s.focus(window, cx));
+    }
+    if was.is_some() || pending {
         cx.notify();
     }
-    was
+    was.is_some() || pending
 }
 
 fn tk(i: usize) -> gpui::Hsla {
@@ -233,7 +318,15 @@ fn details(a: &LauncherApp) -> gpui::Div {
 
 fn pick(a: &LauncherApp, cx: &mut Context<PhoenixApp>) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
     let name = a.name.clone();
-    cx.listener(move |app, _, _, cx| app.stub(&name, cx))
+    let id = a.id;
+    cx.listener(move |app, _, w, cx| {
+        if voice_open() {
+            close(app, w, cx);
+            cx.open_url(&activity_url(id));
+        } else {
+            app.stub(&name, cx)
+        }
+    })
 }
 
 fn card(a: &LauncherApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
@@ -425,12 +518,37 @@ fn command_rows(cmds: &[SlashCommand], cx: &mut Context<PhoenixApp>) -> AnyEleme
 }
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let input = OPEN.with(|o| o.borrow().as_ref().map(|o| o.input.clone()))?;
+    if PENDING_VOICE.replace(false) {
+        make_input(window, cx, true);
+    }
+    let (input, voice) = OPEN.with(|o| o.borrow().as_ref().map(|o| (o.input.clone(), o.voice)))?;
     let vp = window.viewport_size();
     let (vw, vh) = (f32::from(vp.width), f32::from(vp.height));
-    let (right, bottom) = ANCHOR.get().map_or((vw - 16., vh - 75.), |b| (f32::from(b.right()), f32::from(b.top()) - 8.));
-    let h = if bottom - 8. < H { (bottom - 8.).max(200.) } else { H };
-    let left = (right - W).max(8.);
+    let (left, top, h) = if voice {
+        let h = H.min(vh - 16.).max(200.);
+        (((vw - W) / 2.).max(8.), ((vh - h) / 2.).max(8.), h)
+    } else {
+        let (right, bottom) = ANCHOR.get().map_or((vw - 16., vh - 75.), |b| (f32::from(b.right()), f32::from(b.top()) - 8.));
+        let h = if bottom - 8. < H { (bottom - 8.).max(200.) } else { H };
+        ((right - W).max(8.), bottom - h, h)
+    };
+    if voice {
+        let shelf = SHELF.with(|s| s.borrow().clone());
+        let q = input.read(cx).value().to_string();
+        let content: Vec<AnyElement> = match shelf {
+            None => vec![],
+            Some(col) if !q.trim().is_empty() => {
+                let hits = search(std::slice::from_ref(&col), &q);
+                if hits.is_empty() {
+                    vec![div().pt(px(24.)).text_center().text_size(px(16.)).text_color(tk(idx::TEXT_SUBTLE)).child(crate::t!("launcher.no_results")).into_any_element()]
+                } else {
+                    vec![rows(&hits, cx)]
+                }
+            }
+            Some(col) => vec![section(&col, cx)],
+        };
+        return Some(shell(left, top, h, &input, content, cx));
+    }
     let q = input.read(cx).value().to_string();
     let cmds = crate::ui::chat::slash::cached_commands(app, cx);
     let freq_ids: Vec<u64> = cx
@@ -470,57 +588,59 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
             sections
         }
     });
-    Some(
-        div()
-            .id("launcher-layer")
-            .absolute()
-            .inset_0()
-            .occlude()
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                cx.listener(|a, _, w, cx| {
-                    close(a, w, cx);
-                }),
-            )
-            .child(
-                div()
-                    .id("launcher")
-                    .absolute()
-                    .left(px(left))
-                    .top(px(bottom - h))
-                    .w(px(W))
-                    .h(px(h))
-                    .rounded(px(8.))
-                    .bg(tk(idx::BACKGROUND_BASE_LOWER))
-                    .shadow(crate::ui::inbox::popout_shadow())
-                    .overflow_hidden()
-                    .flex()
-                    .flex_col()
-                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(div().flex_none().p(px(16.)).flex().child(crate::ui::pickers::search_box(&input)))
-                    .child(
-                        crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::ThinFade)
-                            .flex_1()
-                            .min_h_0()
-                            .child(
-                                div()
-                                    .id("launcher-scroll")
-                                    .flex_1()
-                                    .min_h_0()
-                                    .overflow_y_scroll()
-                                    .track_scroll(&crate::ui::chat::scrollbar::handle("launcher-scroll"))
-                                    .px(px(16.))
-                                    .pb(px(16.))
-                                    .flex()
-                                    .flex_col()
-                                    .gap(px(32.))
-                                    .children(content),
-                            )
-                            .children(crate::ui::chat::scrollbar::bar_for("launcher-scroll", crate::ui::chat::scrollbar::Bar::ThinFade)),
-                    ),
-            )
-            .into_any_element(),
-    )
+    Some(shell(left, top, h, &input, content, cx))
+}
+
+fn shell(left: f32, top: f32, h: f32, input: &Entity<InputState>, content: Vec<AnyElement>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    div()
+        .id("launcher-layer")
+        .absolute()
+        .inset_0()
+        .occlude()
+        .on_mouse_down(
+            gpui::MouseButton::Left,
+            cx.listener(|a, _, w, cx| {
+                close(a, w, cx);
+            }),
+        )
+        .child(
+            div()
+                .id("launcher")
+                .absolute()
+                .left(px(left))
+                .top(px(top))
+                .w(px(W))
+                .h(px(h))
+                .rounded(px(8.))
+                .bg(tk(idx::BACKGROUND_BASE_LOWER))
+                .shadow(crate::ui::inbox::popout_shadow())
+                .overflow_hidden()
+                .flex()
+                .flex_col()
+                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(div().flex_none().p(px(16.)).flex().child(crate::ui::pickers::search_box(input)))
+                .child(
+                    crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::ThinFade)
+                        .flex_1()
+                        .min_h_0()
+                        .child(
+                            div()
+                                .id("launcher-scroll")
+                                .flex_1()
+                                .min_h_0()
+                                .overflow_y_scroll()
+                                .track_scroll(&crate::ui::chat::scrollbar::handle("launcher-scroll"))
+                                .px(px(16.))
+                                .pb(px(16.))
+                                .flex()
+                                .flex_col()
+                                .gap(px(32.))
+                                .children(content),
+                        )
+                        .children(crate::ui::chat::scrollbar::bar_for("launcher-scroll", crate::ui::chat::scrollbar::Bar::ThinFade)),
+                ),
+        )
+        .into_any_element()
 }
 
 #[cfg(test)]
@@ -546,6 +666,28 @@ mod tests {
         assert_eq!(names, ["Wheel", "Griddle", "Hex"]);
         assert_eq!(cols[0].apps[0].description.as_ref(), "Wordle desc");
         assert_eq!(cols[0].apps[0].icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/2/ab.png?size=160"));
+    }
+
+    #[test]
+    fn shelf_orders_by_rank_and_uses_the_embedded_cover() {
+        let v = serde_json::json!({
+            "activities": [{"application_id": "2", "shelf_rank": 5}, {"application_id": "1", "shelf_rank": 1}, {"application_id": "3", "shelf_rank": 2}],
+            "applications": [
+                {"id": "1", "name": "Watch Together", "description": "Watch videos\nsecond line", "icon": "ic", "cover_image": "cv"},
+                {"id": "2", "name": "Chess", "description": ""}
+            ],
+            "assets": {"1": [{"id": "77", "name": "embedded_background"}, {"id": "88", "name": "embedded_cover"}]}
+        });
+        let col = parse_shelf(&v, "Activities".into()).unwrap();
+        assert!(col.cards);
+        let names: Vec<&str> = col.apps.iter().map(|a| a.name.as_ref()).collect();
+        assert_eq!(names, ["Watch Together", "Chess"]);
+        assert_eq!(col.apps[0].description.as_ref(), "Watch videos");
+        assert_eq!(col.apps[0].cover.as_deref(), Some("https://cdn.discordapp.com/app-assets/1/88.png?size=512"));
+        assert_eq!(col.apps[0].icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/1/ic.png?size=160"));
+        assert_eq!(col.apps[1].cover, None);
+        assert!(parse_shelf(&serde_json::json!({"activities": [], "applications": []}), "A".into()).is_none());
+        assert_eq!(activity_url(42), "https://discord.com/application-directory/42");
     }
 
     #[test]

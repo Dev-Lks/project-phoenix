@@ -1,6 +1,6 @@
 # Road to 1:1: the todo list
 
-**Progress: 89%** of a 1:1 match with the official Discord client (2026).
+**Progress: 90%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed (official rule, every agent applies it as written)
@@ -15,7 +15,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
 3. **Score = Σ(weight × completion) / Σ(weight)**, rounded to the nearest integer. Area percentages use the same formula over the items of the area.
 4. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 92.5 / 104 = **89%**. Two agents applying these rules to the same file must get the same number.
+Today: 93.8 / 104 = **90%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -93,7 +93,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Server | 87% |
 | Settings | 83% |
 | Home | 80% |
-| Voice | 77% |
+| Voice | 88% |
 
 ## Difficulty
 
@@ -225,15 +225,15 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Check the link menu (`extra_menus::native_link_items`)
   - [x] Report a raid (module 935074 modal, submit refused by the write guard)
 
-### Voice (77%)
+### Voice (88%)
 
 - [x] Voice connection (gateway v8, DAVE, Opus)
-- [ ] 🟡 Call view, DM calls, incoming call (95%). Files: `ui/call_view.rs`, `ui/dm_call.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
-  - [ ] Lottie animations on the mic and camera buttons
-- [ ] 🔴 Go Live and camera (33%). Files: `phoenix-voice/media`, `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
+- [x] 🟡 Call view, DM calls, incoming call (100%). Files: `ui/call_view.rs`, `ui/dm_call.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
+  - [x] Lottie animations on the mic and camera buttons (5a5070092, f94733bdb, 6a5eeb50c; Go Live options cog in wt/voice-1to1)
+- [ ] 🔴 Go Live and camera (67%). Files: `phoenix-voice/media`, `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
   - [x] Stream preview
   - [ ] Full parity of sending
-  - [ ] Stream settings
+  - [x] Stream settings (Go Live modal options: mode, resolution, fps, stream audio, hide preview, friend notification; live quality switch in the stream menu)
 - [ ] 🟡 Stage channels (75%). Files: `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
   - [x] Speakers and audience
   - [x] Raise hand (`stage_raise_hand`, demo `PHX_MOCK_STAGE=1`)
@@ -243,7 +243,11 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Soundboard messages shown
   - [x] Picker (default, server, favourite and frequent sounds, search, preview, volume menu, favourite toggle)
   - [x] Playback (send, VOICE_CHANNEL_EFFECT_SEND, soundboard volume and per-user mute, tile ring and emoji effect)
-- [ ] 🔴 Embedded activities and voice effects (0%). Files: `phoenix-voice`, new view. Parity: [docs/parity/call-view.md](parity/call-view.md)
+- [ ] 🔴 Embedded activities and voice effects (50%). Files: `ui/call_activity.rs`, `ui/chat/app_launcher.rs`. Parity: [docs/parity/activities.md](parity/activities.md)
+  - [x] Activity shelf (launcher) from `GET /activities/shelf`
+  - [x] Running activity tile from the gateway, « Rejoindre » opens the channel in the browser
+  - [ ] Running an activity inside Phoenix (needs a web view, see activities.md)
+  - [ ] Voice effects (native media engine, no JS reference)
 
 ### Settings (78%)
 

@@ -2606,7 +2606,7 @@ fn bottom_controls(app: &PhoenixApp, level: Collapse, fullscreen: bool, selected
                             crate::t!("voice.start_activity"),
                             |a, cx| {
                                 crate::ui::hover_icon::clicked(call_key("call-activity"));
-                                a.stub(&crate::t!("voice.start_activity"), cx);
+                                crate::ui::chat::app_launcher::open_activities(a, cx);
                             },
                             cx,
                         ))

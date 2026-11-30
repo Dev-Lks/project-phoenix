@@ -1470,6 +1470,15 @@ impl Backend for DiscordBackend {
             s.rest.request_json(reqwest::Method::GET, &path, None).await.map_err(api_err)
         })
     }
+    fn activity_shelf(&self, guild: Option<Id>) -> BoxFuture<serde_json::Value> {
+        self.with_session(move |_, s| async move {
+            let path = match guild {
+                Some(g) => format!("/activities/shelf?guild_id={}", g.0),
+                None => "/activities/shelf".to_owned(),
+            };
+            s.rest.request_json(reqwest::Method::GET, &path, None).await.map_err(api_err)
+        })
+    }
     fn directory_get(&self, path: String) -> BoxFuture<serde_json::Value> {
         self.with_session(move |_, s| async move {
             if !crate::ui::discovery::directory_path_allowed(&path) {

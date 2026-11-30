@@ -97,6 +97,13 @@ pub fn ensure(app: &PhoenixApp, app_id: u64, cx: &mut gpui::App) {
     .detach();
 }
 
+pub fn join_url(guild: Option<Id>, channel: Id) -> String {
+    match guild {
+        Some(g) => format!("https://discord.com/channels/{}/{}", g.0, channel.0),
+        None => format!("https://discord.com/channels/@me/{}", channel.0),
+    }
+}
+
 pub fn size_class(w: f32) -> u8 {
     if w > 400. {
         2
@@ -203,10 +210,12 @@ pub fn tile(app: &PhoenixApp, app_id: u64, w: f32, h: f32, cx: &mut Context<Phoe
                 d.min_w(z(60.)).min_h(z(30.)).px(z(11.)).py(z(3.)).text_size(z(14.)).line_height(z(18.))
             }
         })
-        .child(label.clone())
+        .child(label)
         .on_click(cx.listener(move |a, _, _, cx| {
             cx.stop_propagation();
-            a.stub(&label, cx);
+            if let Some(url) = a.voice_channel.map(|ch| join_url(a.channel_guild(ch), ch)) {
+                cx.open_url(&url);
+            }
         }));
     let splash = div()
         .absolute()
@@ -333,6 +342,12 @@ mod tests {
         assert_eq!(name.as_deref(), Some("Poker"));
         assert_eq!(icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/5/ab.png?size=32"));
         assert_eq!(parse_public(5, &json!({ "name": "", "icon": null })), (None, None));
+    }
+
+    #[test]
+    fn join_opens_the_voice_channel_on_the_web_client() {
+        assert_eq!(join_url(Some(Id(5)), Id(9)), "https://discord.com/channels/5/9");
+        assert_eq!(join_url(None, Id(9)), "https://discord.com/channels/@me/9");
     }
 
     #[test]

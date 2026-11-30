@@ -678,6 +678,9 @@ impl Backend for ReadOnly {
     fn app_directory_collections(&self, locale: String) -> BoxFuture<serde_json::Value> {
         self.0.app_directory_collections(locale)
     }
+    fn activity_shelf(&self, guild: Option<Id>) -> BoxFuture<serde_json::Value> {
+        self.0.activity_shelf(guild)
+    }
     fn orbs_balance(&self) -> BoxFuture<Option<u64>> {
         self.0.orbs_balance()
     }

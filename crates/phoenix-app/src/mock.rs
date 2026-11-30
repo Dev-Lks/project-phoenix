@@ -498,6 +498,21 @@ impl Backend for MockBackend {
         let regions = ["Atlanta", "Brazil", "Hong Kong", "India", "Japan", "Rotterdam", "Russia", "Singapore", "South Africa", "Sydney", "US Central", "US East", "US South", "US West"];
         Box::pin(async move { Ok(regions.iter().map(|n| (gpui::SharedString::from(n.to_lowercase().replace(' ', "-")), gpui::SharedString::from(*n))).collect()) })
     }
+    fn activity_shelf(&self, _guild: Option<Id>) -> BoxFuture<serde_json::Value> {
+        let act = |id: u64, rank: i64| serde_json::json!({"application_id": id.to_string(), "shelf_rank": rank});
+        let app = |id: u64, name: &str, desc: &str, max: u64| serde_json::json!({"id": id.to_string(), "name": name, "description": desc, "max_participants": max});
+        let v = serde_json::json!({
+            "activities": [act(9004, 1), act(9001, 2), act(9003, 3), act(9006, 4)],
+            "applications": [
+                app(9001, "Pixel Garden", "Grow a shared garden with friends.", 8),
+                app(9003, "Tiny Racers", "Quick races for up to eight players.", 8),
+                app(9004, "Watch Party", "Watch videos together in sync.", 0),
+                app(9006, "Sudoku Club", "Solve the daily grid together.", 4),
+            ],
+            "assets": {}
+        });
+        Box::pin(async move { Ok(v) })
+    }
     fn app_directory_collections(&self, _locale: String) -> BoxFuture<serde_json::Value> {
         let app = |id: u64, name: &str, desc: &str, pos: i64| {
             serde_json::json!({"position": pos, "application": {"id": id.to_string(), "name": name, "description": desc}})

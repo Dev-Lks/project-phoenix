@@ -598,10 +598,10 @@ fn action_button(id: &'static str, path: &'static str, label: SharedString, cx: 
         .child(crate::ui::hover_icon::icon(hk, Lottie::Activities, false, 20. * crate::theme::zoom(), (fg, fg), || {
             asset_icon(path, 20. * crate::theme::zoom(), fg).into_any_element()
         }))
-        .tip(label.clone())
+        .tip(label)
         .on_click(cx.listener(move |a, _, _, cx| {
             crate::ui::hover_icon::clicked(hk);
-            a.stub(&label, cx)
+            crate::ui::chat::app_launcher::open_activities(a, cx)
         }))
 }
 
