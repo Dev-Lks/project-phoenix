@@ -2844,6 +2844,44 @@ fn main() -> anyhow::Result<()> {
             cx.update_window(win.into(), |_, _, cx| v.update(cx, |app, cx| phoenix_app::ui::pickers::soundboard::rebuild(app, cx)))?;
             pump(&mut cx, 500);
         }
+        if let Some(steps) = std::env::var("PHX_VOICE_SB_STEPS").ok().filter(|v| !v.is_empty()) {
+            let mut n = 0;
+            for step in steps.split(';') {
+                let (kind, arg) = step.split_once(':').unwrap_or((step, ""));
+                let at = arg.split_once(',').and_then(|(x, y)| Some(gpui::point(px(x.trim().parse::<f32>().ok()?), px(y.trim().parse::<f32>().ok()?))));
+                let modifiers = gpui::Modifiers::default();
+                let evs: Vec<gpui::PlatformInput> = match (kind, at) {
+                    ("move", Some(position)) => vec![gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent { position, pressed_button: None, modifiers })],
+                    ("click", Some(position)) => vec![
+                        gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent { position, pressed_button: None, modifiers }),
+                        gpui::PlatformInput::MouseDown(gpui::MouseDownEvent { button: gpui::MouseButton::Left, position, modifiers, click_count: 1, first_mouse: false }),
+                        gpui::PlatformInput::MouseUp(gpui::MouseUpEvent { button: gpui::MouseButton::Left, position, modifiers, click_count: 1 }),
+                    ],
+                    _ => Vec::new(),
+                };
+                for ev in evs {
+                    cx.update_window(win.into(), |_, window, cx| {
+                        window.dispatch_event(ev, cx);
+                    })?;
+                    pump(&mut cx, 4);
+                }
+                match kind {
+                    "wait" => pump(&mut cx, arg.parse().unwrap_or(100)),
+                    "shot" => {
+                        cx.update_window(win.into(), |_, window, _| window.refresh())?;
+                        pump(&mut cx, 60);
+                        let img = cx.capture_screenshot(win.into())?;
+                        let (cw, ch) = (((w * scale).round() as u32).min(img.width()), ((h * scale).round() as u32).min(img.height()));
+                        let img = image::imageops::crop_imm(&img, 0, 0, cw, ch).to_image();
+                        let path = format!("{}-sb{n:03}.png", out.trim_end_matches(".png"));
+                        img.save(&path)?;
+                        println!("wrote {path}");
+                        n += 1;
+                    }
+                    _ => {}
+                }
+            }
+        }
         if let Some(name) = std::env::var("PHX_VOICE_SOUND").ok().filter(|n| !n.is_empty()) {
             let found = cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, cx| {
