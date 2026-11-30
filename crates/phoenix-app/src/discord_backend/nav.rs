@@ -770,7 +770,6 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             NavReply::Done
         }
         NavRequest::AckChannel(ch) if !super::ack_allowed(ch.0) => NavReply::Done,
-        NavRequest::AckGuild(_) if super::acks_disabled() => NavReply::Done,
         NavRequest::AckChannel(ch) => {
             let v = call(Method::GET, format!("/channels/{}", sf(ch)), None).await?;
             if let Some(last) = v.get("last_message_id").and_then(snowflake) {
@@ -778,10 +777,7 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             }
             NavReply::Done
         }
-        NavRequest::AckGuild(g) => {
-            call(Method::POST, format!("/guilds/{}/ack", sf(g)), Some(json!({}))).await?;
-            NavReply::Done
-        }
+        NavRequest::AckGuild(_) => NavReply::Done,
         NavRequest::Mute { guild, channel, muted, secs } => {
             let end = secs.map(|s| (chrono::Utc::now() + chrono::Duration::seconds(s as i64)).to_rfc3339());
             let cfg = json!({ "muted": muted, "mute_config": muted.then(|| json!({
@@ -801,6 +797,46 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             NavReply::Done
         }
     })
+}
+
+pub(crate) const BULK_ACK_BATCH: usize = 100;
+
+pub(crate) fn guild_read_states(cache: &Cache, reads: &convert::ReadCtx<'_>, guild: api::Snowflake, now_ms: u64) -> Vec<(u64, u64)> {
+    cache
+        .guild_channels(guild)
+        .iter()
+        .filter(|c| !c.kind.is_thread() || c.member.is_some())
+        .filter(|c| super::ack_allowed(c.id.0))
+        .filter_map(|c| {
+            if matches!(c.kind, ChannelType::GuildForum | ChannelType::GuildMedia) {
+                return Some((c.id.0, crate::ui::inbox_unreads::snowflake_from_ms(now_ms)));
+            }
+            let (unread, mentions) = reads.unread(c);
+            (unread || mentions > 0).then_some((c.id.0, c.last_message_id?.0))
+        })
+        .collect()
+}
+
+pub(crate) fn bulk_ack_bodies(entries: &[(u64, u64)]) -> Vec<Value> {
+    entries
+        .chunks(BULK_ACK_BATCH)
+        .map(|c| {
+            let rs: Vec<Value> = c
+                .iter()
+                .map(|(ch, m)| json!({ "channel_id": ch.to_string(), "message_id": m.to_string(), "read_state_type": 0 }))
+                .collect();
+            json!({ "read_states": rs })
+        })
+        .collect()
+}
+
+pub(crate) async fn bulk_ack(rest: &RestClient, entries: &[(u64, u64)]) {
+    for body in bulk_ack_bodies(entries) {
+        if rest.request_json(Method::POST, "/read-states/ack-bulk", Some(body)).await.is_err() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    }
 }
 
 pub(crate) fn rel_request(user: u64, action: &RelAction) -> (Method, String, Option<Value>) {
@@ -966,6 +1002,18 @@ mod rel_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bulk_ack_sends_hundred_read_states_per_call() {
+        let entries: Vec<(u64, u64)> = (0..205).map(|i| (1369382919948210248 + i, 1446201930290413588 + i)).collect();
+        let bodies = bulk_ack_bodies(&entries);
+        assert_eq!(bodies.iter().map(|b| b["read_states"].as_array().unwrap().len()).collect::<Vec<_>>(), [100, 100, 5]);
+        assert_eq!(
+            bodies[0]["read_states"][0],
+            json!({"channel_id": "1369382919948210248", "message_id": "1446201930290413588", "read_state_type": 0})
+        );
+        assert!(bulk_ack_bodies(&[]).is_empty());
+    }
 
     #[test]
     fn only_the_unknown_message_refusal_falls_back_to_the_plain_body() {

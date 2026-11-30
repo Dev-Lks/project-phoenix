@@ -59,3 +59,17 @@ Source: `ReadStateStore` in the cached web bundle (`web.b63d846b329d6470.js`).
 - ✅ `_ack` posts `{token, last_viewed, flags}` and stores `body.token` from the response for the next ack. Phoenix sends `{token}` and cycles the token the same way (`last_viewed`/`flags` not sent yet ❌).
 - ✅ `MESSAGE_ACK` from another client: non-manual acks clear the channel; `manual: true` calls `rebuildChannelState(messageId, true, mention_count)` and drops the pending local ack. Phoenix sets `last_read = message_id`, `mentions = mention_count`, re-emits the channel and guild unread state, and the pending ack sees an older `last_read` and stays quiet.
 - ✅ Channel `last_message_id` updates for lazy guilds arrive as `PASSIVE_UPDATE_V2.updated_channels` (the bundle has no `CHANNEL_UNREAD_UPDATE` handler any more); Phoenix maps them to `ChannelUnreads`.
+
+## Read states, mention removal and CDN link refresh (30/11)
+
+Source: client bundle `web.55063002a61599e3.js` (modules 567035, 679164, read-state store) and `e79003ed31999f0b.js` (channel and mentions views).
+
+| Action | Client behaviour | Phoenix |
+| --- | --- | --- |
+| `BULK_ACK` `/read-states/ack-bulk` | "Mark as read" on a server: selectable + voice channels + active joined threads, kept only when unread or mentioned (forums always, with a snowflake from now). Body `{"read_states":[{"channel_id","message_id","read_state_type":0}]}`, 100 per call, 1 s between calls, queue dropped on the first error. | done (replaces `/guilds/{}/ack`) |
+| `RECENT_MENTION_DELETE` dispatch | `{message_id}` removes the entry from the recent mentions store; `MESSAGE_DELETE` does too. | done |
+| Expired CDN links | `ex` (hex seconds) is expired when `<= now + 1 h`. Channel, mentions and pins views refetch their messages when one attachment `url` or embed `image`/`images`/`video` is expired. `/attachments/refresh-urls` `{"attachment_urls":[url]}` returns `refreshed_urls[0].refreshed` for single links. | refetch done, margin now 1 h; REST call available (`refresh_attachment_urls`), no caller yet |
+| `PINS_ACK` | POST with no body when `lastPinTimestamp != ackPinTimestamp`, on pins popout mount. | done |
+| `CHANNEL_ACK` | Client-internal action; the REST route is only used as `DELETE /channels/{}/messages/ack` `{"version":2,"read_state_type"}` to drop old read states. | not needed |
+| `USER_NON_CHANNEL_ACK`, `GUILD_FEATURE_ACK` | Dispatch `{ack_type, entity_id}` (+ `resource_id` for guild features) moves the ack of read-state types 1, 3, 4 (guild) and 2, 5 (user). REST `POST /guilds/{g}/ack/{type}/{id}` and `/users/@me/{type}/{id}/ack`, body `{}`. | missing: Phoenix has no guild event, guild home, notification centre or message request badge to clear yet |
+| Notification centre "For you" | — | missing: the inbox has no "For you" tab |

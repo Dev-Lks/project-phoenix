@@ -112,7 +112,7 @@ fn strip_params(url: &str, names: &[&str]) -> String {
 }
 
 pub fn signed_url_expired(url: &str, now: i64) -> bool {
-    url.split(['?', '&']).skip(1).find_map(|p| p.strip_prefix("ex=")).and_then(|h| i64::from_str_radix(h, 16).ok()).is_some_and(|ex| ex <= now + 60)
+    url.split(['?', '&']).skip(1).find_map(|p| p.strip_prefix("ex=")).and_then(|h| i64::from_str_radix(h, 16).ok()).is_some_and(|ex| ex <= now + 3600)
 }
 
 pub fn static_variant(url: &str) -> SharedString {
@@ -415,7 +415,8 @@ mod tests {
     fn signed_urls_expire_on_their_ex_param() {
         let u = "https://media.discordapp.net/attachments/1/2/card.png?ex=6b064152&is=6b04efd2&hm=00&width=1100";
         assert!(super::signed_url_expired(u, 0x6b064152));
-        assert!(!super::signed_url_expired(u, 0x6b064152 - 3600));
+        assert!(super::signed_url_expired(u, 0x6b064152 - 3600));
+        assert!(!super::signed_url_expired(u, 0x6b064152 - 3601));
         assert!(!super::signed_url_expired("https://cdn.discordapp.com/avatars/1/a.png?size=128", i64::MAX / 2));
     }
 
