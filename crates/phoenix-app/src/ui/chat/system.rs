@@ -432,6 +432,14 @@ fn split_words(text: &str) -> Vec<String> {
     out
 }
 
+fn split_punct(w: String) -> Vec<String> {
+    let core = w.trim_end();
+    let space = &w[core.len()..];
+    let word = core.trim_end_matches(|ch: char| ch.is_ascii_punctuation() || matches!(ch, '،' | '؛' | '؟' | '…'));
+    let punct = &core[word.len()..];
+    [word, punct, space].into_iter().filter(|p| !p.is_empty()).map(str::to_owned).collect()
+}
+
 fn author_name(app: &PhoenixApp, msg: &Message) -> SharedString {
     msg.author_nick
         .clone()
@@ -504,11 +512,13 @@ fn generic_line(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r:
     let guild = app.channel_guild(msg.channel);
     let channel = msg.channel;
     let stream_key = msg.sys.as_ref().and_then(|d| d.ref_channel).map(|ch| crate::voice::stream::key(msg.sys.as_ref().and_then(|d| d.ref_guild).map(|g| g.0), ch.0, msg.author.0));
+    let rtl_text = crate::i18n::is_rtl() && g.segs.iter().any(|s| matches!(s, Seg::Text(t) if crate::ui::bidi::has_rtl(t)));
+    let words = |t: &str| if rtl_text { split_words(t).into_iter().flat_map(split_punct).collect() } else { split_words(t) };
     let mut children: Vec<(String, AnyElement)> = Vec::new();
     for seg in g.segs {
         match seg {
-            Seg::Text(t) => children.extend(split_words(&t).into_iter().map(|w| (w.clone(), div().child(w).into_any_element()))),
-            Seg::Strong(t) => children.extend(split_words(&t).into_iter().map(|w| (w.clone(), div().font_weight(FontWeight::SEMIBOLD).child(w).into_any_element()))),
+            Seg::Text(t) => children.extend(words(&t).into_iter().map(|w| (w.clone(), div().child(w).into_any_element()))),
+            Seg::Strong(t) => children.extend(words(&t).into_iter().map(|w| (w.clone(), div().font_weight(FontWeight::SEMIBOLD).child(w).into_any_element()))),
             Seg::Name(t) => children.extend(
                 split_words(&t).into_iter().map(|w| (w.clone(), div().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(w).into_any_element())),
             ),
@@ -1257,6 +1267,9 @@ mod tests {
             ]
         );
         assert_eq!(split_words("a b\u{a0}: c"), vec!["a ", "b\u{a0}: ", "c"]);
+        assert_eq!(split_punct("الآن. ".into()), vec!["الآن", ".", " "]);
+        assert_eq!(split_punct(". ".into()), vec![".", " "]);
+        assert_eq!(split_punct("تتم".into()), vec!["تتم"]);
     }
 
     #[test]
