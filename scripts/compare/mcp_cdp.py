@@ -23,7 +23,7 @@ CDP_LOCK = "/tmp/discord-cdp-driver.lock"
 RENDER_LOCK = "/tmp/phoenix-render.lock"
 
 VIEWS = {
-    "dm": {"discord": "/channels/@me", "phoenix": "home"},
+    "dm": {"discord": None, "phoenix": "home"},
     "channel": {"discord": None, "phoenix": "/channels/100/1006"},
 }
 
@@ -94,7 +94,10 @@ def discord_route_go(route):
             raise RuntimeError("refused: unread DMs in the guild rail, Home could open one and ack it")
         cdp("eval", "(()=>{const e=document.querySelector('[data-list-item-id=guildsnav___home]');if(e)e.dataset.phxcmpnav=1;return !!e})()")
         cdp("click", '[data-phxcmpnav="1"]')
-        time.sleep(1.2)
+        for _ in range(15):
+            time.sleep(0.3)
+            if cdp_eval("location.pathname").startswith("/channels/@me") and cdp_eval(GUARD_JS % json.dumps(route))["found"]:
+                break
         if cdp_eval("location.pathname") != route:
             g = cdp_eval(GUARD_JS % json.dumps(route))
             if not g["found"]:
@@ -128,16 +131,16 @@ def capture_discord(route, out):
     try:
         start = cdp_eval("({path: location.pathname, active: document.activeElement && document.activeElement.tagName})")
         moved = False
-        if route and route != start["path"]:
-            discord_route_go(route)
-            moved = True
         try:
+            if route and route != start["path"]:
+                moved = True
+                discord_route_go(route)
             m = cdp_eval(MEASURE_JS)
             cdp("shot", str(out / "discord.png"))
         finally:
             if moved:
                 now = cdp_eval("location.pathname")
-                if now == route:
+                if now == route or (now.startswith("/channels/@me") and route == "/channels/@me"):
                     for _ in range(3):
                         cdp("eval", "(()=>{history.back();return true})()")
                         for _ in range(10):
@@ -389,7 +392,7 @@ def compare(m, ph, out, scale):
 def main():
     ap = argparse.ArgumentParser(description="Compare one view of the official client (CDP, read-only) with Phoenix (automation host, demo data).")
     ap.add_argument("view", choices=["dm", "channel", "current"])
-    ap.add_argument("--discord-route", help="route to open in Discord (refused when it has unread messages); default: the view's route, or the current one")
+    ap.add_argument("--discord-route", help="route to open in Discord, e.g. /channels/@me (refused when unread); default: stay on the current route")
     ap.add_argument("--phoenix-route", help="route for Phoenix: home, settings, /channels/<guild>/<channel>")
     ap.add_argument("--shared", action="store_true", help="use the shared demo instance (fixed 1280x800 at scale 1) instead of a private host at Discord's size")
     ap.add_argument("--out", type=Path)
