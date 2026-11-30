@@ -37,6 +37,7 @@ struct Cell {
 struct Block {
     text: SharedString,
     swaps: Vec<(Range<usize>, SharedString)>,
+    inline: bool,
 }
 
 thread_local! {
@@ -73,8 +74,11 @@ pub fn selection_bg() -> Hsla {
 }
 
 pub const SELECTION_RGBA: u32 = 0x0041c6cc;
-pub const AUTHOR_BLOCK: usize = 0;
-pub const BODY_BASE: usize = 1;
+pub const REPLY_BLOCK: usize = 0;
+pub const AUTHOR_BLOCK: usize = 1;
+pub const TAG_BLOCK: usize = 2;
+pub const TIME_BLOCK: usize = 3;
+pub const BODY_BASE: usize = 4;
 pub const EMBED_BASE: usize = 10_000;
 pub const EMBED_STRIDE: usize = 1_000;
 
@@ -106,7 +110,39 @@ pub fn note(msg: u64, block: usize, text: SharedString, emoji: &[(Range<usize>, 
             (r.clone(), shown)
         })
         .collect();
-    TEXTS.with(|t| t.borrow_mut().insert((msg, block), Block { text, swaps }));
+    TEXTS.with(|t| t.borrow_mut().insert((msg, block), Block { text, swaps, inline: false }));
+}
+
+pub fn tag_copy_text(tag: &str) -> SharedString {
+    format!(" [{tag}], ").into()
+}
+
+pub fn time_copy_text(time: &str) -> SharedString {
+    format!(" — {time}").into()
+}
+
+pub fn note_header(msg: u64, tag: Option<&str>, time: Option<&SharedString>) {
+    TEXTS.with(|t| {
+        let mut t = t.borrow_mut();
+        match tag {
+            Some(tag) => t.insert((msg, TAG_BLOCK), Block { text: tag_copy_text(tag), swaps: Vec::new(), inline: true }),
+            None => t.remove(&(msg, TAG_BLOCK)),
+        };
+        match time {
+            Some(time) => t.insert((msg, TIME_BLOCK), Block { text: time_copy_text(time), swaps: Vec::new(), inline: true }),
+            None => t.remove(&(msg, TIME_BLOCK)),
+        };
+    });
+}
+
+pub fn note_reply(msg: u64, tag: Option<&str>) {
+    TEXTS.with(|t| {
+        let mut t = t.borrow_mut();
+        match tag {
+            Some(tag) => t.insert((msg, REPLY_BLOCK), Block { text: tag_copy_text(tag), swaps: Vec::new(), inline: false }),
+            None => t.remove(&(msg, REPLY_BLOCK)),
+        };
+    });
 }
 
 fn ordered() -> Option<(Pos, Pos)> {
@@ -370,19 +406,19 @@ fn slice(b: &Block, from: usize, to: usize) -> String {
 
 pub fn selected_text() -> Option<String> {
     let (a, b) = ordered()?;
-    let parts: Vec<(u64, String)> = TEXTS.with(|t| {
+    let parts: Vec<(bool, String)> = TEXTS.with(|t| {
         t.borrow()
             .range((a.msg, a.block)..=(b.msg, b.block))
             .map(|(&(msg, block), blk)| {
                 let from = if (msg, block) == (a.msg, a.block) { a.ix } else { 0 };
                 let to = if (msg, block) == (b.msg, b.block) { b.ix } else { usize::MAX };
-                (msg, slice(blk, from, to))
+                (blk.inline, slice(blk, from, to))
             })
             .collect()
     });
     let mut out = String::new();
-    for (i, (_, s)) in parts.iter().enumerate() {
-        if i > 0 {
+    for (i, (inline, s)) in parts.iter().enumerate() {
+        if i > 0 && !inline {
             out.push('\n');
         }
         out.push_str(s);
@@ -484,5 +520,22 @@ mod tests {
         note(100, EMBED_BASE + 10, "Embed Desc".into(), &[]);
         set_for_test(Some(7), p(100, AUTHOR_BLOCK, 0), p(100, EMBED_BASE + 10, 10));
         assert_eq!(selected_text().as_deref(), Some("Alice\nhello\nEmbed Title\nEmbed Desc"));
+    }
+
+    #[test]
+    fn copies_headers_like_the_client() {
+        begin_frame(Some(8));
+        note(1, AUTHOR_BLOCK, "./3ds".into(), &[]);
+        note_header(1, None, Some(&"23:07".into()));
+        note(1, BODY_BASE, "Broooooo it’s very goood".into(), &[]);
+        note(2, BODY_BASE, "<:on_firee:9>".into(), &[(0..13, "<:on_firee:9>".into())]);
+        note_reply(3, Some("GLAD"));
+        note(3, AUTHOR_BLOCK, "Clem".into(), &[]);
+        note_header(3, Some("ROOT"), Some(&"23:11".into()));
+        note(3, BODY_BASE, "1:1 Discord".into(), &[]);
+        set_for_test(Some(8), p(1, AUTHOR_BLOCK, 0), p(3, BODY_BASE, 3));
+        assert_eq!(selected_text().as_deref(), Some("./3ds — 23:07\nBroooooo it’s very goood\n:on_firee:\n [GLAD], \nClem [ROOT],  — 23:11\n1:1"));
+        set_for_test(Some(8), p(1, BODY_BASE, 9), p(3, AUTHOR_BLOCK, 4));
+        assert_eq!(selected_text().as_deref(), Some("it’s very goood\n:on_firee:\n [GLAD], \nClem"));
     }
 }
