@@ -374,6 +374,64 @@ pub fn run() -> anyhow::Result<()> {
     p.measure("scroll_emoji_picker_cold", 150, |p, _| p.input(wheel(1000., 450., -120.)));
     p.measure("scroll_emoji_picker_back", 150, |p, _| p.input(wheel(1000., 450., 120.)));
     p.measure("hover_emoji_picker", 150, |p, i| p.input(mouse(820. + (i % 9) as f32 * 40., 400. + (i / 9 % 5) as f32 * 40.)));
+    p.cx.update_window(p.win, |_, window, cx| v.update(cx, |app, cx| phoenix_app::ui::pickers::close(app, window, cx)))?;
+    let voice = p.cx.update(|cx| v.read(cx).channels.values().find(|c| c.kind == phoenix_app::model::ChannelKind::Voice).map(|c| c.id));
+    if let Some(ch) = voice {
+        p.cx.update(|cx| v.update(cx, |app, cx| app.join_voice_without_sound(ch, cx)));
+        let t = Instant::now();
+        while p.cx.update(|cx| v.read(cx).voice_channel.is_none()) && t.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(10));
+            p.frame();
+        }
+        let toggle = |p: &mut Probe| {
+            p.cx.update_window(p.win, |_, window, cx| v.update(cx, |app, cx| phoenix_app::ui::pickers::soundboard::toggle(app, window, cx))).ok();
+        };
+        p.live("open_soundboard_picker", 240, |p, i| {
+            if i % 60 == 0 || i % 60 == 40 {
+                toggle(p);
+            }
+        });
+        if let Some(dir) = std::env::var("PHX_SB_SHOTS").ok().filter(|d| !d.is_empty()) {
+            toggle(p);
+            for _ in 0..30 {
+                p.frame();
+            }
+            let (left, top, _) = phoenix_app::ui::pickers::soundboard::geometry(1280., 800., None);
+            let (sx, sy) = std::env::var("PHX_SB_STAR")
+                .ok()
+                .and_then(|v| {
+                    let (x, y) = v.split_once(',')?;
+                    Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))
+                })
+                .unwrap_or((left + 48. + 8. + 148. - 16., top + 64. + 32. + 20.));
+            let shot = |p: &mut Probe, n: usize| {
+                p.frame();
+                if let Ok(img) = p.cx.capture_screenshot(p.win) {
+                    let _ = img.save(format!("{dir}/sb{n:03}.png"));
+                }
+            };
+            shot(p, 0);
+            p.input(mouse(sx - 60., sy));
+            for _ in 0..15 {
+                p.frame();
+            }
+            shot(p, 1);
+            let modifiers = Modifiers::default();
+            let position = point(px(sx), px(sy));
+            p.input(mouse(sx, sy));
+            p.input(PlatformInput::MouseDown(gpui::MouseDownEvent { button: gpui::MouseButton::Left, position, modifiers, click_count: 1, first_mouse: false }));
+            p.input(PlatformInput::MouseUp(gpui::MouseUpEvent { button: gpui::MouseButton::Left, position, modifiers, click_count: 1 }));
+            for n in 2..10 {
+                for _ in 0..6 {
+                    p.frame();
+                }
+                shot(p, n);
+            }
+            toggle(p);
+        }
+        p.cx.update(|cx| v.update(cx, |app, cx| app.join_voice(None, cx)));
+        p.frame();
+    }
     println!("rss_end_kib={}", rss_kib());
 
     let soak: u64 = std::env::var("PHX_SOAK_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
