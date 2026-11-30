@@ -280,7 +280,7 @@ fn discovery_notice_text() -> gpui::AnyElement {
             .justify_start()
             .gap(z(4.))
             .child(crate::ui::bidi::label(lead.trim().to_owned()))
-            .child(div().underline().child(crate::ui::bidi::label(more)))
+            .child(div().border_b_1().border_color(tk(idx::TEXT_DEFAULT)).line_height(z(16.)).child(crate::ui::bidi::label(more)))
             .into_any_element();
     }
     let start = lead.len();
