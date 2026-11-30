@@ -77,7 +77,7 @@ pub fn page(ch: &Challenge, text: &PageText, nonce: &str, embed: bool) -> String
         ("var(--page)", String::new())
     };
     format!(
-        r#"<!doctype html><html lang="{lang_attr}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
+        r##"<!doctype html><html lang="{lang_attr}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
 <style>:root{{--page:#121214;--scrim:rgba(0,0,0,.7);--surface:#242429;--border:rgba(151,151,159,.12);--strong:#fbfbfb;--subtle:#b5bac1;--muted:#949ba4;--icon:#b5bac1;--icon-hover:rgba(151,151,159,.12);{css}}}
 html,body{{margin:0;height:100%;background:{body_bg};font-family:"gg sans","Noto Sans",Arial,sans-serif;color:var(--subtle);overflow:hidden}}
 main{{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:{scrim}}}
@@ -98,7 +98,7 @@ function cancel(){{post("cancel").then(()=>{{if(!EMBED)window.close()}})}}
 window.phxLoad=function(){{const id=hcaptcha.render("w",{{sitekey:{sitekey},theme:{theme},hl:{lang},size:{size},callback:t=>post("solved",t).then(finish),"error-callback":()=>{{}},"expired-callback":()=>hcaptcha.reset(id)}});if(RQ)hcaptcha.setData(id,{{rqdata:RQ}});if({invisible})hcaptcha.execute(id)}};
 for(const b of document.querySelectorAll("#c,#x"))b.onclick=cancel;
 if(EMBED){{document.getElementById("m").addEventListener("mousedown",e=>{{if(e.target.id==="m")cancel()}});document.addEventListener("keydown",e=>{{if(e.key==="Escape")cancel()}})}}
-</script><script src="{script}&amp;hl={lang_attr}" async defer></script></body></html>"#,
+</script><script src="{script}&amp;hl={lang_attr}" async defer></script></body></html>"##,
         lang_attr = esc_html(lang),
         lang = js_str(lang),
         title = esc_html(&text.title),
