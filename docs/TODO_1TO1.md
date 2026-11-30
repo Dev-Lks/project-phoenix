@@ -1,33 +1,99 @@
 # Road to 1:1: the todo list
 
-**Progress: 89%** of a 1:1 match with the official Discord client (2026).
+**Progress: 87%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
-## How the percentage is computed
+## How the percentage is computed (official rule, every agent applies it as written)
 
-We listed everything the 2026 client offers: pages, views, modals, popouts, menus and features. That gives 55 items: 28 done, 22 partial, 4 missing.
+There is one percentage. Never estimate it with your own weights: use the weight table below and the boxes of this file.
 
-- Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
-- Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 92.5 / 104 = 89%.
+1. **Weights** come from the inventory of 2026-11-29 (55 items, Σ weight = 104): 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary. They are listed in the table below and do not change in a PR that checks a box.
+2. **Completion of an item**, read from the boxes:
+   - item box checked `[x]`: 100%;
+   - item unchecked with at least one checked sub-box: checked sub-boxes / all sub-boxes (for example 4 of 5 = 80%);
+   - item unchecked whose sub-boxes are all unchecked, or without sub-boxes: the estimate in parentheses on the item line (0% when there is none).
+3. **Score = Σ(weight × completion) / Σ(weight)**, rounded to the nearest integer. Area percentages use the same formula over the items of the area.
+4. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
+
+Today: 90.2 / 104 = **87%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
+
+### Weight table
+
+| Area | Item | Weight |
+|---|---|---|
+| Navigation | Server bar, folders, drag and drop | 3 |
+| Navigation | Channel list, categories, unreads | 3 |
+| Navigation | Window chrome, title bar | 1 |
+| Navigation | Quick switcher (Ctrl+K) | 1 |
+| Navigation | Keyboard shortcuts | 1 |
+| Navigation | Add a server (join, create, templates) | 2 |
+| Navigation | Discovery: servers, apps, games | 2 |
+| Home | Friends (tabs, add, requests) | 3 |
+| Home | DM list and group DMs | 3 |
+| Home | Nitro page `/store` | 2 |
+| Home | Shop page `/shop` | 2 |
+| Home | Quests page `/quest-home` | 1 |
+| Home | Family Center `/family-center` | 1 |
+| Home | Activities shelf | 1 |
+| Chat | Messages: grouping, markdown, embeds, system messages | 3 |
+| Chat | Attachments, mosaic, spoilers, viewer | 2 |
+| Chat | Reactions | 2 |
+| Chat | Polls | 2 |
+| Chat | Composer: text, upload, slash commands, autocomplete | 3 |
+| Chat | Voice messages | 1 |
+| Chat | Typing indicator | 1 |
+| Chat | Forward, pins, inbox | 2 |
+| Chat | Search and filters | 2 |
+| Chat | Threads | 2 |
+| Chat | Forums | 2 |
+| Chat | Media channels, type 16 | 1 |
+| Chat | Emoji, GIF and sticker pickers | 2 |
+| Profiles | Profile popout, full profile, effects and decorations | 3 |
+| Profiles | Profile widgets | 1 |
+| Profiles | Badges | 1 |
+| Profiles | Account menu and status | 2 |
+| Menus | Context menus: message, member, server, channel | 3 |
+| Voice | Voice connection (gateway v8, DAVE, Opus) | 3 |
+| Voice | Call view, DM calls, incoming call | 3 |
+| Voice | Go Live and camera | 2 |
+| Voice | Stage channels | 1 |
+| Voice | Soundboard | 2 |
+| Voice | Embedded activities and voice effects | 1 |
+| Settings | User settings: pages and visuals | 3 |
+| Settings | User settings that really apply | 3 |
+| Settings | Profile editor and collections | 2 |
+| Settings | Billing, subscriptions, gifts | 1 |
+| Settings | Connections, linked accounts | 1 |
+| Server | Server settings, 21 sections | 3 |
+| Server | Channel settings | 2 |
+| Server | Create a channel or category | 1 |
+| Server | Member moderation: kick, ban, timeout | 2 |
+| Server | Server notifications and privacy | 1 |
+| Server | Onboarding, rules, membership screen | 1 |
+| Server | Scheduled events | 1 |
+| Server | Member list | 2 |
+| Themes | Dark, Onyx, Midnight | 2 |
+| Themes | Light and high contrast | 2 |
+| States | Empty, loading and error states | 2 |
+| Account | Login: password, 2FA, QR | 2 |
 
 ### Progress by area
 
 | Area | Progress |
 |---|---|
-| States | 100% |
-| Account | 90% |
-| Profiles | 95% |
-| Chat | 96% |
 | Menus | 100% |
-| Settings | 80% |
-| Themes | 80% |
+| Themes | 100% |
+| States | 100% |
+| Profiles | 95% |
+| Navigation | 94% |
+| Account | 90% |
+| Chat | 89% |
+| Server | 86% |
+| Settings | 78% |
 | Home | 77% |
-| Navigation | 96% |
-| Voice | 82% |
-| Server | 83% |
+| Voice | 77% |
 
 ## Difficulty
 
@@ -51,8 +117,8 @@ A box is checked only after the full path below. No shortcuts.
 
 ## Updating the percentage
 
-- When a box is checked, recompute the item's completion: 100% only when every sub-task of the item is checked; otherwise the share of its checked sub-tasks.
-- Recompute the score with the formula above, round to the nearest integer, and update the total at the top, the area table and the date.
+- When a box is checked, recompute the item's completion with rule 2 above.
+- Recompute the score with the rule and weight table above, round to the nearest integer, and update the total at the top, the area table and the date.
 - Weights do not change in a PR that checks a box. A weight change needs its own PR with a reason.
 - A box that turns out to be wrong (a regression, a missed state) is unchecked again and the percentage goes down. That is fine.
 
@@ -62,13 +128,13 @@ A box is checked only after the full path below. No shortcuts.
 
 - [ ] 🟡 Unsaved changes bar (**in progress**). In every settings page, user and server, the client collects changes and shows the "Careful, you have unsaved changes!" bar at the bottom with Reset and Save Changes. The bar shakes if you try to leave, and everything is saved at once. Phoenix saves on each click today. Files: `ui/settings`, `ui/modals/server_settings/`. Parity: [docs/parity/settings.md](parity/settings.md)
 
-### Navigation (96%)
+### Navigation (94%)
 
 - [x] Server bar, folders, drag and drop
 - [x] Channel list, categories, unreads
 - [x] Window chrome, title bar
 - [x] Quick switcher (Ctrl+K)
-- [ ] 🟢 Keyboard shortcuts (90%). Files: `shortcuts.rs`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
+- [ ] 🟢 Keyboard shortcuts (67%). Files: `shortcuts.rs`. Parity: [docs/parity/shortcuts.md](parity/shortcuts.md)
   - [x] Soundboard shortcut (Ctrl+Shift+B toggles the picker in a call, like `SEARCH_SOUNDBOARD` → `TOGGLE_SOUNDBOARD`)
   - [x] Voice message shortcut (Alt+R opens the recorder, `RECORD_VOICE_MESSAGE`)
   - [ ] Easter eggs
@@ -111,7 +177,7 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Family Center `/family-center` (0%, only the submenu entry exists). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
 - [ ] 🔴 Activities shelf (0%). Files: new view. Parity: [docs/parity/home.md](parity/home.md)
 
-### Chat (96%)
+### Chat (89%)
 
 - [x] Messages: grouping, markdown, embeds, system messages
 - [x] Attachments, mosaic, spoilers, viewer
@@ -121,10 +187,10 @@ A box is checked only after the full path below. No shortcuts.
 - [x] Search and filters
 - [x] Threads
 - [x] Reply preview placeholders: attachment-only, embed-only, Tenor GIF, sticker, deleted and system messages show the client italic label and trailing icon. Files: `ui/chat.rs`, `ui/call_toasts.rs`
-- [ ] 🟡 Reactions (90%). Files: `ui/chat.rs`, `ui/modals/reactions.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
+- [ ] 🟡 Reactions (50%). Files: `ui/chat.rs`, `ui/modals/reactions.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
   - [x] Reactions and reaction list
   - [ ] Super reactions: check against the client
-- [ ] 🟡 Polls (60%). Files: `ui/components.rs`, `ui/chat/composer.rs`. Parity: [docs/parity/message-content.md](parity/message-content.md)
+- [ ] 🟡 Polls (50%). Files: `ui/components.rs`, `ui/chat/composer.rs`. Parity: [docs/parity/message-content.md](parity/message-content.md)
   - [x] Display
   - [ ] Create a poll from the composer
 - [x] 🔴 Voice messages: Alt+R and "+" menu, recording with the chosen microphone, live waveform, 20 min limit, Ogg Opus upload with `waveform` / `duration_secs` and `IS_VOICE_MESSAGE`, player with waveform, speed and seeking (701bd0d57, 924bef2a1, 9b711efd1; real send and playback in #phoenix on 2026-11-28, real-account renders 2026-11-30). Files: `ui/chat/voice_message.rs`, `phoenix-voice/src/audio/voice_message.rs`. Parity: [docs/parity/voice-messages.md](parity/voice-messages.md)
@@ -158,12 +224,12 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Check the link menu (`extra_menus::native_link_items`)
   - [x] Report a raid (module 935074 modal, submit refused by the write guard)
 
-### Voice (82%)
+### Voice (77%)
 
 - [x] Voice connection (gateway v8, DAVE, Opus)
 - [ ] 🟡 Call view, DM calls, incoming call (95%). Files: `ui/call_view.rs`, `ui/dm_call.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
   - [ ] Lottie animations on the mic and camera buttons
-- [ ] 🔴 Go Live and camera (60%). Files: `phoenix-voice/media`, `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
+- [ ] 🔴 Go Live and camera (33%). Files: `phoenix-voice/media`, `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
   - [x] Stream preview
   - [ ] Full parity of sending
   - [ ] Stream settings
@@ -178,11 +244,11 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Playback (send, VOICE_CHANNEL_EFFECT_SEND, soundboard volume and per-user mute, tile ring and emoji effect)
 - [ ] 🔴 Embedded activities and voice effects (0%). Files: `phoenix-voice`, new view. Parity: [docs/parity/call-view.md](parity/call-view.md)
 
-### Settings (80%)
+### Settings (78%)
 
 - [x] User settings: pages and visuals
 - [x] Profile editor and collections
-- [ ] 🟡 User settings that really apply (55%): 29 options save without effect, 13 are never synced. Files: `ui/settings`, `ui/settings/synced_map.rs`. Parity: [docs/parity/settings-wiring.md](parity/settings-wiring.md)
+- [ ] 🟡 User settings that really apply (50%): 29 options save without effect, 13 are never synced. Files: `ui/settings`, `ui/settings/synced_map.rs`. Parity: [docs/parity/settings-wiring.md](parity/settings-wiring.md)
   - [x] Streamer mode
   - [x] High contrast
   - [x] Reduced motion
@@ -196,12 +262,12 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Connections, linked accounts (85%). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] Nitro promo card
 
-### Server (83%)
+### Server (86%)
 
 - [x] Create a channel or category
 - [x] Server notifications and privacy
 - [x] Member list
-- [ ] 🔴 Server settings, 21 sections (57%). Files: `ui/modals/server_settings/`, `actions/admin.rs`, `phoenix-api`. Parity: [docs/parity/settings.md](parity/settings.md)
+- [ ] 🔴 Server settings, 21 sections (71%). Files: `ui/modals/server_settings/`, `actions/admin.rs`, `phoenix-api`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] 🔴 Roles and permissions editor
   - [x] Emoji, stickers and soundboard management (rename on blur and delete emoji, delete sounds; commits ffb4fe9bd, 916619df0, a6e6a972a)
   - [x] Members, invites, bans (members-search with signal, role and join date filters, 202 retry)
@@ -224,10 +290,10 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Create an event (stepped modal)
   - [x] Event card, details, Interested, copy link and calendar menu
 
-### Themes (80%)
+### Themes (100%)
 
 - [x] Dark, Onyx, Midnight
-- [ ] 🟡 Light and high contrast (60%): about 34 high contrast rules and 369 `.theme-light` rules not audited. Files: `theme/`, `ui/*`. Parity: [docs/parity/themes.md](parity/themes.md)
+- [x] 🟡 Light and high contrast: the 381 `.theme-light` and 38 high contrast rules are audited (docs/parity/themes.md), real-account Light and Light + high contrast captures match the client after the reply icon fix (wt/theme-light). Files: `theme/`, `ui/*`. Parity: [docs/parity/themes.md](parity/themes.md)
 
 ### States (100%)
 
