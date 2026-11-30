@@ -359,9 +359,27 @@ fn intro(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElemen
         .into_any_element()
 }
 
-fn banner(g: &Value, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub const ADMIN_SERVER: Id = Id(942_897_714_956_472_401);
+
+pub fn admin_server_offer(community: bool, members: u32, eligible: bool, joined: bool) -> bool {
+    community && members >= 1000 && eligible && !joined
+}
+
+fn admin_offer(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>) -> bool {
+    let members = app.guilds.iter().find(|x| x.id == guild).and_then(|x| x.member_count).unwrap_or(0);
+    if !has(g, "COMMUNITY") || members < 1000 {
+        return false;
+    }
+    let eligible = fetch(app, guild, ServerCall::AdminServerEligibility { guild: sf(guild) }, cx)
+        .and_then(|v| v.get("eligible_for_admin_server").and_then(Value::as_bool))
+        .unwrap_or(false);
+    admin_server_offer(true, members, eligible, app.guilds.iter().any(|x| x.id == ADMIN_SERVER))
+}
+
+fn banner(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let (disc, onboarding) = (has(g, "DISCOVERABLE"), has(g, "GUILD_ONBOARDING"));
-    if (disc && onboarding) || super::flag(Id(0), "community-upsell").unwrap_or(false) {
+    let admin = admin_offer(app, guild, g, cx);
+    if !admin && ((disc && onboarding) || super::flag(Id(0), "community-upsell").unwrap_or(false)) {
         return None;
     }
     let goto = |key: &'static str| {
@@ -371,6 +389,11 @@ fn banner(g: &Value, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
         }
     };
     let mut buttons = div().mt(z(16.)).flex().gap(z(8.));
+    if admin {
+        buttons = buttons.child(button_sm("com2-admin", crate::t!("com2.admin_server"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| {
+            a.blocked_write(crate::actions::guard::GuardedWrite::join_admin_server(guild.0), cx);
+        })));
+    }
     if !onboarding {
         buttons = buttons.child(button_sm("com2-ob", crate::t!("com2.setup_ob"), BtnKind::Primary).on_click(cx.listener(goto("menu.gs.onboarding"))));
     }
@@ -473,7 +496,7 @@ fn settings(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>
     };
     page()
         .child(title(crate::t!("com2.title")))
-        .child(div().mt(z(24.)).children(banner(g, cx)))
+        .child(div().mt(z(24.)).children(banner(app, guild, g, cx)))
         .child(row(
             crate::t!("com2.rules"),
             crate::t!("com2.rules_d"),
@@ -874,6 +897,16 @@ pub fn onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn admin_server_offer_follows_the_client() {
+        assert!(admin_server_offer(true, 1000, true, false));
+        assert!(!admin_server_offer(true, 999, true, false));
+        assert!(!admin_server_offer(false, 5000, true, false));
+        assert!(!admin_server_offer(true, 5000, false, false));
+        assert!(!admin_server_offer(true, 5000, true, true));
+        assert_eq!(phoenix_api::rest::guild_server::build(&ServerCall::AdminServerEligibility { guild: sf(Id(3)) }).path, "/guilds/3/admin-server-eligibility");
+    }
 
     #[test]
     fn community_helpers() {

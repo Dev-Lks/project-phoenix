@@ -344,6 +344,7 @@ fn main() -> anyhow::Result<()> {
                         let me = app.me.id;
                         if let Some(guild) = app.guilds.iter_mut().find(|x| x.id == g) {
                             guild.owner = Some(me);
+                            guild.member_count = Some(1500);
                         }
                         app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index("menu.gs.community"), cx);
                         if let Some(step) = m.strip_prefix("gs-community-wizard-").and_then(|n| n.parse().ok()) {

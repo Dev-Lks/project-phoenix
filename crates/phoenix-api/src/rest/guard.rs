@@ -213,6 +213,10 @@ impl GuardedWrite {
         write(Method::PUT, format!("/guilds/{guild}/onboarding"), Some(body))
     }
 
+    pub fn join_admin_server(guild: u64) -> Self {
+        write(Method::POST, format!("/guilds/{guild}/join-admin-server"), None)
+    }
+
     pub fn put_home_settings(guild: u64, body: Value) -> Self {
         write(Method::PUT, format!("/guilds/{guild}/new-member-welcome"), Some(body))
     }
