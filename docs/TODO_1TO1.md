@@ -253,7 +253,7 @@ A box is checked only after the full path below. No shortcuts.
 
 - [x] User settings: pages and visuals
 - [x] Profile editor and collections
-- [ ] 🟡 User settings that really apply (50%): 29 options save without effect, 13 are never synced. Files: `ui/settings`, `ui/settings/synced_map.rs`. Parity: [docs/parity/settings-wiring.md](parity/settings-wiring.md)
+- [ ] 🟡 User settings that really apply (50%): 25 options save without effect, 13 are never synced (no audio warning, device suggestions, camera preview and game autocomplete now apply). Files: `ui/settings`, `ui/settings/synced_map.rs`. Parity: [docs/parity/settings-wiring.md](parity/settings-wiring.md)
   - [x] Streamer mode
   - [x] High contrast
   - [x] Reduced motion
