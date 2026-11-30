@@ -201,7 +201,25 @@ pub struct GatewayConfig {
     pub derived_qos: Option<String>,
 }
 
-pub type RawDispatchHook = std::sync::Arc<dyn Fn(&str, &str, Option<u64>) + Send + Sync>;
+pub type RawDispatchHook = std::sync::Arc<dyn Fn(&str, RawPayload, Option<u64>) + Send + Sync>;
+
+#[derive(Clone)]
+pub struct RawPayload {
+    text: std::sync::Arc<String>,
+    range: std::ops::Range<usize>,
+}
+
+impl RawPayload {
+    pub fn new(text: impl Into<String>) -> Self {
+        let text: String = text.into();
+        let range = 0..text.len();
+        Self { text: std::sync::Arc::new(text), range }
+    }
+
+    pub fn as_str(&self) -> &str {
+        self.text.get(self.range.clone()).unwrap_or("null")
+    }
+}
 
 #[derive(Clone)]
 pub struct ResumeState {
@@ -824,10 +842,20 @@ impl Runner {
                         op::DISPATCH => {
                             let name = p.t.as_deref().unwrap_or("");
                             let raw = p.d.map(|d| d.get()).unwrap_or("null");
-                            if let Some(hook) = &self.config.raw_dispatch {
-                                hook(name, raw, p.s);
-                            }
                             let ev = parse_dispatch(name, raw);
+                            if let Some(hook) = &self.config.raw_dispatch {
+                                let range = p.d.map(|d| {
+                                    let at = d.get().as_ptr() as usize - text.as_ptr() as usize;
+                                    at..at + d.get().len()
+                                });
+                                let seq = p.s;
+                                let name = p.t.unwrap_or_default();
+                                let payload = match range {
+                                    Some(range) => RawPayload { text: std::sync::Arc::new(text), range },
+                                    None => RawPayload::new("null"),
+                                };
+                                hook(&name, payload, seq);
+                            }
                             match &ev {
                                 GatewayEvent::Ready(r) => {
                                     self.session.session_id = Some(r.session_id.clone());
