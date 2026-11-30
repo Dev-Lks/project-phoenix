@@ -443,7 +443,7 @@ mod tests {
         window.update(cx, |app, window, cx| login(app, "suspended@phoenix.demo", window, cx)).unwrap();
         cx.run_until_parked();
         window
-            .update(cx, |app, window, cx| {
+            .update(cx, |app, _, cx| {
                 assert_eq!(app.login_account, Some(AccountStatus::Suspended));
                 let gate::HubState::Ready(hub) = &app.login_ui.suspended.hub else { panic!("hub not loaded") };
                 assert_eq!(hub.state, 500);

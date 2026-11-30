@@ -70,7 +70,7 @@ impl SuspendedHub {
     }
 }
 
-pub const DSA_APPEAL_REQUEST_DEFLECTION: u64 = 522001;
+pub const DSA_APPEAL_REQUEST_DEFLECTION: u32 = 522001;
 
 pub const SUSPENDED_EXPIRED: &str = "\u{3}suspended-expired\u{3}";
 
