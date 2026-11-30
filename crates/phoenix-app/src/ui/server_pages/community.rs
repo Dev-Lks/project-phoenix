@@ -323,6 +323,48 @@ fn feature_card(ic: &str, col: usize, head: SharedString, body: SharedString) ->
         .child(bold_text(14., 18., idx::TEXT_DEFAULT, body))
 }
 
+pub const INTRO_HOUSE: &str = "https://discord.com/assets/fc0ec9c0404d2552.svg";
+pub const INTRO_SPARKLES: &str = "https://discord.com/assets/2990c2614b7e7388.svg";
+pub const INTRO_CHIPS: [(&str, &str, f32, f32, bool, bool); 6] = [
+    ("5e70ed2051446035.png", "Pokemon GO Paris", -230., -100., false, false),
+    ("e2305dd90ed2d773.png", "Python", -180., -100., true, true),
+    ("9cd9755971463bde.png", "Learn Latin", -280., -30., true, false),
+    ("302a27a2e5cc3fb6.svg", "r/leagueoflegends", -320., -30., false, true),
+    ("0923b872f4cfee13.png", "Sneaker Fans", -250., 40., false, false),
+    ("3e2d34d476b5a17c.png", "Hogwarts School", -270., 40., true, true),
+];
+
+fn intro_art() -> AnyElement {
+    let mut anchor = div().absolute().left(gpui::relative(0.5)).top(z(118.)).size_0();
+    for (file, name, x, y, faded, right) in INTRO_CHIPS {
+        let chip = div()
+            .absolute()
+            .top(z(y))
+            .when(right, |d| d.right(z(x)))
+            .when(!right, |d| d.left(z(x)))
+            .when(faded, |d| d.opacity(0.4))
+            .flex()
+            .items_center()
+            .py(z(4.))
+            .pl(z(4.))
+            .pr(z(8.))
+            .rounded(z(4.))
+            .bg(t(idx::BACKGROUND_BASE_LOWEST))
+            .child(gpui::img(SharedString::from(format!("https://discord.com/assets/{file}"))).size(z(24.)).rounded(z(4.)).mr(z(8.)))
+            .child(div().whitespace_nowrap().child(text(12., 16., FontWeight::SEMIBOLD, idx::TEXT_STRONG, name)));
+        anchor = anchor.child(chip);
+    }
+    div()
+        .relative()
+        .w_full()
+        .h(z(236.))
+        .mb(z(20.))
+        .child(anchor)
+        .child(div().absolute().top_0().left_0().right_0().flex().justify_center().child(gpui::img(SharedString::from(INTRO_HOUSE)).w(z(256.)).h(z(256. * 264. / 290.))))
+        .child(div().absolute().top_0().left_0().right_0().flex().justify_center().child(gpui::img(SharedString::from(INTRO_SPARKLES)).w(z(616.)).h(z(200.))))
+        .into_any_element()
+}
+
 fn intro(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let (admin, _) = perms(app, guild);
     let enable = button("com2-enable", crate::t!("com2.enable"), BtnKind::Primary);
@@ -340,9 +382,10 @@ fn intro(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElemen
     };
     page()
         .items_center()
-        .child(div().mt(z(32.)).w_full().child(text(24., 30., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("com2.intro_title")).text_center()))
+        .child(intro_art())
+        .child(div().w_full().child(text(24., 30., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("com2.intro_title")).text_center()))
         .child(div().mt(z(8.)).w_full().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("com2.intro_lead")).text_center()))
-        .child(div().mt(z(24.)).flex().justify_center().child(enable))
+        .child(div().mt(z(16.)).flex().justify_center().child(enable))
         .child(div().mt(z(32.)).mb(z(32.)).w_full().h(z(1.)).bg(t(idx::BORDER_SUBTLE)))
         .child(div().w_full().child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("com2.intro_spaces"))))
         .child(div().mt(z(8.)).w_full().child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("com2.intro_disc"))))
@@ -846,7 +889,46 @@ pub fn wizard_modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<An
         close_wizard();
         e.update(cx, |_, cx| cx.notify());
     });
+    if step == Step::Intro {
+        return Some(intro_card(head, sub.unwrap_or_default(), next, close, cx));
+    }
     Some(crate::ui::modals::card_with(440., head, sub, body, Some(footer.into_any_element()), close))
+}
+
+pub const WIZARD_GRAPHIC: &str = "https://cdn.discordapp.com/assets/content/3956ff6cb15230c8f21653fee2a8cea719aebeb9dceda42ac326d0e4bccff159.svg";
+
+fn intro_card(head: SharedString, sub: SharedString, next: SharedString, close: crate::ui::modal::Action, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let backdrop = div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(z(260.))
+        .child(div().absolute().inset_0().bg(gpui::linear_gradient(90., gpui::linear_color_stop(t(idx::EXPRESSIVE_GRADIENT_GREEN_START), 0.), gpui::linear_color_stop(t(idx::EXPRESSIVE_GRADIENT_GREEN_END), 1.))))
+        .child(div().absolute().inset_0().bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::transparent_black(), 0.), gpui::linear_color_stop(t(idx::BACKGROUND_SURFACE_HIGH), 1.))))
+        .into_any_element();
+    let body = div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(z(8.))
+        .child(div().w_full().pt(z(20.)).pb(z(16.)).flex().justify_center().child(gpui::img(SharedString::from(WIZARD_GRAPHIC)).w(z(243.)).h(z(162.))))
+        .child(div().w_full().child(text(24., 30., FontWeight::SEMIBOLD, idx::TEXT_STRONG, head).text_center()))
+        .child(div().w_full().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_SUBTLE, sub).text_center()))
+        .into_any_element();
+    let cancel = close.clone();
+    let footer = div()
+        .w_full()
+        .flex()
+        .gap(z(8.))
+        .child(div().flex_1().child(button("com2-wiz-cancel", crate::t!("common.cancel"), BtnKind::Secondary).w_full().on_click(move |_, w, cx| cancel(w, cx))))
+        .child(div().flex_1().child(button("com2-wiz-next", next, BtnKind::Primary).w_full().on_click(cx.listener(|_, _, _, cx| {
+            wizard(|w| w.step += 1);
+            OPEN.with(|o| *o.borrow_mut() = None);
+            cx.notify();
+        }))))
+        .into_any_element();
+    crate::ui::modals::card_bare(440., backdrop, body, Some(footer), close)
 }
 
 pub fn onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {

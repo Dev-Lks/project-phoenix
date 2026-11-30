@@ -379,6 +379,10 @@ pub fn card_rich(width: f32, title: SharedString, subtitle: Option<AnyElement>, 
     card_sized(width, 720., title, subtitle, body, footer, close)
 }
 
+pub fn card_bare(width: f32, backdrop: AnyElement, body: AnyElement, footer: Option<AnyElement>, close: crate::ui::modal::Action) -> AnyElement {
+    card_inner(width, 720., Err(backdrop), body, footer, close)
+}
+
 fn card_sized(
     width: f32,
     max_h: f32,
@@ -388,9 +392,27 @@ fn card_sized(
     footer: Option<AnyElement>,
     close: crate::ui::modal::Action,
 ) -> AnyElement {
+    card_inner(width, max_h, Ok((title, subtitle)), body, footer, close)
+}
+
+fn card_inner(
+    width: f32,
+    max_h: f32,
+    head: Result<(SharedString, Option<AnyElement>), AnyElement>,
+    body: AnyElement,
+    footer: Option<AnyElement>,
+    close: crate::ui::modal::Action,
+) -> AnyElement {
     let close2 = close.clone();
+    let (head, backdrop) = match head {
+        Ok(h) => (Some(h), None),
+        Err(b) => (None, Some(b)),
+    };
+    let bare = backdrop.is_some();
     let el = div()
         .relative()
+        .when(bare, |d| d.overflow_hidden())
+        .children(backdrop)
         .w(z(width))
         .max_h(z(max_h))
         .min_h_0()
@@ -409,7 +431,7 @@ fn card_sized(
         .pb(z(16.))
         .flex()
         .flex_col()
-        .child(
+        .children(head.map(|(title, subtitle)| {
             div()
                 .flex_none()
                 .pt(z(16.))
@@ -419,8 +441,8 @@ fn card_sized(
                 .flex_col()
                 .gap(z(8.))
                 .child(div().pr(z(36.)).text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(title))
-                .children(subtitle.map(|s| div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(s))),
-        )
+                .children(subtitle.map(|s| div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(s)))
+        }))
         .child(div().id("amodal-body").px(z(24.)).pt(z(8.)).flex().flex_col().flex_shrink_1().min_h_0().overflow_y_scroll().text_size(z(16.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(body))
         .children(footer.map(|f| div().flex_none().pt(z(16.)).px(z(24.)).pb(z(8.)).flex().gap(z(8.)).justify_end().child(f)))
         .child(
