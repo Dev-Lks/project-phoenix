@@ -82,9 +82,20 @@ pub fn measure_everything() -> bool {
     *ON.get_or_init(|| std::env::var_os("PHX_MEASURE_ALL").is_some_and(|v| !v.is_empty() && v != "0"))
 }
 
-fn set_hint(list: &ListState, ix: usize, height: f32) {
-    list.splice(ix..ix + 1, 1);
-    let _ = list.clone().with_uniform_item_height(px(height));
+fn set_hints(list: &ListState, hints: &[(usize, f32)]) {
+    let mut groups: Vec<(u32, Vec<usize>)> = Vec::new();
+    for &(ix, h) in hints {
+        match groups.iter_mut().find(|g| g.0 == h.to_bits()) {
+            Some(g) => g.1.push(ix),
+            None => groups.push((h.to_bits(), vec![ix])),
+        }
+    }
+    for (bits, ixs) in groups {
+        for ix in ixs {
+            list.splice(ix..ix + 1, 1);
+        }
+        let _ = list.clone().with_uniform_item_height(px(f32::from_bits(bits)));
+    }
 }
 
 fn cached(key: Option<u64>, width: u32, generation: u32) -> Option<f32> {
@@ -136,14 +147,16 @@ pub fn measure_ahead(entity: Entity<PhoenixApp>, render: RenderRow) -> AnyElemen
             if full || !pending.is_empty() || seen_count != count {
                 HINTED.set((channel.0, width, count));
                 let ranges: Vec<std::ops::Range<usize>> = if full { std::iter::once(0..count).collect() } else { pending };
+                let mut hints = Vec::new();
                 for ix in ranges.into_iter().flatten().filter(|ix| *ix < count) {
                     if ix != top.item_ix
                         && list.bounds_for_item(ix).is_none()
                         && let Some(h) = cached(keys[ix], width, generation)
                     {
-                        set_hint(&list, ix, h);
+                        hints.push((ix, h));
                     }
                 }
+                set_hints(&list, &hints);
                 let _ = list.clone().with_uniform_item_height(px(ESTIMATE));
             }
             let mut order: Vec<usize> = (0..count).filter(|ix| keys[*ix].is_some() && cached(keys[*ix], width, generation).is_none()).collect();
@@ -155,6 +168,7 @@ pub fn measure_ahead(entity: Entity<PhoenixApp>, render: RenderRow) -> AnyElemen
             order.sort_by_key(|ix| ix.abs_diff(top.item_ix));
             let space = size(AvailableSpace::Definite(view.size.width), AvailableSpace::MinContent);
             let started = Instant::now();
+            let mut hints = Vec::new();
             for (n, ix) in order.iter().copied().enumerate() {
                 if n > 0 && started.elapsed() > MEASURE_BUDGET {
                     break;
@@ -162,9 +176,10 @@ pub fn measure_ahead(entity: Entity<PhoenixApp>, render: RenderRow) -> AnyElemen
                 let h = f32::from(render(&entity, ix, cx).layout_as_root(space, window, cx).height);
                 remember(keys[ix], width, generation, h);
                 if ix != top.item_ix && list.bounds_for_item(ix).is_none() {
-                    set_hint(&list, ix, h);
+                    hints.push((ix, h));
                 }
             }
+            set_hints(&list, &hints);
             window.request_animation_frame();
         },
         |_, _, _, _| {},
