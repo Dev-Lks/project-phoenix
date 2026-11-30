@@ -1,6 +1,6 @@
 # Road to 1:1: the todo list
 
-**Progress: 87%** of a 1:1 match with the official Discord client (2026).
+**Progress: 88%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed (official rule, every agent applies it as written)
@@ -15,7 +15,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
 3. **Score = Σ(weight × completion) / Σ(weight)**, rounded to the nearest integer. Area percentages use the same formula over the items of the area.
 4. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 90.2 / 104 = **87%**. Two agents applying these rules to the same file must get the same number.
+Today: 91.2 / 104 = **88%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -89,7 +89,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Profiles | 95% |
 | Navigation | 94% |
 | Account | 90% |
-| Chat | 89% |
+| Chat | 93% |
 | Server | 86% |
 | Settings | 78% |
 | Home | 77% |
@@ -177,7 +177,7 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Family Center `/family-center` (0%, only the submenu entry exists). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
 - [ ] 🔴 Activities shelf (0%). Files: new view. Parity: [docs/parity/home.md](parity/home.md)
 
-### Chat (89%)
+### Chat (93%)
 
 - [x] Messages: grouping, markdown, embeds, system messages
 - [x] Attachments, mosaic, spoilers, viewer
@@ -187,9 +187,9 @@ A box is checked only after the full path below. No shortcuts.
 - [x] Search and filters
 - [x] Threads
 - [x] Reply preview placeholders: attachment-only, embed-only, Tenor GIF, sticker, deleted and system messages show the client italic label and trailing icon. Files: `ui/chat.rs`, `ui/call_toasts.rs`
-- [ ] 🟡 Reactions (50%). Files: `ui/chat.rs`, `ui/modals/reactions.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
+- [x] 🟡 Reactions (c6a1b9855). Files: `ui/chat.rs`, `ui/modals/reactions.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
   - [x] Reactions and reaction list
-  - [ ] Super reactions: check against the client
+  - [x] Super reactions: pills, random effect, tooltip, upsell modal, reaction modal tabs, picker toggle with its tip, and the client's reaction / Super Reaction search placeholders (module 822123 `wT`, c6a1b9855)
 - [ ] 🟡 Polls (50%). Files: `ui/components.rs`, `ui/chat/composer.rs`. Parity: [docs/parity/message-content.md](parity/message-content.md)
   - [x] Display
   - [ ] Create a poll from the composer
