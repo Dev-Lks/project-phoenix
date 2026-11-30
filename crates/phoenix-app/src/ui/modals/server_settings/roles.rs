@@ -1788,7 +1788,7 @@ fn rule_row(ix: usize, last: bool, key: &str, r: &RuleView, items: &[Value], inp
             .child(gpui::StyledText::new(plain).with_highlights(ranges.into_iter().map(|g| (g, gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() }))))
             .into_any_element()
     } else {
-        div().flex_1().pl(z(4.)).child(r.text.clone()).into_any_element()
+        div().pl(z(4.)).child(r.text.clone()).into_any_element()
     };
     let label = div()
         .flex_1()
@@ -1797,7 +1797,7 @@ fn rule_row(ix: usize, last: bool, key: &str, r: &RuleView, items: &[Value], inp
         .flex_col()
         .text_color(c(tok(idx::TEXT_DEFAULT)))
         .child(text(r.title.clone(), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT))
-        .child(div().w_full().flex().text_size(z(16.)).line_height(z(20.)).child(body));
+        .child(div().w_full().min_w_0().whitespace_normal().text_size(z(16.)).line_height(z(20.)).child(body));
     let field = r.field.clone();
     let key_s = key.to_owned();
     let (op, flag) = (r.op, r.flag);
