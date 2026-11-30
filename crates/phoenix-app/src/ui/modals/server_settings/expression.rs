@@ -1,4 +1,5 @@
 use gpui::{AnyElement, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use phoenix_api::{models::Snowflake, rest::guild_manage::AdminCall};
 use serde_json::Value;
 
 use super::{
@@ -56,8 +57,25 @@ fn uploader(u: Option<&Value>) -> AnyElement {
         .into_any_element()
 }
 
-fn emoji_table(title: SharedString, list: &[&Value], slots: usize, cx: &mut Cx) -> AnyElement {
-    let _ = cx;
+pub fn valid_emoji_name(name: &str) -> bool {
+    (2..=32).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+pub fn rename_for(guild: u64, emoji: u64, old: &str, new: &str) -> Option<AdminCall> {
+    let new = new.trim();
+    (new != old && valid_emoji_name(new)).then(|| AdminCall::RenameEmoji { guild: Snowflake(guild), emoji: Snowflake(emoji), name: new.to_owned() })
+}
+
+pub fn emoji_renames(s: &State, cx: &gpui::App) -> Vec<AdminCall> {
+    let mut ids: Vec<&u64> = s.emoji_names.keys().collect();
+    ids.sort();
+    ids.into_iter().filter_map(|id| {
+        let (old, input) = &s.emoji_names[id];
+        rename_for(s.guild.0, *id, old, input.read(cx).value())
+    }).collect()
+}
+
+fn emoji_table(title: SharedString, list: &[&Value], slots: usize, s: &State, cx: &mut Cx) -> AnyElement {
     let head = div()
         .py(z(8.))
         .px(z(16.))
@@ -72,6 +90,9 @@ fn emoji_table(title: SharedString, list: &[&Value], slots: usize, cx: &mut Cx) 
     let mut body = div().py(z(4.)).px(z(24.)).flex().flex_col();
     for (i, e) in list.iter().enumerate() {
         let id = kit::s(e, "id");
+        let eid = kit::n(e, "id");
+        let input = s.emoji_names.get(&eid).map(|(_, i)| i.clone());
+        let focus = input.clone();
         let anim = e.get("animated").and_then(Value::as_bool).unwrap_or(false);
         let url: SharedString = format!("https://cdn.discordapp.com/emojis/{id}.{}?size=64", if anim { "gif" } else { "webp" }).into();
         let group: SharedString = format!("ss-emoji-{id}").into();
@@ -84,7 +105,10 @@ fn emoji_table(title: SharedString, list: &[&Value], slots: usize, cx: &mut Cx) 
                 .items_center()
                 .when(i > 0, |d| d.border_t_1().border_color(c(tok(idx::BORDER_SUBTLE))))
                 .child(div().w(z(48.1)).flex_none().child(gpui::img(url).size(z(32.)).object_fit(gpui::ObjectFit::Contain)))
-                .child(div().flex_1().min_w_0().flex().items_center().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(format!(":{}:", kit::s(e, "name"))))
+                .child(div().flex_1().min_w_0().flex().items_center().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(match &input {
+                    Some(i) => div().flex_1().min_w_0().child(gpui_component::input::Input::new(i).appearance(false).bordered(false).text_size(z(16.))).into_any_element(),
+                    None => div().child(format!(":{}:", kit::s(e, "name"))).into_any_element(),
+                }))
                 .child(div().flex_1().min_w_0().child(uploader(e.get("user"))))
                 .child(
                     div()
@@ -92,8 +116,21 @@ fn emoji_table(title: SharedString, list: &[&Value], slots: usize, cx: &mut Cx) 
                         .gap(z(10.))
                         .invisible()
                         .group_hover(group.clone(), |s| s.visible())
-                        .child(kit::icon_btn(("ss-emoji-edit", i), "pen", 32., 16., false))
-                        .child(kit::icon_btn(("ss-emoji-del", i), "close-small", 32., 16., true)),
+                        .child(kit::icon_btn(("ss-emoji-edit", eid as usize), "pen", 32., 16., false).on_click(cx.listener(move |_, _, w, cx| {
+                            if let Some(f) = &focus {
+                                f.update(cx, |st, cx| st.focus(w, cx));
+                            }
+                        })))
+                        .child(kit::icon_btn(("ss-emoji-del", eid as usize), "close-small", 32., 16., true).on_click(cx.listener(move |a, _, _, cx| {
+                            let Some(g) = super::with_state(|s| s.guild) else { return };
+                            a.admin(AdminCall::DeleteEmoji { guild: crate::actions::admin::sf(g), emoji: Snowflake(eid) }, cx, |a, r, cx| {
+                                if let Err(e) = r {
+                                    a.parity_toast(e, cx);
+                                }
+                                super::with_state(|s| s.emoji_names.clear());
+                                super::reload(a, "emojis", cx);
+                            });
+                        }))),
                 ),
         );
     }
@@ -128,8 +165,8 @@ pub fn emoji(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .child(header(crate::t!("menu.gs.emoji"), crate::t!("gs.expr.emoji_desc", n = slots), crate::t!("gs.expr.emoji_upload"), "ss-emoji-upload", cx))
                 .child(text(crate::t!("gs.expr.emoji_drop"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)),
         )
-        .child(emoji_table(crate::t!("menu.gs.emoji"), &stat, slots, cx))
-        .child(emoji_table(crate::t!("gs.expr.animated"), &anim, slots, cx))
+        .child(emoji_table(crate::t!("menu.gs.emoji"), &stat, slots, s, cx))
+        .child(emoji_table(crate::t!("gs.expr.animated"), &anim, slots, s, cx))
         .into_any_element()
 }
 
@@ -429,7 +466,17 @@ pub fn soundboard(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .child(div().w(z(60.)).mr(z(8.)).flex().justify_center().child(emoji))
                 .child(text(kit::s(snd, "name"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).w(z(328.)).mr(z(8.)).truncate())
                 .child(div().w(z(200.)).flex().items_center().gap(z(8.)).child(kit::avatar(kit::user_avatar(&user, 40), 20.)).child(text(kit::s(&user, "username"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).truncate()))
-                .child(div().flex_1().flex().justify_end().child(kit::icon_btn(("ss-sound-play", i), "play", 32., 16., false))),
+                .child({
+                    let sid = kit::n(snd, "sound_id");
+                    div().flex_1().flex().justify_end().gap(z(8.)).child(kit::icon_btn(("ss-sound-play", i), "play", 32., 16., false)).child(kit::icon_btn(("ss-sound-del", i), "close-small", 32., 16., true).on_click(cx.listener(move |a, _, _, cx| {
+                        a.admin(AdminCall::DeleteSound { guild: crate::actions::admin::sf(guild), sound: Snowflake(sid) }, cx, |a, r, cx| {
+                            if let Err(e) = r {
+                                a.parity_toast(e, cx);
+                            }
+                            super::reload(a, "sounds", cx);
+                        });
+                    })))
+                }),
         );
     }
     div()
@@ -459,6 +506,19 @@ mod tests {
         assert_eq!(lost_level(40, 2), Some(3));
         assert_eq!(lost_level(20, 2), None);
         assert_eq!(lost_level(20, 1), Some(2));
+    }
+
+    #[test]
+    fn emoji_renames_match_the_client() {
+        assert!(rename_for(1, 2, "cat", "cat").is_none());
+        assert!(rename_for(1, 2, "cat", " c ").is_none());
+        assert!(rename_for(1, 2, "cat", "bad name").is_none());
+        let c = rename_for(1, 2, "cat", " dog_2 ").unwrap();
+        let r = phoenix_api::rest::guild_manage::build(&c);
+        assert_eq!((r.method.as_str(), r.path.as_str()), ("PATCH", "/guilds/1/emojis/2"));
+        assert_eq!(r.body, Some(serde_json::json!({ "name": "dog_2" })));
+        let d = phoenix_api::rest::guild_manage::build(&AdminCall::DeleteEmoji { guild: Snowflake(1), emoji: Snowflake(2) });
+        assert_eq!((d.method.as_str(), d.path.as_str()), ("DELETE", "/guilds/1/emojis/2"));
     }
 
     #[test]
