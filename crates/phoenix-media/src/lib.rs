@@ -174,8 +174,8 @@ pub fn avatar_image(url: SharedString, size: f32) -> AnyElement {
 }
 
 thread_local! {
-    static HOVERED_AVATAR: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
-    static HOVERED_GIF: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
+    pub static HOVERED_AVATAR: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
+    pub static HOVERED_GIF: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
     static HOVERED_STICKER: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -189,23 +189,10 @@ pub fn avatar_hovered(url: &SharedString) -> bool {
     HOVERED_AVATAR.with(|h| h.borrow().as_ref() == Some(url))
 }
 
-#[cfg(test)]
-mod hover_blur_tests {
-    #[test]
-    fn blur_resets_the_hovered_avatar_so_refocus_shows_the_first_frame() {
-        let url: gpui::SharedString = "https://cdn.discordapp.com/avatars/1/a_ff.gif?size=64".into();
-        super::HOVERED_AVATAR.with(|h| *h.borrow_mut() = Some(url.clone()));
-        assert!(super::avatar_hovered(&url));
-        crate::ui::states::blur_all();
-        assert!(!super::avatar_hovered(&url));
-        super::HOVERED_GIF.with(|h| assert!(h.borrow().is_none()));
-    }
-}
-
 pub fn gif_plays(key: &SharedString) -> bool {
     emoji::window_focused()
-        && !crate::ui::settings::effects::reduced_motion()
-        && (crate::ui::settings::effects::gif_autoplay() || HOVERED_GIF.with(|h| h.borrow().as_ref() == Some(key)))
+        && !phoenix_base::prefs::reduced_motion()
+        && (phoenix_base::prefs::gif_autoplay() || HOVERED_GIF.with(|h| h.borrow().as_ref() == Some(key)))
 }
 
 pub fn gif_hover(key: SharedString, child: impl IntoElement) -> gpui::Stateful<gpui::Div> {
@@ -217,7 +204,7 @@ pub fn gif_hover(key: SharedString, child: impl IntoElement) -> gpui::Stateful<g
             *cur = next;
             changed
         });
-        if changed && !crate::ui::settings::effects::gif_autoplay() {
+        if changed && !phoenix_base::prefs::gif_autoplay() {
             window.refresh();
         }
     })
@@ -225,8 +212,8 @@ pub fn gif_hover(key: SharedString, child: impl IntoElement) -> gpui::Stateful<g
 
 pub fn sticker_plays(key: &SharedString) -> bool {
     emoji::window_focused()
-        && (crate::ui::settings::effects::sticker_autoplay()
-            || (crate::ui::settings::effects::sticker_hover_plays()
+        && (phoenix_base::prefs::sticker_autoplay()
+            || (phoenix_base::prefs::sticker_hover_plays()
                 && HOVERED_STICKER.with(|h| h.borrow().as_ref() == Some(key))))
 }
 
@@ -239,7 +226,7 @@ pub fn sticker_hover(key: SharedString, child: impl IntoElement) -> gpui::Statef
             *cur = next;
             changed
         });
-        if changed && crate::ui::settings::effects::sticker_hover_plays() {
+        if changed && phoenix_base::prefs::sticker_hover_plays() {
             window.refresh();
         }
     })
@@ -265,7 +252,7 @@ pub fn sticker_url(id: u64, format: StickerFormat) -> Option<SharedString> {
     Some(format!("https://media.discordapp.net/stickers/{id}.{ext}?size=320").into())
 }
 
-pub use crate::model::StickerFormat;
+pub use phoenix_model::StickerFormat;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewerImage {
@@ -280,7 +267,7 @@ pub struct ViewerImage {
 
 #[derive(Clone, Debug)]
 pub struct ViewerAuthor {
-    pub user: Option<crate::model::User>,
+    pub user: Option<phoenix_model::User>,
     pub name: SharedString,
     pub color: gpui::Hsla,
     pub time: SharedString,
@@ -313,7 +300,7 @@ pub struct MediaState {
 impl Global for MediaState {}
 
 pub fn is_revealed(key: &SharedString, cx: &App) -> bool {
-    crate::ui::settings::effects::spoilers_always() || cx.try_global::<MediaState>().is_some_and(|s| s.revealed.contains(key))
+    phoenix_base::prefs::spoilers_always() || cx.try_global::<MediaState>().is_some_and(|s| s.revealed.contains(key))
 }
 
 pub fn reveal(key: SharedString, cx: &mut App) {
@@ -436,3 +423,13 @@ mod tests {
         );
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static ARM_BEFORE_MAIN: extern "C" fn() = {
+    extern "C" fn arm_before_main() {
+        phoenix_api::paths::sandbox();
+    }
+    arm_before_main
+};

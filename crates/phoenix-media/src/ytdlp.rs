@@ -35,7 +35,7 @@ pub fn page(key: &str) -> Option<&str> {
 pub fn source(stdout: &str) -> Option<std::path::PathBuf> {
     let mut urls = stdout.lines().map(str::trim).filter(|l| l.starts_with("https://") || l.starts_with("http://"));
     let video = urls.next()?;
-    Some(crate::media::video_file::join_sources(video, urls.next()))
+    Some(crate::video_file::join_sources(video, urls.next()))
 }
 
 pub fn stream_source(page: &str) -> Option<std::path::PathBuf> {
@@ -72,10 +72,10 @@ mod tests {
     #[test]
     fn splits_video_and_audio_urls() {
         let p = source("\nhttps://rr1.googlevideo.com/v\nhttps://rr1.googlevideo.com/a\n").unwrap();
-        let (v, a) = crate::media::video_file::split_sources(&p);
+        let (v, a) = crate::video_file::split_sources(&p);
         assert_eq!((v.as_str(), a.as_str()), ("https://rr1.googlevideo.com/v", "https://rr1.googlevideo.com/a"));
         let single = source("https://rr1.googlevideo.com/both").unwrap();
-        let (v, a) = crate::media::video_file::split_sources(&single);
+        let (v, a) = crate::video_file::split_sources(&single);
         assert_eq!(v, a);
         assert_eq!(source("ERROR: nope"), None);
     }

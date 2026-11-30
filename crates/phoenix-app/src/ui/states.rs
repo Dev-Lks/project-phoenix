@@ -477,3 +477,16 @@ mod sweep_tests {
         assert!(!hovered(k));
     }
 }
+
+#[cfg(test)]
+mod hover_blur_tests {
+    #[test]
+    fn blur_resets_the_hovered_avatar_so_refocus_shows_the_first_frame() {
+        let url: gpui::SharedString = "https://cdn.discordapp.com/avatars/1/a_ff.gif?size=64".into();
+        crate::media::HOVERED_AVATAR.with(|h| *h.borrow_mut() = Some(url.clone()));
+        assert!(crate::media::avatar_hovered(&url));
+        super::blur_all();
+        assert!(!crate::media::avatar_hovered(&url));
+        crate::media::HOVERED_GIF.with(|h| assert!(h.borrow().is_none()));
+    }
+}

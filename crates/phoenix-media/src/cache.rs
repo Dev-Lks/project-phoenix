@@ -15,7 +15,7 @@ use gpui::http_client::{AsyncBody, HttpClient, Request, Response, Url, http::Hea
 pub const CAP_BYTES: u64 = 300 * 1024 * 1024;
 
 pub fn default_dir() -> Option<PathBuf> {
-    Some(crate::paths::cache_dir()?.join("media"))
+    Some(phoenix_base::paths::cache_dir()?.join("media"))
 }
 
 fn key(url: &str) -> String {
@@ -141,11 +141,11 @@ impl HttpClient for CachingHttpClient {
         async move {
             if let Some(mut bytes) = store.read(&url) {
                 super::frame_delay::normalize(&mut bytes);
-                crate::perf::span("media_disk", t0);
+                phoenix_base::perf::span("media_disk", t0);
                 return Ok(Response::builder().status(200).body(AsyncBody::from(bytes))?);
             }
             let resp = inner.send(req).await?;
-            crate::perf::span("media_net", t0);
+            phoenix_base::perf::span("media_net", t0);
             if !resp.status().is_success() {
                 return Ok(resp);
             }

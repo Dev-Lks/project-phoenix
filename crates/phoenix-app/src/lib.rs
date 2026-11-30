@@ -32,7 +32,7 @@ pub mod logging {
 }
 pub use phoenix_text::markdown;
 pub use phoenix_model::member_index;
-pub mod media;
+pub use phoenix_media as media;
 pub use phoenix_base::memory;
 pub mod demo_account;
 pub mod demo_media;
