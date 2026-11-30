@@ -158,6 +158,7 @@ impl MockBackend {
                 rules_channel: None,
                 member_count: None,
                 splash: None,
+                age_restricted: false,
             });
             let layout: &[(&str, &[(&str, ChannelKind)])] = &[
                 (
@@ -1311,6 +1312,11 @@ mod tests {
         assert_eq!(s.proto.get("push-delay"), Some(&600));
         let s = futures::executor::block_on(b.save_settings(SettingsPatch::Rest("e-tips", true))).unwrap();
         assert!(s.flag("e-tips"));
+        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Rest("e-family", true))).unwrap();
+        let s2 = futures::executor::block_on(b.save_settings(SettingsPatch::UnsubscribeMarketing)).unwrap();
+        assert!(crate::ui::settings::synced_map::MARKETING_EMAILS.iter().all(|id| !s2.flag(id)));
+        assert!(s.flag("e-family") && s2.flag("e-family"));
+        assert_eq!(crate::ui::settings::synced_map::marketing_categories(), ["communication", "social", "updates_and_announcements", "tips", "recommendations_and_events"]);
     }
 
     #[test]

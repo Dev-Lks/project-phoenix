@@ -256,3 +256,20 @@ fn role_colour_falls_back_from_colors_to_color_and_skips_zero() {
     let rs = roles(&g);
     assert_eq!(rs.iter().map(|r| r.color).collect::<Vec<_>>(), vec![None, Some(1234), Some(5678), Some(42)]);
 }
+
+#[test]
+fn age_restricted_guilds_and_embed_scan_state_come_from_the_payload() {
+    let props = |owner: Option<u8>, nsfw: Option<u8>| api::GuildProperties { owner_configured_content_level: owner, nsfw_level: nsfw, ..Default::default() };
+    assert!(guild_age_restricted(&props(Some(3), Some(0))));
+    assert!(guild_age_restricted(&props(None, Some(1))));
+    assert!(!guild_age_restricted(&props(Some(0), Some(3))));
+    assert!(!guild_age_restricted(&props(None, None)));
+    let e: api::Embed = serde_json::from_str(r#"{"type":"image","flags":16,"image":{"url":"https://x/a.png","width":10,"height":10}}"#).unwrap();
+    assert_eq!(e.flags, 16);
+    assert_ne!(embed_unscanned(&e, false), 0);
+    assert_eq!(embed_unscanned(&e, true), 0);
+    let scanned: api::Embed = serde_json::from_str(r#"{"type":"image","content_scan_version":4}"#).unwrap();
+    assert_eq!(embed_unscanned(&scanned, false), 0);
+    let empty: api::Embed = serde_json::from_str(r#"{"type":"image","thumbnail":{"url":"https://x/b.png","width":0,"height":0}}"#).unwrap();
+    assert_eq!(embed_unscanned(&empty, false), 0);
+}

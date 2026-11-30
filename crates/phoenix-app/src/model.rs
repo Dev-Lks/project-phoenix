@@ -62,6 +62,7 @@ pub struct Guild {
     pub rules_channel: Option<Id>,
     pub member_count: Option<u32>,
     pub splash: Option<SharedString>,
+    pub age_restricted: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,6 +114,18 @@ pub struct Embed {
     pub fields: Vec<EmbedField>,
     pub footer: Option<EmbedFooter>,
     pub timestamp: Option<i64>,
+    pub harm: u8,
+    pub unscanned: u8,
+}
+
+impl Embed {
+    pub fn harm_obscured(&self) -> bool {
+        crate::ui::settings::effects::harm_obscured(self.harm)
+    }
+
+    pub fn scan_pending(&self) -> bool {
+        crate::ui::settings::effects::scan_pending(self.harm, self.unscanned)
+    }
 }
 
 pub fn merge_embeds_on_url(embeds: Vec<Embed>) -> Vec<Embed> {
@@ -194,6 +207,7 @@ pub struct Attachment {
     pub original: SharedString,
     pub spoiler: bool,
     pub harm: u8,
+    pub unscanned: u8,
     pub description: Option<SharedString>,
     pub voice: Option<VoiceMeta>,
 }
@@ -218,8 +232,12 @@ impl Attachment {
         crate::ui::settings::effects::harm_obscured(self.harm)
     }
 
+    pub fn scan_pending(&self) -> bool {
+        crate::ui::settings::effects::scan_pending(self.harm, self.unscanned)
+    }
+
     pub fn obscured(&self) -> bool {
-        self.is_spoiler() || self.harm_obscured()
+        self.is_spoiler() || self.harm_obscured() || self.scan_pending()
     }
 }
 

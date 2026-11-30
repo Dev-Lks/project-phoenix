@@ -138,6 +138,10 @@ pub struct Embed {
     pub author: Option<EmbedAuthor>,
     #[serde(default, deserialize_with = "null_default")]
     pub fields: Vec<EmbedField>,
+    #[serde(default)]
+    pub flags: u64,
+    #[serde(default)]
+    pub content_scan_version: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -169,6 +173,8 @@ pub struct Attachment {
     pub waveform: Option<String>,
     #[serde(default)]
     pub flags: u64,
+    #[serde(default)]
+    pub content_scan_version: Option<i64>,
 }
 
 impl Attachment {

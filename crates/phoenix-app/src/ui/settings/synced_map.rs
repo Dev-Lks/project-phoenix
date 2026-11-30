@@ -112,6 +112,15 @@ pub static REST: &[(&str, Rest, bool)] = &[
     ("e-family", Rest::Email("family_center_digest"), false),
 ];
 
+pub const MARKETING_EMAILS: [&str; 5] = ["e-comm", "e-social", "e-news", "e-tips", "e-recs"];
+
+pub fn marketing_categories() -> Vec<&'static str> {
+    MARKETING_EMAILS.iter().filter_map(|id| match rest(id)?.0 {
+        Rest::Email(k) => Some(k),
+        Rest::Consent(_) => None,
+    }).collect()
+}
+
 pub fn rest(id: &str) -> Option<(Rest, bool)> {
     REST.iter().find(|r| r.0 == id).map(|r| (r.1, r.2))
 }

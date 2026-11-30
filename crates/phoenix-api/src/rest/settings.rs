@@ -830,6 +830,11 @@ impl RestClient {
         .await
     }
 
+    pub async fn unsubscribe_marketing_emails(&self, categories: &[&str]) -> Result<Value> {
+        let off: serde_json::Map<String, Value> = categories.iter().map(|c| ((*c).to_owned(), Value::Bool(false))).collect();
+        self.call(Method::PATCH, "/users/@me/email-settings", Body::Json(json!({ "settings": { "categories": off } }))).await
+    }
+
     pub async fn get_settings_json(&self) -> Result<Value> {
         self.call(Method::GET, "/users/@me/settings", Body::None).await
     }

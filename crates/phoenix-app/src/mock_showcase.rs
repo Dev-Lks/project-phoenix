@@ -16,6 +16,7 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
         original: SharedString::default(),
         spoiler: false,
         harm: 0,
+        unscanned: 0,
         description: None,
         voice: None,
     };

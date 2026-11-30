@@ -1273,13 +1273,16 @@ pub(crate) fn message(
             }
         }
         media_actions::set_owner(None);
-        crate::ui::settings::effects::set_harm_context(crate::ui::settings::effects::HarmContext::Own);
     }
     let spoilered = !msg.embeds.is_empty() && msg.content.contains("||") && crate::markdown::has_spoiler_link(&msg.content);
+    if !msg.embeds.is_empty() {
+        crate::ui::settings::effects::set_harm_context(harm_context(app, msg));
+    }
     for (ei, e) in msg.embeds.iter().filter(show_embed).enumerate() {
         let spoiler = spoilered.then(|| SharedString::from(format!("embed-{}-{ei}", id.0)));
         content = content.child(embed_for_msg(app, entity, e, Some((id.0, selection::EMBED_BASE + ei * selection::EMBED_STRIDE)), spoiler, cx));
     }
+    crate::ui::settings::effects::set_harm_context(crate::ui::settings::effects::HarmContext::Own);
     if has_media {
         media::set_current_author(None);
     }
@@ -2229,9 +2232,30 @@ pub(crate) fn spoiler_pill(group: SharedString) -> gpui::Div {
         .child(letter_spaced(&crate::t!("chat.spoiler").to_uppercase(), 0.5))
 }
 
-pub(crate) fn obscure_label(group: SharedString, harm: bool, single: bool) -> AnyElement {
-    if !harm {
-        return spoiler_pill(group).into_any_element();
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Obscure {
+    Spoiler,
+    Harm,
+    Pending,
+}
+
+impl Obscure {
+    pub(crate) fn of(harm: bool, pending: bool) -> Self {
+        if harm {
+            Obscure::Harm
+        } else if pending {
+            Obscure::Pending
+        } else {
+            Obscure::Spoiler
+        }
+    }
+}
+
+pub(crate) fn obscure_label(group: SharedString, kind: Obscure, single: bool) -> AnyElement {
+    match kind {
+        Obscure::Spoiler => return spoiler_pill(group).into_any_element(),
+        Obscure::Pending => return div().into_any_element(),
+        Obscure::Harm => {}
     }
     div()
         .flex()
@@ -2252,7 +2276,7 @@ pub(crate) fn spoiler_blur(url: &str, video: bool, (w, h): (f32, f32)) -> Shared
     if video { media::video_poster(url, tw, th) } else { media::resized(url, tw, th) }
 }
 
-pub(crate) fn spoiler_cover(key: SharedString, url: &str, video: bool, (w, h): (f32, f32), harm: bool, cx: &App) -> Option<AnyElement> {
+pub(crate) fn spoiler_cover(key: SharedString, url: &str, video: bool, (w, h): (f32, f32), kind: Obscure, cx: &App) -> Option<AnyElement> {
     if media::is_revealed(&key, cx) {
         return None;
     }
@@ -2269,7 +2293,7 @@ pub(crate) fn spoiler_cover(key: SharedString, url: &str, video: bool, (w, h): (
             .bg(tk(idx::SPOILER_BACKGROUND_COLOR_HIDDEN))
             .group("spoiler-cover")
             .child(img(tiny).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover))
-            .child(div().absolute().inset_0().flex().items_center().justify_center().child(obscure_label("spoiler-cover".into(), harm, true)))
+            .child(div().absolute().inset_0().flex().items_center().justify_center().child(obscure_label("spoiler-cover".into(), kind, true)))
             .on_click(move |_, _, cx| media::reveal(key.clone(), cx))
             .into_any_element(),
     )
@@ -2341,7 +2365,7 @@ fn attachment_inner(a: &Attachment, cx: &App) -> AnyElement {
         }
         AttachmentKind::Image | AttachmentKind::Video if remote && inline => {
             let size = media::fit(a.width, a.height, media::MAX_W, media::MAX_H);
-            if spoiler && let Some(cover) = spoiler_cover(a.url.clone(), &a.url, a.kind == AttachmentKind::Video, size, a.harm_obscured(), cx) {
+            if spoiler && let Some(cover) = spoiler_cover(a.url.clone(), &a.url, a.kind == AttachmentKind::Video, size, Obscure::of(a.harm_obscured(), a.scan_pending()), cx) {
                 return div().mt(z(4.)).child(cover).into_any_element();
             }
             if a.kind == AttachmentKind::Video {
@@ -2698,6 +2722,14 @@ pub(crate) fn embed(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, cx
 
 fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: Option<(u64, usize)>, spoiler: Option<SharedString>, cx: &App) -> AnyElement {
     let spoiler = spoiler.filter(|k| !media::is_revealed(k, cx));
+    let obscure = Obscure::of(e.harm_obscured(), e.scan_pending());
+    let flagged = obscure != Obscure::Spoiler;
+    let cover = |url: &SharedString, size: (f32, f32)| {
+        if !flagged {
+            return None;
+        }
+        spoiler_cover(SharedString::from(format!("embed-media-{url}")), url, false, size, obscure, cx)
+    };
     let has_text = e.title.is_some() || e.description.is_some() || e.author.is_some() || !e.fields.is_empty();
     let media_only = e.kind.as_deref() == Some("gifv") || (e.kind.as_deref() == Some("image") && !has_text);
     if media_only && let Some(m) = e.thumbnail.as_ref().or(e.image.as_ref()) {
@@ -2706,8 +2738,11 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
         let original = e.url.clone().unwrap_or_else(|| m.url.clone());
         let gifv = e.kind.as_deref() == Some("gifv");
         let fav = embed_favorite(e);
+        if let Some(cover) = cover(&m.url, size) {
+            return div().mt(z(4.)).child(cover).into_any_element();
+        }
         if let Some(key) = spoiler.clone()
-            && let Some(cover) = spoiler_cover(key, &m.url, false, size, false, cx)
+            && let Some(cover) = spoiler_cover(key, &m.url, false, size, Obscure::Spoiler, cx)
         {
             return div().mt(z(4.)).child(cover).into_any_element();
         }
@@ -2775,6 +2810,8 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
             height: m.height,
             is_image: true,
             kind: crate::model::AttachmentKind::Image,
+            harm: e.harm,
+            unscanned: e.unscanned,
             ..Default::default()
         })
         .collect();
@@ -2956,6 +2993,9 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
                                 None => (m.width, m.height),
                             };
                             let size = media::fit(sw, sh, mw, mh);
+                            if let Some(c) = cover(&m.url, size) {
+                                return d.child(div().mt(z(8.)).child(c));
+                            }
                             let original = m.url.clone();
                             if let Some(v) = direct_video(e) {
                                 let poster = media::video_poster(&m.url, (size.0 * 2.) as u32, (size.1 * 2.) as u32);
@@ -3020,12 +3060,11 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
                         .when_some(thumb, |d, m| {
                             let size = media::fit(m.width, m.height, 80., 80.);
                             let original = m.url.clone();
-                            d.child(
-                                div()
-                                    .flex_none()
-                                    .pt(z(8.))
-                                    .child(media_image(&m.url, original, "".into(), (m.width, m.height), size).rounded(z(4.))),
-                            )
+                            let el = match cover(&m.url, size) {
+                                Some(c) => c,
+                                None => media_image(&m.url, original, "".into(), (m.width, m.height), size).rounded(z(4.)).into_any_element(),
+                            };
+                            d.child(div().flex_none().pt(z(8.)).child(el))
                         }),
                 )
                 .when(gallery.len() >= 2 && has_thumb, |d| {

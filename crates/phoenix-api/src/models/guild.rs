@@ -56,6 +56,8 @@ pub struct GuildProperties {
     #[serde(default)]
     pub nsfw_level: Option<u8>,
     #[serde(default)]
+    pub owner_configured_content_level: Option<u8>,
+    #[serde(default)]
     pub preferred_locale: Option<String>,
     #[serde(default)]
     pub afk_channel_id: Option<ChannelId>,

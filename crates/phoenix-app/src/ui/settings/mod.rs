@@ -113,6 +113,7 @@ pub enum SettingsPatch {
     Proto(&'static str, u64),
     Density(crate::theme::Density),
     Rest(&'static str, bool),
+    UnsubscribeMarketing,
     Favorites(Box<phoenix_api::rest::favorites::Favorites>),
     RaidAlerts(u64, phoenix_api::rest::settings::RaidAlerts),
     JoinSound(u64, Option<phoenix_api::rest::settings::JoinSound>),
@@ -131,6 +132,11 @@ impl SyncedSettings {
             SettingsPatch::AllowServerDms(v) => self.allow_server_dms = *v,
             SettingsPatch::Rest(id, v) => {
                 self.rest.insert(id, *v);
+            }
+            SettingsPatch::UnsubscribeMarketing => {
+                for id in synced_map::MARKETING_EMAILS {
+                    self.rest.insert(id, false);
+                }
             }
             SettingsPatch::Proto(id, v) => {
                 let path = synced_map::entry(id).map(|e| e.path);

@@ -39,7 +39,7 @@ fn request_size(a: &Attachment, (bw, bh): (f32, f32)) -> (u32, u32) {
 fn cell(a: &Attachment, frame: (f32, f32), k: Corners, cx: &App) -> gpui::Div {
     let key = a.url.clone();
     let spoiler = a.obscured() && !media::is_revealed(&key, cx);
-    let harm = a.harm_obscured();
+    let harm = crate::ui::chat::Obscure::of(a.harm_obscured(), a.scan_pending());
     let (rw, rh) = request_size(a, frame);
     let src = if a.kind == AttachmentKind::Video { media::video_poster(&a.url, rw, rh) } else { media::resized(&a.url, rw, rh) };
     let viewer = media::ViewerImage {

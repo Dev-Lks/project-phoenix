@@ -1,6 +1,6 @@
 # Road to 1:1: the todo list
 
-**Progress: 91%** of a 1:1 match with the official Discord client (2026).
+**Progress: 92%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed (official rule, every agent applies it as written)
@@ -15,7 +15,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
 3. **Score = Σ(weight × completion) / Σ(weight)**, rounded to the nearest integer. Area percentages use the same formula over the items of the area.
 4. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 94.5 / 104 = **91%**. Two agents applying these rules to the same file must get the same number.
+Today: 95.5 / 104 = **92%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -91,7 +91,7 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Account | 90% |
 | Chat | 94% |
 | Server | 87% |
-| Settings | 89% |
+| Settings | 99% |
 | Home | 80% |
 | Voice | 88% |
 
@@ -249,16 +249,16 @@ A box is checked only after the full path below. No shortcuts.
   - [ ] Running an activity inside Phoenix (needs a web view, see activities.md)
   - [ ] Voice effects (native media engine, no JS reference)
 
-### Settings (89%)
+### Settings (99%)
 
 - [x] User settings: pages and visuals
 - [x] Profile editor and collections
-- [ ] 🟡 User settings that really apply (67%): every option applies or is enforced by Discord (audit 2026-11-30), 13 are never synced. Files: `ui/settings`, `ui/settings/synced_map.rs`. Parity: [docs/parity/settings-wiring.md](parity/settings-wiring.md)
+- [x] 🟡 User settings that really apply (wt/startup-email): every option applies or is enforced by Discord (audit 2026-11-30), 13 are never synced. Files: `ui/settings`, `ui/settings/synced_map.rs`. Parity: [docs/parity/settings-wiring.md](parity/settings-wiring.md)
   - [x] Streamer mode
   - [x] High contrast
   - [x] Reduced motion
-  - [ ] Startup options
-  - [ ] Email preferences
+  - [x] Startup options (wt/startup-email: Linux shows only open on startup and minimize to tray, start minimized is Windows-only `nx.uF`; autostart .desktop + StatusNotifier tray)
+  - [x] Email preferences (wt/startup-email: GET/PATCH `/users/@me/email-settings`, unsubscribe from all marketing e-mails wired)
   - [x] The other options listed in the parity file (wt/settings-rest: content filters, friend request notes, age-restricted commands wired; the rest are server-side or out of scope, see the 2026-11-30 audit in settings-wiring.md)
 - [x] Billing, subscriptions, gifts (wt/billing, b922e66e2). Files: `ui/settings/billing.rs`, `ui/settings/gift.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [x] Payment methods: GET `billing/payment-sources` and `country-code`

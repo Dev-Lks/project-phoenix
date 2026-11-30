@@ -103,6 +103,29 @@ pub fn harm_obscured(harm: u8) -> bool {
     harm & HARM_CONTEXT.load(Relaxed) != 0
 }
 
+pub const VALID_SCAN_VERSION: i64 = 4;
+
+pub fn unscanned_from_version(version: Option<i64>) -> u8 {
+    match version {
+        Some(-1) => 0,
+        None => HARM_EXPLICIT | HARM_GORE,
+        Some(v) if v < VALID_SCAN_VERSION => HARM_GORE,
+        Some(_) => 0,
+    }
+}
+
+pub fn scan_pending_in(mask: u8, harm: u8, unscanned: u8) -> bool {
+    if mask == 0 || harm & mask != 0 {
+        return false;
+    }
+    let need = if mask & HARM_GORE != 0 { HARM_GORE } else { HARM_EXPLICIT };
+    unscanned & need != 0
+}
+
+pub fn scan_pending(harm: u8, unscanned: u8) -> bool {
+    scan_pending_in(HARM_CONTEXT.load(Relaxed), harm, unscanned)
+}
+
 pub fn spoilers_always() -> bool {
     SPOILERS_ALWAYS.load(Relaxed)
 }
@@ -187,5 +210,19 @@ mod tests {
         assert_eq!(crate::model::Attachment::harm_from_flags(16), HARM_EXPLICIT);
         assert_eq!(crate::model::Attachment::harm_from_flags(64 | 8), HARM_GORE);
         assert_eq!(crate::model::Attachment::harm_from_flags(128 | 32), 0);
+    }
+
+    #[test]
+    fn unscanned_media_stays_obscured_until_the_scan_lands() {
+        assert_eq!(unscanned_from_version(Some(-1)), 0);
+        assert_eq!(unscanned_from_version(Some(VALID_SCAN_VERSION)), 0);
+        assert_eq!(unscanned_from_version(Some(2)), HARM_GORE);
+        let none = unscanned_from_version(None);
+        assert!(scan_pending_in(HARM_EXPLICIT, 0, none));
+        assert!(!scan_pending_in(0, 0, none));
+        assert!(!scan_pending_in(HARM_EXPLICIT, HARM_EXPLICIT, none));
+        assert!(!scan_pending_in(HARM_EXPLICIT, 0, unscanned_from_version(Some(2))));
+        assert!(scan_pending_in(HARM_EXPLICIT | HARM_GORE, 0, unscanned_from_version(Some(2))));
+        assert!(!scan_pending_in(HARM_GORE, 0, unscanned_from_version(Some(5))));
     }
 }

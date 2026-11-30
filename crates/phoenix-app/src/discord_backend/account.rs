@@ -161,6 +161,16 @@ impl DiscordBackend {
                 out.rest.insert(*id, *v);
                 return Ok(out);
             }
+            if patch == SettingsPatch::UnsubscribeMarketing {
+                use crate::ui::settings::synced_map::{MARKETING_EMAILS, marketing_categories};
+                s.rest.unsubscribe_marketing_emails(&marketing_categories()).await.map_err(api_err)?;
+                let raw = s.rest.get_settings_proto_raw().await.map_err(api_err)?;
+                let mut out = synced_raw(&raw)?;
+                for id in MARKETING_EMAILS {
+                    out.rest.insert(id, false);
+                }
+                return Ok(out);
+            }
             if let SettingsPatch::JoinSound(guild, sound) = patch {
                 let raw = s.rest.edit_settings_proto(move |raw| api_settings::with_guild_join_sound(&raw, guild, sound)).await.map_err(api_err)?;
                 return synced_raw(&raw);
@@ -179,7 +189,7 @@ impl DiscordBackend {
                 SettingsPatch::DeveloperMode(b) => SettingChange::DeveloperMode(*b),
                 SettingsPatch::Locale(l) => SettingChange::Locale(l.to_string()),
                 SettingsPatch::AllowServerDms(b) => SettingChange::DefaultGuildsRestricted(!*b),
-                SettingsPatch::Rest(..) | SettingsPatch::Favorites(..) | SettingsPatch::RaidAlerts(..) | SettingsPatch::JoinSound(..) => unreachable!("handled above"),
+                SettingsPatch::Rest(..) | SettingsPatch::UnsubscribeMarketing | SettingsPatch::Favorites(..) | SettingsPatch::RaidAlerts(..) | SettingsPatch::JoinSound(..) => unreachable!("handled above"),
                 SettingsPatch::Proto(id, v) => {
                     crate::ui::settings::synced_map::change(id, *v).ok_or_else(|| err(format!("unknown setting {id}")))?
                 }

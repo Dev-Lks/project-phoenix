@@ -1295,7 +1295,7 @@ static NOTIF: &[B] = &[
     B::Switch("e-news", "sp.no.e_news", "sp.no.e_news_d", Bind::Proto),
     B::Switch("e-tips", "sp.no.e_tips", "sp.no.e_tips_d", Bind::Proto),
     B::Switch("e-recs", "sp.no.e_recs", "sp.no.e_recs_d", Bind::Proto),
-    B::Action("sp.no.unsub", "", "sp.no.unsub_b", true),
+    B::Custom("sp.no.unsub", unsubscribe_marketing),
     B::Divider,
     B::Title("sp.no.t5"),
     B::Expand(
@@ -1920,6 +1920,16 @@ fn info_notice(text: SharedString, action: Option<gpui::Stateful<Div>>) -> Div {
                         .children(action),
                 ),
         )
+}
+
+fn unsubscribe_marketing(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
+    let any_on = super::synced_map::MARKETING_EMAILS.iter().any(|id| app.prefs.synced.flag(id));
+    let btn = controls::button(eid("act-sp.no.unsub"), tr("sp.no.unsub_b"), BtnKind::Secondary)
+        .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
+        .when(!any_on, |b| b.opacity(0.5))
+        .when(any_on, |b| b.on_click(cx.listener(|a, _, _, cx| save(a, SettingsPatch::UnsubscribeMarketing, cx))))
+        .into_any_element();
+    item(tr("sp.no.unsub"), None, Some(btn), false).into_any_element()
 }
 
 fn hwaccel_banner(app: &PhoenixApp, _: &mut Cx) -> AnyElement {

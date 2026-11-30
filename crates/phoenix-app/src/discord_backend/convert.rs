@@ -220,6 +220,8 @@ pub fn message(m: &api::Message) -> model::Message {
                     .as_deref()
                     .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
                     .map(|d| d.timestamp()),
+                harm: model::Attachment::harm_from_flags(e.flags),
+                unscanned: embed_unscanned(e, m.author.bot),
             })
             .collect()),
         attachments: m
@@ -250,6 +252,7 @@ pub fn message(m: &api::Message) -> model::Message {
                     original: a.url.clone().into(),
                     spoiler: a.flags & 8 != 0 || a.filename.starts_with("SPOILER_"),
                     harm: model::Attachment::harm_from_flags(a.flags),
+                    unscanned: crate::ui::settings::effects::unscanned_from_version(a.content_scan_version),
                     description: a.description.clone().filter(|d| !d.is_empty()).map(Into::into),
                     voice: (kind == model::AttachmentKind::Audio && (m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0 || a.waveform.is_some()))
                         .then(|| model::VoiceMeta {
@@ -791,6 +794,18 @@ pub fn guild_with_threads(cache: &Cache, g: &api::Guild, channels: &[model::Chan
     out
 }
 
+pub fn guild_age_restricted(p: &api::GuildProperties) -> bool {
+    matches!(p.owner_configured_content_level.or(p.nsfw_level), Some(1 | 3))
+}
+
+pub fn embed_unscanned(e: &api::Embed, bot: bool) -> u8 {
+    let empty = |m: &Option<api::EmbedMedia>| m.as_ref().is_some_and(|m| m.width == Some(0) && m.height == Some(0));
+    if bot || empty(&e.video) || empty(&e.thumbnail) || empty(&e.image) {
+        return 0;
+    }
+    crate::ui::settings::effects::unscanned_from_version(e.content_scan_version)
+}
+
 pub fn guild(g: &api::Guild, channels: &[model::Channel], muted: bool) -> model::Guild {
     let muted_cats: HashSet<Id> = channels.iter().filter(|c| c.kind == model::ChannelKind::Category && c.muted).map(|c| c.id).collect();
     let visible = channels.iter().filter(|c| !c.muted && !c.parent.is_some_and(|p| muted_cats.contains(&p)));
@@ -816,6 +831,7 @@ pub fn guild(g: &api::Guild, channels: &[model::Channel], muted: bool) -> model:
         rules_channel: g.properties.rules_channel_id.map(id),
         member_count: g.member_count,
         splash: g.properties.splash.clone().map(Into::into),
+        age_restricted: guild_age_restricted(&g.properties),
     }
 }
 

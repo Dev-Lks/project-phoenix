@@ -118,7 +118,9 @@ pub fn cached_commands(app: &PhoenixApp, cx: &App) -> Vec<SlashCommand> {
 pub fn allow_nsfw(app: &PhoenixApp, ch: Id) -> bool {
     let adult = crate::ui::settings::account::info().adult;
     let target = app.nav.thread_parent(ch).unwrap_or(ch);
-    let guild = app.channel_guild(ch).map(|_| app.nav.extras.get(&target).is_some_and(|e| e.nsfw));
+    let guild = app.channel_guild(ch).map(|g| {
+        app.nav.extras.get(&target).is_some_and(|e| e.nsfw) || app.guilds.iter().find(|x| x.id == g).is_some_and(|x| x.age_restricted)
+    });
     nsfw_commands_allowed(adult, guild, app.prefs.synced.flag("age-cmds"))
 }
 
