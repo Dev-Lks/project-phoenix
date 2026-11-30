@@ -47,7 +47,7 @@ where its value is stored and what it changes in the UI.
 | fr-members | Server members | settings-proto `privacy.friend_source_flags` (8, 11) | enforced by Discord (server-side: DMs, friend requests, pushes, presence) | ✅ |
 | fr-msg | Show custom messages | settings-proto `privacy.hide_friend_request_notes` (8, 33) | off: incoming friend request rows drop the note line (client module 420825 `z`: `hideFriendRequestNotes ?? !nsfwAllowed` → no note; Phoenix's default stays shown) (`ui/home/friends.rs`, test `friend_request_notes_hide_when_the_privacy_flag_is_set`) | ✅ |
 | game-dms | Allow game friends to send me DMs and invites | settings-proto `privacy.allow_game_friend_dms_in_discord` (8, 26) | enforced by Discord (server-side: DMs, friend requests, pushes, presence) | ✅ |
-| ingame | Show DMs in games | settings-proto `privacy.slayer_sdk_receive_dms_in_game` (8, 28) | enforced by Discord (server-side: DMs, friend requests, pushes, presence) | ✅ |
+| ingame | Show DMs in games | settings-proto `privacy.slayer_sdk_receive_dms_in_game` (8, 28) | read by the in-game overlay SDK only (`slayerSdkReceiveDmsInGame`, settings accessor `TA` in module 253932, no consumer in the web JS); Phoenix has no game overlay | ➖ out of scope (native overlay) |
 | desktop-notif | Enable Desktop Notifications | local prefs (settings.json) | notifications::set_enabled (existing) | ✅ |
 | n-stream | People I know start streaming live in small servers | settings-proto `voice_and_video.stream_notifications_enabled` (5, 7) (client `GO_LIVE_NOTIFICATIONS`) | enforced by Discord (pushes) | ✅ |
 | n-anniv | A friend and I celebrate a friendship anniversary | settings-proto `notifications.enable_friend_anniversary_notifications` (7, 14) | enforced by Discord (server-side: DMs, friend requests, pushes, presence) | ✅ |
@@ -126,7 +126,7 @@ where its value is stored and what it changes in the UI.
 | saturation (slider) | Saturation | local prefs | theme tokens desaturated (`theme::saturate`) | ✅ |
 
 ## Known gaps
-* Stored, no effect yet: Apply theme to other users' profiles (live value to confirm first).
+* Audit 2026-11-30 (every row above): each synced accessor of module 253932 was followed to its consumers in the cached JS. The rows marked "enforced by Discord" have no consumer outside the settings page definitions (`useValue: U.xx.useSetting` in `3ba45b1b6984e0cd.js`): `n-react` (`Zp`), `n-online` (`NR`), `n-event` (`zS`), `n-stream` (`Yh`) and the other notification, privacy, activity and data rows only change what Discord's servers send (pushes, DMs, friend requests, presence), so storing them is the whole effect. The ones that do change the client were wired: content filters (blur), friend request notes, age-restricted commands. `ingame` is the only one out of scope.
 * Composer markdown preview: mentions and emoji render as inline tokens; styled markdown while typing needs text decorations that gpui-component only offers in code-editor mode.
 * "Start Discord minimized" (`OS_START_MINIMIZED`) is Windows-only in the client (predicate `uF`), so it is not shown on Linux, like the client.
 * Compact avatars are gated by `display_compact_avatars`; the 40px size/offset still needs comparison in the official enabled state.
