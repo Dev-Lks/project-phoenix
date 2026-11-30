@@ -95,6 +95,16 @@ pub enum StreamSource {
     Selected { target: phoenix_voice::media::desktop::Target, size: Option<(u32, u32)> },
 }
 
+impl StreamSource {
+    pub fn is_camera(&self) -> bool {
+        #[cfg(windows)]
+        if matches!(self, StreamSource::Camera(_)) {
+            return true;
+        }
+        false
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum VoiceControl {
     SetMute(bool),

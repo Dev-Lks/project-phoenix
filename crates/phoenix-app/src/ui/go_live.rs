@@ -63,7 +63,7 @@ pub fn live(app: &PhoenixApp) -> bool {
 
 pub fn start(app: &PhoenixApp, source: StreamSource) {
     let mut q = quality();
-    let camera = matches!(source, StreamSource::Camera(_));
+    let camera = source.is_camera();
     CAMERA_SOURCE.with(|c| c.set(camera));
     if camera {
         q = crate::voice::stream::for_camera(q);
