@@ -1347,7 +1347,7 @@ fn style_card(i: usize, style: Style, label: SharedString, guild: u64, role: &Va
                 )
                 .child(div().mt(z(0.8)).w_full().text_center().text_size(z(16.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(crate::t!("gs.role.preview_msg"))),
         )
-        .child(div().absolute().left(z(12.)).top(z(14.)).size(z(40.)).rounded_full().overflow_hidden().child(gpui::img(SharedString::new_static(WUMPUS_AVATAR)).size(z(40.))))
+        .child(gpui::img(SharedString::new_static(WUMPUS_AVATAR)).absolute().left(z(12.)).top(z(14.)).size(z(40.)).rounded_full())
         .child(
             div()
                 .absolute()
@@ -1625,7 +1625,7 @@ fn theme_preview(guild: u64, role: &Value, e: &Editor) -> AnyElement {
                     .pr(z(30.))
                     .py(z(2.))
                     .min_h(z(48.))
-                    .child(div().absolute().left(z(20.)).top(z(4.)).size(z(40.)).rounded_full().overflow_hidden().child(gpui::img(SharedString::new_static(WUMPUS_AVATAR)).size(z(40.))))
+                    .child(div().absolute().left(z(20.)).top(z(4.)).size(z(40.)).rounded_full().overflow_hidden().child(gpui::img(SharedString::new_static(WUMPUS_AVATAR)).size(z(40.)).rounded_full()))
                     .child(
                         div()
                             .h(z(22.))

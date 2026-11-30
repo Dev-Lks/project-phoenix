@@ -2471,7 +2471,8 @@ fn main() -> anyhow::Result<()> {
                                 "drag" => {
                                     let id = |v: &serde_json::Value| v.get("id").and_then(|i| i.as_str()).and_then(|i| i.parse::<u64>().ok()).unwrap_or(0);
                                     if let Some(last) = roles.iter().rev().find(|o| o.get("managed").and_then(|m| m.as_bool()) != Some(true)) {
-                                        s.drag = Some(phoenix_app::ui::modals::server_settings::roles::Drag { id: id(last), over: 1 });
+                                        let over = roles.iter().position(|o| o.get("id") == r.get("id")).unwrap_or(1);
+                                        s.drag = Some(phoenix_app::ui::modals::server_settings::roles::Drag { id: id(last), over });
                                     }
                                 }
                                 _ => {}
