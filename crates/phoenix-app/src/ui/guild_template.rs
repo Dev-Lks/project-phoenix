@@ -178,7 +178,11 @@ impl PhoenixApp {
         self.nav_request(NavRequest::ResolveTemplate(code.clone()), cx, move |this, res, cx| {
             let r = match res {
                 Ok(NavReply::Json(v)) => parse(&code, &v),
-                _ => None,
+                Ok(_) => None,
+                Err(e) => {
+                    tracing::info!(error = %e.0, "guild template request failed");
+                    None
+                }
             };
             let current = STATE.with(|s| s.borrow().code == code);
             if !current {
