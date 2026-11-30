@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::intl;
 
-const MAP_SRC: &str = include_str!("../../locales/discord.yml");
+const MAP_SRC: &str = include_str!("../../phoenix-app/locales/discord.yml");
 
 pub struct Mapping {
     pub hash: &'static str,

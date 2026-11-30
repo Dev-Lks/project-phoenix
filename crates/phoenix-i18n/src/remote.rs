@@ -20,10 +20,10 @@ fn in_flight() -> &'static Mutex<HashSet<String>> {
 }
 
 fn cache_dir() -> Option<PathBuf> {
-    if crate::paths::is_sandboxed() {
+    if phoenix_base::paths::is_sandboxed() {
         return None;
     }
-    Some(crate::paths::cache_dir()?.join("i18n"))
+    Some(phoenix_base::paths::cache_dir()?.join("i18n"))
 }
 
 fn cache_path(locale: &str) -> Option<PathBuf> {
@@ -52,7 +52,7 @@ pub fn load_cached_only(locale: &str) -> Option<MessageTable> {
 }
 
 pub fn ensure_loaded(locale: &str) {
-    if locale == "en-US" || super::languages::is_local_only(locale) || crate::paths::is_sandboxed() {
+    if locale == "en-US" || super::languages::is_local_only(locale) || phoenix_base::paths::is_sandboxed() {
         return;
     }
     if load_cached_only(locale).is_some() {
@@ -89,7 +89,7 @@ pub fn load_blocking(locale: &str) -> Option<MessageTable> {
     for file in &chunks {
         let js = cached_js
             .get(file)
-            .and_then(|p| crate::icons::cache::read_body(p))
+            .and_then(|p| phoenix_base::discord_cache::read_body(p))
             .or_else(|| download_js(file));
         if let Some(js) = js {
             extract_messages(&js, &mut merged);
@@ -120,8 +120,8 @@ fn keep_mapped(map: &mut HashMap<String, Value>) {
 
 fn cached_js_map() -> HashMap<String, PathBuf> {
     let mut out = HashMap::new();
-    for cache in crate::icons::discord_caches() {
-        for (name, path) in crate::icons::cache::js_entries(&cache) {
+    for cache in phoenix_base::discord_cache::discord_caches() {
+        for (name, path) in phoenix_base::discord_cache::js_entries(&cache) {
             out.entry(name).or_insert(path);
         }
     }
@@ -129,13 +129,13 @@ fn cached_js_map() -> HashMap<String, PathBuf> {
 }
 
 fn chunk_files_for(locale: &str) -> Vec<String> {
-    for cache in crate::icons::discord_caches() {
-        for (_, entry) in crate::icons::cache::js_entries(&cache)
+    for cache in phoenix_base::discord_cache::discord_caches() {
+        for (_, entry) in phoenix_base::discord_cache::js_entries(&cache)
             .into_iter()
             .filter(|(n, _)| n.starts_with("web."))
             .take(4)
         {
-            if let Some(js) = crate::icons::cache::read_body(&entry) {
+            if let Some(js) = phoenix_base::discord_cache::read_body(&entry) {
                 let files = parse_loader_chunks(&js, locale);
                 if !files.is_empty() {
                     return files;

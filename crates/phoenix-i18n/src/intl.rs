@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-const DATA: &str = include_str!("../../locales/intl.txt");
+const DATA: &str = include_str!("../../phoenix-app/locales/intl.txt");
 
 #[derive(Default)]
 pub struct LocaleData {

@@ -9,9 +9,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gpui::SharedString;
 
-const LOCAL_EN: &str = include_str!("../../locales/en.yml");
-const LOCAL_FR: &str = include_str!("../../locales/fr.yml");
-const LOCAL_AR: &str = include_str!("../../locales/ar.yml");
+const LOCAL_EN: &str = include_str!("../../phoenix-app/locales/en.yml");
+const LOCAL_FR: &str = include_str!("../../phoenix-app/locales/fr.yml");
+const LOCAL_AR: &str = include_str!("../../phoenix-app/locales/ar.yml");
 const LOCAL_LOCALE_FILE: &str = "locale_local";
 
 static CURRENT: OnceLock<AtomicUsize> = OnceLock::new();
@@ -71,14 +71,14 @@ pub fn local_locale() -> Option<String> {
     if cfg!(test) {
         return None;
     }
-    let path = crate::paths::config_file(LOCAL_LOCALE_FILE)?;
+    let path = phoenix_base::paths::config_file(LOCAL_LOCALE_FILE)?;
     let code = std::fs::read_to_string(path).ok()?;
     let code = code.trim();
     languages::supported_code(code).filter(|c| languages::is_local_only(c)).map(str::to_owned)
 }
 
 pub fn set_local_locale(code: Option<&str>) {
-    let Some(path) = crate::paths::config_file(LOCAL_LOCALE_FILE) else { return };
+    let Some(path) = phoenix_base::paths::config_file(LOCAL_LOCALE_FILE) else { return };
     match code {
         Some(code) => {
             if let Some(dir) = path.parent() {
@@ -169,9 +169,9 @@ pub fn t_in(code: &str, key: &str, args: &[(&str, &str)]) -> SharedString {
 
 #[macro_export]
 macro_rules! t {
-    ($key:expr) => { $crate::i18n::t($key, &[]) };
+    ($key:expr) => { $crate::t($key, &[]) };
     ($key:expr, $($name:ident = $val:expr),+ $(,)?) => {
-        $crate::i18n::t($key, &[$((stringify!($name), &$val.to_string())),+])
+        $crate::t($key, &[$((stringify!($name), &$val.to_string())),+])
     };
 }
 
@@ -181,7 +181,7 @@ pub fn calendar(dt: chrono::DateTime<chrono::Local>, now: chrono::DateTime<chron
     match days {
         0 => time.into(),
         1 => t!("time.yesterday_at", time = time),
-        _ => intl::format(locale(), "L LT", &intl::Parts::of(&dt), crate::ui::settings::effects::hour24()).into(),
+        _ => intl::format(locale(), "L LT", &intl::Parts::of(&dt), phoenix_base::prefs::hour24()).into(),
     }
 }
 
@@ -189,7 +189,7 @@ pub fn clock<Tz: chrono::TimeZone>(dt: chrono::DateTime<Tz>) -> String
 where
     Tz::Offset: std::fmt::Display,
 {
-    intl::format(locale(), "LT", &intl::Parts::of(&dt), crate::ui::settings::effects::hour24())
+    intl::format(locale(), "LT", &intl::Parts::of(&dt), phoenix_base::prefs::hour24())
 }
 
 pub fn short_date<Tz: chrono::TimeZone>(dt: chrono::DateTime<Tz>) -> String
@@ -210,7 +210,7 @@ pub fn medium_date(date: chrono::NaiveDate) -> String {
 }
 
 pub fn full_datetime(dt: chrono::DateTime<chrono::Local>) -> String {
-    intl::format(locale(), "LLLL", &intl::Parts::of(&dt), crate::ui::settings::effects::hour24())
+    intl::format(locale(), "LLLL", &intl::Parts::of(&dt), phoenix_base::prefs::hour24())
 }
 
 pub fn relative_long(delta: i64) -> String {

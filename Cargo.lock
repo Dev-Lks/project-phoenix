@@ -6498,6 +6498,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "phoenix-api",
  "phoenix-base",
+ "phoenix-i18n",
  "phoenix-voice",
  "png 0.18.1",
  "qrcode",
@@ -6537,6 +6538,21 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "phoenix-i18n"
+version = "0.1.0-beta.3"
+dependencies = [
+ "chrono",
+ "gpui-pre",
+ "parking_lot 0.13.0",
+ "phoenix-base",
+ "regex",
+ "reqwest",
+ "serde_json",
+ "sys-locale",
+ "tokio",
 ]
 
 [[package]]
