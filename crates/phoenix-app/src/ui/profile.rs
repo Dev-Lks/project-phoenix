@@ -460,7 +460,7 @@ fn section_heading(t: SharedString) -> Div {
         .line_height(z(16.))
         .font_weight(FontWeight::MEDIUM)
         .text_color(c(tok(idx::TEXT_SUBTLE)))
-        .child(t)
+        .child(crate::ui::bidi::label(t))
 }
 
 pub(crate) struct Info<'a> {
