@@ -291,9 +291,9 @@ fn picker(
 }
 
 pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let Some(g) = fetch(app, guild, guild_call(guild), cx) else {
+    if fetch(app, guild, guild_call(guild), cx).is_none() {
         return page().child(title(crate::t!("com2.title"))).child(super::loading()).into_any_element();
-    };
+    }
     if PREVIEW_PLAIN.with(|p| p.borrow_mut().take_if(|g| *g == guild).is_some()) {
         patch_cache(guild, |v| v["features"] = serde_json::json!(disable_features(&features(v))));
     }
@@ -824,6 +824,51 @@ pub fn wizard_modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<An
         e.update(cx, |_, cx| cx.notify());
     });
     Some(crate::ui::modals::card_with(440., head, sub, body, Some(footer.into_any_element()), close))
+}
+
+pub fn onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let ob = fetch(app, guild, ServerCall::Onboarding { guild: sf(guild) }, cx);
+    let Some(ob) = ob else { return page().child(super::loading()).into_any_element() };
+    let wizard = super::flag(guild, "onboarding-wizard").unwrap_or(false);
+    if wizard {
+        return super::onboarding::wizard(app, guild, &ob, cx);
+    }
+    let enabled = ob.get("enabled").and_then(Value::as_bool).unwrap_or(false);
+    let mut p = page()
+        .items_center()
+        .child(div().w(z(288.)).h(z(192.)).rounded(z(8.)).bg(t(idx::BACKGROUND_MOD_SUBTLE)))
+        .child(div().mt(z(16.)).w_full().child(text(24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.ob_title")).text_center()))
+        .child(div().mt(z(8.)).w_full().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.ob_lead")).text_center()))
+        .child(div().mt(z(16.)).child(button("gs2-ob-start", crate::t!(if enabled { "gs2.ob_edit" } else { "gs2.ob_look" }), BtnKind::Primary).on_click(cx.listener(move |_, _, _, cx| {
+            super::set_flag(guild, "onboarding-wizard", true);
+            cx.notify();
+        }))));
+    p = p.child(
+        div()
+            .mt(z(64.))
+            .w_full()
+            .p(z(24.))
+            .rounded(z(8.))
+            .bg(t(idx::CARD_BACKGROUND_DEFAULT))
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(z(8.))
+            .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT, crate::t!("gs2.ob_quote")).text_center())
+            .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT, crate::t!("gs2.ob_quote_by"))),
+    );
+    let prompts = ob.get("prompts").and_then(Value::as_array).cloned().unwrap_or_default();
+    let defaults = ob.get("default_channel_ids").and_then(Value::as_array).map_or(0, Vec::len);
+    p.child(
+        div()
+            .mt(z(64.))
+            .w_full()
+            .flex()
+            .gap(z(48.))
+            .child(div().flex_1().min_w_0().flex().flex_col().gap(z(12.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.ob_prompts_title"))).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.ob_prompts_desc"))).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("gs2.ob_n_prompts", n = prompts.len()))))
+            .child(div().flex_1().min_w_0().flex().flex_col().gap(z(12.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.ob_defaults_title"))).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.ob_defaults_desc"))).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("gs2.ob_n_defaults", n = defaults)))),
+    )
+    .into_any_element()
 }
 
 #[cfg(test)]
