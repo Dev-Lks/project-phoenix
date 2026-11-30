@@ -1,5 +1,6 @@
 use crate::ui::tooltip::Tipped as _;
 use crate::theme::z;
+use crate::automation::Tag as _;
 use gpui::{AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Window, div, prelude::*};
 use gpui_component::input::{Input, InputState};
 
@@ -1685,7 +1686,7 @@ fn inbox(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
         gpui::deferred(
             div()
                 .id("inbox-popout")
-                .debug_selector(|| "inbox-popout".into())
+                .debug_selector(|| "inbox-popout".into()).tag(|| "inbox-popout".into())
                 .map(|d| close_on_press_outside(d, cx))
                 .absolute()
                 .top(z(m::TITLE_BAR_H + 4.))
@@ -1836,7 +1837,7 @@ fn threads(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement>
         gpui::deferred(
             div()
                 .id("threads-popout")
-                .debug_selector(|| "threads-popout".into())
+                .debug_selector(|| "threads-popout".into()).tag(|| "threads-popout".into())
                 .map(|d| close_on_press_outside(d, cx))
                 .absolute()
                 .top(z(m::TITLE_BAR_H + m::HEADER_H))
@@ -1973,7 +1974,7 @@ pub fn pins_popout(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<Any
     Some(gpui::deferred(
         div()
             .id("pins-popout")
-            .debug_selector(|| "pins-popout".into())
+            .debug_selector(|| "pins-popout".into()).tag(|| "pins-popout".into())
                 .map(|d| close_on_press_outside(d, cx))
             .absolute()
             .top(z(m::HEADER_H))

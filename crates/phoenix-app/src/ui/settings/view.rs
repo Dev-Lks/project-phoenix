@@ -1,4 +1,5 @@
 use crate::theme::z;
+use crate::automation::Tag as _;
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled,
     Window, div, prelude::*,
@@ -380,7 +381,7 @@ fn nav_item(id: impl Into<String>, icon: &str, label: impl Into<SharedString>, s
     let fade_key = crate::ui::states::key(("settings-nav", id.as_str()));
     let label: SharedString = label.into();
     let spoken = label.clone();
-    crate::ui::a11y::named(div().debug_selector(|| format!("settings-nav-{id}")).id(eid(id)), gpui::Role::Link, move || spoken)
+    crate::ui::a11y::named(div().tag(|| format!("settings-nav-{id}")).id(eid(id)), gpui::Role::Link, move || spoken)
         .when(crate::ui::a11y::on(), |d| d.aria_selected(selected))
         .group(group.clone())
         .relative()
@@ -843,7 +844,7 @@ fn nav(app: &PhoenixApp, inner: Option<f32>, cx: &mut Cx) -> Div {
                 .min_h_0()
                 .mr(z(4.))
                 .child(
-                    crate::ui::a11y::named(div().id("settings-nav").debug_selector(|| "settings-sidebar".into()), gpui::Role::Navigation, || crate::t!("a11y.settings_pages"))
+                    crate::ui::a11y::named(div().id("settings-nav").tag(|| "settings-sidebar".into()), gpui::Role::Navigation, || crate::t!("a11y.settings_pages"))
                         .flex_1()
                         .min_h_0()
                         .overflow_y_scroll()
@@ -1212,7 +1213,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> Option<AnyE
     let page_label = s.page.label();
     let body = div()
         .id("settings-content")
-        .debug_selector(|| "settings-content".into())
+        .tag(|| "settings-content".into())
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()

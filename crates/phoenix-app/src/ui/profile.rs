@@ -1,4 +1,5 @@
 use crate::theme::{generated::idx, tok, z};
+use crate::automation::Tag as _;
 use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Pixels, Point, SharedString, Styled,
     Window, div, img, prelude::*, px,
@@ -220,7 +221,7 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
                     crate::ui::popout_motion::side_of(f32::from(p.at.x), f32::from(x)),
                     div()
                         .id("profile-popout")
-                        .debug_selector(|| "user-popout".into())
+                        .tag(|| "user-popout".into())
                         .w(px(POPOUT_W + if app.people.profiles.get(&p.user).is_some_and(|x| x.theme.is_some()) { 4. } else { 0. }))
                         .max_h(vp.height - px(20.))
                         .flex()

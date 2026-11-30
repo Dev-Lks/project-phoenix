@@ -12,6 +12,27 @@ pub fn enabled() -> bool {
     phoenix_api::rest::guard::automation_session()
 }
 
+thread_local! {
+    static TAGS: std::cell::RefCell<Vec<(String, gpui::Bounds<gpui::Pixels>)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub trait Tag: gpui::ParentElement + Sized {
+    fn tag(self, id: impl FnOnce() -> String) -> Self {
+        if !enabled() {
+            return self;
+        }
+        use gpui::Styled as _;
+        let id = id();
+        self.child(gpui::canvas(move |b, _, _| TAGS.with(|t| t.borrow_mut().push((id, b))), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
+    }
+}
+
+impl<T: gpui::ParentElement> Tag for T {}
+
+pub fn tags() -> Vec<(String, gpui::Bounds<gpui::Pixels>)> {
+    TAGS.with(|t| t.borrow().clone())
+}
+
 const FRAMES_KEPT: usize = 120;
 
 static FRAMES: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
@@ -20,6 +41,7 @@ pub fn frame() {
     if !enabled() {
         return;
     }
+    TAGS.with(|t| t.borrow_mut().clear());
     let mut f = FRAMES.lock().unwrap_or_else(|e| e.into_inner());
     if f.len() >= FRAMES_KEPT {
         f.remove(0);

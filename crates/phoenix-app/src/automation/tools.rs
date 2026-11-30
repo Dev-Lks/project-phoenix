@@ -60,7 +60,7 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
     let (vp, zoom) = app.update_window(cx.win, |_, w, _| (w.viewport_size(), w.page_zoom())).map_err(|e| e.to_string())?;
     let scaled = |b: Bounds<Pixels>| Bounds { origin: point(b.origin.x * zoom, b.origin.y * zoom), size: gpui::size(b.size.width * zoom, b.size.height * zoom) };
     let visible = |b: &Bounds<Pixels>| b.size.width > px(0.) && b.size.height > px(0.) && b.origin.y < vp.height * zoom && b.origin.y + b.size.height > px(0.);
-    let tagged = app.update_window(cx.win, |_, w, _| w.debug_bounds_records().to_vec()).map_err(|e| e.to_string())?;
+    let tagged = super::tags();
     let a = cx.app.read(app);
     let mut out = vec![Element { id: "window".into(), role: "window", text: None, bounds: Bounds { origin: point(px(0.), px(0.)), size: vp } }];
     let channel_name = |id| a.channels.get(&id).map(|c| c.name.to_string());

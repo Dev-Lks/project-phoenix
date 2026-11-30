@@ -1,6 +1,7 @@
 use crate::theme::z;
 use std::rc::Rc;
 
+use crate::automation::Tag as _;
 use gpui::{
     AnyElement, App, ClickEvent, FontWeight, IntoElement, MouseButton, ParentElement, Pixels, Point,
     SharedString, Styled, Window, anchored, div, prelude::*, svg,
@@ -469,7 +470,7 @@ pub fn panel(id: &'static str, items: Vec<MenuItem>, dismiss: Dismiss) -> gpui::
 fn row(id: (&'static str, usize), lit: bool, danger: bool) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
-        .debug_selector(move || format!("menu-item-{}-{}", id.0, id.1))
+        .tag(move || format!("menu-item-{}-{}", id.0, id.1))
         .flex_none()
         .min_h(z(32.))
         .p(z(8.))
@@ -845,7 +846,7 @@ pub fn render_anchored_at(pos: Point<Pixels>, corner: gpui::Anchor, items: Vec<M
                     .anchor(corner)
                     .position(pos)
                     .snap_to_window_with_margin(z(VIEWPORT_PAD))
-                    .child(panel("context-menu", items, dismiss).debug_selector(|| "menu".into())),
+                    .child(panel("context-menu", items, dismiss).tag(|| "menu".into())),
             ),
     )
     .with_priority(priority)

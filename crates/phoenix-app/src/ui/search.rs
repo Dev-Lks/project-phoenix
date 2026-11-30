@@ -1,4 +1,5 @@
 use crate::theme::z;
+use crate::automation::Tag as _;
 use gpui::{
     AnyElement, App, Context, Entity, FontWeight, ParentElement, SharedString, Styled, Subscription,
     Window, div, prelude::*, px,
@@ -1751,7 +1752,7 @@ fn popout_frame(input: Entity<InputState>, body: gpui::Div, pad: bool, cx: &mut 
         .child(
             div()
                 .id("search-popout")
-                .debug_selector(|| "search-options-popout".into())
+                .debug_selector(|| "search-options-popout".into()).tag(|| "search-options-popout".into())
                 .on_mouse_down_out(cx.listener(|a, ev: &gpui::MouseDownEvent, w, cx| {
                     let bar = gpui::Bounds::new(
                         gpui::point(w.viewport_size().width - z(8. + 244.), z(layout::TITLE_BAR_H + 8.)),
