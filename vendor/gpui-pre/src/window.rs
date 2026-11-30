@@ -3446,6 +3446,20 @@ impl Window {
         self.scale_factor
     }
 
+    /// PHOENIX PATCH (automation): the bounds of every element painted with a
+    /// `debug_selector` in the last rendered frame, in paint order. Empty
+    /// unless built with `debug_assertions` and the `test-support` feature.
+    pub fn debug_bounds_records(&self) -> &[(String, Bounds<Pixels>)] {
+        #[cfg(any(test, feature = "test-support"))]
+        {
+            &self.rendered_frame.debug_bounds_records
+        }
+        #[cfg(not(any(test, feature = "test-support")))]
+        {
+            &[]
+        }
+    }
+
     /// PHOENIX PATCH (page zoom): the page zoom factor (1.0 = 100 %).
     pub fn page_zoom(&self) -> f32 {
         self.page_zoom

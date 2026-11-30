@@ -56,6 +56,49 @@ for (const [name, [roots, rows]] of Object.entries(lists)) {
   items.sort((a, b) => a.getBoundingClientRect().y - b.getBoundingClientRect().y);
   items.forEach((e, k) => out.els.push({ id: name + '[' + k + ']', role: 'row', text: (e.innerText || e.getAttribute('aria-label') || '').split('\n')[0].slice(0, 60), bounds: box(e), style: style(e), font: font(e) }));
 }
+const add = (id, e, font) => { const b = e && box(e); if (b) out.els.push(font ? { id, role: 'tagged', bounds: b, style: style(e), font: style(e) } : { id, role: 'tagged', bounds: b, style: style(e) }); };
+const union = es => { const bs = es.map(box).filter(Boolean); if (!bs.length) return null; const x = Math.min(...bs.map(b => b[0])), y = Math.min(...bs.map(b => b[1])); return [x, y, Math.max(...bs.map(b => b[0] + b[2])) - x, Math.max(...bs.map(b => b[1] + b[3])) - y]; };
+for (const li of document.querySelectorAll('li[id^=chat-messages-]')) {
+  if (!box(li)) continue;
+  const mid = li.id.split('-').pop();
+  add(li.id, li);
+  add('message-avatar-' + mid, li.querySelector('img[class*=avatar_]'));
+  add('message-username-' + mid, li.querySelector('[id^=message-username-] [class*=username_], [id^=message-username-]'), true);
+  add('message-timestamp-' + mid, li.querySelector('[id^=message-timestamp-]'), true);
+  add('message-content-' + mid, li.querySelector('[id^=message-content-]'), true);
+  const acc = li.querySelector('[id^=message-accessories-]');
+  if (acc) {
+    const reactions = acc.querySelector('[class*=reactions_]');
+    if (reactions) add('message-reactions-' + mid, reactions);
+    const b = union([...acc.children].filter(c => !c.contains(reactions) && !(c.querySelector && c.querySelector('[class*=reactions_]'))));
+    if (b) out.els.push({ id: 'message-accessories-' + mid, role: 'tagged', bounds: b });
+  }
+}
+for (const e of document.querySelectorAll('[data-list-item-id]')) {
+  const raw = e.getAttribute('data-list-item-id');
+  let id = null;
+  if (raw.startsWith('guildsnav___')) id = raw;
+  else if (raw.startsWith('private-channels-')) id = 'private-channels___' + raw.split('___').pop();
+  else if (raw.startsWith('channels___')) id = raw;
+  if (id) add(id, e);
+}
+const header = one(['section[class*=title_]']);
+add('channel-header', header);
+if (header) [...header.querySelectorAll('[class*=toolbar_] [role=button]')].forEach((e, k) => add('hdr-' + k, e));
+add('hdr-search', one(['[class*=toolbar_] [class*=search_]', '[class*=searchBar_]']));
+add('composer', one(['form [class*=channelTextArea_]']));
+add('user-panel', one(['section[class*=panels_] > div[class*=container_]:last-child', 'section[class*=panels_]']));
+const menu = one(['[role=menu]']);
+add('menu', menu);
+if (menu) [...menu.querySelectorAll('[role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]')].forEach((e, k) => add('menu-item-' + k, e, true));
+add('user-popout', one(['[class*=userPopoutOuter_]', '[class*=userPopout_]']));
+add('modal-card', one(['[class*=layerContainer_] [role=dialog]', '[role=dialog][class*=root_]']));
+const settings = one(['[class*=standardSidebarView_]']);
+if (settings) {
+  add('settings-sidebar', settings.querySelector('[class*=sidebarRegion_]'));
+  add('settings-content', settings.querySelector('[class*=contentRegion_]'));
+  [...settings.querySelectorAll('[class*=sidebarRegion_] [role=tab]')].forEach((e, k) => add('settings-nav-' + k, e, true));
+}
 return out; })()"""
 
 GUARD_JS = r"""((route) => {
@@ -283,16 +326,59 @@ def capture_real(m, out):
 
 
 def phoenix_zoom(ph, width):
+    if isinstance(ph["tree"], dict) and ph["tree"].get("zoom"):
+        return float(ph["tree"]["zoom"])
     w = next((e["bounds"][2] for e in ph["tree"]["elements"] if e["id"] == "window"), width)
     return width / w if w else 1.0
+
+
+MSG_PARTS = {"message-avatar-": "avatar", "message-username-": "username", "message-timestamp-": "timestamp",
+             "message-content-": "content", "message-accessories-": "accessories", "message-reactions-": "reactions"}
+FAMILIES = [("guildsnav___", "guild", 1), ("private-channels___", "dm", 1), ("channels___", "channel", 1),
+            ("menu-item-", "menuitem", 1), ("settings-nav-", "tab", 1), ("hdr-", "hdr", 0)]
+FIXED = {"guildsnav___home": "guild.home", "guildsnav___create-join-button": "guild.add", "guildsnav___guild-discover-button": "guild.discover",
+         "hdr-search": "search", "hdr-dm-profile": "hdr.profile", "modal-card": "dialog"}
+
+
+def normalize_tagged(els):
+    out, msgs, fams = [], {}, {}
+    for e in els:
+        i = e["id"]
+        if i in FIXED or i.endswith("-popout"):
+            out.append(dict(e, id=FIXED.get(i, "popout"), tag=i))
+            continue
+        if i.startswith("chat-messages-"):
+            msgs.setdefault(i.rsplit("-", 1)[1], {})["row"] = e
+            continue
+        part = next((v for k, v in MSG_PARTS.items() if i.startswith(k)), None)
+        if part:
+            msgs.setdefault(i.rsplit("-", 1)[1], {})[part] = e
+            continue
+        fam = next((f for f in FAMILIES if i.startswith(f[0])), None)
+        if fam:
+            fams.setdefault(fam, []).append(e)
+            continue
+        out.append(e)
+    rows = sorted((m for m in msgs.values() if "row" in m), key=lambda m: -m["row"]["bounds"][1])
+    for k, m in enumerate(rows, 1):
+        for part, e in m.items():
+            out.append(dict(e, id="msg[-%d]" % k if part == "row" else "msg[-%d].%s" % (k, part), role="message" if part == "row" else part, tag=e["id"]))
+    for (_, name, axis), items in fams.items():
+        items.sort(key=lambda e: e["bounds"][axis])
+        for k, e in enumerate(items):
+            out.append(dict(e, id="%s[%d]" % (name, k), tag=e["id"]))
+    return out
 
 
 def phoenix_elements(tree):
     els = tree.get("elements", tree) if isinstance(tree, dict) else tree
     out = []
     rows = {}
+    tagged = []
     for e in els:
-        if "#" in e["id"]:
+        if "#" not in e["id"] and e["id"] not in ("window", "guilds", "sidebar", "chat", "members", "settings"):
+            tagged.append(e)
+        elif "#" in e["id"]:
             name, ix = e["id"].split("#", 1)
             rows.setdefault(name, []).append((int(ix), e))
         else:
@@ -301,6 +387,8 @@ def phoenix_elements(tree):
         items.sort(key=lambda t: t[1]["bounds"][1])
         for k, (ix, e) in enumerate(items):
             out.append({"id": "%s[%d]" % (name, k), "role": e["role"], "text": e.get("text"), "bounds": e["bounds"], "phoenix_id": e["id"]})
+    for e in normalize_tagged(tagged):
+        out.append({"id": e["id"], "role": e["role"], "text": e.get("text"), "bounds": e["bounds"], "phoenix_id": e.get("tag", e["id"])})
     return out
 
 
@@ -353,7 +441,7 @@ def compare(m, ph, out, scale):
     if pimg.size != dimg.size:
         log("size differs: discord %s, phoenix %s; phoenix is resized for the overlay" % (dimg.size, pimg.size))
         pimg = pimg.resize(dimg.size, Image.LANCZOS)
-    d_els = m["els"]
+    d_els = [e for e in m["els"] if e.get("role") != "tagged"] + normalize_tagged([e for e in m["els"] if e.get("role") == "tagged"])
     p_els = phoenix_elements(ph["tree"])
     realign_chat(d_els, p_els)
     by_p = {e["id"]: e for e in p_els}

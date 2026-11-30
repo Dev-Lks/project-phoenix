@@ -187,7 +187,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
         .border_l_1()
         .border_color(c(Palette::DIVIDER))
         .child(
-            crate::ui::a11y::named(div().id("member-list"), gpui::Role::List, || crate::t!("a11y.members"))
+            crate::ui::a11y::named(div().id("member-list").debug_selector(|| "members".into()), gpui::Role::List, || crate::t!("a11y.members"))
                 .flex_1()
                 .min_h_0()
                 .w(z(m::member_list_w()))

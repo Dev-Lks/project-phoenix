@@ -541,6 +541,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
     };
     let pad_start = if is_group_dm { space::md() / 2. } else { space::md() };
     div()
+        .debug_selector(|| "channel-header".into())
         .relative()
         .child(width_probe(&HEADER_W))
         .h(z(m::HEADER_H + 1.))
@@ -1238,14 +1239,19 @@ pub(crate) fn message(
         safety || (sy.flag("embeds") && (!media || sy.flag("media-links")))
     };
     let gif_only = msg.embeds.iter().all(|e| show_embed(&e)) && crate::model::hides_simple_embed_content(&msg.content, &msg.embeds);
+    let mut text = div().flex().flex_col().min_w_0().debug_selector(move || format!("message-content-{}", id.0));
+    let has_text = !gif_only && !r.blocks.is_empty();
     for (bi, b) in r.blocks.iter().enumerate().filter(|_| !gif_only) {
         let edited_here = (msg.edited && last_text == Some(bi) && bi + 1 == n_blocks).then_some(edited_at);
         match b {
             RBlock::Text(t) if compact && bi == 0 => {
-                content = content.child(rich(entity, id, bi, &indent_rich(t, overflow, cx), edited_here));
+                text = text.child(rich(entity, id, bi, &indent_rich(t, overflow, cx), edited_here));
             }
-            _ => content = content.child(block(entity, id, bi, b, edited_here)),
+            _ => text = text.child(block(entity, id, bi, b, edited_here)),
         }
+    }
+    if has_text {
+        content = content.child(text);
     }
     let edited_after_embeds = msg.edited && last_text.is_none();
     if msg.edited && !edited_after_embeds && !last_text.is_some_and(|l| l + 1 == n_blocks) {
@@ -1261,6 +1267,8 @@ pub(crate) fn message(
         }));
     }
     content = content.children(invite_embed::render(app, entity, msg.author, &msg.content, cx));
+    let before_accessories = content;
+    let mut content = div().flex().flex_col().min_w_0().debug_selector(move || format!("message-accessories-{}", id.0));
     if !msg.attachments.is_empty() {
         crate::ui::settings::effects::set_harm_context(harm_context(app, msg));
         media_actions::set_owner((msg.author == app.me.id).then(|| media_actions::Owner {
@@ -1290,6 +1298,8 @@ pub(crate) fn message(
         let spoiler = spoilered.then(|| SharedString::from(format!("embed-{}-{ei}", id.0)));
         content = content.child(embed_for_msg(app, entity, e, Some((id.0, selection::EMBED_BASE + ei * selection::EMBED_STRIDE)), spoiler, cx));
     }
+    let has_accessories = !msg.attachments.is_empty() || msg.embeds.iter().any(|e| show_embed(&e));
+    let mut content = if has_accessories { before_accessories.child(content) } else { before_accessories };
     crate::ui::settings::effects::set_harm_context(crate::ui::settings::effects::HarmContext::Own);
     if has_media {
         media::set_current_author(None);
@@ -1482,6 +1492,7 @@ pub(crate) fn message(
             .font_weight(FontWeight::MEDIUM)
             .text_color(color)
             .id(("msg-author", id.0))
+            .debug_selector(move || format!("message-username-{}", id.0))
             .cursor_pointer()
             .hover(|s| s.underline())
             .on_click(message_ext::open_author(entity, msg))
@@ -1528,6 +1539,7 @@ pub(crate) fn message(
         || crate::shortcuts::message::focused().is_some_and(|f| f.1 == id);
     let base = div()
         .id(("msg", id.0))
+        .debug_selector(move || format!("chat-messages-{}-{}", msg.channel.0, id.0))
         .when(crate::ui::a11y::on(), |d| {
             let replied = msg.reply_to.map(|rid| match entry.index_of(rid) {
                 Some(p) => {
@@ -1611,6 +1623,7 @@ pub(crate) fn message(
                     .child(
                         div()
                             .id(("msg-time", id.0))
+                            .debug_selector(move || format!("message-timestamp-{}", id.0))
                             .flex_none()
                             .mr(fz(4.))
                             .text_size(fz(11.))
@@ -1622,6 +1635,7 @@ pub(crate) fn message(
                         d.child(
                             div()
                                 .id(("msg-avatar-compact", id.0))
+                                .debug_selector(move || format!("message-avatar-{}", id.0))
                                 .flex_none()
                                 .ml(fz(1.6))
                                 .mr(fz(4.))
@@ -1657,6 +1671,7 @@ pub(crate) fn message(
                             z(if msg.reply_to.is_some() { 18. * crate::theme::font_scale() + 4. + pad } else { pad })
                         })
                         .id(("msg-avatar", id.0))
+                        .debug_selector(move || format!("message-avatar-{}", id.0))
                         .cursor_pointer()
                         .rounded_full()
                         .hover(|s| {
@@ -1702,6 +1717,7 @@ pub(crate) fn message(
                         .child(
                             div()
                                 .id(("msg-time", id.0))
+                                .debug_selector(move || format!("message-timestamp-{}", id.0))
                                 .ml(fz(4.))
                                 .h(fz(22.))
                                 .flex()
@@ -1719,6 +1735,7 @@ pub(crate) fn message(
                 d.child(
                     div()
                         .id(("msg-time", id.0))
+                        .debug_selector(move || format!("message-timestamp-{}", id.0))
                         .absolute()
                         .left_0()
                         .top(fz(2.))

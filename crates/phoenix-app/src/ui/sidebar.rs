@@ -548,7 +548,7 @@ fn category_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyEle
     let e = entity.clone();
     let muted = ch.muted && !fav_cat;
     let rest = if muted { idx::TEXT_MUTED } else { idx::CHANNELS_DEFAULT };
-    crate::ui::a11y::named(div().id(("cat", id.0)), gpui::Role::Button, || crate::ui::a11y::category(&ch.name))
+    crate::ui::a11y::named(div().id(("cat", id.0)).debug_selector(move || format!("channels___{}", id.0)), gpui::Role::Button, || crate::ui::a11y::category(&ch.name))
         .when(crate::ui::a11y::on(), |d| d.aria_expanded(!collapsed))
         .group("cat")
         .pt(z(space::category_before()))
@@ -1386,7 +1386,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
                 .when(unread && !selected, |d| d.bg(t(idx::INTERACTIVE_TEXT_ACTIVE))),
         )
         .child(
-            crate::ui::a11y::named(div().id(("chrow", id.0)), if matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage) { gpui::Role::Button } else { gpui::Role::Link }, || {
+            crate::ui::a11y::named(div().id(("chrow", id.0)).debug_selector(move || if is_dm { format!("private-channels___{}", id.0) } else { format!("channels___{}", id.0) }), if matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage) { gpui::Role::Button } else { gpui::Role::Link }, || {
                 let info = crate::ui::a11y::ChannelInfo {
                     unread,
                     mentions: ch.mentions,
@@ -1644,6 +1644,7 @@ fn thread_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyEleme
         .child(
             div()
                 .id(("threadrow", id.0))
+                .debug_selector(move || format!("channels___{}", id.0))
                 .ml(z(space::spine_left()))
                 .h(z(space::channels_name_lh() + 8.))
                 .px(z(10.))
@@ -1723,6 +1724,7 @@ fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
     };
     let muted = app.mic_muted || app.deafened;
     div()
+        .debug_selector(|| "user-panel".into())
         .relative()
         .overflow_hidden()
         .h(z(m::USER_PANEL_H))

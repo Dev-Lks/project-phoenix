@@ -325,7 +325,7 @@ pub fn on_right_click(entity: &Entity<PhoenixApp>, msg: &Message) -> impl Fn(&Mo
 pub fn reactions(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, after_accessory: bool) -> AnyElement {
     let (ch, id) = (msg.channel, msg.id);
     let hc = crate::theme::high_contrast();
-    let mut row = div().pt(z(if after_accessory { 8. } else { 4. })).pb(z(10.)).mb(z(-8.)).flex().flex_wrap().gap(z(4.)).items_center();
+    let mut row = div().debug_selector(move || format!("message-reactions-{}", id.0)).pt(z(if after_accessory { 8. } else { 4. })).pb(z(10.)).mb(z(-8.)).flex().flex_wrap().gap(z(4.)).items_center();
     for (ix, r) in msg.reactions.iter().enumerate() {
         if r.burst_count > 0 {
             row = row.child(burst_pill(app, entity, msg, ix, r));

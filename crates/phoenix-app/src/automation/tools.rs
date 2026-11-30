@@ -59,7 +59,8 @@ fn clip(s: &str, n: usize) -> String {
 pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
     let (vp, zoom) = app.update_window(cx.win, |_, w, _| (w.viewport_size(), w.page_zoom())).map_err(|e| e.to_string())?;
     let scaled = |b: Bounds<Pixels>| Bounds { origin: point(b.origin.x * zoom, b.origin.y * zoom), size: gpui::size(b.size.width * zoom, b.size.height * zoom) };
-    let visible = |b: &Bounds<Pixels>| b.size.width > px(0.) && b.size.height > px(0.) && b.origin.y < vp.height && b.origin.y + b.size.height > px(0.);
+    let visible = |b: &Bounds<Pixels>| b.size.width > px(0.) && b.size.height > px(0.) && b.origin.y < vp.height * zoom && b.origin.y + b.size.height > px(0.);
+    let tagged = app.update_window(cx.win, |_, w, _| w.debug_bounds_records().to_vec()).map_err(|e| e.to_string())?;
     let a = cx.app.read(app);
     let mut out = vec![Element { id: "window".into(), role: "window", text: None, bounds: Bounds { origin: point(px(0.), px(0.)), size: vp } }];
     let channel_name = |id| a.channels.get(&id).map(|c| c.name.to_string());
@@ -98,6 +99,26 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
             out.push(Element { id: format!("{name}#{ix}"), role, text, bounds: b });
         }
     }
+    let mut seen: std::collections::HashSet<String> = out.iter().map(|e| e.id.clone()).collect();
+    let has_chat_rows = out.iter().any(|e| e.id.starts_with("chat#"));
+    let mut extra = Vec::new();
+    for (id, b) in tagged.into_iter().rev() {
+        let b = scaled(b);
+        if !visible(&b) || !seen.insert(id.clone()) {
+            continue;
+        }
+        if !has_chat_rows
+            && let Some(mid) = id.strip_prefix("chat-messages-").and_then(|r| r.rsplit('-').next()).and_then(|m| m.parse::<u64>().ok())
+            && let Some(ix) = msgs.iter().position(|m| m.id.0 == mid)
+        {
+            let m = &msgs[ix];
+            let who = a.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
+            extra.push(Element { id: format!("chat#{}", ix + 1), role: "message", text: Some(format!("{who}: {}", clip(&m.content, 200))), bounds: b });
+        }
+        extra.push(Element { id: id.clone(), role: tag_role(&id), text: None, bounds: b });
+    }
+    extra.reverse();
+    out.extend(extra);
     if let Some(s) = a.settings.as_ref() {
         let b = scaled(s.scroll.bounds());
         if visible(&b) {
@@ -105,6 +126,30 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
         }
     }
     Ok(out)
+}
+
+pub fn tag_role(id: &str) -> &'static str {
+    const ROLES: [(&str, &str); 18] = [
+        ("chat-messages-", "message"),
+        ("message-avatar-", "avatar"),
+        ("message-username-", "username"),
+        ("message-timestamp-", "timestamp"),
+        ("message-content-", "content"),
+        ("message-accessories-", "accessories"),
+        ("message-reactions-", "reactions"),
+        ("guildsnav___folder-", "folder"),
+        ("guildsnav___", "guild"),
+        ("private-channels___", "dm"),
+        ("channels___", "channel"),
+        ("menu-item-", "menuitem"),
+        ("settings-nav-", "tab"),
+        ("hdr-", "button"),
+        ("settings-", "page"),
+        ("menu", "menu"),
+        ("-popout", "popout"),
+        ("modal-card", "dialog"),
+    ];
+    ROLES.iter().find(|(p, _)| if p.starts_with('-') { id.ends_with(p) } else { id.starts_with(p) }).map_or("region", |(_, r)| r)
 }
 
 fn corner(b: Bounds<Pixels>, c: &str) -> Point<Pixels> {
@@ -189,7 +234,8 @@ pub fn plan(cx: &Ctx, tool: &str, a: &Value, app: &mut App) -> Result<Outcome, S
             let filter = arg_str(a, "filter").map(str::to_lowercase);
             let els = tree(cx, app)?;
             let keep = |e: &&Element| filter.as_ref().is_none_or(|f| e.id.contains(f.as_str()) || e.text.as_ref().is_some_and(|t| t.to_lowercase().contains(f.as_str())));
-            let mut out = json!({ "elements": els.iter().filter(keep).map(Element::json).collect::<Vec<_>>() });
+            let zoom = app.update_window(cx.win, |_, w, _| w.page_zoom()).unwrap_or(1.);
+            let mut out = json!({ "zoom": zoom, "elements": els.iter().filter(keep).map(Element::json).collect::<Vec<_>>() });
             if a.get("accessibility").and_then(Value::as_bool) == Some(true) {
                 let raw = app.update_window(cx.win, |_, w, _| w.debug_a11y_tree_json()).ok().flatten();
                 out["accessibility"] = raw.and_then(|r| serde_json::from_str::<Value>(&r).ok()).unwrap_or(Value::Null);
@@ -439,6 +485,17 @@ mod tests {
         assert!(sends(&k("enter")));
         assert!(!sends(&k("shift-enter")));
         assert!(!sends(&k("escape")));
+    }
+
+    #[test]
+    fn tagged_ids_get_the_role_of_their_dom_counterpart() {
+        assert_eq!(tag_role("chat-messages-1006-42"), "message");
+        assert_eq!(tag_role("message-username-42"), "username");
+        assert_eq!(tag_role("guildsnav___folder-3"), "folder");
+        assert_eq!(tag_role("guildsnav___home"), "guild");
+        assert_eq!(tag_role("private-channels___9"), "dm");
+        assert_eq!(tag_role("pins-popout"), "popout");
+        assert_eq!(tag_role("composer"), "region");
     }
 
     #[test]

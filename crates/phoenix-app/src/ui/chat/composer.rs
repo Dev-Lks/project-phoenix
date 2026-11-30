@@ -528,6 +528,7 @@ fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
             .child(div().absolute().top(z(-24.)).left_0().right_0().child(typing(app, window)))
             .child(
                 div()
+                    .debug_selector(|| "composer".into())
                     .flex()
                     .flex_col()
                     .rounded(z(8.))
