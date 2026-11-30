@@ -1,6 +1,6 @@
 use std::cell::{Cell, RefCell};
 
-use gpui::{AnyElement, App, AppContext, Context, Entity, EntityId, IntoElement, ParentElement, Render, StyleRefinement, Styled, Subscription, WeakEntity, Window, div};
+use gpui::{AnyElement, AppContext, Context, Entity, EntityId, IntoElement, ParentElement, Render, StyleRefinement, Styled, Subscription, WeakEntity, Window, div};
 
 use crate::app::PhoenixApp;
 
@@ -61,14 +61,6 @@ pub fn begin_frame() -> bool {
     USED.with_borrow_mut(|u| u.clear());
     RENDERED.with_borrow_mut(|r| r.clear());
     full
-}
-
-pub fn notify_pane(app: &Entity<PhoenixApp>, cx: &mut App) {
-    let pane = app.read(cx).regions.as_ref().map(|r| r.pane.clone());
-    match pane {
-        Some(pane) => pane.update(cx, |_, cx| cx.notify()),
-        None => app.update(cx, |_, cx| cx.notify()),
-    }
 }
 
 pub fn kept(view: EntityId) -> bool {
