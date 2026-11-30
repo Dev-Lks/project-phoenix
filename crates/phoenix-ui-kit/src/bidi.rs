@@ -3,12 +3,16 @@ use std::ops::Range;
 use gpui::{AnyElement, Div, IntoElement, ParentElement, SharedString, Styled};
 use unicode_bidi::{BidiClass, BidiInfo, Level};
 
+pub fn is_rtl_char(ch: char) -> bool {
+    matches!(ch as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
+}
+
 pub fn has_rtl(text: &str) -> bool {
-    text.chars().any(crate::ui::profile_bio::is_rtl_char)
+    text.chars().any(is_rtl_char)
 }
 
 pub fn align<E: Styled>(e: E, text: &str) -> E {
-    if crate::i18n::is_rtl() && has_rtl(text) {
+    if phoenix_i18n::is_rtl() && has_rtl(text) {
         e.text_right()
     } else {
         e
@@ -16,7 +20,7 @@ pub fn align<E: Styled>(e: E, text: &str) -> E {
 }
 
 pub fn words(text: SharedString) -> Div {
-    if !crate::i18n::is_rtl() || !has_rtl(&text) {
+    if !phoenix_i18n::is_rtl() || !has_rtl(&text) {
         return gpui::div().child(text);
     }
     gpui::div()
@@ -29,7 +33,7 @@ pub fn words(text: SharedString) -> Div {
 pub fn sentence(text: SharedString) -> Div {
     let core = text.trim_end();
     let word = core.trim_end_matches(|ch: char| ch.is_ascii_punctuation() || matches!(ch, '،' | '؛' | '؟' | '…'));
-    if !crate::i18n::is_rtl() || !has_rtl(word) || word.len() == core.len() || word.is_empty() {
+    if !phoenix_i18n::is_rtl() || !has_rtl(word) || word.len() == core.len() || word.is_empty() {
         return gpui::div().child(text);
     }
     let punct = SharedString::from(core[word.len()..].to_owned());
@@ -43,7 +47,7 @@ pub fn sentence(text: SharedString) -> Div {
 
 pub fn label(text: impl Into<SharedString>) -> SharedString {
     let text = text.into();
-    if !crate::i18n::is_rtl() || !has_rtl(&text) {
+    if !phoenix_i18n::is_rtl() || !has_rtl(&text) {
         return text;
     }
     rtl_display(&text).map_or(text, SharedString::from)
@@ -66,8 +70,8 @@ fn mirror(ch: char) -> Option<char> {
 }
 
 fn rtl_display(text: &str) -> Option<String> {
-    let first = text.chars().find(|ch| crate::ui::profile_bio::is_rtl_char(*ch) || ch.is_alphabetic())?;
-    if !crate::ui::profile_bio::is_rtl_char(first) {
+    let first = text.chars().find(|ch| is_rtl_char(*ch) || ch.is_alphabetic())?;
+    if !is_rtl_char(first) {
         return None;
     }
     let info = BidiInfo::new(text, None);
@@ -227,7 +231,22 @@ mod tests {
     use super::*;
 
     fn words(text: &str) -> Vec<Range<usize>> {
-        crate::ui::chat::message_ext::words(text, 0..text.len())
+        let mut out = Vec::new();
+        let mut start = 0;
+        let mut in_space = false;
+        for (i, ch) in text.char_indices() {
+            if ch.is_whitespace() {
+                in_space = true;
+            } else if in_space {
+                out.push(start..i);
+                start = i;
+                in_space = false;
+            }
+        }
+        if start < text.len() {
+            out.push(start..text.len());
+        }
+        out
     }
 
     #[test]

@@ -70,9 +70,7 @@ fn sub_rich(t: &RichText, range: std::ops::Range<usize>) -> RichText {
     RichText { text: text.into(), runs, click_ranges, click_targets, emoji }
 }
 
-pub fn is_rtl_char(ch: char) -> bool {
-    matches!(ch as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
-}
+pub use phoenix_ui_kit::bidi::is_rtl_char;
 
 pub fn paragraph_rtl(text: &str) -> bool {
     text.chars().find(|ch| is_rtl_char(*ch) || ch.is_alphabetic()).is_some_and(is_rtl_char)

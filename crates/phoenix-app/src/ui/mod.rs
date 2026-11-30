@@ -1,6 +1,6 @@
 pub mod backdrop;
 pub mod add_server;
-pub mod bidi;
+pub use phoenix_ui_kit::bidi;
 pub mod role_picker;
 pub mod guild_template;
 pub mod a11y;

@@ -6644,8 +6644,11 @@ dependencies = [
  "futures",
  "gpui-pre",
  "image",
+ "phoenix-base",
+ "phoenix-i18n",
  "phoenix-model",
  "phoenix-theme",
+ "unicode-bidi",
 ]
 
 [[package]]
