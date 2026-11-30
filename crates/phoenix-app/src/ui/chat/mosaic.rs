@@ -122,7 +122,7 @@ fn cell(a: &Attachment, frame: (f32, f32), k: Corners, cx: &App) -> gpui::Div {
             let group: gpui::SharedString = format!("mosaic-spoiler-{}", a.url).into();
             d.group(group.clone())
                 .bg(crate::ui::chat::tk(crate::theme::generated::idx::SPOILER_BACKGROUND_COLOR_HIDDEN))
-                .child(img(crate::ui::chat::spoiler_blur(&a.url, video, (550., 350.))).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover))
+                .child(img(crate::ui::chat::spoiler_blur(&a.url, video, (550., 350.))).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover).filter_blur(z(crate::ui::chat::SPOILER_BLUR)))
                 .child(div().absolute().inset_0().flex().items_center().justify_center().child(crate::ui::chat::obscure_label(group, harm, false)))
         })
         .children(alt.map(|t| {
