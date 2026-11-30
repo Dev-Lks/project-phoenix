@@ -812,14 +812,15 @@ pub fn burst_toggle(app: &PhoenixApp, on: bool, room_above: bool, window: &mut W
         .bg(tk(if on { idx::BRAND_500 } else { idx::BACKGROUND_BASE_LOWEST }))
         .text_color(fg)
         .when(!edu, |d| d.tooltip(crate::ui::tooltip::tip(label)))
-        .on_click(cx.listener(|_, _, _, cx| {
+        .on_click(cx.listener(|_, _, window, cx| {
             let mut was = None;
             if let Some(op) = cx.global_mut::<Pickers>().open.as_mut() {
-                was = Some(op.burst);
+                was = Some((op.burst, op.input.clone()));
                 op.burst = !op.burst;
             }
-            if let Some(was) = was {
+            if let Some((was, input)) = was {
                 BURST_SPIN.with(|s| s.set(Some((std::time::Instant::now(), !was))));
+                input.update(cx, |s, cx| s.set_placeholder(super::placeholder(super::Tab::Emoji, true, !was), window, cx));
             }
             reset_burst_education();
             cx.notify();

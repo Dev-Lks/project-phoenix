@@ -193,7 +193,7 @@ pub fn open(app: &mut PhoenixApp, tab: Tab, target: EmojiTarget, window: &mut Wi
     }
     ui::autocomplete::dismiss(cx);
     let tab = if matches!(target, EmojiTarget::Composer) { tab } else { Tab::Emoji };
-    let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder(tab)));
+    let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder(tab, matches!(target, EmojiTarget::Reaction { .. }), false)));
     let sub = cx.subscribe_in(&input, window, |app, _, ev: &InputEvent, window, cx| match ev {
         InputEvent::Change => on_query(app, cx),
         InputEvent::PressEnter { shift, .. } => pick_selected(app, *shift, window, cx),
@@ -221,11 +221,19 @@ pub fn open(app: &mut PhoenixApp, tab: Tab, target: EmojiTarget, window: &mut Wi
     cx.notify();
 }
 
-fn placeholder(tab: Tab) -> SharedString {
+pub(crate) fn placeholder(tab: Tab, reaction: bool, burst: bool) -> SharedString {
     match tab {
         Tab::Gif => crate::t!("picker.search_klipy"),
         Tab::Sticker => crate::t!("picker.search_stickers"),
-        Tab::Emoji => crate::t!("picker.search_emoji"),
+        Tab::Emoji => crate::t!(placeholder_key(reaction, burst)),
+    }
+}
+
+fn placeholder_key(reaction: bool, burst: bool) -> &'static str {
+    match (reaction, burst) {
+        (true, true) => "picker.search_super_reaction",
+        (true, false) => "picker.search_reaction",
+        _ => "picker.search_emoji",
     }
 }
 
@@ -238,7 +246,7 @@ fn switch_tab(app: &mut PhoenixApp, tab: Tab, window: &mut Window, cx: &mut Cont
     let input = op.input.clone();
     input.update(cx, |s, cx| {
         s.set_value("", window, cx);
-        s.set_placeholder(placeholder(tab), window, cx);
+        s.set_placeholder(placeholder(tab, false, false), window, cx);
         s.focus(window, cx);
     });
     ensure_tab_data(app, tab, cx);
@@ -934,6 +942,14 @@ pub fn svg_asset(path: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reaction_pickers_use_the_client_search_placeholders() {
+        assert_eq!(placeholder_key(false, false), "picker.search_emoji");
+        assert_eq!(placeholder_key(true, false), "picker.search_reaction");
+        assert_eq!(placeholder_key(true, true), "picker.search_super_reaction");
+        assert_eq!(placeholder_key(false, true), "picker.search_emoji");
+    }
 
     #[test]
     fn status_picker_sits_left_of_the_emoji_button() {
