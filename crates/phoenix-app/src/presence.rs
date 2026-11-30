@@ -639,6 +639,23 @@ mod tests {
     }
 
     #[test]
+    fn account_age_badge_shows_its_tier_under_the_badge_name() {
+        let mut badges = vec![Badge { id: "account_age".into(), description: "Discord".into(), icon: "a.png".into(), link: None, tip: None }];
+        let catalog = json!({"badges": [
+            {"badge_id": 18, "name": "Account Age", "owned": true, "current_tier": "y5",
+             "tiers": [{"key": "y1", "name": "1 Year"}, {"key": "y5", "name": "5 Years"}],
+             "tier_obtained_at": {"y5": "2025-03-01T12:00:00+00:00"}, "simple_icon_url": "t.png"}
+        ]});
+        apply_badge_catalog(&mut badges, &catalog, None);
+        let tip = badges[0].tip.as_ref().unwrap();
+        assert_eq!(tip.eyebrow.as_deref(), Some("Account Age"));
+        assert_eq!(tip.title.as_ref(), "5 Years");
+        assert!(tip.body.is_some());
+        assert_eq!(tip.static_icon.as_deref(), Some("t.png"));
+        assert!(!tip.nitro);
+    }
+
+    #[test]
     fn shop_this_look_reads_decoration_nameplate_effect_and_frame() {
         let p: phoenix_api::rest::profile::UserProfile = serde_json::from_value(json!({
             "user": {"id": "5", "username": "a", "avatar_decoration_data": {"asset": "x", "sku_id": "11"},

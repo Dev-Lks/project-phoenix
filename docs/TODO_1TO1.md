@@ -1,15 +1,15 @@
 # Road to 1:1: the todo list
 
-**Progress: 85%** of a 1:1 match with the official Discord client (2026).
+**Progress: 86%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed
 
-We listed everything the 2026 client offers: pages, views, modals, popouts, menus and features. That gives 55 items: 23 done, 26 partial, 6 missing.
+We listed everything the 2026 client offers: pages, views, modals, popouts, menus and features. That gives 55 items: 26 done, 23 partial, 6 missing.
 
 - Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
 - Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 88.5 / 104 = 85%.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 89.8 / 104 = 86%.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -19,14 +19,14 @@ The reference is the official client itself: its CSS and JS from the local cache
 |---|---|
 | States | 100% |
 | Account | 90% |
-| Profiles | 87% |
+| Profiles | 95% |
 | Chat | 96% |
-| Menus | 80% |
+| Menus | 100% |
 | Settings | 80% |
 | Themes | 80% |
 | Home | 77% |
 | Navigation | 96% |
-| Voice | 80% |
+| Voice | 82% |
 | Server | 62% |
 
 ## Difficulty
@@ -137,25 +137,28 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Emoji, GIF and sticker pickers (85%). Files: `ui/pickers/gif.rs`. Parity: [docs/parity/pickers.md](parity/pickers.md)
   - [ ] Empty "Trending" GIF tile on real data
 
-### Profiles (87%)
+### Profiles (95%)
 
 - [x] Profile popout, full profile, effects and decorations
-- [ ] 🟡 Profile widgets, game collection and others (30%): `GET /users/{id}/profile` widgets not wired. Files: `ui/profile_board.rs`, `phoenix-api`. Parity: [docs/parity/popouts.md](parity/popouts.md)
-- [ ] 🟢 Badges (90%). Files: `presence.rs`. Parity: [docs/parity/popouts.md](parity/popouts.md)
-  - [ ] Account age badge
-- [ ] 🟡 Account menu and status (95%). Files: `ui/user_menu.rs`, `ui/status_picker.rs`. Parity: [docs/parity/popouts.md](parity/popouts.md)
-  - [ ] Switch account (stub today)
+- [ ] 🟡 Profile widgets, game collection and others (67%). Files: `ui/profile_board.rs`, `phoenix-api`. Parity: [docs/parity/popouts.md](parity/popouts.md)
+  - [x] Shown on other people's profiles: popout, full profile Board tab, DM side panel (`profile_board::get`, demo)
+  - [x] Editing in the profile editor (53bd7c024)
+  - [ ] Compared on a real account that has widgets
+- [x] 🟢 Badges (100%). Files: `presence.rs`. Parity: [docs/parity/popouts.md](parity/popouts.md)
+  - [x] Account age badge: catalog badge 18 mapped like module 731309, tier name under the badge name (test `account_age_badge_shows_its_tier_under_the_badge_name`)
+- [x] 🟡 Account menu and status (100%). Files: `ui/user_menu.rs`, `ui/status_picker.rs`. Parity: [docs/parity/popouts.md](parity/popouts.md)
+  - [x] Switch account: switch submenu and Manage Accounts modal over the keyring accounts (`ui/modals/accounts.rs`, demo only, no other account signed in); the account limit value is not in the cached chunks
 
-### Menus (80%)
+### Menus (100%)
 
-- [ ] 🟢 Context menus: message, member, server, channel (80%). Files: `ui/context_menu.rs`, `ui/nav_menus.rs`. Parity: [docs/parity/context-menus.md](parity/context-menus.md)
-  - [ ] "View interaction info"
-  - [ ] Check the thread menu
-  - [ ] Check the emoji menu
-  - [ ] Check the link menu
-  - [ ] Report a raid (stub today)
+- [x] 🟢 Context menus: message, member, server, channel (100%). Files: `ui/context_menu.rs`, `ui/nav_menus.rs`. Parity: [docs/parity/context-menus.md](parity/context-menus.md)
+  - [x] "View interaction info" (`commands/store.rs` `interaction_info`)
+  - [x] Check the thread menu (`thread_menu::items`)
+  - [x] Check the emoji menu (message menu + Developer Mode details)
+  - [x] Check the link menu (`extra_menus::native_link_items`)
+  - [x] Report a raid (module 935074 modal, submit refused by the write guard)
 
-### Voice (65%)
+### Voice (82%)
 
 - [x] Voice connection (gateway v8, DAVE, Opus)
 - [ ] 🟡 Call view, DM calls, incoming call (95%). Files: `ui/call_view.rs`, `ui/dm_call.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
@@ -164,10 +167,11 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Stream preview
   - [ ] Full parity of sending
   - [ ] Stream settings
-- [ ] 🟡 Stage channels (60%). Files: `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
+- [ ] 🟡 Stage channels (75%). Files: `ui/call_view.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md)
   - [x] Speakers and audience
-  - [ ] Raise hand
-  - [ ] Stage moderation
+  - [x] Raise hand (`stage_raise_hand`, demo `PHX_MOCK_STAGE=1`)
+  - [x] Stage moderation: invite to speak, move to audience, requests, topic, audience search
+  - [ ] Client Start Stage modal and the request-to-speak toggle (`HUcd3y`)
 - [x] 🔴 Soundboard (100%). Files: `ui/pickers/soundboard.rs`, `voice/soundboard.rs`, `ui/voice_effects.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md#soundboard-lot-1-wtvoice-2026-11-24). Merged in c455f1405; proofs: volume menu on a real render (test voice channel), favourite star on demo data (`frames` with `PHX_SB_SHOTS`), benchmark `open_soundboard_picker` in `frames` (int-bin a6e6a972a, dev build: p50 15 µs, p95 60 µs); the before/after timing against `phoenix-bench-bin-new` is still to run
   - [x] Soundboard messages shown
   - [x] Picker (default, server, favourite and frequent sounds, search, preview, volume menu, favourite toggle)
