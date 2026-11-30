@@ -350,9 +350,20 @@ fn discovery_notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gp
     )
 }
 
-fn discovery_notice_text() -> StyledText {
+fn discovery_notice_text() -> gpui::AnyElement {
     let lead = crate::t!("chat.discovery_notice");
     let more = crate::t!("chat.discovery_more");
+    if crate::i18n::is_rtl() && crate::ui::bidi::has_rtl(&lead) {
+        return div()
+            .flex()
+            .flex_wrap()
+            .flex_row_reverse()
+            .justify_start()
+            .gap(z(4.))
+            .child(crate::ui::bidi::label(lead.trim().to_owned()))
+            .child(div().underline().child(crate::ui::bidi::label(more)))
+            .into_any_element();
+    }
     let start = lead.len();
     let text = format!("{lead}{more}");
     let underline = gpui::HighlightStyle {
@@ -360,7 +371,7 @@ fn discovery_notice_text() -> StyledText {
         ..Default::default()
     };
     let end = text.len();
-    StyledText::new(text).with_highlights([(start..end, underline)])
+    StyledText::new(text).with_highlights([(start..end, underline)]).into_any_element()
 }
 
 const HDR_ICON: f32 = 20.;
