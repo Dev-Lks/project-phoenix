@@ -470,7 +470,7 @@ pub fn overlay(app: &PhoenixApp, bottom: f32, inset: f32, cx: &mut Context<Phoen
             .when(q.completed, |d| d.child(completed_glow()))
             .occlude()
             .on_hover(cx.listener(|_, h: &bool, _, cx| {
-                if !*h {
+                if !*h && !matches!(crate::ui::extra_menus::opened(), Some(crate::ui::extra_menus::Target::QuestBarMore(_))) {
                     set_expanded(false, cx);
                 }
             }))
