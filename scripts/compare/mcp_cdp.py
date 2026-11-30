@@ -264,6 +264,24 @@ def capture_phoenix(route, w, h, scale, out, shared, m=None):
             lockf.close()
 
 
+def capture_real(m, out):
+    env = dict(os.environ, PHX_AGENT="1", PHX_ROUTE=m["path"], PHX_W=str(m["vw"]), PHX_H=str(m["vh"]), PHX_SCALE=str(m["dpr"]), PHX_UI_TREE=str(out / "phoenix_tree.json"))
+    for k in ("PHX_WRITE", "PHX_SEND", "PHX_VOICE", "PHX_DEV", "PHX_AUTOMATION"):
+        env.pop(k, None)
+    if m.get("sidebarW"):
+        env["PHX_SIDEBAR_W"] = str(m["sidebarW"])
+    cmd = [str(BIN / "real_shots"), str(out / "phoenix.png")]
+    nice = subprocess.run(["sh", "-c", "command -v phoenix-nice"], capture_output=True, text=True).stdout.strip()
+    if nice:
+        cmd = [nice, *cmd]
+    with open(RENDER_LOCK, "w") as lockf:
+        fcntl.flock(lockf, fcntl.LOCK_EX)
+        r = subprocess.run(cmd, env=env, stdout=open(out / "host.log", "w"), stderr=subprocess.STDOUT, timeout=600)
+    if r.returncode != 0 or not (out / "phoenix_tree.json").exists():
+        raise RuntimeError("real_shots failed, see %s" % (out / "host.log"))
+    return {"tree": json.loads((out / "phoenix_tree.json").read_text()), "state": {"route": m["path"], "account": "real"}}
+
+
 def phoenix_zoom(ph, width):
     w = next((e["bounds"][2] for e in ph["tree"]["elements"] if e["id"] == "window"), width)
     return width / w if w else 1.0
@@ -405,6 +423,7 @@ def main():
     ap.add_argument("--discord-route", help="route to open in Discord, e.g. /channels/@me (refused when unread); default: stay on the current route")
     ap.add_argument("--phoenix-route", help="route for Phoenix: home, settings, /channels/<guild>/<channel>")
     ap.add_argument("--shared", action="store_true", help="use the shared demo instance (fixed 1280x800 at scale 1) instead of a private host at Discord's size")
+    ap.add_argument("--real", action="store_true", help="render Phoenix on the real account with real_shots (read-only, no acks) on the client's route, so rows hold the same content")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
     v = VIEWS.get(a.view, {"discord": None, "phoenix": "/channels/100/1006"})
@@ -414,9 +433,12 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     m = capture_discord(droute, out)
     log("discord: %s %dx%d dpr %s" % (m["path"], m["vw"], m["vh"], m["dpr"]))
-    ph = capture_phoenix(proute, m["vw"], m["vh"], m["dpr"], out, a.shared, m)
+    if a.real:
+        ph = capture_real(m, out)
+    else:
+        ph = capture_phoenix(proute, m["vw"], m["vh"], m["dpr"], out, a.shared, m)
     zoom = phoenix_zoom(ph, m["vw"])
-    if not a.shared and abs(zoom - 1) > 0.01:
+    if not a.shared and not a.real and abs(zoom - 1) > 0.01:
         log("phoenix page zoom %.3g, relaunching at %gx%g scale %.4g" % (zoom, m["vw"] * zoom, m["vh"] * zoom, m["dpr"] / zoom))
         ph = capture_phoenix(proute, round(m["vw"] * zoom), round(m["vh"] * zoom), m["dpr"] / zoom, out, False, m)
         zoom = phoenix_zoom(ph, round(m["vw"] * zoom))

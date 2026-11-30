@@ -3350,6 +3350,18 @@ fn main() -> anyhow::Result<()> {
         }
     }
     let shot = shoot(&mut cx, &out);
+    if let Ok(path) = std::env::var("PHX_UI_TREE") {
+        let ctx = phoenix_app::automation::tools::Ctx { win: win.into(), app: v.clone(), offline: true };
+        let tree = cx.update(|cx| phoenix_app::automation::tools::plan(&ctx, "ui_tree", &serde_json::json!({}), cx));
+        match tree {
+            Ok(phoenix_app::automation::tools::Outcome::Done(t)) => {
+                std::fs::write(&path, serde_json::to_vec(&t)?)?;
+                println!("wrote {path}");
+            }
+            Ok(_) => anyhow::bail!("ui_tree returned no tree"),
+            Err(e) => anyhow::bail!("ui_tree: {e}"),
+        }
+    }
     if voice_test {
         cx.update_window(win.into(), |_, _, cx| v.update(cx, |app, _| drop(app.backend.voice_control(phoenix_app::voice::VoiceControl::SetCamera(false)))))?;
         cx.update_window(win.into(), |_, _, cx| v.update(cx, |app, _| drop(app.backend.voice_control(phoenix_app::voice::VoiceControl::StopStream))))?;

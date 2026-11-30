@@ -167,4 +167,6 @@ What it does:
 
 The Phoenix host gets the client's channel list width (`sidebarList_`, which the user can drag) through `PHX_SIDEBAR_W`, and the demo's Discovery notice is closed when the client shows no notice, so the chat area starts at the same height on both sides.
 
-Limits: Phoenix shows the demo data while the client shows the real account, so rows match by position, not by content; compare geometry, spacing and colours, not text. `ui_tree` has no styles, so fonts come from the client side only, and colours on the Phoenix side are sampled from pixels. The demo host has no theme switch: compare against a client in the same theme (`deltas.md` prints the client's theme classes).
+`--real` renders Phoenix on the real account instead, with `real_shots` on the client's route (`PHX_AGENT=1`, no acks, no writes, output only under `/mnt/windata`), and reads its `ui_tree` from `PHX_UI_TREE`, so rows hold the same content and row deltas mean something.
+
+Limits (without `--real`): Phoenix shows the demo data while the client shows the real account, so rows match by position, not by content; compare geometry, spacing and colours, not text. `ui_tree` has no styles, so fonts come from the client side only, and colours on the Phoenix side are sampled from pixels. The demo host has no theme switch: compare against a client in the same theme (`deltas.md` prints the client's theme classes).
