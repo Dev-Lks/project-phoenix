@@ -1,6 +1,7 @@
 pub mod art;
 pub mod clan_badges;
-pub(crate) mod cache;
+pub use crate::discord_cache as cache;
+pub use crate::discord_cache::discord_caches;
 pub mod emoji_sprite;
 mod extract;
 pub mod lottie_icons;
@@ -47,32 +48,6 @@ pub fn extracted_names() -> Vec<String> {
 
 pub fn out_dir() -> Option<PathBuf> {
     Some(crate::paths::cache_dir()?.join("icons"))
-}
-
-pub fn discord_caches() -> Vec<PathBuf> {
-    let mut roots = Vec::new();
-    if let Some(h) = crate::paths::home() {
-        roots.push(h.join(".config"));
-        roots.push(h.join(".var/app/com.discordapp.Discord/config"));
-        roots.push(h.join(".var/app/com.discordapp.DiscordCanary/config"));
-        roots.push(h.join("Library/Application Support"));
-    }
-    if let Some(x) = crate::paths::env_dir("XDG_CONFIG_HOME") {
-        roots.insert(0, PathBuf::from(x));
-    }
-    if let Some(a) = crate::paths::env_dir("APPDATA") {
-        roots.push(PathBuf::from(a));
-    }
-    let mut out = Vec::new();
-    for r in roots {
-        for flavor in ["discord", "discordcanary", "discordptb"] {
-            let p = r.join(flavor).join("Cache").join("Cache_Data");
-            if p.is_dir() && !out.contains(&p) {
-                out.push(p);
-            }
-        }
-    }
-    out
 }
 
 fn load_dir(dir: &Path) {

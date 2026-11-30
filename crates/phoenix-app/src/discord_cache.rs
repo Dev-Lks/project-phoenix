@@ -89,6 +89,32 @@ pub fn read_body(entry: &Path) -> Option<String> {
     Some(out)
 }
 
+pub fn discord_caches() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(h) = crate::paths::home() {
+        roots.push(h.join(".config"));
+        roots.push(h.join(".var/app/com.discordapp.Discord/config"));
+        roots.push(h.join(".var/app/com.discordapp.DiscordCanary/config"));
+        roots.push(h.join("Library/Application Support"));
+    }
+    if let Some(x) = crate::paths::env_dir("XDG_CONFIG_HOME") {
+        roots.insert(0, PathBuf::from(x));
+    }
+    if let Some(a) = crate::paths::env_dir("APPDATA") {
+        roots.push(PathBuf::from(a));
+    }
+    let mut out = Vec::new();
+    for r in roots {
+        for flavor in ["discord", "discordcanary", "discordptb"] {
+            let p = r.join(flavor).join("Cache").join("Cache_Data");
+            if p.is_dir() && !out.contains(&p) {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
