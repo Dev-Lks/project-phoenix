@@ -39,6 +39,10 @@ pub const ROW_CHIP: ChipStyle = ChipStyle { text: 14., line: 18., badge: 16., co
 pub const PREVIEW_CHIP: ChipStyle = ChipStyle { text: 12., line: 16., badge: 12., color: idx::TEXT_DEFAULT };
 
 pub fn chip(guild: Id, tag: &str, badge: Option<&str>, s: &ChipStyle) -> gpui::Div {
+    chip_with(tag, badge.map(|b| img(badge_url(guild, b, 32)).size(z(s.badge)).into_any_element()), s)
+}
+
+pub fn chip_with(tag: &str, badge: Option<AnyElement>, s: &ChipStyle) -> gpui::Div {
     div()
         .flex_none()
         .flex()
@@ -50,7 +54,7 @@ pub fn chip(guild: Id, tag: &str, badge: Option<&str>, s: &ChipStyle) -> gpui::D
         .line_height(z(s.line.max(16.)))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(tok(s.color)))
-        .when_some(badge, |d, b| d.child(img(badge_url(guild, b, 32)).size(z(s.badge)).mr(z(2.)).flex_none()))
+        .when_some(badge, |d, b| d.child(div().mr(z(2.)).flex_none().flex().items_center().child(b)))
         .child(div().max_w(z(70.)).overflow_hidden().whitespace_nowrap().child(SharedString::from(tag.to_owned())))
 }
 
@@ -80,6 +84,10 @@ fn preview_message(avatar: Option<&std::path::PathBuf>, name: &'static str, name
         Some(p) => img(p.clone()).size(z(40.)).rounded_full().into_any_element(),
         None => div().size(z(40.)).rounded_full().bg(color(idx::BACKGROUND_MOD_STRONG)).into_any_element(),
     };
+    message_row(face, name.into(), name_color, message, deco, focused)
+}
+
+pub fn message_row(face: AnyElement, name: SharedString, name_color: usize, message: SharedString, deco: Option<AnyElement>, focused: bool) -> gpui::Div {
     div()
         .flex()
         .when(!focused, |d| d.opacity(0.2))
@@ -101,9 +109,13 @@ fn preview_message(avatar: Option<&std::path::PathBuf>, name: &'static str, name
 }
 
 pub fn preview(guild: Id, tag: &str, badge: Option<&str>) -> gpui::Div {
+    let tag = if tag.is_empty() { FALLBACK_TAG } else { tag };
+    preview_with(chip(guild, tag, badge, &PREVIEW_CHIP).into_any_element())
+}
+
+pub fn preview_with(lily_chip: AnyElement) -> gpui::Div {
     let av = crate::icons::art::tag_adopt_avatars();
     let a = |i: usize| av.map(|a| &a[i]);
-    let tag = if tag.is_empty() { FALLBACK_TAG } else { tag };
     div()
         .w(z(288.))
         .p(z(12.))
@@ -114,7 +126,7 @@ pub fn preview(guild: Id, tag: &str, badge: Option<&str>) -> gpui::Div {
         .bg(color(idx::BACKGROUND_BASE_LOWEST))
         .child(preview_message(a(0), "Roka", idx::BRAND_400, crate::t!("guild_tag.preview.roka"), None, false))
         .child(preview_message(a(1), "hongo", idx::GREEN_230, crate::t!("guild_tag.preview.hongo"), None, false))
-        .child(preview_message(a(2), "Lily", idx::ORANGE_300, crate::t!("guild_tag.preview.lily"), Some(chip(guild, tag, badge, &PREVIEW_CHIP).into_any_element()), true))
+        .child(preview_message(a(2), "Lily", idx::ORANGE_300, crate::t!("guild_tag.preview.lily"), Some(lily_chip), true))
         .child(preview_message(a(3), "sharon", idx::BRAND_400, crate::t!("guild_tag.preview.sharon"), None, false))
         .child(preview_message(a(2), "Lily", idx::ORANGE_300, crate::t!("guild_tag.preview.lily_again"), None, false))
 }
