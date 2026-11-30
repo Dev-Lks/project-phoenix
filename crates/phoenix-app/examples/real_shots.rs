@@ -464,6 +464,9 @@ impl Backend for ReadOnly {
     fn billing(&self) -> BoxFuture<Option<phoenix_app::ui::settings::billing::Billing>> {
         self.0.billing()
     }
+    fn billing_history(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<phoenix_app::ui::settings::billing::History>> {
+        self.0.billing_history(before, limit)
+    }
     fn subscriptions(&self) -> BoxFuture<Option<phoenix_app::ui::settings::subscriptions::Subs>> {
         self.0.subscriptions()
     }

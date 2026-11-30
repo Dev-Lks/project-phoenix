@@ -390,6 +390,9 @@ pub trait Backend: Send + Sync + 'static {
     fn billing(&self) -> BoxFuture<Option<crate::ui::settings::billing::Billing>> {
         Box::pin(async { Ok(None) })
     }
+    fn billing_history(&self, _before: Option<String>, _limit: u32) -> BoxFuture<Option<crate::ui::settings::billing::History>> {
+        Box::pin(async { Ok(None) })
+    }
     fn subscriptions(&self) -> BoxFuture<Option<crate::ui::settings::subscriptions::Subs>> {
         Box::pin(async { Ok(None) })
     }

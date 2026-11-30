@@ -1535,6 +1535,9 @@ impl Backend for DiscordBackend {
     fn billing(&self) -> BoxFuture<Option<crate::ui::settings::billing::Billing>> {
         self.billing_impl()
     }
+    fn billing_history(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<crate::ui::settings::billing::History>> {
+        self.billing_history_impl(before, limit)
+    }
     fn subscriptions(&self) -> BoxFuture<Option<crate::ui::settings::subscriptions::Subs>> {
         self.subscriptions_impl()
     }

@@ -40,6 +40,7 @@ pub const MAP: &[(&str, &[&str])] = &[
     ("plus", &["PlusLargeIcon"]),
     ("plus-small", &["PlusSmallIcon"]),
     ("chevron-small-left", &["ChevronSmallLeftIcon"]),
+    ("chevron-small-right", &["ChevronSmallRightIcon"]),
     ("palette", &["PaintPaletteIcon"]),
     ("info", &["CircleInformationIcon"]),
     ("warning", &["CircleWarningIcon", "CircleErrorIcon"]),
