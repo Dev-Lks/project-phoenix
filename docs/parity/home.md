@@ -88,6 +88,21 @@ No real-data compare ran for this pass: the user's Discord was on a guild channe
   - empty-state illustrations through runtime asset extraction;
   - a real-data compare when the user's Discord shows Home.
 
+## Nitro, Shop and Quests pages (wt/shop-quests, 30/11)
+
+Live CDP pass on `/shop`, `/quest-home` and `/store` (1280×700, zoom 125 %, route restored, only `/science` and `/metrics` POSTs seen). CSS read from `document.styleSheets`.
+
+| Element | States | Source | Phoenix | Status |
+|---|---|---|---|---|
+| Shop sale countdown | timed sale running | `GET /storefront/promotions?application_ids=1096190356233670716` (web bundle `STOREFRONT_PROMOTIONS`, store `STOREFRONT_PROMOTIONS_FETCH_SUCCESS`); module 568631 `rX`: `tenant_metadata.collectibles` type `COLLECTION_SALE`, `collection_id` = hero `category_sku_id`, percent = `reward_config.discount.amount` when `type` 2 (PERCENT) and `fiat_enabled` (248180 `G`), active between `starts_at` and `ends_at`; `z0`: days shown only when > 0; 1 s ticker (`396583` interval 1e3). CSS `868102`: `.container_arblTP` 292 wide, padding 16, gap 10, radius-lg; `.light_arblTP` white 50 %, 2px `--opacity-black-8`, tiles `--neutral-95`; `.digitTile_arblTP` 22×32 r 6 heading-xl/semibold; `.colon_arblTP` 6×16 two 6px dots; `.promotionText_arblTP` body-md/semibold centred; CTA `5GoOlx` | `shop_page.rs` `promotion_sale`, `countdown_banner`, `tick_countdown` | ✅ before: the hero looked for a `collection_sale` field that the shop response does not have, so no countdown was drawn. Tests `the_hero_sale_comes_from_the_storefront_promotions`, `countdown_splits_days_hours_minutes_seconds`. ⚠ the box shadow and backdrop blur are not drawn |
+| Shop card footer | rest, hover | `.footerContainer_UGbKo5` padding 12, `.footerInfoShrinkOnHover_UGbKo5` 24 tall (pt 4 + 20 price) at rest, `.footerButtonContainer_UGbKo5` 0 tall at rest; dump: name at card top + 186, price 12 above the bottom | `card_sized`: price row 24 at rest, 46 on hover | ✅ before: the footer kept the 46px hover height at rest, so name and price sat 22px too high |
+| Shop decoration card | rest | `.avatar_XpIUHy` 120 round (`/assets/d11a9f2f62494f22.png`, the client default avatar) under `.avatarDecoration_XpIUHy` 144, centred in the preview area (pb 56) | `card_sized` `is_decoration` | ✅ test `decoration_cards_get_the_avatar_preview` |
+| Quest Home sponsored hero | rest | `.contentWrapper_AOdYmi` min-height 500, padding 32, radius-xl, 1px `--border-subtle`; `.logo_-l8fcd` max 56 tall × 132 wide; `.sponsoredTag_-l8fcd` body-sm/normal, `rgba(0,0,0,.5)`, r 8, padding 4 8, margins -8; `.contentBody_AOdYmi` max-width 540, title `display-lg` (`--font-nitro` 44/1, 700, uppercase) then subtitle gap 8 (body-md, opacity .8), buttons 16 below (md, 38 tall, padding 7 15); `.asset_-l8fcd` right-anchored, min-width 1234, cover, centred vertically; `.backgroundOverlay_-l8fcd::after` 600px `--background-base-lower` masked `linear-gradient(270deg, transparent, .83 68 %, #000)` | `quests_page.rs` `sponsored_hero` | ✅ ⚠ `heroAssetBlurredA/B` (blur 10 / 5, brightness .5, saturate 120 %, masked left 30 % / 30–70 %) are not drawn: no image blur in GPUI |
+| Quest Home tabs | rest, hover, selected | `.selected_fgRQ5j` 2px `--icon-strong` underline, `.tab_fgRQ5j:hover` 2px `--brand-500`, `.tabs_fgRQ5j` gap 24 | `quests_page.rs` `header_bar` | ✅ before: no underline. ⚠ the -2px bottom margin over the header border is not applied (underline 1px higher) |
+| Nitro wishlist heart | empty list, wishlisted | `.normalIconColor_M2FQyv.wishlistedOrAnimating_M2FQyv` fill `rgb(236,16,96)`; rich tooltip only when the wishlist is empty | `home/nitro.rs`, `shop_page::ensure_wishlist` | ✅ before: always white and always the "add" write |
+| Nitro tenure badge | rest | `.badgeImage_w3BIh9.badgeImage_w3BIh9` max-height 230 (other art `primaryAssetImage_ualTdV` 180) | `home/nitro.rs` `TENURE_ID` | ✅ |
+| Shop header promotion tab | sale running | the promotion `navigation.tab` (« Black Friday », icon TAG) adds a tab | not built | ❌ |
+
 ## Quests buttons (wt/btn-home, 26/11)
 
 | control | behaviour now | source | status |

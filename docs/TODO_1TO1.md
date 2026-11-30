@@ -1,15 +1,15 @@
 # Road to 1:1: the todo list
 
-**Progress: 72%** of a 1:1 match with the official Discord client (2026).
+**Progress: 76%** of a 1:1 match with the official Discord client (2026).
 Last updated: 2026-11-30.
 
 ## How the percentage is computed
 
-We listed everything the 2026 client offers: pages, views, modals, popouts, menus and features. That gives 55 items: 22 done, 23 partial, 10 missing.
+We listed everything the 2026 client offers: pages, views, modals, popouts, menus and features. That gives 55 items: 22 done, 26 partial, 7 missing.
 
 - Each item has a **weight** based on daily use: 3 = core of the client (chat, navigation, voice), 2 = frequent, 1 = secondary.
 - Each item has a **completion**: 100% when its `docs/parity/` table marks it ✅ and the code confirms it, 0% when it is missing or only a stub, an estimated fraction otherwise.
-- **Score = Σ(weight × completion) / Σ(weight)**. Today: 75.2 / 104 = 72%.
+- **Score = Σ(weight × completion) / Σ(weight)**. Today: 78.9 / 104 = 76%.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -24,10 +24,10 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Menus | 80% |
 | Settings | 80% |
 | Themes | 80% |
+| Home | 75% |
 | Navigation | 74% |
 | Voice | 65% |
 | Server | 53% |
-| Home | 46% |
 
 ## Difficulty
 
@@ -78,13 +78,31 @@ A box is checked only after the full path below. No shortcuts.
   - [ ] Server templates
 - [ ] 🔴 Discovery: servers, apps, games (0%, the Discover button is a stub). Files: `ui/server_bar.rs`, new view, `phoenix-api`. Parity: [docs/parity/navigation.md](parity/navigation.md)
 
-### Home (46%)
+### Home (75%)
 
 - [x] Friends (tabs, add, requests)
 - [x] DM list and group DMs
-- [ ] 🟡 Nitro page `/store` (0%, stub overlay). Files: `ui/home`, `ui/settings/boost.rs`. Parity: [docs/parity/home.md](parity/home.md)
-- [ ] 🟡 Shop page `/shop` (0%, stub overlay). Files: `ui/home`. Parity: [docs/parity/home.md](parity/home.md)
-- [ ] 🟡 Quests page `/quest-home` (0%). Files: `ui/home`. Parity: [docs/parity/home.md](parity/home.md)
+- [ ] 🟡 Nitro page `/store` (80%). Files: `ui/home/nitro.rs`, `ui/settings/boost.rs`. Parity: [docs/parity/home.md](parity/home.md)
+  - [x] Hero, time-based greeting, avatar and name
+  - [x] What's New cards with hover and "Take me there"
+  - [x] Tenure reward card first (« RÉCOMPENSE », « Abonné depuis »)
+  - [x] Wishlist heart: pink when the Nitro SKU is wishlisted, tooltips, add / remove through the write guard (wt/shop-quests)
+  - [ ] Flying Wumpus video of the hero (a still image today)
+- [ ] 🟡 Shop page `/shop` (71%). Files: `ui/shop_page.rs`, `ui/shop_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
+  - [x] « En ce moment » feed from the client GETs: hero, carousel, marketing tiles, shelves, popular picks
+  - [x] Cards: hover lift, price swap to Buy / Gift, bundle art, Nitro and Orbs prices, default avatar under decorations (wt/shop-quests)
+  - [x] Timed sale countdown from `GET /storefront/promotions`, ticking every second (wt/shop-quests)
+  - [x] Collection pages, Orbs tab, search and catalog filters
+  - [x] Buy, Gift and wishlist go through the write guard
+  - [ ] Promotion tab in the header (« Black Friday », `navigation.tab` of the promotion)
+  - [ ] Full payment modal (only its first step is drawn)
+- [ ] 🟡 Quests page `/quest-home` (67%). Files: `ui/quests_page.rs`, `ui/quest_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
+  - [x] Sponsored hero: 56px logo, display-lg title wrapped at 540px, right-anchored art, left fade (wt/shop-quests)
+  - [x] Tabs with the selected and hover underline, Orbs balance (wt/shop-quests)
+  - [x] Quest tiles, sort and filter, claimed tab, ⋯ menu, accept through the write guard
+  - [x] Disclosure modal
+  - [ ] Blurred copies of the hero art (`heroAssetBlurredA/B`, needs an image blur)
+  - [ ] Video quest modal layout (its chunk is not in the cache)
 - [ ] 🟢 Family Center `/family-center` (0%, only the submenu entry exists). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
 - [ ] 🔴 Activities shelf (0%). Files: new view. Parity: [docs/parity/home.md](parity/home.md)
 

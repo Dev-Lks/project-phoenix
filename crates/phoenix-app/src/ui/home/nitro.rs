@@ -71,7 +71,7 @@ fn tenure_perk(since: i64, now: i64) -> Option<(Perk, SharedString)> {
     });
     let date = chrono::DateTime::from_timestamp(since, 0)?.with_timezone(&chrono::Local);
     let date = if crate::i18n::locale().starts_with("fr") { date.format("%d/%m/%y") } else { date.format("%-m/%-d/%y") }.to_string();
-    Some((Perk { id: "tenure-badge", title: crate::t!(name), description, art, art_max_w: Some(276.), cta: None }, crate::t!("nitro.tenure_since", date = date)))
+    Some((Perk { id: TENURE_ID, title: crate::t!(name), description, art, art_max_w: Some(276.), cta: None }, crate::t!("nitro.tenure_since", date = date)))
 }
 
 fn ensure_premium_since(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
@@ -203,7 +203,7 @@ fn card(ix: usize, p: &Perk, pill: Option<SharedString>, caption: Option<SharedS
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(img(p.art).max_h(z(180.)).max_w(z(p.art_max_w.unwrap_or(290.))).rounded(z(16.)).object_fit(gpui::ObjectFit::Contain)),
+                .child(img(p.art).max_h(z(if p.id == TENURE_ID { 230. } else { 180. })).max_w(z(p.art_max_w.unwrap_or(290.))).rounded(z(16.)).object_fit(gpui::ObjectFit::Contain)),
         )
         .child(
             div()
@@ -308,7 +308,12 @@ fn compare_plans(cx: &mut Context<PhoenixApp>) -> gpui::Div {
             .on_click(|_, _, cx| cx.open_url("https://support.discord.com/hc/en-us/articles/115000435108")))
 }
 
+const TENURE_ID: &str = "tenure-badge";
+
+const WISHLISTED: gpui::Rgba = gpui::Rgba { r: 236. / 255., g: 16. / 255., b: 96. / 255., a: 1. };
+
 pub fn render(app: &mut PhoenixApp, _window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    crate::ui::shop_page::ensure_wishlist(app, cx);
     let me = app.me.clone();
     let overlay_btn = |id: &'static str| {
         div()
@@ -348,17 +353,27 @@ pub fn render(app: &mut PhoenixApp, _window: &mut Window, cx: &mut Context<Phoen
             div()
                 .flex()
                 .gap(z(8.))
-                .child(
-                    overlay_btn("nitro-heart")
+                .child({
+                    let sku: u64 = crate::ui::extra_menus::NITRO_SKU.parse().unwrap_or_default();
+                    let wish = crate::ui::shop_page::wished(sku);
+                    let on = wish.is_some();
+                    let btn = overlay_btn("nitro-heart")
                         .w(z(32.))
                         .px(z(0.))
                         .justify_center()
-                        .on_click(cx.listener(|a, _, _, cx| {
-                            a.blocked_write(crate::actions::guard::GuardedWrite::wishlist_add_sku(crate::ui::extra_menus::NITRO_SKU), cx)
+                        .on_click(cx.listener(move |a, _, _, cx| {
+                            let current = crate::ui::shop_page::wished(sku);
+                            a.blocked_write(crate::ui::shop_page::wishlist_write(sku, current.as_ref()), cx)
                         }))
-                        .child(gpui::svg().path(crate::icons::path("heart")).size(z(16.)).text_color(gpui::white()))
-                        .tip_rich(crate::t!("nitro.wishlist_tip"), crate::t!("nitro.wishlist_tip_body"), crate::ui::tooltip::Side::Bottom),
-                )
+                        .child(gpui::svg().path(crate::icons::path("heart")).size(z(16.)).text_color(if on { WISHLISTED.into() } else { gpui::white() }));
+                    if on {
+                        btn.tip_side(crate::t!("wishlist.remove_tip"), crate::ui::tooltip::Side::Bottom)
+                    } else if crate::ui::shop_page::wishlist_empty() {
+                        btn.tip_rich(crate::t!("nitro.wishlist_tip"), crate::t!("nitro.wishlist_tip_body"), crate::ui::tooltip::Side::Bottom)
+                    } else {
+                        btn.tip_side(crate::t!("wishlist.add_tip"), crate::ui::tooltip::Side::Bottom)
+                    }
+                })
                 .child(overlay_btn("nitro-gift").child(icon(Icon::Gift, 16., gpui::white())).child(crate::t!("nitro.gift")).on_click(cx.listener(|a, _, _, cx| a.open_gift_nitro(None, cx)))),
         );
     let hello = div()

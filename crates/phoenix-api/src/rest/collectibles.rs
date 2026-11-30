@@ -9,6 +9,7 @@ pub const SHOP_HOME: &str = "/collectibles-shop?include_bundles=true&variants_re
 pub const PURCHASES: &str = "/users/@me/collectibles-purchases?variants_return_style=2";
 
 pub const COLLECTIBLES_APPLICATION_ID: &str = "1096190356233670716";
+pub const STOREFRONT_PROMOTIONS: &str = "/storefront/promotions?application_ids=1096190356233670716";
 pub const RECOMMENDED_ITEMS: &str = "/storefront/recommended-items?application_ids=1096190356233670716&limit=100";
 
 pub const PREMIUM_TYPE_NITRO: u64 = 2;
@@ -152,6 +153,10 @@ impl RestClient {
 
     pub async fn get_storefront_pricing(&self, skus: &[u64]) -> Result<Value> {
         self.call(Method::GET, &storefront_pricing_path(skus), Body::None).await
+    }
+
+    pub async fn get_storefront_promotions(&self) -> Result<Value> {
+        self.call(Method::GET, STOREFRONT_PROMOTIONS, Body::None).await
     }
 
     pub async fn get_shop_search(&self, query: &str) -> Result<Value> {
