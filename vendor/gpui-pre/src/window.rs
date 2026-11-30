@@ -1268,6 +1268,7 @@ pub struct Window {
     pub(crate) next_tooltip_id: TooltipId,
     pub(crate) tooltip_bounds: Option<TooltipBounds>,
     pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
+    animation_wakes: Rc<RefCell<FxHashMap<EntityId, Instant>>>,
     pub(crate) dirty_views: FxHashSet<EntityId>,
     focus_listeners: SingleSubscriberSet<AnyWindowFocusListener>,
     pub(crate) focus_lost_listeners: SingleSubscriberSet<AnyObserver>,
@@ -2407,6 +2408,7 @@ impl Window {
             rendered_frame: Frame::new(DispatchTree::new(cx.keymap.clone(), cx.actions.clone())),
             next_frame: Frame::new(DispatchTree::new(cx.keymap.clone(), cx.actions.clone())),
             next_frame_callbacks,
+            animation_wakes: Rc::default(),
             next_hitbox_id: HitboxId(0),
             next_tooltip_id: TooltipId::default(),
             tooltip_bounds: None,
@@ -2988,6 +2990,44 @@ impl Window {
         let entity = self.current_view();
         let caller = std::panic::Location::caller();
         self.on_next_frame(move |_, cx| cx.notify_from(entity, Some(caller)));
+    }
+
+    /// Schedules a redraw of the current view no earlier than `at`, instead of on
+    /// every frame until then. Several requests for the same view keep only the
+    /// earliest pending one.
+    #[track_caller]
+    pub fn request_animation_frame_at(&self, at: Instant, cx: &App) {
+        let entity = self.current_view();
+        let caller = std::panic::Location::caller();
+        let now = Instant::now();
+        if at <= now {
+            self.on_next_frame(move |_, cx| cx.notify_from(entity, Some(caller)));
+            return;
+        }
+        {
+            let mut wakes = self.animation_wakes.borrow_mut();
+            if wakes.get(&entity).is_some_and(|pending| *pending > now && *pending <= at) {
+                return;
+            }
+            wakes.insert(entity, at);
+        }
+        let wakes = self.animation_wakes.clone();
+        let timer = cx.background_executor().timer(at - now);
+        cx.spawn(async move |cx| {
+            timer.await;
+            let due = {
+                let mut wakes = wakes.borrow_mut();
+                let due = wakes.get(&entity) == Some(&at);
+                if due {
+                    wakes.remove(&entity);
+                }
+                due
+            };
+            if due {
+                cx.update(|cx| cx.notify_from(entity, Some(caller)));
+            }
+        })
+        .detach();
     }
 
     /// Runs all callbacks scheduled via [`Self::on_next_frame`], returning how many ran.

@@ -310,6 +310,7 @@ impl Element for Img {
                     ) {
                         Some(Ok(data)) => {
                             let frame_count = data.frame_count();
+                            let mut next_frame_at = None;
                             let max_frame_index = frame_count.saturating_sub(1);
 
                             if let Some(state) = &mut state {
@@ -331,6 +332,9 @@ impl Element for Img {
                                         } else {
                                             state.last_frame_time = Some(current_time);
                                         }
+                                        next_frame_at = state.last_frame_time.map(|t| {
+                                            t + Duration::from(data.delay(state.frame_index))
+                                        });
                                     } else {
                                         state.last_frame_time = None;
                                     }
@@ -380,7 +384,10 @@ impl Element for Img {
                                 && window.is_window_active()
                                 && !cx.reduce_motion()
                             {
-                                window.request_animation_frame();
+                                match next_frame_at {
+                                    Some(at) => window.request_animation_frame_at(at, cx),
+                                    None => window.request_animation_frame(),
+                                }
                             }
                         }
                         Some(_err) => {
