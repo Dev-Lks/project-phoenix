@@ -66,15 +66,6 @@ pub fn rename_for(guild: u64, emoji: u64, old: &str, new: &str) -> Option<AdminC
     (new != old && valid_emoji_name(new)).then(|| AdminCall::RenameEmoji { guild: Snowflake(guild), emoji: Snowflake(emoji), name: new.to_owned() })
 }
 
-pub fn emoji_renames(s: &State, cx: &gpui::App) -> Vec<AdminCall> {
-    let mut ids: Vec<&u64> = s.emoji_names.keys().collect();
-    ids.sort();
-    ids.into_iter().filter_map(|id| {
-        let (old, input) = &s.emoji_names[id];
-        rename_for(s.guild.0, *id, old, &input.read(cx).value())
-    }).collect()
-}
-
 fn emoji_table(title: SharedString, list: &[&Value], slots: usize, s: &State, cx: &mut Cx) -> AnyElement {
     let head = div()
         .py(z(8.))

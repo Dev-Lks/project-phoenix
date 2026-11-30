@@ -487,7 +487,28 @@ pub fn prepare(s: &mut State, window: &mut Window, cx: &mut Context<PhoenixApp>)
                 let i = cx.new(|cx| InputState::new(window, cx));
                 let v = name.clone();
                 i.update(cx, |st, cx| st.set_value(v, window, cx));
-                s.subs.push(cx.observe(&i, |_, _, cx| cx.notify()));
+                let guild = s.guild.0;
+                s.subs.push(cx.subscribe_in(&i, window, move |a, inp, ev: &gpui_component::input::InputEvent, window, cx| {
+                    use gpui_component::input::InputEvent;
+                    if !matches!(ev, InputEvent::Blur | InputEvent::PressEnter { .. }) {
+                        return;
+                    }
+                    let value = inp.read(cx).value().to_string();
+                    let Some(old) = with_state(|s| s.emoji_names.get(&id).map(|e| e.0.clone())).flatten() else { return };
+                    match expression::rename_for(guild, id, &old, &value) {
+                        Some(call) => {
+                            let new = value.trim().to_owned();
+                            with_state(|s| {
+                                if let Some(e) = s.emoji_names.get_mut(&id) {
+                                    e.0 = new;
+                                }
+                            });
+                            a.admin_toast(call, None, cx);
+                        }
+                        None if value.trim() != old => inp.update(cx, |st, cx| st.set_value(old, window, cx)),
+                        None => {}
+                    }
+                }));
                 s.emoji_names.insert(id, (name, i));
             }
         }
@@ -563,7 +584,6 @@ fn reset(a: &mut PhoenixApp, w: &mut Window, cx: &mut Context<PhoenixApp>) {
         s.role_drafts.clear();
         s.areas.clear();
         s.inputs.remove("name");
-        s.emoji_names.clear();
         if s.key() == "menu.gs.access" {
             access::reset(s);
         }
@@ -599,10 +619,6 @@ fn save(a: &mut PhoenixApp, _w: &mut Window, cx: &mut Context<PhoenixApp>) {
         s.data.remove("guild");
         s.data.remove("roles");
         s.data.remove("widget");
-        if !s.emoji_names.is_empty() {
-            s.emoji_names.clear();
-            s.data.remove("emojis");
-        }
     });
     load(a, cx);
 }
@@ -625,7 +641,6 @@ pub fn pending_writes(s: &State, cx: &gpui::App) -> Vec<AdminCall> {
     if let Some(order) = &s.role_order {
         out.push(AdminCall::ReorderRoles { guild: g, order: roles::positions(order) });
     }
-    out.extend(expression::emoji_renames(s, cx));
     for r in s.role_drafts.iter().chain(s.role.as_ref()) {
         if let Some(edit) = r.edit(cx) {
             out.push(AdminCall::EditRole { guild: g, role: phoenix_api::models::Snowflake(r.id), edit });
