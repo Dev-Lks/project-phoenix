@@ -86,7 +86,13 @@ mod imp {
     fn found(tree: &Value, id: Option<&str>, text: Option<&str>) -> bool {
         let Some(els) = tree.get("elements").and_then(Value::as_array) else { return false };
         els.iter().any(|e| {
-            let id_ok = id.is_none_or(|w| e.get("id").and_then(Value::as_str) == Some(w));
+            let id_ok = id.is_none_or(|w| {
+                    let have = e.get("id").and_then(Value::as_str).unwrap_or_default();
+                    match w.split_once("#-") {
+                        Some((list, _)) => have.strip_prefix(list).is_some_and(|r| r.starts_with('#')),
+                        None => have == w,
+                    }
+                });
             let text_ok = text.is_none_or(|w| e.get("text").and_then(Value::as_str).is_some_and(|t| t.to_lowercase().contains(&w.to_lowercase())));
             id_ok && text_ok
         })
