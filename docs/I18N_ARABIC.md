@@ -70,3 +70,11 @@ Flux de traduction :
 - un glossaire `docs/i18n/ar_glossary.md` (serveur, salon, fil, mention, rôle…) pour garder la cohérence entre lots.
 
 Brief agent (étape 0 + 1, premier lot) : ajouter `ar` à `LANGUAGES` après `ko` ou à la place alphabétique du client, `remote::ensure_loaded` ignore `ar`, pluriels arabes dans `intl.txt`, scripts d'export et de couverture, test des placeholders, premier lot de traduction (~500 clés visibles), base bidi RTL des chaînes quand `locale()=="ar"`, `text_align(Right)` sur les libellés de l'UI, `Noto Sans Arabic` ajouté à la chaîne de repli. Preuve : rendu `PHOENIX_LOCALE=ar` (démo) de la liste des salons et des Paramètres, avant/après.
+
+## 6. État (30/11/2026)
+
+- Étapes 0 et 2 faites : `ar` (« العربية ») en fin de `LANGUAGES`, marqué `LOCAL_ONLY` ; `remote.rs` ne cherche aucun chunk pour `ar` ; bloc `@ar` dans `intl.txt` (6 formes de pluriel CLDR, `dir rtl`, chiffres latins, mois et jours en arabe) ; `Noto Sans Arabic` / Geeza Pro / Segoe UI en tête de la chaîne de repli pour `ar` ; `fonts::ui_root` aligne le texte à droite quand la langue est RTL. Pas de miroir de mise en page (étape 3 hors périmètre).
+- Réglage local : choisir l'arabe dans Paramètres > Langue écrit `locale_local` dans le dossier de config de Phoenix et n'envoie rien à Discord ; `set_locale` respecte ce choix même quand les réglages synchronisés arrivent. Choisir une autre langue efface le fichier et synchronise normalement.
+- Étape 1, premier lot : 605 clés (barre latérale, chat, menus contextuels, Paramètres > Compte, Appareils, MFA, Langue, en-têtes, membres, dates), soit 9,4 % de `en.yml`. Les clés `discord.yml` sont lues dans `ar.yml` puis `en.yml` (pas de `ar-discord.yml` séparé : `en.yml` contient déjà 4193 des 4197 clés). Couverture : `python3 scripts/i18n/coverage.py ar` ; clés suivantes : `python3 scripts/i18n/export_en.py ar --prefix <zone>.`.
+- Tests : clés connues de `en.yml`, mêmes placeholders, pas de doublon, marqueur `# review` retiré de la valeur, repli anglais, pluriels arabes.
+- Le marqueur RLM de base bidi n'est pas ajouté aux chaînes : l'alignement à droite suffit pour ce premier pas, et un caractère invisible dans les chaînes casserait les comparaisons de texte existantes.

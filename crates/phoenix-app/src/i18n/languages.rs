@@ -37,7 +37,14 @@ pub const LANGUAGES: &[Language] = &[
     Language { code: "ja", native: "日本語", english: "Japanese" },
     Language { code: "zh-TW", native: "繁體中文", english: "Traditional Chinese" },
     Language { code: "ko", native: "한국어", english: "Korean" },
+    Language { code: "ar", native: "العربية", english: "Arabic" },
 ];
+
+pub const LOCAL_ONLY: &[&str] = &["ar"];
+
+pub fn is_local_only(code: &str) -> bool {
+    LOCAL_ONLY.contains(&code)
+}
 
 pub fn normalize(code: &str) -> &'static str {
     supported_code(code).unwrap_or("en-US")
@@ -94,8 +101,11 @@ mod tests {
     }
 
     #[test]
-    fn has_31_enabled_client_languages() {
-        assert_eq!(LANGUAGES.len(), 31);
+    fn has_31_client_languages_and_local_arabic() {
+        assert_eq!(LANGUAGES.len(), 32);
+        assert_eq!(LANGUAGES.iter().filter(|l| !is_local_only(l.code)).count(), 31);
+        assert_eq!(normalize("ar-EG"), "ar");
+        assert_eq!(find("ar").native, "العربية");
         assert_eq!(find("en-US").native, "English, USA");
         assert_eq!(find("ja").native, "日本語");
         assert_eq!(find("pt-BR").native, "Português do Brasil");

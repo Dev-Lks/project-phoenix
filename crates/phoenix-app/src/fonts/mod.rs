@@ -264,6 +264,9 @@ pub fn mono_family() -> &'static str {
 
 pub fn ui_root<E: gpui::Styled>(mut el: E) -> E {
     el.text_style().font_fallbacks = Some(ui_fallbacks());
+    if crate::i18n::is_rtl() {
+        el.text_style().text_align = Some(gpui::TextAlign::Right);
+    }
     el.font_family(ui_family())
 }
 

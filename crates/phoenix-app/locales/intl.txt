@@ -1,3 +1,30 @@
+@ar
+hc	h12
+first	6
+dir	rtl
+num	,|.|3|1
+plural	zotffffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmxxxffffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+L	{d}/{M}/{y}
+ll	{d} {MMM} {y}
+LL	{d} {MMM} {y}
+LLL	{d} {MMM} {y} في {h}:{mm} {a}
+LLL.h23	{d} {MMM} {y} في {hh}:{mm}
+LLLL	{E}، {d} {MMM} {y} في {h}:{mm} {a}
+LLLL.h23	{E}، {d} {MMM} {y} في {hh}:{mm}
+LT	{h}:{mm} {a}
+LT.h23	{hh}:{mm}
+LTS	{h}:{mm}:{ss} {a}
+LTS.h23	{hh}:{mm}:{ss}
+L LT	{d}/{M}/{y}، {h}:{mm} {a}
+L LT.h23	{d}/{M}/{y}، {hh}:{mm}
+L LTS	{d}/{M}/{y}، {h}:{mm}:{ss} {a}
+L LTS.h23	{d}/{M}/{y}، {hh}:{mm}:{ss}
+ll.months	يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر
+LL.months	يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر
+LLLL.months	يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر
+weekdays	الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت|الأحد
+periods.auto	ص|ص|ص|ص|ص|ص|ص|ص|ص|ص|ص|ص|م|م|م|م|م|م|م|م|م|م|م|م
+periods.h12	ص|ص|ص|ص|ص|ص|ص|ص|ص|ص|ص|ص|م|م|م|م|م|م|م|م|م|م|م|م
 @bg
 hc	h23
 first	1
