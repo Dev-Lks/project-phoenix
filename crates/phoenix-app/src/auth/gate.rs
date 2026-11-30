@@ -112,7 +112,7 @@ pub fn submit_phone(app: &mut PhoenixApp, code: String, window: &mut Window, cx:
 pub fn resend(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let login = app.login_email.read(cx).value().to_string();
     let fut = app.backend.resend_phone_code(login);
-    cx.background_spawn(async move {
+    cx.background_executor().spawn(async move {
         let _ = fut.await;
     })
     .detach();
