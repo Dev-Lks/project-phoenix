@@ -428,12 +428,12 @@ impl Element for NameText {
                 (s, s)
             })
         });
-        let env = MotionEnv { reduced: crate::ui::settings::effects::reduced_motion(), focused: window.is_window_active() };
+        let env = MotionEnv { reduced: phoenix_base::prefs::reduced_motion(), focused: window.is_window_active() };
         let mut glow = None;
         if let (Some(fill), Some(g), Some(state)) = (self.fill.as_ref(), gradient.as_mut(), state) {
             g.scroll = fill.scroll(self.motion, env, state.start, g.tile.size.width);
             if state.glow.visible(now) {
-                glow = Some(((crate::theme::z(GLOW_BLUR), GLOW_OPACITY), state.glow.animation(now)));
+                glow = Some(((phoenix_theme::z(GLOW_BLUR), GLOW_OPACITY), state.glow.animation(now)));
             }
         }
         let animated = NameFill::animates(self.motion, env).map(|looped| (state.map_or(now, |s| s.start), looped));
@@ -461,7 +461,7 @@ impl Element for NameText {
             width: total,
             line_height: layout.line_height,
             em: layout.em,
-            css_px: crate::theme::z(1.),
+            css_px: phoenix_theme::z(1.),
         };
         let x = if let Some(layers) = self.fill.as_ref().and_then(|f| f.layers(&effect, animated)) {
             let mut x = px(0.);

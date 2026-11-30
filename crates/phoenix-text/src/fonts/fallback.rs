@@ -37,7 +37,7 @@ pub fn noto_family() -> &'static str {
 static CHAINS: OnceLock<parking_lot::RwLock<std::collections::HashMap<&'static str, gpui::FontFallbacks>>> = OnceLock::new();
 
 pub fn ui_fallbacks() -> gpui::FontFallbacks {
-    let loc = crate::i18n::locale();
+    let loc = phoenix_i18n::locale();
     let cache = CHAINS.get_or_init(|| parking_lot::RwLock::new(std::collections::HashMap::new()));
     if let Some(fb) = cache.read().get(loc) {
         return fb.clone();
@@ -82,7 +82,7 @@ const NATIVE_CODE_FAMILY: &str = if cfg!(windows) {
 };
 
 fn fc(args: &[&str], format: &str) -> Vec<String> {
-    if NATIVE_FALLBACK || crate::paths::is_sandboxed() {
+    if NATIVE_FALLBACK || phoenix_base::paths::is_sandboxed() {
         return Vec::new();
     }
     let key = format!("{}\u{1f}{format}", args.join("\u{1f}"));
@@ -124,7 +124,7 @@ impl FcCache {
 }
 
 fn fc_cache_path() -> Option<PathBuf> {
-    Some(crate::paths::cache_dir()?.join("fontconfig-match.json"))
+    Some(phoenix_base::paths::cache_dir()?.join("fontconfig-match.json"))
 }
 
 pub fn fontconfig_stamp(dirs: &[PathBuf]) -> u64 {
@@ -142,7 +142,7 @@ pub fn fontconfig_stamp(dirs: &[PathBuf]) -> u64 {
 
 fn fontconfig_dirs() -> Vec<PathBuf> {
     let mut dirs = vec![PathBuf::from("/var/cache/fontconfig"), PathBuf::from("/etc/fonts"), PathBuf::from("/etc/fonts/conf.d")];
-    if let Some(h) = crate::paths::home() {
+    if let Some(h) = phoenix_base::paths::home() {
         dirs.push(h.join(".cache/fontconfig"));
         dirs.push(h.join(".config/fontconfig"));
         dirs.push(h.join(".config/fontconfig/conf.d"));
@@ -223,7 +223,7 @@ fn preferred_script_fonts(locale: &str) -> &'static [&'static str] {
 }
 
 fn plain_chain() -> Vec<String> {
-    plain_chain_for(crate::i18n::locale())
+    plain_chain_for(phoenix_i18n::locale())
 }
 
 fn plain_chain_for(locale: &str) -> Vec<String> {
@@ -514,7 +514,7 @@ pub fn register_in_background(cx: &mut gpui::App) {
                     let _ = REGISTERED.set(Vec::new());
                 }
             }
-            crate::perf::mark("font_fallback_ready");
+            phoenix_base::perf::mark("font_fallback_ready");
             cx.refresh_windows();
         });
     })
@@ -533,7 +533,7 @@ pub fn prepare() -> Option<Prepared> {
         if !l.web_noto {
             std::thread::spawn(download_web_noto);
         }
-        crate::perf::span("font_fallback_cached", t0);
+        phoenix_base::perf::span("font_fallback_cached", t0);
         return Some(Prepared { chain: l.chain, blobs: l.blobs });
     }
     let reads = std::cell::RefCell::new(Vec::new());
@@ -545,7 +545,7 @@ pub fn prepare() -> Option<Prepared> {
             tracing::warn!("font fallback cache not written: {e}");
         }
     }
-    crate::perf::span("font_fallback_built", t0);
+    phoenix_base::perf::span("font_fallback_built", t0);
     Some(Prepared { chain, blobs: blobs.into_iter().map(|(_, b)| b.into()).collect() })
 }
 
@@ -637,7 +637,7 @@ fn build(reads: &std::cell::RefCell<Vec<String>>) -> Built {
         }
         blobs.push((Some(file), bytes));
     }
-    for name in preferred_script_fonts(crate::i18n::locale()) {
+    for name in preferred_script_fonts(phoenix_i18n::locale()) {
         let _ = fc(&[name], "%{family[0]}\n");
     }
     let _ = code_family();
@@ -662,7 +662,7 @@ pub fn install(p: Prepared, cx: &mut gpui::App) {
 fn download_web_noto() {
     let Some(dir) = web_dir() else { return };
     let mut assets = Vec::new();
-    for cache in crate::icons::discord_caches() {
+    for cache in phoenix_theme::icons::discord_caches() {
         for e in std::fs::read_dir(cache).into_iter().flatten().flatten() {
             let p = e.path();
             let mut head = [0u8; 1024];

@@ -30,7 +30,7 @@ pub mod logging {
         phoenix_base::logging::init(crate::diagnostics::VERSION, crate::diagnostics::COMMIT)
     }
 }
-pub mod markdown;
+pub use phoenix_text::markdown;
 pub use phoenix_model::member_index;
 pub mod media;
 pub use phoenix_base::memory;
@@ -57,9 +57,9 @@ pub mod paths {
 pub use phoenix_base::perf;
 pub use phoenix_base::prefs;
 pub mod presence;
-pub mod richtext;
+pub use phoenix_text::richtext;
 pub use phoenix_model::saved_accounts;
-pub mod search_highlight;
+pub use phoenix_text::search_highlight;
 pub mod shortcuts;
 pub mod sounds;
 pub mod spell;

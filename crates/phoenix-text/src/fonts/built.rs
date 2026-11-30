@@ -51,7 +51,7 @@ impl Key {
         paths.dedup();
         Self {
             format: FORMAT,
-            version: crate::diagnostics::VERSION.to_owned(),
+            version: env!("CARGO_PKG_VERSION").to_owned(),
             fontconfig,
             sources: paths.iter().map(|p| Stamp::of(p)).collect(),
         }
@@ -59,7 +59,7 @@ impl Key {
 
     pub fn valid(&self, fontconfig: u64) -> bool {
         self.format == FORMAT
-            && self.version == crate::diagnostics::VERSION
+            && self.version == env!("CARGO_PKG_VERSION")
             && self.fontconfig == fontconfig
             && self.sources.iter().all(|s| Stamp::of(&s.path) == *s)
     }
@@ -160,7 +160,7 @@ pub fn load(dir: &Path, fontconfig: u64) -> Option<Loaded> {
         {
             return None;
         }
-        let b: Cow<'static, [u8]> = match crate::memory::map_file(&path) {
+        let b: Cow<'static, [u8]> = match phoenix_base::memory::map_file(&path) {
             Some(m) => Cow::Borrowed(m),
             None => Cow::Owned(std::fs::read(&path).ok()?),
         };

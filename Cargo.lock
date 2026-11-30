@@ -6500,6 +6500,7 @@ dependencies = [
  "phoenix-base",
  "phoenix-i18n",
  "phoenix-model",
+ "phoenix-text",
  "phoenix-theme",
  "phoenix-voice",
  "png 0.18.1",
@@ -6566,6 +6567,32 @@ dependencies = [
  "phoenix-base",
  "phoenix-i18n",
  "serde_json",
+]
+
+[[package]]
+name = "phoenix-text"
+version = "0.1.0-beta.3"
+dependencies = [
+ "brotli-decompressor 4.0.3",
+ "chrono",
+ "flate2",
+ "futures",
+ "gpui-component",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "memchr",
+ "parking_lot 0.13.0",
+ "phoenix-base",
+ "phoenix-i18n",
+ "phoenix-model",
+ "phoenix-theme",
+ "reqwest",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "ttf-parser",
+ "unicode-segmentation",
+ "wuff",
 ]
 
 [[package]]

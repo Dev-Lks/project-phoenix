@@ -1,7 +1,7 @@
 pub mod audio_file;
 pub mod cache;
 pub mod emoji;
-pub mod emoji_seqs;
+pub use phoenix_text::emoji_seqs;
 pub mod frame_delay;
 pub mod lottie;
 pub mod lru;

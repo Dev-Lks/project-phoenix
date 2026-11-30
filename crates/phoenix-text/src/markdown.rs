@@ -60,7 +60,7 @@ pub const MENTION_ICONS: [&str; 14] = [
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MentionChannel {
-    pub kind: Option<crate::model::ChannelKind>,
+    pub kind: Option<phoenix_model::ChannelKind>,
     pub thread: bool,
     pub forum_post: bool,
     pub nsfw: bool,
@@ -69,7 +69,7 @@ pub struct MentionChannel {
 }
 
 pub fn mention_icon(c: MentionChannel) -> &'static str {
-    use crate::model::ChannelKind as K;
+    use phoenix_model::ChannelKind as K;
     if c.thread {
         return if c.forum_post { "chat" } else { "threads" };
     }
@@ -142,18 +142,18 @@ pub fn format_timestamp(ts: i64, style: char) -> Option<String> {
     use chrono::{Local, TimeZone};
     let dt = Local.timestamp_opt(ts, 0).single()?;
     Some(match style {
-        't' => crate::i18n::clock(dt),
-        'T' => if crate::ui::settings::effects::hour24().unwrap_or(crate::i18n::locale() != "en") { dt.format("%H:%M:%S").to_string() } else { dt.format("%-I:%M:%S %p").to_string() },
-        'd' => crate::i18n::short_date(dt),
-        'D' => crate::i18n::long_date(dt.date_naive()),
-        'F' => crate::i18n::full_datetime(dt),
+        't' => phoenix_i18n::clock(dt),
+        'T' => if phoenix_base::prefs::hour24().unwrap_or(phoenix_i18n::locale() != "en") { dt.format("%H:%M:%S").to_string() } else { dt.format("%-I:%M:%S %p").to_string() },
+        'd' => phoenix_i18n::short_date(dt),
+        'D' => phoenix_i18n::long_date(dt.date_naive()),
+        'F' => phoenix_i18n::full_datetime(dt),
         'R' => relative(ts - Local::now().timestamp()),
-        _ => format!("{} {}", crate::i18n::long_date(dt.date_naive()), crate::i18n::clock(dt)),
+        _ => format!("{} {}", phoenix_i18n::long_date(dt.date_naive()), phoenix_i18n::clock(dt)),
     })
 }
 
 fn relative(delta: i64) -> String {
-    crate::i18n::relative_long(delta)
+    phoenix_i18n::relative_long(delta)
 }
 
 pub trait MentionResolver {
@@ -477,12 +477,12 @@ impl Ctx<'_> {
                     })
                 } else if let Some(id) = inner.strip_prefix("@!").or_else(|| inner.strip_prefix('@')) {
                     id.parse().ok().map(|id| {
-                        let n = self.r.user(id).unwrap_or_else(|| crate::t!("common.unknown_user").to_string());
+                        let n = self.r.user(id).unwrap_or_else(|| phoenix_i18n::t!("common.unknown_user").to_string());
                         (Mention::User(id), format!("@{n}"))
                     })
                 } else if let Some(id) = inner.strip_prefix('#') {
                     id.parse().ok().map(|id| {
-                        let n = self.r.channel(id).unwrap_or_else(|| crate::t!("common.unknown_lower").to_string());
+                        let n = self.r.channel(id).unwrap_or_else(|| phoenix_i18n::t!("common.unknown_lower").to_string());
                         (Mention::Channel(id), format!("#{n}"))
                     })
                 } else {
@@ -822,7 +822,7 @@ fn bare_url(rest: &str) -> Option<&str> {
 
 fn custom_emoji_len(s: &str) -> Option<usize> {
     let end = s.find('>')?;
-    crate::media::emoji::parse_custom(&s[..=end]).map(|_| end + 1)
+    crate::emoji::parse_custom(&s[..=end]).map(|_| end + 1)
 }
 
 pub fn is_single_link(src: &str) -> bool {
@@ -868,7 +868,7 @@ mod tests {
             (id == 7).then(|| "general".into())
         }
         fn mention_channel(&self, id: u64) -> Option<MentionChannel> {
-            (id == 8).then_some(MentionChannel { kind: Some(crate::model::ChannelKind::Voice), ..Default::default() })
+            (id == 8).then_some(MentionChannel { kind: Some(phoenix_model::ChannelKind::Voice), ..Default::default() })
         }
         fn soundboard(&self, guild_id: u64, sound_id: u64) -> Option<SoundboardMention> {
             (guild_id == 9 && sound_id == 77).then(|| SoundboardMention {
@@ -880,7 +880,7 @@ mod tests {
 
     #[test]
     fn channel_mention_icon_follows_channel_type() {
-        use crate::model::ChannelKind as K;
+        use phoenix_model::ChannelKind as K;
         let m = |kind, f: fn(&mut MentionChannel)| {
             let mut c = MentionChannel { kind: Some(kind), ..Default::default() };
             f(&mut c);

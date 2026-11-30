@@ -193,7 +193,7 @@ pub fn resolve(r: &dyn MentionResolver, m: &UrlMatch) -> Option<Resolved> {
                 l.guild(&g);
                 l.chevron();
             }
-            l.channel(&crate::t!("common.unknown_lower"), "hash");
+            l.channel(&phoenix_i18n::t!("common.unknown_lower"), "hash");
             italic = true;
         }
         Some(c) if c.guild.is_none() => {

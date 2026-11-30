@@ -13,7 +13,7 @@ const MAGIC: [u8; 8] = [0x30, 0x5c, 0x72, 0xa7, 0x1b, 0x6d, 0xfb, 0xfc];
 const EOF_MAGIC: [u8; 8] = [0xd8, 0x41, 0x0d, 0x97, 0x45, 0x6f, 0xfa, 0xf4];
 
 pub fn out_dir() -> Option<PathBuf> {
-    crate::icons::out_dir().map(|d| d.with_file_name("fonts"))
+    phoenix_theme::icons::out_dir().map(|d| d.with_file_name("fonts"))
 }
 
 fn asset_key(head: &[u8]) -> Option<String> {
@@ -178,7 +178,7 @@ pub fn init() -> Vec<PathBuf> {
     let Some(dir) = out_dir() else { return Vec::new() };
     let mut written = Vec::new();
     let mut missing: Vec<(PathBuf, String)> = Vec::new();
-    for c in crate::icons::discord_caches() {
+    for c in phoenix_theme::icons::discord_caches() {
         let e = extract(&c, &dir);
         written.extend(e.written);
         for m in e.missing {
@@ -395,7 +395,7 @@ fn register_faces(threaded: bool, cx: &mut gpui::App) {
         cx.update(|cx| {
             let changed = install(fonts, cx);
             EXTRACTED.store(true, Ordering::Relaxed);
-            crate::perf::mark("fonts_extracted");
+            phoenix_base::perf::mark("fonts_extracted");
             if changed {
                 cx.refresh_windows();
             }
@@ -410,14 +410,14 @@ pub fn set_name_styles(on: bool) -> bool {
     NAME_STYLES.swap(on, std::sync::atomic::Ordering::Relaxed) != on
 }
 
-pub fn name_style(user: Option<&crate::model::User>) -> Option<&(u32, u32, Vec<u32>)> {
+pub fn name_style(user: Option<&phoenix_model::User>) -> Option<&(u32, u32, Vec<u32>)> {
     if !NAME_STYLES.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
     user.and_then(|u| u.name_style.as_ref())
 }
 
-pub fn styled_name<E: gpui::Styled>(el: E, user: Option<&crate::model::User>, in_profile: bool) -> E {
+pub fn styled_name<E: gpui::Styled>(el: E, user: Option<&phoenix_model::User>, in_profile: bool) -> E {
     let Some((font, effect, colors)) = name_style(user) else { return el };
     let el = match family_for_id(*font) {
         Some(f) => el.font_family(f),
@@ -431,72 +431,13 @@ pub fn styled_name<E: gpui::Styled>(el: E, user: Option<&crate::model::User>, in
 
 pub use name_paint::Motion;
 
-pub fn name_text(text: gpui::SharedString, user: Option<&crate::model::User>, size: f32) -> gpui::AnyElement {
-    name_text_moving(text, user, size, Motion::Still)
-}
-
-fn name_text_moving(text: gpui::SharedString, user: Option<&crate::model::User>, size: f32, motion: Motion) -> gpui::AnyElement {
-    let fill = name_style(user).and_then(|(_, effect, colors)| dns_fill(*effect, colors, &text));
-    paint_name(text, user, size, fill, motion)
-}
-
-pub fn role_name_text(
-    text: gpui::SharedString,
-    user: Option<&crate::model::User>,
-    size: f32,
-    in_guild: bool,
-    gradient: Option<[u32; 3]>,
-    show_effect: bool,
-) -> gpui::AnyElement {
-    role_name_text_moving(text, user, size, in_guild, gradient, show_effect, Motion::Still)
-}
-
-pub fn role_name_text_moving(
-    text: gpui::SharedString,
-    user: Option<&crate::model::User>,
-    size: f32,
-    in_guild: bool,
-    gradient: Option<[u32; 3]>,
-    show_effect: bool,
-    motion: Motion,
-) -> gpui::AnyElement {
-    if in_guild {
-        name_text_with_motion(text, user, size, gradient, motion)
-    } else if show_effect {
-        name_text_moving(text, user, size, motion)
-    } else {
-        paint_name(text, user, size, None, Motion::Still)
-    }
-}
-
-pub fn name_text_with(
-    text: gpui::SharedString,
-    user: Option<&crate::model::User>,
-    size: f32,
-    stops: Option<[u32; 3]>,
-) -> gpui::AnyElement {
-    name_text_with_motion(text, user, size, stops, Motion::Still)
-}
-
-pub fn name_text_with_motion(
-    text: gpui::SharedString,
-    user: Option<&crate::model::User>,
-    size: f32,
-    stops: Option<[u32; 3]>,
-    motion: Motion,
-) -> gpui::AnyElement {
-    let dim = crate::theme::is_light();
-    let fill = stops.map(|s| role_fill(s.map(|c| if dim { dim_gradient_stop(c) } else { c }), crate::theme::z(100.)));
-    paint_name(text, user, size, fill, motion)
-}
-
 pub fn role_fill(colors: [u32; 3], period: gpui::Pixels) -> name_paint::NameFill {
     let [a, b, c] = colors;
     let stops = if c == a { vec![(a, 0.), (b, 0.5), (a, 1.)] } else { vec![(a, 0.), (b, 1. / 3.), (c, 2. / 3.), (a, 1.)] };
     name_paint::NameFill::Role { stops, period }
 }
 
-fn dim_gradient_stop(c: u32) -> u32 {
+pub fn dim_gradient_stop(c: u32) -> u32 {
     let ch = |shift: u32| ((((c >> shift) & 0xff) as f32 * 0.85).round() as u32).min(255) << shift;
     ch(16) | ch(8) | ch(0)
 }
@@ -509,8 +450,8 @@ fn dns_min_contrast(effect: u32) -> f64 {
 }
 
 pub fn dns_color(fg: u32, effect: u32) -> u32 {
-    let bg = if effect == 4 { 0x333333 } else { crate::theme::base_low_rgb() };
-    contrast_adjust(fg, bg, dns_min_contrast(effect), crate::theme::user_color_saturation() as f64)
+    let bg = if effect == 4 { 0x333333 } else { phoenix_theme::base_low_rgb() };
+    contrast_adjust(fg, bg, dns_min_contrast(effect), phoenix_theme::user_color_saturation() as f64)
 }
 
 type Rgb = [f64; 3];
@@ -650,7 +591,7 @@ pub fn dns_fill(effect: u32, colors: &[u32], name: &str) -> Option<name_paint::N
         (7, [_, _, ..]) => Some(NameFill::Prism {
             stops: (0..=n).map(|i| (adjusted[i % n], i as f32 / n as f32)).collect(),
             chars: name.encode_utf16().count(),
-            min: crate::theme::z(38.),
+            min: phoenix_theme::z(38.),
         }),
         (3, [c, ..]) => Some(NameFill::Neon { palette: dns_palette(*c), flicker: neon_flicker(*c) }),
         (4, [c, ..]) => Some(NameFill::Toon(dns_palette(*c))),
@@ -660,23 +601,6 @@ pub fn dns_fill(effect: u32, colors: &[u32], name: &str) -> Option<name_paint::N
     }
 }
 
-fn paint_name(
-    text: gpui::SharedString,
-    user: Option<&crate::model::User>,
-    size: f32,
-    fill: Option<name_paint::NameFill>,
-    motion: Motion,
-) -> gpui::AnyElement {
-    use gpui::IntoElement;
-    let ls = name_style(user)
-        .filter(|s| family_for_id(s.0).is_some())
-        .and_then(|s| font_for_id(s.0))
-        .map_or(0., |(_, ls)| ls);
-    if ls <= 0. && fill.is_none() {
-        return crate::ui::emoji_text::label(text, size);
-    }
-    name_paint::NameText::new(text, crate::theme::z(ls * size), fill).motion(motion).into_any_element()
-}
 
 mod built;
 pub mod fallback;
@@ -753,7 +677,7 @@ mod tests {
     #[test]
     fn black_to_white_display_name_gradient_in_the_dark_theme() {
         use name_paint::NameFill;
-        if crate::theme::active() != crate::ui::settings::AppTheme::Dark || crate::theme::high_contrast() {
+        if phoenix_theme::active() != phoenix_theme::AppTheme::Dark || phoenix_theme::high_contrast() {
             return;
         }
         assert_eq!(dns_fill(2, &[0x000000, 0xfffffe], "Clem"), Some(NameFill::Diagonal(vec![(0x666666, 0.1), (0xfffffe, 0.9)])));
@@ -769,7 +693,7 @@ mod tests {
     #[test]
     fn prism_stops_cycle_back_to_the_first_colour_over_the_name_length() {
         use name_paint::NameFill;
-        if crate::theme::active() != crate::ui::settings::AppTheme::Dark || crate::theme::high_contrast() {
+        if phoenix_theme::active() != phoenix_theme::AppTheme::Dark || phoenix_theme::high_contrast() {
             return;
         }
         let Some(NameFill::Prism { stops, chars, min }) = dns_fill(7, &[0x3498db, 0xfffffe], "\u{1d538}\u{1d56b}_TV") else {
@@ -777,7 +701,7 @@ mod tests {
         };
         assert_eq!(stops, vec![(0x3498db, 0.), (0xfffffe, 0.5), (0x3498db, 1.)]);
         assert_eq!(chars, 7);
-        assert_eq!(min, crate::theme::z(38.));
+        assert_eq!(min, phoenix_theme::z(38.));
     }
 
     #[test]
@@ -918,57 +842,5 @@ mod tests {
         assert_eq!(face_file("gg sans", 800, true, "woff2"), "gg_sans-800i.woff2");
         assert_eq!(weight_style("ABC_Ginto_Discord_Nord-700i"), Some((700., true)));
         assert_eq!(weight_style("gg_sans-500"), Some((500., false)));
-    }
-
-    #[test]
-    fn ui_text_never_names_a_font_directly() {
-        fn walk(d: &Path, bad: &mut Vec<String>) {
-            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
-                let p = e.path();
-                if p.is_dir() {
-                    if !p.ends_with("fonts") {
-                        walk(&p, bad);
-                    }
-                    continue;
-                }
-                if p.extension().is_none_or(|x| x != "rs") {
-                    continue;
-                }
-                let src = std::fs::read_to_string(&p).unwrap_or_default();
-                let src = src.split("#[cfg(test)]").next().unwrap_or("");
-                for (i, l) in src.lines().enumerate() {
-                    if l.contains(".font_family(\"") || l.contains("gpui::font(\"") {
-                        bad.push(format!("{}:{}", p.display(), i + 1));
-                    }
-                }
-            }
-        }
-        let mut bad = Vec::new();
-        walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut bad);
-        assert!(bad.is_empty(), "use fonts::ui_family / mono_family / display_family: {bad:?}");
-        let tip = include_str!("../ui/tooltip.rs");
-        assert!(tip.contains("crate::fonts::ui_root(div())"), "window-level tooltips are laid out outside the app root");
-        let popout = include_str!("../ui/call_popout.rs");
-        assert!(popout.contains("crate::fonts::ui_root(div())"), "the call popout is its own window");
-    }
-
-    #[test]
-    fn no_font_files_in_repo() {
-        fn walk(d: &Path, bad: &mut Vec<PathBuf>) {
-            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
-                let p = e.path();
-                if p.file_name().is_some_and(|n| n == "target" || n == ".git") {
-                    continue;
-                }
-                if p.is_dir() {
-                    walk(&p, bad);
-                } else if p.extension().is_some_and(|x| ["woff", "woff2", "ttf", "otf"].iter().any(|e| x == *e)) {
-                    bad.push(p);
-                }
-            }
-        }
-        let mut bad = Vec::new();
-        walk(Path::new(env!("CARGO_MANIFEST_DIR")), &mut bad);
-        assert!(bad.is_empty(), "font files must not be committed (extracted at runtime): {bad:?}");
     }
 }

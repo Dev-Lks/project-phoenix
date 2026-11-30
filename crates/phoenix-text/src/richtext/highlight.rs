@@ -14,7 +14,7 @@ pub enum Tok {
 
 impl Tok {
     pub fn color(self) -> u32 {
-        use crate::theme::{generated::idx, tok};
+        use phoenix_theme::{generated::idx, tok};
         tok(match self {
             Tok::Plain => idx::TEXT_CODE,
             Tok::Keyword => idx::TEXT_CODE_KEYWORD,

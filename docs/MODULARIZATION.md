@@ -211,11 +211,14 @@ Integrator step times (`Finished` lines of `~/.local/share/phoenix-queue/logs/ba
 
 | Batch | Crates split | clippy | test build |
 |---|---|---|---|
-| 16:00 to 17:40 (8 batches) | none | 1 min 16 to 2 min 06 | 1 min 44 to 2 min 57 |
+| 16:00 to 17:40 (8 batches) | none | 1 min 16 to 2 min 06, median 1 min 26 | 1 min 44 to 2 min 57, median 1 min 56 |
 | batch-183336 (step 1 merged) | phoenix-base | 1 min 02 (+ hot-reload pass 1 min 47) | 1 min 05 to 1 min 24 |
 
 | batch-184712 / 185555 (steps 2, 3 in flight) | phoenix-base | 1 min 12 to 1 min 32 | 48 s to 1 min 18 |
 | batch-190412 (first batch after step 3) | base, i18n, theme | 2 min 42 | 2 min 21 |
+| 7 batches 19:49 to 20:38 (step 4a merged 19:30) | base, i18n, theme, model | 1 min 00 to 1 min 27, median 1 min 07 | 1 min 19 to 2 min 09, median 1 min 49 (one batch 3 min 30 with extra examples) |
 
 The first batch after step 3 also rebuilt the three new crates and the test binaries from scratch, so it is not representative; later batches will show the steady-state cost. Expected gain until step 6 stays modest (about -15 % on UI edits, see "Estimated gain"); theme, icons and translation edits no longer re-type-check `generated.rs` with phoenix-app.
 Deviation from the plan: `fonts` stays in phoenix-app until step 4 because it still names `model::User`; `theme::sync`, `presence_color` and `FONT_UI`/`FONT_MONO` stay in a thin `theme.rs` in phoenix-app over `pub use phoenix_theme::*`.
+
+So far: clippy about -20 % (median 1 min 26 to 1 min 07), test build about -6 %, as estimated for leaf extraction. Step 4b moves markdown, richtext, search_highlight, emoji parsing and fonts into phoenix-text; the name-text helpers that need `ui::emoji_text` stay in a thin `fonts.rs` in phoenix-app.

@@ -7,11 +7,10 @@ use gpui::{
     font, px,
 };
 
-use crate::{
-    markdown::{self, Block, Inline, Mention, MentionResolver, Style},
-    model::Id,
-    theme::{FONT_MONO, FONT_UI, Palette, c, ca, generated::idx, tok},
-};
+use phoenix_model::Id;
+use phoenix_theme::{Palette, c, ca, generated::idx, tok};
+
+use crate::markdown::{self, Block, Inline, Mention, MentionResolver, Style};
 
 pub const CHANNEL_ICON_TOKEN: &str = "\u{1}channel-icon";
 pub const LINK_TOKEN: &str = "\u{1}link:";
@@ -114,7 +113,7 @@ pub fn code_runs(code: &str, lang: Option<&str>) -> Vec<TextRun> {
         .into_iter()
         .map(|(r, t)| TextRun {
             len: r.len(),
-            font: font(FONT_MONO()),
+            font: font(crate::fonts::mono_family()),
             color: c(t.color()),
             background_color: None,
             underline: None,
@@ -124,7 +123,7 @@ pub fn code_runs(code: &str, lang: Option<&str>) -> Vec<TextRun> {
 }
 
 pub fn ui_font() -> Font {
-    Font { fallbacks: Some(crate::fonts::ui_fallbacks()), ..font(FONT_UI()) }
+    Font { fallbacks: Some(crate::fonts::ui_fallbacks()), ..font(crate::fonts::ui_family()) }
 }
 
 pub fn highlight_for(style: Style, revealed: bool) -> HighlightStyle {
@@ -146,7 +145,7 @@ pub fn highlight_for(style: Style, revealed: bool) -> HighlightStyle {
     if style.has(Style::LINK) {
         h.color = Some(c(tok(idx::TEXT_LINK)));
     }
-    if style.has(Style::UNDERLINE) || (style.has(Style::LINK) && crate::ui::settings::effects::underline_links()) {
+    if style.has(Style::UNDERLINE) || (style.has(Style::LINK) && phoenix_base::prefs::underline_links()) {
         h.underline = Some(UnderlineStyle { thickness: px(1.), color: h.color, wavy: false });
     }
     if style.has(Style::STRIKE) {
@@ -164,7 +163,7 @@ pub fn highlight_for(style: Style, revealed: bool) -> HighlightStyle {
 }
 
 fn run_for(len: usize, style: Style, revealed: bool, base: Hsla, ui: &Font) -> TextRun {
-    let mut f = if style.has(Style::CODE) { font(FONT_MONO()) } else { ui.clone() };
+    let mut f = if style.has(Style::CODE) { font(crate::fonts::mono_family()) } else { ui.clone() };
     if style.has(Style::BOLD) {
         f.weight = FontWeight::BOLD;
     }
@@ -192,7 +191,7 @@ fn run_for(len: usize, style: Style, revealed: bool, base: Hsla, ui: &Font) -> T
     if style.has(Style::LINK) {
         color = c(tok(idx::TEXT_LINK));
     }
-    let link_ul = style.has(Style::LINK) && crate::ui::settings::effects::underline_links();
+    let link_ul = style.has(Style::LINK) && phoenix_base::prefs::underline_links();
     let underline = (style.has(Style::UNDERLINE) || link_ul).then(|| UnderlineStyle {
         thickness: px(1.),
         color: Some(color),
@@ -225,7 +224,7 @@ pub fn rich_inline(inline: &Inline, revealed: &dyn Fn(usize) -> bool, base: Hsla
     let mut click_targets = Vec::new();
     let ui = ui_font();
     for s in &inline.spans {
-        let rev = s.spoiler.is_some_and(|i| crate::ui::settings::effects::spoilers_always() || revealed(i));
+        let rev = s.spoiler.is_some_and(|i| phoenix_base::prefs::spoilers_always() || revealed(i));
         runs.push(run_for(s.range.len(), s.style, rev, base, &ui));
         if let Some(sp) = s.spoiler
             && !rev
@@ -382,7 +381,7 @@ fn color_role_mentions(parsed: &[Block], blocks: &mut [RBlock], r: &dyn MentionR
             if let Some(Mention::Role(id)) = s.mention
                 && let Some(rgb) = r.role_color(id).filter(|&v| v != 0)
             {
-                let col: Hsla = gpui::rgb(crate::theme::user_color(rgb)).into();
+                let col: Hsla = gpui::rgb(phoenix_theme::user_color(rgb)).into();
                 run.color = col;
                 run.background_color = Some(Hsla { a: 0.1, ..col });
             }
@@ -495,7 +494,7 @@ pub fn emoji_ranges(text: &str) -> Vec<(Range<usize>, SharedString)> {
     if text.is_ascii() && !text.as_bytes().contains(&b'<') {
         return Vec::new();
     }
-    let custom = crate::media::emoji::find_custom(text);
+    let custom = crate::emoji::find_custom(text);
     let mut out: Vec<(Range<usize>, SharedString)> = Vec::new();
     let mut ci = custom.iter().peekable();
     let mut i = 0;
@@ -509,7 +508,7 @@ pub fn emoji_ranges(text: &str) -> Vec<(Range<usize>, SharedString)> {
             i = r.end;
             continue;
         }
-        if let Some(end) = crate::media::emoji::unicode_emoji_at(text, i) {
+        if let Some(end) = crate::emoji::unicode_emoji_at(text, i) {
             out.push((i..end, text[i..end].to_owned().into()));
             i = end;
             continue;
