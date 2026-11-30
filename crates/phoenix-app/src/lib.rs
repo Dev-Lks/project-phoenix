@@ -139,6 +139,7 @@ pub fn open_main_window(backend: Arc<dyn backend::Backend>, cx: &mut App) -> Opt
         tray::set_target(cx, view.downgrade());
         deeplink::set_target(view.downgrade(), cx);
         streamer::watch(view.downgrade(), cx);
+        ui::device_suggest::watch(view.downgrade(), cx);
         tts::enable_output();
         let weak = view.downgrade();
         window.on_window_should_close(cx, move |w, cx| {
