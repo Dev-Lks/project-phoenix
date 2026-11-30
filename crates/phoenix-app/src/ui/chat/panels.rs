@@ -799,18 +799,13 @@ fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, width: gpui::Pixel
             }
         }
         let mut pills = div().flex().items_center().flex_wrap().gap(z(4.));
-        let mut shown = 0;
-        for (ix, r) in m.reactions.iter().enumerate() {
-            if shown >= max {
-                break;
-            }
+        for (ix, r) in m.reactions.iter().enumerate().take(max) {
             if r.burst_count > 0 {
                 pills = pills.child(super::message_ext::burst_pill(app, &entity, m, ix, r));
             }
             if r.count > 0 {
                 pills = pills.child(super::message_ext::normal_pill(app, &entity, m, ix, r));
             }
-            shown += 1;
         }
         if has {
             reacts = reacts.child(pills);
@@ -848,7 +843,7 @@ fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, width: gpui::Pixel
                 .text_size(z(14.))
                 .line_height(z(16.))
                 .font_weight(FontWeight::MEDIUM)
-                .child(icon(ChatIcon::AddReaction, 18., gpui::Hsla::from(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))))
+                .child(icon(ChatIcon::AddReaction, 18., c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
                 .when(!has, |d| d.child(crate::t!("forum.add_reaction")))
                 .on_click(cx.listener(move |a, _, _, cx| a.open_emoji_picker(EmojiTarget::Reaction { channel: ch_id, msg: mid }, cx))),
         );
