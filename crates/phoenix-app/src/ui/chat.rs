@@ -1305,6 +1305,9 @@ pub(crate) fn message(
             }
         }
         media_actions::set_owner(None);
+        for (i, _) in msg.attachments.iter().enumerate().filter(|(_, a)| matches!(a.kind, AttachmentKind::Image)) {
+            selection::note_image(id.0, i, crate::t!("a11y.image"));
+        }
     }
     let spoilered = !msg.embeds.is_empty() && msg.content.contains("||") && crate::markdown::has_spoiler_link(&msg.content);
     if !msg.embeds.is_empty() {
@@ -1523,7 +1526,7 @@ pub(crate) fn message(
                 let motion = if hovered { crate::fonts::Motion::Loop } else { crate::fonts::Motion::Still };
                 let name_len = name.len();
                 selection::note(id.0, selection::AUTHOR_BLOCK, name.clone(), &[]);
-                selection::note_header(id.0, author.and_then(|u| u.tag.as_ref()).map(|t| t.0.as_ref()), (!compact).then_some(&r.time_full));
+                selection::note_header(id.0, author.and_then(|u| u.tag.as_ref()).map(|t| t.0.as_ref()), if compact { &r.time_short } else { &r.time_full }, compact);
                 if author_role_gradient.is_none() {
                     let run = gpui::TextRun {
                         len: name_len,
@@ -1647,7 +1650,14 @@ pub(crate) fn message(
                             .text_size(fz(11.))
                             .text_color(tk(idx::TEXT_MUTED))
                             .tooltip(time_tooltip(ts))
-                            .child(r.time_short.clone()),
+                            .child(selection::selectable(
+                                id.0,
+                                selection::COMPACT_TIME_BLOCK,
+                                1,
+                                r.time_short.clone(),
+                                gpui::Font { family: crate::theme::FONT_UI().into(), ..Default::default() },
+                                tk(idx::TEXT_MUTED),
+                            )),
                     )
                     .when(compact_avatars, |d| {
                         d.child(
@@ -1666,7 +1676,7 @@ pub(crate) fn message(
                     })
                     .children(author_name)
                     .when_some(author.and_then(|u| u.tag.clone()), |d, tg| {
-                        d.child(crate::ui::tag_popout::clickable(server_tag_chip(&tg, false), ("msg-tag-c", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
+                        d.child(crate::ui::tag_popout::clickable(server_tag_chip(&tg, false).when(selection::spanned(id.0, selection::TAG_BLOCK), |d| d.bg(selection::selection_bg())), ("msg-tag-c", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
                     })
                     .when_some(app.author_role_icon(msg.author), |d, u| d.child(role_icon(u)))
                     .when(app.is_new_member(msg.author), |d| d.child(new_member_badge(msg.id)))
@@ -1726,7 +1736,7 @@ pub(crate) fn message(
                         .min_h(fz(22.))
                         .children(author_name)
                         .when_some(author.and_then(|u| u.tag.clone()), |d, tg| {
-                            d.child(crate::ui::tag_popout::clickable(server_tag_chip(&tg, false), ("msg-tag", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
+                            d.child(crate::ui::tag_popout::clickable(server_tag_chip(&tg, false).when(selection::spanned(id.0, selection::TAG_BLOCK), |d| d.bg(selection::selection_bg())), ("msg-tag", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
                         })
                         .when_some(app.author_role_icon(msg.author), |d, u| d.child(role_icon(u)))
                     .when(app.is_new_member(msg.author), |d| d.child(new_member_badge(msg.id)))
@@ -1745,7 +1755,14 @@ pub(crate) fn message(
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(tk(idx::CHAT_TEXT_MUTED))
                                 .tooltip(time_tooltip(ts))
-                                .child(r.time_full.clone()),
+                                .child(selection::selectable(
+                                    id.0,
+                                    selection::TIME_BLOCK,
+                                    selection::TIME_PREFIX,
+                                    r.time_full.clone(),
+                                    gpui::Font { family: crate::theme::FONT_UI().into(), weight: FontWeight::MEDIUM, ..Default::default() },
+                                    tk(idx::CHAT_TEXT_MUTED),
+                                )),
                         ),
                 )
             })

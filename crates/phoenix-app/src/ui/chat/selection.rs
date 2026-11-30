@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use gpui::{
-    App, Bounds, DispatchPhase, Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString,
+    App, Bounds, DispatchPhase, Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, SharedString,
     Styled, TextLayout, TextRun, Window, canvas,
 };
 
@@ -38,6 +38,7 @@ struct Block {
     text: SharedString,
     swaps: Vec<(Range<usize>, SharedString)>,
     inline: bool,
+    glue_next: bool,
 }
 
 thread_local! {
@@ -75,10 +76,14 @@ pub fn selection_bg() -> Hsla {
 
 pub const SELECTION_RGBA: u32 = 0x0041c6cc;
 pub const REPLY_BLOCK: usize = 0;
-pub const AUTHOR_BLOCK: usize = 1;
-pub const TAG_BLOCK: usize = 2;
-pub const TIME_BLOCK: usize = 3;
-pub const BODY_BASE: usize = 4;
+pub const COMPACT_TIME_BLOCK: usize = 1;
+pub const AUTHOR_BLOCK: usize = 2;
+pub const TAG_BLOCK: usize = 3;
+pub const TIME_BLOCK: usize = 4;
+pub const COLON_BLOCK: usize = 5;
+pub const BODY_BASE: usize = 6;
+pub const ATTACH_BASE: usize = 5_000;
+pub const TIME_PREFIX: usize = " — ".len();
 pub const EMBED_BASE: usize = 10_000;
 pub const EMBED_STRIDE: usize = 1_000;
 
@@ -110,7 +115,7 @@ pub fn note(msg: u64, block: usize, text: SharedString, emoji: &[(Range<usize>, 
             (r.clone(), shown)
         })
         .collect();
-    TEXTS.with(|t| t.borrow_mut().insert((msg, block), Block { text, swaps, inline: false }));
+    TEXTS.with(|t| t.borrow_mut().insert((msg, block), Block { text, swaps, inline: false, glue_next: false }));
 }
 
 pub fn tag_copy_text(tag: &str) -> SharedString {
@@ -121,28 +126,67 @@ pub fn time_copy_text(time: &str) -> SharedString {
     format!(" — {time}").into()
 }
 
-pub fn note_header(msg: u64, tag: Option<&str>, time: Option<&SharedString>) {
+fn put(t: &mut BTreeMap<(u64, usize), Block>, msg: u64, block: usize, text: Option<SharedString>, inline: bool, glue_next: bool) {
+    match text {
+        Some(text) => t.insert((msg, block), Block { text, swaps: Vec::new(), inline, glue_next }),
+        None => t.remove(&(msg, block)),
+    };
+}
+
+pub fn note_header(msg: u64, tag: Option<&str>, time: &SharedString, compact: bool) {
     TEXTS.with(|t| {
-        let mut t = t.borrow_mut();
-        match tag {
-            Some(tag) => t.insert((msg, TAG_BLOCK), Block { text: tag_copy_text(tag), swaps: Vec::new(), inline: true }),
-            None => t.remove(&(msg, TAG_BLOCK)),
-        };
-        match time {
-            Some(time) => t.insert((msg, TIME_BLOCK), Block { text: time_copy_text(time), swaps: Vec::new(), inline: true }),
-            None => t.remove(&(msg, TIME_BLOCK)),
-        };
+        let t = &mut *t.borrow_mut();
+        put(t, msg, TAG_BLOCK, tag.map(tag_copy_text), true, false);
+        if compact {
+            put(t, msg, COMPACT_TIME_BLOCK, Some(format!("[{time}] ").into()), false, true);
+            put(t, msg, TIME_BLOCK, None, true, false);
+            put(t, msg, COLON_BLOCK, Some(": ".into()), true, true);
+        } else {
+            put(t, msg, COMPACT_TIME_BLOCK, None, false, false);
+            put(t, msg, TIME_BLOCK, Some(time_copy_text(time)), true, false);
+            put(t, msg, COLON_BLOCK, None, true, false);
+        }
     });
 }
 
 pub fn note_reply(msg: u64, tag: Option<&str>) {
-    TEXTS.with(|t| {
-        let mut t = t.borrow_mut();
-        match tag {
-            Some(tag) => t.insert((msg, REPLY_BLOCK), Block { text: tag_copy_text(tag), swaps: Vec::new(), inline: false }),
-            None => t.remove(&(msg, REPLY_BLOCK)),
-        };
-    });
+    TEXTS.with(|t| put(&mut t.borrow_mut(), msg, REPLY_BLOCK, tag.map(tag_copy_text), false, false));
+}
+
+pub fn note_image(msg: u64, index: usize, alt: SharedString) {
+    TEXTS.with(|t| put(&mut t.borrow_mut(), msg, ATTACH_BASE + index, Some(alt), false, false));
+}
+
+pub fn selectable(msg: u64, block: usize, start: usize, text: SharedString, font: gpui::Font, color: Hsla) -> gpui::AnyElement {
+    let len = text.len();
+    let run = TextRun { len, font, color, background_color: None, underline: None, strikethrough: None };
+    let st = gpui::StyledText::new(text).with_runs(highlight(msg, block, start, len, vec![run]));
+    let probe = probe(st.layout().clone(), msg, block, start, len);
+    gpui::div().relative().child(st).child(probe).into_any_element()
+}
+
+pub fn spanned(msg: u64, block: usize) -> bool {
+    let len = TEXTS.with(|t| t.borrow().get(&(msg, block)).map(|b| b.text.len()));
+    len.is_some_and(|len| range_in(msg, block, 0, len).is_some())
+}
+
+pub fn html_for(text: &str) -> String {
+    let mut out = String::from("<meta charset='utf-8'>");
+    for (i, line) in text.split('\n').enumerate() {
+        if i > 0 {
+            out.push_str("<br>");
+        }
+        for c in line.chars() {
+            match c {
+                '&' => out.push_str("&amp;"),
+                '<' => out.push_str("&lt;"),
+                '>' => out.push_str("&gt;"),
+                '"' => out.push_str("&quot;"),
+                c => out.push(c),
+            }
+        }
+    }
+    out
 }
 
 fn ordered() -> Option<(Pos, Pos)> {
@@ -406,21 +450,23 @@ fn slice(b: &Block, from: usize, to: usize) -> String {
 
 pub fn selected_text() -> Option<String> {
     let (a, b) = ordered()?;
-    let parts: Vec<(bool, String)> = TEXTS.with(|t| {
+    let parts: Vec<(bool, bool, String)> = TEXTS.with(|t| {
         t.borrow()
             .range((a.msg, a.block)..=(b.msg, b.block))
             .map(|(&(msg, block), blk)| {
                 let from = if (msg, block) == (a.msg, a.block) { a.ix } else { 0 };
                 let to = if (msg, block) == (b.msg, b.block) { b.ix } else { usize::MAX };
-                (blk.inline, slice(blk, from, to))
+                (blk.inline, blk.glue_next, slice(blk, from, to))
             })
             .collect()
     });
     let mut out = String::new();
-    for (i, (inline, s)) in parts.iter().enumerate() {
-        if i > 0 && !inline {
+    let mut glued = false;
+    for (i, (inline, glue_next, s)) in parts.iter().enumerate() {
+        if i > 0 && !inline && !glued {
             out.push('\n');
         }
+        glued = *glue_next;
         out.push_str(s);
     }
     (!out.is_empty()).then_some(out)
@@ -429,7 +475,8 @@ pub fn selected_text() -> Option<String> {
 pub fn copy(cx: &mut App) -> bool {
     match selected_text() {
         Some(s) => {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(s));
+            let html = html_for(&s);
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string_with_html(s, html));
             true
         }
         None => false,
@@ -526,16 +573,39 @@ mod tests {
     fn copies_headers_like_the_client() {
         begin_frame(Some(8));
         note(1, AUTHOR_BLOCK, "./3ds".into(), &[]);
-        note_header(1, None, Some(&"23:07".into()));
+        note_header(1, None, &"23:07".into(), false);
         note(1, BODY_BASE, "Broooooo it’s very goood".into(), &[]);
         note(2, BODY_BASE, "<:on_firee:9>".into(), &[(0..13, "<:on_firee:9>".into())]);
         note_reply(3, Some("GLAD"));
         note(3, AUTHOR_BLOCK, "Clem".into(), &[]);
-        note_header(3, Some("ROOT"), Some(&"23:11".into()));
+        note_header(3, Some("ROOT"), &"23:11".into(), false);
         note(3, BODY_BASE, "1:1 Discord".into(), &[]);
         set_for_test(Some(8), p(1, AUTHOR_BLOCK, 0), p(3, BODY_BASE, 3));
         assert_eq!(selected_text().as_deref(), Some("./3ds — 23:07\nBroooooo it’s very goood\n:on_firee:\n [GLAD], \nClem [ROOT],  — 23:11\n1:1"));
         set_for_test(Some(8), p(1, BODY_BASE, 9), p(3, AUTHOR_BLOCK, 4));
         assert_eq!(selected_text().as_deref(), Some("it’s very goood\n:on_firee:\n [GLAD], \nClem"));
+    }
+
+    #[test]
+    fn copies_compact_headers_inline_and_image_alts() {
+        begin_frame(Some(9));
+        note(1, AUTHOR_BLOCK, "Clem".into(), &[]);
+        note_header(1, Some("ROOT"), &"23:11".into(), true);
+        note(1, BODY_BASE, "hi".into(), &[]);
+        note_image(1, 0, "Image".into());
+        note(2, AUTHOR_BLOCK, "Yohan".into(), &[]);
+        note_header(2, None, &"23:12".into(), true);
+        note(2, BODY_BASE, "ok".into(), &[]);
+        set_for_test(Some(9), p(1, COMPACT_TIME_BLOCK, 0), p(2, BODY_BASE, 2));
+        assert_eq!(selected_text().as_deref(), Some("[23:11] Clem [ROOT], : hi\nImage\n[23:12] Yohan: ok"));
+        set_for_test(Some(9), p(1, TAG_BLOCK, 2), p(1, BODY_BASE, 2));
+        assert_eq!(selected_text().as_deref(), Some("ROOT], : hi"));
+        assert!(spanned(1, TAG_BLOCK));
+        assert!(!spanned(2, TAG_BLOCK));
+    }
+
+    #[test]
+    fn html_flavour_escapes_and_breaks_lines() {
+        assert_eq!(html_for("a <b>\n& c"), "<meta charset='utf-8'>a &lt;b&gt;<br>&amp; c");
     }
 }
