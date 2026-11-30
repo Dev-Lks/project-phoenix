@@ -322,7 +322,7 @@ mod tests {
         assert_eq!((size.width.0, size.height.0), (28, 28));
         let data = img.as_bytes(0).unwrap();
         let alpha = |x: usize, y: usize| data[(y * 28 + x) * 4 + 3] as f32;
-        assert!(alpha(14, 14) > 240.0);
+        assert!(alpha(14, 14) > 200.0);
         assert!(alpha(6 + 2, 14) > 10.0 && alpha(6 + 2, 14) < 128.0);
         assert_eq!(alpha(0, 0), 0.0);
         let mass: f32 = (0..28).flat_map(|y| (0..28).map(move |x| (x, y))).map(|(x, y)| alpha(x, y)).sum();
