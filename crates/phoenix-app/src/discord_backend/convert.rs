@@ -1596,6 +1596,7 @@ impl Adapter {
                 if let Some(g) = data.get("guild_id").and_then(snowflake_value) {
                     self.prefs.mutes.apply_guild_entry(g, data);
                     self.guild_state(cache, api::Snowflake(g), &mut out);
+                    out.push(AppEvent::GuildMutes(Id(g)));
                 }
             }
             GatewayEvent::Fatal { code, reason } => {

@@ -152,6 +152,7 @@ pub enum AppEvent {
     GuildChannels { guild: Id, channels: Vec<Channel> },
     GuildRoles { guild: Id, roles: Vec<Role> },
     GuildUnread { guild: Id, unread: bool, mentions: u32 },
+    GuildMutes(Id),
     GuildCreate { guild: Guild, channels: Vec<Channel>, roles: Vec<Role> },
     GuildDelete(Id),
     DmUpsert(Channel),

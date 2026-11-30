@@ -1358,6 +1358,10 @@ impl PhoenixApp {
                 }
                 crate::ui::modals::server_settings::roles_changed(self, guild, cx);
             }
+            AppEvent::GuildMutes(guild) => {
+                crate::ui::nav_menus::forget_local_guild_mute(guild);
+                self.inbox_mutes_changed(cx);
+            }
             AppEvent::GuildUnread { guild, unread, mentions } => {
                 if let Some(g) = self.guilds.iter_mut().find(|g| g.id == guild) {
                     g.unread = unread;

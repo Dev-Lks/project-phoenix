@@ -213,14 +213,40 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub(crate) fn load_next_unread(&mut self, cx: &mut Context<Self>) {
-        use crate::ui::inbox_unreads::{FETCH_LIMIT, Kind, shown_messages};
-        let i = &mut self.parity.inbox;
-        if i.unreads_loading {
+    pub(crate) fn inbox_hides(&self, channel: Id) -> bool {
+        crate::ui::inbox_unreads::muted_in_inbox(
+            channel,
+            |c| self.channels.get(&c).map(|c| (c.guild, c.parent, c.muted)),
+            |g| crate::ui::nav_menus::guild_muted(self, g),
+        )
+    }
+
+    pub(crate) fn inbox_mutes_changed(&mut self, cx: &mut Context<Self>) {
+        let i = &self.parity.inbox;
+        if !i.open || i.tab != InboxTab::Unreads {
             return;
         }
-        let Some(card) = i.unreads.iter().find(|c| !c.loaded) else { return };
+        let order = crate::ui::server_bar::flat_guild_order(self);
+        let fresh: Vec<_> = self.backend.inbox_unreads(&order).into_iter().filter(|e| !self.inbox_hides(e.channel)).collect();
+        let collapsed_set = &self.prefs.local.collapsed_in_inbox;
+        let i = &mut self.parity.inbox;
+        let current = std::mem::take(&mut i.unreads);
+        i.unreads = crate::ui::inbox_unreads::merged(current, |c| c.entry.channel, fresh, |entry| {
+            let collapsed = collapsed_set.contains(&entry.channel.0);
+            crate::commands::state::UnreadCard { loaded: entry.kind != crate::ui::inbox_unreads::Kind::Messages, entry, msgs: Vec::new(), more: false, error: None, collapsed }
+        });
+        self.load_next_unread(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn load_next_unread(&mut self, cx: &mut Context<Self>) {
+        use crate::ui::inbox_unreads::{FETCH_LIMIT, Kind, shown_messages};
+        if self.parity.inbox.unreads_loading {
+            return;
+        }
+        let Some(card) = self.parity.inbox.unreads.iter().find(|c| !c.loaded && !self.inbox_hides(c.entry.channel)) else { return };
         let entry = card.entry.clone();
+        let i = &mut self.parity.inbox;
         i.unreads_loading = true;
         let generation = i.unreads_gen;
         let fut = self.backend.load_messages_at(entry.channel, crate::backend::HistoryAt::Around(entry.oldest_read), FETCH_LIMIT);
@@ -1538,12 +1564,13 @@ fn inbox(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let scroller = |l: gpui::Stateful<gpui::Div>| l.pt(z(16.)).pl(z(16.)).pr(z(24.));
     match i.tab {
         InboxTab::Mentions => {
-            if i.mentions.is_empty() && !i.loading {
+            let shown: Vec<&Message> = i.mentions.iter().filter(|m| !app.inbox_hides(m.channel)).collect();
+            if shown.is_empty() && !i.loading {
                 list = list.child(caught_up(None));
             } else {
                 list = scroller(list);
             }
-            for (ix, m) in i.mentions.iter().enumerate() {
+            for (ix, m) in shown.into_iter().enumerate() {
                 let id = m.id;
                 list = list.child(message_entry(app, m, ix, cx, "check", move |a, cx| a.dismiss_mention(id, cx)));
             }
@@ -1643,14 +1670,15 @@ fn inbox(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
             ));
         }
         InboxTab::Unreads => {
-            if i.unreads.is_empty() {
+            let shown: Vec<&crate::commands::state::UnreadCard> = i.unreads.iter().filter(|c| !app.inbox_hides(c.entry.channel)).collect();
+            if shown.is_empty() {
                 list = list.child(caught_up(Some(crate::t!("inbox.unreads_tip"))));
             } else {
                 list = scroller(list);
             }
             let mut prev_sort = None;
             let mut ix = 0;
-            for card in i.unreads.iter().filter(|c| c.loaded) {
+            for card in shown.into_iter().filter(|c| c.loaded) {
                 let sort = card.entry.sort;
                 if prev_sort != Some(sort) {
                     let label = match sort {

@@ -133,9 +133,69 @@ pub fn shown_messages(e: &Entry, mut fetched: Vec<Message>) -> (Vec<Message>, bo
     (fetched, more)
 }
 
+pub fn muted_in_inbox(channel: Id, lookup: impl Fn(Id) -> Option<(Option<Id>, Option<Id>, bool)>, guild_muted: impl Fn(Id) -> bool) -> bool {
+    let mut cur = lookup(channel);
+    if let Some((Some(g), _, _)) = cur
+        && guild_muted(g)
+    {
+        return true;
+    }
+    for _ in 0..3 {
+        let Some((_, parent, muted)) = cur else { return false };
+        if muted {
+            return true;
+        }
+        cur = parent.and_then(&lookup);
+    }
+    false
+}
+
+pub fn merged<T>(mut current: Vec<T>, key: impl Fn(&T) -> Id, fresh: Vec<Entry>, make: impl Fn(Entry) -> T) -> Vec<T> {
+    let mut out = Vec::with_capacity(current.len().max(fresh.len()));
+    for e in fresh {
+        match current.iter().position(|c| key(c) == e.channel) {
+            Some(ix) => out.push(current.remove(ix)),
+            None => out.push(make(e)),
+        }
+    }
+    out.extend(current);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn muted_guilds_categories_and_channels_hide_their_entries() {
+        let chans = |id: Id| match id.0 {
+            10 => Some((Some(Id(1)), Some(Id(20)), false)),
+            11 => Some((Some(Id(2)), Some(Id(21)), false)),
+            12 => Some((Some(Id(2)), None, true)),
+            13 => Some((Some(Id(2)), Some(Id(11)), false)),
+            20 => Some((Some(Id(1)), None, false)),
+            21 => Some((Some(Id(2)), None, true)),
+            _ => None,
+        };
+        let guild_one_muted = |g: Id| g == Id(1);
+        assert!(muted_in_inbox(Id(10), chans, guild_one_muted));
+        assert!(muted_in_inbox(Id(11), chans, |_| false));
+        assert!(muted_in_inbox(Id(12), chans, |_| false));
+        assert!(muted_in_inbox(Id(13), chans, |_| false));
+        assert!(!muted_in_inbox(Id(10), chans, |_| false));
+        assert!(!muted_in_inbox(Id(99), chans, guild_one_muted));
+    }
+
+    #[test]
+    fn unmuting_brings_back_entries_in_order_and_keeps_loaded_ones() {
+        let e = |c: u64| Entry { channel: Id(c), guild: None, kind: Kind::Messages, oldest_read: Id(0), newest: Id(c), mentions: 0, sort: 5 };
+        let current = vec![(e(1), true), (e(3), true)];
+        let out = merged(current, |c| c.0.channel, vec![e(1), e(2), e(3)], |x| (x, false));
+        let got: Vec<(u64, bool)> = out.iter().map(|(x, loaded)| (x.channel.0, *loaded)).collect();
+        assert_eq!(got, vec![(1, true), (2, false), (3, true)]);
+        let kept = merged(vec![(e(4), true)], |c| c.0.channel, vec![e(2)], |x| (x, false));
+        assert_eq!(kept.iter().map(|c| c.0.channel.0).collect::<Vec<_>>(), vec![2, 4]);
+    }
 
     const NOW: u64 = 1_795_000_000_000;
 

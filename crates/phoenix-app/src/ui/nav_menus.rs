@@ -167,7 +167,11 @@ fn stored_level(app: &PhoenixApp, guild: Option<Id>, channel: Option<Id>) -> Opt
     })
 }
 
-fn guild_muted(app: &PhoenixApp, g: Id) -> bool {
+pub(crate) fn forget_local_guild_mute(g: Id) {
+    MUTED_GUILDS.with(|m| m.borrow_mut().remove(&g));
+}
+
+pub(crate) fn guild_muted(app: &PhoenixApp, g: Id) -> bool {
     MUTED_GUILDS.with(|m| m.borrow().get(&g).copied()).unwrap_or_else(|| {
         app.backend.notify_prefs().is_some_and(|p| p.is_guild_muted(Some(g.0)))
     })
@@ -946,6 +950,7 @@ impl PhoenixApp {
         }
         self.rebuild_sidebar();
         self.nav_request(NavRequest::Mute { guild, channel, muted, secs }, cx, |_, _, _| {});
+        self.inbox_mutes_changed(cx);
         cx.notify();
     }
 }
