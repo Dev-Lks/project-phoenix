@@ -683,10 +683,10 @@ fn reply_line(app: &PhoenixApp, m: &Message, entity: &gpui::Entity<PhoenixApp>) 
                 .map(|r| match crate::ui::chat::reply_placeholder(app, m.reply_ref.as_deref(), m.reply_voice, preview.trim().is_empty()) {
                     (Some(k), trailing) => r
                         .child(div().flex_initial().min_w_0().truncate().italic().pr(z(2.)).child(crate::t!(k)))
-                        .when_some(trailing, |r, t| r.child(crate::ui::call_toasts::trailing_icon(t))),
+                        .when_some(trailing, |r, t| r.child(crate::ui::call_toasts::themed_trailing_icon(t))),
                     (None, trailing) => r
                         .child(div().flex_initial().min_w_0().truncate().child(preview))
-                        .when_some(trailing, |r, t| r.child(crate::ui::call_toasts::trailing_icon(t))),
+                        .when_some(trailing, |r, t| r.child(crate::ui::call_toasts::themed_trailing_icon(t))),
                 })
         }
         None => row

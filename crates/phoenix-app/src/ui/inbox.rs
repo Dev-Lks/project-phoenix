@@ -1035,7 +1035,7 @@ fn reply_line(app: &PhoenixApp, m: &Message, guild: Option<Id>) -> Option<AnyEle
                     .when(empty, |d| d.italic().pr(z(2.)))
                     .child(crate::ui::emoji_text::label_with_custom(text, 14.)),
             )
-            .when_some(trailing, |d, t| d.child(crate::ui::call_toasts::trailing_icon(t)))
+            .when_some(trailing, |d, t| d.child(crate::ui::call_toasts::themed_trailing_icon(t)))
             .into_any_element(),
     )
 }
