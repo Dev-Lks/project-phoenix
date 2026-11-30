@@ -387,8 +387,12 @@ pub fn move_role(order: &[u64], id: u64, to: usize) -> Vec<u64> {
     v
 }
 
+fn my_role_ids(app: &PhoenixApp, s: &State) -> Vec<u64> {
+    app.members.get(&s.guild).and_then(|m| m.iter().find(|m| m.user == app.me.id)).map(|m| m.roles.iter().map(|r| r.0).collect()).unwrap_or_default()
+}
+
 fn my_top(app: &PhoenixApp, s: &State) -> i64 {
-    let mine: Vec<u64> = app.members.get(&s.guild).and_then(|m| m.iter().find(|m| m.user == app.me.id)).map(|m| m.roles.iter().map(|r| r.0).collect()).unwrap_or_default();
+    let mine = my_role_ids(app, s);
     s.list("roles").iter().filter(|r| mine.contains(&kit::n(r, "id"))).filter_map(|r| r.get("position").and_then(Value::as_i64)).max().unwrap_or(0)
 }
 
@@ -1261,16 +1265,84 @@ fn tabs(e: &Editor, cx: &mut Cx) -> AnyElement {
     bar.into_any_element()
 }
 
-fn perm_row(bit: u32, on: bool, cx: &mut Cx) -> AnyElement {
-    div()
+pub const ADMINISTRATOR_BIT: u32 = 3;
+
+pub fn effective_perms(owner: bool, guild: u64, roles: &[Value], mine: &[u64], over: Option<(u64, u64)>) -> u64 {
+    if owner {
+        return u64::MAX;
+    }
+    let p = roles
+        .iter()
+        .filter(|r| {
+            let id = kit::n(r, "id");
+            id == guild || mine.contains(&id)
+        })
+        .fold(0u64, |acc, r| {
+            let id = kit::n(r, "id");
+            acc | over.filter(|(o, _)| *o == id).map_or_else(|| kit::n(r, "permissions"), |(_, p)| p)
+        });
+    if p & (1u64 << ADMINISTRATOR_BIT) != 0 { u64::MAX } else { p }
+}
+
+pub struct PermCtx {
+    pub owner: bool,
+    pub guild: u64,
+    pub role: u64,
+    pub roles: Vec<Value>,
+    pub mine: Vec<u64>,
+    pub locked: bool,
+}
+
+impl PermCtx {
+    fn eff(&self, over: Option<(u64, u64)>) -> u64 {
+        effective_perms(self.owner, self.guild, &self.roles, &self.mine, over)
+    }
+
+    pub fn perm_block(&self, bit: u32, role_perms: u64) -> Option<&'static str> {
+        let b = 1u64 << bit;
+        if self.eff(None) & b == 0 {
+            Some("gs.role.perm_not_yours")
+        } else if self.eff(Some((self.role, role_perms & !b))) & b == 0 {
+            Some("gs.role.perm_self_remove")
+        } else {
+            None
+        }
+    }
+
+    pub fn clear_block(&self) -> Option<&'static str> {
+        (self.eff(None) != self.eff(Some((self.role, 0)))).then_some("gs.role.clear_self")
+    }
+
+    pub fn clear_disabled(&self, role_perms: u64) -> bool {
+        role_perms == 0 || self.locked || self.clear_block().is_some()
+    }
+}
+
+fn perm_ctx(app: &PhoenixApp, s: &State, e: &Editor) -> PermCtx {
+    let roles = s.list("roles").to_vec();
+    let lock = roles.iter().find(|r| kit::n(r, "id") == e.id).is_some_and(|r| !e.everyone && locked(app, s, r));
+    PermCtx { owner: is_owner(app, s), guild: s.guild.0, role: e.id, roles, mine: my_role_ids(app, s), locked: lock }
+}
+
+fn perm_row(bit: u32, on: bool, block: Option<&'static str>, locked: bool, cx: &mut Cx) -> AnyElement {
+    let off = locked || block.is_some();
+    let row = div()
         .id(("ss-perm", bit as usize))
         .flex()
         .gap(z(24.))
-        .cursor_pointer()
-        .group(crate::ui::controls::SWITCH_ROW)
-        .child(labels(crate::t!(&format!("gs.perm.p{bit}")), Some(crate::t!(&format!("gs.perm.p{bit}_desc")))).flex_1())
-        .child(crate::ui::controls::switch(("ss-perm-sw", bit as usize), on))
+        .when(!off, |d| d.cursor_pointer().group(crate::ui::controls::SWITCH_ROW))
+        .child(labels(crate::t!(&format!("gs.perm.p{bit}")), Some(crate::t!(&format!("gs.perm.p{bit}_desc")))).flex_1());
+    let sw = div().id(("ss-perm-swrap", bit as usize)).flex_none().child(crate::ui::controls::switch(("ss-perm-sw", bit as usize), on));
+    let sw = match block.filter(|_| !locked) {
+        Some(k) => sw.opacity(0.5).cursor_not_allowed().tooltip(crate::ui::tooltip::tip(crate::t!(k))),
+        None if locked => sw.opacity(0.5).cursor_not_allowed(),
+        None => sw,
+    };
+    row.child(sw)
         .on_click(cx.listener(move |_, _, _, cx| {
+            if off {
+                return;
+            }
             with_state(|s| {
                 if let Some(e) = s.role.as_mut() {
                     e.perms ^= 1u64 << bit;
@@ -1281,44 +1353,46 @@ fn perm_row(bit: u32, on: bool, cx: &mut Cx) -> AnyElement {
         .into_any_element()
 }
 
-fn permissions(e: &Editor, cx: &mut Cx) -> AnyElement {
-    let q = kit::input_value(e.perm_search.as_ref(), cx).to_lowercase();
-    let mut col = div()
-        .flex()
-        .flex_col()
-        .child(kit::search_box(e.perm_search.as_ref()))
-        .child(
-            div()
-                .id("ss-perm-clear")
-                .mt(z(32.))
-                .flex()
-                .justify_end()
-                .cursor_pointer()
-                .child(text(crate::t!("gs.role.clear_perms"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_LINK))
-                .on_click(cx.listener(|_, _, _, cx| {
-                    with_state(|s| {
-                        if let Some(e) = s.role.as_mut() {
-                            e.perms = 0;
-                        }
-                    });
-                    cx.notify();
-                })),
-        );
-    for (si, (title, bits)) in PERMS.iter().enumerate() {
-        let shown: Vec<u32> = bits
-            .iter()
-            .copied()
-            .filter(|b| q.is_empty() || crate::t!(&format!("gs.perm.p{b}")).to_lowercase().contains(&q) || crate::t!(&format!("gs.perm.p{b}_desc")).to_lowercase().contains(&q))
-            .collect();
-        if shown.is_empty() {
-            continue;
+pub fn perm_matches(bit: u32, q: &str) -> bool {
+    q.is_empty() || crate::t!(&format!("gs.perm.p{bit}")).to_lowercase().contains(q) || crate::t!(&format!("gs.perm.p{bit}_desc")).to_lowercase().contains(q)
+}
+
+fn permissions(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
+    let q = kit::input_value(e.perm_search.as_ref(), cx).trim_start().to_lowercase();
+    let pc = perm_ctx(app, s, e);
+    let clear_off = pc.clear_disabled(e.perms);
+    let clear_tip = pc.clear_block();
+    let clear = disabled_when(
+        div().id("ss-perm-clear").cursor_pointer().child(text(crate::t!("gs.role.clear_perms"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_LINK)),
+        clear_off,
+    )
+    .when_some(clear_tip, |d, k| d.tooltip(crate::ui::tooltip::tip(crate::t!(k))))
+    .on_click(cx.listener(move |_, _, _, cx| {
+        if clear_off {
+            return;
         }
+        with_state(|s| {
+            if let Some(e) = s.role.as_mut() {
+                e.perms = 0;
+            }
+        });
+        cx.notify();
+    }));
+    let mut col = div().flex().flex_col().child(kit::search_box(e.perm_search.as_ref()));
+    let sections: Vec<(&str, Vec<u32>)> = PERMS.iter().map(|(t, bits)| (*t, bits.iter().copied().filter(|b| perm_matches(*b, &q)).collect::<Vec<u32>>())).filter(|(_, b)| !b.is_empty()).collect();
+    if sections.is_empty() {
+        return col
+            .child(div().mt(z(32.)).flex().justify_center().child(text(crate::t!("gs.role.perm_none_found"), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED)))
+            .into_any_element();
+    }
+    col = col.child(div().mt(z(32.)).flex().justify_end().child(clear));
+    for (si, (title, shown)) in sections.iter().enumerate() {
         let mut fs = div().flex().flex_col().when(si > 0, |d| d.mt(z(56.))).when(si == 0, |d| d.mt(z(-18.))).child(text(crate::t!(title), 20., 24., FontWeight::MEDIUM, idx::TEXT_STRONG).mb(z(12.)));
         for (j, b) in shown.iter().enumerate() {
             if j > 0 {
                 fs = fs.child(div().my(z(24.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))));
             }
-            fs = fs.child(perm_row(*b, e.perms & (1u64 << b) != 0, cx));
+            fs = fs.child(perm_row(*b, e.perms & (1u64 << b) != 0, pc.perm_block(*b, e.perms), pc.locked, cx));
         }
         col = col.child(fs);
     }
@@ -2266,7 +2340,7 @@ pub fn editor(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
     let name = if e.everyone { "@everyone".to_owned() } else { e.name0.clone() };
     let body = match e.tab {
         Tab::Display => display(app, s, e, cx),
-        Tab::Permissions => permissions(e, cx),
+        Tab::Permissions => permissions(app, s, e, cx),
         Tab::Links => links(app, s, e, cx),
         Tab::Members => members(app, s, e, cx),
     };
@@ -2309,6 +2383,30 @@ pub fn editor(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn permission_rows_lock_like_the_client() {
+        use super::{PermCtx, effective_perms};
+        use serde_json::json;
+        let roles = vec![json!({ "id": "1", "permissions": "1024" }), json!({ "id": "5", "permissions": "268435456" }), json!({ "id": "6", "permissions": "268435458" })];
+        let ctx = |mine: Vec<u64>, role: u64| PermCtx { owner: false, guild: 1, role, roles: roles.clone(), mine, locked: false };
+        assert_eq!(effective_perms(false, 1, &roles, &[5], None), 1024 | (1 << 28));
+        assert_eq!(effective_perms(true, 1, &roles, &[], None), u64::MAX);
+        let only = ctx(vec![5], 5);
+        assert_eq!(only.perm_block(3, 1 << 28), Some("gs.role.perm_not_yours"));
+        assert_eq!(only.perm_block(28, 1 << 28), Some("gs.role.perm_self_remove"));
+        assert_eq!(only.perm_block(10, 1 << 28), None);
+        assert_eq!(only.clear_block(), Some("gs.role.clear_self"));
+        assert!(only.clear_disabled(1 << 28));
+        let both = ctx(vec![5, 6], 5);
+        assert_eq!(both.perm_block(28, 1 << 28), None);
+        assert_eq!(both.clear_block(), None);
+        assert!(!both.clear_disabled(1 << 28));
+        assert!(both.clear_disabled(0));
+        let admin = PermCtx { roles: vec![json!({ "id": "1", "permissions": "0" }), json!({ "id": "7", "permissions": "8" })], ..ctx(vec![7], 7) };
+        assert_eq!(admin.perm_block(28, 0), None);
+        assert_eq!(admin.perm_block(3, 8), Some("gs.role.perm_self_remove"));
+    }
+
     #[test]
     fn role_member_tools_follow_the_client() {
         assert!(super::member_matches(" Fer ", "Ferris", "ferris_rs"));
