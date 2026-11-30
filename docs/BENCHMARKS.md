@@ -139,3 +139,42 @@ Not measured yet: p99 and the count of frames over 8.3 ms, because `frames` only
 p50, p95, max and frames over 16 ms. The roles editor (open roles, drag reorder, switch role,
 permissions search) has no scene in `frames`, so the benchmark that the "Roles and permissions
 editor" item in `docs/TODO_1TO1.md` asks for still needs new scenes and a fresh bench binary.
+
+## Cached views versus no cached views (2026-11-30)
+
+Bench profile, same base: `8ff595b8b` (origin/main, cached views) against `3da542872` (the same
+commit with the ten view-caching commits reverted). Offscreen renders, one at a time, at
+idle priority, `PHX_FIXED_NOW=1796025600`.
+
+Pixel proof (`views` demo scenes, 1280×800 at 1.5×). Rendering the reverted binary twice shows
+how much a scene changes between two runs of the same binary. A scene counts as changed only
+when that second run matches and the cached build does not:
+
+| Scene | revert vs revert | revert vs cached |
+|---|---|---|
+| emoji-pop | 0 px | 48 211 px |
+| mention-top | 0 px | 3 194 px |
+| login-qr | 0 px | 0 px |
+| the other 13 scenes | 634 to 888 510 px | not conclusive |
+
+In emoji-pop the member list and the composer buttons sit about one device pixel lower in the
+cached build. This is a visual change, so the cached views do not meet the zero-diff rule yet.
+Most demo scenes and real-account shots also change between two runs of the same binary, so
+they cannot prove anything until rendering is deterministic.
+
+`frames` example (mock data, same machine and load, one run each, numbers are noisy):
+
+| Metric | Reverted | Cached |
+|---|---|---|
+| RSS after login | 696 MiB | 693 MiB |
+| RSS at the end | 772 MiB | 765 MiB |
+| CPU time for the whole run (user) | 66.5 s | 52.8 s |
+| Lottie idle CPU | 1.0 % | 0.5 % |
+| scroll_members_notches p95 | 21.2 ms | 7.6 ms |
+| hover_emoji_picker p95 | 495 ms | 40 ms |
+| scroll_emoji_picker_cold p95 | 2.46 s | 0.86 s |
+| scroll_chat_notches p95 | 188 ms | 103 ms |
+| switch_guild p95 | 472 ms | 548 ms |
+
+The blur filters are not exercised separately by `frames`. These runs give no separate blur
+cost. The run with cached views uses less CPU overall, and memory is the same within noise.
