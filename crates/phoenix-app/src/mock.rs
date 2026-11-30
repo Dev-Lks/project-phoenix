@@ -86,7 +86,7 @@ impl Default for MockBackend {
 }
 
 fn mock_unreads() -> bool {
-    std::env::var_os("PHX_MOCK_UNREADS").is_some()
+    std::env::var_os("PHX_MOCK_UNREADS").is_some() || std::env::var_os("PHX_AUTOMATION").is_some()
 }
 
 pub fn fixed_now() -> Option<i64> {
@@ -1218,6 +1218,31 @@ impl Backend for MockBackend {
             .chain(guild_order.iter().flat_map(|g| i.channels.iter().filter(move |c| c.guild == Some(*g) && c.kind == ChannelKind::Text).take(2).map(|c| (c.id, c.guild))))
             .take(6)
             .collect();
+        let tagged = i.users.iter().find(|u| u.tag.is_some() && u.id != Id(2)).map_or(Id(1), |u| u.id);
+        if let Some(&(first, _)) = picks.first() {
+            Self::history(&mut i, first);
+            if let Some(h) = i.history.get_mut(&first)
+                && h.len() > 1
+                && let Some(last) = h.last_mut()
+                && last.reply_to.is_none()
+            {
+                let sticker = Message {
+                    id: Id(last.id.0 - 1),
+                    channel: first,
+                    author: tagged,
+                    attachments: vec![crate::model::Attachment { kind: crate::model::AttachmentKind::Sticker(Default::default()), ..Default::default() }],
+                    ..Default::default()
+                };
+                if last.author == tagged {
+                    last.author = Id(2);
+                }
+                last.reply_to = Some(sticker.id);
+                last.reply_mentions_author = true;
+                last.reply_preview = Some((tagged, None, gpui::SharedString::default()));
+                last.reply_ref = Some(Box::new(sticker));
+            }
+        }
+        let picks_first = picks.first().map_or(Id(0), |p| p.0);
         picks
             .into_iter()
             .zip([46usize, 4, 9, 3, 12, 6])
@@ -1229,7 +1254,7 @@ impl Backend for MockBackend {
                     kind: crate::ui::inbox_unreads::Kind::Messages,
                     oldest_read: h.get(h.len().checked_sub(n + 1)?)?.id,
                     newest: h.last()?.id,
-                    mentions: 0,
+                    mentions: u32::from(channel == picks_first),
                     sort: 5,
                 })
             })
