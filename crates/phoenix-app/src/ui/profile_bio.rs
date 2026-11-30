@@ -172,7 +172,7 @@ fn words(text: &str, range: std::ops::Range<usize>) -> Vec<std::ops::Range<usize
 
 fn plain_el(id: u64, t: &RichText) -> Div {
     if t.text.is_empty() {
-        return div().h(z(18.));
+        return div().flex_none().h(z(18.));
     }
     if !t.emoji.is_empty() {
         return line_el(id, t);
@@ -191,7 +191,7 @@ pub fn bio(bio: &str, clamp: bool, color: Hsla) -> Div {
     let lines = line_ranges(&whole.text);
     let mut col = div().flex().flex_col().min_w_0().text_size(z(14.)).line_height(z(18.)).text_color(color);
     for (n, r) in lines.into_iter().enumerate() {
-        col = col.child(plain_el(id ^ n as u64, &sub_rich(&whole, r)));
+        col = col.child(plain_el(id ^ n as u64, &sub_rich(&whole, r)).flex_none());
     }
     if clamp {
         col = col.max_h(z(54.)).overflow_hidden();
