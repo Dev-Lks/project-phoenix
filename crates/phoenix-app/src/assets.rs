@@ -196,6 +196,7 @@ fn svg_for(path: &str) -> Option<&'static str> {
         "icons/boost.svg" => s!(r#"<path d="M12 2 4 6v6c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/><path d="m12 7-3 5h6l-3 5"/>"#),
         "icons/chevron-right.svg" => s!(r#"<path d="m9 6 6 6-6 6"/>"#),
         "icons/chevron-small-left.svg" => s!(r#"<path d="m15 6-6 6 6 6"/>"#),
+        "icons/chevron-small-right.svg" => s!(r#"<path d="m9 6 6 6-6 6"/>"#),
         "icons/mod/chevron-large-right.svg" => s!(r#"<path d="m8 4 8 8-8 8"/>"#),
         "icons/mod/user-minus.svg" => s!(r#"<circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 12-4.9M16 17h6"/>"#),
         "icons/mod/hammer.svg" => s!(r#"<path d="m14 4 6 6-3 3-6-6zM12.5 8.5 4 17l3 3 8.5-8.5"/>"#),
