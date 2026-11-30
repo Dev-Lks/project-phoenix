@@ -504,16 +504,17 @@ fn generic_line(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r:
     let guild = app.channel_guild(msg.channel);
     let channel = msg.channel;
     let stream_key = msg.sys.as_ref().and_then(|d| d.ref_channel).map(|ch| crate::voice::stream::key(msg.sys.as_ref().and_then(|d| d.ref_guild).map(|g| g.0), ch.0, msg.author.0));
-    let mut children: Vec<AnyElement> = Vec::new();
+    let mut children: Vec<(String, AnyElement)> = Vec::new();
     for seg in g.segs {
         match seg {
-            Seg::Text(t) => children.extend(split_words(&t).into_iter().map(|w| div().child(w).into_any_element())),
-            Seg::Strong(t) => children.extend(split_words(&t).into_iter().map(|w| div().font_weight(FontWeight::SEMIBOLD).child(w).into_any_element())),
+            Seg::Text(t) => children.extend(split_words(&t).into_iter().map(|w| (w.clone(), div().child(w).into_any_element()))),
+            Seg::Strong(t) => children.extend(split_words(&t).into_iter().map(|w| (w.clone(), div().font_weight(FontWeight::SEMIBOLD).child(w).into_any_element()))),
             Seg::Name(t) => children.extend(
-                split_words(&t).into_iter().map(|w| div().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(w).into_any_element()),
+                split_words(&t).into_iter().map(|w| (w.clone(), div().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(w).into_any_element())),
             ),
-            Seg::Author => children.push(author_el(app, entity, msg)),
+            Seg::Author => children.push((author_name(app, msg).to_string(), author_el(app, entity, msg))),
             Seg::Link(i, label) => {
+                let text = label.to_string();
                 let kind = g.links.get(i).copied();
                 let color = if matches!(kind, Some(SysLink::EditGroup | SysLink::Learn)) { idx::TEXT_LINK } else { idx::INTERACTIVE_TEXT_ACTIVE };
                 let e = entity.clone();
@@ -548,10 +549,12 @@ fn generic_line(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r:
                         }
                         Some(SysLink::Followed | SysLink::Learn | SysLink::Inert) | None => {}
                     });
-                children.push(el.into_any_element());
+                children.push((text, el.into_any_element()));
             }
         }
     }
+    let children = rtl_pieces(children);
+    let rtl = children.1;
     div()
         .id(("sysmsg", msg.id.0))
         .relative()
@@ -566,10 +569,29 @@ fn generic_line(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r:
         .text_size(z(16.))
         .line_height(z(22.))
         .text_color(text_color)
+        .when(rtl, |d| d.flex_row_reverse())
         .child(icon_el(g.icon))
-        .children(children)
-        .child(div().ml(z(6.)).text_size(z(12.)).text_color(c(Palette::TEXT_MUTED)).child(r.time_full.clone()))
+        .children(children.0)
+        .child(div().when(rtl, |d| d.mr(z(6.))).when(!rtl, |d| d.ml(z(6.))).text_size(z(12.)).text_color(c(Palette::TEXT_MUTED)).child(r.time_full.clone()))
         .into_any_element()
+}
+
+fn rtl_pieces(items: Vec<(String, AnyElement)>) -> (Vec<AnyElement>, bool) {
+    let text: String = items.iter().map(|(t, _)| t.as_str()).collect();
+    if !crate::i18n::is_rtl() || !crate::ui::bidi::has_rtl(&text) {
+        return (items.into_iter().map(|(_, e)| e).collect(), false);
+    }
+    let mut at = 0;
+    let mut ranges = Vec::with_capacity(items.len());
+    let mut els = Vec::with_capacity(items.len());
+    for (t, e) in items {
+        ranges.push(at..at + t.len());
+        at += t.len();
+        els.push(e);
+    }
+    let levels = crate::ui::bidi::item_levels(&text, &ranges, &[], true);
+    let base = || div().flex_wrap().items_center();
+    (crate::ui::bidi::nest(levels.into_iter().zip(els).collect(), 1, &base), true)
 }
 
 fn automod_line(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: &RenderedMessage, g: Generic) -> AnyElement {
