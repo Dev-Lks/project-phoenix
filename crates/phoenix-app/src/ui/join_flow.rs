@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::{
     app::PhoenixApp,
     model::Id,
-    theme::{Palette, c, ca, generated::idx, tok, z},
+    theme::{Palette, c, ca, generated::{global, idx}, tok, z},
     ui::controls::{BtnKind, button},
     ui::home::data::{NavReply, NavRequest},
 };
@@ -35,11 +35,20 @@ pub struct OnboardingPrompt {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OnboardingConnection {
+    pub provider: bool,
+    pub application_id: String,
+    pub provider_id: String,
+    pub description: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OnboardingData {
     pub guild_id: String,
     pub enabled: bool,
     pub default_channel_ids: Vec<String>,
     pub prompts: Vec<OnboardingPrompt>,
+    pub connections: Vec<OnboardingConnection>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -68,6 +77,7 @@ pub enum ActiveScreen {
 pub enum Step {
     #[default]
     Cover,
+    Connections,
     Prompt(usize),
     Rules,
 }
@@ -80,25 +90,76 @@ pub enum NextLabel {
 }
 
 pub const COVER_DELAY: std::time::Duration = std::time::Duration::from_secs(3);
+const DROPDOWN_REOPEN_GUARD: std::time::Duration = std::time::Duration::from_millis(250);
+const DROPDOWN_MAX_H: f32 = 320.;
 
-pub fn first_step(prompts: usize) -> Option<Step> {
+pub fn first_step(prompts: usize, connections: bool) -> Option<Step> {
+    if connections {
+        return Some(Step::Connections);
+    }
     (prompts > 0).then_some(Step::Prompt(0))
 }
 
-pub fn next_step(step: Step, prompts: usize, has_rules: bool) -> Option<Step> {
+pub fn next_step(step: Step, prompts: usize, has_rules: bool, connections: bool) -> Option<Step> {
     match step {
-        Step::Cover => first_step(prompts),
+        Step::Cover => first_step(prompts, connections),
+        Step::Connections if prompts > 0 => Some(Step::Prompt(0)),
+        Step::Connections if has_rules => Some(Step::Rules),
         Step::Prompt(i) if i + 1 < prompts => Some(Step::Prompt(i + 1)),
         Step::Prompt(_) if has_rules => Some(Step::Rules),
         _ => None,
     }
 }
 
-pub fn prev_step(step: Step, prompts: usize) -> Option<Step> {
+pub fn prev_step(step: Step, prompts: usize, connections: bool) -> Option<Step> {
     match step {
+        Step::Prompt(0) if connections => Some(Step::Connections),
         Step::Prompt(i) if i > 0 => Some(Step::Prompt(i - 1)),
         Step::Rules if prompts > 0 => Some(Step::Prompt(prompts - 1)),
+        Step::Rules if connections => Some(Step::Connections),
         _ => None,
+    }
+}
+
+pub fn parse_connections(v: &Value) -> Vec<OnboardingConnection> {
+    let s = |c: &Value, k: &str| c.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+    ["connections", "additional_connections"]
+        .iter()
+        .filter_map(|k| v.get(*k).and_then(Value::as_array))
+        .flatten()
+        .filter_map(|c| {
+            let provider = match c.get("connection_type").and_then(Value::as_u64) {
+                Some(0) => false,
+                Some(1) => true,
+                _ => return None,
+            };
+            Some(OnboardingConnection { provider, application_id: s(c, "application_id"), provider_id: s(c, "provider_id"), description: s(c, "description") })
+        })
+        .collect()
+}
+
+pub fn connection_description(c: &OnboardingConnection) -> SharedString {
+    if !c.description.is_empty() {
+        return c.description.clone().into();
+    }
+    match (c.provider, c.provider_id.as_str()) {
+        (true, "twitch") => crate::t!("join_flow.conn_twitch"),
+        (true, "youtube") => crate::t!("join_flow.conn_youtube"),
+        _ => SharedString::default(),
+    }
+}
+
+pub fn provider_connected(c: &OnboardingConnection, accounts: &[crate::ui::settings::connections::LinkedAccount]) -> bool {
+    c.provider && !c.provider_id.is_empty() && accounts.iter().any(|a| a.kind == c.provider_id)
+}
+
+pub fn connections_label(any_connected: bool, last: bool) -> NextLabel {
+    if last {
+        NextLabel::Finish
+    } else if any_connected {
+        NextLabel::Next
+    } else {
+        NextLabel::Skip
     }
 }
 
@@ -146,6 +207,8 @@ struct JoinFlowState {
     member_counts: HashMap<Id, HashMap<String, u64>>,
     count_shown: Option<(String, std::time::Instant)>,
     dropdown_open: bool,
+    dropdown_closed: Option<std::time::Instant>,
+    applications: HashMap<String, (String, Option<String>)>,
 }
 
 thread_local! {
@@ -257,7 +320,7 @@ pub fn parse_onboarding(v: &Value) -> OnboardingData {
                 .collect()
         })
         .unwrap_or_default();
-    OnboardingData { guild_id, enabled, default_channel_ids, prompts }
+    OnboardingData { guild_id, enabled, default_channel_ids, prompts, connections: parse_connections(v) }
 }
 
 pub fn emoji_token(e: &Value) -> String {
@@ -457,7 +520,8 @@ pub fn open_onboarding(app: &mut PhoenixApp, guild: Id, cx: &mut Context<Phoenix
             cx.notify();
         }
     });
-    app.nav_request(NavRequest::FetchOnboarding(guild), cx, move |_, res, cx| {
+    crate::ui::settings::connections::fetch(app, cx);
+    app.nav_request(NavRequest::FetchOnboarding(guild), cx, move |a, res, cx| {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
             match res {
@@ -468,6 +532,7 @@ pub fn open_onboarding(app: &mut PhoenixApp, guild: Id, cx: &mut Context<Phoenix
                 Err(e) => st.error = Some(e.0.into()),
             }
         });
+        fetch_applications(a, guild, cx);
         cx.notify();
     });
     cx.notify();
@@ -1022,7 +1087,8 @@ fn dropdown(prompt: &OnboardingPrompt, chosen: &HashSet<String>, open: bool, cx:
         .on_click(cx.listener(|_, _, _, cx| {
             STATE.with(|s| {
                 let mut st = s.borrow_mut();
-                st.dropdown_open = !st.dropdown_open;
+                let just_closed = st.dropdown_closed.take().is_some_and(|t| t.elapsed() < DROPDOWN_REOPEN_GUARD);
+                st.dropdown_open = !st.dropdown_open && !just_closed;
             });
             cx.notify();
         }));
@@ -1049,7 +1115,29 @@ fn dropdown(prompt: &OnboardingPrompt, chosen: &HashSet<String>, open: bool, cx:
             gpui::svg().path("icons/chevron.svg").size(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).when(open, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI)))),
         ),
     );
-    let mut list = div().mt(z(4.)).p(z(4.)).flex().flex_col().rounded(z(8.)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))).bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)));
+    let mut list = div()
+        .id("onb-dd-list")
+        .occlude()
+        .max_h(z(DROPDOWN_MAX_H))
+        .overflow_y_scroll()
+        .p(z(4.))
+        .flex()
+        .flex_col()
+        .rounded(z(8.))
+        .border_1()
+        .border_color(c(tok(idx::BORDER_SUBTLE)))
+        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGHER)))
+        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.16), offset: gpui::point(z(0.), z(2.)), blur_radius: z(8.), spread_radius: z(0.), inset: false }])
+        .on_mouse_down_out(cx.listener(|_, _, _, cx| {
+            STATE.with(|s| {
+                let mut st = s.borrow_mut();
+                if st.dropdown_open {
+                    st.dropdown_open = false;
+                    st.dropdown_closed = Some(std::time::Instant::now());
+                }
+            });
+            cx.notify();
+        }));
     for (n, o) in prompt.options.iter().enumerate() {
         let on = chosen.contains(&o.id);
         let (pid, oid, single) = (prompt.id.clone(), o.id.clone(), prompt.single_select);
@@ -1070,7 +1158,7 @@ fn dropdown(prompt: &OnboardingPrompt, chosen: &HashSet<String>, open: bool, cx:
                 .child(crate::ui::community::checkbox(on)),
         );
     }
-    div().mb(z(24.)).child(field).when(open, |d| d.child(list))
+    div().mb(z(24.)).relative().child(field).when(open, |d| d.child(gpui::deferred(div().absolute().top(gpui::relative(1.)).left_0().w_full().pt(z(4.)).child(list)).with_priority(30)))
 }
 
 fn finish(a: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
@@ -1124,6 +1212,183 @@ fn go(step: Option<Step>, a: &mut PhoenixApp, guild: Id, cx: &mut Context<Phoeni
     }
 }
 
+fn fetch_applications(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
+    let ids: Vec<Id> = STATE.with(|s| {
+        let st = s.borrow();
+        st.onboarding
+            .get(&guild)
+            .map(|d| d.connections.iter().filter(|c| !c.provider && !st.applications.contains_key(&c.application_id)).filter_map(|c| c.application_id.parse().ok().map(Id)).collect())
+            .unwrap_or_default()
+    });
+    if ids.is_empty() {
+        return;
+    }
+    app.nav_request(NavRequest::FetchApplications(ids), cx, |_, res, cx| {
+        if let Ok(NavReply::Json(v)) = res {
+            STATE.with(|s| {
+                let mut st = s.borrow_mut();
+                for a in v.as_array().into_iter().flatten() {
+                    let id = a.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
+                    let name = a.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
+                    let icon = a.get("icon").and_then(Value::as_str).map(str::to_owned);
+                    st.applications.insert(id, (name, icon));
+                }
+            });
+            cx.notify();
+        }
+    });
+}
+
+pub fn preview_applications(apps: Vec<(String, String, Option<String>)>) {
+    STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        for (id, name, icon) in apps {
+            st.applications.insert(id, (name, icon));
+        }
+    });
+}
+
+fn connection_card(n: usize, conn: &OnboardingConnection, apps: &HashMap<String, (String, Option<String>)>, connected: bool, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+    let (name, icon): (SharedString, AnyElement) = if conn.provider {
+        let label = crate::ui::settings::connections::platform_label(&conn.provider_id);
+        let name = if label == "Connection" { crate::t!("join_flow.conn_unknown_provider") } else { SharedString::from(label) };
+        let icon = match crate::ui::settings::art::connection_icon(&conn.provider_id) {
+            Some((url, _)) => gpui::img(SharedString::from(url)).size(z(40.)).object_fit(gpui::ObjectFit::Contain).into_any_element(),
+            None => gpui::svg().path(crate::icons::path("chat/link")).size(z(40.)).text_color(c(tok(idx::TEXT_DEFAULT))).into_any_element(),
+        };
+        (name, icon)
+    } else {
+        let app = apps.get(&conn.application_id);
+        let name = app.map(|a| a.0.clone()).filter(|n| !n.is_empty()).map(SharedString::from).unwrap_or_else(|| crate::t!("join_flow.conn_unknown_app"));
+        let icon = match app.and_then(|a| a.1.clone()) {
+            Some(h) => gpui::img(SharedString::from(format!("https://cdn.discordapp.com/app-icons/{}/{h}.webp?size=80", conn.application_id))).size(z(40.)).object_fit(gpui::ObjectFit::Cover).into_any_element(),
+            None => div().size(z(40.)).bg(c(tok(idx::BACKGROUND_MOD_NORMAL))).into_any_element(),
+        };
+        (name, icon)
+    };
+    let desc = connection_description(conn);
+    let right: AnyElement = if connected {
+        div()
+            .flex()
+            .items_center()
+            .gap(z(8.))
+            .child(txt(crate::t!("join_flow.conn_connected"), 16., 20., FontWeight::MEDIUM, idx::TEXT_FEEDBACK_POSITIVE))
+            .child(svg().path(crate::icons::path("circle-check")).size(z(20.)).text_color(c(tok(idx::STATUS_POSITIVE))))
+            .into_any_element()
+    } else {
+        let (provider, kind, app_id) = (conn.provider, conn.provider_id.clone(), conn.application_id.clone());
+        crate::ui::modals::server_settings::kit::btn_sm(("onb-conn-connect", n), crate::t!("join_flow.conn_connect"), BtnKind::Primary)
+            .on_click(cx.listener(move |a, _, _, cx| {
+                if provider {
+                    crate::ui::settings::connections::connect(a, &kind, cx);
+                } else if !app_id.is_empty() {
+                    cx.open_url(&format!("https://discord.com/oauth2/authorize?client_id={app_id}"));
+                }
+            }))
+            .into_any_element()
+    };
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(z(12.))
+        .p(z(16.))
+        .rounded(z(global::RADIUS_MD))
+        .border_1()
+        .border_color(c(tok(idx::BORDER_SUBTLE)))
+        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGHEST)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap(z(12.))
+                .child(div().flex_none().size(z(40.)).rounded(z(global::RADIUS_SM)).overflow_hidden().flex().items_center().justify_center().child(icon))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .justify_center()
+                        .gap(z(4.))
+                        .child(txt(name, 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG))
+                        .when(!desc.is_empty(), |d| d.child(txt(desc, 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED))),
+                ),
+        )
+        .child(right)
+}
+
+fn render_connections(app: &PhoenixApp, guild: Id, d: &OnboardingData, last: bool, next: Option<Step>, busy: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let apps = STATE.with(|s| s.borrow().applications.clone());
+    let accounts = crate::ui::settings::connections::get().unwrap_or_default();
+    let mut any = false;
+    let mut list = div().flex().flex_col().gap(z(8.));
+    for (n, conn) in d.connections.iter().enumerate() {
+        let on = provider_connected(conn, &accounts);
+        any |= on;
+        list = list.child(connection_card(n, conn, &apps, on, cx));
+    }
+    let label = match connections_label(any, last) {
+        NextLabel::Finish => SharedString::from(format!("{} \u{1F389}", crate::t!("join_flow.finish"))),
+        NextLabel::Skip => crate::t!("join_flow.skip"),
+        NextLabel::Next => crate::t!("join_flow.next"),
+    };
+    let kind = if any { BtnKind::Primary } else { BtnKind::Secondary };
+    let next_btn = nav_button("onb-conn-next", label, kind, (!last).then_some(("nav/forward", false)), busy).on_click(cx.listener(move |a, _, _, cx| {
+        if !busy {
+            go(next, a, guild, cx);
+        }
+    }));
+    let body = div()
+        .id("onb-connections")
+        .w(z(800.))
+        .max_w(gpui::relative(0.9))
+        .h(z(640.))
+        .max_h(gpui::relative(0.9))
+        .rounded(z(global::RADIUS_MD))
+        .bg(c(tok(idx::MODAL_BACKGROUND)))
+        .flex()
+        .flex_col()
+        .relative()
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .overflow_hidden()
+                .pt(z(80.))
+                .px(z(100.))
+                .pb(z(40.))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(z(8.))
+                        .mb(z(24.))
+                        .child(txt(crate::t!("join_flow.conn_title"), 24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG).mb(z(8.)))
+                        .child(txt(crate::t!("join_flow.conn_desc"), 16., 20., FontWeight::NORMAL, idx::TEXT_MUTED)),
+                )
+                .child(div().id("onb-conn-list").flex_1().min_h_0().overflow_y_scroll().pr(z(8.)).child(list)),
+        )
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_between()
+                .p(z(20.))
+                .rounded_b(z(global::RADIUS_MD))
+                .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
+                .child(div())
+                .child(div().flex().gap(z(12.)).child(next_btn)),
+        );
+    page("onboarding-page", splash_of(app, guild), body, None)
+}
+
 fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let (data, step, selected, verification, err, busy, shown) = STATE.with(|s| {
         let mut st = s.borrow_mut();
@@ -1142,12 +1407,13 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
     };
     let total = d.prompts.len();
     let has_rules = verification.as_ref().is_some_and(|v| !v.rules.is_empty());
+    let conns = !d.connections.is_empty();
     match step {
         Step::Cover => {
             if let Some(t) = shown {
                 let wait = COVER_DELAY.saturating_sub(t.elapsed());
                 if wait.is_zero() {
-                    let next = next_step(Step::Cover, total, has_rules);
+                    let next = next_step(Step::Cover, total, has_rules, conns);
                     let e = cx.entity();
                     cx.defer(move |cx| e.update(cx, |a, cx| go(next, a, guild, cx)));
                 } else {
@@ -1159,6 +1425,10 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
                 }
             }
             page("onboarding-page", splash_of(app, guild), cover(app, guild), privacy)
+        }
+        Step::Connections => {
+            let next = next_step(Step::Connections, total, has_rules, conns);
+            render_connections(app, guild, &d, next.is_none(), next, busy, cx)
         }
         Step::Prompt(i) if i < total => {
             let prompt = &d.prompts[i];
@@ -1233,20 +1503,21 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
                     if blocked || busy {
                         return;
                     }
-                    go(next_step(Step::Prompt(i), total, has_rules), a, guild, cx);
+                    go(next_step(Step::Prompt(i), total, has_rules, conns), a, guild, cx);
                 }));
             let nav = div()
-                .child(div().flex().items_center().gap(z(16.)).when(i > 0, |d| {
-                    d.child(nav_button("onb-back", crate::t!("join_flow.back"), BtnKind::Secondary, Some(("nav/back", true)), false).on_click(cx.listener(move |a, _, _, cx| go(prev_step(Step::Prompt(i), total), a, guild, cx))))
+                .child(div().flex().items_center().gap(z(16.)).when(i > 0 || conns, |d| {
+                    d.child(nav_button("onb-back", crate::t!("join_flow.back"), BtnKind::Secondary, Some(("nav/back", true)), false).on_click(cx.listener(move |a, _, _, cx| go(prev_step(Step::Prompt(i), total, conns), a, guild, cx))))
                 }))
                 .child(div().flex().items_center().gap(z(16.)).when(!help.is_empty(), |d| d.child(help_line(&help))).child(next_btn));
             page("onboarding-page", splash_of(app, guild), panel("onb-prompt", scroller, nav, false), None)
         }
-        _ => render_rules_step(verification, total, err, busy, guild, splash_of(app, guild), cx),
+        _ => render_rules_step(verification, total, conns, err, busy, guild, splash_of(app, guild), cx),
     }
 }
 
-fn render_rules_step(v: Option<MemberVerification>, prompts: usize, err: Option<SharedString>, busy: bool, guild: Id, splash: Option<SharedString>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+#[allow(clippy::too_many_arguments)]
+fn render_rules_step(v: Option<MemberVerification>, prompts: usize, conns: bool, err: Option<SharedString>, busy: bool, guild: Id, splash: Option<SharedString>, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let Some(v) = v else {
         return page("rules-page", splash.clone(), div().child(txt(crate::t!("join_flow.loading"), 16., 20., FontWeight::NORMAL, idx::TEXT_MUTED)), None);
     };
@@ -1281,8 +1552,8 @@ fn render_rules_step(v: Option<MemberVerification>, prompts: usize, err: Option<
         .when_some(err, |d, e| d.child(txt(e, 12., 16., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL).mt(z(8.))));
     let disabled = !read || busy;
     let nav = div()
-        .child(div().flex().items_center().gap(z(16.)).when(prompts > 0, |d| {
-            d.child(nav_button("rules-back", crate::t!("join_flow.back"), BtnKind::Secondary, Some(("nav/back", true)), false).on_click(cx.listener(move |a, _, _, cx| go(prev_step(Step::Rules, prompts), a, guild, cx))))
+        .child(div().flex().items_center().gap(z(16.)).when(prev_step(Step::Rules, prompts, conns).is_some(), |d| {
+            d.child(nav_button("rules-back", crate::t!("join_flow.back"), BtnKind::Secondary, Some(("nav/back", true)), false).on_click(cx.listener(move |a, _, _, cx| go(prev_step(Step::Rules, prompts, conns), a, guild, cx))))
         }))
         .child(
             div()
@@ -1304,12 +1575,35 @@ fn render_rules(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> An
         let st = s.borrow();
         (st.verification.get(&guild).cloned(), st.error.clone(), st.busy)
     });
-    render_rules_step(v, 0, err, busy, guild, splash_of(app, guild), cx)
+    render_rules_step(v, 0, false, err, busy, guild, splash_of(app, guild), cx)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_onboarding_connections_like_the_client() {
+        let raw = json!({
+            "prompts": [],
+            "connections": [{"connection_type": 1, "provider_id": "twitch"}, {"connection_type": 0, "application_id": "9", "description": "Rank roles"}],
+            "additional_connections": [{"connection_type": 1, "provider_id": "youtube", "description": ""}, {"connection_type": 7}]
+        });
+        let d = parse_onboarding(&raw);
+        assert_eq!(d.connections.len(), 3);
+        assert!(d.connections[0].provider && d.connections[0].provider_id == "twitch");
+        assert!(!d.connections[1].provider && d.connections[1].application_id == "9");
+        assert_eq!(connection_description(&d.connections[1]).as_ref(), "Rank roles");
+        assert!(!connection_description(&d.connections[0]).is_empty());
+        assert!(!connection_description(&d.connections[2]).is_empty());
+        let linked = vec![crate::ui::settings::connections::LinkedAccount { kind: "twitch".into(), ..Default::default() }];
+        assert!(provider_connected(&d.connections[0], &linked));
+        assert!(!provider_connected(&d.connections[1], &linked));
+        assert!(!provider_connected(&d.connections[2], &linked));
+        assert_eq!(connections_label(false, false), NextLabel::Skip);
+        assert_eq!(connections_label(true, false), NextLabel::Next);
+        assert_eq!(connections_label(false, true), NextLabel::Finish);
+    }
 
     #[test]
     fn parses_onboarding_and_builds_response() {
@@ -1417,16 +1711,24 @@ mod tests {
 
     #[test]
     fn steps_follow_the_client_order() {
-        assert_eq!(next_step(Step::Cover, 2, true), Some(Step::Prompt(0)));
-        assert_eq!(next_step(Step::Cover, 0, true), None);
-        assert_eq!(next_step(Step::Prompt(0), 2, false), Some(Step::Prompt(1)));
-        assert_eq!(next_step(Step::Prompt(1), 2, true), Some(Step::Rules));
-        assert_eq!(next_step(Step::Prompt(1), 2, false), None);
-        assert_eq!(next_step(Step::Rules, 2, true), None);
-        assert_eq!(prev_step(Step::Prompt(1), 2), Some(Step::Prompt(0)));
-        assert_eq!(prev_step(Step::Prompt(0), 2), None);
-        assert_eq!(prev_step(Step::Rules, 2), Some(Step::Prompt(1)));
-        assert_eq!(prev_step(Step::Rules, 0), None);
+        assert_eq!(next_step(Step::Cover, 2, true, false), Some(Step::Prompt(0)));
+        assert_eq!(next_step(Step::Cover, 0, true, false), None);
+        assert_eq!(next_step(Step::Prompt(0), 2, false, false), Some(Step::Prompt(1)));
+        assert_eq!(next_step(Step::Prompt(1), 2, true, false), Some(Step::Rules));
+        assert_eq!(next_step(Step::Prompt(1), 2, false, false), None);
+        assert_eq!(next_step(Step::Rules, 2, true, false), None);
+        assert_eq!(prev_step(Step::Prompt(1), 2, false), Some(Step::Prompt(0)));
+        assert_eq!(prev_step(Step::Prompt(0), 2, false), None);
+        assert_eq!(prev_step(Step::Rules, 2, false), Some(Step::Prompt(1)));
+        assert_eq!(prev_step(Step::Rules, 0, false), None);
+        assert_eq!(next_step(Step::Cover, 2, true, true), Some(Step::Connections));
+        assert_eq!(next_step(Step::Cover, 0, false, true), Some(Step::Connections));
+        assert_eq!(next_step(Step::Connections, 2, true, true), Some(Step::Prompt(0)));
+        assert_eq!(next_step(Step::Connections, 0, true, true), Some(Step::Rules));
+        assert_eq!(next_step(Step::Connections, 0, false, true), None);
+        assert_eq!(prev_step(Step::Prompt(0), 2, true), Some(Step::Connections));
+        assert_eq!(prev_step(Step::Rules, 0, true), Some(Step::Connections));
+        assert_eq!(prev_step(Step::Connections, 2, true), None);
     }
 
     #[test]

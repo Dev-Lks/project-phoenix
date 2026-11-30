@@ -144,6 +144,7 @@ pub enum NavRequest {
     CreateFromTemplate { code: String, name: String, icon: Option<String> },
     FetchOnboarding(Id),
     FetchRoleMemberCounts(Id),
+    FetchApplications(Vec<Id>),
     SubmitOnboarding { guild: Id, options: Vec<String>, prompts: Vec<String> },
     FetchMemberVerification(Id),
     SubmitMemberVerification { guild: Id, version: String, rules: Vec<String> },

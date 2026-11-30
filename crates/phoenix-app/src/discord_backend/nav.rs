@@ -672,6 +672,10 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             NavReply::Json(v)
         }
         NavRequest::FetchRoleMemberCounts(g) => NavReply::Json(call(Method::GET, format!("/guilds/{}/roles/member-counts", sf(g)), None).await?),
+        NavRequest::FetchApplications(ids) => {
+            let q: Vec<String> = ids.iter().map(|i| format!("application_ids={}", sf(*i))).collect();
+            NavReply::Json(call(Method::GET, format!("/applications/public?{}", q.join("&")), None).await?)
+        }
         NavRequest::SubmitOnboarding { guild, options, prompts } => {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
