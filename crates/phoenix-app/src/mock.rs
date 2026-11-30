@@ -11,6 +11,15 @@ use crate::{
 };
 
 pub const ME: Id = Id(1);
+pub const WAVE_DM_PEER: usize = 8;
+
+pub fn wave_dm() -> Id {
+    static ID: std::sync::OnceLock<Id> = std::sync::OnceLock::new();
+    *ID.get_or_init(|| {
+        let ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+        Id(ms.saturating_sub(1_420_070_400_000 + 3_600_000) << 22)
+    })
+}
 
 struct Lcg(u64);
 impl Lcg {
@@ -336,6 +345,9 @@ impl MockBackend {
     }
 
     fn history(inner: &mut Inner, channel: Id) -> &[Message] {
+        if channel == wave_dm() {
+            inner.history.entry(channel).or_default();
+        }
         if !inner.history.contains_key(&channel) {
             let mut h = Self::generate_history(inner, channel);
             if inner.channels.iter().any(|c| c.id == channel && c.guild == Some(Id(101)) && c.name.as_ref() == "off-topic")
@@ -462,6 +474,31 @@ impl MockBackend {
             });
             rx.await.map_err(|_| BackendError("mock canceled".into()))
         })
+    }
+
+    fn push_sticker(&self, channel: Id, sticker: Id) -> BoxFuture<()> {
+        let Ok(mut i) = self.inner.lock() else {
+            return Box::pin(async { Err(BackendError("poisoned".into())) });
+        };
+        i.next_id += 1;
+        let m = Message {
+            id: Id(wave_dm().0.max(channel.0) + i.next_id),
+            channel,
+            author: ME,
+            timestamp: now(),
+            attachments: vec![Attachment {
+                url: crate::media::lottie::url(sticker.0),
+                width: 160,
+                height: 160,
+                kind: AttachmentKind::Sticker(StickerFormat::Lottie),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        i.history.entry(channel).or_default().push(m.clone());
+        drop(i);
+        self.emit_later(Duration::from_millis(120), move || AppEvent::MessageCreate(m));
+        self.delayed(|| ())
     }
 
     fn emit_later(&self, delay: Duration, ev: impl FnOnce() -> AppEvent + Send + 'static) {
@@ -826,6 +863,12 @@ impl Backend for MockBackend {
         let v = crate::mock_showcase::emoji_source(emoji.0);
         Box::pin(async move { Ok(v) })
     }
+    fn send_sticker(&self, channel: Id, sticker: Id) -> BoxFuture<()> {
+        self.push_sticker(channel, sticker)
+    }
+    fn greet_wave(&self, channel: Id, sticker: Id) -> BoxFuture<()> {
+        self.push_sticker(channel, sticker)
+    }
     fn sticker_json(&self, sticker: Id, guild: bool) -> BoxFuture<serde_json::Value> {
         let v = crate::mock_showcase::sticker_json(sticker.0, guild);
         Box::pin(async move { Ok(v) })
@@ -1056,9 +1099,10 @@ impl Backend for MockBackend {
             let i = inner.lock().map_err(|_| BackendError("poisoned".into()))?;
             let dm_channels = i.users[1..8]
                 .iter()
+                .chain(i.users.get(WAVE_DM_PEER))
                 .enumerate()
                 .map(|(n, u)| Channel {
-                    id: Id(900 + n as u64),
+                    id: if n + 1 == WAVE_DM_PEER { wave_dm() } else { Id(900 + n as u64) },
                     guild: None,
                     parent: None,
                     name: u.display_name.clone(),

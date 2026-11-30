@@ -226,6 +226,7 @@ pub struct NavState {
     pub relationships: Vec<Relationship>,
     pub relationship_revision: u64,
     pub pending_friend_actions: HashSet<Id>,
+    pub waves_pending: HashSet<Id>,
     pub game_requests: Vec<(Id, Id)>,
     pub folders: Vec<GuildFolder>,
     pub sounds_seen: HashMap<Id, u64>,

@@ -873,6 +873,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
             .relative()
             .when(entry.msgs.is_empty() && !entry.reached_start, |d| d.pb(z(20.)))
             .child(intro(app, entity, ch_id, entry.reached_start))
+            .when(entry.msgs.is_empty(), |d| d.children(crate::ui::wave::chat_block(app, entity, ch_id, entry)))
             .child(rows::top_row_probe())
             .into_any_element();
     }
@@ -890,7 +891,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
         }
     };
     if i + 1 == entry.msgs.len() {
-        return row_wrapper().pb(z(24.)).child(el).into_any_element();
+        return row_wrapper().pb(z(24.)).child(el).children(crate::ui::wave::chat_block(app, entity, ch_id, entry)).into_any_element();
     }
     el
 }

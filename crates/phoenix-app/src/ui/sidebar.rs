@@ -1241,7 +1241,11 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
     let plated = is_dm
         && !is_group
         && ch.voice_users.first().and_then(|u| app.users.get(u)).is_some_and(|u| u.nameplate.is_some());
+    let wave = (is_dm && !is_group).then(|| crate::ui::wave::row_visible(app, id)).flatten();
     let close = is_dm.then(|| {
+        if let Some(name) = wave {
+            return div().flex().flex_none().items_center().pl(z(4.)).child(crate::ui::wave::row_button(entity, id, name));
+        }
         let e = entity.clone();
         let fg = if plated { gpui::hsla(0., 0., 1., 0.9) } else { c(fg) };
         let (plate_bg, plate_hover) = if crate::theme::is_light() {

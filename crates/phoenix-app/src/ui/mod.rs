@@ -114,6 +114,7 @@ pub mod thread_create;
 pub mod title_bar;
 pub mod window_chrome;
 pub mod tooltip;
+pub mod wave;
 pub mod channel_unread_bar;
 pub mod user_menu;
 pub mod view_as;

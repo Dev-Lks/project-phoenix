@@ -161,6 +161,11 @@ pub(super) async fn greet(s: Arc<Session>, channel: Id, guild: Option<Id>, msg: 
     Ok(())
 }
 
+pub(super) async fn greet_wave(s: Arc<Session>, channel: Id, sticker: Id) -> Result<(), BackendError> {
+    s.rest.greet_wave(sf(channel), sf(sticker)).await.map_err(api_err)?;
+    Ok(())
+}
+
 pub(super) fn query_of(req: &SearchRequest) -> SearchQuery {
     SearchQuery {
         content: req.content.clone(),

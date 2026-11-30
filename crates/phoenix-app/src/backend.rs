@@ -349,6 +349,9 @@ pub trait Backend: Send + Sync + 'static {
     fn greet(&self, _channel: Id, _guild: Option<Id>, _msg: Id, _sticker: Id) -> BoxFuture<()> {
         Box::pin(async { Err(BackendError(crate::t!("backend.stickers_unavailable").to_string())) })
     }
+    fn greet_wave(&self, _channel: Id, _sticker: Id) -> BoxFuture<()> {
+        Box::pin(async { Err(BackendError(crate::t!("backend.stickers_unavailable").to_string())) })
+    }
     fn gif_trending(&self) -> BoxFuture<crate::ui::pickers::types::GifHome> {
         Box::pin(async { Err(BackendError(crate::t!("backend.gifs_unavailable").to_string())) })
     }

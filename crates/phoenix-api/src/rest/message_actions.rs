@@ -28,6 +28,10 @@ pub fn greet_body(sticker: Snowflake, channel: ChannelId, message: MessageId, gu
     json!({ "sticker_ids": [sticker], "message_reference": r })
 }
 
+pub fn wave_body(sticker: Snowflake) -> Value {
+    json!({ "sticker_ids": [sticker] })
+}
+
 pub fn thread_body(name: &str) -> Value {
     let name: String = name.trim().chars().take(100).collect();
     json!({ "name": if name.is_empty() { "New Thread".to_owned() } else { name }, "auto_archive_duration": 4320, "location": "Message" })
@@ -87,6 +91,10 @@ impl RestClient {
         self.call(Method::POST, &format!("/channels/{channel}/greet"), Body::Json(greet_body(sticker, channel, message, guild))).await
     }
 
+    pub async fn greet_wave(&self, channel: ChannelId, sticker: Snowflake) -> Result<Message> {
+        self.call(Method::POST, &format!("/channels/{channel}/greet"), Body::Json(wave_body(sticker))).await
+    }
+
     pub async fn create_thread_from_message(&self, channel: ChannelId, message: MessageId, name: &str) -> Result<Channel> {
         self.call(Method::POST, &format!("/channels/{channel}/messages/{message}/threads"), Body::Json(thread_body(name))).await
     }
@@ -131,6 +139,7 @@ mod tests {
 
     #[test]
     fn greet_replies_to_the_welcome_message() {
+        assert_eq!(wave_body(Snowflake(9)), json!({ "sticker_ids": ["9"] }));
         let v = greet_body(Snowflake(7), Snowflake(1), Snowflake(2), Some(Snowflake(3)));
         assert_eq!(v, json!({ "sticker_ids": ["7"], "message_reference": { "channel_id": "1", "message_id": "2", "guild_id": "3" } }));
         assert!(v.get("allowed_mentions").is_none());
