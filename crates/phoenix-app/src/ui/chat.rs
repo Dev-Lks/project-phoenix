@@ -2962,6 +2962,39 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
                                 return d.child(embed_player(&v, poster, size, cx));
                             }
                             let video = (e.kind.as_deref() == Some("video")).then(|| e.url.clone().unwrap_or_else(|| m.url.clone()));
+                            let stream = video
+                                .as_ref()
+                                .filter(|u| crate::media::ytdlp::is_youtube(u) && video_player::supported() && crate::media::ytdlp::available())
+                                .map(|u| SharedString::from(crate::media::ytdlp::key(u)));
+                            if let Some(key) = stream.clone().filter(|k| video_player::has_player(cx, k)) {
+                                let page = video.clone().unwrap_or_default();
+                                let poster = media::resized(&m.url, (size.0 * 2.) as u32, (size.1 * 2.) as u32);
+                                return d.child(
+                                    div()
+                                        .mt(z(8.))
+                                        .relative()
+                                        .group(attach::EMBED_STREAM_GROUP)
+                                        .w(z(size.0))
+                                        .max_w_full()
+                                        .aspect_ratio(size.0 / size.1.max(1.))
+                                        .rounded(z(4.))
+                                        .overflow_hidden()
+                                        .child(video_player::attachment(
+                                            video_player::Spec {
+                                                key: key.clone(),
+                                                src: key,
+                                                poster,
+                                                layout: video_player::Layout::Single,
+                                                portrait: sh > sw,
+                                                width: size.0,
+                                                radius: 4.,
+                                                viewer: None,
+                                            },
+                                            cx,
+                                        ))
+                                        .child(attach::stream_open_button(page)),
+                                );
+                            }
                             d.child(
                                 div()
                                     .mt(z(8.))
@@ -2970,7 +3003,7 @@ fn embed_for_msg(app: &PhoenixApp, entity: &Entity<PhoenixApp>, e: &Embed, sel: 
                                     .max_w_full()
                                     .aspect_ratio(size.0 / size.1.max(1.))
                                     .child(media_image(&m.url, original, "".into(), (m.width, m.height), size).size_full().rounded(z(4.)))
-                                    .children(video.map(attach::video_embed_actions)),
+                                    .children(video.map(|u| attach::video_embed_actions(u, stream))),
                             )
                         })
                         .when_some(direct_video(e).filter(|_| e.image.is_none() && e.thumbnail.is_none()), |d, v| {

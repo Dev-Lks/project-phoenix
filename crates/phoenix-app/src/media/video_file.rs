@@ -81,9 +81,28 @@ pub fn parse_probe(stderr: &str) -> Option<Probe> {
     video.then_some(p)
 }
 
+pub fn split_sources(path: &Path) -> (String, String) {
+    let s = path.to_string_lossy();
+    match s.split_once('\n') {
+        Some((v, a)) if !a.is_empty() => (v.to_owned(), a.to_owned()),
+        Some((v, _)) => (v.to_owned(), v.to_owned()),
+        None => (s.to_string(), s.into_owned()),
+    }
+}
+
+pub fn join_sources(video: &str, audio: Option<&str>) -> PathBuf {
+    match audio.filter(|a| *a != video) {
+        Some(a) => PathBuf::from(format!("{video}\n{a}")),
+        None => PathBuf::from(video),
+    }
+}
+
 pub fn probe(path: &Path) -> Option<Probe> {
-    let out = ffmpeg::ffmpeg_command().arg("-hide_banner").arg("-i").arg(path).stdin(Stdio::null()).stdout(Stdio::null()).output().ok()?;
-    parse_probe(&String::from_utf8_lossy(&out.stderr))
+    let (video, audio) = split_sources(path);
+    let out = ffmpeg::ffmpeg_command().arg("-hide_banner").arg("-i").arg(&video).stdin(Stdio::null()).stdout(Stdio::null()).output().ok()?;
+    let mut p = parse_probe(&String::from_utf8_lossy(&out.stderr))?;
+    p.audio |= audio != video;
+    Some(p)
 }
 
 fn alpha_decoder(path: &Path) -> Option<&'static str> {
@@ -119,7 +138,7 @@ pub fn video_args(path: &Path, start: f64, rate: f64, fps: f64, max: (u32, u32),
     if start > 0. {
         a.extend(["-ss".into(), format!("{start:.3}")]);
     }
-    a.extend(["-i".into(), path.to_string_lossy().into_owned(), "-an".into(), "-sn".into(), "-vf".into()]);
+    a.extend(["-i".into(), split_sources(path).0, "-an".into(), "-sn".into(), "-vf".into()]);
     a.push(format!(
         "setpts=PTS/{rate:.4},fps={fps:.3},scale=w='min(iw,{})':h='min(ih,{})':force_original_aspect_ratio=decrease:force_divisible_by=2",
         max.0.max(2),
@@ -134,7 +153,7 @@ pub fn audio_args(path: &Path, start: f64, rate: f64, out: (u32, u16)) -> Vec<St
     if start > 0. {
         a.extend(["-ss".into(), format!("{start:.3}")]);
     }
-    a.extend(["-i".into(), path.to_string_lossy().into_owned(), "-vn".into(), "-sn".into()]);
+    a.extend(["-i".into(), split_sources(path).1, "-vn".into(), "-sn".into()]);
     if (rate - 1.).abs() > 1e-3 {
         a.extend(["-af".into(), format!("atempo={:.4}", rate.clamp(0.5, 2.))]);
     }

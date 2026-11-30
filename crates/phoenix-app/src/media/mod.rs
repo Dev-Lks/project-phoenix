@@ -6,6 +6,7 @@ pub mod frame_delay;
 pub mod lottie;
 pub mod lru;
 pub mod video_file;
+pub mod ytdlp;
 
 use std::collections::HashSet;
 
