@@ -22,7 +22,8 @@ pub fn words(text: SharedString) -> Div {
     gpui::div()
         .flex()
         .flex_row_reverse()
-        .children(text.split_inclusive(' ').map(|w| gpui::div().child(SharedString::from(w.to_owned()))).collect::<Vec<_>>())
+        .gap(gpui::px(4.))
+        .children(text.split_whitespace().map(|w| gpui::div().child(SharedString::from(w.to_owned()))).collect::<Vec<_>>())
 }
 
 pub fn sentence(text: SharedString) -> Div {
