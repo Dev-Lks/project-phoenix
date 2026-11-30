@@ -267,7 +267,7 @@ fn completed_glow() -> AnyElement {
 }
 
 fn more_button(q: &Quest) -> AnyElement {
-    let target = crate::ui::extra_menus::Target::QuestMore(Box::new(q.clone()));
+    let target = crate::ui::extra_menus::Target::QuestBarMore(Box::new(q.clone()));
     div()
         .id(("quest-bar-more", q.id))
         .size(z(24.))
