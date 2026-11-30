@@ -652,7 +652,7 @@ fn friend_row(app: &PhoenixApp, r: &Relationship, cx: &mut Context<PhoenixApp>) 
         }
     }
     let revealed = app.nav.revealed_notes.contains(&user);
-    let note_line: Option<AnyElement> = r.note.clone().filter(|_| pending).map(|note| {
+    let note_line: Option<AnyElement> = r.note.clone().filter(|_| pending && app.prefs.synced.flag("fr-msg")).map(|note| {
         if r.kind == RelationshipKind::Incoming && !revealed {
             div()
                 .id(("fr-note", user.0))

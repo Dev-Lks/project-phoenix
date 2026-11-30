@@ -108,7 +108,22 @@ pub fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 
 pub fn cached_commands(app: &PhoenixApp, cx: &App) -> Vec<SlashCommand> {
     let Some(ch) = app.selected_channel else { return vec![] };
-    cx.try_global::<SlashUi>().and_then(|s| s.cache.get(&ch)).cloned().unwrap_or_default()
+    let nsfw = allow_nsfw(app, ch);
+    cx.try_global::<SlashUi>()
+        .and_then(|s| s.cache.get(&ch))
+        .map(|v| v.iter().filter(|c| nsfw || !c.nsfw).cloned().collect())
+        .unwrap_or_default()
+}
+
+pub fn allow_nsfw(app: &PhoenixApp, ch: Id) -> bool {
+    let adult = crate::ui::settings::account::info().adult;
+    let target = app.nav.thread_parent(ch).unwrap_or(ch);
+    let guild = app.channel_guild(ch).map(|_| app.nav.extras.get(&target).is_some_and(|e| e.nsfw));
+    nsfw_commands_allowed(adult, guild, app.prefs.synced.flag("age-cmds"))
+}
+
+pub fn nsfw_commands_allowed(adult: Option<bool>, guild_channel_nsfw: Option<bool>, dm_setting: bool) -> bool {
+    adult == Some(true) && guild_channel_nsfw.unwrap_or(dm_setting)
 }
 
 pub fn message_commands(app: &PhoenixApp, cx: &App) -> Vec<SlashCommand> {
@@ -154,9 +169,10 @@ pub fn builtins(app: &PhoenixApp) -> Vec<SlashCommand> {
 fn all_slash(app: &PhoenixApp, cx: &App) -> Vec<SlashCommand> {
     let Some(ch) = app.selected_channel else { return vec![] };
     let cached = cx.try_global::<SlashUi>().and_then(|s| s.cache.get(&ch));
+    let nsfw = allow_nsfw(app, ch);
     builtins(app)
         .into_iter()
-        .chain(cached.into_iter().flatten().filter(|c| c.kind == 1).cloned())
+        .chain(cached.into_iter().flatten().filter(|c| c.kind == 1 && (nsfw || !c.nsfw)).cloned())
         .collect()
 }
 
@@ -682,6 +698,16 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn nsfw_commands_follow_the_age_gate_and_the_dm_setting() {
+        assert!(!nsfw_commands_allowed(None, None, true));
+        assert!(!nsfw_commands_allowed(Some(false), Some(true), true));
+        assert!(nsfw_commands_allowed(Some(true), None, true));
+        assert!(!nsfw_commands_allowed(Some(true), None, false));
+        assert!(nsfw_commands_allowed(Some(true), Some(true), false));
+        assert!(!nsfw_commands_allowed(Some(true), Some(false), true));
+    }
+
     use super::*;
     #[test]
     fn query_only_while_typing_name() {

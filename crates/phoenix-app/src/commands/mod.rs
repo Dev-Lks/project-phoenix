@@ -46,6 +46,7 @@ pub struct SlashCommand {
     pub path: Vec<(u64, String)>,
     pub leaf: Value,
     pub guild_scoped: bool,
+    pub nsfw: bool,
 }
 
 impl SlashCommand {

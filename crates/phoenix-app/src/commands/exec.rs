@@ -56,6 +56,7 @@ pub fn merge_commands(indexes: &[CommandIndex]) -> Vec<SlashCommand> {
                     path,
                     leaf,
                     guild_scoped: c.guild_id.is_some(),
+                    nsfw: c.nsfw,
                 });
             }
         }
