@@ -15,7 +15,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
 3. **Score = Σ(weight × completion) / Σ(weight)**, rounded to the nearest integer. Area percentages use the same formula over the items of the area.
 4. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
 
-Today: 92.1 / 104 = **89%**. Two agents applying these rules to the same file must get the same number.
+Today: 92.5 / 104 = **89%**. Two agents applying these rules to the same file must get the same number.
 
 The reference is the official client itself: its CSS and JS from the local cache, and CDP dumps of the settings pages (2026-11-23).
 
@@ -89,8 +89,8 @@ The reference is the official client itself: its CSS and JS from the local cache
 | Profiles | 95% |
 | Navigation | 94% |
 | Account | 90% |
-| Chat | 93% |
-| Server | 86% |
+| Chat | 94% |
+| Server | 87% |
 | Settings | 83% |
 | Home | 80% |
 | Voice | 77% |
@@ -159,13 +159,14 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Tenure reward card first (« RÉCOMPENSE », « Abonné depuis »)
   - [x] Wishlist heart: pink when the Nitro SKU is wishlisted, tooltips, add / remove through the write guard (wt/shop-quests)
   - [x] Flying Wumpus video of the hero: the client's alpha VP9 webm, decoded by libvpx (9abcf299f)
-- [ ] 🟡 Shop page `/shop` (86%). Files: `ui/shop_page.rs`, `ui/shop_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
+- [ ] 🟡 Shop page `/shop` (88%). Files: `ui/shop_page.rs`, `ui/shop_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
   - [x] « En ce moment » feed from the client GETs: hero, carousel, marketing tiles, shelves, popular picks
   - [x] Cards: hover lift, price swap to Buy / Gift, bundle art, Nitro and Orbs prices, default avatar under decorations (wt/shop-quests)
   - [x] Timed sale countdown from `GET /storefront/promotions`, ticking every second (wt/shop-quests)
   - [x] Collection pages, Orbs tab, search and catalog filters
   - [x] Buy, Gift and wishlist go through the write guard
   - [x] Promotion tab in the header (« Black Friday », `navigation.tab` of the promotion) (wt/shop-quests-2)
+  - [x] Header overflow: tabs that do not fit go into « Plus » (module 445927, gap 32), « Boutiques de jeux » menu from `GET /partner-sdk/storefront-config` (eab25c06a, wt/leftovers)
   - [ ] Full payment modal (only its first step is drawn; the later steps post an invoice preview in the official client, so they cannot be compared live, see docs/parity/home.md)
 - [ ] 🟡 Quests page `/quest-home` (67%). Files: `ui/quests_page.rs`, `ui/quest_*.rs`. Parity: [docs/parity/home.md](parity/home.md)
   - [x] Sponsored hero: 56px logo, display-lg title wrapped at 540px, right-anchored art, left fade (wt/shop-quests)
@@ -177,7 +178,7 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Family Center `/family-center` (0%, only the submenu entry exists). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
 - [ ] 🔴 Activities shelf (0%). Files: new view. Parity: [docs/parity/home.md](parity/home.md)
 
-### Chat (93%)
+### Chat (94%)
 
 - [x] Messages: grouping, markdown, embeds, system messages
 - [x] Attachments, mosaic, spoilers, viewer
@@ -200,8 +201,8 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Open a post from a link: `/channels/g/parent/threads/post[/message]` opens the post (it opened the parent forum)
   - [x] Thread toolbar: forum post sidebar and full view toolbars (dumps), copy link « Copié » for 2 s, jump to top only once stuck
 - [ ] 🟡 Media channels, type 16 (50%): a real one exists (HypeProtect, `📸〢médias`, found by GET on 2026-11-30) and renders as the client's media gallery (`isMediaPost` 16:9, aspect kept); not compared live because opening it in the official client sends a read ack. Files: `ui/forum.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
-- [ ] 🟢 Emoji, GIF and sticker pickers (85%). Files: `ui/pickers/gif.rs`. Parity: [docs/parity/pickers.md](parity/pickers.md)
-  - [ ] Empty "Trending" GIF tile on real data
+- [x] 🟢 Emoji, GIF and sticker pickers. Files: `ui/pickers/gif.rs`. Parity: [docs/parity/pickers.md](parity/pickers.md)
+  - [x] "Trending" GIF tile on real data: shows the first trending GIF since 24dd2a3 (checked on the real account 2026-11-30, wt/leftovers)
 
 ### Profiles (95%)
 
@@ -262,7 +263,7 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟢 Connections, linked accounts (85%). Files: `ui/settings/pages.rs`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [ ] Nitro promo card
 
-### Server (86%)
+### Server (87%)
 
 - [x] Create a channel or category
 - [x] Server notifications and privacy
@@ -281,10 +282,11 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Webhooks: create, rename, avatar, move to another channel, delete
   - [x] Integrations and invites
 - [ ] 🟡 Member moderation: kick, ban, timeout (70%): modals exist, check the flows against the client. Files: `ui/modals/member.rs`, `actions/admin.rs`. Parity: [docs/parity/context-menus.md](parity/context-menus.md)
-- [ ] 🟡 Onboarding, rules, membership screen (67%). Files: `ui/join_flow.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
+- [ ] 🟡 Onboarding, rules, membership screen (75%). Files: `ui/join_flow.rs`. Parity: [docs/parity/navigation.md](parity/navigation.md)
   - [x] Onboarding questions: cover, two column option cards, Skip / Next / Finish (wt/srv-chan-events, d88c58679)
   - [x] Rules step that waits for the last rule (wt/srv-chan-events, d88c58679)
-  - [ ] Application form for manual approval servers, option emoji and member counts, connections step
+  - [x] Option emoji, member count bubble, role / channel help text, dropdown prompts (1e28b03e5, wt/leftovers)
+  - [ ] Application form for manual approval servers, connections step, server splash
 - [x] Scheduled events (wt/srv-chan-events check 30/11). Files: `ui/events.rs`, `ui/modals/create_event.rs`. Parity: [docs/parity/forum.md](parity/forum.md), [docs/parity/inventory.md](parity/inventory.md)
   - [x] Events list from the server header
   - [x] Create an event (stepped modal)
