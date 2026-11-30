@@ -1036,6 +1036,7 @@ impl PhoenixApp {
             AppEvent::HistoryRefresh { channel, messages } => crate::history_ui::on_refresh(self, channel, messages, cx),
             AppEvent::MessageDelete { channel, id } => {
                 crate::tts::on_message_delete(channel, id);
+                self.parity.inbox.mentions.retain(|m| m.id != id);
                 if let Some(mut e) = self.messages.remove(&channel) {
                     if let Some(ix) = e.index_of(id) {
                         e.msgs.remove(ix);

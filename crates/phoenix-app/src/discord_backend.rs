@@ -908,7 +908,24 @@ impl Backend for DiscordBackend {
     }
 
     fn nav(&self, req: crate::ui::home::data::NavRequest) -> BoxFuture<crate::ui::home::data::NavReply> {
-        self.with_session(move |_, s| nav::request(s.rest.clone(), req))
+        self.with_session(move |_, s| async move {
+            if let crate::ui::home::data::NavRequest::AckGuild(g) = req
+                && !acks_disabled()
+            {
+                let now = chrono::Utc::now().timestamp_millis().max(0) as u64;
+                let entries = {
+                    let mut a = s.adapter.lock();
+                    let entries = nav::guild_read_states(&s.cache, &a.prefs.ctx(), sf(g), now);
+                    for (c, m) in &entries {
+                        a.mark_read(*c, *m);
+                    }
+                    entries
+                };
+                nav::bulk_ack(&s.rest, &entries).await;
+                return Ok(crate::ui::home::data::NavReply::Done);
+            }
+            nav::request(s.rest.clone(), req).await
+        })
     }
 
     fn logout(&self) -> BoxFuture<()> {

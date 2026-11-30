@@ -51,7 +51,27 @@ pub struct SavedMessages {
     pub results: Vec<SavedMessage>,
 }
 
+pub(crate) fn refresh_urls_body(urls: &[&str]) -> Value {
+    json!({ "attachment_urls": urls })
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RefreshedUrl {
+    pub original: String,
+    pub refreshed: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct RefreshedUrls {
+    refreshed_urls: Vec<RefreshedUrl>,
+}
+
 impl RestClient {
+    pub async fn refresh_attachment_urls(&self, urls: &[&str]) -> Result<Vec<RefreshedUrl>> {
+        let r: RefreshedUrls = self.call(Method::POST, "/attachments/refresh-urls", Body::Json(refresh_urls_body(urls))).await?;
+        Ok(r.refreshed_urls)
+    }
+
     pub async fn get_mentions(&self, q: MentionsQuery) -> Result<Vec<Message>> {
         self.call(Method::GET, &mentions_path(q), Body::None).await
     }
@@ -81,6 +101,15 @@ impl RestClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refresh_urls_round_trip() {
+        let u = "https://cdn.discordapp.com/attachments/1/2/card.png?ex=6b064152&is=6b04efd2&hm=00";
+        assert_eq!(refresh_urls_body(&[u]), json!({ "attachment_urls": [u] }));
+        let r: RefreshedUrls = serde_json::from_value(json!({"refreshed_urls": [{"original": u, "refreshed": "https://cdn.discordapp.com/attachments/1/2/card.png?ex=6b1a0000&is=6b18ae80&hm=11"}]})).unwrap();
+        assert_eq!(r.refreshed_urls[0].original, u);
+        assert!(r.refreshed_urls[0].refreshed.contains("ex=6b1a0000"));
+    }
     use crate::models::Snowflake;
 
     #[test]

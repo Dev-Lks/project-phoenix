@@ -20,6 +20,7 @@ pub enum ParityEvent {
     Autocomplete { nonce: u64, choices: Vec<(String, Value)> },
     PollVote { channel: Id, message: Id, user: Id, answer: u32, add: bool },
     Call { channel: Id, message: Option<Id>, ringing: Vec<Id>, voice: Option<Vec<Id>>, region: Option<CallRegion> },
+    RecentMentionDelete(Id),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -145,6 +146,7 @@ pub fn from_gateway(ev: &GatewayEvent) -> Option<ParityEvent> {
             answer: data.get("answer_id").and_then(Value::as_u64)? as u32,
             add: name.ends_with("ADD"),
         }),
+        "RECENT_MENTION_DELETE" => Some(ParityEvent::RecentMentionDelete(sf(data.get("message_id"))?)),
         _ => None,
     }
 }
@@ -415,6 +417,7 @@ pub fn on_event(app: &mut App, ev: ParityEvent, cx: &mut Context<App>) {
             }
             crate::ui::incoming_call::on_call(app, channel, &ringing);
         }
+        ParityEvent::RecentMentionDelete(id) => app.parity.inbox.mentions.retain(|m| m.id != id),
     }
     cx.notify();
 }
@@ -487,6 +490,15 @@ mod tests {
         assert!(matches!(delete, Some(ParityEvent::Call { voice: Some(ref v), region: None, .. }) if v.is_empty()));
         let moved = ev("CALL_UPDATE", json!({"channel_id":"4","region":"rotterdam"}));
         assert!(matches!(moved, Some(ParityEvent::Call { region: Some(CallRegion { ref id, updated: true }), .. }) if id.as_deref() == Some("rotterdam")));
+    }
+
+    #[test]
+    fn recent_mention_delete_names_the_message() {
+        let ev = from_gateway(&GatewayEvent::Unknown {
+            name: "RECENT_MENTION_DELETE".into(),
+            data: json!({"message_id":"1446201930290413588"}),
+        });
+        assert!(matches!(ev, Some(ParityEvent::RecentMentionDelete(Id(1446201930290413588)))));
     }
 
     #[test]
