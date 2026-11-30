@@ -1676,9 +1676,9 @@ pub(crate) fn message(
                     })
                     .children(author_name)
                     .when_some(author.and_then(|u| u.tag.clone()), |d, tg| {
-                        d.child(crate::ui::tag_popout::clickable(server_tag_chip(&tg, false).when(selection::spanned(id.0, selection::TAG_BLOCK), |d| d.bg(selection::selection_bg())), ("msg-tag-c", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
+                        d.child(crate::ui::tag_popout::clickable(server_tag_chip(&tg, false), ("msg-tag-c", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
                     })
-                    .when_some(app.author_role_icon(msg.author), |d, u| d.child(role_icon(u)))
+                    .when_some(app.author_role_icon(msg.author), |d, u| d.child(role_icon(u).relative().when(selection::spanned(id.0, selection::TAG_BLOCK), |d| d.child(selection::overlay()))))
                     .when(app.is_new_member(msg.author), |d| d.child(new_member_badge(msg.id)))
                     .when(is_bot, |d| d.child(bot_tag(author)))
                     .when(crate::ui::forum::is_op(app, msg.channel, msg.author), |d| d.child(crate::ui::forum::op_tag()))
@@ -1736,9 +1736,9 @@ pub(crate) fn message(
                         .min_h(fz(22.))
                         .children(author_name)
                         .when_some(author.and_then(|u| u.tag.clone()), |d, tg| {
-                            d.child(crate::ui::tag_popout::clickable(server_tag_chip(&tg, false).when(selection::spanned(id.0, selection::TAG_BLOCK), |d| d.bg(selection::selection_bg())), ("msg-tag", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
+                            d.child(crate::ui::tag_popout::clickable(server_tag_chip(&tg, false), ("msg-tag", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
                         })
-                        .when_some(app.author_role_icon(msg.author), |d, u| d.child(role_icon(u)))
+                        .when_some(app.author_role_icon(msg.author), |d, u| d.child(role_icon(u).relative().when(selection::spanned(id.0, selection::TAG_BLOCK), |d| d.child(selection::overlay()))))
                     .when(app.is_new_member(msg.author), |d| d.child(new_member_badge(msg.id)))
                         .when(is_bot, |d| d.child(bot_tag(author)))
                         .when(crate::ui::forum::is_op(app, msg.channel, msg.author), |d| d.child(crate::ui::forum::op_tag()))
@@ -2714,9 +2714,10 @@ fn embed_text(entity: &Entity<PhoenixApp>, key: Id, bi: usize, t: &RichText, emo
         row = push(row, last..r.start);
         row = row.child(
             div()
+                .relative()
                 .mx(z(1.))
-                .when(sel.is_some_and(|(m, sb)| selection::covers(m, sb, r)), |d| d.bg(selection::selection_bg()))
-                .child(crate::media::emoji::emoji_element(token, emoji_px)),
+                .child(crate::media::emoji::emoji_element(token, emoji_px))
+                .when(sel.is_some_and(|(m, sb)| selection::covers(m, sb, r)), |d| d.child(selection::overlay())),
         );
         last = r.end;
     }

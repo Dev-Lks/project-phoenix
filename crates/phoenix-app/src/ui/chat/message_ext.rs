@@ -1130,13 +1130,13 @@ pub fn rich_with_emoji_scaled(
                 .relative()
                 .cursor_pointer()
                 .when(!jumbo, |d| d.mx(z(1.)))
-                .when(super::selection::covers(msg.0, sel_bi, r), |d| d.bg(super::selection::selection_bg()))
                 .when_some(target, |d, t| d.on_mouse_down(gpui::MouseButton::Right, move |_, _, _| super::panels::set_menu_item(t.clone())))
                 .on_click(move |_, _, cx| {
                     cx.stop_propagation();
                     pe.update(cx, |a, cx| super::emoji_popout::toggle(a, pk.clone(), pt.clone(), cx));
                 })
                 .child(crate::media::emoji::emoji_element(token, size))
+                .when(super::selection::covers(msg.0, sel_bi, r), |d| d.child(super::selection::overlay()))
                 .map(|d| if popped.is_some() { d } else { d.tip_delayed(tip, crate::ui::tooltip::Side::Top, 300) })
                 .children(popped),
         );

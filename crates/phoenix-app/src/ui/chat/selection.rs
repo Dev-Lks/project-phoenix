@@ -74,6 +74,10 @@ pub fn selection_bg() -> Hsla {
     gpui::Hsla::from(gpui::rgba(SELECTION_RGBA))
 }
 
+pub fn overlay() -> gpui::Div {
+    gpui::div().absolute().inset_0().bg(selection_bg())
+}
+
 pub const SELECTION_RGBA: u32 = 0x0041c6cc;
 pub const REPLY_BLOCK: usize = 0;
 pub const COMPACT_TIME_BLOCK: usize = 1;
