@@ -10,8 +10,10 @@ use crate::{
     },
 };
 
-pub const VIDEO_MAX_W: f32 = 960.;
+pub const VIDEO_MAX_W: f32 = 1900.;
 pub const FOOTER_H: f32 = 80.;
+pub const PORTRAIT_FOOTER_H: f32 = 142.;
+pub const FOOTER_PAD_X: f32 = 20.;
 pub const RING: f32 = 48.;
 
 fn tk(i: usize) -> gpui::Hsla {
@@ -19,11 +21,14 @@ fn tk(i: usize) -> gpui::Hsla {
 }
 
 pub fn video_size(viewport_w: f32, viewport_h: f32, portrait: bool) -> (f32, f32) {
-    let avail_w = (viewport_w - 80.).max(240.);
-    let avail_h = (viewport_h - FOOTER_H - 80.).max(160.);
-    let ratio = if portrait { 9. / 16. } else { 16. / 9. };
-    let w = avail_w.min(VIDEO_MAX_W).min(avail_h * ratio);
-    (w.round(), (w / ratio).round())
+    if portrait {
+        let h = (viewport_h - 160.).max(240.);
+        let w = ((h + 2. - PORTRAIT_FOOTER_H) * 9. / 16.).ceil().min((viewport_w - 160.).max(375.)).max(375.);
+        (w, h)
+    } else {
+        let w = (viewport_w - 110.).min((viewport_h - 310.) * 16. / 9.).min(VIDEO_MAX_W).ceil().max(500.);
+        (w, ((w - 2.) * 9. / 16.).round() + FOOTER_H + 2.)
+    }
 }
 
 fn ring(q: &Quest) -> AnyElement {
@@ -43,7 +48,9 @@ fn ring(q: &Quest) -> AnyElement {
 }
 
 pub fn render_video(q: &Quest, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let (w, h) = video_size(crate::ui::title_bar::viewport_w_css(), crate::ui::title_bar::viewport_h_css(), q.video_portrait);
+    let portrait = q.video_portrait;
+    let (w, h) = video_size(crate::ui::title_bar::viewport_w_css(), crate::ui::title_bar::viewport_h_css(), portrait);
+    let footer_h = if portrait { PORTRAIT_FOOTER_H } else { FOOTER_H };
     let id = q.id;
     let play = div()
         .id("quest-video-play")
@@ -59,12 +66,12 @@ pub fn render_video(q: &Quest, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .child(gpui::svg().path(crate::icons::path("play")).size(z(32.)).text_color(gpui::white()));
     let video = div()
         .relative()
-        .w(z(w))
-        .h(z(h))
-        .rounded_t(z(12.))
+        .w_full()
+        .flex_1()
+        .min_h_0()
         .overflow_hidden()
         .bg(gpui::black())
-        .children(q.video_thumb.clone().map(|u| img(u).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover)))
+        .children(q.video_thumb.clone().map(|u| img(u).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Contain)))
         .child(div().absolute().inset_0().flex().items_center().justify_center().child(play));
     let more = {
         let target = crate::ui::extra_menus::Target::QuestMore(Box::new(q.clone()));
@@ -82,44 +89,85 @@ pub fn render_video(q: &Quest, cx: &mut Context<PhoenixApp>) -> AnyElement {
             .on_click(move |ev, win, _| crate::ui::extra_menus::open(target.clone(), ev.position(), win))
             .child(gpui::svg().path(crate::icons::path("more-horizontal")).size(z(20.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)))
     };
-    let details = div()
-        .flex_1()
-        .min_w_0()
-        .flex()
-        .flex_col()
-        .child(div().truncate().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(crate::t!("quests.quest_name", name = q.name.clone())))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(z(4.))
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .text_color(tk(idx::TEXT_MUTED))
-                .child(gpui::svg().path(crate::icons::path("circle-check")).size(z(14.)).text_color(tk(idx::TEXT_MUTED)))
-                .child(div().truncate().child(q.publisher.clone())),
-        );
+    let advertiser = {
+        let link = q.cta_link.clone();
+        div()
+            .id("quest-video-advertiser")
+            .group("quest-adv")
+            .flex()
+            .min_w_0()
+            .items_center()
+            .gap(z(16.))
+            .py(z(4.))
+            .pl(z(8.))
+            .pr(z(10.))
+            .rounded(z(10.))
+            .cursor_pointer()
+            .hover(|s| s.bg(tk(idx::BACKGROUND_MOD_SUBTLE)))
+            .when_some(link, |d, url| d.on_click(move |_, _, cx| cx.open_url(&url)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap(z(4.))
+                    .child(div().truncate().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_STRONG)).child(crate::t!("quests.quest_name", name = q.name.clone())))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(z(4.))
+                            .text_size(z(14.))
+                            .line_height(z(18.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(tk(idx::TEXT_SUBTLE))
+                            .group_hover("quest-adv", |s| s.text_color(tk(idx::TEXT_STRONG)))
+                            .child(gpui::svg().flex_none().path(crate::icons::path("circle-check")).size(z(12.)).text_color(tk(idx::ICON_MUTED)).group_hover("quest-adv", |s| s.text_color(tk(idx::ICON_STRONG))))
+                            .child(div().flex_none().child(q.publisher.clone()))
+                            .when_some(q.cta.clone(), |d, sub| {
+                                d.child(div().flex_none().mx(z(2.)).size(z(4.)).rounded_full().bg(tk(idx::BORDER_STRONG))).child(div().min_w_0().truncate().child(sub))
+                            }),
+                    ),
+            )
+    };
     let primary = q.cta.clone().zip(q.cta_link.clone()).map(|(label, url)| {
         button("quest-video-cta", label, BtnKind::Primary).flex_none().on_click(move |_, _, cx| cx.open_url(&url)).into_any_element()
     });
-    let footer = div()
-        .w(z(w))
-        .h(z(FOOTER_H))
-        .px(z(16.))
-        .rounded_b(z(12.))
-        .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-        .flex()
-        .items_center()
-        .gap(z(12.))
-        .child(ring(q))
-        .child(details)
-        .child(more)
-        .children(primary);
+    let prefix = Some(ring(q));
+    let footer = if portrait {
+        div()
+            .w_full()
+            .flex_none()
+            .h(z(footer_h))
+            .px(z(FOOTER_PAD_X))
+            .py(z(16.))
+            .bg(tk(idx::BACKGROUND_BASE_LOWER))
+            .flex()
+            .flex_col()
+            .justify_center()
+            .gap(z(16.))
+            .child(div().w_full().flex().items_start().gap(z(8.)).children(prefix).child(advertiser))
+            .child(div().w_full().flex().gap(z(12.)).child(div().flex_1().min_w_0().flex().items_center().gap(z(8.)).child(more)).children(primary))
+    } else {
+        div()
+            .w_full()
+            .flex_none()
+            .h(z(footer_h))
+            .px(z(FOOTER_PAD_X))
+            .py(z(16.))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(z(12.))
+            .child(div().min_w_0().flex().items_center().gap(z(8.)).children(prefix).child(advertiser))
+            .child(div().flex_none().flex().items_center().justify_end().gap(z(12.)).child(more).children(primary))
+    };
     let close = div()
         .id("quest-video-close")
         .absolute()
-        .top(z(-44.))
-        .right_0()
+        .top(z(18.))
+        .right(z(18.))
         .size(z(32.))
         .rounded_full()
         .cursor_pointer()
@@ -133,7 +181,22 @@ pub fn render_video(q: &Quest, cx: &mut Context<PhoenixApp>) -> AnyElement {
             cx.notify();
         }))
         .child(gpui::svg().path(crate::icons::path("close")).size(z(18.)).text_color(gpui::white()));
-    let el = div().id("quest-video-modal").relative().flex().flex_col().child(close).child(video).child(footer);
+    let el = div()
+        .id("quest-video-modal")
+        .relative()
+        .w(z(w))
+        .h(z(h))
+        .rounded(z(16.))
+        .border_1()
+        .border_color(tk(idx::BORDER_SUBTLE))
+        .overflow_hidden()
+        .bg(tk(idx::BACKGROUND_BASE_LOWER))
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .flex()
+        .flex_col()
+        .child(video)
+        .child(footer)
+        .child(close);
     crate::ui::modal::frame("quest-video-frame", crate::ui::modals::close_action(cx), el)
 }
 
@@ -180,10 +243,10 @@ mod tests {
 
     #[test]
     fn video_fits_the_window_and_keeps_its_ratio() {
-        assert_eq!(video_size(1600., 1000., false), (960., 540.));
-        let (w, h) = video_size(800., 700., false);
-        assert_eq!((w, h), (720., 405.));
+        assert_eq!(video_size(1600., 1000., false), (1227., 771.));
+        assert_eq!(video_size(800., 700., false), (690., 469.));
+        assert_eq!(video_size(400., 700., false).0, 500.);
         let (w, h) = video_size(1600., 1000., true);
-        assert!(h <= 1000. - FOOTER_H - 80. && (w / h - 9. / 16.).abs() < 0.01);
+        assert_eq!((w, h), (394., 840.));
     }
 }
