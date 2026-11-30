@@ -2853,12 +2853,12 @@ fn enabled_review(c: &Ctx, rows: gpui::Div, cx: &mut Context<PhoenixApp>) -> Any
         )
         .child(
             div()
+                .mt(z(24.))
                 .w_full()
                 .rounded(z(8.))
                 .overflow_hidden()
                 .child(
                     div()
-                        .mt(z(24.))
                         .px(z(16.))
                         .py(z(12.))
                         .rounded_tl(z(8.))
