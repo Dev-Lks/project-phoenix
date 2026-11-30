@@ -19,6 +19,7 @@ pub struct OnboardingOption {
     pub id: String,
     pub title: String,
     pub description: String,
+    pub emoji: String,
     pub channel_ids: Vec<String>,
     pub role_ids: Vec<String>,
 }
@@ -29,6 +30,7 @@ pub struct OnboardingPrompt {
     pub title: String,
     pub single_select: bool,
     pub required: bool,
+    pub dropdown: bool,
     pub options: Vec<OnboardingOption>,
 }
 
@@ -141,6 +143,9 @@ struct JoinFlowState {
     error: Option<SharedString>,
     busy: bool,
     preview: bool,
+    member_counts: HashMap<Id, HashMap<String, u64>>,
+    count_shown: Option<(String, std::time::Instant)>,
+    dropdown_open: bool,
 }
 
 thread_local! {
@@ -219,6 +224,7 @@ pub fn parse_onboarding(v: &Value) -> OnboardingData {
                     title: p.get("title").and_then(Value::as_str).unwrap_or_default().to_owned(),
                     single_select: p.get("single_select").and_then(Value::as_bool).unwrap_or(false),
                     required: p.get("required").and_then(Value::as_bool).unwrap_or(false),
+                    dropdown: p.get("type").and_then(Value::as_u64) == Some(1),
                     options: p
                         .get("options")
                         .and_then(Value::as_array)
@@ -232,6 +238,7 @@ pub fn parse_onboarding(v: &Value) -> OnboardingData {
                                         .and_then(Value::as_str)
                                         .unwrap_or_default()
                                         .to_owned(),
+                                    emoji: o.get("emoji").map(emoji_token).unwrap_or_default(),
                                     channel_ids: o
                                         .get("channel_ids")
                                         .and_then(Value::as_array)
@@ -251,6 +258,93 @@ pub fn parse_onboarding(v: &Value) -> OnboardingData {
         })
         .unwrap_or_default();
     OnboardingData { guild_id, enabled, default_channel_ids, prompts }
+}
+
+pub fn emoji_token(e: &Value) -> String {
+    let name = e.get("name").and_then(Value::as_str).unwrap_or_default();
+    match e.get("id").and_then(Value::as_str).filter(|i| !i.is_empty()) {
+        Some(id) => {
+            let a = if e.get("animated").and_then(Value::as_bool).unwrap_or(false) { "a" } else { "" };
+            format!("<{a}:{}:{id}>", if name.is_empty() { "_" } else { name })
+        }
+        None => name.to_owned(),
+    }
+}
+
+pub fn option_member_count(role_ids: &[String], counts: &HashMap<String, u64>) -> u64 {
+    if role_ids.is_empty() {
+        return 0;
+    }
+    let mut max = 0;
+    for r in role_ids {
+        match counts.get(r) {
+            Some(n) => max = max.max(*n),
+            None => return 0,
+        }
+    }
+    max
+}
+
+pub fn parse_role_member_counts(v: &Value) -> HashMap<String, u64> {
+    v.as_object()
+        .map(|o| o.iter().filter_map(|(k, n)| Some((k.clone(), n.as_u64()?))).collect())
+        .unwrap_or_default()
+}
+
+pub const HL_START: char = '\u{1}';
+pub const HL_END: char = '\u{2}';
+
+fn hl(s: &str) -> String {
+    format!("{HL_START}{s}{HL_END}")
+}
+
+fn list_text(prefix: &str, items: &[String], extra_kind: &str) -> String {
+    let n = items.len();
+    let k = |suffix: &str| format!("join_flow.help_{prefix}_{suffix}");
+    match n {
+        0 => String::new(),
+        1 => crate::i18n::t(&k("1"), &[("a", &hl(&items[0]))]).to_string(),
+        2 => crate::i18n::t(&k("2"), &[("a", &hl(&items[0])), ("b", &hl(&items[1]))]).to_string(),
+        _ => {
+            let extra = n - 2;
+            let form = if extra == 1 { "one" } else { "other" };
+            let extra = crate::i18n::t(&format!("join_flow.help_extra_{extra_kind}_{form}"), &[("n", &extra.to_string())]).to_string();
+            crate::i18n::t(&k("n"), &[("a", &hl(&items[0])), ("b", &hl(&items[1])), ("extra", &extra)]).to_string()
+        }
+    }
+}
+
+pub fn help_text(single: bool, roles: &[String], channels: &[String]) -> String {
+    let roles: Vec<String> = roles.iter().map(|r| format!("@{r}")).collect();
+    if channels.is_empty() && !roles.is_empty() {
+        return list_text("roles", &roles, "role");
+    }
+    if !channels.is_empty() {
+        let main = list_text("channels", channels, "channel");
+        let extra = list_text("also_roles", &roles, "role");
+        return if extra.is_empty() { main } else { format!("{main} {extra}") };
+    }
+    if single { String::new() } else { crate::t!("join_flow.help_choose_all").to_string() }
+}
+
+pub fn help_segments(s: &str) -> Vec<(String, bool)> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut on = false;
+    for ch in s.chars() {
+        if ch == HL_START || ch == HL_END {
+            if !cur.is_empty() {
+                out.push((std::mem::take(&mut cur), on));
+            }
+            on = ch == HL_START;
+        } else {
+            cur.push(ch);
+        }
+    }
+    if !cur.is_empty() {
+        out.push((cur, on));
+    }
+    out
 }
 
 pub fn onboarding_response_body(option_ids: &[String], prompt_ids: &[String], now_secs: u64) -> Value {
@@ -310,6 +404,8 @@ pub fn open_onboarding_preview(guild: Id, data: OnboardingData, cx: &mut Context
         st.error = None;
         st.busy = false;
         st.preview = true;
+        st.count_shown = None;
+        st.dropdown_open = false;
         st.onboarding.insert(guild, data);
     });
     cx.notify();
@@ -321,6 +417,18 @@ pub fn preview_jump(step: Step, rules: Option<(Id, MemberVerification)>) {
         st.step = step;
         if let Some((g, v)) = rules {
             st.verification.insert(g, v);
+        }
+    });
+}
+
+pub fn preview_select(prompt: &str, option: &str, counts: Option<(Id, HashMap<String, u64>)>, dropdown_open: bool) {
+    STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        st.onboarding_selected.entry(prompt.to_owned()).or_default().insert(option.to_owned());
+        st.count_shown = Some((option.to_owned(), std::time::Instant::now()));
+        st.dropdown_open = dropdown_open;
+        if let Some((g, c)) = counts {
+            st.member_counts.insert(g, c);
         }
     });
 }
@@ -339,8 +447,16 @@ pub fn open_onboarding(app: &mut PhoenixApp, guild: Id, cx: &mut Context<Phoenix
         st.onboarding_selected.clear();
         st.error = None;
         st.preview = false;
+        st.count_shown = None;
+        st.dropdown_open = false;
     });
     fetch_verification(app, guild, cx);
+    app.nav_request(NavRequest::FetchRoleMemberCounts(guild), cx, move |_, res, cx| {
+        if let Ok(NavReply::Json(v)) = res {
+            STATE.with(|s| s.borrow_mut().member_counts.insert(guild, parse_role_member_counts(&v)));
+            cx.notify();
+        }
+    });
     app.nav_request(NavRequest::FetchOnboarding(guild), cx, move |_, res, cx| {
         STATE.with(|s| {
             let mut st = s.borrow_mut();
@@ -741,8 +857,34 @@ fn cover(app: &PhoenixApp, guild: Id) -> gpui::Div {
         )
 }
 
-fn option_card(idx_: usize, opt: &OnboardingOption, selected: bool, pid: String, single: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub const MEMBER_COUNT_FOR: std::time::Duration = std::time::Duration::from_secs(3);
+
+fn shown_count(opt: &OnboardingOption, selected: bool, counts: Option<&HashMap<String, u64>>, shown: Option<&(String, std::time::Instant)>) -> u64 {
+    match (counts, shown) {
+        (Some(c), Some((id, at))) if selected && *id == opt.id && at.elapsed() < MEMBER_COUNT_FOR => option_member_count(&opt.role_ids, c),
+        _ => 0,
+    }
+}
+
+fn member_bubble(n: u64) -> gpui::Div {
+    div()
+        .absolute()
+        .top(z(-10.))
+        .right(z(20.))
+        .h(z(20.))
+        .px(z(8.))
+        .rounded(z(10.))
+        .bg(c(tok(idx::BRAND_500)))
+        .flex()
+        .items_center()
+        .justify_center()
+        .whitespace_nowrap()
+        .child(txt(format!("+{n}"), 12., 16., FontWeight::NORMAL, idx::TEXT_OVERLAY_LIGHT))
+}
+
+fn option_card(idx_: usize, opt: &OnboardingOption, selected: bool, pid: String, single: bool, count: u64, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let oid = opt.id.clone();
+    let emoji = opt.emoji.clone();
     div()
         .id(("onb-opt", idx_))
         .relative()
@@ -763,8 +905,7 @@ fn option_card(idx_: usize, opt: &OnboardingOption, selected: bool, pid: String,
         })
         .cursor_pointer()
         .on_click(cx.listener(move |_, _, _, cx| {
-            STATE.with(|s| toggle_option(s.borrow_mut().onboarding_selected.entry(pid.clone()).or_default(), &oid, single));
-            cx.notify();
+            pick_option(&pid, &oid, single, cx);
         }))
         .child(
             div()
@@ -773,6 +914,7 @@ fn option_card(idx_: usize, opt: &OnboardingOption, selected: bool, pid: String,
                 .items_center()
                 .px(z(16.))
                 .py(z(12.))
+                .when(!emoji.is_empty(), |d| d.child(div().flex_none().mr(z(12.)).child(crate::media::emoji::emoji_element(&emoji, f32::from(z(22.))))))
                 .child(
                     div()
                         .flex()
@@ -797,7 +939,119 @@ fn option_card(idx_: usize, opt: &OnboardingOption, selected: bool, pid: String,
                     .child(gpui::svg().path(crate::icons::path("check")).size(z(10.)).text_color(gpui::white())),
             )
         })
+        .when(count > 0, |d| d.child(member_bubble(count)))
         .into_any_element()
+}
+
+fn pick_option(pid: &str, oid: &str, single: bool, cx: &mut Context<PhoenixApp>) {
+    let now_selected = STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        let set = st.onboarding_selected.entry(pid.to_owned()).or_default();
+        toggle_option(set, oid, single);
+        let on = set.contains(oid);
+        st.count_shown = on.then(|| (oid.to_owned(), std::time::Instant::now()));
+        on
+    });
+    if now_selected {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(MEMBER_COUNT_FOR).await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
+    }
+    cx.notify();
+}
+
+fn help_line(text: &str) -> gpui::Div {
+    let mut d = div()
+        .max_w(z(300.))
+        .ml(z(12.))
+        .flex()
+        .flex_wrap()
+        .justify_end()
+        .text_size(z(12.))
+        .line_height(z(16.))
+        .text_color(c(tok(idx::TEXT_MUTED)));
+    let mut words = Vec::new();
+    for (seg, on) in help_segments(text) {
+        for w in seg.split_inclusive(' ') {
+            words.push((w.to_owned(), on));
+        }
+    }
+    for (w, on) in words {
+        let w = w.replace(' ', "\u{a0}");
+        d = d.child(div().when(on, |d| d.text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))).child(w));
+    }
+    d
+}
+
+fn dropdown(prompt: &OnboardingPrompt, chosen: &HashSet<String>, open: bool, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+    let picked: Vec<&OnboardingOption> = prompt.options.iter().filter(|o| chosen.contains(&o.id)).collect();
+    let mut field = div()
+        .id("onb-dropdown")
+        .min_h(z(40.))
+        .pl(z(12.))
+        .py(z(4.))
+        .flex()
+        .items_center()
+        .rounded(z(8.))
+        .border_1()
+        .border_color(c(tok(if open { idx::INPUT_BORDER_ACTIVE } else { idx::INPUT_BORDER_DEFAULT })))
+        .hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER))))
+        .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
+        .cursor_pointer()
+        .on_click(cx.listener(|_, _, _, cx| {
+            STATE.with(|s| {
+                let mut st = s.borrow_mut();
+                st.dropdown_open = !st.dropdown_open;
+            });
+            cx.notify();
+        }));
+    let mut pills = div().flex_1().min_w_0().flex().flex_wrap().gap(z(4.));
+    if picked.is_empty() {
+        pills = pills.child(txt(crate::t!("obe.select"), 16., 20., FontWeight::NORMAL, idx::TEXT_MUTED));
+    }
+    for o in &picked {
+        pills = pills.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(z(4.))
+                .h(z(24.))
+                .px(z(8.))
+                .rounded(z(4.))
+                .bg(c(tok(idx::BACKGROUND_MOD_NORMAL)))
+                .when(!o.emoji.is_empty(), |d| d.child(crate::media::emoji::emoji_element(&o.emoji, f32::from(z(16.)))))
+                .child(txt(o.title.clone(), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG)),
+        );
+    }
+    field = field.child(pills).child(
+        div().w(z(36.)).flex().items_center().justify_center().pr(z(4.)).child(
+            gpui::svg().path("icons/chevron.svg").size(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).when(open, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI)))),
+        ),
+    );
+    let mut list = div().mt(z(4.)).p(z(4.)).flex().flex_col().rounded(z(8.)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))).bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)));
+    for (n, o) in prompt.options.iter().enumerate() {
+        let on = chosen.contains(&o.id);
+        let (pid, oid, single) = (prompt.id.clone(), o.id.clone(), prompt.single_select);
+        list = list.child(
+            div()
+                .id(("onb-dd-opt", n))
+                .flex()
+                .items_center()
+                .gap(z(8.))
+                .min_h(z(40.))
+                .px(z(8.))
+                .rounded(z(4.))
+                .cursor_pointer()
+                .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
+                .on_click(cx.listener(move |_, _, _, cx| pick_option(&pid, &oid, single, cx)))
+                .when(!o.emoji.is_empty(), |d| d.child(crate::media::emoji::emoji_element(&o.emoji, f32::from(z(20.)))))
+                .child(txt(o.title.clone(), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG).flex_1())
+                .child(crate::ui::community::checkbox(on)),
+        );
+    }
+    div().mb(z(24.)).child(field).when(open, |d| d.child(list))
 }
 
 fn finish(a: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
@@ -859,6 +1113,10 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
         }
         (st.onboarding.get(&guild).cloned(), st.step, st.onboarding_selected.clone(), st.verification.get(&guild).cloned(), st.error.clone(), st.busy, st.cover_shown)
     });
+    let (member_counts, count_shown, dropdown_open) = STATE.with(|s| {
+        let st = s.borrow();
+        (st.member_counts.clone(), st.count_shown.clone(), st.dropdown_open)
+    });
     let privacy = Some(crate::t!("join_flow.privacy"));
     let Some(d) = data else {
         return page("onboarding-page", cx, cover(app, guild), privacy);
@@ -889,10 +1147,45 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
             let none = chosen.is_empty();
             let blocked = none && prompt.required;
             let last = i + 1 >= total && !has_rules;
-            let mut grid = div().grid().grid_cols(2).gap(z(12.)).mb(z(24.));
-            for (n, opt) in prompt.options.iter().enumerate() {
-                grid = grid.child(option_card(n, opt, chosen.contains(&opt.id), prompt.id.clone(), prompt.single_select, cx));
+            let counts = member_counts.get(&guild);
+            let body = if prompt.dropdown {
+                dropdown(prompt, &chosen, dropdown_open, cx)
+            } else {
+                let mut grid = div().grid().grid_cols(2).gap(z(12.)).mb(z(24.));
+                for (n, opt) in prompt.options.iter().enumerate() {
+                    let on = chosen.contains(&opt.id);
+                    let count = shown_count(opt, on, counts, count_shown.as_ref());
+                    grid = grid.child(option_card(n, opt, on, prompt.id.clone(), prompt.single_select, count, cx));
+                }
+                grid
+            };
+            let picked: Vec<&OnboardingOption> = prompt.options.iter().filter(|o| chosen.contains(&o.id)).collect();
+            let mut role_ids: Vec<&String> = Vec::new();
+            let mut chan_ids: Vec<&String> = Vec::new();
+            for o in &picked {
+                for r in &o.role_ids {
+                    if !role_ids.contains(&r) {
+                        role_ids.push(r);
+                    }
+                }
+                for ch in &o.channel_ids {
+                    if !chan_ids.contains(&ch) {
+                        chan_ids.push(ch);
+                    }
+                }
             }
+            let guild_roles = app.roles.get(&guild);
+            let role_names: Vec<String> = role_ids
+                .iter()
+                .filter_map(|r| r.parse::<u64>().ok())
+                .filter_map(|r| guild_roles?.iter().find(|x| x.id.0 == r).map(|x| x.name.to_string()))
+                .collect();
+            let chan_names: Vec<String> = chan_ids
+                .iter()
+                .filter_map(|ch| ch.parse::<u64>().ok())
+                .filter_map(|ch| app.channels.get(&Id(ch)).map(|x| format!("#{}", x.name)))
+                .collect();
+            let help = help_text(prompt.single_select, &role_names, &chan_names);
             let scroller = div()
                 .id("onb-scroller")
                 .overflow_y_scroll()
@@ -907,7 +1200,7 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
                         }),
                 )
                 .child(txt(prompt.title.clone(), 24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG).mt(z(8.)).mb(z(24.)))
-                .child(grid)
+                .child(body)
                 .when_some(err, |d, e| d.child(txt(e, 12., 16., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL)));
             let label = match next_label(last, none) {
                 NextLabel::Finish => SharedString::from(format!("{} \u{1F389}", crate::t!("join_flow.finish"))),
@@ -927,7 +1220,7 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
                 .child(div().flex().items_center().gap(z(16.)).when(i > 0, |d| {
                     d.child(nav_button("onb-back", crate::t!("join_flow.back"), BtnKind::Secondary, Some(("nav/back", true)), false).on_click(cx.listener(move |a, _, _, cx| go(prev_step(Step::Prompt(i), total), a, guild, cx))))
                 }))
-                .child(div().flex().items_center().gap(z(16.)).child(next_btn));
+                .child(div().flex().items_center().gap(z(16.)).when(!help.is_empty(), |d| d.child(help_line(&help))).child(next_btn));
             page("onboarding-page", cx, panel("onb-prompt", scroller, nav, false), None)
         }
         _ => render_rules_step(verification, total, err, busy, guild, cx),
@@ -1072,6 +1365,35 @@ mod tests {
         let ch2 = Id(889);
         accept_nsfw_guild(g);
         assert!(is_nsfw_accepted(ch2, Some(g)));
+    }
+
+    #[test]
+    fn option_emoji_type_and_member_counts() {
+        let d = parse_onboarding(&json!({"prompts": [{"id": "1", "type": 1, "options": [
+            {"id": "a", "title": "A", "emoji": {"id": "42", "name": "blob", "animated": true}, "role_ids": ["7", "8"]},
+            {"id": "b", "title": "B", "emoji": {"id": null, "name": "\u{1F980}"}},
+            {"id": "c", "title": "C"}]}]}));
+        let p = &d.prompts[0];
+        assert!(p.dropdown);
+        assert_eq!(p.options[0].emoji, "<a:blob:42>");
+        assert_eq!(p.options[1].emoji, "\u{1F980}");
+        assert_eq!(p.options[2].emoji, "");
+        let counts = parse_role_member_counts(&json!({"7": 12, "8": 40}));
+        assert_eq!(option_member_count(&p.options[0].role_ids, &counts), 40);
+        assert_eq!(option_member_count(&["7".into(), "9".into()], &counts), 0);
+        assert_eq!(option_member_count(&[], &counts), 0);
+    }
+
+    #[test]
+    fn help_text_follows_roles_then_channels() {
+        assert_eq!(help_text(true, &[], &[]), "");
+        assert!(!help_text(false, &[], &[]).is_empty());
+        let r = help_text(false, &["Rust".into()], &[]);
+        assert_eq!(help_segments(&r).iter().filter(|(_, on)| *on).map(|(t, _)| t.as_str()).collect::<Vec<_>>(), ["@Rust"]);
+        let c = help_text(false, &["A".into(), "B".into(), "C".into()], &["#x".into(), "#y".into()]);
+        let hl: Vec<String> = help_segments(&c).into_iter().filter(|(_, on)| *on).map(|(t, _)| t).collect();
+        assert_eq!(hl, ["#x", "#y", "@A", "@B"]);
+        assert_eq!(help_segments("a\u{1}b\u{2}c"), vec![("a".into(), false), ("b".into(), true), ("c".into(), false)]);
     }
 
     #[test]

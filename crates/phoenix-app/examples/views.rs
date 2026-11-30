@@ -235,18 +235,31 @@ fn main() -> anyhow::Result<()> {
                                     cx,
                                 );
                             }
-                            "onboarding" | "onboarding-q" | "onboarding-rules" => {
+                            "onboarding" | "onboarding-q" | "onboarding-picked" | "onboarding-dd" | "onboarding-rules" => {
                                 if let Some(g) = g {
+                                    let role = app.roles.get(&g).and_then(|r| r.iter().find(|r| r.name != "@everyone")).map(|r| r.id.0.to_string()).unwrap_or_default();
+                                    let chan = app.guild_channels.get(&g).and_then(|c| c.first()).map(|c| c.0.to_string()).unwrap_or_default();
                                     let v = serde_json::json!({"guild_id": g.0.to_string(), "enabled": true, "prompts": [
                                         {"id": "1", "title": "What brings you here?", "single_select": false, "required": true, "options": [
-                                            {"id": "11", "title": "Rust", "description": "Talk about the client"},
-                                            {"id": "12", "title": "Design", "description": "Pixels and parity"},
-                                            {"id": "13", "title": "Testing"}]}]});
+                                            {"id": "11", "title": "Rust", "description": "Talk about the client", "emoji": {"name": "\u{1F980}"}, "role_ids": [role], "channel_ids": [chan]},
+                                            {"id": "12", "title": "Design", "description": "Pixels and parity", "emoji": {"name": "\u{1F3A8}"}},
+                                            {"id": "13", "title": "Testing", "emoji": {"name": "\u{1F9EA}"}}]},
+                                        {"id": "2", "type": 1, "title": "Which languages do you speak?", "single_select": false, "required": false, "options": [
+                                            {"id": "21", "title": "English", "emoji": {"name": "\u{1F1EC}\u{1F1E7}"}},
+                                            {"id": "22", "title": "Fran\u{e7}ais", "emoji": {"name": "\u{1F1EB}\u{1F1F7}"}, "role_ids": [role]}]}]});
                                     phoenix_app::ui::join_flow::open_onboarding_preview(g, phoenix_app::ui::join_flow::parse_onboarding(&v), cx);
                                     let rules = phoenix_app::ui::join_flow::parse_member_verification(&serde_json::json!({"version": "1", "form_fields": [
                                         {"field_type": "TERMS", "values": ["Be kind to everyone", "No spam or self promotion", "Keep it in the right channel"]}]}));
                                     match &m["modal-".len()..] {
                                         "onboarding-q" => phoenix_app::ui::join_flow::preview_jump(phoenix_app::ui::join_flow::Step::Prompt(0), Some((g, rules))),
+                                        "onboarding-picked" => {
+                                            phoenix_app::ui::join_flow::preview_jump(phoenix_app::ui::join_flow::Step::Prompt(0), Some((g, rules)));
+                                            phoenix_app::ui::join_flow::preview_select("1", "11", Some((g, [(role, 1284u64)].into_iter().collect())), false);
+                                        }
+                                        "onboarding-dd" => {
+                                            phoenix_app::ui::join_flow::preview_jump(phoenix_app::ui::join_flow::Step::Prompt(1), Some((g, rules)));
+                                            phoenix_app::ui::join_flow::preview_select("2", "22", None, true);
+                                        }
                                         "onboarding-rules" => phoenix_app::ui::join_flow::preview_jump(phoenix_app::ui::join_flow::Step::Rules, Some((g, rules))),
                                         _ => {}
                                     }

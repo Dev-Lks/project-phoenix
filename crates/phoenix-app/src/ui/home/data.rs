@@ -143,6 +143,7 @@ pub enum NavRequest {
     ResolveTemplate(String),
     CreateFromTemplate { code: String, name: String, icon: Option<String> },
     FetchOnboarding(Id),
+    FetchRoleMemberCounts(Id),
     SubmitOnboarding { guild: Id, options: Vec<String>, prompts: Vec<String> },
     FetchMemberVerification(Id),
     SubmitMemberVerification { guild: Id, version: String, rules: Vec<String> },

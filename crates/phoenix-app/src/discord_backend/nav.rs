@@ -671,6 +671,7 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             let v = call(Method::GET, format!("/guilds/{}/onboarding", sf(g)), None).await?;
             NavReply::Json(v)
         }
+        NavRequest::FetchRoleMemberCounts(g) => NavReply::Json(call(Method::GET, format!("/guilds/{}/roles/member-counts", sf(g)), None).await?),
         NavRequest::SubmitOnboarding { guild, options, prompts } => {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
