@@ -64,21 +64,34 @@ pub fn mod_reason(kind: ModKind, ban_pick: Option<usize>, typed: Option<&str>) -
     Some(out).filter(|r| !r.trim().is_empty())
 }
 
-pub fn countdown_label(secs: i64) -> String {
-    let s = secs.max(0);
+pub fn countdown_label(secs: i64, units: [&str; 4]) -> String {
+    let s = secs.max(1);
     let (d, h, m, sec) = (s / 86_400, s / 3600 % 24, s / 60 % 60, s % 60);
-    let mut parts = Vec::new();
-    if d > 0 {
-        parts.push(format!("{d}d"));
+    let parts: Vec<(i64, &str)> = if d > 0 { vec![(d, units[0]), (h, units[1]), (m, units[2]), (sec, units[3])] } else { vec![(h, units[1]), (m, units[2]), (sec, units[3])] };
+    parts.into_iter().map(|(v, u)| format!(" {v:02}{u}")).collect()
+}
+
+thread_local! {
+    static TICK_WANTED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+    static TICKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn keep_ticking(cx: &mut Context<PhoenixApp>) {
+    TICK_WANTED.with(|w| w.set(Some(std::time::Instant::now())));
+    if TICKING.with(|t| t.replace(true)) {
+        return;
     }
-    if d > 0 || h > 0 {
-        parts.push(format!("{h}h"));
-    }
-    if d > 0 || h > 0 || m > 0 {
-        parts.push(format!("{m}m"));
-    }
-    parts.push(format!("{sec}s"));
-    parts.join(" ")
+    cx.spawn(async move |this, cx| {
+        loop {
+            cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+            let fresh = TICK_WANTED.with(|w| w.get().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(2500)));
+            if !fresh || this.update(cx, |_, cx| cx.notify()).is_err() {
+                TICKING.with(|t| t.set(false));
+                break;
+            }
+        }
+    })
+    .detach();
 }
 
 pub fn has_perm(perms: u64, bit: u64) -> bool {
@@ -2169,27 +2182,33 @@ fn mod_dropdown(
 }
 
 fn duration_buttons(d: ModDialog, secs: u64, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let mut row = div().flex().gap(z(4.)).p(z(4.)).rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)));
+    let mut row = div().flex().w_full();
+    let last = TIMEOUTS.len() - 1;
     for (i, (label, s)) in TIMEOUTS.iter().enumerate() {
         let on = secs == *s;
         let value = *s;
         row = row.child(
             div()
                 .id(("timeout-opt", i as u64))
-                .flex_1()
-                .min_w_0()
-                .h(z(32.))
-                .rounded(z(4.))
+                .flex_auto()
+                .min_w(z(36.))
+                .py(z(6.))
+                .border_t_1()
+                .border_b_1()
+                .border_r_1()
+                .when(i == 0, |b| b.border_l_1().rounded_l(z(8.)))
+                .when(i == last, |b| b.rounded_r(z(8.)))
+                .border_color(c(tok(idx::BORDER_SUBTLE)))
                 .flex()
                 .items_center()
                 .justify_center()
+                .overflow_hidden()
                 .cursor_pointer()
-                .when(on, |b| b.bg(c(tok(idx::BACKGROUND_BASE_LOWEST))))
-                .when(!on, |b| b.hover(|h| h.bg(c(tok(idx::BACKGROUND_MOD_NORMAL)))))
+                .when(on, |b| b.bg(c(tok(idx::BRAND_500))))
                 .text_size(z(14.))
                 .line_height(z(18.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(c(tok(if on { idx::TEXT_STRONG } else { idx::TEXT_DEFAULT })))
+                .text_color(c(tok(if on { idx::WHITE } else { idx::TEXT_DEFAULT })))
                 .child(div().truncate().child(crate::t!(label)))
                 .on_click(cx.listener(move |a, _, _, cx| {
                     if let Some(m) = a.parity.moderation.as_mut()
@@ -2212,18 +2231,26 @@ fn moderation_dialog(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
     let text_el = |s: String| div().text_color(c(tok(idx::TEXT_DEFAULT))).child(s).into_any_element();
     let (title, confirm, danger, body): (String, SharedString, bool, Vec<AnyElement>) = match d.kind {
         ModKind::Timeout(0) => {
+            let units = [crate::t!("mod2.unit_d"), crate::t!("mod2.unit_h"), crate::t!("mod2.unit_m"), crate::t!("mod2.unit_s")];
             let left = app
                 .backend
                 .member_timeout_until(d.guild, d.user)
                 .and_then(|u| chrono::DateTime::parse_from_rfc3339(&u).ok())
-                .map(|u| countdown_label(u.timestamp() - chrono::Utc::now().timestamp()))
+                .map(|u| countdown_label(u.timestamp() - chrono::Utc::now().timestamp(), units.each_ref().map(|u| u.as_ref())))
                 .unwrap_or_default();
+            keep_ticking(cx);
+            let marker = "\u{1}";
+            let full = crate::t!("mod2.remove_left", name = username, left = marker).to_string();
+            let at = full.find(marker).unwrap_or(full.len());
+            let full = full.replacen(marker, &left, 1);
+            let hl = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_STRONG))), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
+            let line = div().text_color(c(tok(idx::TEXT_DEFAULT))).child(gpui::StyledText::new(full).with_highlights([(at..at + left.len(), hl)])).into_any_element();
             (
                 crate::t!("mod2.remove_title").to_string(),
                 crate::t!("mod2.remove_confirm"),
                 true,
                 vec![
-                    text_el(crate::t!("mod2.remove_left", name = username, left = left).to_string()),
+                    line,
                     text_el(crate::t!("mod2.remove_body").to_string()),
                 ],
             )
@@ -2720,9 +2747,11 @@ mod tests {
         assert_eq!(mod_reason(ModKind::Ban(0), None, None), None);
         assert_eq!(mod_reason(ModKind::Timeout(0), None, Some("x")), None);
         assert_eq!(mod_reason(ModKind::Timeout(60), None, Some(&"a".repeat(600))).map(|r| r.len()), Some(512));
-        assert_eq!(countdown_label(59), "59s");
-        assert_eq!(countdown_label(3 * 3600 + 5), "3h 0m 5s");
-        assert_eq!(countdown_label(-4), "0s");
+        let u = ["d", "h", "m", "s"];
+        assert_eq!(countdown_label(59, u), " 00h 00m 59s");
+        assert_eq!(countdown_label(3 * 3600 + 5, u), " 03h 00m 05s");
+        assert_eq!(countdown_label(2 * 86_400 + 61, u), " 02d 00h 01m 01s");
+        assert_eq!(countdown_label(-4, u), " 00h 00m 01s");
     }
 
     #[test]
