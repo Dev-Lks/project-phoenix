@@ -227,6 +227,27 @@ pub fn on_sounds(app: &PhoenixApp, guild: Id, sounds: Vec<SoundboardSound>, cx: 
     cx.notify();
 }
 
+pub fn upsert_sound(list: &mut Vec<SoundboardSound>, sound: SoundboardSound) {
+    match list.iter_mut().find(|s| s.id == sound.id) {
+        Some(s) => *s = sound,
+        None => list.push(sound),
+    }
+}
+
+pub fn on_sound_upsert(app: &PhoenixApp, guild: Id, sound: SoundboardSound, cx: &mut Context<PhoenixApp>) {
+    upsert_sound(cx.global_mut::<Pickers>().soundboard.guild_sounds.entry(guild).or_default(), sound);
+    refresh(app, cx);
+    cx.notify();
+}
+
+pub fn on_sound_delete(app: &PhoenixApp, guild: Id, sound: Id, cx: &mut Context<PhoenixApp>) {
+    if let Some(list) = cx.global_mut::<Pickers>().soundboard.guild_sounds.get_mut(&guild) {
+        list.retain(|s| s.id != sound);
+    }
+    refresh(app, cx);
+    cx.notify();
+}
+
 pub fn refresh(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if is_open(cx) {
         rebuild(app, cx);

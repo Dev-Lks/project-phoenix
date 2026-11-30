@@ -10,6 +10,7 @@ pub(crate) mod profile_games;
 mod collectibles_shop;
 mod thread_members;
 mod pins;
+pub mod forum_unreads;
 mod member_list_id;
 mod history;
 mod inbox;
@@ -440,14 +441,49 @@ fn tracing_warn(msg: &str) {
     tracing::warn!("{msg}");
 }
 
+fn resync_events(cache: &phoenix_api::Cache, ev: &GatewayEvent) -> Option<Vec<GatewayEvent>> {
+    match ev {
+        GatewayEvent::DeletedEntityIds(d) => Some(cache.deleted_entities(d)),
+        GatewayEvent::PresencesReset { keep } => Some(
+            cache
+                .relationships()
+                .iter()
+                .filter(|r| r.kind == api::RelationshipType::Friend && !keep.contains(&r.id))
+                .map(|r| {
+                    GatewayEvent::PresenceUpdate(Box::new(phoenix_api::gateway::PresenceUpdate {
+                        user: phoenix_api::gateway::PresenceUser { id: r.id, username: None, global_name: None, avatar: None, discriminator: None },
+                        guild_id: None,
+                        status: "offline".into(),
+                        activities: Vec::new(),
+                        client_status: None,
+                    }))
+                })
+                .collect(),
+        ),
+        _ => None,
+    }
+}
+
 async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<GatewayEvent>) {
-    while let Some(ev) = rx.recv().await {
+    let mut derived = std::collections::VecDeque::new();
+    loop {
+        let ev = match derived.pop_front() {
+            Some(ev) => ev,
+            None => match rx.recv().await {
+                Some(ev) => ev,
+                None => return,
+            },
+        };
         let t0 = crate::perf::stamp();
         if let GatewayEvent::HeartbeatAck { latency } = &ev {
             crate::perf::sample("gateway_heartbeat_ack", latency.as_secs_f64() * 1000.0, 10);
         }
         if !inner.session.lock().as_ref().is_some_and(|cur| Arc::ptr_eq(cur, &s)) {
             return;
+        }
+        if let Some(evs) = resync_events(&s.cache, &ev) {
+            derived.extend(evs);
+            continue;
         }
         s.cache.apply(&ev);
         msg_cache::on_gateway(&ev);
@@ -474,6 +510,7 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
         crate::voice::start_time::on_gateway(&ev);
         thread_members::on_gateway(&ev);
         pins::on_gateway(&ev);
+        forum_unreads::on_gateway(&ev);
         match &ev {
             GatewayEvent::Resumed => self_presence::resend(&s),
             GatewayEvent::Unknown { name, data } if name == "USER_SETTINGS_PROTO_UPDATE" => self_presence::on_settings_update(&s, data),
@@ -749,6 +786,29 @@ impl Backend for DiscordBackend {
                     }
                 }
                 ensure_authors(&inner, &s, g, ids);
+                if let Some(forum) = posts_in {
+                    let want = {
+                        let a = s.adapter.lock();
+                        let forum_read = a.prefs.reads.get(&forum.0).map(|r| r.last_read);
+                        let unread: Vec<(u64, Option<u64>)> = posts
+                            .iter()
+                            .filter(|p| !p.archived)
+                            .filter_map(|p| {
+                                let ack = a.prefs.reads.get(&p.thread.0).map(|r| r.last_read);
+                                let unread = match ack {
+                                    Some(r) => p.last_message.is_some_and(|l| l.0 > r),
+                                    None => forum_read.is_some_and(|r| p.thread.0 > r),
+                                };
+                                unread.then_some((p.thread.0, ack))
+                            })
+                            .collect();
+                        forum_unreads::wanted(unread)
+                    };
+                    if !want.is_empty() {
+                        let threads: Vec<_> = want.into_iter().map(|(t, ack)| (api::Snowflake(t), ack.map(api::Snowflake))).collect();
+                        let _ = s.gateway.request_forum_unreads(g, sf(forum), &threads);
+                    }
+                }
             }
             if let crate::commands::ParityReply::Messages(ref msgs) = reply {
                 let mut by_guild: std::collections::HashMap<api::Snowflake, Vec<api::Snowflake>> = std::collections::HashMap::new();

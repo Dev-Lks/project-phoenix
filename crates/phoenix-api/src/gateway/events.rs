@@ -314,6 +314,92 @@ pub struct PassiveUpdateV2 {
     pub removed_voice_states: Vec<UserId>,
 }
 
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct VoiceStateBatch {
+    #[serde(default, deserialize_with = "null_default")]
+    pub voice_states: Vec<VoiceState>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default, PartialEq)]
+pub struct DeletedEntityIds {
+    pub guild_id: GuildId,
+    #[serde(default)]
+    pub channels: Option<Vec<ChannelId>>,
+    #[serde(default)]
+    pub roles: Option<Vec<RoleId>>,
+    #[serde(default)]
+    pub emojis: Option<Vec<EmojiId>>,
+    #[serde(default)]
+    pub stickers: Option<Vec<Snowflake>>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default, PartialEq)]
+pub struct ChannelMemberCount {
+    #[serde(default)]
+    pub guild_id: Option<GuildId>,
+    pub channel_id: ChannelId,
+    #[serde(default)]
+    pub presence_count: Option<u32>,
+    #[serde(default)]
+    pub member_count: Option<u32>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default, PartialEq)]
+pub struct ForumUnreadThread {
+    pub thread_id: ChannelId,
+    #[serde(default)]
+    pub missing: bool,
+    #[serde(default)]
+    pub count: Option<u32>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default, PartialEq)]
+pub struct ForumUnreads {
+    #[serde(default)]
+    pub guild_id: Option<GuildId>,
+    pub channel_id: ChannelId,
+    #[serde(default)]
+    pub permission_denied: bool,
+    #[serde(default, deserialize_with = "null_default")]
+    pub threads: Vec<ForumUnreadThread>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct LastMessages {
+    pub guild_id: GuildId,
+    #[serde(default, deserialize_with = "null_default")]
+    pub messages: Vec<Value>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default, PartialEq)]
+pub struct SoundboardSoundDelete {
+    pub guild_id: GuildId,
+    pub sound_id: Snowflake,
+}
+
+#[derive(Debug, Clone, Deserialize, Default, PartialEq)]
+pub struct PollVoteBatch {
+    pub answer_id: u32,
+    #[serde(default, deserialize_with = "null_default")]
+    pub users: Vec<UserId>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default, PartialEq)]
+pub struct PollVoteAddMany {
+    pub channel_id: ChannelId,
+    pub message_id: MessageId,
+    #[serde(default)]
+    pub guild_id: Option<GuildId>,
+    #[serde(default, deserialize_with = "null_default")]
+    pub votes: Vec<PollVoteBatch>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct StateUpdate {
+    #[serde(default)]
+    pub apex_experiments: Option<Value>,
+}
+
 #[derive(Debug, Clone)]
 pub enum GatewayEvent {
     Connected { heartbeat_interval: Duration },
@@ -367,6 +453,8 @@ pub enum GatewayEvent {
     VoiceStateUpdate(Box<VoiceState>),
     VoiceServerUpdate(VoiceServerUpdate),
     SoundboardSounds(Box<SoundboardSounds>),
+    SoundboardSoundUpsert(Box<SoundboardSound>),
+    SoundboardSoundDelete(SoundboardSoundDelete),
     VoiceChannelEffectSend(Box<VoiceChannelEffectSend>),
     StreamCreate(Box<StreamCreate>),
     StreamUpdate(Box<StreamCreate>),
@@ -374,12 +462,36 @@ pub enum GatewayEvent {
     StreamDelete(Box<StreamDelete>),
     PassiveUpdate(Box<PassiveUpdateV2>),
     ChannelUnreads { guild_id: GuildId, channels: Vec<PassiveChannel> },
+    VoiceStateUpdateBatch(Box<VoiceStateBatch>),
+    PresencesReplace(Vec<PresenceUpdate>),
+    PresencesReset { keep: Vec<UserId> },
+    DeletedEntityIds(Box<DeletedEntityIds>),
+    StateUpdate(Box<StateUpdate>),
+    LastMessages(Box<LastMessages>),
+    ChannelMemberCountUpdate(ChannelMemberCount),
+    ForumUnreads(Box<ForumUnreads>),
+    PollVoteAddMany(Box<PollVoteAddMany>),
 
     Unknown { name: String, data: Value },
 }
 
 pub fn expand(ev: GatewayEvent) -> Vec<GatewayEvent> {
-    let GatewayEvent::PassiveUpdate(p) = ev else { return vec![ev] };
+    let p = match ev {
+        GatewayEvent::PassiveUpdate(p) => p,
+        GatewayEvent::VoiceStateUpdateBatch(b) => {
+            return b.voice_states.into_iter().map(|v| GatewayEvent::VoiceStateUpdate(Box::new(v))).collect();
+        }
+        GatewayEvent::PresencesReplace(list) => {
+            let mut out = Vec::with_capacity(list.len() + 1);
+            out.push(GatewayEvent::PresencesReset { keep: list.iter().map(|p| p.user.id).collect() });
+            out.extend(list.into_iter().map(|mut p| {
+                p.guild_id = None;
+                GatewayEvent::PresenceUpdate(Box::new(p))
+            }));
+            return out;
+        }
+        ev => return vec![ev],
+    };
     let PassiveUpdateV2 { guild_id, updated_members, updated_channels, updated_voice_states, removed_voice_states } = *p;
     let mut out = Vec::with_capacity(updated_members.len() + updated_voice_states.len() + removed_voice_states.len() + 1);
     for mut m in updated_members {
@@ -417,6 +529,7 @@ pub fn parse_dispatch(name: &str, raw: &str) -> GatewayEvent {
         "READY_SUPPLEMENTAL" => ReadySupplemental(Box::new),
         "USER_UPDATE" => UserUpdate(Box::new),
         "GUILD_CREATE" => GuildCreate(Box::new),
+        "INITIAL_GUILD" => GuildCreate(Box::new),
         "GUILD_UPDATE" => GuildUpdate(Box::new),
         "GUILD_DELETE" => GuildDelete,
         "GUILD_MEMBER_ADD" => GuildMemberAdd(Box::new),
@@ -429,6 +542,10 @@ pub fn parse_dispatch(name: &str, raw: &str) -> GatewayEvent {
         "GUILD_ROLE_DELETE" => GuildRoleDelete,
         "GUILD_EMOJIS_UPDATE" => GuildEmojisUpdate,
         "SOUNDBOARD_SOUNDS" => SoundboardSounds(Box::new),
+        "GUILD_SOUNDBOARD_SOUNDS_UPDATE" => SoundboardSounds(Box::new),
+        "GUILD_SOUNDBOARD_SOUND_CREATE" => SoundboardSoundUpsert(Box::new),
+        "GUILD_SOUNDBOARD_SOUND_UPDATE" => SoundboardSoundUpsert(Box::new),
+        "GUILD_SOUNDBOARD_SOUND_DELETE" => SoundboardSoundDelete,
         "VOICE_CHANNEL_EFFECT_SEND" => VoiceChannelEffectSend(Box::new),
         "STREAM_CREATE" => StreamCreate(Box::new),
         "STREAM_UPDATE" => StreamUpdate(Box::new),
@@ -457,6 +574,14 @@ pub fn parse_dispatch(name: &str, raw: &str) -> GatewayEvent {
         "VOICE_STATE_UPDATE" => VoiceStateUpdate(Box::new),
         "VOICE_SERVER_UPDATE" => VoiceServerUpdate,
         "PASSIVE_UPDATE_V2" => PassiveUpdate(Box::new),
+        "VOICE_STATE_UPDATE_BATCH" => VoiceStateUpdateBatch(Box::new),
+        "PRESENCES_REPLACE" => PresencesReplace,
+        "DELETED_ENTITY_IDS" => DeletedEntityIds(Box::new),
+        "STATE_UPDATE" => StateUpdate(Box::new),
+        "LAST_MESSAGES" => LastMessages(Box::new),
+        "CHANNEL_MEMBER_COUNT_UPDATE" => ChannelMemberCountUpdate,
+        "FORUM_UNREADS" => ForumUnreads(Box::new),
+        "MESSAGE_POLL_VOTE_ADD_MANY" => PollVoteAddMany(Box::new),
     });
     match res {
         Ok(ev) => ev,
@@ -673,5 +798,62 @@ mod passive_tests {
         let raw = r#"{"guild_id":"9","updated_members":null,"updated_channels":null,"updated_voice_states":null,"removed_voice_states":null}"#;
         assert!(expand(parse_dispatch("PASSIVE_UPDATE_V2", raw)).is_empty());
         assert_eq!(expand(GatewayEvent::Resumed).len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod resync_tests {
+    use super::*;
+
+    #[test]
+    fn initial_guild_is_a_guild_create() {
+        let raw = r#"{"id":"9","data_mode":"full","properties":{"id":"9","name":"g"},"channels":[{"id":"5","type":0}],"voice_states":[{"user_id":"7","channel_id":"6","session_id":"s"}]}"#;
+        let GatewayEvent::GuildCreate(g) = parse_dispatch("INITIAL_GUILD", raw) else { panic!("not parsed") };
+        assert_eq!((g.id, g.channels.len(), g.voice_states.len()), (Snowflake(9), 1, 1));
+    }
+
+    #[test]
+    fn voice_state_batch_expands_to_updates() {
+        let raw = r#"{"voice_states":[{"guild_id":"9","user_id":"7","channel_id":"6","session_id":"a"},{"guild_id":"9","user_id":"8","channel_id":null,"session_id":"b"}]}"#;
+        let evs = expand(parse_dispatch("VOICE_STATE_UPDATE_BATCH", raw));
+        assert_eq!(evs.len(), 2);
+        let GatewayEvent::VoiceStateUpdate(v) = &evs[1] else { panic!("voice") };
+        assert_eq!((v.guild_id, v.user_id, v.channel_id), (Some(Snowflake(9)), Snowflake(8), None));
+    }
+
+    #[test]
+    fn presences_replace_resets_then_updates_global_presences() {
+        let raw = r#"[{"user":{"id":"7"},"status":"online","activities":[],"client_status":{"desktop":"online"}},{"user":{"id":"8","username":"b"},"status":"idle","activities":[]}]"#;
+        let evs = expand(parse_dispatch("PRESENCES_REPLACE", raw));
+        assert_eq!(evs.len(), 3);
+        let GatewayEvent::PresencesReset { keep } = &evs[0] else { panic!("reset first") };
+        assert_eq!(keep, &vec![Snowflake(7), Snowflake(8)]);
+        let GatewayEvent::PresenceUpdate(p) = &evs[2] else { panic!("update") };
+        assert_eq!((p.user.id, p.status.as_str(), p.guild_id), (Snowflake(8), "idle", None));
+    }
+
+    #[test]
+    fn session_sync_dispatches_parse() {
+        let GatewayEvent::StateUpdate(s) = parse_dispatch("STATE_UPDATE", r#"{"apex_experiments":{"a":1}}"#) else { panic!("state") };
+        assert!(s.apex_experiments.is_some());
+        let GatewayEvent::LastMessages(l) = parse_dispatch("LAST_MESSAGES", r#"{"guild_id":"9","messages":[{"id":"50","channel_id":"5"}]}"#) else { panic!("last") };
+        assert_eq!((l.guild_id, l.messages.len()), (Snowflake(9), 1));
+        let GatewayEvent::ChannelMemberCountUpdate(c) = parse_dispatch("CHANNEL_MEMBER_COUNT_UPDATE", r#"{"guild_id":"9","channel_id":"5","presence_count":3,"member_count":12}"#) else { panic!("count") };
+        assert_eq!((c.presence_count, c.member_count), (Some(3), Some(12)));
+        let GatewayEvent::ForumUnreads(f) = parse_dispatch("FORUM_UNREADS", r#"{"guild_id":"9","channel_id":"5","threads":[{"thread_id":"11","missing":false,"count":4},{"thread_id":"12","missing":true}]}"#) else { panic!("forum") };
+        assert_eq!(f.threads, vec![ForumUnreadThread { thread_id: Snowflake(11), missing: false, count: Some(4) }, ForumUnreadThread { thread_id: Snowflake(12), missing: true, count: None }]);
+    }
+
+    #[test]
+    fn soundboard_and_poll_live_updates_parse() {
+        let raw = r#"{"guild_id":"9","sound_id":"42","name":"quack","volume":0.8,"emoji_id":null,"emoji_name":"🦆","user_id":"7","user":{"id":"7","username":"a"},"available":true}"#;
+        let GatewayEvent::SoundboardSoundUpsert(s) = parse_dispatch("GUILD_SOUNDBOARD_SOUND_CREATE", raw) else { panic!("create") };
+        assert_eq!((s.sound_id, s.guild_id, s.name.as_str()), (Snowflake(42), Some(Snowflake(9)), "quack"));
+        let GatewayEvent::SoundboardSoundDelete(d) = parse_dispatch("GUILD_SOUNDBOARD_SOUND_DELETE", r#"{"guild_id":"9","sound_id":"42"}"#) else { panic!("delete") };
+        assert_eq!(d.sound_id, Snowflake(42));
+        let GatewayEvent::SoundboardSounds(all) = parse_dispatch("GUILD_SOUNDBOARD_SOUNDS_UPDATE", r#"{"guild_id":"9","soundboard_sounds":[{"sound_id":"1","name":"a"}]}"#) else { panic!("bulk") };
+        assert_eq!(all.soundboard_sounds.len(), 1);
+        let GatewayEvent::PollVoteAddMany(p) = parse_dispatch("MESSAGE_POLL_VOTE_ADD_MANY", r#"{"channel_id":"5","message_id":"6","guild_id":"9","votes":[{"answer_id":1,"users":["7","8"]},{"answer_id":2,"users":["9"]}]}"#) else { panic!("votes") };
+        assert_eq!(p.votes, vec![PollVoteBatch { answer_id: 1, users: vec![Snowflake(7), Snowflake(8)] }, PollVoteBatch { answer_id: 2, users: vec![Snowflake(9)] }]);
     }
 }

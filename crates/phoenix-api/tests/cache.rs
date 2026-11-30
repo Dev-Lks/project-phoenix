@@ -211,3 +211,31 @@ fn passive_update_v2_moves_unreads_voice_and_members() {
     }
     assert!(cache.voice_states(Some(g)).is_empty());
 }
+
+#[test]
+fn deleted_entity_ids_resync_drops_missing_entities_like_the_client() {
+    let cache = Cache::default();
+    cache.apply(&parse_dispatch("READY", &fixture("ready_user.json")));
+    let g = Snowflake(300000000000000001);
+    let before = cache.guild_channels(g).len();
+    let hashes = cache.entity_hashes(g).unwrap();
+    assert_eq!(hashes.stickers, "0");
+    let kept: Vec<String> = ["400000000000000000", "400000000000000001", "400000000000000002", "400000000000000003", "400000000000000005", "400000000000000006", "400000000000000007"]
+        .iter()
+        .map(|c| format!("\"{c}\""))
+        .collect();
+    let raw = format!(r#"{{"guild_id":"300000000000000001","channels":[{}],"roles":["300000000000000001"],"emojis":[]}}"#, kept.join(","));
+    let GatewayEvent::DeletedEntityIds(d) = parse_dispatch("DELETED_ENTITY_IDS", &raw) else { panic!("not parsed") };
+    assert_eq!(d.stickers, None);
+    let evs = cache.deleted_entities(&d);
+    assert_eq!(evs.len(), 3);
+    assert!(matches!(&evs[0], GatewayEvent::ChannelDelete(c) if c.id == Snowflake(400000000000000004)));
+    assert!(matches!(&evs[1], GatewayEvent::GuildRoleDelete(r) if r.role_id == Snowflake(500000000000000001)));
+    assert!(matches!(&evs[2], GatewayEvent::GuildEmojisUpdate(e) if e.emojis.is_empty()));
+    for e in &evs {
+        cache.apply(e);
+    }
+    assert_eq!(cache.guild_channels(g).len(), before - 1);
+    assert_eq!(cache.guild(g).unwrap().roles.len(), 1);
+    assert_ne!(cache.entity_hashes(g).unwrap(), hashes);
+}

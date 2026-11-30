@@ -1041,6 +1041,16 @@ pub(crate) fn is_unread(app: &PhoenixApp, p: &ForumPost) -> bool {
     }
 }
 
+fn new_messages(n: String) -> gpui::Div {
+    div()
+        .ml(z(4.))
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(c(tok(idx::TEXT_BRAND)))
+        .child(format!("({})", crate::t!("forum.new_count", n = n)))
+}
+
 fn footer_time(now: i64, p: &ForumPost) -> String {
     if p.pinned {
         let ts = snowflake_time(p.thread);
@@ -1122,6 +1132,7 @@ fn post_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, cx: &
         .map(|(id, name)| crate::model::Reaction { emoji: default_emoji_token(id, &name).into(), count: 0, me: false, emoji_id: id, ..Default::default() });
     let r = ThreadRef { id: p.thread, name: p.title.clone().into(), message_count: p.message_count };
     let unread = is_unread(app, p);
+    let new_count = crate::discord_backend::forum_unreads::label(p.thread.0, p.message_count, unread);
     let title_color = if unread { c(Palette::TEXT_HEADER) } else { c(Palette::TEXT_MUTED) };
     let preview_color = if unread { c(Palette::TEXT_NORMAL) } else { c(Palette::TEXT_MUTED) };
     let post_tags: Vec<&ForumTag> = p.tags.iter().filter_map(|t| tags.iter().find(|x| x.id == *t)).collect();
@@ -1241,7 +1252,8 @@ fn post_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, cx: &
                                     .gap(z(4.))
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(gpui::svg().path(crate::icons::path("chat")).size(z(14.)).flex_none().text_color(c(Palette::TEXT_NORMAL)))
-                                    .child(p.message_count.to_string()),
+                                    .child(p.message_count.to_string())
+                                    .when_some(new_count, |d, n| d.child(new_messages(n))),
                             )
                             .child(div().text_color(c(tok(idx::BORDER_SUBTLE))).child("\u{2022}"))
                             .child(footer_time(now, p)),
@@ -1350,6 +1362,7 @@ fn grid_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, width
         .map(|(id, name)| crate::model::Reaction { emoji: default_emoji_token(id, &name).into(), count: 0, me: false, emoji_id: id, ..Default::default() });
     let r = ThreadRef { id: p.thread, name: p.title.clone().into(), message_count: p.message_count };
     let unread = is_unread(app, p);
+    let new_count = crate::discord_backend::forum_unreads::label(p.thread.0, p.message_count, unread);
     let post_tags: Vec<&ForumTag> = p.tags.iter().filter_map(|t| tags.iter().find(|x| x.id == *t)).collect();
     let has_tags = p.pinned || !post_tags.is_empty();
     let (mw, mh) = grid_media_size(width, if media { SIXTEEN_BY_NINE } else { THREE_BY_TWO });
@@ -1525,7 +1538,8 @@ fn grid_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, width
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(c(tok(idx::TEXT_DEFAULT)))
                     .child(gpui::svg().path(crate::icons::path("chat")).size(z(16.)).flex_none().text_color(c(tok(idx::TEXT_DEFAULT))))
-                    .child(p.message_count.to_string()),
+                    .child(p.message_count.to_string())
+                    .when_some(new_count, |d, n| d.child(new_messages(n))),
             )
             .child(
                 div()

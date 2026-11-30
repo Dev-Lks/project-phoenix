@@ -333,6 +333,27 @@ impl State {
     }
 }
 
+pub fn live_ban(guild: Id, user: Value, add: bool) -> bool {
+    with_state(|s| s.guild == guild && apply_ban(&mut s.data, user, add)).unwrap_or(false)
+}
+
+pub fn apply_ban(data: &mut HashMap<&'static str, Value>, user: Value, add: bool) -> bool {
+    let Some(Value::Array(list)) = data.get_mut("bans") else { return false };
+    let id = kit::n(&user, "id");
+    let at = list.iter().position(|b| b.get("user").map(|u| kit::n(u, "id")) == Some(id));
+    match (add, at) {
+        (true, None) => {
+            list.push(serde_json::json!({ "user": user, "reason": null }));
+            true
+        }
+        (false, Some(i)) => {
+            list.remove(i);
+            true
+        }
+        _ => false,
+    }
+}
+
 pub fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
     with_modal(|m| match m {
         Some(Modal::ServerSettings(s)) => Some(f(s.as_mut())),
@@ -876,6 +897,18 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
 mod tests {
     use super::*;
     use crate::actions::{ADMINISTRATOR, MANAGE_GUILD, MANAGE_ROLES};
+
+    #[test]
+    fn live_bans_follow_gateway_add_and_remove() {
+        let mut data = HashMap::new();
+        assert!(!apply_ban(&mut data, serde_json::json!({ "id": "7" }), true));
+        data.insert("bans", serde_json::json!([{ "user": { "id": "5" }, "reason": "spam" }]));
+        assert!(apply_ban(&mut data, serde_json::json!({ "id": "7", "username": "a" }), true));
+        assert!(!apply_ban(&mut data, serde_json::json!({ "id": "7" }), true));
+        assert_eq!(data["bans"].as_array().map(Vec::len), Some(2));
+        assert!(apply_ban(&mut data, serde_json::json!({ "id": "5" }), false));
+        assert_eq!(data["bans"][0]["user"]["id"], "7");
+    }
 
     #[gpui::test]
     fn member_without_permissions_gets_no_server_settings(cx: &mut gpui::TestAppContext) {

@@ -788,16 +788,18 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
                 "selected_time_window": secs.map(|s| s as i64).unwrap_or(-1),
                 "end_time": end,
             })) });
-            call(Method::PATCH, settings_path(guild), Some(settings_body(channel, cfg))).await?;
+            let (path, body) = settings_request(guild, settings_body(channel, cfg));
+            call(Method::PATCH, path, Some(body)).await?;
             NavReply::Done
         }
         NavRequest::GuildNotify { guild, fields } => {
-            call(Method::PATCH, settings_path(Some(guild)), Some(fields)).await?;
+            let (path, body) = settings_request(Some(guild), fields);
+            call(Method::PATCH, path, Some(body)).await?;
             NavReply::Done
         }
         NavRequest::NotifyLevel { guild, channel, level } => {
-            let body = settings_body(channel, json!({ "message_notifications": level }));
-            call(Method::PATCH, settings_path(guild), Some(body)).await?;
+            let (path, body) = settings_request(guild, settings_body(channel, json!({ "message_notifications": level })));
+            call(Method::PATCH, path, Some(body)).await?;
             NavReply::Done
         }
     })
@@ -879,10 +881,10 @@ fn add_friend_failure(e: &phoenix_api::Error) -> crate::ui::home::add_friend::Fa
     }
 }
 
-fn settings_path(guild: Option<Id>) -> String {
+fn settings_request(guild: Option<Id>, body: Value) -> (String, Value) {
     match guild {
-        Some(g) => format!("/users/@me/guilds/{}/settings", sf(g)),
-        None => "/users/@me/guilds/@me/settings".into(),
+        Some(g) => ("/users/@me/guilds/settings".into(), json!({ "guilds": { sf(g).to_string(): body } })),
+        None => ("/users/@me/guilds/@me/settings".into(), body),
     }
 }
 
@@ -896,6 +898,15 @@ fn settings_body(channel: Option<Id>, fields: Value) -> Value {
 #[cfg(test)]
 mod rel_tests {
     use super::*;
+
+    #[test]
+    fn guild_settings_go_through_the_bulk_route_like_the_client() {
+        let (path, body) = settings_request(Some(Id(9)), settings_body(Some(Id(5)), json!({ "muted": true })));
+        assert_eq!(path, "/users/@me/guilds/settings");
+        assert_eq!(body, json!({ "guilds": { "9": { "channel_overrides": { "5": { "muted": true } } } } }));
+        let (path, body) = settings_request(None, json!({ "muted": false }));
+        assert_eq!((path.as_str(), body), ("/users/@me/guilds/@me/settings", json!({ "muted": false })));
+    }
 
     #[test]
     fn huge_length_prefix_stops_parsing() {

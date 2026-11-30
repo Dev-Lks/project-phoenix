@@ -136,6 +136,51 @@ impl Cache {
         s.voice_states.iter().filter(|((g, _), _)| *g == guild).map(|(_, v)| v.clone()).collect()
     }
 
+    pub fn entity_hashes(&self, guild: GuildId) -> Option<crate::gateway::EntityHashes> {
+        let g = self.guild(guild)?;
+        let channels: Vec<u64> = self.guild_channels(guild).iter().filter(|c| !c.kind.is_thread()).map(|c| c.id.0).collect();
+        let roles: Vec<u64> = g.roles.iter().map(|r| r.id.0).collect();
+        let emojis: Vec<u64> = g.emojis.iter().filter_map(|e| e.id).map(|e| e.0).collect();
+        let stickers: Vec<u64> = g.stickers.iter().filter_map(|v| v.get("id")?.as_str()?.parse().ok()).collect();
+        Some(crate::gateway::EntityHashes::new(&channels, &roles, &emojis, &stickers))
+    }
+
+    pub fn deleted_entities(&self, d: &crate::gateway::DeletedEntityIds) -> Vec<GatewayEvent> {
+        let mut out = Vec::new();
+        if let Some(keep) = &d.channels {
+            for c in self.guild_channels(d.guild_id).into_iter().filter(|c| !c.kind.is_thread() && !keep.contains(&c.id)) {
+                out.push(GatewayEvent::ChannelDelete(Box::new((*c).clone())));
+            }
+        }
+        let Some(g) = self.guild(d.guild_id) else { return out };
+        if let Some(keep) = &d.roles {
+            for r in g.roles.iter().filter(|r| !keep.contains(&r.id)) {
+                out.push(GatewayEvent::GuildRoleDelete(crate::gateway::GuildRoleDelete { guild_id: d.guild_id, role_id: r.id }));
+            }
+        }
+        if let Some(keep) = &d.emojis {
+            let emojis: Vec<Emoji> = g.emojis.iter().filter(|e| e.id.is_some_and(|i| keep.contains(&i))).cloned().collect();
+            if emojis.len() != g.emojis.len() {
+                out.push(GatewayEvent::GuildEmojisUpdate(crate::gateway::GuildEmojisUpdate { guild_id: d.guild_id, emojis }));
+            }
+        }
+        if let Some(keep) = &d.stickers {
+            let stickers: Vec<Value> = g
+                .stickers
+                .iter()
+                .filter(|v| v.get("id").and_then(Value::as_str).and_then(|x| x.parse().ok()).is_some_and(|i| keep.contains(&Snowflake(i))))
+                .cloned()
+                .collect();
+            if stickers.len() != g.stickers.len() {
+                out.push(GatewayEvent::Unknown {
+                    name: "GUILD_STICKERS_UPDATE".into(),
+                    data: serde_json::json!({ "guild_id": d.guild_id, "stickers": stickers }),
+                });
+            }
+        }
+        out
+    }
+
     pub fn relationships(&self) -> Vec<Arc<Relationship>> {
         self.inner.state.read().relationships.values().cloned().collect()
     }

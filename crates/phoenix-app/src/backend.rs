@@ -162,6 +162,8 @@ pub enum AppEvent {
     SettingsChanged,
     FrecencyChanged,
     SoundboardSounds { guild: Id, sounds: Vec<crate::model::SoundboardSound> },
+    SoundboardSoundUpsert { guild: Id, sound: crate::model::SoundboardSound },
+    SoundboardSoundDelete { guild: Id, sound: Id },
     VoiceEffect(crate::voice::soundboard::Effect),
     MemberListRows { guild: Id, rows: Vec<crate::presence::ListEntry> },
     Activities { user: Id, activities: Vec<crate::presence::Activity> },

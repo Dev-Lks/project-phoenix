@@ -1,3 +1,4 @@
+pub mod entity_hash;
 pub mod events;
 pub mod zlib;
 pub mod zstd;
@@ -15,9 +16,10 @@ use tokio_tungstenite::tungstenite::Message as WsMessage;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
+pub use entity_hash::EntityHashes;
 pub use events::*;
 
-use crate::models::{ChannelId, GuildId};
+use crate::models::{ChannelId, GuildId, MessageId};
 use crate::props::ClientProperties;
 use zlib::ZlibStream;
 use zstd::ZstdStream;
@@ -59,9 +61,16 @@ mod op {
     pub const HELLO: u8 = 10;
     pub const HEARTBEAT_ACK: u8 = 11;
     pub const LAZY_REQUEST: u8 = 14;
+    pub const REQUEST_FORUM_UNREADS: u8 = 28;
+    pub const GET_DELETED_ENTITY_IDS_NOT_MATCHING_HASH: u8 = 30;
     pub const REQUEST_SOUNDBOARD_SOUNDS: u8 = 31;
+    pub const REQUEST_LAST_MESSAGES: u8 = 34;
+    pub const SEARCH_RECENT_MEMBERS: u8 = 35;
     pub const GUILD_SUBSCRIPTIONS_BULK: u8 = 37;
+    pub const GUILD_CHANNELS_RESYNC: u8 = 38;
+    pub const REQUEST_CHANNEL_MEMBER_COUNT: u8 = 39;
     pub const QOS_HEARTBEAT: u8 = 40;
+    pub const REQUEST_CHANNEL_INFO: u8 = 43;
 }
 
 pub const QOS_VERSION: u32 = 31;
@@ -345,6 +354,47 @@ impl GatewayHandle {
 
     pub fn request_soundboard_sounds(&self, guild_ids: Vec<GuildId>) -> crate::Result<()> {
         self.send(GatewayCommand::RequestSoundboardSounds(RequestSoundboardSounds { guild_ids }))
+    }
+
+    pub fn request_forum_unreads(&self, guild: GuildId, channel: ChannelId, threads: &[(ChannelId, Option<MessageId>)]) -> crate::Result<()> {
+        let threads: Vec<Value> = threads.iter().map(|(t, ack)| json!({ "thread_id": t, "ack_message_id": ack })).collect();
+        self.send(GatewayCommand::Raw { op: op::REQUEST_FORUM_UNREADS, d: json!({ "guild_id": guild, "channel_id": channel, "threads": threads }) })
+    }
+
+    pub fn get_deleted_entity_ids(&self, guild: GuildId, hashes: &EntityHashes) -> crate::Result<()> {
+        self.send(GatewayCommand::Raw {
+            op: op::GET_DELETED_ENTITY_IDS_NOT_MATCHING_HASH,
+            d: json!({
+                "guild_id": guild,
+                "channel_ids_hash": hashes.channels,
+                "role_ids_hash": hashes.roles,
+                "emoji_ids_hash": hashes.emojis,
+                "sticker_ids_hash": hashes.stickers,
+            }),
+        })
+    }
+
+    pub fn request_last_messages(&self, guild: GuildId, channels: &[ChannelId]) -> crate::Result<()> {
+        self.send(GatewayCommand::Raw { op: op::REQUEST_LAST_MESSAGES, d: json!({ "guild_id": guild, "channel_ids": channels }) })
+    }
+
+    pub fn search_recent_members(&self, guild: GuildId, query: &str, continuation_token: Option<&str>) -> crate::Result<()> {
+        self.send(GatewayCommand::Raw {
+            op: op::SEARCH_RECENT_MEMBERS,
+            d: json!({ "guild_id": guild, "query": query, "continuation_token": continuation_token }),
+        })
+    }
+
+    pub fn guild_channels_resync(&self, guild: GuildId, obfuscated_channel_ids: &[ChannelId]) -> crate::Result<()> {
+        self.send(GatewayCommand::Raw { op: op::GUILD_CHANNELS_RESYNC, d: json!({ "guild_id": guild, "obfuscated_channel_ids": obfuscated_channel_ids }) })
+    }
+
+    pub fn request_channel_member_count(&self, guild: GuildId, channel: ChannelId) -> crate::Result<()> {
+        self.send(GatewayCommand::Raw { op: op::REQUEST_CHANNEL_MEMBER_COUNT, d: json!({ "guild_id": guild, "channel_id": channel }) })
+    }
+
+    pub fn request_channel_info(&self, guild: GuildId, fields: &[&str]) -> crate::Result<()> {
+        self.send(GatewayCommand::Raw { op: op::REQUEST_CHANNEL_INFO, d: json!({ "guild_id": guild, "fields": fields }) })
     }
 
     pub fn stream_create(&self, guild: GuildId, channel: ChannelId, region: Option<&str>) -> crate::Result<()> {

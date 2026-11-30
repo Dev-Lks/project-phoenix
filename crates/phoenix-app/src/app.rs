@@ -1422,6 +1422,8 @@ impl PhoenixApp {
             AppEvent::SettingsChanged => ui::settings::on_ready(self, cx),
             AppEvent::FrecencyChanged => ui::pickers::reload_frecency(self, cx),
             AppEvent::SoundboardSounds { guild, sounds } => ui::pickers::soundboard::on_sounds(self, guild, sounds, cx),
+            AppEvent::SoundboardSoundUpsert { guild, sound } => ui::pickers::soundboard::on_sound_upsert(self, guild, sound, cx),
+            AppEvent::SoundboardSoundDelete { guild, sound } => ui::pickers::soundboard::on_sound_delete(self, guild, sound, cx),
             AppEvent::VoiceEffect(e) => crate::voice::soundboard::on_effect(self, e, cx),
             ev @ (AppEvent::MemberListRows { .. } | AppEvent::Activities { .. }) => {
                 if let AppEvent::Activities { user, activities } = &ev

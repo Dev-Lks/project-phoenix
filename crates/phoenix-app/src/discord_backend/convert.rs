@@ -70,6 +70,19 @@ pub fn member_nameplate(m: &api::Member) -> Option<(SharedString, Option<u32>)> 
     m.nameplate().map(|(url, pal)| (url.into(), pal.as_deref().and_then(crate::ui::nameplate::palette_dark)))
 }
 
+fn live_sound(x: &api::SoundboardSound, guild: api::GuildId) -> model::SoundboardSound {
+    model::SoundboardSound {
+        id: Id(x.sound_id.0),
+        guild: Some(Id(x.guild_id.unwrap_or(guild).0)),
+        name: Some(x.name.clone().into()),
+        emoji_id: x.emoji_id.map(|e| Id(e.0)),
+        emoji_name: x.emoji_name.clone().map(Into::into),
+        volume: x.volume as f32,
+        available: x.available,
+        user: x.user_id.map(|u| Id(u.0)),
+    }
+}
+
 pub fn presence(status: &str) -> model::Presence {
     match status {
         "online" => model::Presence::Online,
@@ -1381,21 +1394,16 @@ impl Adapter {
                 animation: e.animation_type.zip(e.animation_id),
             })),
             GatewayEvent::SoundboardSounds(s) => {
-                let sounds = s
-                    .soundboard_sounds
-                    .iter()
-                    .map(|x| model::SoundboardSound {
-                        id: Id(x.sound_id.0),
-                        guild: x.guild_id.map(|g| Id(g.0)).or(Some(Id(s.guild_id.0))),
-                        name: Some(x.name.clone().into()),
-                        emoji_id: x.emoji_id.map(|e| Id(e.0)),
-                        emoji_name: x.emoji_name.clone().map(Into::into),
-                        volume: x.volume as f32,
-                        available: x.available,
-                        user: x.user_id.map(|u| Id(u.0)),
-                    })
-                    .collect();
+                let sounds = s.soundboard_sounds.iter().map(|x| live_sound(x, s.guild_id)).collect();
                 out.push(AppEvent::SoundboardSounds { guild: Id(s.guild_id.0), sounds });
+            }
+            GatewayEvent::SoundboardSoundUpsert(x) => {
+                if let Some(g) = x.guild_id {
+                    out.push(AppEvent::SoundboardSoundUpsert { guild: Id(g.0), sound: live_sound(x, g) });
+                }
+            }
+            GatewayEvent::SoundboardSoundDelete(d) => {
+                out.push(AppEvent::SoundboardSoundDelete { guild: Id(d.guild_id.0), sound: Id(d.sound_id.0) });
             }
             GatewayEvent::GuildCreate(g) => {
                 let rc = self.prefs.ctx();

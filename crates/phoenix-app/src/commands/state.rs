@@ -19,6 +19,9 @@ pub enum ParityEvent {
     InteractionFailed { nonce: Option<u64> },
     Autocomplete { nonce: u64, choices: Vec<(String, Value)> },
     PollVote { channel: Id, message: Id, user: Id, answer: u32, add: bool },
+    PollVotes { channel: Id, message: Id, votes: Vec<(u32, Vec<Id>)> },
+    Ban { guild: Id, user: Value, add: bool },
+    ForumUnreads { forum: Id },
     Call { channel: Id, message: Option<Id>, ringing: Vec<Id>, voice: Option<Vec<Id>>, region: Option<CallRegion> },
 }
 
@@ -102,8 +105,24 @@ impl ModalSpec {
 }
 
 pub fn from_gateway(ev: &GatewayEvent) -> Option<ParityEvent> {
-    let GatewayEvent::Unknown { name, data } = ev else { return None };
+    let (name, data) = match ev {
+        GatewayEvent::Unknown { name, data } => (name, data),
+        GatewayEvent::PollVoteAddMany(p) => {
+            return Some(ParityEvent::PollVotes {
+                channel: Id(p.channel_id.0),
+                message: Id(p.message_id.0),
+                votes: p.votes.iter().map(|v| (v.answer_id, v.users.iter().map(|u| Id(u.0)).collect())).collect(),
+            });
+        }
+        GatewayEvent::ForumUnreads(f) if !f.permission_denied => return Some(ParityEvent::ForumUnreads { forum: Id(f.channel_id.0) }),
+        _ => return None,
+    };
     match name.as_str() {
+        "GUILD_BAN_ADD" | "GUILD_BAN_REMOVE" => Some(ParityEvent::Ban {
+            guild: sf(data.get("guild_id"))?,
+            user: data.get("user").filter(|u| u.is_object())?.clone(),
+            add: name == "GUILD_BAN_ADD",
+        }),
         "INTERACTION_MODAL_CREATE" => ModalSpec::from_value(data).map(ParityEvent::Modal),
         "INTERACTION_CREATE" => Some(ParityEvent::InteractionCreate { nonce: sf(data.get("nonce"))?.0, id: sf(data.get("id"))? }),
         "INTERACTION_SUCCESS" => Some(ParityEvent::InteractionSuccess { nonce: sf(data.get("nonce"))?.0, id: sf(data.get("id"))? }),
@@ -392,6 +411,29 @@ pub fn on_event(app: &mut App, ev: ParityEvent, cx: &mut Context<App>) {
                 app.refresh_message(channel, message);
             }
         }
+        ParityEvent::PollVotes { channel, message, votes } => {
+            let me = app.me.id;
+            let changed = store::update_poll(message, |p| {
+                for (answer, users) in &votes {
+                    for u in users {
+                        p.apply_gateway_vote(*answer, true, *u == me);
+                    }
+                }
+            });
+            if changed {
+                app.refresh_message(channel, message);
+            }
+        }
+        ParityEvent::Ban { guild, user, add } => {
+            if crate::ui::modals::server_settings::live_ban(guild, user, add) {
+                cx.notify();
+            }
+        }
+        ParityEvent::ForumUnreads { forum } => {
+            if app.selected_channel == Some(forum) {
+                cx.notify();
+            }
+        }
         ParityEvent::Call { channel, message, ringing, voice, region } => {
             match message {
                 Some(m) => {
@@ -520,6 +562,16 @@ mod tests {
         assert_eq!(m.inputs[1].style, 2);
         assert!(!m.inputs[1].required);
         assert_eq!(m.inputs[1].max, Some(400));
+    }
+
+    #[test]
+    fn gateway_poll_votes_and_bans() {
+        let raw = r#"{"channel_id":"1","message_id":"2","votes":[{"answer_id":3,"users":["4","5"]}]}"#;
+        let ev = phoenix_api::gateway::parse_dispatch("MESSAGE_POLL_VOTE_ADD_MANY", raw);
+        let Some(ParityEvent::PollVotes { channel, message, votes }) = from_gateway(&ev) else { panic!("votes") };
+        assert_eq!((channel, message, votes), (Id(1), Id(2), vec![(3, vec![Id(4), Id(5)])]));
+        let ban = GatewayEvent::Unknown { name: "GUILD_BAN_REMOVE".into(), data: json!({"guild_id":"9","user":{"id":"7","username":"a"}}) };
+        assert!(matches!(from_gateway(&ban), Some(ParityEvent::Ban { guild: Id(9), add: false, .. })));
     }
 
     #[test]
