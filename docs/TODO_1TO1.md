@@ -145,7 +145,7 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Speakers and audience
   - [ ] Raise hand
   - [ ] Stage moderation
-- [ ] 🔴 Soundboard (in progress: code merged in c455f1405, proofs pending). Files: `ui/pickers/soundboard.rs`, `voice/soundboard.rs`, `ui/voice_effects.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md#soundboard-lot-1-wtvoice-2026-11-24)
+- [ ] 🔴 Soundboard (in progress: code merged in c455f1405 and c0a40e42f; the volume menu is proven by a real render; still pending: a visible proof of the favourite star, which agents cannot write, and a picker-open benchmark, which the bench does not have yet. When checked: score 77.0 / 104 = 74%, Voice (7.85 → 9.65) / 12 = 80%). Files: `ui/pickers/soundboard.rs`, `voice/soundboard.rs`, `ui/voice_effects.rs`. Parity: [docs/parity/call-view.md](parity/call-view.md#soundboard-lot-1-wtvoice-2026-11-24)
   - [x] Soundboard messages shown
   - [x] Picker (default, server, favourite and frequent sounds, search, preview, volume menu, favourite toggle)
   - [x] Playback (send, VOICE_CHANNEL_EFFECT_SEND, soundboard volume and per-user mute, tile ring and emoji effect)
