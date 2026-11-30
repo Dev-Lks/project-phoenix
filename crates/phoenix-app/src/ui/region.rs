@@ -10,6 +10,7 @@ pub enum Kind {
     Sidebar,
     Pane,
     Picker,
+    Members,
 }
 
 pub struct Region {
@@ -23,6 +24,7 @@ pub struct Regions {
     sidebar: Entity<Region>,
     pane: Entity<Region>,
     picker: Entity<Region>,
+    members: Entity<Region>,
 }
 
 thread_local! {
@@ -45,6 +47,7 @@ impl Regions {
             sidebar: region(&app, Kind::Sidebar, cx),
             pane: region(&app, Kind::Pane, cx),
             picker: region(&app, Kind::Picker, cx),
+            members: region(&app, Kind::Members, cx),
         }
     }
 
@@ -60,6 +63,11 @@ impl Regions {
 
     pub fn pane(&self) -> AnyElement {
         place(&self.pane, StyleRefinement::default().flex_1().min_w_0().h_full())
+    }
+
+    pub fn members(&self) -> AnyElement {
+        let w = crate::theme::z(crate::theme::m::member_list_w()) + gpui::px(1.);
+        place(&self.members, StyleRefinement::default().w(w).flex_none().h_full())
     }
 
     pub fn picker(&self) -> AnyElement {
@@ -89,6 +97,14 @@ pub fn notify_pane(app: &Entity<PhoenixApp>, cx: &mut App) {
     }
 }
 
+pub fn notify_members(app: &Entity<PhoenixApp>, cx: &mut App) {
+    let members = app.read(cx).regions.as_ref().map(|r| r.members.clone());
+    match members {
+        Some(members) => members.update(cx, |_, cx| cx.notify()),
+        None => app.update(cx, |_, cx| cx.notify()),
+    }
+}
+
 pub fn notify_picker(app: &PhoenixApp, cx: &mut App) -> bool {
     let Some(picker) = app.regions.as_ref().map(|r| r.picker.clone()) else { return false };
     picker.update(cx, |_, cx| cx.notify());
@@ -111,6 +127,7 @@ impl Render for Region {
             Kind::Rail => crate::ui::server_bar::render(app, cx).into_any_element(),
             Kind::Sidebar => crate::ui::sidebar::render(app, cx),
             Kind::Pane => div().size_full().flex().child(crate::ui::home::main_pane(app, window, cx)).into_any_element(),
+            Kind::Members => crate::ui::members::render(app, cx).into_any_element(),
             Kind::Picker => div().size_full().children(crate::ui::pickers::cached_picker(app, window, cx)).into_any_element(),
         });
         crate::media::lru::scope(el)
