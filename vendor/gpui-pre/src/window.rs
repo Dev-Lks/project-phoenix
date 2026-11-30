@@ -5982,6 +5982,15 @@ impl Window {
         self.layout_engine.as_mut().unwrap().layout_size_unsnapped(layout_id, scale_factor)
     }
 
+    pub(crate) fn set_layout_root_origin(&mut self, layout_id: LayoutId, origin: Point<f32>) {
+        self.layout_engine.as_mut().unwrap().set_root_origin(layout_id, origin);
+    }
+
+    pub(crate) fn layout_unsnapped_origin(&mut self, layout_id: LayoutId) -> Point<f32> {
+        let scale_factor = self.scale_factor();
+        self.layout_engine.as_mut().unwrap().unsnapped_origin(layout_id, scale_factor)
+    }
+
     pub fn layout_bounds(&mut self, layout_id: LayoutId) -> Bounds<Pixels> {
         self.invalidator.debug_assert_prepaint();
 

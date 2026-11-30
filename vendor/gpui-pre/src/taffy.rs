@@ -33,6 +33,8 @@ pub struct TaffyLayoutEngine {
     absolute_layout_bounds: FxHashMap<LayoutId, Bounds<Pixels>>,
     /// Unrounded absolute border-box top-left per-node coordinate in device pixels.
     absolute_outer_origins: FxHashMap<LayoutId, Point<f32>>,
+    root_origins: FxHashMap<LayoutId, Point<f32>>,
+    snap_bases: FxHashMap<LayoutId, Point<f32>>,
     computed_layouts: FxHashSet<LayoutId>,
     layout_bounds_scratch_space: Vec<LayoutId>,
 }
@@ -47,6 +49,8 @@ impl TaffyLayoutEngine {
             taffy,
             absolute_layout_bounds: FxHashMap::default(),
             absolute_outer_origins: FxHashMap::default(),
+            root_origins: FxHashMap::default(),
+            snap_bases: FxHashMap::default(),
             computed_layouts: FxHashSet::default(),
             layout_bounds_scratch_space: Vec::new(),
         }
@@ -56,7 +60,41 @@ impl TaffyLayoutEngine {
         self.taffy.clear();
         self.absolute_layout_bounds.clear();
         self.absolute_outer_origins.clear();
+        self.root_origins.clear();
+        self.snap_bases.clear();
         self.computed_layouts.clear();
+    }
+
+    /// PHOENIX PATCH (cached view origin): lays `id` out as a root placed at
+    /// `origin`, its unsnapped absolute top-left in device pixels, so its
+    /// descendants snap exactly as they would inside the parent's layout.
+    pub fn set_root_origin(&mut self, id: LayoutId, origin: Point<f32>) {
+        self.root_origins.insert(id, origin);
+        self.forget_bounds(id);
+    }
+
+    /// PHOENIX PATCH (cached view origin): the unsnapped absolute top-left of
+    /// `id` in device pixels.
+    pub fn unsnapped_origin(&mut self, id: LayoutId, scale_factor: f32) -> Point<f32> {
+        self.layout_bounds(id, scale_factor);
+        self.absolute_outer_origins.get(&id).copied().unwrap_or_default()
+    }
+
+    fn forget_bounds(&mut self, id: LayoutId) {
+        let stack = &mut self.layout_bounds_scratch_space;
+        stack.push(id);
+        while let Some(id) = stack.pop() {
+            self.absolute_layout_bounds.remove(&id);
+            self.absolute_outer_origins.remove(&id);
+            self.snap_bases.remove(&id);
+            stack.extend(
+                self.taffy
+                    .children(id.into())
+                    .expect(EXPECT_MESSAGE)
+                    .into_iter()
+                    .map(LayoutId::from),
+            );
+        }
     }
 
     pub fn request_layout(
@@ -203,19 +241,7 @@ impl TaffyLayoutEngine {
         //
 
         if !self.computed_layouts.insert(id) {
-            let stack = &mut self.layout_bounds_scratch_space;
-            stack.push(id);
-            while let Some(id) = stack.pop() {
-                self.absolute_layout_bounds.remove(&id);
-                self.absolute_outer_origins.remove(&id);
-                stack.extend(
-                    self.taffy
-                        .children(id.into())
-                        .expect(EXPECT_MESSAGE)
-                        .into_iter()
-                        .map(LayoutId::from),
-                );
-            }
+            self.forget_bounds(id);
         }
 
         let scale_factor = window.scale_factor();
@@ -369,7 +395,7 @@ impl TaffyLayoutEngine {
         let layout_size = layout.size;
         let parent = self.taffy.parent(id.0);
 
-        let absolute_outer_origin = match parent {
+        let (absolute_outer_origin, snap_base) = match parent {
             Some(parent_id) => {
                 let parent_id = LayoutId::from(parent_id);
                 self.layout_bounds(parent_id, scale_factor);
@@ -377,17 +403,22 @@ impl TaffyLayoutEngine {
                     .absolute_outer_origins
                     .get(&parent_id)
                     .expect("parent absolute outer origin should be cached");
-                parent_origin + Point::from(layout_location)
+                let base = self.snap_bases.get(&parent_id).copied().unwrap_or_default();
+                (parent_origin + Point::from(layout_location), base)
             }
-            None => Point::from(layout_location),
+            None => {
+                let seed = self.root_origins.get(&id).copied().unwrap_or_default();
+                (seed + Point::from(layout_location), seed.map(round_half_toward_zero))
+            }
         };
         self.absolute_outer_origins
             .insert(id, absolute_outer_origin);
+        self.snap_bases.insert(id, snap_base);
 
         let absolute_far = absolute_outer_origin + Point::from(Size::from(layout_size));
         let snapped_bounds = Bounds::from_corners(
-            absolute_outer_origin.map(round_half_toward_zero),
-            absolute_far.map(round_half_toward_zero),
+            absolute_outer_origin.map(round_half_toward_zero) - snap_base,
+            absolute_far.map(round_half_toward_zero) - snap_base,
         );
 
         let bounds = (snapped_bounds / scale_factor).map(Pixels);

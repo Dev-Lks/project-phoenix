@@ -1,7 +1,7 @@
 use crate::{
     AnyElement, AnyEntity, AnyWeakEntity, App, AvailableSpace, Bounds, ContentMask, Context,
     Element, ElementId, Entity, EntityId, GlobalElementId, InspectorElementId, IntoElement,
-    LayoutId, PaintIndex, Pixels, PrepaintStateIndex, Render, RenderOnce, Size, Style,
+    LayoutId, PaintIndex, Pixels, Point, PrepaintStateIndex, Render, RenderOnce, Size, Style,
     StyleRefinement, TextStyle, WeakEntity,
 };
 use crate::{Empty, Window};
@@ -267,6 +267,7 @@ pub struct ViewElement<V: View> {
     view: Option<V>,
     entity_id: Option<EntityId>,
     cached_style: Option<StyleRefinement>,
+    layout_id: Option<LayoutId>,
     #[cfg(feature = "profiler")]
     view_type_name: &'static str,
     #[cfg(debug_assertions)]
@@ -289,6 +290,7 @@ impl<V: View> ViewElement<V> {
         ViewElement {
             entity_id,
             cached_style: None,
+            layout_id: None,
             #[cfg(feature = "profiler")]
             view_type_name,
             view: Some(view),
@@ -331,6 +333,7 @@ struct ViewElementState {
 
 struct ViewElementCacheKey {
     bounds: Bounds<Pixels>,
+    placement: Option<(Point<f32>, Size<Pixels>)>,
     content_mask: ContentMask<Pixels>,
     text_style: TextStyle,
     opacity: f32,
@@ -389,6 +392,7 @@ impl<V: View> Element for ViewElement<V> {
                 cx,
                 &mut |window, cx| render_view(view.take().unwrap(), window, cx),
             );
+            self.layout_id = Some(layout.0);
             #[cfg(feature = "profiler")]
             window.window_profiler.end_view(
                 start,
@@ -421,6 +425,7 @@ impl<V: View> Element for ViewElement<V> {
                 entity_id,
                 global_id,
                 bounds,
+                self.layout_id,
                 element,
                 window,
                 cx,
@@ -528,6 +533,7 @@ fn prepaint_view(
     entity_id: EntityId,
     global_id: Option<&GlobalElementId>,
     bounds: Bounds<Pixels>,
+    layout_id: Option<LayoutId>,
     element: &mut Option<AnyElement>,
     window: &mut Window,
     cx: &mut App,
@@ -544,6 +550,9 @@ fn prepaint_view(
             global_id.unwrap(),
             |element_state, window| {
                 let content_mask = window.content_mask();
+                let placement = layout_id.map(|id| {
+                    (window.layout_unsnapped_origin(id), window.layout_size_unsnapped(id))
+                });
                 let text_style = window.text_style();
                 let opacity = window.element_opacity();
 
@@ -551,6 +560,7 @@ fn prepaint_view(
                 // and the view keeps using its cache.
                 if let Some(mut element_state) = element_state
                     && element_state.cache_key.bounds == bounds
+                    && element_state.cache_key.placement == placement
                     && element_state.cache_key.content_mask == content_mask
                     && element_state.cache_key.text_style == text_style
                     && element_state.cache_key.opacity.to_bits() == opacity.to_bits()
@@ -571,7 +581,15 @@ fn prepaint_view(
                 let prepaint_start = window.prepaint_index();
                 let (element, accessed_entities) = cx.detect_accessed_entities(|cx| {
                     let mut element = render(window, cx);
-                    element.layout_as_root(Size::<AvailableSpace>::from(bounds.size), window, cx);
+                    let available = match placement {
+                        Some((origin, size)) => {
+                            let root = element.request_layout(window, cx);
+                            window.set_layout_root_origin(root, origin);
+                            size
+                        }
+                        None => bounds.size,
+                    };
+                    element.layout_as_root(Size::<AvailableSpace>::from(available), window, cx);
                     element.prepaint_at(bounds.origin, window, cx);
                     element
                 });
@@ -587,6 +605,7 @@ fn prepaint_view(
                         paint_range: PaintIndex::default()..PaintIndex::default(),
                         cache_key: ViewElementCacheKey {
                             bounds,
+                            placement,
                             content_mask,
                             text_style,
                             opacity,
