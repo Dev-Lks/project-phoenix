@@ -33,14 +33,19 @@ impl Default for BuildInfo {
 pub fn discord_config_dirs() -> Vec<PathBuf> {
     let Some(home) = crate::paths::home() else { return Vec::new() };
     let xdg = crate::paths::env_dir("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config"));
-    [
+    let mut dirs = vec![
         xdg.join("discord"),
         home.join(".var/app/com.discordapp.Discord/config/discord"),
         home.join("snap/discord/current/.config/discord"),
-    ]
-    .into_iter()
-    .filter(|p| p.is_dir())
-    .collect()
+    ];
+    if let Some(local) = crate::paths::env_dir("LOCALAPPDATA") {
+        dirs.push(PathBuf::from(local).join("Discord"));
+    }
+    if let Some(roaming) = crate::paths::env_dir("APPDATA") {
+        dirs.push(PathBuf::from(roaming).join("discord"));
+    }
+    dirs.retain(|p| p.is_dir());
+    dirs
 }
 
 fn cache_file() -> Option<PathBuf> {

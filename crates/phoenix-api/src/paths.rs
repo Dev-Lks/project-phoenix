@@ -56,7 +56,10 @@ pub fn sandbox_root() -> Option<PathBuf> {
 pub fn home() -> Option<PathBuf> {
     match sandbox_root() {
         Some(r) => Some(r),
-        None => std::env::var_os("HOME").map(PathBuf::from),
+        None => std::env::var_os("HOME")
+            .or_else(|| if cfg!(windows) { std::env::var_os("USERPROFILE") } else { None })
+            .filter(|h| !h.is_empty())
+            .map(PathBuf::from),
     }
 }
 
@@ -73,8 +76,8 @@ fn absolute_env(name: &str) -> Option<PathBuf> {
 
 pub fn config_home() -> Option<PathBuf> {
     absolute_env("XDG_CONFIG_HOME")
-        .or_else(|| Some(home()?.join(".config")))
         .or_else(|| if cfg!(windows) { absolute_env("APPDATA") } else { None })
+        .or_else(|| Some(home()?.join(".config")))
 }
 
 pub fn cache_home() -> Option<PathBuf> {

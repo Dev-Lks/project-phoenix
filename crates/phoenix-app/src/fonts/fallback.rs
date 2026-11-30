@@ -73,6 +73,13 @@ pub fn ui_fallbacks() -> gpui::FontFallbacks {
 }
 
 const NATIVE_FALLBACK: bool = cfg!(any(windows, target_os = "macos"));
+const NATIVE_CODE_FAMILY: &str = if cfg!(windows) {
+    "Consolas"
+} else if cfg!(target_os = "macos") {
+    "Andale Mono"
+} else {
+    "DejaVu Sans Mono"
+};
 
 fn fc(args: &[&str], format: &str) -> Vec<String> {
     if NATIVE_FALLBACK || crate::paths::is_sandboxed() {
@@ -198,7 +205,7 @@ pub fn code_family() -> &'static str {
     CODE.get_or_init(|| {
         pick_code_family(|name| fc(&[name], "%{family[0]}\n").first().is_some_and(|f| f == name))
             .or_else(|| fc(&["monospace"], "%{family[0]}\n").into_iter().next().map(|f| -> &'static str { Box::leak(f.into_boxed_str()) }))
-            .unwrap_or("DejaVu Sans Mono")
+            .unwrap_or(NATIVE_CODE_FAMILY)
     })
 }
 
