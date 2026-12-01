@@ -1137,7 +1137,7 @@ fn main() -> anyhow::Result<()> {
                 app.nav.folders.clear();
                 app.dms.clear();
             }
-            app.show_members = show_members;
+            app.view.show_members = show_members;
             if in_voice {
                 app.vc.voice_channel = app
                     .channels

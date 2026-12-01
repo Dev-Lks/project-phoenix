@@ -608,7 +608,7 @@ fn render_picker(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoenix
             (x, y)
         }
         (None, None) => {
-            let side = if !app.show_members {
+            let side = if !app.view.show_members {
                 0.
             } else if crate::ui::dm_profile_panel::peer(app).is_some() {
                 320.

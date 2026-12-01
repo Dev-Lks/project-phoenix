@@ -112,7 +112,6 @@ pub struct PhoenixApp {
     pub vc: phoenix_backend::state::voice::VoiceSlice,
     pub clips: crate::clips::Clips,
     pub voice: crate::voice::VoiceUi,
-    pub show_members: bool,
     pub people: crate::presence::People,
 
     pub switcher: Option<Switcher>,
@@ -121,8 +120,7 @@ pub struct PhoenixApp {
     pub login_ui: crate::auth::LoginUi,
     pub chat: crate::ui::chat::ChatState,
     pub parity: crate::commands::ParityUi,
-    pub revealed: HashSet<(Id, usize)>,
-    pub utc_offset: i64,
+    pub view: phoenix_backend::state::view::ViewSlice,
     pub(crate) regions: Option<ui::region::Regions>,
     _subs: Vec<Subscription>,
 }
@@ -468,13 +466,11 @@ impl PhoenixApp {
             vc: phoenix_backend::state::voice::VoiceSlice { mic_muted: self_mute, deafened: self_deaf, ..Default::default() },
             clips: Default::default(),
             voice: Default::default(),
-            show_members: true,
             people: Default::default(),
             switcher: None,
             chat: Default::default(),
             parity: Default::default(),
-            revealed: HashSet::new(),
-            utc_offset,
+            view: phoenix_backend::state::view::ViewSlice::new(utc_offset),
             settings: None,
             prefs: ui::settings::load_prefs(),
             login_ui: Default::default(),
@@ -780,15 +776,15 @@ impl PhoenixApp {
     }
 
     pub(crate) fn render_msg(&self, m: &Message, prev: Option<&Message>) -> RenderedMessage {
-        let revealed = |i: usize| self.revealed.contains(&(m.id, i));
+        let revealed = |i: usize| self.view.revealed.contains(&(m.id, i));
         let (parsed, mut blocks, mentions_me, preview, preview_mentions) =
             richtext::build(&m.content, &self.resolver_with_sounds(&m.soundboard_sounds, m.channel), self.me.id, &revealed);
         if m.send_state == crate::model::SendState::Failed {
             blocks = richtext::render_blocks(&parsed, &revealed, ui::chat::tk(crate::theme::generated::idx::TEXT_FEEDBACK_CRITICAL));
         }
         RenderedMessage {
-            group_start: grouping::starts_group(prev, m, self.utc_offset),
-            day_divider: (prev.is_none() || grouping::day_divider(prev, m, self.utc_offset))
+            group_start: grouping::starts_group(prev, m, self.view.utc_offset),
+            day_divider: (prev.is_none() || grouping::day_divider(prev, m, self.view.utc_offset))
                 .then(|| format_day(m.timestamp)),
             time_full: format_time_full(m.timestamp),
             time_short: format_time_short(m.timestamp),
@@ -948,7 +944,7 @@ impl PhoenixApp {
     }
 
     pub fn reveal_spoiler(&mut self, msg: Id, spoiler: usize, cx: &mut Context<Self>) {
-        self.revealed.insert((msg, spoiler));
+        self.view.revealed.insert((msg, spoiler));
         let Some(ch) = self.sel.channel else { return };
         if let Some(m) = self
             .messages

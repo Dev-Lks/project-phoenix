@@ -464,7 +464,7 @@ pub fn run() -> anyhow::Result<()> {
     }
     p.cx.update(|cx| {
         v.update(cx, |app, cx| {
-            app.show_members = true;
+            app.view.show_members = true;
             cx.notify();
         })
     });

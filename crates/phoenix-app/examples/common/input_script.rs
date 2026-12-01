@@ -417,7 +417,7 @@ impl Run<'_, '_> {
                 "threads_panel" => b(a.parity.threads_open),
                 "thread" => a.chat.thread.as_ref().map_or_else(|| if a.thread_form_open() { "form".into() } else { "-".into() }, |t| t.thread.id.0.to_string()),
                 "pins" => a.chat.pins.as_ref().map_or_else(|| "-1".into(), |p| if p.loading { "-2".into() } else { p.msgs.len().to_string() }),
-                "members_shown" => b(a.show_members),
+                "members_shown" => b(a.view.show_members),
                 "help" => b(phoenix_app::shortcuts::help_open()),
                 "last_app" => last(a).and_then(|m| m.application_id).map_or_else(|| "-".into(), |m| m.0.to_string()),
                 "last_text" => last(a).filter(|m| m.channel.0 == SANDBOX).map_or_else(|| "-".into(), |m| m.content.chars().take(90).collect()),

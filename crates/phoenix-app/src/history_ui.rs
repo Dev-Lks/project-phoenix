@@ -161,8 +161,8 @@ pub fn warm_recent(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 async fn layout(this: &WeakEntity<PhoenixApp>, cx: &mut AsyncApp, msgs: Vec<Message>) -> Option<(Vec<Message>, Vec<RenderedMessage>)> {
     let (resolver, me, off, revealed) = this
         .update(cx, |a, _| {
-            let rev: HashSet<(Id, usize)> = a.revealed.iter().filter(|(m, _)| msgs.iter().any(|x| x.id == *m)).copied().collect();
-            (page_resolver(a, &msgs), a.me.id, a.utc_offset, rev)
+            let rev: HashSet<(Id, usize)> = a.view.revealed.iter().filter(|(m, _)| msgs.iter().any(|x| x.id == *m)).copied().collect();
+            (page_resolver(a, &msgs), a.me.id, a.view.utc_offset, rev)
         })
         .ok()?;
     if cfg!(test) {
@@ -418,8 +418,8 @@ pub fn load_first_page(app: &PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
         };
         if on_screen {
             let Ok((resolver, me, off, revealed)) = this.update(cx, |a, _| {
-                let rev: HashSet<(Id, usize)> = a.revealed.iter().filter(|(m, _)| msgs.iter().any(|x| x.id == *m)).copied().collect();
-                (page_resolver(a, &msgs), a.me.id, a.utc_offset, rev)
+                let rev: HashSet<(Id, usize)> = a.view.revealed.iter().filter(|(m, _)| msgs.iter().any(|x| x.id == *m)).copied().collect();
+                (page_resolver(a, &msgs), a.me.id, a.view.utc_offset, rev)
             }) else {
                 return;
             };
@@ -488,8 +488,8 @@ fn insert_older(app: &mut PhoenixApp, ch: Id, page: Vec<Message>, mut rendered: 
     if n > 0
         && let (Some(prev), Some(m), Some(r)) = (all.get(n - 1), all.get(n), rendered.get_mut(n))
     {
-        r.group_start = grouping::starts_group(Some(prev), m, app.utc_offset);
-        r.day_divider = grouping::day_divider(Some(prev), m, app.utc_offset).then(|| crate::app::format_day(m.timestamp));
+        r.group_start = grouping::starts_group(Some(prev), m, app.view.utc_offset);
+        r.day_divider = grouping::day_divider(Some(prev), m, app.view.utc_offset).then(|| crate::app::format_day(m.timestamp));
     }
     entry.msgs = all;
     entry.rendered = rendered;
