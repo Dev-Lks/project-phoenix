@@ -4,6 +4,7 @@ pub mod board;
 pub mod bot;
 pub mod card;
 pub mod collectible_picker;
+pub mod dm_panel;
 pub mod editor;
 pub mod editor_view;
 pub mod fade_image;
