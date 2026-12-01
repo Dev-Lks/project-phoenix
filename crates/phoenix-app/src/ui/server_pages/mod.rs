@@ -1,5 +1,4 @@
 pub mod mock;
-pub mod onboarding;
 
 pub use phoenix_server_pages_ui::*;
 
@@ -47,6 +46,10 @@ impl Host for PhoenixApp {
 
     fn onboarding_wizard(&self, guild: Id, ob: &serde_json::Value, cx: &mut Context<Self>) -> AnyElement {
         onboarding::wizard(self, guild, ob, cx)
+    }
+
+    fn open_onboarding_preview(&mut self, guild: Id, onboarding: serde_json::Value, cx: &mut Context<Self>) {
+        crate::ui::join_flow::open_onboarding_preview(guild, crate::ui::join_flow::parse_onboarding(&onboarding), cx);
     }
 
     fn field_label(label: gpui::SharedString, required: bool) -> gpui::Div {
