@@ -2,9 +2,8 @@ pub mod account;
 pub use phoenix_settings_ui::nested;
 pub use phoenix_settings_ui::sessions;
 pub use phoenix_settings_ui::art;
-pub mod authorized_apps;
-pub mod connections;
-use phoenix_settings_ui::rewards;
+pub use phoenix_settings_ui::authorized_apps;
+pub use phoenix_settings_ui::connections;
 pub use phoenix_settings_ui::billing;
 use phoenix_settings_ui::boost;
 use phoenix_settings_ui::games;
@@ -132,40 +131,7 @@ pub fn on_ready(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     .detach();
 }
 
-pub fn save(app: &mut PhoenixApp, patch: SettingsPatch, cx: &mut Context<PhoenixApp>) {
-    let before = app.prefs.synced.clone();
-    app.prefs.synced.apply(&patch);
-    let fut = app.backend.save_settings(patch);
-    cx.notify();
-    cx.spawn(async move |this, cx| {
-        let res = fut.await;
-        let _ = this.update(cx, |this, cx| {
-            match res {
-                Ok(mut s) => {
-                    for (k, v) in &this.prefs.synced.proto {
-                        s.proto.entry(*k).or_insert(*v);
-                    }
-                    for (k, v) in &this.prefs.synced.rest {
-                        s.rest.entry(*k).or_insert(*v);
-                    }
-                    crate::i18n::set_locale(&s.locale);
-                    this.prefs.synced = s
-                }
-                Err(e) => {
-                    crate::i18n::set_locale(&before.locale);
-                    this.prefs.synced = before;
-                    if let Some(st) = this.settings.as_mut() {
-                        st.error = Some(e.0.into());
-                    }
-                }
-            }
-            cx.notify();
-        });
-    })
-    .detach();
-}
-
-pub use phoenix_settings_ui::blocks::update_local;
+pub use phoenix_settings_ui::blocks::{save, update_local};
 
 pub fn local_prefs_changed(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if app.clips.active() && !app.prefs.local.flag(crate::clips::ENABLED, false) {
@@ -179,45 +145,4 @@ pub fn local_prefs_changed(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     crate::voice::dave_key::sync_prefs(&app.prefs.local);
     app.prefs.local.save();
     cx.notify();
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn local_prefs_roundtrip_and_clamp() {
-        let p = LocalPrefs { font_size: 20., zoom: 125, desktop_notifications: false, ..Default::default() };
-        assert_eq!(LocalPrefs::from_json(&p.to_json()), p);
-        let c = LocalPrefs::from_json(&json!({"font_size": 99, "zoom": 10}));
-        assert_eq!((c.font_size, c.zoom), (24., 50));
-        assert_eq!(LocalPrefs::from_json(&json!(null)), LocalPrefs::default());
-    }
-
-    #[test]
-    fn patches_apply() {
-        let mut s = SyncedSettings::default();
-        s.apply(&SettingsPatch::Theme(AppTheme::Onyx));
-        s.apply(&SettingsPatch::DeveloperMode(true));
-        assert_eq!(s.theme, AppTheme::Onyx);
-        assert!(s.developer_mode);
-    }
-
-    #[test]
-    fn device_theme_and_local_theme() {
-        let mut p = Prefs::default();
-        p.synced.theme = AppTheme::Onyx;
-        assert_eq!(effective_theme(&p, false), AppTheme::Onyx);
-        p.local.ui.insert("theme-sync".into(), 1);
-        assert_eq!(effective_theme(&p, false), AppTheme::Light);
-        assert_eq!(effective_theme(&p, true), AppTheme::Onyx);
-        p.synced.theme = AppTheme::Light;
-        assert_eq!(effective_theme(&p, true), AppTheme::Dark);
-        p.local.ui.insert("theme-sync".into(), 0);
-        p.local.ui.insert(LOCAL_THEME.into(), 1);
-        assert_eq!(effective_theme(&p, true), AppTheme::Light);
-        p.local.ui.insert("theme-devices".into(), 0);
-        assert_eq!(effective_theme(&p, true), AppTheme::Ash);
-    }
 }

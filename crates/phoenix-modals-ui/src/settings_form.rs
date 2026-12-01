@@ -247,20 +247,7 @@ pub fn value_slider(id: &'static str, min: u32, max: u32, value: u32, marks: Vec
         .into_any_element()
 }
 
-pub fn info_notice(t: impl Into<SharedString>) -> AnyElement {
-    div()
-        .p(z(12.))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_FEEDBACK_INFO)))
-        .bg(c(tok(idx::BACKGROUND_FEEDBACK_INFO)))
-        .flex()
-        .items_start()
-        .gap(z(8.))
-        .child(div().h(z(18.)).flex().items_center().child(gpui::svg().path(phoenix_theme::icons::path("info")).size(z(16.)).text_color(c(tok(idx::ICON_FEEDBACK_INFO)))))
-        .child(div().flex_1().min_w_0().child(text(t, 14., 18., idx::TEXT_STRONG)))
-        .into_any_element()
-}
+pub use phoenix_ui_kit::modal::info_notice;
 
 pub fn format_toolbar(id: &'static str, extra: bool, on_wrap: OnWrap, trailing: Option<AnyElement>) -> AnyElement {
     let mut tools: Vec<(&'static str, &'static str)> = vec![("settings/bold", "**"), ("settings/italic", "*"), ("settings/underline", "__"), ("settings/strike", "~~")];

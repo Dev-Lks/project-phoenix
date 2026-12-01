@@ -177,3 +177,30 @@ pub fn confirm_labeled(m: Confirm, cancel_label: SharedString, on_close: Action)
         );
     frame_named("modal-backdrop", Some(title), cancel, card)
 }
+
+fn notice(icon: &'static str, border: usize, bg: usize, fg: usize, body: gpui::Div) -> AnyElement {
+    div()
+        .p(z(12.))
+        .rounded(z(8.))
+        .border_1()
+        .border_color(c(tok(border)))
+        .bg(c(tok(bg)))
+        .flex()
+        .items_start()
+        .gap(z(8.))
+        .child(div().h(z(18.)).flex().items_center().child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(16.)).text_color(c(tok(fg)))))
+        .child(body)
+        .into_any_element()
+}
+
+fn notice_text(t: SharedString) -> gpui::Div {
+    div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_STRONG))).child(t)
+}
+
+pub fn info_notice(t: impl Into<SharedString>) -> AnyElement {
+    notice("info", idx::BORDER_FEEDBACK_INFO, idx::BACKGROUND_FEEDBACK_INFO, idx::ICON_FEEDBACK_INFO, div().flex_1().min_w_0().child(notice_text(t.into())))
+}
+
+pub fn warning_notice(t: impl Into<SharedString>) -> AnyElement {
+    notice("warning", idx::BORDER_FEEDBACK_WARNING, idx::BACKGROUND_FEEDBACK_WARNING, idx::ICON_FEEDBACK_WARNING, notice_text(t.into()).flex_1().min_w_0())
+}

@@ -1,13 +1,12 @@
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use parking_lot::RwLock;
 
-use crate::{
-    app::PhoenixApp,
-    theme::{c, generated::idx, tok, z},
-    ui::controls::{self, BtnKind},
-};
-pub use phoenix_backend::types::authorized_apps::{AuthorizedApp};
-pub use phoenix_backend::types::authorized_apps::{deauth_request, parse};
+use phoenix_backend::backend::Backend as _;
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::{self, BtnKind};
+
+use crate::host::SettingsHost;
+pub use phoenix_backend::types::authorized_apps::{AuthorizedApp, deauth_request, parse};
 
 const SOCIAL_LAYER_INTEGRATION_LIMITED: u64 = 1 << 10;
 const SOCIAL_LAYER_INTEGRATION: u64 = 1 << 27;
@@ -32,8 +31,8 @@ struct Pending {
 static APPS: RwLock<Option<Vec<AuthorizedApp>>> = RwLock::new(None);
 static CONFIRM: RwLock<Option<Pending>> = RwLock::new(None);
 
-fn deauthorize(app: &PhoenixApp, token_id: u64, cx: &mut Context<PhoenixApp>) {
-    let fut = app.backend.deauthorize_app(token_id);
+fn deauthorize<H: SettingsHost>(app: &H, token_id: u64, cx: &mut Context<H>) {
+    let fut = app.backend().deauthorize_app(token_id);
     cx.spawn(async move |this, cx| {
         if fut.await.is_ok() {
             if let Some(l) = APPS.write().as_mut() {
@@ -45,25 +44,25 @@ fn deauthorize(app: &PhoenixApp, token_id: u64, cx: &mut Context<PhoenixApp>) {
     .detach();
 }
 
-pub fn confirm_modal(cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn confirm_modal<H: SettingsHost>(cx: &mut Context<H>) -> Option<AnyElement> {
     let Pending { token, name, game, console } = CONFIRM.read().clone()?;
     let (e1, e2) = (cx.entity(), cx.entity());
     let (title, sub) = if game {
-        (crate::t!("sp.auth.disconnect_title", name = name), crate::t!("sp.auth.disconnect_body", name = name))
+        (phoenix_i18n::t!("sp.auth.disconnect_title", name = name), phoenix_i18n::t!("sp.auth.disconnect_body", name = name))
     } else {
-        (crate::t!("sp.auth.deauth_title"), crate::t!("sp.auth.deauth_body", name = name))
+        (phoenix_i18n::t!("sp.auth.deauth_title"), phoenix_i18n::t!("sp.auth.deauth_body", name = name))
     };
     let mut body = vec![sub.into_any_element()];
     if game {
-        body.push(warning_notice(crate::t!("sp.auth.disconnect_warning")));
+        body.push(phoenix_ui_kit::modal::warning_notice(phoenix_i18n::t!("sp.auth.disconnect_warning")));
     }
     if console {
-        body.push(crate::ui::modals::settings_form::info_notice(crate::t!("sp.auth.console_notice", name = name)));
+        body.push(phoenix_ui_kit::modal::info_notice(phoenix_i18n::t!("sp.auth.console_notice", name = name)));
     }
-    Some(crate::ui::modal::confirm(crate::ui::modal::Confirm {
+    Some(phoenix_ui_kit::modal::confirm(phoenix_ui_kit::modal::Confirm {
         title,
         body,
-        confirm_label: crate::t!("sp.auth.deauth"),
+        confirm_label: phoenix_i18n::t!("sp.auth.deauth"),
         danger: true,
         on_confirm: std::rc::Rc::new(move |_, cx| {
             *CONFIRM.write() = None;
@@ -74,21 +73,6 @@ pub fn confirm_modal(cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
             e2.update(cx, |_, cx| cx.notify());
         }),
     }))
-}
-
-fn warning_notice(t: SharedString) -> AnyElement {
-    div()
-        .p(z(12.))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_FEEDBACK_WARNING)))
-        .bg(c(tok(idx::BACKGROUND_FEEDBACK_WARNING)))
-        .flex()
-        .items_start()
-        .gap(z(8.))
-        .child(div().h(z(18.)).flex().items_center().child(gpui::svg().path(crate::icons::path("warning")).size(z(16.)).text_color(c(tok(idx::ICON_FEEDBACK_WARNING)))))
-        .child(div().flex_1().min_w_0().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_STRONG))).child(t))
-        .into_any_element()
 }
 
 pub fn close_confirm() -> bool {
@@ -104,11 +88,11 @@ pub fn set(mut v: Vec<AuthorizedApp>) {
     *APPS.write() = Some(v);
 }
 
-pub fn fetch(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
+pub fn fetch<H: SettingsHost>(app: &H, cx: &mut Context<H>) {
     if APPS.read().is_some() {
         return;
     }
-    let fut = app.backend.authorized_apps();
+    let fut = app.backend().authorized_apps();
     cx.spawn(async move |this, cx| {
         if let Ok(Some(v)) = fut.await {
             set(v);
@@ -147,7 +131,7 @@ fn scope_key(s: &str) -> Option<&'static str> {
 fn date(id: u64) -> String {
     let ms = (id >> 22) as i64 + 1_420_070_400_000;
     chrono::DateTime::from_timestamp_millis(ms)
-        .map(|d| d.with_timezone(&chrono::Local).format(&crate::t!("sp.auth.date_fmt")).to_string())
+        .map(|d| d.with_timezone(&chrono::Local).format(&phoenix_i18n::t!("sp.auth.date_fmt")).to_string())
         .unwrap_or_default()
 }
 
@@ -155,11 +139,11 @@ fn small(t: impl Into<SharedString>, col: usize) -> gpui::Div {
     div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(col))).child(t.into())
 }
 
-pub fn render(_: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render<H: SettingsHost>(_: &H, cx: &mut Context<H>) -> AnyElement {
     let Some(apps) = get() else {
-        return small(crate::t!("sp.cn.none"), idx::TEXT_SUBTLE).into_any_element();
+        return small(phoenix_i18n::t!("sp.cn.none"), idx::TEXT_SUBTLE).into_any_element();
     };
-    let check = || gpui::svg().path(crate::icons::path("check")).size(z(14.)).flex_none().text_color(c(tok(idx::TEXT_DEFAULT)));
+    let check = || gpui::svg().path(phoenix_theme::icons::path("check")).size(z(14.)).flex_none().text_color(c(tok(idx::TEXT_DEFAULT)));
     let cards = apps.into_iter().map(|a| {
         let icon = a
             .icon
@@ -177,9 +161,9 @@ pub fn render(_: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 )
                 .child(gpui::svg().path("icons/chevron.svg").size(z(24.)).text_color(c(tok(idx::TEXT_DEFAULT))))
         };
-        let perms: Vec<SharedString> = a.scopes.iter().filter_map(|s| scope_key(s)).map(|k| crate::t!(k)).collect();
+        let perms: Vec<SharedString> = a.scopes.iter().filter_map(|s| scope_key(s)).map(|k| phoenix_i18n::t!(k)).collect();
         let n = a.scopes.len();
-        let count = if n == 1 { crate::t!("sp.auth.perm_one") } else { crate::t!("sp.auth.perm_n", n = n) };
+        let count = if n == 1 { phoenix_i18n::t!("sp.auth.perm_one") } else { phoenix_i18n::t!("sp.auth.perm_n", n = n) };
         let has_about = !a.description.is_empty() || a.terms || a.privacy;
         div()
             .rounded(z(8.))
@@ -202,10 +186,10 @@ pub fn render(_: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                             .flex_col()
                             .gap(z(4.))
                             .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).truncate().child(a.name.clone()))
-                            .child(small(crate::t!("sp.auth.date", date = date(a.token_id)), idx::TEXT_DEFAULT)),
+                            .child(small(phoenix_i18n::t!("sp.auth.date", date = date(a.token_id)), idx::TEXT_DEFAULT)),
                     )
                     .child(div().size(z(32.)).flex().items_center().justify_center().child(
-                        gpui::svg().path(crate::icons::path("more-horizontal")).size(z(16.)).text_color(c(tok(idx::TEXT_DEFAULT))),
+                        gpui::svg().path(phoenix_theme::icons::path("more-horizontal")).size(z(16.)).text_color(c(tok(idx::TEXT_DEFAULT))),
                     )),
             )
             .child(
@@ -221,7 +205,7 @@ pub fn render(_: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                                 .flex()
                                 .flex_col()
                                 .gap(z(4.))
-                                .child(section(crate::t!("sp.auth.about")))
+                                .child(section(phoenix_i18n::t!("sp.auth.about")))
                                 .when(!a.description.is_empty(), |d| d.child(small(a.description.clone(), idx::TEXT_DEFAULT)))
                                 .when(a.terms || a.privacy, |d| {
                                     d.child(
@@ -230,9 +214,9 @@ pub fn render(_: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                                             .flex()
                                             .items_center()
                                             .gap(z(12.))
-                                            .when(a.terms, |d| d.child(small(crate::t!("sp.auth.terms"), idx::TEXT_LINK)))
+                                            .when(a.terms, |d| d.child(small(phoenix_i18n::t!("sp.auth.terms"), idx::TEXT_LINK)))
                                             .when(a.terms && a.privacy, |d| d.child(div().w(z(1.)).h(z(18.)).bg(c(tok(idx::BORDER_SUBTLE)))))
-                                            .when(a.privacy, |d| d.child(small(crate::t!("settings.footer.privacy"), idx::TEXT_LINK))),
+                                            .when(a.privacy, |d| d.child(small(phoenix_i18n::t!("settings.footer.privacy"), idx::TEXT_LINK))),
                                     )
                                 }),
                         )
@@ -242,20 +226,20 @@ pub fn render(_: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                             .flex()
                             .flex_col()
                             .gap(z(8.))
-                            .child(div().flex().flex_col().child(section(crate::t!("sp.auth.perms"))).child(small(count, idx::TEXT_SUBTLE)))
+                            .child(div().flex().flex_col().child(section(phoenix_i18n::t!("sp.auth.perms"))).child(small(count, idx::TEXT_SUBTLE)))
                             .children(perms.into_iter().map(|p| div().flex().items_center().gap(z(9.)).child(check()).child(small(p, idx::TEXT_DEFAULT))))
                             .child(
                                 div()
                                     .flex()
                                     .items_center()
                                     .gap(z(5.))
-                                    .child(gpui::svg().path(crate::icons::path("info")).size(z(18.)).flex_none().text_color(c(tok(idx::TEXT_MUTED))))
-                                    .child(small(crate::t!("sp.auth.ip"), idx::TEXT_DEFAULT)),
+                                    .child(gpui::svg().path(phoenix_theme::icons::path("info")).size(z(18.)).flex_none().text_color(c(tok(idx::TEXT_MUTED))))
+                                    .child(small(phoenix_i18n::t!("sp.auth.ip"), idx::TEXT_DEFAULT)),
                             ),
                     )
                     .child(
                         div().flex().justify_end().child(
-                            controls::button_sm(gpui::ElementId::Name(format!("deauth-{}", a.token_id).into()), crate::t!("sp.auth.deauth"), BtnKind::Secondary)
+                            controls::button_sm(gpui::ElementId::Name(format!("deauth-{}", a.token_id).into()), phoenix_i18n::t!("sp.auth.deauth"), BtnKind::Secondary)
                                 .text_color(c(tok(idx::CONTROL_CRITICAL_SECONDARY_TEXT_DEFAULT)))
                                 .on_click({
                                     let pending = Pending { token: a.token_id, name: a.name.clone(), game: game_connection(&a), console: console_connection(a.app_id) };

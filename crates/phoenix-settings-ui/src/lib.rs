@@ -1,9 +1,12 @@
+pub mod account_view;
 pub mod appearance;
 pub mod art;
 pub mod billing;
 pub mod billing_view;
+pub mod authorized_apps;
 pub mod blocks;
 pub mod boost;
+pub mod connections;
 pub mod devices;
 pub mod dropdown;
 pub mod editor;

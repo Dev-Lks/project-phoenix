@@ -18,6 +18,39 @@ pub fn update_local<H: SettingsHost>(app: &mut H, f: impl FnOnce(&mut LocalPrefs
     app.local_prefs_changed(cx);
 }
 
+pub fn save<H: SettingsHost>(app: &mut H, patch: SettingsPatch, cx: &mut Context<H>) {
+    let before = app.prefs().synced.clone();
+    app.prefs_mut().synced.apply(&patch);
+    let fut = phoenix_backend::backend::Backend::save_settings(&**app.backend(), patch);
+    cx.notify();
+    cx.spawn(async move |this, cx| {
+        let res = fut.await;
+        let _ = this.update(cx, |this, cx| {
+            match res {
+                Ok(mut s) => {
+                    for (k, v) in &this.prefs().synced.proto {
+                        s.proto.entry(*k).or_insert(*v);
+                    }
+                    for (k, v) in &this.prefs().synced.rest {
+                        s.rest.entry(*k).or_insert(*v);
+                    }
+                    phoenix_i18n::set_locale(&s.locale);
+                    this.prefs_mut().synced = s
+                }
+                Err(e) => {
+                    phoenix_i18n::set_locale(&before.locale);
+                    this.prefs_mut().synced = before;
+                    if let Some(st) = this.settings_mut() {
+                        st.error = Some(e.0.into());
+                    }
+                }
+            }
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
 #[derive(Clone, Copy)]
 pub enum Bind {
     Ui(bool),

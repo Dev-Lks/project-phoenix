@@ -387,3 +387,46 @@ mod limited_tests {
         assert_eq!(limited_time_left(10, 10), None);
     }
 }
+
+#[cfg(test)]
+mod prefs_tests {
+    use super::*;
+    use phoenix_backend::types::{local_prefs::LocalPrefs, synced::{SettingsPatch, SyncedSettings}};
+    use phoenix_theme::AppTheme;
+    use serde_json::json;
+
+    #[test]
+    fn local_prefs_roundtrip_and_clamp() {
+        let p = LocalPrefs { font_size: 20., zoom: 125, desktop_notifications: false, ..Default::default() };
+        assert_eq!(LocalPrefs::from_json(&p.to_json()), p);
+        let c = LocalPrefs::from_json(&json!({"font_size": 99, "zoom": 10}));
+        assert_eq!((c.font_size, c.zoom), (24., 50));
+        assert_eq!(LocalPrefs::from_json(&json!(null)), LocalPrefs::default());
+    }
+
+    #[test]
+    fn patches_apply() {
+        let mut s = SyncedSettings::default();
+        s.apply(&SettingsPatch::Theme(AppTheme::Onyx));
+        s.apply(&SettingsPatch::DeveloperMode(true));
+        assert_eq!(s.theme, AppTheme::Onyx);
+        assert!(s.developer_mode);
+    }
+
+    #[test]
+    fn device_theme_and_local_theme() {
+        let mut p = Prefs::default();
+        p.synced.theme = AppTheme::Onyx;
+        assert_eq!(effective_theme(&p, false), AppTheme::Onyx);
+        p.local.ui.insert("theme-sync".into(), 1);
+        assert_eq!(effective_theme(&p, false), AppTheme::Light);
+        assert_eq!(effective_theme(&p, true), AppTheme::Onyx);
+        p.synced.theme = AppTheme::Light;
+        assert_eq!(effective_theme(&p, true), AppTheme::Dark);
+        p.local.ui.insert("theme-sync".into(), 0);
+        p.local.ui.insert(LOCAL_THEME.into(), 1);
+        assert_eq!(effective_theme(&p, true), AppTheme::Light);
+        p.local.ui.insert("theme-devices".into(), 0);
+        assert_eq!(effective_theme(&p, true), AppTheme::Ash);
+    }
+}
