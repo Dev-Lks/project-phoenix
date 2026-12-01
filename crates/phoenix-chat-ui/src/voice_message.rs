@@ -113,6 +113,8 @@ pub struct Seek {
     pub bounds: Bounds<Pixels>,
 }
 
+pub type PersistVolume = Box<dyn Fn(f32, &mut App)>;
+
 pub struct Store {
     pub draft: Option<Draft>,
     pub playing: Option<Playing>,
@@ -137,7 +139,7 @@ pub struct Store {
     pub vol_in: (bool, bool),
     pub anim_until: Option<Instant>,
     pub modal: Option<(Id, Id)>,
-    pub persist: Option<Box<dyn Fn(f32, &mut App)>>,
+    pub persist: Option<PersistVolume>,
     pub send_focus: Option<FocusHandle>,
     pub focus_send: bool,
     pub hovered: HashSet<SharedString>,
