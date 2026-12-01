@@ -17,8 +17,8 @@ phoenix-app = { path = "../phoenix-app" }
 phoenix-api = { path = "../phoenix-api" }
 phoenix-profile-ui = { path = "../phoenix-profile-ui" }
 phoenix-voice = { path = "../phoenix-voice", features = ["audio"] }
-gpui = { package = "gpui-pre", version = "=0.3.12" }
-gpui-platform = { package = "gpui-pre-platform", version = "=0.3.12", features = ["wayland", "x11", "font-kit"] }
+gpui = { package = "gpui-pre", version = "=0.3.12", features = ["test-support"] }
+gpui-platform = { package = "gpui-pre-platform", version = "=0.3.12", features = ["wayland", "x11", "font-kit", "test-support"] }
 gpui-component = "0.10.0"
 anyhow = "1"
 base64 = "0.23"
