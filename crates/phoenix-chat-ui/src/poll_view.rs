@@ -1,24 +1,11 @@
-use std::collections::HashSet;
-
-use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
-use phoenix_backend::types::poll::PollView;
-use phoenix_host::AppHost;
-use phoenix_model::{Id, Message};
+use gpui::{AnyElement, App, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use phoenix_model::Message;
 use phoenix_theme::{c, generated::{global, idx}, tok};
 use phoenix_ui_kit::controls::{BtnKind, button_sm};
 use phoenix_ui_kit::message_controls::{checkbox, radio, voted_check};
 
+pub use crate::components_view::ComponentsHost;
 use crate::message_components::{answer_style, percent, time_left, votes_text};
-
-pub trait ComponentsHost: AppHost {
-    fn poll_of(msg: Id) -> Option<PollView>;
-    fn poll_results_shown(&self, msg: Id) -> bool;
-    fn poll_choice(&self, msg: Id) -> HashSet<u32>;
-    fn poll_markdown(&self, src: &str, base: Hsla, weight: FontWeight, font_px: f32, custom: bool) -> AnyElement;
-    fn tick_poll_answer(&mut self, msg: Id, answer: u32, multi: bool, cx: &mut Context<Self>);
-    fn poll_show_results(&mut self, channel: Id, msg: Id, on: bool, cx: &mut Context<Self>);
-    fn vote_poll(&mut self, channel: Id, msg: Id, answers: Vec<u32>, cx: &mut Context<Self>);
-}
 
 pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message) -> Option<AnyElement> {
     let poll = H::poll_of(msg.id)?;

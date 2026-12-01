@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use gpui::{
     AnyElement, App, Entity, FontWeight, IntoElement, ParentElement, SharedString, StyledText, Window,
-    div, img, prelude::*, px,
+    div, prelude::*, px,
 };
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
 
@@ -10,19 +10,20 @@ use phoenix_api::models as api;
 pub use phoenix_chat_ui::message_components::*;
 pub use phoenix_ui_kit::message_controls::*;
 use phoenix_backend::types::poll::apply_own_vote;
-pub use phoenix_chat_ui::poll_view::{ComponentsHost, render_poll};
+pub use phoenix_chat_ui::poll_view::render_poll;
+pub use phoenix_chat_ui::components_view::{CompCtx, ComponentsHost, render, render_static};
 
 use crate::{
     app::PhoenixApp,
     commands::{
         ParityRequest,
         state::{ModalSpec, ModalView},
-        store::{self, Comp, PollView},
+        store::{self, PollView},
     },
     markdown::MentionResolver,
-    model::{Id, Message},
+    model::Id,
     richtext::{self, RBlock},
-    theme::{Palette, c, fz, generated::idx, tok, z},
+    theme::{Palette, c, fz, z},
 };
 
 struct Names<'a>(&'a PhoenixApp);
@@ -161,446 +162,75 @@ fn text_el(ctx: Option<(&Entity<PhoenixApp>, Id)>, bi: usize, t: richtext::RichT
     }
 }
 
-#[derive(Clone)]
-struct Ctx {
-    entity: Entity<PhoenixApp>,
-    guild: Option<Id>,
-    channel: Id,
-    message: Id,
-    app: Id,
-    flags: u64,
-    reduced: bool,
-    interactive: bool,
-}
-
-fn t(i: usize) -> gpui::Hsla {
-    c(tok(i))
-}
-
-pub fn render(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, cx: &App) -> Option<AnyElement> {
-    render_with(app, entity, msg, true, cx)
-}
-
-pub fn render_static(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, cx: &App) -> Option<AnyElement> {
-    render_with(app, entity, msg, false, cx)
-}
-
-fn render_with(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, interactive: bool, cx: &App) -> Option<AnyElement> {
-    let parts = store::get(msg.id)?;
-    if parts.components.is_empty() {
-        return None;
+impl ComponentsHost for PhoenixApp {
+    fn with_components(msg: Id, f: &mut phoenix_chat_ui::components_view::ComponentsFn<'_>) -> Option<AnyElement> {
+        let parts = store::get(msg)?;
+        f(parts.app, parts.flags, &parts.components)
     }
-    let v2 = parts.flags & api::FLAG_IS_COMPONENTS_V2 != 0;
-    let k = Ctx {
-        entity: entity.clone(),
-        guild: app.channels.get(&msg.channel).and_then(|c| c.guild),
-        channel: msg.channel,
-        message: msg.id,
-        app: parts.app,
-        flags: parts.flags,
-        reduced: false,
-        interactive,
-    };
-    let mut col = div().flex().flex_col().min_w_0().gap(z(if v2 { 8. } else { 6. }));
-    for (i, comp) in parts.components.iter().enumerate() {
-        col = col.child(comp_el(app, &k, comp, i, cx));
-    }
-    Some(if v2 {
-        div().mt(z(2.)).flex().child(col.max_w(z(600.))).into_any_element()
-    } else {
-        col.mt(z(2.)).into_any_element()
-    })
-}
 
-fn comp_el(app: &PhoenixApp, k: &Ctx, comp: &Comp, ix: usize, cx: &App) -> AnyElement {
-    match comp {
-        Comp::ActionRow(r) => {
-            let mut row = div().flex().flex_wrap().gap(z(8.));
-            for (j, it) in r.components.iter().enumerate() {
-                row = row.child(comp_el(app, k, it, ix * 8 + j, cx));
-            }
-            div().flex().flex_col().child(row).into_any_element()
+    fn component_guild(&self, channel: Id) -> Option<Id> {
+        self.channels.get(&channel).and_then(|c| c.guild)
+    }
+
+    fn component_markdown(&self, text: &str, reduced: bool, entity: &Entity<Self>, msg: Id) -> AnyElement {
+        markdown_sized(self, text, reduced, Some((entity, msg)), None)
+    }
+
+    fn component_pending(&self, msg: Id, custom_id: &str) -> bool {
+        self.parity.pending.contains(&(msg, custom_id.to_string()))
+    }
+
+    fn select_open(&self, key: &(Id, String)) -> bool {
+        self.parity.open_select.as_ref() == Some(key)
+    }
+
+    fn select_values(&self, key: &(Id, String)) -> Option<Vec<String>> {
+        self.parity.select_values.get(key).cloned()
+    }
+
+    fn select_auto_options(&self, kind: api::SelectKind, guild: Option<Id>) -> Vec<api::SelectOption> {
+            let app = self;
+        use api::SelectKind as K;
+        let opt = |label: String, value: u64| api::SelectOption { label, value: value.to_string(), ..Default::default() };
+        let mut out = Vec::new();
+        if matches!(kind, K::User | K::Mentionable) {
+            let members: Vec<Id> = match guild {
+                Some(g) => app.members.get(&g).map(|m| m.iter().map(|m| m.user).collect()).unwrap_or_default(),
+                None => app.users.keys().copied().collect(),
+            };
+            out.extend(members.iter().filter_map(|u| app.users.get(u)).map(|u| opt(u.display_name.to_string(), u.id.0)));
         }
-        Comp::Button(b) => button(app, k, b, ix),
-        Comp::Select(s) => select(app, k, s),
-        Comp::TextDisplay(d) => markdown_sized(app, &d.content, k.reduced, Some((&k.entity, k.message)), None),
-        Comp::Section(s) => section(app, k, s, ix, cx),
-        Comp::Thumbnail(th) => thumbnail(th, k.message, ix, cx),
-        Comp::MediaGallery(g) => gallery(&g.items, k.message, ix, cx),
-        Comp::File(f) => file(f, k.message, ix, cx),
-        Comp::Separator(s) => div()
-            .when(s.spacing == api::SeparatorSpacing::Large, |d| d.my(z(8.)))
-            .when(s.divider, |d| d.h(z(1.)).bg(t(idx::BACKGROUND_MOD_STRONG)))
-            .into_any_element(),
-        Comp::Container(ct) => container(app, k, ct, ix, cx),
-        Comp::TextInput(_) => div().into_any_element(),
-        Comp::Unknown(_) => unknown(),
-    }
-}
-
-fn section(app: &PhoenixApp, k: &Ctx, s: &api::Section, ix: usize, cx: &App) -> AnyElement {
-    let button = matches!(s.accessory.as_deref(), Some(Comp::Button(_)));
-    let mut texts = div().flex_1().min_w_0().flex().flex_col().gap(z(4.)).when(button, |d| d.justify_center());
-    for (j, c) in s.components.iter().enumerate() {
-        texts = texts.child(comp_el(app, k, c, ix * 8 + j, cx));
-    }
-    div()
-        .flex()
-        .flex_col()
-        .gap(z(4.))
-        .child(
-            div().flex().gap(z(12.)).justify_between().child(texts).when_some(s.accessory.as_deref(), |d, a| {
-                d.child(div().flex().items_start().min_w_0().max_w(gpui::relative(0.5)).flex_none().child(comp_el(app, k, a, ix * 8 + 7, cx)))
-            }),
-        )
-        .into_any_element()
-}
-
-fn container(app: &PhoenixApp, k: &Ctx, ct: &api::Container, ix: usize, cx: &App) -> AnyElement {
-    if ct.components.is_empty() {
-        return div().into_any_element();
-    }
-    let k = &Ctx { reduced: true, ..k.clone() };
-    let mut body = div()
-        .flex()
-        .flex_col()
-        .min_w_0()
-        .gap(z(8.))
-        .p(z(16.))
-        .rounded(z(7.))
-        .when_some(ct.accent_color, |d, a| d.pl(z(12.)).border_l(z(4.)).border_color(c(a)));
-    for (j, ch) in ct.components.iter().enumerate() {
-        body = body.child(comp_el(app, k, ch, ix * 16 + j, cx));
-    }
-    let mut card = div()
-        .relative()
-        .flex()
-        .flex_col()
-        .min_w_0()
-        .rounded(z(8.))
-        .overflow_hidden()
-        .bg(t(idx::BACKGROUND_SURFACE_HIGH))
-        .border_1()
-        .border_color(t(idx::BORDER_SUBTLE))
-        .child(body);
-    let key: SharedString = format!("component-spoiler-{}-{ix}", k.message.0).into();
-    if ct.spoiler && !crate::media::is_revealed(&key, cx) {
-        card = card.child(spoiler_cover(key, true).top(z(-1.)).left(z(-1.)).right(z(-1.)).bottom(z(-1.)));
-    }
-    card.into_any_element()
-}
-
-fn button(app: &PhoenixApp, k: &Ctx, b: &api::Button, ix: usize) -> AnyElement {
-    let [bg, hover, active, border, fg] = button_tokens(b.style);
-    let action = button_action(b);
-    let premium = b.style == api::ButtonStyle::Premium;
-    let label: Option<SharedString> = if premium {
-        Some(crate::t!("components.product_unavailable"))
-    } else {
-        b.label.clone().filter(|l| !l.is_empty()).map(SharedString::from)
-    };
-    let pending = match &action {
-        ButtonAction::Interact(id) => app.parity.pending.contains(&(k.message, id.clone())),
-        _ => false,
-    };
-    let disabled = b.disabled || premium;
-    let has_label = label.is_some();
-    let content = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .justify_center()
-        .min_w(z(32.))
-        .overflow_hidden()
-        .when(pending, |d| d.invisible())
-        .when(premium, |d| {
-            d.child(div().flex().items_center().mr(z(4.)).child(icon_svg("shop", 16., gpui::white())))
-        })
-        .when_some(b.emoji.as_ref(), |d, e| {
-            d.child(div().flex_none().when(has_label, |d| d.mr(z(4.))).child(crate::media::emoji::emoji_element(&e.token(), 19.25)))
-        })
-        .when_some(label, |d, l| d.child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(l)))
-        .when(b.style == api::ButtonStyle::Link, |d| d.child(div().flex_none().ml(z(8.)).child(icon_svg("viewer/open", 16., t(fg)))));
-    let mut el = div()
-        .id(("component-button", (k.message.0 << 8) ^ ix as u64))
-        .relative()
-        .h(z(32.))
-        .min_w(z(60.))
-        .px(z(11.))
-        .py(z(3.))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(t(border))
-        .bg(t(bg))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(z(14.))
-        .line_height(z(18.))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(t(fg))
-        .child(content)
-        .when(pending, |d| d.child(div().absolute().inset_0().flex().items_center().justify_center().child("•••")));
-    if disabled || pending {
-        return el.opacity(0.5).cursor_not_allowed().into_any_element();
-    }
-    el = el.cursor_pointer().hover(move |s| s.bg(t(hover))).active(move |s| s.bg(t(active)));
-    if !k.interactive {
-        return el.into_any_element();
-    }
-    let k = k.clone();
-    el.on_click(move |_, w, cx: &mut App| match &action {
-        ButtonAction::Open(u) => k.entity.clone().update(cx, |a, cx| crate::ui::modals::leave_link::click(a, "", u, w, cx)),
-        ButtonAction::Interact(id) => {
-            let (k, id) = (k.clone(), id.clone());
-            k.entity.clone().update(cx, |a, cx| a.send_component(&k, id, 2, None, cx));
+        if matches!(kind, K::Role | K::Mentionable)
+            && let Some(g) = guild
+        {
+            out.extend(app.roles.get(&g).into_iter().flatten().map(|r| opt(format!("@{}", r.name), r.id.0)));
         }
-        ButtonAction::Store | ButtonAction::None => {}
-    })
-    .into_any_element()
-}
-
-fn auto_options(app: &PhoenixApp, kind: api::SelectKind, guild: Option<Id>) -> Vec<api::SelectOption> {
-    use api::SelectKind as K;
-    let opt = |label: String, value: u64| api::SelectOption { label, value: value.to_string(), ..Default::default() };
-    let mut out = Vec::new();
-    if matches!(kind, K::User | K::Mentionable) {
-        let members: Vec<Id> = match guild {
-            Some(g) => app.members.get(&g).map(|m| m.iter().map(|m| m.user).collect()).unwrap_or_default(),
-            None => app.users.keys().copied().collect(),
-        };
-        out.extend(members.iter().filter_map(|u| app.users.get(u)).map(|u| opt(u.display_name.to_string(), u.id.0)));
-    }
-    if matches!(kind, K::Role | K::Mentionable)
-        && let Some(g) = guild
-    {
-        out.extend(app.roles.get(&g).into_iter().flatten().map(|r| opt(format!("@{}", r.name), r.id.0)));
-    }
-    if kind == K::Channel
-        && let Some(g) = guild
-    {
-        out.extend(
-            app.guild_channels
-                .get(&g)
-                .into_iter()
-                .flatten()
-                .filter_map(|c| app.channels.get(c))
-                .filter(|c| c.kind != crate::model::ChannelKind::Category)
-                .map(|c| opt(format!("#{}", c.name), c.id.0)),
-        );
-    }
-    out.truncate(25);
-    out
-}
-
-fn select(app: &PhoenixApp, k: &Ctx, s: &api::SelectMenu) -> AnyElement {
-    let kind = s.kind;
-    let key = (k.message, s.custom_id.clone());
-    let open = app.parity.open_select.as_ref() == Some(&key);
-    let options: Vec<api::SelectOption> =
-        if kind == api::SelectKind::String { s.options.clone() } else { auto_options(app, kind, k.guild) };
-    let picked: Vec<String> = app.parity.select_values.get(&key).cloned().unwrap_or_else(|| {
-        let mut v: Vec<String> = options.iter().filter(|o| o.default).map(|o| o.value.clone()).collect();
-        v.extend(s.default_values.iter().map(|d| d.id.0.to_string()));
-        v
-    });
-    let shown: Vec<&api::SelectOption> = options.iter().filter(|o| picked.contains(&o.value)).collect();
-    let label: SharedString = if shown.is_empty() {
-        s.placeholder.clone().map(SharedString::from).unwrap_or_else(|| crate::t!("select.placeholder"))
-    } else {
-        shown.iter().map(|o| o.label.as_str()).collect::<Vec<_>>().join(", ").into()
-    };
-    let (max, disabled) = (s.max_values, s.disabled);
-    let header = div()
-        .id(("select", k.message.0 ^ hash(&s.custom_id)))
-        .h(z(40.))
-        .w_full()
-        .max_w(z(400.))
-        .pl(z(12.))
-        .flex()
-        .items_center()
-        .rounded(z(8.))
-        .border_1()
-        .border_color(t(if open { idx::INPUT_BORDER_ACTIVE } else { idx::INPUT_BORDER_DEFAULT }))
-        .bg(t(idx::INPUT_BACKGROUND_DEFAULT))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .text_color(t(if shown.is_empty() { idx::TEXT_MUTED } else { idx::TEXT_STRONG }))
-                .child(label),
-        )
-        .child(
-            div()
-                .w(z(36.))
-                .h_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .pr(z(4.))
-                .child(icon_svg("chevron", 20., t(idx::TEXT_STRONG)).when(open, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI))))),
-        );
-    let header = if disabled {
-        header.opacity(0.5).cursor_not_allowed()
-    } else {
-        let hover = header.cursor_pointer().hover(|s| s.border_color(t(idx::INPUT_BORDER_HOVER)));
-        if k.interactive {
-            let (e, key2, kk) = (k.entity.clone(), key.clone(), k.clone());
-            hover.on_click(move |_, _, cx: &mut App| {
-                let (key, kk) = (key2.clone(), kk.clone());
-                e.update(cx, |a, cx| a.toggle_select(&kk, key, kind.type_id(), max, cx));
-            })
-        } else {
-            hover
-        }
-    };
-    let mut col = div().flex().flex_col().w_full().max_w(z(400.)).child(header);
-    if open && k.interactive {
-        let mut menu = div()
-            .id(("select-menu", k.message.0 ^ hash(&s.custom_id)))
-            .mt(z(4.))
-            .w_full()
-            .max_h(z(5. * 40. + 8.))
-            .overflow_y_scroll()
-            .rounded(z(8.))
-            .bg(t(idx::BACKGROUND_SURFACE_HIGHER))
-            .border_1()
-            .border_color(t(idx::BORDER_SUBTLE))
-            .py(z(4.));
-        if options.is_empty() {
-            menu = menu.child(div().p(z(12.)).text_color(t(idx::TEXT_MUTED)).child(crate::t!("select.none")));
-        }
-        for (i, o) in options.into_iter().enumerate() {
-            let on = picked.contains(&o.value);
-            let (e, kk, key, value) = (k.entity.clone(), k.clone(), key.clone(), o.value.clone());
-            menu = menu.child(
-                div()
-                    .id(("select-opt", i as u64))
-                    .px(z(12.))
-                    .py(z(8.))
-                    .mx(z(4.))
-                    .rounded(z(4.))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(t(idx::BACKGROUND_MOD_SUBTLE)))
-                    .flex()
-                    .items_center()
-                    .gap(z(8.))
-                    .when_some(o.emoji.as_ref(), |d, em| d.child(crate::media::emoji::emoji_element(&em.token(), 20.)))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .child(div().text_size(z(16.)).line_height(z(20.)).text_color(t(idx::TEXT_STRONG)).child(o.label.clone()))
-                            .when_some(o.description.clone(), |d, ds| {
-                                d.child(div().text_size(z(14.)).line_height(z(18.)).text_color(t(idx::TEXT_MUTED)).child(ds))
-                            }),
-                    )
-                    .when(max > 1, |d| d.child(checkbox(on)))
-                    .when(max <= 1 && on, |d| d.child(icon_svg("check", 20., t(idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT))))
-                    .on_click(move |_, _, cx: &mut App| {
-                        let (kk, key, value) = (kk.clone(), key.clone(), value.clone());
-                        e.update(cx, |a, cx| a.pick_option(&kk, key, kind.type_id(), value, max, cx));
-                    }),
+        if kind == K::Channel
+            && let Some(g) = guild
+        {
+            out.extend(
+                app.guild_channels
+                    .get(&g)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|c| app.channels.get(c))
+                    .filter(|c| c.kind != phoenix_model::ChannelKind::Category)
+                    .map(|c| opt(format!("#{}", c.name), c.id.0)),
             );
         }
-        col = col.child(menu);
+        out.truncate(25);
+        out
     }
-    col.into_any_element()
-}
 
-fn thumbnail(th: &api::Thumbnail, msg: Id, ix: usize, cx: &App) -> AnyElement {
-    let a = as_attachment(&th.media, None, 0, th.spoiler);
-    let key: SharedString = a.url.clone();
-    if th.spoiler && !crate::media::is_revealed(&key, cx) {
-        return div()
-            .id(("thumb-spoiler", (msg.0 << 8) ^ ix as u64))
-            .relative()
-            .size(z(85.))
-            .rounded(z(8.))
-            .overflow_hidden()
-            .child(spoiler_overlay(key))
-            .into_any_element();
+    fn mosaic_grid(items: &[&crate::model::Attachment], max_w: f32, cx: &App) -> gpui::Div {
+        crate::ui::chat::mosaic::grid(items, max_w, cx)
     }
-    let viewer = crate::media::ViewerImage {
-        url: crate::media::resized(&a.url, a.width.min(2048), a.height.min(2048)),
-        original: a.original.clone(),
-        filename: a.filename.clone(),
-        width: a.width,
-        height: a.height,
-        author: crate::media::current_author(),
-        video: None,
-    };
-    let image = a.kind == crate::model::AttachmentKind::Image;
-    div()
-        .id(("thumb", (msg.0 << 8) ^ ix as u64))
-        .size(z(85.))
-        .flex_none()
-        .rounded(z(8.))
-        .overflow_hidden()
-        .bg(t(idx::BACKGROUND_MOD_NORMAL))
-        .when(image, |d| {
-            d.cursor_pointer()
-                .child(img(crate::media::resized(&a.url, 170, 170)).size_full().rounded(z(8.)).object_fit(gpui::ObjectFit::Cover))
-                .on_click(move |_, _, cx| crate::media::open_viewer(viewer.clone(), cx))
-        })
-        .into_any_element()
-}
 
-fn gallery(items: &[api::GalleryItem], msg: Id, ix: usize, cx: &App) -> AnyElement {
-    let atts: Vec<crate::model::Attachment> = items.iter().map(|i| as_attachment(&i.media, None, 0, i.spoiler)).collect();
-    match atts.as_slice() {
-        [] => div().into_any_element(),
-        [a] if matches!(a.kind, crate::model::AttachmentKind::Image | crate::model::AttachmentKind::Video) => {
-            let size = crate::media::fit(a.width, a.height, 600., 350.);
-            if a.spoiler
-                && let Some(cover) = crate::ui::chat::spoiler_cover(a.url.clone(), &a.url, a.kind == crate::model::AttachmentKind::Video, size, crate::ui::chat::Obscure::Spoiler, cx)
-            {
-                return cover;
-            }
-            if a.kind == crate::model::AttachmentKind::Video {
-                return crate::ui::chat::attach::video_card(a, size, cx);
-            }
-            div()
-                .id(("gallery", (msg.0 << 8) ^ ix as u64))
-                .pb(z(2.4))
-                .child(
-                    div()
-                        .rounded(z(8.))
-                        .overflow_hidden()
-                        .child(crate::ui::chat::media_image_with(&a.url, a.original.clone(), a.filename.clone(), (a.width, a.height), size, false)),
-                )
-                .into_any_element()
-        }
-        many => {
-            let refs: Vec<&crate::model::Attachment> = many.iter().collect();
-            if refs.len() >= 2 {
-                div().w(z(600.)).max_w_full().child(crate::ui::chat::mosaic::grid(&refs, 600., cx)).into_any_element()
-            } else {
-                crate::ui::chat::attachment(refs[0], cx)
-            }
-        }
+    fn chat_attachment(a: &crate::model::Attachment, cx: &App) -> AnyElement {
+        crate::ui::chat::attachment(a, cx)
     }
-}
 
-fn file(f: &api::FileComponent, msg: Id, ix: usize, cx: &App) -> AnyElement {
-    let a = as_attachment(&f.file, Some(f.file_name().as_str()), f.size.unwrap_or(0), false);
-    let key: SharedString = format!("component-file-{}-{ix}", msg.0).into();
-    let card = crate::ui::chat::attach::file_card(&a);
-    if f.spoiler && !crate::media::is_revealed(&key, cx) {
-        return div().relative().max_w_full().child(card).child(spoiler_overlay(key)).into_any_element();
-    }
-    div().max_w_full().child(card).into_any_element()
-}
-
-impl PhoenixApp {
-    fn send_component(&mut self, k: &Ctx, custom_id: String, kind: u8, values: Option<Vec<String>>, cx: &mut gpui::Context<Self>) {
+    fn send_component(&mut self, k: &CompCtx<Self>, custom_id: String, kind: u8, values: Option<Vec<String>>, cx: &mut gpui::Context<Self>) {
         self.parity.pending.insert((k.message, custom_id.clone()));
         self.parity.last_target = Some((k.guild, k.channel));
         let key = (k.message, custom_id.clone());
@@ -625,7 +255,7 @@ impl PhoenixApp {
         });
     }
 
-    fn toggle_select(&mut self, k: &Ctx, key: (Id, String), kind: u8, max: u32, cx: &mut gpui::Context<Self>) {
+    fn toggle_select(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, max: u32, cx: &mut gpui::Context<Self>) {
         let was_open = self.parity.open_select.as_ref() == Some(&key);
         self.parity.open_select = if was_open { None } else { Some(key.clone()) };
         if was_open
@@ -638,7 +268,7 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    fn pick_option(&mut self, k: &Ctx, key: (Id, String), kind: u8, value: String, max: u32, cx: &mut gpui::Context<Self>) {
+    fn pick_option(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, value: String, max: u32, cx: &mut gpui::Context<Self>) {
         if max <= 1 {
             self.parity.select_values.insert(key.clone(), vec![value.clone()]);
             self.parity.open_select = None;
@@ -654,9 +284,7 @@ impl PhoenixApp {
         self.refresh_message(k.channel, k.message);
         cx.notify();
     }
-}
 
-impl ComponentsHost for PhoenixApp {
     fn poll_of(msg: Id) -> Option<PollView> {
         store::get(msg)?.poll.clone()
     }

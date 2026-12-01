@@ -25,7 +25,8 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 ## Host traits
 
 - `system_view::SysHost: AppHost` renders system message lines (author chip, links, bot tag).
-- `poll_view::ComponentsHost: AppHost` renders message polls (answers, results, vote buttons) plus the checkbox, radio and voted check marks shared with select menus.
+- `components_view::ComponentsHost: ChatHost` renders interactive message components (action rows, buttons, select menus, sections, containers, thumbnails, galleries, files) with `render` and `render_static`. The host supplies the component store, markdown, select state, mosaic grid and the interaction requests.
+- `poll_view` renders message polls (answers, results, vote buttons) through the same `ComponentsHost`.
 - `popout_host::PopoutHost: AppHost` lets the emoji and sticker popouts lurk or open a guild, open the Nitro upsell, load sticker packs and open the sticker picker.
 - `voice_msg_view::VoiceMsgHost: AppHost` backs `voice_msg_view.rs`: voice message recording, sending and upload, the composer recording bar and the "unsent voice message" modal. The app implements it in `ui/chat/voice_message.rs`.
 - `message_menu::MenuHost: SysHost` builds the message context menu. The app supplies data it alone owns (emoji grid, app commands, interaction info, developer/media/link tail) and the action callbacks; the item order and visibility rules live in `message_menu.rs`.

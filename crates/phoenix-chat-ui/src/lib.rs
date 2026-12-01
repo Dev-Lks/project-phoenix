@@ -25,6 +25,7 @@ pub mod menu_targets;
 pub mod message_menu;
 pub mod panels;
 pub mod plaintext;
+pub mod components_view;
 pub mod poll_view;
 pub mod popout_host;
 pub mod reactions;
