@@ -1,4 +1,4 @@
-use gpui::{AnimationExt as _, Div, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use gpui::{AnimationExt as _, Div, Hsla, IntoElement, ParentElement, Styled, div, prelude::*, px};
 use phoenix_theme::{Palette, c, z};
 use phoenix_ui_kit::{
     avatar::TypingGeometry,
@@ -52,24 +52,6 @@ pub fn typing_cutout_colored(content: impl IntoElement, size: f32, color: Hsla) 
         .child(blob_mask::cut(content, [g.hole]))
         .child(div().absolute().left(px(px_)).top(px(py)).w(px(pw)).h(px(ph)).rounded(px(ph / 2.)).bg(color))
         .child(dots)
-}
-
-
-pub fn badge(n: u32) -> Div {
-    let label: SharedString = if n > 99 { "99+".into() } else { n.to_string().into() };
-    div()
-        .h(z(16.))
-        .min_w(z(16.))
-        .px(z(4.))
-        .rounded(z(8.))
-        .bg(c(Palette::RED))
-        .text_color(gpui::white())
-        .text_size(z(12.))
-        .font_weight(FontWeight::BOLD)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(label)
 }
 
 pub fn icon_button(id: &'static str, i: Icon, color: Hsla, size: f32) -> gpui::Stateful<Div> {

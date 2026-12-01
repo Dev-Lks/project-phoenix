@@ -149,7 +149,8 @@ use crate::{
 
 pub use phoenix_ui_kit::icon::icon;
 pub(crate) use crate::assets::Icon;
-pub use phoenix_shell_ui::widgets::{badge, icon_button, typing_cutout_colored, typing_dot_frame, typing_geometry};
+pub use phoenix_nav_ui::channel_list::badge;
+pub use phoenix_shell_ui::widgets::{icon_button, typing_cutout_colored, typing_dot_frame, typing_geometry};
 
 pub use phoenix_ui_kit::avatar::{
     avatar, avatar_cdn, avatar_hover, avatar_ref, avatar_with_status, avatar_with_status_deco, avatar_with_status_deco_hover, avatar_with_status_overlay, avatar_with_status_speaking, status_dot, TypingGeometry,
