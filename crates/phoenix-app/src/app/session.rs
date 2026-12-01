@@ -96,10 +96,10 @@ impl PhoenixApp {
         self.nav.prefs_loaded = false;
         self.sidebar_rows.clear();
         self.member_rows.clear();
-        self.typing.clear();
-        self.typing_label = None;
-        self.replying_to = None;
-        self.editing = None;
+        self.composing.typing.clear();
+        self.composing.typing_label = None;
+        self.composing.replying_to = None;
+        self.composing.editing = None;
         self.voice_channel = None;
         self.voice_taken_elsewhere = None;
         self.switcher = None;

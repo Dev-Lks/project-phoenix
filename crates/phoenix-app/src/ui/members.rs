@@ -629,7 +629,7 @@ pub fn member_row_in(
     let tag = user.and_then(|u| u.tag.clone());
     let acts = app.people.activities.get(&uid).map(Vec::as_slice).unwrap_or(&[]);
     let streaming = !offline && acts.iter().any(|a| a.kind == crate::presence::ActivityKind::Streaming);
-    let typing = member_typing(&app.typing, app.selected_channel, uid, offline);
+    let typing = member_typing(&app.composing.typing, app.selected_channel, uid, offline);
     let in_voice = match g {
         Some(g) => app
             .guild_channels

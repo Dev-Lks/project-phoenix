@@ -461,7 +461,7 @@ fn escape_from_the_composer_walks_the_client_stack(cx: &mut TestAppContext) {
     h.make_unread();
     h.act(|a, w, cx| a.composer.update(cx, |s, cx| s.focus(w, cx)));
     h.act(|a, _, cx| {
-        a.replying_to = Some(id);
+        a.composing.replying_to = Some(id);
         a.parity.inbox.tab = crate::commands::state::InboxTab::Mentions;
         a.parity.inbox.open = false;
         a.toggle_inbox(cx);
@@ -471,15 +471,15 @@ fn escape_from_the_composer_walks_the_client_stack(cx: &mut TestAppContext) {
 
     h.keys("escape");
     assert!(!h.read(|a| a.parity.inbox.open), "Esc did not close the inbox first");
-    assert!(h.read(|a| a.chat.edit.is_some() && a.replying_to.is_some()));
+    assert!(h.read(|a| a.chat.edit.is_some() && a.composing.replying_to.is_some()));
 
     h.keys("escape");
     assert!(h.read(|a| a.chat.edit.is_none()), "Esc did not cancel the edit");
-    assert!(h.read(|a| a.replying_to.is_some()), "Esc cancelled the reply together with the edit");
+    assert!(h.read(|a| a.composing.replying_to.is_some()), "Esc cancelled the reply together with the edit");
 
     h.act(|a, w, cx| a.composer.update(cx, |s, cx| s.focus(w, cx)));
     h.keys("escape");
-    assert!(h.read(|a| a.replying_to.is_none()), "Esc did not cancel the reply");
+    assert!(h.read(|a| a.composing.replying_to.is_none()), "Esc did not cancel the reply");
     assert_eq!(h.acks(), base, "Esc acked before the layers above the chat were closed");
 
     h.keys("escape");

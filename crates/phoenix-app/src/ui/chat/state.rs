@@ -1313,7 +1313,7 @@ impl PhoenixApp {
             let text = super::rich_input::take_plain(&text);
             self.composer.update(cx, |s, cx| s.set_value("", window, cx));
             let mut msg = phoenix_api::rest::CreateMessage::text(text);
-            if let Some(r) = self.replying_to.take() {
+            if let Some(r) = self.composing.replying_to.take() {
                 msg = msg.reply_to(phoenix_api::models::Snowflake(ch.0), phoenix_api::models::Snowflake(r.0), self.chat.reply_mention);
             }
             self.chat.reply_mention = true;
@@ -1323,7 +1323,7 @@ impl PhoenixApp {
         super::composer::note_sent(ch);
         let text = super::rich_input::take_plain(&text);
         self.composer.update(cx, |s, cx| s.set_value("", window, cx));
-        let reply = self.replying_to.take().map(|r| (r, self.chat.reply_mention));
+        let reply = self.composing.replying_to.take().map(|r| (r, self.chat.reply_mention));
         self.chat.reply_mention = true;
         let hero_channel = super::announce::channel(self);
         let files: Vec<Upload> = std::mem::take(&mut self.chat.uploads)

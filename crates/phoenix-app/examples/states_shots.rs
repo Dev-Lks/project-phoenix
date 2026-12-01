@@ -105,9 +105,9 @@ fn main() -> anyhow::Result<()> {
                     ids.sort_by_key(|u| u.0);
                     ids.truncate(n);
                     if let Some(first) = ids.first() {
-                        app.typing_nicks.insert((ch, *first), "Pseudo du serveur".into());
+                        app.composing.typing_nicks.insert((ch, *first), "Pseudo du serveur".into());
                     }
-                    app.typing.insert(ch, ids.into_iter().map(|u| (u, std::time::Instant::now())).collect());
+                    app.composing.typing.insert(ch, ids.into_iter().map(|u| (u, std::time::Instant::now())).collect());
                     cx.notify();
                 })
             })?;

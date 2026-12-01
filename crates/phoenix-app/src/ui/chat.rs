@@ -1219,7 +1219,7 @@ pub(crate) fn message(
     }
     let compact = app.prefs.synced.compact;
     let editing = app.chat.edit.as_ref().is_some_and(|e| e.id == id);
-    let replying = app.replying_to == Some(id);
+    let replying = app.composing.replying_to == Some(id);
     let reply_pings_me = msg.reply_mentions_author
         && msg.reply_to.and_then(|rid| entry.index_of(rid)).is_some_and(|p| entry.msgs[p].author == app.me.id);
     let mentioned = r.mentions_me || msg.mention_everyone || reply_pings_me || (msg.author != app.me.id && msg.mention_users.contains(&app.me.id));

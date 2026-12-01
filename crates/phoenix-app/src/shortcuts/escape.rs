@@ -125,11 +125,11 @@ impl PhoenixApp {
             self.cancel_edit(window, cx);
             return;
         }
-        if self.editing.take().is_some() {
+        if self.composing.editing.take().is_some() {
             self.composer.update(cx, |s, cx| s.set_value("", window, cx));
             return;
         }
-        if self.replying_to.take().is_some() {
+        if self.composing.replying_to.take().is_some() {
             return;
         }
         let side = self.chat.thread.as_ref().map(|t| t.thread.id);

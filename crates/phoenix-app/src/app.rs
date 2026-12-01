@@ -140,11 +140,7 @@ pub struct PhoenixApp {
     pub member_list: ListState,
 
     pub composer: Entity<gpui_component::input::TextareaState>,
-    pub replying_to: Option<Id>,
-    pub editing: Option<Id>,
-    pub typing: HashMap<Id, Vec<(Id, Instant)>>,
-    pub typing_label: Option<SharedString>,
-    pub typing_nicks: HashMap<(Id, Id), SharedString>,
+    pub composing: phoenix_backend::state::compose::ComposeState,
 
     pub presence: Presence,
     pub mic_muted: bool,
@@ -518,11 +514,7 @@ impl PhoenixApp {
             message_list,
             member_list: ListState::new(0, ListAlignment::Top, px(300.)),
             composer,
-            replying_to: None,
-            editing: None,
-            typing: HashMap::new(),
-            typing_label: None,
-            typing_nicks: HashMap::new(),
+            composing: Default::default(),
             presence: Presence::Online,
             mic_muted: self_mute,
             deafened: self_deaf,
@@ -760,8 +752,8 @@ impl PhoenixApp {
             self.last_channel.insert(guild, id);
             self.nav_channel_selected(guild);
         }
-        self.replying_to = None;
-        self.editing = None;
+        self.composing.replying_to = None;
+        self.composing.editing = None;
         self.chat_on_select(id, cx);
         self.update_typing_label();
         self.backend.select_channel(id).detach_ok();
@@ -918,7 +910,7 @@ impl PhoenixApp {
         let ch = m.channel;
         let selected = self.selected_channel == Some(ch);
         let mention = m.content.contains(&format!("<@{}>", self.me.id.0)) && !self.nav.is_blocked(m.author);
-        if let Some(t) = self.typing.get_mut(&ch) {
+        if let Some(t) = self.composing.typing.get_mut(&ch) {
             t.retain(|(u, _)| *u != m.author);
         }
         if self.messages.get(&ch).is_some_and(|e| e.detached) {
@@ -1078,10 +1070,10 @@ impl PhoenixApp {
             AppEvent::TypingStart { channel, user, nick } => {
                 if user != self.me.id {
                     match nick {
-                        Some(n) => { self.typing_nicks.insert((channel, user), n); }
-                        None => { self.typing_nicks.remove(&(channel, user)); }
+                        Some(n) => { self.composing.typing_nicks.insert((channel, user), n); }
+                        None => { self.composing.typing_nicks.remove(&(channel, user)); }
                     }
-                    let list = self.typing.entry(channel).or_default();
+                    let list = self.composing.typing.entry(channel).or_default();
                     list.retain(|(u, _)| *u != user);
                     list.push((user, Instant::now()));
                     self.update_typing_label();
@@ -1391,11 +1383,11 @@ impl PhoenixApp {
     }
 
     fn expire_typing(&mut self, cx: &mut Context<Self>) {
-        let before = self.typing.values().map(Vec::len).sum::<usize>();
-        for v in self.typing.values_mut() {
+        let before = self.composing.typing.values().map(Vec::len).sum::<usize>();
+        for v in self.composing.typing.values_mut() {
             v.retain(|(_, t)| t.elapsed() < Duration::from_secs(10));
         }
-        if before != self.typing.values().map(Vec::len).sum::<usize>() {
+        if before != self.composing.typing.values().map(Vec::len).sum::<usize>() {
             self.update_typing_label();
             cx.notify();
         }
@@ -1405,7 +1397,7 @@ impl PhoenixApp {
         if self.nav.is_blocked(user) || self.nav.is_ignored(user) {
             return None;
         }
-        self.typing_nicks
+        self.composing.typing_nicks
             .get(&(channel, user))
             .cloned()
             .or_else(|| self.member_nick(user))
@@ -1415,10 +1407,10 @@ impl PhoenixApp {
     fn update_typing_label(&mut self) {
         let names: Vec<SharedString> = self
             .selected_channel
-            .and_then(|c| self.typing.get(&c).map(|v| (c, v)))
+            .and_then(|c| self.composing.typing.get(&c).map(|v| (c, v)))
             .map(|(c, v)| v.iter().filter_map(|(u, _)| self.typing_name(c, *u)).collect())
             .unwrap_or_default();
-        self.typing_label = match names.as_slice() {
+        self.composing.typing_label = match names.as_slice() {
             [] => None,
             [a] => Some(crate::t!("chat.typing_one", a = a)),
             [a, b] => Some(crate::t!("chat.typing_two", a = a, b = b)),
@@ -1437,10 +1429,10 @@ impl PhoenixApp {
     }
 
     pub fn submit_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.editing.is_none() && ui::chat::composer::channel_read_only(self) {
+        if self.composing.editing.is_none() && ui::chat::composer::channel_read_only(self) {
             return;
         }
-        if self.editing.is_none() {
+        if self.composing.editing.is_none() {
             let announce = ui::chat::announce::is_active(self);
             if announce && !ui::chat::announce::prepare_submit(self, window, cx) {
                 return;
@@ -1459,14 +1451,14 @@ impl PhoenixApp {
         if text.is_empty() {
             return;
         }
-        if self.editing.is_none() && ui::chat::composer::send_held(self, ch) {
+        if self.composing.editing.is_none() && ui::chat::composer::send_held(self, ch) {
             ui::chat::composer::emphasize_cooldown();
             cx.notify();
             return;
         }
         self.composer.update(cx, |s, cx| s.set_value("", window, cx));
         let text = if self.prefs.synced.flag("emoticons") { ui::settings::emoticons::convert(&text) } else { text };
-        if let Some(id) = self.editing.take() {
+        if let Some(id) = self.composing.editing.take() {
             let fut = self.backend.edit_message(ch, id, text);
             cx.spawn(async move |this, cx| {
                 if let Ok(m) = fut.await {
@@ -1475,7 +1467,7 @@ impl PhoenixApp {
             })
             .detach();
         } else {
-            let reply = self.replying_to.take();
+            let reply = self.composing.replying_to.take();
             ui::chat::composer::note_sent(ch);
             let fut = self.backend.send_message(ch, text, reply);
             cx.spawn(async move |this, cx| {
@@ -1506,8 +1498,8 @@ impl PhoenixApp {
     }
 
     pub fn start_reply(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
-        self.replying_to = Some(id);
-        self.editing = None;
+        self.composing.replying_to = Some(id);
+        self.composing.editing = None;
         self.composer.update(cx, |s, cx| s.focus(window, cx));
         cx.notify();
     }

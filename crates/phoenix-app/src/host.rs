@@ -49,6 +49,14 @@ impl AppHost for PhoenixApp {
         self.selected_channel
     }
 
+    fn compose(&self) -> &phoenix_backend::state::compose::ComposeState {
+        &self.composing
+    }
+
+    fn compose_mut(&mut self) -> &mut phoenix_backend::state::compose::ComposeState {
+        &mut self.composing
+    }
+
     fn prefs(&self) -> &ui::settings::Prefs {
         &self.prefs
     }

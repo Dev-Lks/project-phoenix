@@ -21,7 +21,7 @@ use crate::{
 };
 
 fn reply_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<impl IntoElement + use<>> {
-    let rid = app.replying_to?;
+    let rid = app.composing.replying_to?;
     let e = app.messages.get(&app.selected_channel?)?;
     let m = e.msgs.iter().find(|m| m.id == rid)?;
     let name = app.users.get(&m.author).map(|u| u.display_name.clone()).unwrap_or_else(|| crate::t!("common.unknown"));
@@ -71,7 +71,7 @@ fn reply_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<impl Into
             .child(
                 icon_button("cancel-reply", Icon::Close, super::tk(idx::INTERACTIVE_TEXT_DEFAULT), 16.).px(z(12.)).on_click(cx.listener(
                     |a, _, _, cx| {
-                        a.replying_to = None;
+                        a.composing.replying_to = None;
                         cx.notify();
                     },
                 )),
@@ -961,7 +961,7 @@ fn text_w(window: &Window, text: &str, weight: FontWeight) -> f32 {
 pub(super) fn typing(app: &PhoenixApp, window: &Window) -> impl IntoElement + use<> {
     let names: Vec<SharedString> = app
         .selected_channel
-        .and_then(|c| app.typing.get(&c).map(|v| (c, v)))
+        .and_then(|c| app.composing.typing.get(&c).map(|v| (c, v)))
         .map(|(c, v)| v.iter().filter_map(|(u, _)| app.typing_name(c, *u)).collect())
         .unwrap_or_default();
     let bold = |s: SharedString| div().flex_none().font_weight(FontWeight::SEMIBOLD).text_color(super::tk(idx::TEXT_DEFAULT)).child(s);

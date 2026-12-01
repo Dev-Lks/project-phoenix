@@ -35,6 +35,9 @@ pub trait AppHost: Sized + 'static {
     fn selected_guild(&self) -> Option<Id>;
     fn selected_channel(&self) -> Option<Id>;
 
+    fn compose(&self) -> &phoenix_backend::state::compose::ComposeState;
+    fn compose_mut(&mut self) -> &mut phoenix_backend::state::compose::ComposeState;
+
     fn prefs(&self) -> &Self::Prefs;
     fn prefs_mut(&mut self) -> &mut Self::Prefs;
     fn settings(&self) -> Option<&Self::Settings>;

@@ -523,7 +523,7 @@ fn upload(app: &mut PhoenixApp, channel: Id, rec: Arc<Recording>, cx: &mut Conte
         return;
     }
     let voice = crate::backend::VoiceUpload { ogg: rec.ogg.clone(), duration_secs: rec.duration_secs, waveform: waveform_b64(&rec.samples) };
-    let reply = app.replying_to.take().map(|r| (r, app.chat.reply_mention));
+    let reply = app.composing.replying_to.take().map(|r| (r, app.chat.reply_mention));
     app.chat.reply_mention = true;
     let nonce = super::pending::make_nonce();
     let fut = app.backend.send_voice_message(channel, voice, reply, nonce);

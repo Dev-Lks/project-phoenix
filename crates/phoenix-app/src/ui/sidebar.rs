@@ -1151,7 +1151,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
         match ex.group_icon {
             Some(crate::model::ImageRef::Url(u)) => {
                 let pic = gpui::img(u).size(z(32.)).rounded_full().flex_none();
-                if app.typing.get(&id).is_some_and(|v| v.iter().any(|(who, _)| *who != app.me.id)) {
+                if app.composing.typing.get(&id).is_some_and(|v| v.iter().any(|(who, _)| *who != app.me.id)) {
                     crate::ui::typing_cutout(pic, 32. * crate::theme::zoom(), crate::model::Presence::Online).into_any_element()
                 } else {
                     pic.into_any_element()
@@ -1160,7 +1160,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
             _ if !ex.members.is_empty() => {
                 let size = 32. * crate::theme::zoom();
                 let ring = if selected { t(idx::INTERACTIVE_BACKGROUND_SELECTED) } else { c(Palette::BG_TERTIARY) };
-                if app.typing.get(&id).is_some_and(|v| v.iter().any(|(who, _)| *who != app.me.id)) {
+                if app.composing.typing.get(&id).is_some_and(|v| v.iter().any(|(who, _)| *who != app.me.id)) {
                     crate::ui::typing_cutout(crate::ui::group_dm::group_avatar(app, id, size, ring), size, crate::model::Presence::Online).into_any_element()
                 } else {
                     crate::ui::group_dm::group_avatar_with_status(app, id, size, ring)
@@ -1182,7 +1182,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
         let p = ch.voice_users.first().map(|u| app.presence_of(*u)).unwrap_or_default();
         let g = SharedString::from(format!("chrow{}", id.0));
         let deco = crate::ui::avatar_deco::source(u, None);
-        let typing = ch.voice_users.first().is_some_and(|r| app.typing.get(&id).is_some_and(|v| v.iter().any(|(who, _)| who == r)));
+        let typing = ch.voice_users.first().is_some_and(|r| app.composing.typing.get(&id).is_some_and(|v| v.iter().any(|(who, _)| who == r)));
         if typing {
             crate::ui::avatar_typing(u, 32., p, deco).into_any_element()
         } else {

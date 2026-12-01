@@ -12,6 +12,7 @@ pub mod rest {
     pub mod shop;
 }
 pub mod reducers;
+pub mod state;
 pub mod reminders;
 pub mod voice_flags;
 
