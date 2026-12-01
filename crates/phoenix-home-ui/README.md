@@ -9,6 +9,7 @@ Home views: friends, DM home, shop, quests, Nitro, discovery. It holds the navig
 - `prefs.rs`: `NavPrefs`, the parse/serialize format of `navigation.txt`.
 - `topic.rs`: channel topic popout, generic over `H: FriendsHost`.
 - `friends/`: `model` (filters, ordering, Active Now cards), `parts` (leaf widgets), `active_now` (the Active Now column), `view` (header, list, rows, Add Friend panel), all generic over `H: FriendsHost`, unit tests.
+- `invite.rs`: invite flows and overlays (preview and join by code, invite link dialog with friend search and direct sends, leave server confirm, stub modal, the shared invite modal frame and preview card), generic over `H: InviteHost` (a `FriendsHost` extension, implemented in `phoenix-app/src/ui/invite.rs`). `AddServerHost` now extends `InviteHost`.
 - `requests/`: `model`, `invite`, `view` (message requests page and `answer_message_request`).
 - `add_server.rs`: the Add a Server modal (templates, intent, customize, join by invite) and `submit_create_guild`, generic over `H: AddServerHost` (a `FriendsHost` extension declared in that file, implemented in `phoenix-app/src/ui/add_server.rs`), unit tests.
 - `nitro/`, `requests/`, `add_friend.rs`, `app_launcher*.rs`.

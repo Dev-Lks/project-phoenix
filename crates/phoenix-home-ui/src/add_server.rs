@@ -5,11 +5,11 @@ use gpui::{
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 
-use phoenix_backend::types::home::{InvitePreview, NavReply, NavRequest};
+use phoenix_backend::types::home::{NavReply, NavRequest};
 use phoenix_model::Id;
 use phoenix_theme::{Palette, c, ca, generated::idx, tok, z};
 
-use crate::{host::FriendsHost, state::Overlay};
+use crate::{invite::{self, InviteHost}, state::Overlay};
 pub use phoenix_backend::rest::add_server::{TemplateSpec, CREATE, TEMPLATES, tpl_ch, template_spec_payload, create_guild_body_for_locale, plain_create_guild_body, create_guild_body};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -21,12 +21,8 @@ pub enum Step {
     Join,
 }
 
-pub trait AddServerHost: FriendsHost {
-    fn preview_invite(&mut self, cx: &mut Context<Self>);
-    fn join_invite(&mut self, cx: &mut Context<Self>);
+pub trait AddServerHost: InviteHost {
     fn record_guild_creation(&mut self, guild: Id);
-    fn invite_preview_card(p: &InvitePreview) -> gpui::Div;
-    fn invite_modal(id: &'static str, cx: &mut Context<Self>, inner: gpui::Div) -> AnyElement;
 }
 
 pub const ROW_ARROW: &str = "https://discord.com/assets/050c2ac76232eff6.svg";
@@ -92,8 +88,8 @@ fn ensure_name_input<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Co
     reset();
     let input = cx.new(|cx| InputState::new(window, cx).placeholder("https://discord.gg/hTKzmak"));
     let sub = cx.subscribe_in(&input, window, |this: &mut H, _, ev: &InputEvent, _w, cx| match ev {
-        InputEvent::Change => this.preview_invite(cx),
-        InputEvent::PressEnter { .. } => this.join_invite(cx),
+        InputEvent::Change => invite::preview_invite(this, cx),
+        InputEvent::PressEnter { .. } => invite::join_invite(this, cx),
         _ => {}
     });
     app.show_overlay(Overlay::JoinServer, cx);
@@ -607,7 +603,7 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
                 }),
         );
     body = match preview {
-        Some(Ok(p)) => body.child(H::invite_preview_card(&p)),
+        Some(Ok(p)) => body.child(invite::preview_card(&p)),
         Some(Err(e)) => body.child(div().mt(z(8.)).text_size(z(12.)).text_color(c(Palette::RED)).child(e)),
         None => body
             .child(
@@ -694,14 +690,14 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
                     if busy { phoenix_i18n::t!("invite.joining") } else { phoenix_i18n::t!("invite.join") },
                     busy,
                 )
-                .on_click(cx.listener(|a, _, _, cx| a.join_invite(cx))),
+                .on_click(cx.listener(|a, _, _, cx| invite::join_invite(a, cx))),
             ),
     )
 }
 
 pub fn render_modal<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> AnyElement {
     let inner = render_step(app, window, cx);
-    H::invite_modal("add-server-modal", cx, inner)
+    invite::modal("add-server-modal", cx, inner)
 }
 
 #[cfg(test)]

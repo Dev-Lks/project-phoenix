@@ -7,6 +7,7 @@ pub mod discovery_page;
 pub mod discovery_view;
 pub mod friends;
 pub mod host;
+pub mod invite;
 pub mod nitro;
 pub mod prefs;
 pub mod requests;
