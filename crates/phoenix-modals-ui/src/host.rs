@@ -48,7 +48,6 @@ pub trait ModalsHost: AppHost {
     fn channel_kind_icon(kind: phoenix_model::ChannelKind) -> phoenix_ui_kit::icon::Icon;
     fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)>;
     fn open_profile_settings(&mut self, cx: &mut Context<Self>);
-    fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_emoji_field(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>);
     fn viewport_w_css() -> f32;
     fn admin(&mut self, call: AdminCall, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<Value, String>, &mut Context<Self>) + 'static);

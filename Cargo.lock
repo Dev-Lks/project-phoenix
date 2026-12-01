@@ -6776,6 +6776,9 @@ dependencies = [
  "phoenix-model",
  "phoenix-theme",
  "phoenix-ui-kit",
+]
+
+[[package]]
 name = "phoenix-mock"
 version = "0.1.0-beta.3"
 dependencies = [

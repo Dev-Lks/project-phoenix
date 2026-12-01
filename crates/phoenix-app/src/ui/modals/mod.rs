@@ -623,10 +623,6 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         PhoenixApp::save_nickname(self, cx);
     }
 
-    fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::confirm_block(self, user, cx);
-    }
-
     fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)> {
         let has_tags = self.backend.guild_features(guild).iter().any(|f| f == "GUILD_TAGS");
         has_tags.then(|| self.backend.guild_tag(guild)).flatten()
