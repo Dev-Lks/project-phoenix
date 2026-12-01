@@ -10,6 +10,7 @@ Desktop platform glue. App state is reached only through the `DesktopHost` trait
 - `keymap.rs`: the shortcut actions, `bind_keys` for a key context, `bind_quit::<H>` wired to `DesktopHost::quit`, and the help, history, last server and main window state. The action handlers that act on app state stay in the app.
 - `tray.rs`: StatusNotifierItem D-Bus item, menu, icons, and the state feed and command dispatch generic over `H: DesktopHost`.
 - `updater.rs`, `local_update.rs`: release check, install and changelog, with GPUI spawn helpers generic over the view type.
+- `streamer.rs`: streamer mode. Detects OBS, XSplit and the other streaming tools from `/proc`, toggles the mode, and draws the Twitch notice bar, generic over `H: StreamerHost` (local prefs read and write).
 - `deeplink/`, `autostart.rs`, `activation.rs`, `sound_assets.rs`: `discord://` links, login autostart, window activation, sound files from the local install.
 
 Depends on phoenix-api, phoenix-backend, phoenix-base, phoenix-i18n, phoenix-model, phoenix-text, phoenix-theme, phoenix-voice and phoenix-voice-session. Used by phoenix-app.

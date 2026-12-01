@@ -18,6 +18,7 @@ phoenix-base = { path = "../phoenix-base" }
 phoenix-host = { path = "../phoenix-host" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-media = { path = "../phoenix-media" }
+phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-search-ui = { path = "../phoenix-search-ui" }
 phoenix-settings-ui = { path = "../phoenix-settings-ui" }

@@ -7244,6 +7244,7 @@ dependencies = [
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",
+ "phoenix-modals-ui",
  "phoenix-model",
  "phoenix-search-ui",
  "phoenix-settings-ui",

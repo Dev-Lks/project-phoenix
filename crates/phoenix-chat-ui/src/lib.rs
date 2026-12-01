@@ -67,6 +67,7 @@ pub mod video_player;
 pub mod voice_message;
 pub mod voice_msg_view;
 pub mod scheduled;
+pub mod wave;
 pub mod welcome;
 
 pub fn tk(i: usize) -> gpui::Hsla {
