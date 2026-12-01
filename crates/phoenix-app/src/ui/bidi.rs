@@ -4,7 +4,7 @@ use gpui::{AnyElement, Div, IntoElement, ParentElement, SharedString, Styled};
 use unicode_bidi::{BidiClass, BidiInfo, Level};
 
 pub fn has_rtl(text: &str) -> bool {
-    text.chars().any(crate::ui::profile_bio::is_rtl_char)
+    text.chars().any(is_rtl_char)
 }
 
 pub fn align<E: Styled>(e: E, text: &str) -> E {
@@ -66,8 +66,8 @@ fn mirror(ch: char) -> Option<char> {
 }
 
 fn rtl_display(text: &str) -> Option<String> {
-    let first = text.chars().find(|ch| crate::ui::profile_bio::is_rtl_char(*ch) || ch.is_alphabetic())?;
-    if !crate::ui::profile_bio::is_rtl_char(first) {
+    let first = text.chars().find(|ch| is_rtl_char(*ch) || ch.is_alphabetic())?;
+    if !is_rtl_char(first) {
         return None;
     }
     let info = BidiInfo::new(text, None);
@@ -290,4 +290,8 @@ mod tests {
         assert_eq!(levels, vec![0, 1, 0, 0]);
         assert_eq!(visual_order(&levels), vec![0, 1, 2, 3]);
     }
+}
+
+pub fn is_rtl_char(ch: char) -> bool {
+    matches!(ch as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
 }
