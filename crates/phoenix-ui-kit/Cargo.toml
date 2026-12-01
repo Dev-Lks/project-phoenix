@@ -19,7 +19,6 @@ phoenix-base = { path = "../phoenix-base" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-model = { path = "../phoenix-model" }
-phoenix-media = { path = "../phoenix-media" }
 phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 
