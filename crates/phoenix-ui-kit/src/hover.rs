@@ -302,3 +302,20 @@ mod sweep_tests {
         assert!(!hovered(gone));
     }
 }
+
+#[cfg(test)]
+mod tip_tests {
+    use super::*;
+
+    #[test]
+    fn header_tooltip_hides_on_click_until_the_pointer_leaves() {
+        let k = key(("hdr-btn", "pin-test"));
+        set_hover(k, true);
+        assert!(tip_shown(k));
+        hide_tip_until_leave(k);
+        assert!(!tip_shown(k), "the tooltip stays over the opened popout");
+        set_hover(k, false);
+        set_hover(k, true);
+        assert!(tip_shown(k), "hovering again shows the tooltip");
+    }
+}
