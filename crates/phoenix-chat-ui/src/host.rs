@@ -1,10 +1,11 @@
 use std::ops::Range;
 
-use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, SharedString, TextRun, Window};
+use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, Pixels, Point, SharedString, TextRun, Window};
 use phoenix_api::rest::frecency::NewFavoriteGif;
 use phoenix_host::AppHost;
 use phoenix_media::StickerFormat;
 use phoenix_model::{Attachment, Id};
+use phoenix_text::markdown::Mention;
 use phoenix_text::richtext::{ClickTarget, RBlock, RichText};
 
 use crate::panels::MenuItemTarget;
@@ -21,6 +22,13 @@ pub trait ChatHost: AppHost {
     fn anchor_at(ranges: &[Range<usize>], targets: &[ClickTarget], ix: usize) -> Option<(Range<usize>, SharedString)>;
     fn set_anchor(msg: Id, bi: usize, scope: Range<usize>, r: Option<Range<usize>>, window: &mut Window);
     fn anchor_runs(msg: Id, bi: usize, offset: usize, runs: &[TextRun]) -> Option<Vec<TextRun>>;
+    fn hovered_runs(msg: Id, bi: usize, seed: u64, ranges: &[Range<usize>], targets: &[ClickTarget], runs: &[TextRun]) -> Option<Vec<TextRun>>;
+    fn on_hover(msg: Id, bi: usize, seed: u64, ranges: &[Range<usize>], targets: &[ClickTarget], ix: Option<usize>, window: &mut Window);
+    fn leave(msg: Id, bi: usize, seed: Option<u64>, scope: Range<usize>, window: &mut Window);
+    fn mention_click(entity: &Entity<Self>, m: &Mention, window: &mut Window, cx: &mut App);
+    fn rich_context_menu(entity: &Entity<Self>, msg: Id, bi: usize, pos: Point<Pixels>, window: &mut Window, cx: &mut App);
+    fn rich_with_emoji(entity: &Entity<Self>, msg: Id, bi: usize, t: &RichText, k: f32) -> AnyElement;
+    fn reveal_spoiler(&mut self, msg: Id, spoiler: usize, cx: &mut Context<Self>);
     fn leave_guard(id: gpui::ElementId, msg: Id, bi: usize, seed: Option<u64>, scope: Range<usize>, child: AnyElement) -> gpui::Stateful<gpui::Div>;
 
     fn inline_attachments() -> bool;

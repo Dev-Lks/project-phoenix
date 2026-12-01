@@ -1,13 +1,14 @@
 use std::ops::Range;
 
-use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, SharedString, TextRun, Window};
+use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, Pixels, Point, SharedString, TextRun, Window};
 use phoenix_api::rest::frecency::NewFavoriteGif;
 use phoenix_chat_ui::host::ChatHost;
 use phoenix_chat_ui::panels::MenuItemTarget;
 
-use super::{alt_text, attach, gif_favorite, media_actions, mention, mosaic, panels, plaintext, sticker_popout};
+use super::{message_ext, alt_text, attach, gif_favorite, media_actions, mention, mosaic, panels, plaintext, sticker_popout};
 use crate::app::PhoenixApp;
 use crate::media::StickerFormat;
+use crate::markdown::Mention;
 use crate::model::{Attachment, Id};
 use crate::richtext::{ClickTarget, RBlock, RichText};
 use crate::theme::{Palette, c};
@@ -43,6 +44,50 @@ impl ChatHost for PhoenixApp {
     }
     fn anchor_runs(msg: Id, bi: usize, offset: usize, runs: &[TextRun]) -> Option<Vec<TextRun>> {
         mention::anchor_runs(msg, bi, offset, runs)
+    }
+    fn hovered_runs(msg: Id, bi: usize, seed: u64, ranges: &[Range<usize>], targets: &[ClickTarget], runs: &[TextRun]) -> Option<Vec<TextRun>> {
+        mention::hovered_runs(msg, bi, seed, ranges, targets, runs)
+    }
+    fn on_hover(msg: Id, bi: usize, seed: u64, ranges: &[Range<usize>], targets: &[ClickTarget], ix: Option<usize>, window: &mut Window) {
+        mention::on_hover(msg, bi, seed, ranges, targets, ix, window)
+    }
+    fn leave(msg: Id, bi: usize, seed: Option<u64>, scope: Range<usize>, window: &mut Window) {
+        mention::leave(msg, bi, seed, scope, window)
+    }
+    fn mention_click(entity: &Entity<Self>, m: &Mention, window: &mut Window, cx: &mut App) {
+        mention::click(entity, m, window, cx)
+    }
+    fn rich_context_menu(entity: &Entity<Self>, msg: Id, bi: usize, pos: Point<Pixels>, window: &mut Window, cx: &mut App) {
+        if let Some(u) = mention::hovered_user(msg, bi, 0) {
+            cx.stop_propagation();
+            let g = entity.read(cx).sel.guild;
+            crate::ui::user_menu::open(Id(u), g, pos, window);
+        } else if let Some((role, id)) = mention::hovered_tag(msg, bi, 0) {
+            let g = entity.read(cx).sel.guild;
+            let target = match (role, g) {
+                (true, Some(guild)) => Some(crate::ui::extra_menus::Target::RoleMention { guild, role: id }),
+                (false, _) => Some(crate::ui::extra_menus::Target::ChannelMention(Id(id))),
+                _ => None,
+            };
+            if let Some(t) = target {
+                cx.stop_propagation();
+                crate::ui::extra_menus::open(t, pos, window);
+            }
+        } else if let Some(url) = mention::hovered_link(msg, bi, 0) {
+            if let Some((_, name)) = crate::markdown::attachment_link(&url) {
+                cx.stop_propagation();
+                let t = crate::ui::extra_menus::Target::AttachmentLink { url: url.clone(), name: name.to_owned().into() };
+                crate::ui::extra_menus::open(t, pos, window);
+                return;
+            }
+            panels::set_menu_link(url);
+        }
+    }
+    fn rich_with_emoji(entity: &Entity<Self>, msg: Id, bi: usize, t: &RichText, k: f32) -> AnyElement {
+        message_ext::rich_with_emoji_scaled(entity, msg, bi, t, k)
+    }
+    fn reveal_spoiler(&mut self, msg: Id, spoiler: usize, cx: &mut Context<Self>) {
+        PhoenixApp::reveal_spoiler(self, msg, spoiler, cx)
     }
     fn leave_guard(id: gpui::ElementId, msg: Id, bi: usize, seed: Option<u64>, scope: Range<usize>, child: AnyElement) -> gpui::Stateful<gpui::Div> {
         mention::leave_guard(id, msg, bi, seed, scope, child)

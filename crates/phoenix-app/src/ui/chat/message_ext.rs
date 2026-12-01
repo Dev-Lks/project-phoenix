@@ -415,11 +415,6 @@ pub fn open_user_menu(
 }
 
 
-pub(crate) fn has_code(t: &crate::richtext::RichText) -> bool {
-    let mono = gpui::font(crate::theme::FONT_MONO()).family;
-    t.runs.iter().any(|r| r.font.family == mono && r.background_color != Some(r.color))
-}
-
 pub(crate) fn code_ranges(t: &crate::richtext::RichText) -> Vec<std::ops::Range<usize>> {
     let mono = gpui::font(crate::theme::FONT_MONO()).family;
     let mut out: Vec<std::ops::Range<usize>> = Vec::new();

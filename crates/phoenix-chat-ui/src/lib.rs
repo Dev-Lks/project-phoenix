@@ -24,6 +24,7 @@ pub mod panels;
 pub mod plaintext;
 pub mod reactions;
 pub mod reply;
+pub mod rich_body;
 pub mod rich_input;
 pub mod row;
 pub mod safety_notice;
