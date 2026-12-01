@@ -1,14 +1,16 @@
 # phoenix-desktop
 
-Desktop platform glue with no dependency on `PhoenixApp`.
+Desktop platform glue. App state is reached only through the `DesktopHost` trait (`host.rs`), which `phoenix-app` implements in `desktop_host.rs`.
 
-- `notify/`: notification content and D-Bus toasts.
-- `deeplink/`: `discord://` link parsing and single-instance forwarding.
-- `autostart.rs`, `activation.rs`: login autostart and window activation.
-- `sound_assets.rs`: loading the client's sound files from the local install.
-- `tray.rs`: StatusNotifierItem D-Bus item, menu and icons.
-- `updater.rs`, `local_update.rs`: release check and local build watch.
+- `host.rs`: `DesktopHost` (voice view for sound cues, notification click targets, tray state and commands, quit) and `VoiceView`.
+- `notify/`: notification rules (`should_notify`, `show_message`, thread, event, stage, reminder and friend toasts), content, D-Bus toasts and the gateway hooks. `spawn::<H>` wires toast clicks to `H::open_notification`.
+- `sounds/`: sound gates, playback, message sounds, and `watch` (voice cues, ringtones, push to talk) generic over `H: DesktopHost`.
+- `tts.rs`: text to speech engine (gating, formatting, spd-say, recording for tests). The per-message glue reading app state stays in the app.
+- `shortcuts.rs`: shortcut table, zoom steps, history, navigation helpers and the keyboard shortcuts help card. Key binding and action handlers stay in the app.
+- `tray.rs`: StatusNotifierItem D-Bus item, menu, icons, and the state feed and command dispatch generic over `H: DesktopHost`.
+- `updater.rs`, `local_update.rs`: release check, install and changelog, with GPUI spawn helpers generic over the view type.
+- `deeplink/`, `autostart.rs`, `activation.rs`, `sound_assets.rs`: `discord://` links, login autostart, window activation, sound files from the local install.
 
-Depends on phoenix-api, phoenix-base, phoenix-i18n, phoenix-model, phoenix-text, phoenix-theme and phoenix-voice. Used by phoenix-app, which keeps the app state, command handling and GPUI spawn glue.
+Depends on phoenix-api, phoenix-backend, phoenix-base, phoenix-i18n, phoenix-model, phoenix-text, phoenix-theme, phoenix-voice and phoenix-voice-session. Used by phoenix-app.
 
 Test: `cargo test -p phoenix-desktop`.

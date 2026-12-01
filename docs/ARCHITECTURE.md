@@ -322,9 +322,9 @@ Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `
 
 ### `phoenix-desktop`
 
-Desktop platform glue with no dependency on `PhoenixApp`: notification content and D-Bus toasts, deep links, autostart, window activation, sound assets, the tray D-Bus item and the updater. Main modules: `notify/`, `deeplink/`, `tray.rs`, `updater.rs`, `local_update.rs`, `autostart.rs`, `activation.rs`, `sound_assets.rs`.
+Desktop platform glue behind the `DesktopHost` trait: notification rules and toasts, sounds and voice cues, text to speech, the shortcut table and help card, deep links, autostart, window activation, the tray and the updater. Main modules: `host.rs`, `notify/`, `sounds/`, `tts.rs`, `shortcuts.rs`, `deeplink/`, `tray.rs`, `updater.rs`, `local_update.rs`, `autostart.rs`, `activation.rs`, `sound_assets.rs`.
 
-Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`. Used by: `phoenix-app`. Zone: Desktop. [README](../crates/phoenix-desktop/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`. Host trait: `DesktopHost`. Zone: Desktop. [README](../crates/phoenix-desktop/README.md)
 
 ### `phoenix-spell`
 

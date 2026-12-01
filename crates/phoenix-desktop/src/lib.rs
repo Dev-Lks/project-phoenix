@@ -6,9 +6,11 @@ pub mod host;
 pub mod local_update;
 pub mod notify;
 pub mod sound_assets;
+pub mod shortcuts;
 pub mod sounds;
 #[cfg(target_os = "linux")]
 pub mod tray;
+pub mod tts;
 pub mod updater;
 
 pub const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../packaging/icons/discord-phoenix.png");
