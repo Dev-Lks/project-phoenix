@@ -6,7 +6,6 @@ use phoenix_backend::{
     rest::search::PAGE,
     types::search::{SearchPage, SearchRequest, SortOrder},
 };
-use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
 use phoenix_model::{Id, Message};
 use phoenix_text::search_highlight::Highlighter;
