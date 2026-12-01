@@ -142,6 +142,107 @@ impl AppHost for PhoenixApp {
         PhoenixApp::open_profile_modal_at(self, user, tab, cx);
     }
 
+    fn call_mic_muted(&self) -> bool {
+        self.vc.mic_muted || self.vc.deafened
+    }
+
+    fn call_self_video(&self) -> bool {
+        ui::voice_panel::flags(self.me.id).video
+    }
+
+    fn toggle_call_mic(&mut self, cx: &mut Context<Self>) {
+        self.vc.mic_muted = !self.vc.mic_muted;
+        crate::voice::sync_self_state(self);
+        cx.notify();
+    }
+
+    fn set_call_camera(&mut self, on: bool, cx: &mut Context<Self>) {
+        ui::camera_preview::set_camera(self, on, cx);
+    }
+
+    fn toggle_call_audio_menu(&mut self, pos: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+        ui::voice_panel::toggle_call_audio_menu(pos);
+        cx.notify();
+    }
+
+    fn call_audio_menu_open(&self) -> bool {
+        ui::voice_panel::audio_menu_open(ui::voice_panel::Audio::Mic)
+    }
+
+    fn toggle_call_camera_menu(&mut self, pos: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+        ui::voice_panel::toggle_camera_menu(pos);
+        cx.notify();
+    }
+
+    fn call_camera_menu_open(&self) -> bool {
+        ui::voice_panel::camera_menu_open()
+    }
+
+    fn call_stream_live(&self) -> bool {
+        ui::call_menus::stream_live(self)
+    }
+
+    fn toggle_go_live(&mut self, cx: &mut Context<Self>) {
+        ui::go_live::toggle(self, cx);
+    }
+
+    fn call_tray_open(&self, more: bool) -> bool {
+        ui::call_menus::opened() == Some(tray_menu(more))
+    }
+
+    fn toggle_call_tray(&mut self, more: bool, cx: &mut Context<Self>) {
+        ui::call_menus::toggle(tray_menu(more));
+        cx.notify();
+    }
+
+    fn call_tray_probe(&self, more: bool) -> gpui::AnyElement {
+        use gpui::IntoElement as _;
+        ui::call_menus::probe(tray_menu(more)).into_any_element()
+    }
+
+    fn open_call_activities(&mut self, cx: &mut Context<Self>) {
+        ui::hover_icon::clicked(ui::call_view::call_key("call-activity"));
+        ui::chat::app_launcher::open_activities(self, cx);
+    }
+
+    fn call_soundboard_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        ui::pickers::soundboard::call_button(self, cx)
+    }
+
+    fn call_volume_control(&self, user: Id, stream: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
+        ui::chat::voice_message::call_volume(user, stream, cx)
+    }
+
+    fn open_call_popout(&mut self, cx: &mut Context<Self>) {
+        let app_entity = cx.entity();
+        cx.defer(move |cx| ui::call_popout::open(app_entity, cx));
+        cx.notify();
+    }
+
+    fn invite_to_voice(&mut self, cx: &mut Context<Self>) {
+        let Some(ch) = self.vc.voice_channel else { return };
+        match self.channels.get(&ch).and_then(|c| c.guild) {
+            Some(g) => self.open_invite_to(g, Some(ch), cx),
+            None => self.open_add_to_dm(ch, cx),
+        }
+    }
+
+    fn call_hangup_disconnects(&self) -> bool {
+        ui::go_live::HangupAction::current(self).disconnects()
+    }
+
+    fn call_hangup_icon(&self) -> SharedString {
+        ui::go_live::HangupAction::current(self).icon()
+    }
+
+    fn call_hangup_label(&self) -> SharedString {
+        ui::go_live::HangupAction::current(self).label()
+    }
+
+    fn run_call_hangup(&mut self, cx: &mut Context<Self>) {
+        ui::go_live::HangupAction::current(self).run(self, cx);
+    }
+
     fn action_toast(&mut self, req: ActionRequest, ok: Option<SharedString>, cx: &mut Context<Self>) {
         PhoenixApp::action_toast(self, req, ok, cx);
     }
@@ -654,4 +755,8 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
     fn time_ago(&self, secs: i64) -> String {
         ui::settings::sessions::from_now(secs)
     }
+}
+
+fn tray_menu(more: bool) -> ui::call_menus::TrayMenu {
+    if more { ui::call_menus::TrayMenu::More } else { ui::call_menus::TrayMenu::Streams }
 }

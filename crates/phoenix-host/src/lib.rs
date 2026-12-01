@@ -1,6 +1,6 @@
 use std::{borrow::Cow, sync::Arc};
 
-use gpui::{AnyElement, App, Context, Div, SharedString, Window};
+use gpui::{AnyElement, App, Context, Div, Pixels, Point, SharedString, Window};
 use phoenix_backend::{
     reducers::channel_order::Dest,
     role_gradient::RoleGradient,
@@ -130,4 +130,26 @@ pub trait AppHost: Sized + 'static {
     fn call_view_active(&self) -> bool;
     fn call_popout_open(&self) -> bool;
     fn user_video_disabled(&self, user: Id) -> bool;
+    fn call_mic_muted(&self) -> bool;
+    fn call_self_video(&self) -> bool;
+    fn toggle_call_mic(&mut self, cx: &mut Context<Self>);
+    fn set_call_camera(&mut self, on: bool, cx: &mut Context<Self>);
+    fn toggle_call_audio_menu(&mut self, pos: Point<Pixels>, cx: &mut Context<Self>);
+    fn call_audio_menu_open(&self) -> bool;
+    fn toggle_call_camera_menu(&mut self, pos: Point<Pixels>, cx: &mut Context<Self>);
+    fn call_camera_menu_open(&self) -> bool;
+    fn call_stream_live(&self) -> bool;
+    fn toggle_go_live(&mut self, cx: &mut Context<Self>);
+    fn call_tray_open(&self, more: bool) -> bool;
+    fn toggle_call_tray(&mut self, more: bool, cx: &mut Context<Self>);
+    fn call_tray_probe(&self, more: bool) -> AnyElement;
+    fn open_call_activities(&mut self, cx: &mut Context<Self>);
+    fn call_soundboard_button(&self, cx: &mut Context<Self>) -> AnyElement;
+    fn call_volume_control(&self, user: Id, stream: bool, cx: &mut Context<Self>) -> AnyElement;
+    fn open_call_popout(&mut self, cx: &mut Context<Self>);
+    fn invite_to_voice(&mut self, cx: &mut Context<Self>);
+    fn call_hangup_disconnects(&self) -> bool;
+    fn call_hangup_icon(&self) -> SharedString;
+    fn call_hangup_label(&self) -> SharedString;
+    fn run_call_hangup(&mut self, cx: &mut Context<Self>);
 }
