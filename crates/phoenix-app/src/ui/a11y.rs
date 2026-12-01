@@ -266,18 +266,6 @@ mod tests {
     }
 
     #[test]
-    fn each_announcement_gets_a_new_node_so_repeats_are_read_again() {
-        announce("a", false);
-        let first = ANNOUNCE.with(|a| a.borrow().polite.clone().unwrap().0);
-        announce("a", false);
-        let second = ANNOUNCE.with(|a| a.borrow().polite.clone().unwrap().0);
-        assert_ne!(first, second);
-        announce("b", true);
-        announce("", true);
-        assert_eq!(announced(), (Some("a".into()), Some("b".into())));
-    }
-
-    #[test]
     fn guild_labels_follow_the_client_order() {
         let none = MediaState::default();
         assert_eq!(&*guild("Aperture", 0, false, none), "Aperture");

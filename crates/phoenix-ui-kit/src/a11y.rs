@@ -169,3 +169,20 @@ pub fn announcer() -> impl IntoElement {
         .child(region("a11y-assertive", assertive, accesskit::Live::Assertive))
         .child(region("a11y-polite", polite, accesskit::Live::Polite))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_announcement_gets_a_new_node_so_repeats_are_read_again() {
+        announce("a", false);
+        let first = ANNOUNCE.with(|a| a.borrow().polite.clone().unwrap().0);
+        announce("a", false);
+        let second = ANNOUNCE.with(|a| a.borrow().polite.clone().unwrap().0);
+        assert_ne!(first, second);
+        announce("b", true);
+        announce("", true);
+        assert_eq!(announced(), (Some("a".into()), Some("b".into())));
+    }
+}
