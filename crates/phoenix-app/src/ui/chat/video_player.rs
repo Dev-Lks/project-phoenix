@@ -11,6 +11,7 @@ use gpui::{
 
 use crate::media::video_file::{self, Probe, Session, SessionSpec};
 use super::tk;
+use phoenix_chat_ui::frac_in;
 use crate::theme::{generated::global, generated::idx, z};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1102,10 +1103,6 @@ fn timeline(t: Track) -> gpui::Canvas<Hitbox> {
             });
         },
     )
-}
-
-fn frac_in(b: Bounds<Pixels>, x: Pixels) -> f32 {
-    (f32::from(x - b.origin.x) / f32::from(b.size.width).max(1.)).clamp(0., 1.)
 }
 
 fn time_tooltip(text: String, frac: f32, font: SharedString) -> AnyElement {

@@ -11,3 +11,7 @@ pub mod spoiler;
 pub fn tk(i: usize) -> gpui::Hsla {
     phoenix_theme::c(phoenix_theme::tok(i))
 }
+
+pub fn frac_in(b: gpui::Bounds<gpui::Pixels>, x: gpui::Pixels) -> f32 {
+    (f32::from(x - b.origin.x) / f32::from(b.size.width).max(1.)).clamp(0., 1.)
+}

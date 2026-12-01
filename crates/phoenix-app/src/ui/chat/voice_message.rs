@@ -10,6 +10,7 @@ use gpui::{
 };
 use phoenix_voice::audio::effects::{self, Handle, Pcm};
 use phoenix_voice::audio::voice_message::{self as vm, Recorder, Recording, Source};
+use phoenix_chat_ui::frac_in;
 
 use crate::app::PhoenixApp;
 use crate::model::{Id, VoiceMeta};
@@ -794,10 +795,6 @@ fn seek_end(cx: &mut App) {
         start_playback(&s.key, cx);
     }
     cx.refresh_windows();
-}
-
-fn frac_in(b: Bounds<Pixels>, x: Pixels) -> f32 {
-    (f32::from(x - b.origin.x) / f32::from(b.size.width).max(1.)).clamp(0., 1.)
 }
 
 fn cycle_rate(cx: &mut App) {

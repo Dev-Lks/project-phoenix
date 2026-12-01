@@ -1,6 +1,6 @@
 use gpui::{AnyElement, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, svg};
 
-use super::system::{Seg, parse_template};
+use super::system::{Seg, parse_template, split_words};
 use crate::{
     app::PhoenixApp,
     model::{Id, Message},
@@ -282,26 +282,6 @@ pub fn raid_card(code: &str, d: &Data) -> RaidCard {
     RaidCard { dm, subheader: sub, began, resolve: resolved_key(d.get("resolved_reason")) }
 }
 
-fn words(text: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let mut cur = String::new();
-    let mut in_space = false;
-    for ch in text.chars() {
-        let breaking = ch.is_whitespace() && ch != '\u{a0}';
-        if breaking {
-            in_space = true;
-        } else if in_space {
-            out.push(std::mem::take(&mut cur));
-            in_space = false;
-        }
-        cur.push(ch);
-    }
-    if !cur.is_empty() {
-        out.push(cur);
-    }
-    out
-}
-
 fn dot() -> gpui::Div {
     div().flex_none().size(z(4.)).rounded_full().bg(tk(idx::BACKGROUND_MOD_SUBTLE))
 }
@@ -437,8 +417,8 @@ fn header_text(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, d: 
                     out.push(username(app, entity, msg, u, "automod-iu"));
                 }
             }
-            Seg::Strong(t) => out.extend(words(&t).into_iter().map(bold)),
-            Seg::Text(t) | Seg::Name(t) | Seg::Link(_, t) => out.extend(words(&t).into_iter().map(strong)),
+            Seg::Strong(t) => out.extend(split_words(&t).into_iter().map(bold)),
+            Seg::Text(t) | Seg::Name(t) | Seg::Link(_, t) => out.extend(split_words(&t).into_iter().map(strong)),
             Seg::Author => {}
         }
     }
@@ -690,7 +670,7 @@ fn notification_card(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Messag
         Notice::Unsupported => card(card_header("settings/circle-error", idx::TEXT_DEFAULT, crate::t!("sys.am_unsupported")), None, Some(muted_body(crate::t!("sys.am_unsupported_body"))), None),
     };
     let alert = matches!(kind, Notice::Raid);
-    let extra: Vec<AnyElement> = if alert { words(&crate::t!("sys.am_safety_alert")).into_iter().map(|w| div().text_color(tk(idx::TEXT_STRONG)).child(w).into_any_element()).collect() } else { Vec::new() };
+    let extra: Vec<AnyElement> = if alert { split_words(&crate::t!("sys.am_safety_alert")).into_iter().map(|w| div().text_color(tk(idx::TEXT_STRONG)).child(w).into_any_element()).collect() } else { Vec::new() };
     let group: SharedString = format!("automod-{mid}").into();
     frame(msg, r, group, vec![name_header(extra, r.time_full.clone()).into_any_element(), body])
 }

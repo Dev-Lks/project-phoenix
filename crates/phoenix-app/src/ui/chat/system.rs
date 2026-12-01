@@ -412,7 +412,7 @@ pub fn generic_in(code: &str, ctx: &SysCtx) -> Option<Generic> {
     Some(Generic { icon, segs: parse_template(&tr(key), &vars), links, strong_text })
 }
 
-fn split_words(text: &str) -> Vec<String> {
+pub(super) fn split_words(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut cur = String::new();
     let mut in_space = false;
