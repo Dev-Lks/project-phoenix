@@ -1,7 +1,7 @@
 use crate::ui::tooltip::Tipped as _;
 use crate::theme::z;
 use gpui::{
-    AnyElement, Context, Focusable, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    AnyElement, Context, Focusable, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
     prelude::*, px,
 };
 use gpui_component::Sizable as _;
@@ -21,6 +21,7 @@ use crate::{
 pub use phoenix_backend::types::friends::{Affinity};
 pub use phoenix_backend::types::friends::{personalization_consented, parse_affinities};
 pub use phoenix_home_ui::friends::model::*;
+pub use phoenix_home_ui::friends::parts::*;
 
 pub fn render(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     if app.nav.home == HomeView::MessageRequests {
@@ -447,20 +448,6 @@ fn list(app: &PhoenixApp, tab: FriendsTab, cx: &mut Context<PhoenixApp>) -> impl
         .into_any_element()
 }
 
-fn text_button(id: &'static str, label: SharedString, size: f32, line: f32, color: usize) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .flex_none()
-        .self_start()
-        .cursor_pointer()
-        .text_size(z(size))
-        .line_height(z(line))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(c(tok(color)))
-        .hover(|s| s.underline())
-        .child(label)
-}
-
 fn empty_state(tab: FriendsTab, others: bool, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     let msg = match tab {
         FriendsTab::Online => crate::t!("friends.empty_online"),
@@ -510,37 +497,6 @@ thread_local! {
 thread_local! {
     static FRIENDS_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
     static ACTIVE_NOW_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
-}
-
-fn gpui_input_bg() -> u32 {
-    crate::theme::tok(crate::theme::generated::idx::INPUT_BACKGROUND_DEFAULT)
-}
-
-pub fn action_button(id: (&'static str, u64), name: &str, accept: bool, tip: SharedString) -> gpui::Stateful<gpui::Div> {
-    round_button(id, name, c(tok(if accept { idx::ICON_FEEDBACK_POSITIVE } else { idx::ICON_FEEDBACK_CRITICAL })), tip)
-}
-
-fn round_button(id: (&'static str, u64), name: &str, hover: Hsla, tip: SharedString) -> gpui::Stateful<gpui::Div> {
-    let g = SharedString::from(format!("{}-{}", id.0, id.1));
-    div()
-        .id(id)
-        .group(g.clone())
-        .size(z(36.))
-        .flex_none()
-        .rounded_full()
-        .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .tip(tip)
-        .child(
-            gpui::svg()
-                .path(crate::icons::path(name))
-                .size(z(20.))
-                .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
-                .group_hover(g, move |s| s.text_color(hover)),
-        )
 }
 
 fn friend_row(app: &PhoenixApp, r: &Relationship, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
@@ -1216,25 +1172,8 @@ fn active_now_column(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::St
     col
 }
 
-fn game_thumb(img: Option<SharedString>, size: f32) -> gpui::Div {
-    div().size(z(size)).flex_none().rounded(z(4.)).overflow_hidden().when_some(img, |d, url| d.child(gpui::img(url).size_full()))
-}
-
 fn activity_of<'a>(app: &'a PhoenixApp, g: &CardGame) -> Option<&'a crate::presence::Activity> {
     app.people.activities.get(&g.user).and_then(|v| v.iter().find(|a| a.kind != crate::presence::ActivityKind::Custom && game_key(a) == g.game.key))
-}
-
-fn multiple_icon() -> AnyElement {
-    div()
-        .size(z(24.))
-        .flex_none()
-        .rounded_full()
-        .bg(c(tok(idx::BACKGROUND_MOD_NORMAL)))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(gpui::svg().path(crate::icons::path("game-controller")).size(z(18.)).text_color(c(tok(idx::PRIMARY_300))))
-        .into_any_element()
 }
 
 fn now_card(app: &PhoenixApp, card_info: NowCard, cx: &mut Context<PhoenixApp>) -> AnyElement {
@@ -1562,15 +1501,6 @@ fn twitch_section(app: &PhoenixApp, user: Id, s: &crate::presence::Activity) -> 
                 .when_some(s.image.clone(), |d, url| d.child(gpui::img(url).size_full().object_fit(gpui::ObjectFit::Cover))),
         )
         .into_any_element()
-}
-
-fn section_text(t: SharedString, strong: bool) -> gpui::Div {
-    let d = div().text_ellipsis();
-    if strong {
-        d.text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::SEMIBOLD).text_color(c(Palette::TEXT_NORMAL)).child(t)
-    } else {
-        d.text_size(z(12.)).line_height(z(16.)).text_color(c(Palette::TEXT_MUTED)).child(t)
-    }
 }
 
 fn voice_section(app: &PhoenixApp, voice: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {

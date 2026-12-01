@@ -16,3 +16,5 @@ phoenix-i18n = { path = "../phoenix-i18n" }
 gpui-component = "0.10.0"
 phoenix-backend = { path = "../phoenix-backend" }
 phoenix-model = { path = "../phoenix-model" }
+phoenix-theme = { path = "../phoenix-theme" }
+phoenix-ui-kit = { path = "../phoenix-ui-kit" }
