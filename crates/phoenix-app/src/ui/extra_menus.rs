@@ -1,4 +1,5 @@
 use std::rc::Rc;
+use crate::ui::chat::state::ChatActionsHost;
 
 use gpui::{AnyElement, Context};
 

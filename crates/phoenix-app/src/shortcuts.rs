@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use std::cell::RefCell;
 
 use gpui::{App, Context, InteractiveElement, IntoElement, Stateful};

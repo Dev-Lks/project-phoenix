@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use std::ops::Range;
 
 use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, Pixels, Point, SharedString, Window};

@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use gpui::{AnyElement, Context, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 
 pub use phoenix_chat_ui::system::*;

@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use gpui::Context;
 use phoenix_model::User;
 

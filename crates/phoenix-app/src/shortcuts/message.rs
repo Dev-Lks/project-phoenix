@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use phoenix_chat_ui::uploads::ChatStateHost;
 use gpui::{App, Context, Keystroke, Window, point};
 

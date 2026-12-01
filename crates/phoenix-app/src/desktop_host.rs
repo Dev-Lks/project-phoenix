@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use gpui::{App, Context};
 use phoenix_desktop::host::{DesktopHost, VoiceView};
 use phoenix_desktop::notify::Target;

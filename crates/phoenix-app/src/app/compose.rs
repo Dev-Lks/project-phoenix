@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use super::*;
 
 impl PhoenixApp {

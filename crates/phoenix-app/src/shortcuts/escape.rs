@@ -1,4 +1,5 @@
 use phoenix_chat_ui::history::HistoryHost as _;
+use crate::ui::chat::state::ChatActionsHost;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use gpui::{App, Context, Window};

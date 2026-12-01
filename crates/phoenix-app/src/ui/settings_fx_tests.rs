@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use std::sync::Arc;
 
 use gpui::{TestAppContext, VisualTestContext, WindowHandle};

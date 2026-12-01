@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use std::sync::Arc;
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, prelude::FluentBuilder};
@@ -260,7 +261,7 @@ impl AppHost for PhoenixApp {
     }
 
     fn start_edit(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>) {
-        PhoenixApp::start_edit(self, msg, window, cx);
+        ChatActionsHost::start_edit(self, msg, window, cx);
     }
 
     fn delete_message(&mut self, msg: Id, cx: &mut Context<Self>) {

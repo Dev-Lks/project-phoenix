@@ -2,18 +2,22 @@ use phoenix_chat_ui::history::HistoryHost as _;
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use gpui::{
-    AppContext, ClipboardItem, Context, ListScrollEvent, PathPromptOptions, Pixels,
+    ClipboardItem, Context, ListScrollEvent, PathPromptOptions, Pixels,
     Point, SharedString, Window,
 };
-use gpui_component::input::{InputEvent, InputState};
 
 use crate::{
     app::PhoenixApp,
     backend::Upload,
-    model::{Id, Message, Reaction, ThreadRef},
+    model::{Id, Message, Reaction},
 };
 pub use phoenix_backend::rest::messages::reaction_name;
+pub use phoenix_chat_ui::actions::{ChatActionsHost, DetachChat};
 pub use phoenix_chat_ui::uploads::ChatStateHost;
+use phoenix_chat_ui::history::ChannelMessages;
+use std::collections::HashMap;
+use gpui::Entity;
+use gpui_component::input::TextareaState;
 pub use phoenix_chat_ui::state::*;
 
 impl PhoenixApp {
@@ -33,10 +37,6 @@ impl PhoenixApp {
             self.messages.insert(ch, entry);
         }
         self.lists.message_list.remeasure();
-    }
-
-    pub fn find_msg(&self, channel: Id, id: Id) -> Option<&Message> {
-        self.messages.get(&channel)?.msgs.iter().find(|m| m.id == id)
     }
 
     pub fn chat_on_select(&mut self, channel: Id, cx: &mut Context<Self>) {
@@ -99,41 +99,6 @@ impl PhoenixApp {
         }
     }
 
-    pub fn jump_to_present(&mut self, cx: &mut Context<Self>) {
-        self.chat.reply_return = None;
-        if self.leave_detached(cx) {
-            return;
-        }
-        self.lists.message_list.scroll_to_end();
-        self.chat.at_bottom = true;
-        self.chat.more_after = false;
-        self.chat.new_messages = None;
-        cx.notify();
-    }
-
-    pub fn jump_to_first_unread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((channel, id)) = self.chat.unread_marker.filter(|(c, _)| Some(*c) == self.sel.channel) else {
-            self.jump_to_present(cx);
-            return;
-        };
-        match self.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id)) {
-            Some(ix) => {
-                let view = self.lists.message_list.viewport_bounds();
-                match self.lists.message_list.bounds_for_item(ix + 1).filter(|_| view.size.height > gpui::px(0.)) {
-                    Some(node) => {
-                        let rel = f32::from(node.top() - view.top());
-                        let by = super::page_scroll::middle_offset(rel, f32::from(node.size.height), f32::from(view.size.height), f32::from(crate::theme::z(1.)));
-                        let reduced = crate::ui::settings::effects::reduced_motion();
-                        super::page_scroll::animate_by(&self.lists.message_list, f64::from(by), cx.entity_id(), window, reduced);
-                    }
-                    None => self.lists.message_list.scroll_to_reveal_item(ix + 1),
-                }
-                cx.notify();
-            }
-            None => self.jump_to_message(channel, id, cx),
-        }
-    }
-
     pub fn mark_channel_read(&mut self, cx: &mut Context<Self>) {
         self.chat.new_messages = None;
         self.chat.unread_marker = None;
@@ -141,155 +106,6 @@ impl PhoenixApp {
             self.backend.select_channel(ch).detach_ok_chat();
         }
         cx.notify();
-    }
-
-    pub fn can_edit(&self, m: &Message) -> bool {
-        m.author == self.me.id
-            && !super::pending::is_local(m)
-            && phoenix_backend::rest::messages::editable_type(m.type_id)
-            && m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE == 0
-            && m.forward.is_none()
-            && crate::commands::store::get(m.id).is_none_or(|p| p.poll.is_none())
-    }
-
-    pub fn start_edit(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(channel) = self.sel.channel else { return };
-        let Some(m) = self.find_msg(channel, id) else { return };
-        if !self.can_edit(m) {
-            return;
-        }
-        let content = m.content.clone();
-        let max_rows = ((f32::from(window.viewport_size().height) * 0.5 / 22.).floor() as usize).max(2);
-        let input = cx.new(|cx| gpui_component::input::TextareaState::new(window, cx).auto_grow(1, max_rows).submit_on_enter(true));
-        input.update(cx, |s, cx| {
-            super::rich_input::set_value_at_end(s, content.to_string(), window, cx);
-            s.focus(window, cx);
-        });
-        super::rich_input::sync_area(self, &input, cx);
-        let sub = cx.subscribe_in(&input, window, |this, input, ev: &InputEvent, window, cx| match ev {
-            InputEvent::PressEnter { shift: false, .. } => this.save_edit(window, cx),
-            InputEvent::Change => {
-                super::rich_input::sync_area(this, input, cx);
-                crate::ui::autocomplete::refresh(this, window, cx);
-            }
-            _ => {}
-        });
-        crate::ui::autocomplete::dismiss(cx);
-        self.chat.menu = None;
-        self.chat.edit = Some(EditState { id, channel, input, _sub: sub });
-        if let Some(ix) = self.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id)) {
-            super::rows::refresh(&self.lists.message_list, ix + 1);
-        }
-        cx.notify();
-    }
-
-    pub fn cancel_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(e) = self.chat.edit.take() {
-            self.refresh_row(e.channel, e.id);
-        }
-        crate::ui::autocomplete::dismiss(cx);
-        if crate::ui::pickers::open_tab(cx).is_some_and(|(_, t)| t == crate::ui::pickers::EmojiTarget::Edit) {
-            crate::ui::pickers::close(self, window, cx);
-        }
-        self.composer.update(cx, |s, cx| s.focus(window, cx));
-        cx.notify();
-    }
-
-    pub fn save_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(e) = self.chat.edit.as_ref() else { return };
-        let (id, channel) = (e.id, e.channel);
-        let text = super::rich_input::peek_plain(e.input.read(cx).value().trim());
-        let bare = self.find_msg(channel, id).is_none_or(|m| m.attachments.is_empty());
-        if text.is_empty() && bare {
-            self.chat.edit = None;
-            self.chat.confirm_delete = Some((channel, id));
-            cx.notify();
-            return;
-        }
-        let unchanged = self.find_msg(channel, id).is_some_and(|m| m.content.as_ref() == text);
-        if !unchanged {
-            let original = self.find_msg(channel, id).cloned();
-            if let Some(mut m) = original.clone() {
-                m.content = text.clone().into();
-                m.edited = true;
-                m.edited_at = chrono::Utc::now().timestamp();
-                self.replace_message(m, cx);
-            }
-            let fut = self.backend.edit_message(channel, id, text);
-            cx.spawn(async move |this, cx| {
-                let res = fut.await;
-                let _ = this.update(cx, |this, cx| match res {
-                    Ok(m) => this.replace_message(m, cx),
-                    Err(e) => {
-                        if let Some(m) = original {
-                            this.replace_message(m, cx);
-                        }
-                        this.chat.error = Some(e.0.into());
-                    }
-                });
-            })
-            .detach();
-        }
-        self.cancel_edit(window, cx);
-    }
-
-    pub(crate) fn refresh_row(&mut self, channel: Id, id: Id) {
-        if self.sel.channel == Some(channel)
-            && let Some(ix) = self.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id))
-        {
-            super::rows::refresh(&self.lists.message_list, ix + 1);
-        }
-    }
-
-    pub fn toggle_reaction(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>) {
-        self.set_reaction_local(channel, msg, r.emoji.clone(), r.emoji_id, !r.me, cx);
-    }
-
-    pub fn toggle_burst_reaction(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>) {
-        if !self.backend.has_premium() {
-            crate::ui::modals::burst_upsell::open(cx);
-            return;
-        }
-        let e = crate::actions::exec::emoji(r);
-        self.blocked_write(crate::actions::guard::GuardedWrite::burst_reaction(channel.0, msg.0, &e, !r.me_burst), cx);
-    }
-
-    pub fn react_with(&mut self, channel: Id, msg: Id, emoji: SharedString, emoji_id: Option<Id>, cx: &mut Context<Self>) {
-        self.set_reaction_local(channel, msg, emoji, emoji_id, true, cx);
-    }
-
-    fn set_reaction_local(
-        &mut self,
-        channel: Id,
-        msg: Id,
-        emoji: SharedString,
-        emoji_id: Option<Id>,
-        add: bool,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(mut m) = self.find_msg(channel, msg).cloned() else { return };
-        if super::pending::is_local(&m) {
-            return;
-        }
-        if !apply_reaction(&mut m, &emoji, emoji_id, add) {
-            return;
-        }
-        self.replace_message(m, cx);
-        let spoken = reaction_name(&emoji);
-        let r = Reaction { emoji, count: 0, me: add, emoji_id, ..Default::default() };
-        let fut = self.backend.set_reaction(channel, msg, r, add);
-        cx.spawn(async move |this, cx| {
-            let res = fut.await;
-            let _ = this.update(cx, |this, cx| {
-                match res {
-                    Err(e) => this.chat.error = Some(e.0.into()),
-                    Ok(_) if add => crate::ui::a11y::announce(crate::t!("a11y.reaction_added", name = spoken), false),
-                    Ok(_) => crate::ui::a11y::announce(crate::t!("a11y.reaction_removed", name = spoken), false),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
     }
 
     pub fn open_emoji_picker(&mut self, target: EmojiTarget, cx: &mut Context<Self>) {
@@ -359,62 +175,6 @@ impl PhoenixApp {
         cx.write_to_clipboard(ClipboardItem::new_string(url));
     }
 
-    pub fn request_pin(&mut self, channel: Id, id: Id, skip_confirm: bool, cx: &mut Context<Self>) {
-        self.chat.menu = None;
-        if skip_confirm {
-            self.toggle_pin(channel, id, cx);
-        } else if let Some(m) = self.find_msg(channel, id).cloned() {
-            self.chat.confirm_pin = Some((channel, m));
-        }
-        cx.notify();
-    }
-
-    pub fn request_pin_message(&mut self, channel: Id, m: Message, skip_confirm: bool, cx: &mut Context<Self>) {
-        self.chat.menu = None;
-        if !skip_confirm {
-            self.chat.confirm_pin = Some((channel, m));
-        } else if m.pinned {
-            self.unpin_from_popout(channel, m.id, cx);
-        } else {
-            self.set_pinned_by_id(channel, m.id, true, cx);
-        }
-        cx.notify();
-    }
-
-    pub fn confirm_pin(&mut self, cx: &mut Context<Self>) {
-        if let Some((channel, m)) = self.chat.confirm_pin.take() {
-            if m.pinned {
-                self.unpin_from_popout(channel, m.id, cx);
-            } else {
-                self.set_pinned_by_id(channel, m.id, true, cx);
-            }
-        }
-        cx.notify();
-    }
-
-    pub fn toggle_pin(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
-        let Some(mut m) = self.find_msg(channel, id).cloned() else { return };
-        m.pinned = !m.pinned;
-        let pinned = m.pinned;
-        if let Some(p) = self.chat.pins.as_mut().filter(|p| p.channel == channel) {
-            p.msgs.retain(|x| x.id != id);
-            if pinned {
-                p.msgs.insert(0, m.clone());
-            }
-        }
-        self.replace_message(m, cx);
-        self.backend.set_pinned(channel, id, pinned).detach_ok_chat();
-    }
-
-    pub fn set_pinned_by_id(&mut self, channel: Id, id: Id, pinned: bool, cx: &mut Context<Self>) {
-        if self.find_msg(channel, id).is_some_and(|m| m.pinned != pinned) {
-            self.toggle_pin(channel, id, cx);
-            return;
-        }
-        self.backend.set_pinned(channel, id, pinned).detach_ok_chat();
-        cx.notify();
-    }
-
     pub fn mark_unread_by_id(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
         if self.find_msg(channel, id).is_some() {
             self.mark_unread_from(channel, id, cx);
@@ -425,18 +185,6 @@ impl PhoenixApp {
         }
         self.backend.mark_unread(channel, Id(id.0.saturating_sub(1))).detach_ok_chat();
         self.rebuild_sidebar();
-        cx.notify();
-    }
-
-    pub fn unpin_from_popout(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
-        if let Some(p) = self.chat.pins.as_mut() {
-            p.msgs.retain(|x| x.id != id);
-        }
-        if let Some(mut m) = self.find_msg(channel, id).cloned() {
-            m.pinned = false;
-            self.replace_message(m, cx);
-        }
-        self.backend.set_pinned(channel, id, false).detach_ok_chat();
         cx.notify();
     }
 
@@ -455,202 +203,6 @@ impl PhoenixApp {
         self.backend.mark_unread(channel, last_read).detach_ok_chat();
         self.rebuild_sidebar();
         cx.notify();
-    }
-
-    pub fn toggle_pins(&mut self, cx: &mut Context<Self>) {
-        if self.chat.pins.take().is_some() {
-            cx.notify();
-            return;
-        }
-        let Some(channel) = self.sel.channel else { return };
-        self.chat.pins = Some(PinsState { channel, loading: true, msgs: Vec::new() });
-        if self.backend.has_unread_pins(channel) {
-            drop(self.backend.ack_pins(channel));
-        }
-        let fut = self.backend.load_pins(channel);
-        cx.spawn(async move |this, cx| {
-            let res = fut.await;
-            let _ = this.update(cx, |this, cx| {
-                if let Some(p) = this.chat.pins.as_mut().filter(|p| p.channel == channel) {
-                    p.loading = false;
-                    match res {
-                        Ok(msgs) => p.msgs = msgs,
-                        Err(e) => this.chat.error = Some(e.0.into()),
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
-    }
-
-    pub fn jump_to_reply(&mut self, channel: Id, id: Id, from: Id, cx: &mut Context<Self>) {
-        self.jump_to_message(channel, id, cx);
-        self.chat.reply_return = Some((channel, from));
-    }
-
-    pub fn jump_to_message(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
-        self.chat.pins = None;
-        self.chat.reply_return = None;
-        let vocal = self.channels.get(&channel).is_some_and(|c| c.guild.is_some() && matches!(c.kind, crate::model::ChannelKind::Voice | crate::model::ChannelKind::Stage));
-        if vocal {
-            crate::ui::call_view::set_chat_open(channel, true);
-        }
-        if self.sel.channel != Some(channel) {
-            if vocal {
-                self.open_channel_chat(channel, cx);
-            } else {
-                self.select_channel(channel, cx);
-            }
-        }
-        self.jump_reveal(channel, id, JUMP_MAX_PAGES, cx);
-        cx.notify();
-    }
-
-    pub(crate) fn resume_pending_jump(&mut self, channel: Id, cx: &mut Context<Self>) {
-        if self.sel.channel != Some(channel) {
-            return;
-        }
-        if let Some((c, id)) = self.chat.pending_jump.take()
-            && c == channel
-        {
-            self.jump_reveal(c, id, JUMP_MAX_PAGES, cx);
-        }
-    }
-
-    fn jump_reveal(&mut self, channel: Id, id: Id, pages: u32, cx: &mut Context<Self>) {
-        self.chat.pending_jump = None;
-        let Some(e) = self.messages.get_mut(&channel) else {
-            self.chat.pending_jump = Some((channel, id));
-            return;
-        };
-        if let Some(ix) = e.msgs.iter().position(|m| m.id == id) {
-            self.lists.message_list.scroll_to_reveal_item(ix + 1);
-            self.flash_message(id, cx);
-            return;
-        }
-        if e.loading || !e.loaded_once {
-            if pages == JUMP_MAX_PAGES {
-                self.chat.pending_jump = Some((channel, id));
-            }
-            return;
-        }
-        if e.msgs.first().is_some_and(|m| m.id.0 < id.0) {
-            return;
-        }
-        if pages == JUMP_MAX_PAGES {
-            self.jump_around(channel, id, cx);
-            return;
-        }
-        if pages == 0 || e.reached_start {
-            return;
-        }
-        let before = e.msgs.first().map(|m| m.id);
-        e.loading = true;
-        let fut = self.backend.load_messages(channel, before, 50);
-        cx.spawn(async move |this, cx| {
-            let res = fut.await;
-            let _ = this.update(cx, |this, cx| {
-                this.insert_history(channel, res.unwrap_or_default(), true, cx);
-                if this.sel.channel == Some(channel) {
-                    this.jump_reveal(channel, id, pages - 1, cx);
-                }
-            });
-        })
-        .detach();
-    }
-
-    pub(crate) fn flash_message(&mut self, id: Id, cx: &mut Context<Self>) {
-        self.chat.flash = Some(id);
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(FLASH_HOLD).await;
-            let _ = this.update(cx, |this, cx| {
-                if this.chat.flash == Some(id) {
-                    this.chat.flash = None;
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-        cx.notify();
-    }
-
-    pub fn open_thread(&mut self, thread: ThreadRef, window: &mut Window, cx: &mut Context<Self>) {
-        self.chat.create_thread = None;
-        if crate::ui::search::results_shown(cx) {
-            crate::ui::search::close(self, window, cx);
-        }
-        let id = thread.id;
-        let input = cx.new(|cx| InputState::new(window, cx));
-        let sub = cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, window, cx| {
-            if let InputEvent::PressEnter { shift: false, .. } = ev {
-                this.send_in_thread(window, cx);
-            }
-        });
-        input.update(cx, |s, cx| s.focus(window, cx));
-        self.drop_thread_panel();
-        self.chat.thread = Some(ThreadPanel { thread, input, uploads: Vec::new(), _sub: sub });
-        let loaded = self.messages.get(&id).is_some_and(|e| e.loaded_once);
-        if !loaded {
-            self.messages.entry(id).or_default().loading = true;
-            let fut = self.backend.load_messages(id, None, 50);
-            cx.spawn(async move |this, cx| {
-                let res = fut.await;
-                let _ = this.update(cx, |this, cx| this.insert_history(id, res.unwrap_or_default(), false, cx));
-            })
-            .detach();
-        }
-        cx.notify();
-    }
-
-    pub fn close_thread(&mut self, cx: &mut Context<Self>) {
-        self.drop_thread_panel();
-        cx.notify();
-    }
-
-    pub(crate) fn close_thread_and_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_thread(cx);
-        self.focus_chat_composer(window, cx);
-    }
-
-    pub(crate) fn focus_chat_composer(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(form) = self.active_thread_form() {
-            form.starter.update(cx, |s, cx| s.focus(window, cx));
-        } else if let Some(thread) = &self.chat.thread {
-            thread.input.update(cx, |s, cx| s.focus(window, cx));
-        } else {
-            self.composer.update(cx, |s, cx| s.focus(window, cx));
-        }
-    }
-
-    fn send_in_thread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(t) = self.chat.thread.as_ref() else { return };
-        let id = t.thread.id;
-        let text = t.input.read(cx).value().trim().to_string();
-        if !t.uploads.is_empty() {
-            t.input.update(cx, |s, cx| s.set_value("", window, cx));
-            let files = self.chat.thread.as_mut().map(|t| std::mem::take(&mut t.uploads)).unwrap_or_default().into_iter().inspect(|f| f.release(cx)).map(to_upload).collect();
-            self.send_uploads(id, text, None, files, cx);
-            cx.notify();
-            return;
-        }
-        if text.is_empty() {
-            return;
-        }
-        t.input.update(cx, |s, cx| s.set_value("", window, cx));
-        let fut = self.backend.send_message(id, text, None);
-        cx.spawn(async move |this, cx| {
-            let res = fut.await;
-            let _ = this.update(cx, |this, cx| match res {
-                Ok(m) => this.append_message(m, cx),
-                Err(e) => {
-                    this.chat.error = Some(e.0.into());
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
     }
 
     pub fn prompt_attach(&mut self, cx: &mut Context<Self>) {
@@ -687,148 +239,6 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn drop_files(&mut self, paths: Vec<PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(ch) = self.sel.channel else { return };
-        if !super::file_drop::accepts(self, ch) || super::file_drop::hidden_by_layers(self, super::file_drop::Zone::Chat, cx) {
-            return;
-        }
-        if !super::file_drop::all_files(&paths) {
-            super::file_drop::invalid_type_modal();
-            cx.notify();
-            return;
-        }
-        if direct {
-            self.upload_now(ch, paths, cx);
-        } else {
-            self.add_paths(paths, cx);
-        }
-        self.composer.update(cx, |s, cx| s.focus(window, cx));
-    }
-
-    pub fn drop_in_thread(&mut self, thread: Id, paths: Vec<PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if !super::file_drop::accepts(self, thread) || super::file_drop::hidden_by_layers(self, super::file_drop::Zone::Thread, cx) {
-            return;
-        }
-        if !super::file_drop::all_files(&paths) {
-            super::file_drop::invalid_type_modal();
-            cx.notify();
-            return;
-        }
-        if direct {
-            self.upload_now(thread, paths, cx);
-        } else {
-            self.add_paths_in(Tray::Thread, paths, cx);
-        }
-        if let Some(t) = self.chat.thread.as_ref() {
-            t.input.update(cx, |s, cx| s.focus(window, cx));
-        }
-    }
-
-    fn upload_now(&mut self, ch: Id, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
-        let max = self.backend.max_upload_size(ch);
-        let task = cx.background_spawn(async move { read_paths(paths, max) });
-        cx.spawn(async move |this, cx| {
-            let files = task.await;
-            let _ = this.update(cx, |this, cx| {
-                let mut ok = Vec::new();
-                for f in files {
-                    match f {
-                        Ok(f) => ok.push(f),
-                        Err(e) => this.chat.error = Some(e.into()),
-                    }
-                }
-                match check_direct(&ok) {
-                    Err(e) => this.chat.error = Some(e),
-                    Ok(()) if !ok.is_empty() => {
-                        let files = ok
-                            .into_iter()
-                            .map(|(filename, bytes)| Upload { filename, bytes, spoiler: false, description: None, pre: None, hero: false })
-                            .collect();
-                        this.send_uploads(ch, String::new(), None, files, cx);
-                    }
-                    Ok(()) => {}
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    pub fn chat_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(ch) = self.sel.channel else { return true };
-        if super::voice_message::on_enter(self, cx) {
-            return true;
-        }
-        if super::slash::submit(self, window, cx) {
-            return true;
-        }
-        let text = self.composer.read(cx).value().trim().to_string();
-        if text.is_empty() && self.chat.uploads.is_empty() {
-            return true;
-        }
-        if super::composer::too_long(self.backend.premium_tier2(), &text) {
-            self.chat.error = Some(crate::t!("chat.too_long"));
-            cx.notify();
-            return true;
-        }
-        if super::composer::send_held(self, ch) {
-            super::composer::emphasize_cooldown();
-            cx.notify();
-            return true;
-        }
-        if let Some(at) = super::scheduled::draft(ch).filter(|_| self.chat.uploads.is_empty()) {
-            let text = super::rich_input::take_plain(&text);
-            self.composer.update(cx, |s, cx| s.set_value("", window, cx));
-            let mut msg = phoenix_api::rest::CreateMessage::text(text);
-            if let Some(r) = self.composing.replying_to.take() {
-                msg = msg.reply_to(phoenix_api::models::Snowflake(ch.0), phoenix_api::models::Snowflake(r.0), self.chat.reply_mention);
-            }
-            self.chat.reply_mention = true;
-            self.send_scheduled(ch, at, msg, cx);
-            return true;
-        }
-        super::composer::note_sent(ch);
-        let text = super::rich_input::take_plain(&text);
-        self.composer.update(cx, |s, cx| s.set_value("", window, cx));
-        let reply = self.composing.replying_to.take().map(|r| (r, self.chat.reply_mention));
-        self.chat.reply_mention = true;
-        let hero_channel = super::announce::channel(self);
-        let files: Vec<Upload> = std::mem::take(&mut self.chat.uploads)
-            .into_iter()
-            .inspect(|f| f.release(cx))
-            .map(|f| Upload {
-                hero: super::announce::is_hero(hero_channel, &f),
-                filename: f.name.to_string(),
-                bytes: Arc::unwrap_or_clone(f.bytes),
-                spoiler: f.spoiler,
-                description: Some(f.description).filter(|d| !d.trim().is_empty()),
-                pre: f.pre,
-            })
-            .collect();
-        self.send_uploads(ch, text, reply, files, cx);
-        self.lists.message_list.scroll_to_end();
-        cx.notify();
-        true
-    }
-
-    fn send_uploads(&mut self, ch: Id, text: String, reply: Option<(Id, bool)>, files: Vec<Upload>, cx: &mut Context<Self>) {
-        let key = self.chat.next_key;
-        self.chat.next_key += 1;
-        if !files.is_empty() {
-            let size = files.iter().map(|f| f.bytes.len() as u64).sum();
-            let (label, icon_class): (SharedString, &'static str) = if files.len() == 1 {
-                (files[0].filename.clone().into(), super::attach::file_class(&files[0].filename))
-            } else {
-                (crate::t!("chat.n_files", n = files.len()), "unknown")
-            };
-            self.chat.sending.push(Sending { key, channel: ch, label, icon_class, size, started: Instant::now(), sent: Arc::new(0.into()), cancel: Arc::default(), nonce: None });
-        }
-        let upload = (!files.is_empty()).then_some(key);
-        let nonce = self.send_optimistic(ch, text, reply, files, upload, cx);
-        if let Some(s) = self.chat.sending.iter_mut().find(|s| s.key == key) {
-            s.nonce = Some(nonce);
-        }
-    }
 }
 
 impl ChatStateHost for PhoenixApp {
@@ -840,20 +250,124 @@ impl ChatStateHost for PhoenixApp {
     }
 }
 
-pub(crate) trait DetachChat {
-    fn detach_ok_chat(self);
-}
-impl<T: Send + 'static> DetachChat for crate::backend::BoxFuture<T> {
-    fn detach_ok_chat(self) {
-        std::thread::spawn(move || {
-            let _ = futures::executor::block_on(self);
-        });
+impl ChatActionsHost for PhoenixApp {
+    fn messages(&self) -> &HashMap<Id, ChannelMessages> {
+        &self.messages
+    }
+    fn messages_mut(&mut self) -> &mut HashMap<Id, ChannelMessages> {
+        &mut self.messages
+    }
+    fn message_list(&self) -> &gpui::ListState {
+        &self.lists.message_list
+    }
+    fn composer(&self) -> &Entity<TextareaState> {
+        &self.composer
+    }
+    fn take_replying_to(&mut self) -> Option<Id> {
+        self.composing.replying_to.take()
+    }
+    fn can_edit(&self, m: &Message) -> bool {
+        m.author == self.me.id
+            && !super::pending::is_local(m)
+            && phoenix_backend::rest::messages::editable_type(m.type_id)
+            && m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE == 0
+            && m.forward.is_none()
+            && crate::commands::store::get(m.id).is_none_or(|p| p.poll.is_none())
+    }
+    fn is_local(m: &Message) -> bool {
+        super::pending::is_local(m)
+    }
+    fn ca_replace_message(&mut self, m: Message, cx: &mut Context<Self>) {
+        self.replace_message(m, cx);
+    }
+    fn ca_append_message(&mut self, m: Message, cx: &mut Context<Self>) {
+        self.append_message(m, cx);
+    }
+    fn ca_insert_history(&mut self, ch: Id, page: Vec<Message>, older: bool, cx: &mut Context<Self>) {
+        self.insert_history(ch, page, older, cx);
+    }
+    fn ca_send_optimistic(&mut self, ch: Id, text: String, reply: Option<(Id, bool)>, files: Vec<Upload>, upload: Option<u64>, cx: &mut Context<Self>) -> u64 {
+        self.send_optimistic(ch, text, reply, files, upload, cx)
+    }
+    fn ca_send_scheduled(&mut self, ch: Id, at: i64, msg: phoenix_api::rest::CreateMessage, cx: &mut Context<Self>) {
+        self.send_scheduled(ch, at, msg, cx);
+    }
+    fn ca_leave_detached(&mut self, cx: &mut Context<Self>) -> bool {
+        self.leave_detached(cx)
+    }
+    fn ca_select_channel(&mut self, ch: Id, cx: &mut Context<Self>) {
+        PhoenixApp::select_channel(self, ch, cx);
+    }
+    fn ca_open_channel_chat(&mut self, ch: Id, cx: &mut Context<Self>) {
+        self.open_channel_chat(ch, cx);
+    }
+    fn ca_jump_around(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
+        self.jump_around(channel, id, cx);
+    }
+    fn ca_burst_write(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>) {
+        let e = crate::actions::exec::emoji(r);
+        PhoenixApp::blocked_write(self, crate::actions::guard::GuardedWrite::burst_reaction(channel.0, msg.0, &e, !r.me_burst), cx);
+    }
+    fn ca_burst_upsell(cx: &mut Context<Self>) {
+        crate::ui::modals::burst_upsell::open(cx);
+    }
+    fn ca_sync_area(&mut self, input: &Entity<TextareaState>, cx: &mut Context<Self>) {
+        super::rich_input::sync_area(self, input, cx);
+    }
+    fn ca_autocomplete_refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        crate::ui::autocomplete::refresh(self, window, cx);
+    }
+    fn ca_autocomplete_dismiss(cx: &mut gpui::App) {
+        crate::ui::autocomplete::dismiss(cx);
+    }
+    fn ca_close_edit_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if crate::ui::pickers::open_tab(cx).is_some_and(|(_, t)| t == crate::ui::pickers::EmojiTarget::Edit) {
+            crate::ui::pickers::close(self, window, cx);
+        }
+    }
+    fn ca_close_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if crate::ui::search::results_shown(cx) {
+            crate::ui::search::close(self, window, cx);
+        }
+    }
+    fn ca_focus_thread_form(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(form) = self.active_thread_form() else { return false };
+        form.starter.update(cx, |s, cx| s.focus(window, cx));
+        true
+    }
+    fn ca_voice_enter(&mut self, cx: &mut Context<Self>) -> bool {
+        super::voice_message::on_enter(self, cx)
+    }
+    fn ca_slash_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        super::slash::submit(self, window, cx)
+    }
+    fn ca_send_held(&self, ch: Id) -> bool {
+        super::composer::send_held(self, ch)
+    }
+    fn ca_emphasize_cooldown() {
+        super::composer::emphasize_cooldown();
+    }
+    fn ca_hero_channel(&self) -> Option<Id> {
+        super::announce::channel(self)
+    }
+    fn ca_drop_allowed(&self, ch: Id, thread: bool, paths: &[PathBuf], cx: &mut Context<Self>) -> bool {
+        let zone = if thread { super::file_drop::Zone::Thread } else { super::file_drop::Zone::Chat };
+        if !super::file_drop::accepts(self, ch) || super::file_drop::hidden_by_layers(self, zone, cx) {
+            return false;
+        }
+        if !super::file_drop::all_files(paths) {
+            super::file_drop::invalid_type_modal();
+            cx.notify();
+            return false;
+        }
+        true
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
 
     #[gpui::test]
     fn upload_end_to_end_on_the_mock(cx: &mut gpui::TestAppContext) {
@@ -951,7 +465,7 @@ mod tests {
                 let ch = app.guild_channels[&g].iter().copied().find(|c| app.channels[c].kind == crate::model::ChannelKind::Text).unwrap();
                 let thread = app.guild_channels[&g].iter().copied().find(|c| *c != ch && app.channels[c].kind != crate::model::ChannelKind::Category).unwrap();
                 app.select_channel(ch, cx);
-                app.open_thread(ThreadRef { id: thread, name: "fil".into(), message_count: 0 }, w, cx);
+                app.open_thread(crate::model::ThreadRef { id: thread, name: "fil".into(), message_count: 0 }, w, cx);
                 app.drop_in_thread(thread, vec![dir.clone()], false, w, cx);
                 assert!(crate::actions::with_modal(|m| m.is_some()), "a folder opens the upload error modal");
                 crate::actions::close_modal();

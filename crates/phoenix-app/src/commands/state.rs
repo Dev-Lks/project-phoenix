@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use std::collections::{HashMap, HashSet};
 
 use gpui::{Context, SharedString};

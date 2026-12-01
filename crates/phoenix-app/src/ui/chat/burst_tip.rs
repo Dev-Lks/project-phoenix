@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use gpui::{AnyElement, App, Context, Entity, SharedString};
 
 pub use phoenix_chat_ui::burst_tip::{BurstTipHost, HIDE_AFTER, SHOW_AFTER, SHOW_AFTER_NORMAL, link_range, others_label, pill_key, probe, refresh_after, show_after, text, tip_key, visible};

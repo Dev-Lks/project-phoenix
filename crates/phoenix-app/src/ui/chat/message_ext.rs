@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use gpui::{AnyElement, Context, Div, Entity, IntoElement, Pixels, Point, SharedString, Stateful, Window};
 
 use super::state::EmojiTarget;
@@ -35,7 +36,7 @@ impl MessageExtHost for PhoenixApp {
     }
 
     fn can_edit(&self, msg: &Message) -> bool {
-        PhoenixApp::can_edit(self, msg)
+        ChatActionsHost::can_edit(self, msg)
     }
 
     fn bookmarked(&self, msg: Id) -> bool {
@@ -75,7 +76,7 @@ impl MessageExtHost for PhoenixApp {
     }
 
     fn react_with(&mut self, channel: Id, msg: Id, emoji: SharedString, emoji_id: Option<Id>, cx: &mut Context<Self>) {
-        PhoenixApp::react_with(self, channel, msg, emoji, emoji_id, cx);
+        ChatActionsHost::react_with(self, channel, msg, emoji, emoji_id, cx);
     }
 
     fn mark_unread_from(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
@@ -87,7 +88,7 @@ impl MessageExtHost for PhoenixApp {
     }
 
     fn request_pin(&mut self, channel: Id, msg: Id, skip_confirm: bool, cx: &mut Context<Self>) {
-        PhoenixApp::request_pin(self, channel, msg, skip_confirm, cx);
+        ChatActionsHost::request_pin(self, channel, msg, skip_confirm, cx);
     }
 
     fn open_create_thread_from(&mut self, channel: Id, msg: Id, window: &mut Window, cx: &mut Context<Self>) {
@@ -119,11 +120,11 @@ impl MessageExtHost for PhoenixApp {
     }
 
     fn cancel_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        PhoenixApp::cancel_edit(self, window, cx);
+        ChatActionsHost::cancel_edit(self, window, cx);
     }
 
     fn save_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        PhoenixApp::save_edit(self, window, cx);
+        ChatActionsHost::save_edit(self, window, cx);
     }
 
     fn open_profile(&mut self, user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {

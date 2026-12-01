@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use super::*;
 
 impl phoenix_forum_ui::ForumHost for PhoenixApp {
@@ -54,7 +55,7 @@ impl phoenix_forum_ui::ForumHost for PhoenixApp {
     }
 
     fn toggle_pins(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::toggle_pins(self, cx);
+        ChatActionsHost::toggle_pins(self, cx);
     }
 
     fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {

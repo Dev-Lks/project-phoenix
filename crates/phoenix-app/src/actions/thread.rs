@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use std::rc::Rc;
 
 use gpui::Context;

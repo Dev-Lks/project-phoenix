@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use gpui::{
     AnyElement, App, Context, Entity, IntoElement, ParentElement,
     SharedString, Styled, Window, div, list, prelude::*,
