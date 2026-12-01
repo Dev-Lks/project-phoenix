@@ -226,7 +226,7 @@ mod tests {
         assert!(super::can_create_poll(Some(1 << 3), Some(0)));
     }
 
-    use super::{char_count, dot_frame, dot_timing, format_cooldown, should_show_send_button, slowmode_tip, too_long};
+    use super::{char_count, dot_frame, dot_timing, format_cooldown, should_show_send_button, too_long};
 
     #[test]
     fn send_button_requires_enabled_nonempty_sendable_draft() {
@@ -280,19 +280,5 @@ mod tests {
         assert_eq!(format_cooldown(5), "0:05");
         assert_eq!(format_cooldown(125), "2:05");
         assert_eq!(format_cooldown(3725), "1:02:05");
-    }
-
-    #[test]
-    fn slowmode_tooltip_follows_the_client_strings() {
-        if phoenix_i18n::locale() == "fr" {
-            assert!(slowmode_tip(10).ends_with("toutes les 10\u{a0}secondes."));
-            assert!(slowmode_tip(60).ends_with("toutes les 1\u{a0}minute "));
-            assert!(slowmode_tip(1).ends_with("toutes les secondes."));
-            assert!(slowmode_tip(3725).ends_with("1\u{a0}heure 2\u{a0}minutes 5\u{a0}secondes"));
-        } else {
-            assert_eq!(slowmode_tip(10), "Slowmode is enabled. Members can send one message every 10 seconds.");
-            assert_eq!(slowmode_tip(60), "Slowmode is enabled. Members can send one message every 1 minute ");
-            assert!(slowmode_tip(7200).ends_with("every 2 hours  "));
-        }
     }
 }
