@@ -12,4 +12,5 @@ pub mod layout;
 pub mod panel;
 pub mod pip;
 pub mod stage;
+pub mod stage_view;
 pub mod video;
