@@ -4,7 +4,7 @@ use gpui::Context;
 use phoenix_api::rest::guild_manage::{AdminCall, NewChannelKind};
 use serde_json::{Value, json};
 
-use super::{ActionReply, ActionRequest, open_modal};
+use super::open_modal;
 use crate::{
     app::PhoenixApp,
     model::{Channel, ChannelKind, Id},
@@ -32,31 +32,6 @@ fn id_of(v: &Value) -> Option<Id> {
 }
 
 impl PhoenixApp {
-    pub fn admin(&mut self, call: AdminCall, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<Value, String>, &mut Context<Self>) + 'static) {
-        self.action(ActionRequest::Admin(call), cx, move |a, r, cx| {
-            done(
-                a,
-                match r {
-                    Ok(ActionReply::Json(v)) => Ok(v),
-                    Ok(_) => Ok(Value::Null),
-                    Err(e) => Err(e.0),
-                },
-                cx,
-            )
-        });
-    }
-
-    pub fn admin_toast(&mut self, call: AdminCall, ok: Option<gpui::SharedString>, cx: &mut Context<Self>) {
-        self.admin(call, cx, move |a, r, cx| match r {
-            Ok(_) => {
-                if let Some(ok) = ok {
-                    a.parity_toast(ok, cx)
-                }
-            }
-            Err(e) => a.parity_toast(e, cx),
-        });
-    }
-
     fn put_channel_local(&mut self, ch: Channel) {
         let Some(g) = ch.guild else { return };
         let list = self.guild_channels.entry(g).or_default();

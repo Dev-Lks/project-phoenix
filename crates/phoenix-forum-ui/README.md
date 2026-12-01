@@ -6,11 +6,11 @@ Forums, media channels, threads, pins and scheduled events.
 
 `events.rs` (scheduled events list, detail, RSVP), `forum_kit.rs` (leaf pieces of the forum view: tags, pills, mosaic, loading cards), `cards.rs` (post and grid cards, card reactions, unread state), `thread_menu.rs` (thread and post context menus), `thread_resize.rs` (sidebar resize handle), `state.rs` (`ForumView`, `ForumCompose`, `ForumSort`), `view.rs` (forum page: search bar, filters, sort menu, tags popout, post composer with file uploads and tag menu, guidelines card and modal), `backdrop.rs`.
 
-Components are generic over `H: ForumHost` (`src/host.rs`, extends `AppHost`); phoenix-app implements it in `crates/phoenix-app/src/host.rs` and implements `ForumViewHost` (`src/view.rs`, extends `ForumHost`: forum state, loading, posting, markdown and emoji picker hooks) in `crates/phoenix-app/src/ui/forum.rs`. The app re-exports the modules from `ui::forum`, `ui::events`, `ui::thread_menu`.
+Components are generic over `H: ForumHost` (`src/host.rs`, extends `phoenix_actions::ActionHost`, which carries the thread writes); phoenix-app implements it in `crates/phoenix-app/src/host.rs` and implements `ForumViewHost` (`src/view.rs`, extends `ForumHost`: forum state, loading, posting, markdown and emoji picker hooks) in `crates/phoenix-app/src/ui/forum.rs`. The app re-exports the modules from `ui::forum`, `ui::events`, `ui::thread_menu`.
 
 ## Dependencies
 
-- Uses: `gpui-component`, `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
+- Uses: `gpui-component`, `phoenix-actions`, `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
 - Used by: `phoenix-app`.
 
 ## Testing

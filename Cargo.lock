@@ -6451,6 +6451,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "phoenix-actions"
+version = "0.1.0-beta.3"
+dependencies = [
+ "chrono",
+ "gpui-pre",
+ "phoenix-api",
+ "phoenix-backend",
+ "phoenix-discord",
+ "phoenix-host",
+ "phoenix-model",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "phoenix-api"
 version = "0.1.0-beta.3"
 dependencies = [
@@ -6494,6 +6509,7 @@ dependencies = [
  "notify",
  "notify-rust",
  "parking_lot 0.13.0",
+ "phoenix-actions",
  "phoenix-api",
  "phoenix-backend",
  "phoenix-base",
@@ -6682,6 +6698,7 @@ dependencies = [
  "chrono",
  "gpui-component",
  "gpui-pre",
+ "phoenix-actions",
  "phoenix-api",
  "phoenix-backend",
  "phoenix-base",

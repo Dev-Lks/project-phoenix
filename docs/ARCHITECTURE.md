@@ -17,7 +17,7 @@ Computed from `cargo metadata --no-deps` (normal dependencies only). A crate sit
 | 4 | [`phoenix-text`](../crates/phoenix-text) |
 | 5 | [`phoenix-backend`](../crates/phoenix-backend), [`phoenix-media`](../crates/phoenix-media) |
 | 6 | [`phoenix-discord`](../crates/phoenix-discord), [`phoenix-host`](../crates/phoenix-host), [`phoenix-ui-kit`](../crates/phoenix-ui-kit), [`phoenix-voice-session`](../crates/phoenix-voice-session) |
-| 7 | [`phoenix-desktop`](../crates/phoenix-desktop), [`phoenix-inbox-ui`](../crates/phoenix-inbox-ui), [`phoenix-mock`](../crates/phoenix-mock), [`phoenix-search-ui`](../crates/phoenix-search-ui), [`phoenix-shell-ui`](../crates/phoenix-shell-ui) |
+| 7 | [`phoenix-actions`](../crates/phoenix-actions), [`phoenix-desktop`](../crates/phoenix-desktop), [`phoenix-inbox-ui`](../crates/phoenix-inbox-ui), [`phoenix-mock`](../crates/phoenix-mock), [`phoenix-search-ui`](../crates/phoenix-search-ui), [`phoenix-shell-ui`](../crates/phoenix-shell-ui) |
 | 8 | [`phoenix-members-ui`](../crates/phoenix-members-ui), [`phoenix-settings-ui`](../crates/phoenix-settings-ui) |
 | 9 | [`phoenix-modals-ui`](../crates/phoenix-modals-ui), [`phoenix-voice-ui`](../crates/phoenix-voice-ui) |
 | 10 | [`phoenix-home-ui`](../crates/phoenix-home-ui), [`phoenix-login-ui`](../crates/phoenix-login-ui), [`phoenix-moderation-ui`](../crates/phoenix-moderation-ui), [`phoenix-pickers-ui`](../crates/phoenix-pickers-ui), [`phoenix-shop-ui`](../crates/phoenix-shop-ui) |
@@ -72,6 +72,7 @@ graph BT
   phoenix_forum_ui --> phoenix_base
   phoenix_forum_ui --> phoenix_chat_ui
   phoenix_forum_ui --> phoenix_host
+  phoenix_forum_ui --> phoenix_actions
   phoenix_forum_ui --> phoenix_i18n
   phoenix_forum_ui --> phoenix_media
   phoenix_forum_ui --> phoenix_modals_ui
@@ -91,6 +92,7 @@ graph BT
   phoenix_home_ui --> phoenix_text
   phoenix_home_ui --> phoenix_theme
   phoenix_home_ui --> phoenix_ui_kit
+  phoenix_actions --> phoenix_host
   phoenix_host --> phoenix_backend
   phoenix_host --> phoenix_model
   phoenix_i18n --> phoenix_base
@@ -346,6 +348,12 @@ The `AppHost` trait and the `Nav` enum. UI crates are written against this trait
 
 Depends on: `phoenix-backend`, `phoenix-model`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-members-ui`, `phoenix-modals-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-host/README.md)
 
+### `phoenix-actions`
+
+Protected HTTP actions behind `ActionHost: AppHost`: the action and admin request helpers, every thread write (archive, lock, pin, tags, join, leave, notify, mute), the client request bodies, the reminder list and the protected writes guard tests. About 330 lines. Main modules: `host.rs`, `thread.rs`, `reminders.rs`, `guard.rs`. Host traits: `ActionHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-model`. Used by: `phoenix-app`, `phoenix-forum-ui`. [README](../crates/phoenix-actions/README.md)
+
 ### `phoenix-ui-kit`
 
 Reusable GPUI primitives with no app dependency: avatars, controls, context menus, tooltips, modal frame, scrollbars, focus rings, hover helpers, popout motion, shadows, squircles, backdrop, code copy button, role dot, emoji labels, nameplates, message component controls (checkbox, radio, poll checks, pill button). About 7,747 lines. Main modules: `context_menu.rs`, `hover_icon.rs`, `controls.rs`, `scrollbar.rs`, `tooltip.rs`, `nameplate.rs`, `squircle.rs`, `bidi.rs`.
@@ -487,7 +495,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-home-ui`, `phoenix-i18n`,
 Forums, media channels, threads, pins and scheduled events, generic over `ForumHost`. About 3,715 lines. Main modules: `view.rs`, `events.rs`, `cards.rs`, `forum_kit.rs`, `thread_menu.rs`, `thread_resize.rs`, `state.rs`, `host.rs`. Host traits: `ForumHost`, `ForumViewHost`.
 
 Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search, picker preferences and the soundboard popout behind `PickersHost`, plus the picker frame, emoji and sticker bodies, open/close/pick control, frecency and overlays behind `PickerHost`. About 3,800 lines. Main modules: `grid.rs`, `item.rs`, `gif.rs`, `parts.rs`, `prefs.rs`, `state.rs`, `sound.rs`, `soundboard_view.rs`, `frame.rs`, `emoji_view.rs`, `sticker_view.rs`, `control.rs`, `host.rs`.
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-forum-ui/README.md)
+Depends on: `phoenix-actions`, `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-forum-ui/README.md)
 
 ### `phoenix-nav-ui`
 
@@ -512,7 +520,7 @@ Depends on: `phoenix-base`, `phoenix-chat-ui`, `phoenix-i18n`, `phoenix-text`. U
 
 The desktop application and the only binary: `PhoenixApp`, the window, the `AppHost` implementation and every zone trait impl, event handling, the render root, the MCP automation server, and the UI modules not yet moved to a feature crate. About 71,104 lines. Main modules: `ui/`, `actions/`, `app/`, `host.rs`, `app.rs`, `commands/`, `automation/`, `auth/`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-media`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`, `phoenix-voice-ui`. Used by: nothing (top of the graph). [README](../crates/phoenix-app/README.md)
+Depends on: `phoenix-actions`, `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-media`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`, `phoenix-voice-ui`. Used by: nothing (top of the graph). [README](../crates/phoenix-app/README.md)
 
 ### `phoenix-shots`
 

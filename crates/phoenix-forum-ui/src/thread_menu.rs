@@ -8,24 +8,7 @@ use phoenix_ui_kit::context_menu::{self, MenuItem};
 
 use crate::{ForumHost, forum_kit::toggle_tag};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Place {
-    ContextMenu,
-    Toolbar,
-    Sidebar,
-    ForumToolbar,
-}
-
-impl Place {
-    pub fn location(self) -> &'static str {
-        match self {
-            Place::ContextMenu => "Context Menu",
-            Place::Toolbar => "Toolbar Overflow",
-            Place::Sidebar => "Sidebar Overflow",
-            Place::ForumToolbar => "Forum Toolbar",
-        }
-    }
-}
+pub use phoenix_actions::Place;
 
 thread_local! {
     static OPEN: RefCell<Option<(Id, Place, Point<Pixels>)>> = const { RefCell::new(None) };

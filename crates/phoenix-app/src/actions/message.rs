@@ -12,13 +12,7 @@ use crate::{
 
 pub use phoenix_backend::reminders::{REMINDERS, due_for, next_monday_9am, tomorrow_9am};
 
-thread_local! {
-    static REMINDER_LIST: std::cell::RefCell<Vec<crate::model::Message>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-pub fn reminders() -> Vec<crate::model::Message> {
-    REMINDER_LIST.with(|l| l.borrow().clone())
-}
+pub use phoenix_actions::reminders::list as reminders;
 
 impl PhoenixApp {
     pub fn open_forward(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
@@ -89,14 +83,14 @@ impl PhoenixApp {
 
     pub fn load_reminders_tab(&mut self, cx: &mut Context<Self>) {
         self.action(ActionRequest::Reminders, cx, move |a, r, cx| match r {
-            Ok(ActionReply::Messages(m)) => REMINDER_LIST.with(|l| *l.borrow_mut() = m),
+            Ok(ActionReply::Messages(m)) => phoenix_actions::reminders::set(m),
             Ok(_) => {}
             Err(e) => a.parity_toast(e.0, cx),
         });
     }
 
     pub fn clear_reminder(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
-        REMINDER_LIST.with(|l| l.borrow_mut().retain(|m| m.id != msg));
+        phoenix_actions::reminders::forget(msg);
         self.parity_request(crate::commands::ParityRequest::SetSaved { channel, message: msg, saved: false }, cx, |_, _, _| {});
         cx.notify();
     }

@@ -1,0 +1,22 @@
+[package]
+name = "phoenix-actions"
+version.workspace = true
+edition.workspace = true
+description = "Discord Phoenix - protected HTTP actions behind the ActionHost trait"
+
+[lib]
+name = "phoenix_actions"
+path = "src/lib.rs"
+
+[dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.12" }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+serde_json = "1"
+phoenix-api = { path = "../phoenix-api" }
+phoenix-backend = { path = "../phoenix-backend" }
+phoenix-host = { path = "../phoenix-host" }
+phoenix-model = { path = "../phoenix-model" }
+
+[dev-dependencies]
+phoenix-discord = { path = "../phoenix-discord" }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }

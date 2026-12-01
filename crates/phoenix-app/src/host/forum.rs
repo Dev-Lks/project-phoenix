@@ -29,48 +29,12 @@ impl phoenix_forum_ui::ForumHost for PhoenixApp {
         crate::actions::channel::favorite_item(self, entity, channel)
     }
 
-    fn mute_thread_for(&mut self, thread: Id, secs: i64, cx: &mut Context<Self>) {
-        PhoenixApp::mute_thread_for(self, thread, secs, cx);
-    }
-
-    fn unmute_thread(&mut self, thread: Id, cx: &mut Context<Self>) {
-        PhoenixApp::unmute_thread(self, thread, cx);
-    }
-
-    fn set_thread_notify(&mut self, thread: Id, level: u8, cx: &mut Context<Self>) {
-        PhoenixApp::set_thread_notify(self, thread, level, cx);
-    }
-
-    fn set_thread_archived(&mut self, thread: Id, archived: bool, cx: &mut Context<Self>) {
-        PhoenixApp::set_thread_archived(self, thread, archived, cx);
-    }
-
-    fn set_thread_locked(&mut self, thread: Id, lock: bool, cx: &mut Context<Self>) {
-        PhoenixApp::set_thread_locked(self, thread, lock, cx);
-    }
-
-    fn set_thread_pinned(&mut self, thread: Id, pin: bool, cx: &mut Context<Self>) {
-        PhoenixApp::set_thread_pinned(self, thread, pin, cx);
-    }
-
-    fn set_thread_tags(&mut self, thread: Id, tags: Vec<Id>, cx: &mut Context<Self>) {
-        PhoenixApp::set_thread_tags(self, thread, tags, cx);
-    }
-
     fn open_thread_settings(&mut self, thread: Id, cx: &mut Context<Self>) {
         PhoenixApp::open_thread_settings(self, thread, cx);
     }
 
     fn confirm_delete_thread(&mut self, thread: Id, post: bool, cx: &mut Context<Self>) {
         PhoenixApp::confirm_delete_thread(self, thread, post, cx);
-    }
-
-    fn join_thread(&mut self, thread: Id, place: crate::actions::thread::Place, cx: &mut Context<Self>) {
-        PhoenixApp::join_thread(self, thread, place, cx);
-    }
-
-    fn leave_thread(&mut self, thread: Id, place: crate::actions::thread::Place, cx: &mut Context<Self>) {
-        PhoenixApp::leave_thread(self, thread, place, cx);
     }
 
     fn mark_thread_read(&mut self, thread: Id, cx: &mut Context<Self>) {

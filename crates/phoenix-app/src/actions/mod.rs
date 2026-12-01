@@ -14,12 +14,11 @@ use gpui::{AnyElement, Context, Window};
 
 use crate::{
     app::PhoenixApp,
-    backend::BackendError,
     model::Id,
 };
 
 pub use crate::ui::modals::Modal;
-pub use phoenix_backend::types::actions::{ActionReply, ActionRequest, EventPlace};
+pub use phoenix_actions::{ActionHost, ActionReply, ActionRequest, EventPlace};
 
 thread_local! {
     pub(crate) static MODAL: RefCell<Option<Modal>> = const { RefCell::new(None) };
@@ -50,32 +49,32 @@ pub fn overlays(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
 }
 
 impl PhoenixApp {
-    pub fn action(
-        &mut self,
-        req: ActionRequest,
-        cx: &mut Context<Self>,
-        done: impl FnOnce(&mut Self, Result<ActionReply, BackendError>, &mut Context<Self>) + 'static,
-    ) {
-        let fut = self.backend.action(req);
-        cx.spawn(async move |this, cx| {
-            let res = fut.await;
-            let _ = this.update(cx, |this, cx| {
-                done(this, res, cx);
-                cx.notify();
-            });
-        })
-        .detach();
+    pub fn action(&mut self, req: ActionRequest, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<ActionReply, crate::backend::BackendError>, &mut Context<Self>) + 'static) {
+        ActionHost::action(self, req, cx, done)
     }
 
     pub fn action_toast(&mut self, req: ActionRequest, ok: Option<gpui::SharedString>, cx: &mut Context<Self>) {
-        self.action(req, cx, move |a, r, cx| match r {
-            Ok(_) => {
-                if let Some(ok) = ok {
-                    a.parity_toast(ok, cx)
-                }
-            }
-            Err(e) => a.parity_toast(e.0, cx),
-        });
+        ActionHost::send_action(self, req, ok, cx)
+    }
+
+    pub fn admin(&mut self, call: phoenix_api::rest::guild_manage::AdminCall, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<serde_json::Value, String>, &mut Context<Self>) + 'static) {
+        ActionHost::admin(self, call, cx, done)
+    }
+
+    pub fn admin_toast(&mut self, call: phoenix_api::rest::guild_manage::AdminCall, ok: Option<gpui::SharedString>, cx: &mut Context<Self>) {
+        ActionHost::admin_toast(self, call, ok, cx)
+    }
+
+    pub fn thread_state(&self, thread: Id) -> crate::model::ThreadInfo {
+        ActionHost::thread_state(self, thread)
+    }
+
+    pub fn join_thread(&mut self, thread: Id, place: thread::Place, cx: &mut Context<Self>) {
+        ActionHost::join_thread(self, thread, place, cx)
+    }
+
+    pub fn leave_thread(&mut self, thread: Id, place: thread::Place, cx: &mut Context<Self>) {
+        ActionHost::leave_thread(self, thread, place, cx)
     }
 }
 

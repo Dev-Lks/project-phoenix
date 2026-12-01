@@ -252,7 +252,7 @@ impl AppHost for PhoenixApp {
     }
 
     fn action_toast(&mut self, req: ActionRequest, ok: Option<SharedString>, cx: &mut Context<Self>) {
-        PhoenixApp::action_toast(self, req, ok, cx);
+        phoenix_actions::ActionHost::send_action(self, req, ok, cx);
     }
 
     fn close_modal(&mut self, cx: &mut Context<Self>) {
@@ -591,4 +591,10 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
 
 fn tray_menu(more: bool) -> ui::call_menus::TrayMenu {
     if more { ui::call_menus::TrayMenu::More } else { ui::call_menus::TrayMenu::Streams }
+}
+
+impl phoenix_actions::ActionHost for PhoenixApp {
+    fn rebuild_sidebar(&mut self) {
+        PhoenixApp::rebuild_sidebar(self);
+    }
 }
