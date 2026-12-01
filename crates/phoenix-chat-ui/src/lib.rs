@@ -36,6 +36,7 @@ pub mod system;
 pub mod system_view;
 pub mod text_runs;
 pub mod thread_chip;
+pub mod thread_panel;
 pub mod toolbar;
 pub mod upload_preview;
 pub mod video_player;

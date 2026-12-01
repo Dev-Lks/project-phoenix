@@ -1,21 +1,20 @@
-use crate::ui::tooltip::Tipped as _;
 use std::rc::Rc;
 
 use gpui::{
     AnyElement, Context, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
     div, prelude::*,
 };
-use gpui_component::input::Input;
 pub use phoenix_chat_ui::panels::*;
+use phoenix_chat_ui::thread_panel::{ForumPostBar, PostStarter, ThreadFrame, ThreadHost, forum_post_bar as forum_post_bar_view, thread_frame};
 
 use super::{
-    icons::{ChatIcon, icon},
+    icons::ChatIcon,
     state::EmojiTarget,
 };
 use crate::{
     app::{PhoenixApp, format_time_full, format_time_short},
     model::Message,
-    theme::{c, z},
+    theme::z,
     ui::{avatar, context_menu},
 };
 
@@ -460,30 +459,7 @@ thread_local! {
     static THREAD_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
 }
 
-thread_local! {
-    static POST_LINK_COPIED: std::cell::Cell<Option<crate::model::Id>> = const { std::cell::Cell::new(None) };
-}
-
-fn copy_post_link(thread: crate::model::Id, link: String, cx: &mut gpui::App) {
-    cx.write_to_clipboard(gpui::ClipboardItem::new_string(link));
-    POST_LINK_COPIED.with(|c| c.set(Some(thread)));
-    cx.refresh_windows();
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(std::time::Duration::from_secs(2)).await;
-        cx.update(|cx| {
-            POST_LINK_COPIED.with(|c| {
-                if c.get() == Some(thread) {
-                    c.set(None);
-                }
-            });
-            cx.refresh_windows();
-        });
-    })
-    .detach();
-}
-
 fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, width: gpui::Pixels, scroll: &gpui::ScrollHandle, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    use crate::theme::{generated::idx, tok};
     let ch = app.channels.get(&thread).or_else(|| app.nav.find_thread(thread));
     let forum = ch.and_then(|c| c.parent).or(app.sel.channel)?;
     let f = app.channels.get(&forum)?;
@@ -491,166 +467,37 @@ fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, width: gpui::Pixel
         return None;
     }
     let entity: Entity<PhoenixApp> = cx.entity();
-    let link = format!("https://discord.com/channels/{}/{}", f.guild.map_or(0, |g| g.0), thread.0);
-    let followed = app.backend.is_thread_joined(thread);
     let starter = app.messages.get(&thread).and_then(|e| e.msgs.first()).filter(|m| m.id == thread);
     let max = forum_bar_max_reactions(f32::from(width) / crate::theme::zoom());
-
-    let mut reacts = div().flex_1().min_w_0().flex().items_center().overflow_hidden().mr(z(20.));
     let starter = starter.map(|m| Message { reactions: m.reactions.iter().map(|r| crate::model::Reaction { emoji: reaction_token(r).into(), ..r.clone() }).collect(), ..m.clone() });
-    if let Some(m) = starter.as_ref() {
+    let starter = starter.as_ref().map(|m| {
         let has = !m.reactions.is_empty();
-        if !has {
-            let default = app
-                .backend
-                .forum_settings(forum)
-                .and_then(|s| s.reaction)
-                .map(|(id, name)| crate::model::Reaction { emoji: crate::ui::forum::default_emoji_token(id, &name).into(), count: 0, me: false, emoji_id: id, ..Default::default() });
-            if let Some(r) = default {
-                reacts = reacts.child(crate::ui::forum::card_reaction(&r, false, thread, Some(m.id), cx));
-            }
-        }
-        let mut pills = div().flex().items_center().flex_wrap().gap(z(4.));
-        for (ix, r) in m.reactions.iter().enumerate().take(max) {
-            if r.burst_count > 0 {
-                pills = pills.child(super::message_ext::burst_pill(app, &entity, m, ix, r));
-            }
-            if r.count > 0 {
-                pills = pills.child(super::message_ext::normal_pill(app, &entity, m, ix, r));
-            }
-        }
+        let default_reaction = (!has)
+            .then(|| app.backend.forum_settings(forum).and_then(|s| s.reaction))
+            .flatten()
+            .map(|(id, name)| crate::model::Reaction { emoji: crate::ui::forum::default_emoji_token(id, &name).into(), count: 0, me: false, emoji_id: id, ..Default::default() })
+            .map(|r| crate::ui::forum::card_reaction(&r, false, thread, Some(m.id), cx).into_any_element());
+        let mut pills = Vec::new();
         if has {
-            reacts = reacts.child(pills);
-        }
-        let (ch_id, mid) = (m.channel, m.id);
-        reacts = reacts.child(
-            div()
-                .id("forum-post-add-react")
-                .h(z(24.))
-                .min_w(z(32.))
-                .mx(z(2.))
-                .py(z(2.))
-                .when(!has, |d| d.px(z(8.)))
-                .flex_none()
-                .rounded(z(8.))
-                .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-                .border_1()
-                .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
-                .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
-                .hover(|s| {
-                    s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
-                        .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_HOVER)))
-                        .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_HOVER)))
-                })
-                .active(|s| {
-                    s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_ACTIVE)))
-                        .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_ACTIVE)))
-                        .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_ACTIVE)))
-                })
-                .cursor_pointer()
-                .flex()
-                .items_center()
-                .justify_center()
-                .gap(z(8.))
-                .text_size(z(14.))
-                .line_height(z(16.))
-                .font_weight(FontWeight::MEDIUM)
-                .child(icon(ChatIcon::AddReaction, 18., c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-                .when(!has, |d| d.child(crate::t!("forum.add_reaction")))
-                .on_click(cx.listener(move |a, _, _, cx| a.open_emoji_picker(EmojiTarget::Reaction { channel: ch_id, msg: mid }, cx))),
-        );
-    }
-
-    let btn = |id: &'static str, path: &'static str, tip: SharedString| {
-        div()
-            .id(id)
-            .size(z(32.))
-            .flex_none()
-            .rounded(z(8.))
-            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-            .border_1()
-            .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
-            .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-            .cursor_pointer()
-            .flex()
-            .items_center()
-            .justify_center()
-            .tip(tip)
-            .child(gpui::svg().path(crate::icons::path(path)).size(z(16.)).flex_none().text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-    };
-    let text_btn = |id: &'static str, path: &'static str, label: SharedString| {
-        div()
-            .id(id)
-            .h(z(32.))
-            .px(z(12.))
-            .flex_none()
-            .rounded(z(8.))
-            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-            .border_1()
-            .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
-            .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-            .cursor_pointer()
-            .flex()
-            .items_center()
-            .gap(z(4.))
-            .child(gpui::svg().path(crate::icons::path(path)).size(z(16.)).flex_none().text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-            .child(
-                div()
-                    .text_size(z(14.))
-                    .line_height(z(18.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
-                    .child(label),
-            )
-    };
-    let lurking = f.guild.is_some_and(crate::ui::join_flow::is_lurking);
-    let follow_btn = (!lurking).then(|| {
-        text_btn("forum-post-follow", if followed { "check" } else { "bell" }, if followed { crate::t!("forum.following") } else { crate::t!("forum.follow") })
-            .tip(crate::t!("forum.follow_tip"))
-            .on_click(cx.listener(move |a, _, _, cx| {
-                if followed {
-                    a.leave_thread(thread, crate::actions::thread::Place::ForumToolbar, cx);
-                } else {
-                    a.join_thread(thread, crate::actions::thread::Place::ForumToolbar, cx);
+            for (ix, r) in m.reactions.iter().enumerate().take(max) {
+                if r.burst_count > 0 {
+                    pills.push(super::message_ext::burst_pill(app, &entity, m, ix, r).into_any_element());
                 }
-            }))
+                if r.count > 0 {
+                    pills.push(super::message_ext::normal_pill(app, &entity, m, ix, r).into_any_element());
+                }
+            }
+        }
+        PostStarter { channel: m.channel, msg: m.id, has_reactions: has, default_reaction, pills }
     });
-    let copied = POST_LINK_COPIED.with(|c| c.get()) == Some(thread);
-    let link_btn = if copied {
-        text_btn("forum-post-link", "check", crate::t!("invite.copied")).tip(crate::t!("menu.copy_link"))
-    } else {
-        btn("forum-post-link", "chat/link", crate::t!("menu.copy_link"))
-    }
-    .on_click(move |_, _, cx| copy_post_link(thread, link.clone(), cx));
-    let stuck = f32::from(scroll.offset().y) < 0.;
-    let top = scroll.clone();
-    Some(
-        div()
-            .flex_none()
-            .px(z(16.))
-            .py(z(6.))
-            .mt(z(8.))
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(reacts)
-            .child(
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .gap(z(4.))
-                    .children(follow_btn)
-                    .child(link_btn)
-                    .when(stuck, |d| {
-                        d.child(btn("forum-post-top", "nav/up", crate::t!("forum.go_top")).on_click(cx.listener(move |_, _, _, cx| {
-                            top.scroll_to_item(0);
-                            cx.notify();
-                        })))
-                    }),
-            )
-            .into_any_element(),
-    )
+    let bar = ForumPostBar {
+        thread,
+        link: format!("https://discord.com/channels/{}/{}", f.guild.map_or(0, |g| g.0), thread.0),
+        followed: app.backend.is_thread_joined(thread),
+        lurking: f.guild.is_some_and(crate::ui::join_flow::is_lurking),
+        starter,
+    };
+    Some(forum_post_bar_view(bar, scroll, cx))
 }
 
 fn reaction_token(r: &crate::model::Reaction) -> String {
@@ -670,30 +517,35 @@ fn forum_post_bar_absent(app: &PhoenixApp, id: crate::model::Id) -> bool {
 }
 
 fn thread_intro(app: &PhoenixApp, id: crate::model::Id, name: SharedString, entry: &crate::app::ChannelMessages) -> gpui::Div {
-    use crate::theme::generated::idx;
-    let tk = |i: usize| c(crate::theme::tok(i));
     let owner = app.nav.extras.get(&id).and_then(|x| x.owner).or_else(|| entry.msgs.first().map(|m| m.author));
     let owner_name = owner.map(|u| app.member_nick(u).or_else(|| app.users.get(&u).map(|x| x.display_name.clone())).unwrap_or_else(|| crate::t!("common.unknown")));
-    let mut d = div()
-        .m(z(20.))
-        .flex_none()
-        .flex()
-        .flex_col()
-        .justify_end()
-        .child(
-            div().mt(z(16.)).size(z(64.)).rounded_full().bg(tk(idx::BACKGROUND_MOD_STRONG)).flex().items_center().justify_center().child(
-                gpui::svg().path(crate::icons::path("chat/thread")).size(z(32.)).text_color(tk(idx::ICON_SUBTLE)),
-            ),
-        )
-        .child(div().my(z(8.)).text_size(z(32.)).line_height(z(40.)).font_weight(FontWeight::BOLD).text_color(tk(idx::TEXT_STRONG)).child(name));
-    if let Some(n) = owner_name {
-        d = d.child(
-            div().mb(z(2.)).flex().flex_wrap().text_size(z(16.)).line_height(z(20.)).text_color(tk(idx::TEXT_DEFAULT)).child(crate::t!("thread.started_by")).child(
-                div().font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(n),
-            ),
-        );
+    phoenix_chat_ui::thread_panel::thread_intro(name, owner_name)
+}
+
+impl ThreadHost for PhoenixApp {
+    fn thread_add_reaction(&mut self, channel: crate::model::Id, msg: crate::model::Id, cx: &mut Context<Self>) {
+        self.open_emoji_picker(EmojiTarget::Reaction { channel, msg }, cx)
     }
-    d
+
+    fn thread_set_followed(&mut self, thread: crate::model::Id, follow: bool, cx: &mut Context<Self>) {
+        if follow {
+            self.join_thread(thread, crate::actions::thread::Place::ForumToolbar, cx);
+        } else {
+            self.leave_thread(thread, crate::actions::thread::Place::ForumToolbar, cx);
+        }
+    }
+
+    fn thread_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_thread_and_focus(window, cx)
+    }
+
+    fn thread_bell(thread: crate::model::Id, at: gpui::Point<gpui::Pixels>, window: &mut Window) {
+        crate::ui::nav_menus::toggle_bell(thread, at, window)
+    }
+
+    fn thread_more(thread: crate::model::Id, at: gpui::Point<gpui::Pixels>, window: &mut Window) {
+        crate::ui::thread_menu::open_at(thread, crate::actions::thread::Place::Sidebar, at, window)
+    }
 }
 
 pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
@@ -719,7 +571,6 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
             body = body.child(div().flex_1().flex().flex_col().justify_end().overflow_hidden().child(super::skeleton::for_channel(id.0, app.prefs.synced.compact)));
         }
     }
-    let empty = t.input.read(cx).value().is_empty();
     let is_post = app
         .channels
         .get(&id)
@@ -728,134 +579,24 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
         .or(app.sel.channel)
         .and_then(|f| app.channels.get(&f))
         .is_some_and(|f| f.kind == crate::model::ChannelKind::Forum);
-    let tk = |i: usize| c(crate::theme::tok(i));
-    use crate::theme::generated::idx;
-    let overlay = drop_overlay(app, super::file_drop::Zone::Thread, Some(id), cx);
-    Some(
-        track_drop(div().id("thread-panel"), super::file_drop::Zone::Thread)
-            .group("thread-drop")
-            .relative()
-            .on_drop(cx.listener(move |a, paths: &gpui::ExternalPaths, window, cx| {
-                let direct = super::file_drop::shift_held() || window.modifiers().shift;
-                drop_ended();
-                a.drop_in_thread(id, paths.paths().to_vec(), direct, window, cx)
-            }))
-            .w(width)
-            .flex_none()
-            .h_full()
-            .border_l_1()
-            .border_t_1()
-            .border_r_1()
-            .rounded_tl(z(12.))
-            .overflow_hidden()
-            .border_color(tk(idx::BORDER_SUBTLE))
-            .bg(tk(idx::BACKGROUND_BASE_LOWER))
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .h(z(crate::theme::m::HEADER_H))
-                    .flex_none()
-                    .pt(z(8.))
-                    .pr(z(8.))
-                    .pb(z(8.))
-                    .pl(z(20.))
-                    .flex()
-                    .items_center()
-                    .border_b_1()
-                    .border_color(tk(idx::BORDER_SUBTLE))
-                    .when(!is_post, |d| {
-                        d.child(div().size(z(32.)).flex_none().flex().items_center().justify_center().child(
-                            gpui::svg().path(crate::icons::path("chat/thread")).size(z(20.)).flex_none().text_color(tk(idx::ICON_MUTED)),
-                        ))
-                    })
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_ellipsis()
-                            .text_size(z(16.))
-                            .line_height(z(20.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(tk(idx::TEXT_STRONG))
-                            .child(t.thread.name.clone()),
-                    )
-                    .child({
-                        let btn = |id: &'static str, path: &'static str| {
-                            div()
-                                .id(id)
-                                .group(id)
-                                .size(z(32.))
-                                .flex_none()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .cursor_pointer()
-                                .child(
-                                    gpui::svg()
-                                        .path(crate::icons::path(path))
-                                        .size(z(20.))
-                                        .flex_none()
-                                        .text_color(tk(idx::ICON_MUTED))
-                                        .group_hover(id, |s| s.text_color(tk(idx::ICON_SUBTLE))),
-                                )
-                        };
-                        div()
-                            .flex_none()
-                            .pl(z(10.))
-                            .flex()
-                            .gap(z(10.))
-                            .when(!is_post, |d| d.child(btn("thread-notify", "bell").tip(crate::t!("menu.notify_settings")).on_click(move |ev, w, _| {
-                                crate::ui::nav_menus::toggle_bell(id, ev.position(), w)
-                            })))
-                            .child(btn("thread-more", "more-horizontal").tip(crate::t!("header.more")).on_click(move |ev, w, _| {
-                                crate::ui::thread_menu::open_at(id, crate::actions::thread::Place::Sidebar, ev.position(), w)
-                            }))
-                            .child(btn("close-thread", "close").on_click(cx.listener(|a, _, window, cx| a.close_thread_and_focus(window, cx))))
-                    }),
-            )
-            .child(body)
-            .child(
-                div()
-                    .flex_none()
-                    .mx(z(10.))
-                    .mb(z(10.))
-                    .rounded(z(8.))
-                    .border_1()
-                    .border_color(tk(idx::BORDER_SUBTLE))
-                    .bg(tk(idx::CHAT_BACKGROUND_DEFAULT))
-                    .flex()
-                    .flex_col()
-                    .children(super::composer::thread_upload_tray(app, cx))
-                    .child(
-                        div()
-                            .min_h(z(58.))
-                            .px(z(16.))
-                            .relative()
-                            .flex()
-                            .items_center()
-                            .text_size(z(16.))
-                            .line_height(z(22.))
-                            .child(div().flex_1().min_w_0().child(Input::new(&t.input).appearance(false).bordered(false)))
-                            .when(empty, |d| {
-                                d.child(
-                                    div()
-                                        .absolute()
-                                        .left(z(18.))
-                                        .right(z(16.))
-                                        .top_0()
-                                        .bottom_0()
-                                        .flex()
-                                        .items_center()
-                                        .text_color(tk(idx::TEXT_MUTED))
-                                        .child(div().flex_1().min_w_0().text_ellipsis().child(crate::t!("chat.placeholder_thread", name = t.thread.name))),
-                                )
-                            }),
-                    ),
-            )
-            .children(overlay)
-            .into_any_element(),
-    )
+    let frame = ThreadFrame {
+        thread: id,
+        name: t.thread.name.clone(),
+        is_post,
+        width,
+        input: t.input.clone(),
+        empty: t.input.read(cx).value().is_empty(),
+        tray: super::composer::thread_upload_tray(app, cx),
+        overlay: drop_overlay(app, super::file_drop::Zone::Thread, Some(id), cx),
+    };
+    let root = track_drop(div().id("thread-panel"), super::file_drop::Zone::Thread).group("thread-drop").relative().on_drop(cx.listener(
+        move |a, paths: &gpui::ExternalPaths, window, cx| {
+            let direct = super::file_drop::shift_held() || window.modifiers().shift;
+            drop_ended();
+            a.drop_in_thread(id, paths.paths().to_vec(), direct, window, cx)
+        },
+    ));
+    Some(thread_frame(root, frame, body, cx))
 }
 
 pub fn new_messages_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
