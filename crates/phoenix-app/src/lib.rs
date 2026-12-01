@@ -37,10 +37,10 @@ pub use phoenix_model::member_index;
 pub use phoenix_media as media;
 pub use phoenix_base::memory;
 pub mod demo_account;
-pub mod demo_media;
-pub mod mock;
-pub mod mock_showcase;
-pub mod mock_stage;
+pub use phoenix_mock::demo_media;
+pub use phoenix_mock as mock;
+pub use phoenix_mock::showcase as mock_showcase;
+pub use phoenix_mock::stage as mock_stage;
 pub mod model;
 pub mod notifications;
 pub mod paths {

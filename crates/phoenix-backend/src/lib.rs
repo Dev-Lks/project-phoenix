@@ -9,6 +9,7 @@ pub mod role_gradient;
 pub mod rest {
     pub mod add_server;
     pub mod discovery;
+    pub mod guild_tag;
     pub mod guild_template;
     pub mod join_flow;
     pub mod messages;
@@ -22,6 +23,7 @@ pub mod state;
 pub mod reminders;
 pub mod saved_reminders;
 pub mod session;
+pub mod stage;
 pub mod slash;
 pub mod voice_flags;
 pub mod voice_start_time;

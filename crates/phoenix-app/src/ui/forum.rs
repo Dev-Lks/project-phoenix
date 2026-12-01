@@ -13,6 +13,7 @@ use crate::{
     theme::{Palette, c, generated::idx, tok},
     ui::{context_menu::MenuItem, icon},
 };
+pub use phoenix_backend::file_types::{is_gif};
 
 thread_local! {
     static SEARCH: std::cell::RefCell<Option<(Id, gpui::Entity<InputState>)>> = const { std::cell::RefCell::new(None) };
@@ -1298,11 +1299,6 @@ pub(crate) fn mosaic(n: usize, w: f32, h: f32) -> Vec<(f32, f32, f32, f32)> {
 pub(crate) struct MediaBadges {
     pub video: bool,
     pub gif: bool,
-}
-
-pub(crate) fn is_gif(a: &crate::model::Attachment) -> bool {
-    let name = a.filename.to_ascii_lowercase();
-    a.kind == AttachmentKind::Image && (name.ends_with(".gif") || a.url.split('?').next().is_some_and(|u| u.to_ascii_lowercase().ends_with(".gif")))
 }
 
 fn media_badge(path: &'static str, size: f32) -> gpui::Div {

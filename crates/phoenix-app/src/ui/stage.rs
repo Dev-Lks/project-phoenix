@@ -5,19 +5,17 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, Context, FontWeight, Hsla, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, Window, div, prelude::*};
 use phoenix_api::rest::stage::{PRIVACY_GUILD_ONLY, StageCall};
 
-use crate::actions::{ADMINISTRATOR, ActionRequest, MANAGE_CHANNELS, MANAGE_ROLES, MOVE_MEMBERS, MUTE_MEMBERS};
+use crate::actions::{ADMINISTRATOR, ActionRequest, MANAGE_CHANNELS, MANAGE_ROLES, MUTE_MEMBERS};
 use crate::app::PhoenixApp;
 use crate::discord_backend::convert::sf;
 use crate::model::{Channel, ChannelKind, Id, VoiceFlags};
 use crate::theme::{generated::idx, z};
 use crate::ui::call_view::{FULLSCREEN, Look, POPOUT, center_button, center_button_ex, glyph, named, section, t, tray_icon};
 use crate::ui::context_menu::{self, MenuItem};
+pub use phoenix_backend::stage::{REQUEST_TO_SPEAK, STAGE_MODERATOR, MENTION_EVERYONE, Rts, rts};
 
-pub const REQUEST_TO_SPEAK: u64 = 1 << 32;
-pub const STAGE_MODERATOR: u64 = MANAGE_CHANNELS | MUTE_MEMBERS | MOVE_MEMBERS;
 pub const SIDEBAR_W: f32 = 320.;
 pub const TOPIC_MAX: usize = 120;
-pub const MENTION_EVERYONE: u64 = 1 << 17;
 pub const NOTIFY_MEMBER_LIMIT: u32 = 50_000;
 
 thread_local! {
@@ -56,23 +54,6 @@ pub fn filter_audience<'a>(query: &str, people: impl IntoIterator<Item = (Id, [&
         .filter(|(_, names)| query.is_empty() || names.iter().any(|n| !n.is_empty() && crate::ui::search_query::fuzzy(query, n)))
         .map(|(u, _)| u)
         .collect()
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Rts {
-    None,
-    Requested,
-    Awaiting,
-    OnStage,
-}
-
-pub fn rts(f: VoiceFlags) -> Rts {
-    match (f.suppress, f.hand.is_some()) {
-        (true, true) => Rts::Requested,
-        (false, true) => Rts::Awaiting,
-        (false, false) => Rts::OnStage,
-        (true, false) => Rts::None,
-    }
 }
 
 fn flags(u: Id) -> VoiceFlags {

@@ -11,12 +11,9 @@ use crate::{
         tooltip::Tipped as _,
     },
 };
+pub use phoenix_backend::rest::guild_tag::{badge_url};
 
 pub const FALLBACK_TAG: &str = "WUMP";
-
-pub fn badge_url(guild: Id, badge: &str, size: u32) -> SharedString {
-    format!("{}/clan-badges/{}/{badge}.png?size={size}", phoenix_api::models::CDN_BASE, guild.0).into()
-}
 
 pub fn tag_of(app: &PhoenixApp, guild: Id) -> Option<(String, Option<String>)> {
     let has_tags = app.backend.guild_features(guild).iter().any(|f| f == "GUILD_TAGS");

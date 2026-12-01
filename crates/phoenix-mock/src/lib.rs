@@ -1,14 +1,19 @@
+pub mod actions_mock;
+pub mod admin_mock;
+pub mod demo_media;
+pub mod server_mock;
+pub mod showcase;
+pub mod stage;
+
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use crate::{
-    backend::*,
-    demo_media::PEOPLE as NAMES,
-    model::*,
-};
+use phoenix_backend::backend::*;
+use crate::demo_media::PEOPLE as NAMES;
+use phoenix_model::*;
 
 pub const ME: Id = Id(1);
 pub const WAVE_DM_PEER: usize = 8;
@@ -67,10 +72,10 @@ struct Inner {
     members: HashMap<Id, Vec<Member>>,
     roles: Vec<(Id, Vec<Role>)>,
     sent_uploads: Vec<Vec<Upload>>,
-    mfa: Option<crate::auth::MfaOptions>,
+    mfa: Option<phoenix_backend::types::auth::MfaOptions>,
     ip_authorized: bool,
     suspended: Option<String>,
-    settings: crate::ui::settings::SyncedSettings,
+    settings: phoenix_backend::types::synced::SyncedSettings,
 }
 
 #[derive(Clone)]
@@ -224,8 +229,8 @@ impl MockBackend {
                         vec![Id(3), Id(4), Id(7)]
                     } else if *cn == "Pair Programming" && gi == 0 {
                         vec![Id(6)]
-                    } else if *cn == "Stage" && gi == 0 && crate::mock_stage::enabled() {
-                        crate::mock_stage::USERS.to_vec()
+                    } else if *cn == "Stage" && gi == 0 && crate::stage::enabled() {
+                        crate::stage::USERS.to_vec()
                     } else {
                         vec![]
                     };
@@ -289,8 +294,8 @@ impl MockBackend {
                     _ => Presence::Online,
                 };
                 let activity = match rng.next() % 5 {
-                    0 => Some(crate::t!("activity.playing_n", n = "Rust")),
-                    1 => Some(crate::t!("activity.listening_n", n = "Spotify")),
+                    0 => Some(phoenix_i18n::t!("activity.playing_n", n = "Rust")),
+                    1 => Some(phoenix_i18n::t!("activity.listening_n", n = "Spotify")),
                     _ => None,
                 };
                 ms.push(Member {
@@ -333,7 +338,7 @@ impl MockBackend {
 
     fn stage_channel(&self) -> Option<Id> {
         let inner = self.inner.lock().ok()?;
-        crate::mock_stage::channel(&inner.channels)
+        crate::stage::channel(&inner.channels)
     }
 
     pub fn sent_uploads(&self) -> Vec<Vec<Upload>> {
@@ -456,12 +461,12 @@ impl MockBackend {
                 ]}]
             });
             if let Ok(m) = serde_json::from_value::<phoenix_api::models::Message>(v) {
-                crate::commands::store::record(&m);
+                phoenix_discord::message_store::record(&m);
             }
         }
         if let Some(ch) = inner.channels.iter().find(|c| c.id == channel && c.name == "showcase" && c.guild == inner.guilds.first().map(|g| g.id)) {
             let (guild, general) = (ch.guild.unwrap_or_default(), inner.channels.iter().find(|c| c.guild == ch.guild && c.name == "general").map_or(channel, |c| c.id));
-            out.extend(crate::mock_showcase::messages(channel, guild, general, &mut inner.next_id, ts));
+            out.extend(crate::showcase::messages(channel, guild, general, &mut inner.next_id, ts));
         }
         out
     }
@@ -492,7 +497,7 @@ impl MockBackend {
             author: ME,
             timestamp: now(),
             attachments: vec![Attachment {
-                url: crate::media::lottie::url(sticker.0),
+                url: phoenix_media::lottie::url(sticker.0),
                 width: 160,
                 height: 160,
                 kind: AttachmentKind::Sticker(StickerFormat::Lottie),
@@ -525,10 +530,10 @@ impl MockBackend {
     }
 }
 
-pub fn mock_suspended_hub(who: &str, now: chrono::DateTime<chrono::Utc>) -> Option<crate::backend::SuspendedHub> {
+pub fn mock_suspended_hub(who: &str, now: chrono::DateTime<chrono::Utc>) -> Option<phoenix_backend::backend::SuspendedHub> {
     let snowflake = |at: chrono::DateTime<chrono::Utc>| ((at.timestamp_millis() - 1_420_070_400_000).max(0) as u64) << 22;
     let day = chrono::Duration::days(1);
-    let v = |at, description: &str, expires, guild: Option<(&str, bool)>| crate::backend::Violation {
+    let v = |at, description: &str, expires, guild: Option<(&str, bool)>| phoenix_backend::backend::Violation {
         id: snowflake(at),
         description: description.into(),
         expires: Some(expires),
@@ -536,15 +541,15 @@ pub fn mock_suspended_hub(who: &str, now: chrono::DateTime<chrono::Utc>) -> Opti
         explainer_link: Some("https://discord.com/safety/platform-manipulation-policy-explainer".to_owned()),
         ..Default::default()
     };
-    let hub = |violations| crate::backend::SuspendedHub { appeal_eligible: true, state: 500, violations, username: "phoenix".into(), ..Default::default() };
+    let hub = |violations| phoenix_backend::backend::SuspendedHub { appeal_eligible: true, state: 500, violations, username: "phoenix".into(), ..Default::default() };
     match who {
         "suspended@phoenix.demo" => {
             let mut spam = v(now - chrono::Duration::hours(3), "Spam", now + day * 90, None);
-            spam.flagged = Some(crate::backend::FlaggedMessage {
+            spam.flagged = Some(phoenix_backend::backend::FlaggedMessage {
                 content: "Free Nitro for everyone, claim it here before it runs out!".into(),
                 attachments: vec!["nitro.png".into()],
             });
-            Some(crate::backend::SuspendedHub {
+            Some(phoenix_backend::backend::SuspendedHub {
                 dsa_eligible: true,
                 ..hub(vec![
                     spam,
@@ -558,14 +563,14 @@ pub fn mock_suspended_hub(who: &str, now: chrono::DateTime<chrono::Utc>) -> Opti
         "coppa@phoenix.demo" | "underage@phoenix.demo" => {
             let mut age = v(now - day * 2, "Underage user", now + day * 365, None);
             age.coppa = true;
-            Some(crate::backend::SuspendedHub { underage_decided: who == "underage@phoenix.demo", ..hub(vec![age]) })
+            Some(phoenix_backend::backend::SuspendedHub { underage_decided: who == "underage@phoenix.demo", ..hub(vec![age]) })
         }
         _ => None,
     }
 }
 
-pub fn mock_mfa(login: &str) -> Option<crate::auth::MfaOptions> {
-    use crate::auth::MfaOptions;
+pub fn mock_mfa(login: &str) -> Option<phoenix_backend::types::auth::MfaOptions> {
+    use phoenix_backend::types::auth::MfaOptions;
     let (name, domain) = login.split_once('@')?;
     if domain != "phoenix.demo" {
         return None;
@@ -579,8 +584,8 @@ pub fn mock_mfa(login: &str) -> Option<crate::auth::MfaOptions> {
     }
 }
 
-pub fn mock_mfa_check(method: crate::auth::MfaMethod, code: &str) -> Result<(), String> {
-    use crate::auth::MfaMethod;
+pub fn mock_mfa_check(method: phoenix_backend::types::auth::MfaMethod, code: &str) -> Result<(), String> {
+    use phoenix_backend::types::auth::MfaMethod;
     match (method, code) {
         (MfaMethod::Totp | MfaMethod::Sms, "123456") | (MfaMethod::Backup, "abcd1234") => Ok(()),
         (_, "999999") => Err("Invalid two-factor auth ticket".into()),
@@ -592,7 +597,7 @@ const DEMO_TAG_GUILD: Id = Id(100);
 pub const MEDIA_CHANNEL: Id = Id(9_160_000);
 const MEDIA_TAGS: [(u64, &str); 3] = [(9_160_101, "Screenshots"), (9_160_102, "Art"), (9_160_103, "Setups")];
 
-fn media_posts(users: &[Id]) -> Vec<crate::commands::ForumPost> {
+fn media_posts(users: &[Id]) -> Vec<phoenix_backend::types::commands::ForumPost> {
     let people = crate::demo_media::PEOPLE;
     let image = |k: usize| {
         let p = &people[k % people.len()];
@@ -623,7 +628,7 @@ fn media_posts(users: &[Id]) -> Vec<crate::commands::ForumPost> {
         .map(|(k, (title, imgs, tags, count))| {
             let thread = Id(9_160_200 + k as u64);
             let author = users.get(k % users.len().max(1) + 1).copied().unwrap_or(ME);
-            crate::commands::ForumPost {
+            phoenix_backend::types::commands::ForumPost {
                 thread,
                 title: (*title).to_string(),
                 tags: tags.iter().map(|t| Id(*t)).collect(),
@@ -651,8 +656,10 @@ fn media_posts(users: &[Id]) -> Vec<crate::commands::ForumPost> {
 const DEMO_INVITE: &str = "phoenix-demo";
 
 impl Backend for MockBackend {
-    fn nav(&self, req: crate::ui::home::data::NavRequest) -> BoxFuture<crate::ui::home::data::NavReply> {
-        use crate::ui::home::data::{InvitePreview, NavReply, NavRequest};
+    fn nav(&self, req: phoenix_backend::types::home::NavRequest) -> BoxFuture<phoenix_backend::types::home::NavReply> {
+        use phoenix_backend::types::home::InvitePreview;
+        use phoenix_backend::types::home::NavReply;
+        use phoenix_backend::types::home::NavRequest;
         match req {
             NavRequest::FetchInvite(code) if code == DEMO_INVITE => {
                 let inner = self.inner.clone();
@@ -670,26 +677,26 @@ impl Backend for MockBackend {
                     }))
                 })
             }
-            _ => Box::pin(async { Err(BackendError(crate::t!("backend.offline").to_string())) }),
+            _ => Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.offline").to_string())) }),
         }
     }
     fn is_media_channel(&self, channel: Id) -> bool {
         channel == MEDIA_CHANNEL
     }
 
-    fn forum_tags(&self, forum: Id) -> Vec<crate::commands::ForumTag> {
+    fn forum_tags(&self, forum: Id) -> Vec<phoenix_backend::types::commands::ForumTag> {
         if forum != MEDIA_CHANNEL {
             return Vec::new();
         }
-        MEDIA_TAGS.iter().map(|(id, name)| crate::commands::ForumTag { id: Id(*id), name: (*name).into(), emoji: None, moderated: false }).collect()
+        MEDIA_TAGS.iter().map(|(id, name)| phoenix_backend::types::commands::ForumTag { id: Id(*id), name: (*name).into(), emoji: None, moderated: false }).collect()
     }
 
-    fn load_settings(&self) -> BoxFuture<crate::ui::settings::SyncedSettings> {
+    fn load_settings(&self) -> BoxFuture<phoenix_backend::types::synced::SyncedSettings> {
         let settings = self.inner.lock().unwrap().settings.clone();
         Box::pin(async move { Ok(settings) })
     }
 
-    fn save_settings(&self, patch: crate::ui::settings::SettingsPatch) -> BoxFuture<crate::ui::settings::SyncedSettings> {
+    fn save_settings(&self, patch: phoenix_backend::types::synced::SettingsPatch) -> BoxFuture<phoenix_backend::types::synced::SyncedSettings> {
         let mut inner = self.inner.lock().unwrap();
         inner.settings.apply(&patch);
         let settings = inner.settings.clone();
@@ -740,8 +747,8 @@ impl Backend for MockBackend {
         ]);
         Box::pin(async move { Ok(v) })
     }
-    fn notify_prefs(&self) -> Option<crate::notifications::NotifyPrefs> {
-        let mut p = crate::notifications::NotifyPrefs::default();
+    fn notify_prefs(&self) -> Option<phoenix_backend::types::notify_prefs::NotifyPrefs> {
+        let mut p = phoenix_backend::types::notify_prefs::NotifyPrefs::default();
         p.update(&serde_json::json!({
             "guild_id": "100",
             "message_notifications": 1,
@@ -752,16 +759,18 @@ impl Backend for MockBackend {
             ],
         }));
         if let Ok(g) = std::env::var("PHX_MOCK_OPT_IN") {
-            p.update(&serde_json::json!({"guild_id": g, "flags": crate::notifications::OPT_IN_CHANNELS_ON, "channel_overrides": []}));
+            p.update(&serde_json::json!({"guild_id": g, "flags": phoenix_backend::types::notify_prefs::OPT_IN_CHANNELS_ON, "channel_overrides": []}));
         }
         Some(p)
     }
-    fn games(&self, ids: Vec<u64>) -> BoxFuture<Vec<crate::ui::profile_games::Game>> {
-        let games = ids.into_iter().filter(|i| *i == 50).map(|id| crate::ui::profile_games::Game { id, name: "Ferris Quest".into(), cover: None, icon: Some(NAMES[5].avatar_url().into()) }).collect();
+    fn games(&self, ids: Vec<u64>) -> BoxFuture<Vec<phoenix_backend::types::profile_games::Game>> {
+        let games = ids.into_iter().filter(|i| *i == 50).map(|id| phoenix_backend::types::profile_games::Game { id, name: "Ferris Quest".into(), cover: None, icon: Some(NAMES[5].avatar_url().into()) }).collect();
         Box::pin(async move { Ok(games) })
     }
-    fn game_widgets(&self, user: Id) -> BoxFuture<Vec<crate::ui::profile_games::GameWidget>> {
-        use crate::ui::profile_games::{Game, GameWidget, Kind};
+    fn game_widgets(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::profile_games::GameWidget>> {
+        use phoenix_backend::types::profile_games::Game;
+        use phoenix_backend::types::profile_games::GameWidget;
+        use phoenix_backend::types::profile_games::Kind;
         let g = |id: u64, n: &str| Game { id, name: n.to_owned().into(), cover: None, icon: None };
         let icon = |id: u64, n: &str, who: usize| Game { icon: Some(NAMES[who].avatar_url().into()), ..g(id, n) };
         let widgets = if user == Id(2) {
@@ -783,8 +792,9 @@ impl Backend for MockBackend {
         };
         Box::pin(async move { Ok(widgets) })
     }
-    fn wishlist(&self, user: Id) -> BoxFuture<Vec<crate::ui::profile_wishlist::WishItem>> {
-        use crate::ui::profile_wishlist::{WishItem, parse_ms};
+    fn wishlist(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::wishlist::WishItem>> {
+        use phoenix_backend::types::wishlist::WishItem;
+        use phoenix_backend::types::wishlist::parse_ms;
         let it = |sku: &str, name: &str, at: &str| WishItem {
             name: name.to_owned().into(),
             image: sku.parse::<usize>().ok().map(|i| NAMES[i % NAMES.len()].avatar_url().into()),
@@ -804,7 +814,7 @@ impl Backend for MockBackend {
         Box::pin(async move { Ok(items) })
     }
     fn wishlist_acked(&self, user: Id) -> BoxFuture<Option<i64>> {
-        let at = (user == Id(2)).then(|| crate::ui::profile_wishlist::parse_ms("2026-11-01T00:00:00+00:00")).flatten();
+        let at = (user == Id(2)).then(|| phoenix_backend::types::wishlist::parse_ms("2026-11-01T00:00:00+00:00")).flatten();
         Box::pin(async move { Ok(at) })
     }
     fn nitro_tier(&self) -> Option<u8> {
@@ -826,13 +836,13 @@ impl Backend for MockBackend {
         })
     }
 
-    fn user_profile(&self, user: Id, _guild: Option<Id>) -> BoxFuture<crate::presence::Profile> {
+    fn user_profile(&self, user: Id, _guild: Option<Id>) -> BoxFuture<phoenix_backend::types::presence::Profile> {
         let private = user == Id(2) && dm_peer_state().as_deref() == Some("private");
         Box::pin(async move {
             if private {
-                Ok(crate::presence::Profile { user, private: true, created: 1_600_000_000, ..Default::default() })
+                Ok(phoenix_backend::types::presence::Profile { user, private: true, created: 1_600_000_000, ..Default::default() })
             } else {
-                Err(BackendError(crate::t!("backend.profiles_unavailable").to_string()))
+                Err(BackendError(phoenix_i18n::t!("backend.profiles_unavailable").to_string()))
             }
         })
     }
@@ -849,7 +859,7 @@ impl Backend for MockBackend {
     }
     fn quest_decision(&self) -> BoxFuture<serde_json::Value> {
         let v = (std::env::var("PHX_MOCK_QUEST").as_deref() == Ok("new")).then(|| {
-            serde_json::json!({"creative": {"creative_type": 1, "creative_content": {"id": "2", "expires_at": "2999-01-01T00:00:00+00:00", "assets": {"hero": crate::ui::quests_page::HERO_ART},
+            serde_json::json!({"creative": {"creative_type": 1, "creative_content": {"id": "2", "expires_at": "2999-01-01T00:00:00+00:00", "assets": {"hero": phoenix_backend::rest::quests::HERO_ART},
                 "messages": {"quest_name": "Ferris Quest", "game_title": "Ferris Quest", "game_publisher": "Phoenix"},
                 "rewards_config": {"rewards": [{"type": 4, "orb_quantity": 700, "messages": {"name": "700 Orbs"}}]},
                 "task_config_v2": {"tasks": {"PLAY_ON_DESKTOP": {"target": 900}}}}}, "user_status": null})
@@ -865,7 +875,7 @@ impl Backend for MockBackend {
         Box::pin(async move { Ok(v.or(enrolled).unwrap_or(serde_json::Value::Null)) })
     }
     fn emoji_source(&self, emoji: Id) -> BoxFuture<serde_json::Value> {
-        let v = crate::mock_showcase::emoji_source(emoji.0);
+        let v = crate::showcase::emoji_source(emoji.0);
         Box::pin(async move { Ok(v) })
     }
     fn send_sticker(&self, channel: Id, sticker: Id) -> BoxFuture<()> {
@@ -875,7 +885,7 @@ impl Backend for MockBackend {
         self.push_sticker(channel, sticker)
     }
     fn sticker_json(&self, sticker: Id, guild: bool) -> BoxFuture<serde_json::Value> {
-        let v = crate::mock_showcase::sticker_json(sticker.0, guild);
+        let v = crate::showcase::sticker_json(sticker.0, guild);
         Box::pin(async move { Ok(v) })
     }
     fn premium_tier2(&self) -> bool {
@@ -884,24 +894,24 @@ impl Backend for MockBackend {
     fn has_premium(&self) -> bool {
         std::env::var_os("PHX_NO_PREMIUM").is_none()
     }
-    fn subscriptions(&self) -> BoxFuture<Option<crate::ui::settings::subscriptions::Subs>> {
-        use crate::ui::settings::subscriptions as sub;
+    fn subscriptions(&self) -> BoxFuture<Option<phoenix_settings_ui::subscriptions::Subs>> {
+        
         let has_nitro = self.nitro_tier() == Some(2);
         let users: Vec<User> = self.inner.lock().map(|i| i.users.iter().take(6).cloned().collect()).unwrap_or_default();
         Box::pin(async move {
-            let mut members: Vec<sub::Member> = users.into_iter().enumerate().map(|(k, user)| sub::Member { owner: k == 1, me: user.id == ME, user }).collect();
+            let mut members: Vec<phoenix_settings_ui::subscriptions::Member> = users.into_iter().enumerate().map(|(k, user)| phoenix_settings_ui::subscriptions::Member { owner: k == 1, me: user.id == ME, user }).collect();
             members.sort_by_key(|m| !m.owner);
-            let credits = vec![sub::Credit { plan: "sp.su.plan_basic_month", tier: 0, months: 1 }];
-            let personal = has_nitro.then(|| sub::Subscription {
+            let credits = vec![phoenix_settings_ui::subscriptions::Credit { plan: "sp.su.plan_basic_month", tier: 0, months: 1 }];
+            let personal = has_nitro.then(|| phoenix_settings_ui::subscriptions::Subscription {
                 plan: "sp.su.plan_nitro_month",
                 tier: 2,
                 period_end: chrono::DateTime::from_timestamp(now() + 30 * 86_400, 0).map(|d| d.fixed_offset()),
                 canceled: false,
             }).into_iter().collect();
-            Ok(Some(sub::Subs { squad: has_nitro.then_some(sub::Squad { members }), credits, personal: Some(personal) }))
+            Ok(Some(phoenix_settings_ui::subscriptions::Subs { squad: has_nitro.then_some(phoenix_settings_ui::subscriptions::Squad { members }), credits, personal: Some(personal) }))
         })
     }
-    fn update_profile(&self, _guild: Option<Id>, _patch: crate::ui::settings::profile_editor::ProfilePatch) -> BoxFuture<()> {
+    fn update_profile(&self, _guild: Option<Id>, _patch: phoenix_backend::types::profile_editor::ProfilePatch) -> BoxFuture<()> {
         Box::pin(async { Ok(()) })
     }
     fn set_event_sink(&self, sink: EventSink) {
@@ -914,7 +924,7 @@ impl Backend for MockBackend {
         self.inner.lock().is_ok_and(|i| i.mfa.is_some())
     }
 
-    fn mfa_options(&self) -> crate::auth::MfaOptions {
+    fn mfa_options(&self) -> phoenix_backend::types::auth::MfaOptions {
         self.inner.lock().ok().and_then(|i| i.mfa).unwrap_or_default()
     }
 
@@ -944,14 +954,14 @@ impl Backend for MockBackend {
         self.delayed(|| ())
     }
 
-    fn suspended_hub(&self) -> BoxFuture<crate::backend::SuspendedHub> {
+    fn suspended_hub(&self) -> BoxFuture<phoenix_backend::backend::SuspendedHub> {
         let who = self.inner.lock().ok().and_then(|i| i.suspended.clone());
         let wait = self.delayed(|| ());
         Box::pin(async move {
             wait.await?;
             match who.as_deref() {
-                Some(w) => mock_suspended_hub(w, chrono::Utc::now()).ok_or_else(|| BackendError(crate::backend::SUSPENDED_EXPIRED.into())),
-                None => Err(BackendError(crate::backend::SUSPENDED_EXPIRED.into())),
+                Some(w) => mock_suspended_hub(w, chrono::Utc::now()).ok_or_else(|| BackendError(phoenix_backend::backend::SUSPENDED_EXPIRED.into())),
+                None => Err(BackendError(phoenix_backend::backend::SUSPENDED_EXPIRED.into())),
             }
         })
     }
@@ -969,7 +979,7 @@ impl Backend for MockBackend {
             wait.await?;
             match who.as_deref() {
                 Some("suspended@phoenix.demo" | "coppa@phoenix.demo") => Ok(()),
-                _ => Err(BackendError(crate::t!("login.appeal.error").to_string())),
+                _ => Err(BackendError(phoenix_i18n::t!("login.appeal.error").to_string())),
             }
         })
     }
@@ -978,7 +988,7 @@ impl Backend for MockBackend {
         self.delayed(|| "+*******1234".to_owned())
     }
 
-    fn login_mfa(&self, method: crate::auth::MfaMethod, code: String) -> BoxFuture<ReadyData> {
+    fn login_mfa(&self, method: phoenix_backend::types::auth::MfaMethod, code: String) -> BoxFuture<ReadyData> {
         if let Err(e) = mock_mfa_check(method, &code) {
             let wait = self.delayed(|| ());
             return Box::pin(async move {
@@ -1001,14 +1011,14 @@ impl Backend for MockBackend {
         let ip_ok = inner.lock().is_ok_and(|i| i.ip_authorized);
         if let Credentials::Password { login, undelete, .. } = &creds
             && let Some(status) = match login.as_str() {
-                "disabled@phoenix.demo" if !undelete => Some(crate::backend::AccountStatus::Disabled),
-                "deleted@phoenix.demo" if !undelete => Some(crate::backend::AccountStatus::ScheduledForDeletion),
-                "location@phoenix.demo" if !ip_ok => Some(crate::backend::AccountStatus::PhoneAuthorization),
-                "suspended@phoenix.demo" | "suspended-expired@phoenix.demo" | "coppa@phoenix.demo" | "underage@phoenix.demo" => Some(crate::backend::AccountStatus::Suspended),
+                "disabled@phoenix.demo" if !undelete => Some(phoenix_backend::backend::AccountStatus::Disabled),
+                "deleted@phoenix.demo" if !undelete => Some(phoenix_backend::backend::AccountStatus::ScheduledForDeletion),
+                "location@phoenix.demo" if !ip_ok => Some(phoenix_backend::backend::AccountStatus::PhoneAuthorization),
+                "suspended@phoenix.demo" | "suspended-expired@phoenix.demo" | "coppa@phoenix.demo" | "underage@phoenix.demo" => Some(phoenix_backend::backend::AccountStatus::Suspended),
                 _ => None,
             }
         {
-            if status == crate::backend::AccountStatus::Suspended
+            if status == phoenix_backend::backend::AccountStatus::Suspended
                 && let Ok(mut i) = inner.lock()
             {
                 i.suspended = Some(login.clone());
@@ -1025,7 +1035,7 @@ impl Backend for MockBackend {
             let wait = self.delayed(|| ());
             return Box::pin(async move {
                 wait.await?;
-                let msg = crate::t!("login.invalid").to_string();
+                let msg = phoenix_i18n::t!("login.invalid").to_string();
                 Err(BackendError::fields(Some(msg.clone()), Some(msg)))
             });
         }
@@ -1050,13 +1060,13 @@ impl Backend for MockBackend {
             let peer = dm_peer_state();
             let rels: Vec<_> = (1..NAMES.len().min(15) as u64)
                 .filter(|n| *n != 1 || peer.is_none() || peer.as_deref() == Some("incoming"))
-                .map(|n| crate::ui::home::data::Relationship {
+                .map(|n| phoenix_backend::types::home::Relationship {
                     user: Id(n + 1),
                     kind: match n {
-                        1 if peer.as_deref() == Some("incoming") => crate::ui::home::data::RelationshipKind::Incoming,
-                        12 => crate::ui::home::data::RelationshipKind::Incoming,
-                        13 => crate::ui::home::data::RelationshipKind::Outgoing,
-                        _ => crate::ui::home::data::RelationshipKind::Friend,
+                        1 if peer.as_deref() == Some("incoming") => phoenix_backend::types::home::RelationshipKind::Incoming,
+                        12 => phoenix_backend::types::home::RelationshipKind::Incoming,
+                        13 => phoenix_backend::types::home::RelationshipKind::Outgoing,
+                        _ => phoenix_backend::types::home::RelationshipKind::Friend,
                     },
                     nickname: None,
                     since: Some(1_700_000_000),
@@ -1066,20 +1076,20 @@ impl Backend for MockBackend {
                 })
                 .collect();
             if matches!(peer.as_deref(), Some("game" | "provisional")) {
-                self.emit_later(Duration::from_millis(35), || AppEvent::Nav(crate::ui::home::data::NavEvent::GameRequests(vec![(Id(2), Id(50))])));
+                self.emit_later(Duration::from_millis(35), || AppEvent::Nav(phoenix_backend::types::home::NavEvent::GameRequests(vec![(Id(2), Id(50))])));
             }
             self.emit_later(Duration::from_millis(30), move || {
-                AppEvent::Nav(crate::ui::home::data::NavEvent::Snapshot {
+                AppEvent::Nav(phoenix_backend::types::home::NavEvent::Snapshot {
                     relationships: rels,
                     folders: if std::env::var_os("PHX_MOCK_FOLDERS").is_some() {
                         vec![
-                            crate::ui::home::data::GuildFolder {
+                            phoenix_backend::types::home::GuildFolder {
                                 id: Some(1),
                                 name: Some("Desktop".into()),
                                 color: Some(0x5865F2),
                                 guilds: (104..108).map(Id).collect(),
                             },
-                            crate::ui::home::data::GuildFolder { id: Some(2), name: None, color: None, guilds: vec![Id(108), Id(109)] },
+                            phoenix_backend::types::home::GuildFolder { id: Some(2), name: None, color: None, guilds: vec![Id(108), Id(109)] },
                         ]
                     } else {
                         vec![]
@@ -1091,9 +1101,9 @@ impl Backend for MockBackend {
                 })
             });
         }
-        let stage = if ok && crate::mock_stage::enabled() { self.stage_channel() } else { None };
+        let stage = if ok && crate::stage::enabled() { self.stage_channel() } else { None };
         if let Some(stage) = stage {
-            for (user, flags) in crate::mock_stage::seed(stage) {
+            for (user, flags) in crate::stage::seed(stage) {
                 self.emit_later(Duration::from_millis(40), move || AppEvent::VoiceFlags { user, flags });
             }
         }
@@ -1153,8 +1163,8 @@ impl Backend for MockBackend {
                 self.emit_later(Duration::from_millis(60), move || AppEvent::GuildMembers { guild: g, members });
                 let games = ["Hearts of Iron IV", "Fortnite", "VALORANT"];
                 for (k, user) in playing.into_iter().enumerate() {
-                    let activities = vec![crate::presence::Activity {
-                        kind: crate::presence::ActivityKind::Playing,
+                    let activities = vec![phoenix_backend::types::presence::Activity {
+                        kind: phoenix_backend::types::presence::ActivityKind::Playing,
                         name: games[k].into(),
                         details: None,
                         state: None,
@@ -1207,7 +1217,7 @@ impl Backend for MockBackend {
         })
     }
 
-    fn inbox_unreads(&self, guild_order: &[Id]) -> Vec<crate::ui::inbox_unreads::Entry> {
+    fn inbox_unreads(&self, guild_order: &[Id]) -> Vec<phoenix_inbox_ui::inbox_unreads::Entry> {
         if !mock_unreads() {
             return Vec::new();
         }
@@ -1230,7 +1240,7 @@ impl Backend for MockBackend {
                     id: Id(last.id.0 - 1),
                     channel: first,
                     author: tagged,
-                    attachments: vec![crate::model::Attachment { kind: crate::model::AttachmentKind::Sticker(Default::default()), ..Default::default() }],
+                    attachments: vec![phoenix_model::Attachment { kind: phoenix_model::AttachmentKind::Sticker(Default::default()), ..Default::default() }],
                     ..Default::default()
                 };
                 if last.author == tagged {
@@ -1248,10 +1258,10 @@ impl Backend for MockBackend {
             .zip([46usize, 4, 9, 3, 12, 6])
             .filter_map(|((channel, guild), n)| {
                 let h = Self::history(&mut i, channel);
-                Some(crate::ui::inbox_unreads::Entry {
+                Some(phoenix_inbox_ui::inbox_unreads::Entry {
                     channel,
                     guild,
-                    kind: crate::ui::inbox_unreads::Kind::Messages,
+                    kind: phoenix_inbox_ui::inbox_unreads::Kind::Messages,
                     oldest_read: h.get(h.len().checked_sub(n + 1)?)?.id,
                     newest: h.last()?.id,
                     mentions: u32::from(channel == picks_first),
@@ -1279,7 +1289,7 @@ impl Backend for MockBackend {
         let atts: Vec<Attachment> = files
             .iter()
             .map(|f| {
-                let image = crate::ui::chat::state::is_image_name(&f.filename).is_some();
+                let image = phoenix_chat_ui::state::is_image_name(&f.filename).is_some();
                 Attachment {
                     filename: f.filename.clone().into(),
                     size: f.bytes.len() as u64,
@@ -1384,15 +1394,15 @@ impl Backend for MockBackend {
             user: ME,
             own: true,
         });
-        if channel.is_some() && crate::mock_stage::enabled() && channel == self.stage_channel() {
-            let flags = crate::mock_stage::join(ME);
+        if channel.is_some() && crate::stage::enabled() && channel == self.stage_channel() {
+            let flags = crate::stage::join(ME);
             self.emit_later(Duration::from_millis(55), move || AppEvent::VoiceFlags { user: ME, flags });
         }
         if channel.is_some() {
             self.emit_later(Duration::from_millis(60), || {
-                AppEvent::Voice(crate::voice::VoiceUiEvent::Status(crate::voice::VoiceStatus::Connected))
+                AppEvent::Voice(phoenix_backend::types::voice::VoiceUiEvent::Status(phoenix_backend::types::voice::VoiceStatus::Connected))
             });
-            self.emit_later(Duration::from_millis(70), || AppEvent::Voice(crate::voice::VoiceUiEvent::Ping(38)));
+            self.emit_later(Duration::from_millis(70), || AppEvent::Voice(phoenix_backend::types::voice::VoiceUiEvent::Ping(38)));
         }
         Box::pin(async { Ok(()) })
     }
@@ -1403,24 +1413,24 @@ impl Backend for MockBackend {
         self.emit_later(Duration::from_millis(20), move || AppEvent::MessageDelete { channel, id });
         Box::pin(async { Ok(()) })
     }
-    fn action(&self, req: crate::actions::ActionRequest) -> BoxFuture<crate::actions::ActionReply> {
-        if let crate::actions::ActionRequest::Stage(call) = &req
-            && crate::mock_stage::enabled()
+    fn action(&self, req: phoenix_backend::types::actions::ActionRequest) -> BoxFuture<phoenix_backend::types::actions::ActionReply> {
+        if let phoenix_backend::types::actions::ActionRequest::Stage(call) = &req
+            && crate::stage::enabled()
         {
-            for (user, flags) in crate::mock_stage::on_call(ME, call) {
+            for (user, flags) in crate::stage::on_call(ME, call) {
                 self.emit_later(Duration::from_millis(30), move || AppEvent::VoiceFlags { user, flags });
             }
         }
         let users = self.inner.lock().unwrap().users.clone();
-        Box::pin(async move { crate::actions::mock::reply(req, users) })
+        Box::pin(async move { crate::actions_mock::reply(req, users) })
     }
 
     fn channel_permissions(&self, channel: Id) -> Option<u64> {
-        (crate::mock_stage::enabled() && self.stage_channel() == Some(channel)).then_some(crate::ui::stage::STAGE_MODERATOR | crate::ui::stage::REQUEST_TO_SPEAK | crate::ui::stage::MENTION_EVERYONE)
+        (crate::stage::enabled() && self.stage_channel() == Some(channel)).then_some(phoenix_backend::stage::STAGE_MODERATOR | phoenix_backend::stage::REQUEST_TO_SPEAK | phoenix_backend::stage::MENTION_EVERYONE)
     }
 
     fn everyone_overwrite(&self, channel: Id) -> Option<(u64, u64, u64)> {
-        (crate::mock_stage::enabled() && self.stage_channel() == Some(channel)).then_some((crate::ui::stage::REQUEST_TO_SPEAK, crate::ui::stage::REQUEST_TO_SPEAK, 0))
+        (crate::stage::enabled() && self.stage_channel() == Some(channel)).then_some((phoenix_backend::stage::REQUEST_TO_SPEAK, phoenix_backend::stage::REQUEST_TO_SPEAK, 0))
     }
 
     fn guild_features(&self, guild: Id) -> Vec<String> {
@@ -1454,7 +1464,7 @@ impl Backend for MockBackend {
         })
     }
 
-    fn search_messages(&self, req: crate::ui::search::SearchRequest) -> BoxFuture<crate::ui::search::SearchPage> {
+    fn search_messages(&self, req: phoenix_backend::types::search::SearchRequest) -> BoxFuture<phoenix_backend::types::search::SearchPage> {
         let inner = self.inner.clone();
         self.delayed(move || {
             let Ok(i) = inner.lock() else { return Default::default() };
@@ -1464,12 +1474,14 @@ impl Backend for MockBackend {
             hits.sort_by_key(|m| std::cmp::Reverse(m.id.0));
             let total = hits.len() as u32;
             hits.truncate(25);
-            crate::ui::search::SearchPage { total, messages: hits, indexing: None, threads: Vec::new() }
+            phoenix_backend::types::search::SearchPage { total, messages: hits, indexing: None, threads: Vec::new() }
         })
     }
 
-    fn parity(&self, req: crate::commands::ParityRequest) -> BoxFuture<crate::commands::ParityReply> {
-        use crate::commands::{ForumPost, ParityReply, ParityRequest};
+    fn parity(&self, req: phoenix_backend::types::commands::ParityRequest) -> BoxFuture<phoenix_backend::types::commands::ParityReply> {
+        use phoenix_backend::types::commands::ForumPost;
+        use phoenix_backend::types::commands::ParityReply;
+        use phoenix_backend::types::commands::ParityRequest;
         match req {
             ParityRequest::ForumPosts { forum, .. } if forum == MEDIA_CHANNEL => {
                 let inner = self.inner.clone();
@@ -1509,7 +1521,7 @@ impl Backend for MockBackend {
             ParityRequest::ScheduledEvents { .. } => Box::pin(async {
                 let now = now();
                 Ok(ParityReply::Events(vec![
-                    crate::commands::GuildEvent {
+                    phoenix_backend::types::events::GuildEvent {
                         id: Id(9_000_001),
                         name: "Community game night".into(),
                         description: "Bring a friend, we play until midnight.".into(),
@@ -1519,7 +1531,7 @@ impl Backend for MockBackend {
                         user_count: 12,
                         ..Default::default()
                     },
-                    crate::commands::GuildEvent {
+                    phoenix_backend::types::events::GuildEvent {
                         id: Id(9_000_002),
                         name: "Release party".into(),
                         start: now - 600,
@@ -1530,9 +1542,13 @@ impl Backend for MockBackend {
                 ]))
             }),
             ParityRequest::ServerGuide { guild } => {
-                let chans: Vec<Id> = self.inner.lock().map(|i| i.channels.iter().filter(|c| c.guild == Some(guild) && c.kind == crate::model::ChannelKind::Text).map(|c| c.id).take(2).collect()).unwrap_or_default();
+                let chans: Vec<Id> = self.inner.lock().map(|i| i.channels.iter().filter(|c| c.guild == Some(guild) && c.kind == phoenix_model::ChannelKind::Text).map(|c| c.id).take(2).collect()).unwrap_or_default();
                 Box::pin(async move {
-                    use crate::commands::guide::{GuideEmoji, GuideEntry, GuideTrait, GuildGuide, GuildProfile};
+                    use phoenix_backend::types::guide::GuideEmoji;
+                    use phoenix_backend::types::guide::GuideEntry;
+                    use phoenix_backend::types::guide::GuideTrait;
+                    use phoenix_backend::types::guide::GuildGuide;
+                    use phoenix_backend::types::guide::GuildProfile;
                     let entry = |channel: Id, title: &str, description: &str| GuideEntry { channel, title: title.into(), description: description.into(), ..Default::default() };
                     let mut resources = Vec::new();
                     if let Some(&c) = chans.first() {
@@ -1557,14 +1573,16 @@ impl Backend for MockBackend {
                     })))
                 })
             }
-            _ => Box::pin(async { Err(crate::backend::BackendError("Not available offline.".into())) }),
+            _ => Box::pin(async { Err(phoenix_backend::backend::BackendError("Not available offline.".into())) }),
         }
     }
 
-    fn guild_profile(&self, guild: Id) -> BoxFuture<crate::commands::guide::GuildProfile> {
+    fn guild_profile(&self, guild: Id) -> BoxFuture<phoenix_backend::types::guide::GuildProfile> {
         let g = self.inner.lock().ok().and_then(|i| i.guilds.iter().find(|g| g.id == guild).cloned());
         Box::pin(async move {
-            use crate::commands::guide::{GuideEmoji, GuideTrait, GuildProfile};
+            use phoenix_backend::types::guide::GuideEmoji;
+            use phoenix_backend::types::guide::GuideTrait;
+            use phoenix_backend::types::guide::GuildProfile;
             let tr = |label: &str, emoji: &str| GuideTrait {
                 label: label.into(),
                 emoji: GuideEmoji { name: Some(emoji.into()), ..Default::default() },
@@ -1615,10 +1633,21 @@ impl Backend for MockBackend {
     }
 }
 
+#[cfg(all(test, target_os = "linux"))]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static ARM_BEFORE_MAIN: extern "C" fn() = {
+    extern "C" fn arm_before_main() {
+        phoenix_api::paths::sandbox();
+        phoenix_i18n::use_test_defaults();
+    }
+    arm_before_main
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::settings::{SettingsPatch, synced_map};
+    use phoenix_backend::types::synced::SettingsPatch;
 
     #[test]
     fn every_demo_tag_has_a_badge() {
@@ -1645,7 +1674,7 @@ mod tests {
 
     #[test]
     fn demo_server_badge_resolves_to_a_real_cdn_badge() {
-        let fake = crate::ui::modals::guild_tag::badge_url(DEMO_TAG_GUILD, crate::demo_media::SERVER_TAG_BADGE, 32);
+        let fake = phoenix_backend::rest::guild_tag::badge_url(DEMO_TAG_GUILD, crate::demo_media::SERVER_TAG_BADGE, 32);
         assert_eq!(crate::demo_media::alias(&fake), Some(crate::demo_media::server_badge_url(32)));
         assert_eq!(crate::demo_media::alias(&crate::demo_media::server_badge_url(16)), None);
     }
@@ -1654,26 +1683,27 @@ mod tests {
     fn settings_writes_apply_offline() {
         let b = MockBackend::new();
         let m = Default::default();
-        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto("data-sponsored", synced_map::bool_wire(&m, "data-sponsored", false)))).unwrap();
+        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto("data-sponsored", phoenix_backend::types::synced_map::bool_wire(&m, "data-sponsored", false)))).unwrap();
         assert!(!s.flag("data-sponsored"));
-        assert!(synced_map::disabled(&s.proto, s.compact, "data-third"));
-        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto("share-profile", synced_map::pick_wire("share-profile", 2)))).unwrap();
+        assert!(phoenix_backend::types::synced_map::disabled(&s.proto, s.compact, "data-third"));
+        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto("share-profile", phoenix_backend::types::synced_map::pick_wire("share-profile", 2)))).unwrap();
         assert_eq!(s.pick("share-profile"), 2);
         assert_eq!(s.proto.get("share-profile"), Some(&1), "FRIENDS_ONLY on the wire");
-        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto("push-delay", synced_map::pick_wire("push-delay", 9)))).unwrap();
+        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto("push-delay", phoenix_backend::types::synced_map::pick_wire("push-delay", 9)))).unwrap();
         assert_eq!(s.proto.get("push-delay"), Some(&600));
         let s = futures::executor::block_on(b.save_settings(SettingsPatch::Rest("e-tips", true))).unwrap();
         assert!(s.flag("e-tips"));
         let s = futures::executor::block_on(b.save_settings(SettingsPatch::Rest("e-family", true))).unwrap();
         let s2 = futures::executor::block_on(b.save_settings(SettingsPatch::UnsubscribeMarketing)).unwrap();
-        assert!(crate::ui::settings::synced_map::MARKETING_EMAILS.iter().all(|id| !s2.flag(id)));
+        assert!(phoenix_backend::types::synced_map::MARKETING_EMAILS.iter().all(|id| !s2.flag(id)));
         assert!(s.flag("e-family") && s2.flag("e-family"));
-        assert_eq!(crate::ui::settings::synced_map::marketing_categories(), ["communication", "social", "updates_and_announcements", "tips", "recommendations_and_events"]);
+        assert_eq!(phoenix_backend::types::synced_map::marketing_categories(), ["communication", "social", "updates_and_announcements", "tips", "recommendations_and_events"]);
     }
 
     #[test]
     fn mock_mfa_walks_the_login_flow() {
-        use crate::auth::{MfaMethod, MfaOptions};
+        use phoenix_backend::types::auth::MfaMethod;
+        use phoenix_backend::types::auth::MfaOptions;
         let b = MockBackend::synchronous();
         let pw = |login: &str| Credentials::Password { login: login.into(), password: "pw".into(), undelete: false };
         let first = futures::executor::block_on(b.login(pw("totp@phoenix.demo")));
@@ -1692,7 +1722,7 @@ mod tests {
 
     #[test]
     fn mock_phone_and_suspended_logins() {
-        use crate::backend::AccountStatus;
+        use phoenix_backend::backend::AccountStatus;
         let b = MockBackend::synchronous();
         let pw = |login: &str| Credentials::Password { login: login.into(), password: "pw".into(), undelete: false };
         let phone = futures::executor::block_on(b.login(pw("location@phoenix.demo"))).err().unwrap();
@@ -1714,12 +1744,12 @@ mod tests {
         futures::executor::block_on(b.request_suspended_review(active[0].id, Some(3), "note".into())).unwrap();
         b.close_suspended();
         assert!(futures::executor::block_on(b.request_suspended_review(active[0].id, Some(0), String::new())).is_err());
-        assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, crate::backend::SUSPENDED_EXPIRED);
+        assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, phoenix_backend::backend::SUSPENDED_EXPIRED);
         futures::executor::block_on(b.login(pw("underage@phoenix.demo"))).err().unwrap();
         let hub = futures::executor::block_on(b.suspended_hub()).unwrap();
         assert!(hub.underage_decided && hub.violations[0].coppa);
         futures::executor::block_on(b.login(pw("suspended-expired@phoenix.demo"))).err().unwrap();
-        assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, crate::backend::SUSPENDED_EXPIRED);
+        assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, phoenix_backend::backend::SUSPENDED_EXPIRED);
         assert_eq!(AccountStatus::from_code(70007), Some(AccountStatus::PhoneAuthorization));
         for s in [AccountStatus::Disabled, AccountStatus::ScheduledForDeletion, AccountStatus::PhoneAuthorization, AccountStatus::Suspended] {
             assert_eq!(BackendError::account(s).account_status(), Some(s));
@@ -1728,7 +1758,7 @@ mod tests {
 
     #[test]
     fn mock_account_status_screens() {
-        use crate::backend::AccountStatus;
+        use phoenix_backend::backend::AccountStatus;
         let b = MockBackend::synchronous();
         let pw = |login: &str, undelete| Credentials::Password { login: login.into(), password: "pw".into(), undelete };
         let disabled = futures::executor::block_on(b.login(pw("disabled@phoenix.demo", false))).err().unwrap();
@@ -1752,7 +1782,7 @@ mod tests {
         let posts = media_posts(&[Id(1), Id(2), Id(3)]);
         assert!(posts.iter().all(|p| p.first_message.as_ref().is_some_and(|m| !m.attachments.is_empty())));
         assert!(posts.iter().any(|p| p.first_message.as_ref().is_some_and(|m| m.attachments.len() > 4)));
-        assert!(posts.iter().flat_map(|p| p.first_message.iter().flat_map(|m| m.attachments.iter())).any(crate::ui::forum::is_gif));
+        assert!(posts.iter().flat_map(|p| p.first_message.iter().flat_map(|m| m.attachments.iter())).any(phoenix_backend::file_types::is_gif));
         let mut i = b.inner.lock().unwrap();
         let opened = MockBackend::history(&mut i, posts[1].thread);
         assert_eq!(opened.len(), 1);

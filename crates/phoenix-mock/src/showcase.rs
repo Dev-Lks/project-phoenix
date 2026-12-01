@@ -1,4 +1,4 @@
-use crate::model::*;
+use phoenix_model::*;
 
 pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts: i64) -> Vec<Message> {
     let mut out: Vec<(u64, Message)> = Vec::new();
@@ -144,7 +144,7 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
         6,
         Message {
             content: "https://example.com/post/1".into(),
-            embeds: crate::model::merge_embeds_on_url(vec![post("photo.png", true), post("video.png", false), post("thumb.png", false)]),
+            embeds: phoenix_model::merge_embeds_on_url(vec![post("photo.png", true), post("video.png", false), post("thumb.png", false)]),
             ..Default::default()
         },
         &mut out,
@@ -179,7 +179,7 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
         3,
         Message {
             attachments: vec![Attachment {
-                voice: Some(crate::model::VoiceMeta { duration_secs: 7.4, waveform: crate::ui::chat::voice_message::waveform_b64(&wave).into() }),
+                voice: Some(phoenix_model::VoiceMeta { duration_secs: 7.4, waveform: phoenix_chat_ui::voice_message::waveform_b64(&wave).into() }),
                 ..at(AttachmentKind::Audio, "voice-message.ogg", 0, 0, 61_440)
             }],
             flags: phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE,
@@ -190,14 +190,14 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
     push(5, Message { attachments: vec![at(AttachmentKind::File, "phoenix-0.1.0.tar.gz", 0, 0, 4_213_337)], ..Default::default() }, &mut out);
     push(
         5,
-        Message { attachments: vec![Attachment { filename: "Wumpus wave".into(), url: crate::media::lottie::url(WUMPUS_WAVE), kind: AttachmentKind::Sticker(crate::media::StickerFormat::Lottie), ..Default::default() }], ..Default::default() },
+        Message { attachments: vec![Attachment { filename: "Wumpus wave".into(), url: phoenix_media::lottie::url(WUMPUS_WAVE), kind: AttachmentKind::Sticker(phoenix_media::StickerFormat::Lottie), ..Default::default() }], ..Default::default() },
         &mut out,
     );
     push(
         6,
         Message {
             content: "Soundboard sample: <sound:900:901>".into(),
-            soundboard_sounds: vec![crate::model::SoundboardSound {
+            soundboard_sounds: vec![phoenix_model::SoundboardSound {
                 id: Id(901),
                 guild: Some(guild),
                 name: Some("Synth chime".into()),
@@ -220,18 +220,18 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
     );
     push(7, Message { content: "".into(), ..Default::default() }, &mut out);
     let poll_id = Id(*next_id + out.len() as u64);
-    crate::commands::store::insert(
+    phoenix_discord::message_store::insert(
         poll_id,
-        crate::commands::store::Parts {
+        phoenix_discord::message_store::Parts {
             app: Id(0),
             flags: 0,
             components: vec![],
-            poll: Some(crate::commands::store::PollView {
+            poll: Some(phoenix_discord::message_store::PollView {
                 question: "Which theme do you use?".into(),
                 answers: ["Dark", "Light", "Ash", "Onyx"]
                     .iter()
                     .enumerate()
-                    .map(|(i, t)| crate::commands::store::PollAnswer { id: i as u32 + 1, text: (*t).into(), emoji: None, count: [7, 2, 3, 1][i], me: i == 0 })
+                    .map(|(i, t)| phoenix_discord::message_store::PollAnswer { id: i as u32 + 1, text: (*t).into(), emoji: None, count: [7, 2, 3, 1][i], me: i == 0 })
                     .collect(),
                 multi: false,
                 expiry: Some(chrono::Utc::now().timestamp() + 86_400),

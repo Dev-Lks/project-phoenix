@@ -23,3 +23,8 @@ pub const IMAGES: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
 pub const STICKERS: [&str; 5] = ["png", "apng", "gif", "json", "webp"];
 
 pub const SOUNDS: [&str; 2] = ["mp3", "ogg"];
+
+pub fn is_gif(a: &phoenix_model::Attachment) -> bool {
+    let name = a.filename.to_ascii_lowercase();
+    a.kind == phoenix_model::AttachmentKind::Image && (name.ends_with(".gif") || a.url.split('?').next().is_some_and(|u| u.to_ascii_lowercase().ends_with(".gif")))
+}

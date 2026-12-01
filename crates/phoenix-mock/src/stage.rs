@@ -4,7 +4,10 @@ use std::sync::{Mutex, MutexGuard};
 use phoenix_api::rest::stage::StageCall;
 use serde_json::json;
 
-use crate::model::{Channel, ChannelKind, Id, VoiceFlags};
+use phoenix_model::Channel;
+use phoenix_model::ChannelKind;
+use phoenix_model::Id;
+use phoenix_model::VoiceFlags;
 
 pub const ENV: &str = "PHX_MOCK_STAGE";
 pub const GUILD: Id = Id(100);
@@ -44,7 +47,7 @@ fn instance(stage: Id, topic: &str) -> serde_json::Value {
 pub fn seed(stage: Id) -> Vec<(Id, VoiceFlags)> {
     let all: Vec<(Id, VoiceFlags)> = USERS.iter().map(|u| (*u, initial(*u))).collect();
     *flags() = Some(all.iter().copied().collect());
-    crate::guild_live::load(GUILD.0, &[instance(stage, TOPIC)], &[], &[]);
+    phoenix_model::guild_live::load(GUILD.0, &[instance(stage, TOPIC)], &[], &[]);
     all
 }
 
@@ -90,13 +93,13 @@ pub fn apply(state: &mut HashMap<Id, VoiceFlags>, me: Id, call: &StageCall, now_
 pub fn on_call(me: Id, call: &StageCall) -> Vec<(Id, VoiceFlags)> {
     match call {
         StageCall::Start { channel, topic, .. } => {
-            crate::guild_live::on_event("STAGE_INSTANCE_CREATE", &instance(Id(channel.0), topic));
+            phoenix_model::guild_live::on_event("STAGE_INSTANCE_CREATE", &instance(Id(channel.0), topic));
         }
         StageCall::Edit { channel, topic, .. } => {
-            crate::guild_live::on_event("STAGE_INSTANCE_UPDATE", &instance(Id(channel.0), topic));
+            phoenix_model::guild_live::on_event("STAGE_INSTANCE_UPDATE", &instance(Id(channel.0), topic));
         }
         StageCall::End { .. } => {
-            crate::guild_live::on_event("STAGE_INSTANCE_DELETE", &json!({ "id": INSTANCE, "guild_id": GUILD.0.to_string() }));
+            phoenix_model::guild_live::on_event("STAGE_INSTANCE_DELETE", &json!({ "id": INSTANCE, "guild_id": GUILD.0.to_string() }));
         }
         _ => {}
     }
@@ -107,7 +110,8 @@ pub fn on_call(me: Id, call: &StageCall) -> Vec<(Id, VoiceFlags)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::stage::{Rts, rts};
+    use phoenix_backend::stage::Rts;
+    use phoenix_backend::stage::rts;
     use phoenix_api::models::Snowflake;
 
     #[test]

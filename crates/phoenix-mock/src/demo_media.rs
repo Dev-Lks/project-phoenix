@@ -6,7 +6,8 @@ use std::{
 use futures::{AsyncReadExt, future::{BoxFuture, join_all}};
 use gpui::http_client::{AsyncBody, HttpClient, Request, Response, Url, http::HeaderValue};
 
-use crate::{discord_backend::convert::AVATAR_SIZE, media::cache::CachingHttpClient};
+use phoenix_discord::convert::AVATAR_SIZE;
+use phoenix_media::cache::CachingHttpClient;
 
 pub struct DemoPerson {
     pub name: &'static str,
@@ -127,7 +128,7 @@ fn runtime() -> &'static tokio::runtime::Runtime {
 
 pub fn client() -> Arc<dyn HttpClient> {
     let ua = phoenix_api::ClientProperties::default();
-    let inner = Arc::new(crate::discord_backend::http::CdnHttpClient::new(runtime().handle().clone(), ua.user_agent()));
+    let inner = Arc::new(phoenix_discord::http::CdnHttpClient::new(runtime().handle().clone(), ua.user_agent()));
     Arc::new(AliasClient(Arc::new(CachingHttpClient::new(inner))))
 }
 
@@ -282,6 +283,6 @@ mod tests {
 
     #[test]
     fn demo_urls_pass_the_media_host_filter() {
-        assert!(urls().iter().all(|u| crate::discord_backend::http::host_allowed(u)));
+        assert!(urls().iter().all(|u| phoenix_discord::http::host_allowed(u)));
     }
 }
