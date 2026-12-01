@@ -155,4 +155,16 @@ impl AppHost for PhoenixApp {
     fn report_user(&mut self, user: Id, guild: Option<Id>, cx: &mut Context<Self>) {
         PhoenixApp::report_user(self, user, guild, cx);
     }
+
+    fn voice_channel(&self) -> Option<Id> {
+        self.voice_channel
+    }
+
+    fn voice(&self) -> &crate::voice::VoiceUi {
+        &self.voice
+    }
+
+    fn own_stream_pending(&self) -> bool {
+        crate::voice::call::own_stream_pending()
+    }
 }

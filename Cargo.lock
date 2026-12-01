@@ -6741,7 +6741,9 @@ name = "phoenix-voice-ui"
 version = "0.1.0-beta.3"
 dependencies = [
  "gpui-pre",
+ "phoenix-backend",
  "phoenix-base",
+ "phoenix-host",
  "phoenix-i18n",
  "phoenix-model",
  "serde_json",

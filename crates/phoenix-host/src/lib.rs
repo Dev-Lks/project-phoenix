@@ -66,4 +66,7 @@ pub trait AppHost: Sized + 'static {
     fn open_call_ui(&mut self, user: Id, cx: &mut Context<Self>);
     fn toggle_ignore(&mut self, user: Id, cx: &mut Context<Self>);
     fn report_user(&mut self, user: Id, guild: Option<Id>, cx: &mut Context<Self>);
+    fn voice_channel(&self) -> Option<Id>;
+    fn voice(&self) -> &phoenix_backend::types::voice::VoiceUi;
+    fn own_stream_pending(&self) -> bool;
 }
