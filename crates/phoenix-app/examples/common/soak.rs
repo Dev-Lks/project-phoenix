@@ -83,7 +83,7 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             }
             frames(cx, win, 300);
             for _ in 0..4 {
-                cx.update(|cx| v.read(cx).message_list.scroll_by(px(-500.)));
+                cx.update(|cx| v.read(cx).lists.message_list.scroll_by(px(-500.)));
                 frames(cx, win, 120);
             }
             let (author, image) = cx.update(|cx| {
@@ -125,7 +125,7 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
                 frames(cx, win, 500);
                 cx.update(phoenix_app::media::close_viewer);
             }
-            cx.update(|cx| v.read(cx).message_list.scroll_to_end());
+            cx.update(|cx| v.read(cx).lists.message_list.scroll_to_end());
             frames(cx, win, 150);
         }
         if step % every == 0 {

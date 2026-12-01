@@ -144,12 +144,12 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                                 .child(rows::keep_anchor(entity.clone(), row))
                                 .child(rows::measure_ahead(entity.clone(), row))
                                 .child(
-                                    list(app.message_list.clone(), move |ix, _w, cx| row(&entity, ix, cx))
+                                    list(app.lists.message_list.clone(), move |ix, _w, cx| row(&entity, ix, cx))
                                         .size_full(),
                                 )
                                 .child(rows::load_when_visible(cx.entity()))
-                                .child(selection::listener(app.message_list.clone()))
-                                .children(scrollbar::auto_scrollbar(&app.message_list, app.selected_channel.map_or(0, |c| c.0)))
+                                .child(selection::listener(app.lists.message_list.clone()))
+                                .children(scrollbar::auto_scrollbar(&app.lists.message_list, app.selected_channel.map_or(0, |c| c.0)))
                                 .children(panels::new_messages_bar(app, cx))
                                 .children(panels::jump_bar(app, cx)),
                         )

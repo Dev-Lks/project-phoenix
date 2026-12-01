@@ -365,7 +365,7 @@ pub fn run() -> anyhow::Result<()> {
     let t = Instant::now();
     while count(&mut p) < target && t.elapsed() < Duration::from_secs(120) {
         p.cx.update(|cx| {
-            v.read(cx).message_list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.) });
+            v.read(cx).lists.message_list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.) });
             v.update(cx, |app, cx| app.load_older(cx));
         });
         std::thread::sleep(Duration::from_millis(5));
@@ -393,11 +393,11 @@ pub fn run() -> anyhow::Result<()> {
             p.input(notch(700., 400., if i < 120 { 3. } else { -3. }));
         }
         if trace && i < 48 {
-            let y = p.cx.update(|cx| v.read(cx).message_list.scroll_px_offset_for_scrollbar().y);
+            let y = p.cx.update(|cx| v.read(cx).lists.message_list.scroll_px_offset_for_scrollbar().y);
             println!("trace t_ms={} y={:.2}", t_trace.elapsed().as_millis(), f32::from(y));
         }
     });
-    p.cx.update(|cx| v.read(cx).message_list.scroll_to_end());
+    p.cx.update(|cx| v.read(cx).lists.message_list.scroll_to_end());
     p.frame();
     let t_burst = Instant::now();
     p.live("scroll_chat_burst_from_end", 60, |p, i| {
@@ -405,11 +405,11 @@ pub fn run() -> anyhow::Result<()> {
             p.input(notch(700., 400., 3.));
         }
         if trace {
-            let y = p.cx.update(|cx| v.read(cx).message_list.scroll_px_offset_for_scrollbar().y);
+            let y = p.cx.update(|cx| v.read(cx).lists.message_list.scroll_px_offset_for_scrollbar().y);
             println!("burst t_ms={} y={:.2}", t_burst.elapsed().as_millis(), f32::from(y));
         }
     });
-    p.cx.update(|cx| v.read(cx).message_list.scroll_to_end());
+    p.cx.update(|cx| v.read(cx).lists.message_list.scroll_to_end());
     p.cx.update_window(p.win, |_, window, cx| {
         window.activate_window();
         v.update(cx, |app, cx| app.composer.update(cx, |s, cx| s.focus(window, cx)))
@@ -428,7 +428,7 @@ pub fn run() -> anyhow::Result<()> {
             }
         }
         if trace {
-            let y = p.cx.update(|cx| v.read(cx).message_list.scroll_px_offset_for_scrollbar().y);
+            let y = p.cx.update(|cx| v.read(cx).lists.message_list.scroll_px_offset_for_scrollbar().y);
             println!("page t_ms={} y={:.2}", t_page.elapsed().as_millis(), f32::from(y));
         }
     });
@@ -449,7 +449,7 @@ pub fn run() -> anyhow::Result<()> {
         20 => p.input(mouse(640., 300.)),
         _ => {}
     });
-    p.measure("scroll_chat_fast", 200, |p, _| p.cx.update(|cx| v.read(cx).message_list.scroll_by(px(600.))));
+    p.measure("scroll_chat_fast", 200, |p, _| p.cx.update(|cx| v.read(cx).lists.message_list.scroll_by(px(600.))));
     p.measure("hover_messages", 200, |p, i| p.input(mouse(700., 120. + (i % 40) as f32 * 15.)));
     let guilds: Vec<_> = p.cx.update(|cx| v.read(cx).guilds.iter().map(|g| g.id).collect());
     if !guilds.is_empty() {

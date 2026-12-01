@@ -206,7 +206,7 @@ impl PhoenixApp {
     pub fn jump_thread_top(&mut self, thread: Id, cx: &mut Context<Self>) {
         let start = self.messages.get(&thread).is_some_and(|e| e.reached_start);
         if start && self.selected_channel == Some(thread) {
-            self.message_list.scroll_to_reveal_item(0);
+            self.lists.message_list.scroll_to_reveal_item(0);
             cx.notify();
         } else {
             self.jump_to_message(thread, thread, cx);

@@ -232,10 +232,10 @@ impl Run<'_, '_> {
         cx.update(|cx| {
             let a = v.read(cx);
             let list = match name {
-                "chat" => Some(&a.message_list),
-                "sidebar" => Some(&a.sidebar_list),
-                "members" => Some(&a.member_list),
-                "guilds" => Some(&a.guild_list),
+                "chat" => Some(&a.lists.message_list),
+                "sidebar" => Some(&a.lists.sidebar_list),
+                "members" => Some(&a.lists.member_list),
+                "guilds" => Some(&a.lists.guild_list),
                 _ => None,
             };
             if let Some(list) = list {
@@ -349,17 +349,17 @@ impl Run<'_, '_> {
             let b = |x: bool| if x { "1".to_string() } else { "0".to_string() };
             let y = |p: Point<Pixels>| format!("{:.1}", -f32::from(p.y));
             Ok(match name {
-                "chat_y" => y(a.message_list.scroll_px_offset_for_scrollbar()),
-                "chat_max" => format!("{:.1}", f32::from(a.message_list.max_offset_for_scrollbar().y)),
-                "chat_end" => format!("{:.1}", f32::from(a.message_list.max_offset_for_scrollbar().y) + f32::from(a.message_list.scroll_px_offset_for_scrollbar().y)),
-                "chat_item" => a.message_list.logical_scroll_top().item_ix.to_string(),
-                "chat_items" => a.message_list.item_count().to_string(),
-                "chat_thumb" => format!("{:.1}", phoenix_app::ui::chat::scrollbar::auto_thumb(&a.message_list)),
+                "chat_y" => y(a.lists.message_list.scroll_px_offset_for_scrollbar()),
+                "chat_max" => format!("{:.1}", f32::from(a.lists.message_list.max_offset_for_scrollbar().y)),
+                "chat_end" => format!("{:.1}", f32::from(a.lists.message_list.max_offset_for_scrollbar().y) + f32::from(a.lists.message_list.scroll_px_offset_for_scrollbar().y)),
+                "chat_item" => a.lists.message_list.logical_scroll_top().item_ix.to_string(),
+                "chat_items" => a.lists.message_list.item_count().to_string(),
+                "chat_thumb" => format!("{:.1}", phoenix_app::ui::chat::scrollbar::auto_thumb(&a.lists.message_list)),
                 "chat_skeleton" => b(phoenix_app::ui::chat::rows::skeleton_shown(a)),
                 "at_bottom" => b(a.chat.at_bottom),
-                "sidebar_y" => y(a.sidebar_list.scroll_px_offset_for_scrollbar()),
-                "members_y" => y(a.member_list.scroll_px_offset_for_scrollbar()),
-                "guilds_y" => y(a.guild_list.scroll_px_offset_for_scrollbar()),
+                "sidebar_y" => y(a.lists.sidebar_list.scroll_px_offset_for_scrollbar()),
+                "members_y" => y(a.lists.member_list.scroll_px_offset_for_scrollbar()),
+                "guilds_y" => y(a.lists.guild_list.scroll_px_offset_for_scrollbar()),
                 "settings" => b(a.settings.is_some()),
                 "settings_y" => a.settings.as_ref().map_or_else(|| "-".into(), |s| y(s.scroll.offset())),
                 "channel" => a.selected_channel.map_or_else(|| "-".into(), |c| c.0.to_string()),

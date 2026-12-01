@@ -105,7 +105,7 @@ fn main() -> anyhow::Result<()> {
                         }
                     };
                     if let Some(ix) = e.msgs.iter().position(hit) {
-                        app.message_list.scroll_to(gpui::ListOffset { item_ix: ix + 1, offset_in_item: px(-above) });
+                        app.lists.message_list.scroll_to(gpui::ListOffset { item_ix: ix + 1, offset_in_item: px(-above) });
                         cx.notify();
                     }
                 });

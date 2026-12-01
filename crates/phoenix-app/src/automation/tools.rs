@@ -65,7 +65,7 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
     let mut out = vec![Element { id: "window".into(), role: "window", text: None, bounds: Bounds { origin: point(px(0.), px(0.)), size: vp } }];
     let channel_name = |id| a.channels.get(&id).map(|c| c.name.to_string());
     let msgs = a.selected_channel.and_then(|c| a.messages.get(&c)).map(|e| e.msgs.as_slice()).unwrap_or_default();
-    let lists = [("guilds", "guild", &a.guild_list), ("sidebar", "channel", &a.sidebar_list), ("chat", "message", &a.message_list), ("members", "member", &a.member_list)];
+    let lists = [("guilds", "guild", &a.lists.guild_list), ("sidebar", "channel", &a.lists.sidebar_list), ("chat", "message", &a.lists.message_list), ("members", "member", &a.lists.member_list)];
     for (name, role, list) in lists {
         let view = scaled(list.viewport_bounds());
         if !visible(&view) {
@@ -76,7 +76,7 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
         for ix in 0..n {
             let Some(b) = list.bounds_for_item(ix).map(scaled).filter(visible) else { continue };
             let (role, text) = match name {
-                "sidebar" => match a.sidebar_rows.get(ix) {
+                "sidebar" => match a.lists.sidebar_rows.get(ix) {
                     Some(SidebarRow::Category(id)) => ("category", channel_name(*id)),
                     Some(SidebarRow::Channel(id)) => (role, channel_name(*id)),
                     Some(SidebarRow::Thread(id)) => ("thread", channel_name(*id)),
@@ -90,7 +90,7 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
                         format!("{who}: {}", clip(&m.content, 200))
                     }),
                 ),
-                "members" => match a.member_rows.get(ix) {
+                "members" => match a.lists.member_rows.get(ix) {
                     Some(crate::app::MemberRow::Header(t)) => ("header", Some(t.to_string())),
                     _ => (role, None),
                 },

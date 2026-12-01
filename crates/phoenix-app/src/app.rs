@@ -46,20 +46,7 @@ pub enum Screen {
     Main,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum SidebarRow {
-    Category(Id),
-    Channel(Id),
-    Thread(Id),
-    VoiceUser { user: Id },
-    StageAudience(Id),
-}
-
-#[derive(Clone, Debug)]
-pub enum MemberRow {
-    Header(SharedString),
-    Member(usize),
-}
+pub use phoenix_backend::state::lists::{MemberRow, SidebarRow};
 
 const MAX_CACHED_CHANNELS: usize = 32;
 const MAX_BG_CHANNEL_MSGS: usize = 200;
@@ -122,14 +109,8 @@ pub struct PhoenixApp {
     pub side: phoenix_backend::state::side::SideState,
     pub nav: crate::ui::home::data::NavState,
 
-    pub sidebar_rows: Vec<SidebarRow>,
-    pub sidebar_rows_guild: Option<Id>,
-    pub member_rows: Vec<MemberRow>,
+    pub lists: phoenix_backend::state::lists::ListsSlice,
 
-    pub guild_list: ListState,
-    pub sidebar_list: ListState,
-    pub message_list: ListState,
-    pub member_list: ListState,
 
     pub composer: Entity<gpui_component::input::TextareaState>,
     pub composing: phoenix_backend::state::compose::ComposeState,
@@ -487,13 +468,7 @@ impl PhoenixApp {
             last_channel: HashMap::new(),
             side: Default::default(),
             nav: Default::default(),
-            sidebar_rows: Vec::new(),
-            sidebar_rows_guild: None,
-            member_rows: Vec::new(),
-            guild_list: ListState::new(0, ListAlignment::Top, px(200.)),
-            sidebar_list: ListState::new(0, ListAlignment::Top, px(300.)).measure_all(),
-            message_list,
-            member_list: ListState::new(0, ListAlignment::Top, px(300.)),
+            lists: phoenix_backend::state::lists::ListsSlice::new(message_list),
             composer,
             composing: Default::default(),
             presence: Presence::Online,
@@ -584,7 +559,7 @@ impl PhoenixApp {
                 self.channels.insert(ch.id, ch);
             }
         }
-        self.guild_list.reset(self.guilds.len() + 5);
+        self.lists.guild_list.reset(self.guilds.len() + 5);
         self.screen = Screen::Main;
         self.nav_after_ready();
         self.refresh_relationships(cx);
@@ -610,7 +585,7 @@ impl PhoenixApp {
             self.chat.create_thread = None;
             self.selected_channel = None;
             crate::ui::search::on_context_change(self, cx);
-            self.message_list.reset(0);
+            self.lists.message_list.reset(0);
             self.save_nav_prefs();
         }
         cx.notify();
@@ -738,7 +713,7 @@ impl PhoenixApp {
         let tick = self.messages.values().map(|e| e.last_used).max().unwrap_or(0) + 1;
         let entry = self.messages.entry(id).or_default();
         entry.last_used = tick;
-        self.message_list.reset(entry.msgs.len() + 1);
+        self.lists.message_list.reset(entry.msgs.len() + 1);
         if self.messages.len() > MAX_CACHED_CHANNELS {
             let evict = self
                 .messages
@@ -870,9 +845,9 @@ impl PhoenixApp {
         self.messages.insert(ch, entry);
         if self.selected_channel == Some(ch) {
             if older {
-                ui::chat::rows::prepend(&self.message_list, ch, n, len);
+                ui::chat::rows::prepend(&self.lists.message_list, ch, n, len);
             } else {
-                self.message_list.reset(len + 1);
+                self.lists.message_list.reset(len + 1);
             }
         }
         self.resume_pending_jump(ch, cx);
@@ -924,7 +899,7 @@ impl PhoenixApp {
         let len = entry.msgs.len();
         self.messages.insert(ch, entry);
         if selected {
-            ui::chat::rows::insert(&self.message_list, len, 1);
+            ui::chat::rows::insert(&self.lists.message_list, len, 1);
             self.chat_note_incoming(own, ts);
         } else if let Some(c) = self.channels.get_mut(&ch) {
             c.unread = true;
@@ -940,7 +915,7 @@ impl PhoenixApp {
             entry.rendered[ix] = self.render_msg(&m, ix.checked_sub(1).map(|p| &entry.msgs[p]));
             entry.msgs[ix] = m;
             if self.selected_channel == Some(ch) {
-                ui::chat::rows::refresh(&self.message_list, ix + 1);
+                ui::chat::rows::refresh(&self.lists.message_list, ix + 1);
             }
         }
         self.messages.insert(ch, entry);
@@ -971,7 +946,7 @@ impl PhoenixApp {
                 if pats.iter().any(|p| entry.msgs[ix].content.contains(p.as_str())) {
                     entry.rendered[ix] = self.render_msg(&entry.msgs[ix], ix.checked_sub(1).map(|p| &entry.msgs[p]));
                     if self.selected_channel == Some(ch) {
-                        ui::chat::rows::refresh(&self.message_list, ix + 1);
+                        ui::chat::rows::refresh(&self.lists.message_list, ix + 1);
                     }
                 }
             }
@@ -1033,12 +1008,12 @@ impl PhoenixApp {
                         e.rendered.remove(ix);
                         let selected = self.selected_channel == Some(channel);
                         if selected {
-                            self.message_list.splice(ix + 1..ix + 2, 0);
+                            self.lists.message_list.splice(ix + 1..ix + 2, 0);
                         }
                         if ix < e.msgs.len() {
                             e.rendered[ix] = self.render_msg(&e.msgs[ix], ix.checked_sub(1).map(|p| &e.msgs[p]));
                             if selected {
-                                ui::chat::rows::refresh(&self.message_list, ix + 1);
+                                ui::chat::rows::refresh(&self.lists.message_list, ix + 1);
                             }
                         }
                     }
@@ -1175,7 +1150,7 @@ impl PhoenixApp {
                     Some(g) => *g = guild,
                     None => {
                         self.guilds.insert(0, guild);
-                        self.guild_list.reset(self.guilds.len() + 5);
+                        self.lists.guild_list.reset(self.guilds.len() + 5);
                     }
                 }
                 self.roles.insert(gid, roles);
@@ -1186,7 +1161,7 @@ impl PhoenixApp {
                 let was_preview = ui::join_flow::is_lurking(gid);
                 ui::join_flow::clear_lurking(gid);
                 self.guilds.retain(|g| g.id != gid);
-                self.guild_list.reset(self.guilds.len() + 5);
+                self.lists.guild_list.reset(self.guilds.len() + 5);
                 self.set_guild_channels(gid, Vec::new());
                 self.guild_channels.remove(&gid);
                 self.members.remove(&gid);
@@ -1318,7 +1293,7 @@ impl PhoenixApp {
             if let Some(channel) = self.guild_target(Some(guild)) {
                 self.open_channel_chat(channel, cx);
             } else {
-                self.message_list.reset(0);
+                self.lists.message_list.reset(0);
             }
         }
         self.rebuild_sidebar();

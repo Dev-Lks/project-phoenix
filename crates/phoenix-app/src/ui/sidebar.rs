@@ -46,14 +46,14 @@ pub fn keep_hidden_muted_category(followed_by_channel: bool, collapsed: bool, ch
 }
 
 pub fn build_rows(app: &mut PhoenixApp) {
-    let anchor = app.sidebar_list.logical_scroll_top();
-    let anchor_row = anchor.item_ix.checked_sub(1).and_then(|i| app.sidebar_rows.get(i).copied());
-    let old_guild = app.sidebar_rows_guild;
-    app.sidebar_rows_guild = if app.side.favorites_view { Some(crate::ui::favorites::GUILD) } else { app.selected_guild };
-    app.sidebar_rows.clear();
+    let anchor = app.lists.sidebar_list.logical_scroll_top();
+    let anchor_row = anchor.item_ix.checked_sub(1).and_then(|i| app.lists.sidebar_rows.get(i).copied());
+    let old_guild = app.lists.sidebar_rows_guild;
+    app.lists.sidebar_rows_guild = if app.side.favorites_view { Some(crate::ui::favorites::GUILD) } else { app.selected_guild };
+    app.lists.sidebar_rows.clear();
     match app.selected_guild {
         _ if app.side.favorites_view => {
-            app.sidebar_rows = crate::ui::favorites::rows(app);
+            app.lists.sidebar_rows = crate::ui::favorites::rows(app);
         }
         None => {
             let (reqs, spam) = (&app.nav.message_requests, &app.nav.spam_requests);
@@ -65,7 +65,7 @@ pub fn build_rows(app: &mut PhoenixApp) {
                     .collect();
             let mut rows = rows;
             crate::actions::pins::apply(&mut rows);
-            app.sidebar_rows = rows;
+            app.lists.sidebar_rows = rows;
         }
         Some(g) => {
             let hide_muted = app.nav.hide_muted.contains(&g);
@@ -147,17 +147,17 @@ pub fn build_rows(app: &mut PhoenixApp) {
                 rows = drop_empty_categories(&rows, &app.side.collapsed);
             }
             crate::actions::pins::apply(&mut rows);
-            app.sidebar_rows = rows;
+            app.lists.sidebar_rows = rows;
         }
     }
-    app.sidebar_list.reset(app.sidebar_rows.len() + 1);
-    if old_guild == app.sidebar_rows_guild {
+    app.lists.sidebar_list.reset(app.lists.sidebar_rows.len() + 1);
+    if old_guild == app.lists.sidebar_rows_guild {
         let new_ix = match anchor_row {
-            Some(r) => app.sidebar_rows.iter().position(|x| *x == r).map(|i| i + 1),
+            Some(r) => app.lists.sidebar_rows.iter().position(|x| *x == r).map(|i| i + 1),
             None => Some(0),
         };
         if let Some(item_ix) = new_ix {
-            app.sidebar_list.scroll_to(gpui::ListOffset { item_ix, offset_in_item: anchor.offset_in_item });
+            app.lists.sidebar_list.scroll_to(gpui::ListOffset { item_ix, offset_in_item: anchor.offset_in_item });
         }
     }
 }
@@ -192,7 +192,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
     }
     let entity = cx.entity();
     let weak = entity.downgrade();
-    app.sidebar_list.set_scroll_handler(move |ev: &gpui::ListScrollEvent, _w, cx: &mut App| {
+    app.lists.sidebar_list.set_scroll_handler(move |ev: &gpui::ListScrollEvent, _w, cx: &mut App| {
         if ev.visible_range.start <= 1 {
             let _ = weak.update(cx, |_, cx| cx.notify());
         }
@@ -227,8 +227,8 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                         crate::ui::nav_menus::open(crate::ui::nav_menus::Target::SidebarBlank(g), ev.position, w)
                     })
                 })
-                .child(list(app.sidebar_list.clone(), move |ix, _w, cx| row(&entity, ix, cx)).size_full())
-                .children(crate::ui::chat::scrollbar::thin_fade_scrollbar("sidebar", &app.sidebar_list))
+                .child(list(app.lists.sidebar_list.clone(), move |ix, _w, cx| row(&entity, ix, cx)).size_full())
+                .children(crate::ui::chat::scrollbar::thin_fade_scrollbar("sidebar", &app.lists.sidebar_list))
                 .children(crate::ui::channel_unread_bar::render(app, cx)),
         )
         .when(app.side.favorites_view && app.nav.guild_menu, |d| d.child(crate::ui::guild_menu::render_favorites(m::HEADER_H + 4., cx)))
@@ -352,7 +352,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
         Some(g) => {
             let hash = app.nav.banners.get(&g.id).cloned();
             let full_h = ((crate::ui::sidebar_resize::width() + m::sidebar_extra_w()) * 9. / 21.).round();
-            let top = app.sidebar_list.logical_scroll_top();
+            let top = app.lists.sidebar_list.logical_scroll_top();
             let scrolled = if top.item_ix > 0 { f32::MAX } else { f32::from(top.offset_in_item) };
             let banner_h = full_h - scrolled.min(full_h);
             let banner = hash
@@ -526,7 +526,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
             guild_top(app, entity.clone(), cx).into_any_element()
         };
     }
-    let Some(r) = app.sidebar_rows.get(ix - 1).copied() else {
+    let Some(r) = app.lists.sidebar_rows.get(ix - 1).copied() else {
         return div().into_any_element();
     };
     if !cx.has_active_drag() {
@@ -831,7 +831,7 @@ fn other_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, r: SidebarRow, ix: u
                 let users: Vec<Id> = vu.into_iter().map(|(_, u)| u).collect();
                 return crate::ui::voice_row::collapsed_list(app, &users);
             }
-            let last = !matches!(app.sidebar_rows.get(ix), Some(SidebarRow::VoiceUser { .. } | SidebarRow::StageAudience(_)));
+            let last = !matches!(app.lists.sidebar_rows.get(ix), Some(SidebarRow::VoiceUser { .. } | SidebarRow::StageAudience(_)));
             let row = crate::ui::voice_panel::voice_user_row(app, entity, user);
             div().w_full().flex().flex_col().when(last, |d| d.pb(z(10.))).child(row).into_any_element()
         }

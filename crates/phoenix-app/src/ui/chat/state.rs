@@ -312,7 +312,7 @@ impl PhoenixApp {
                 .collect();
             self.messages.insert(ch, entry);
         }
-        self.message_list.remeasure();
+        self.lists.message_list.remeasure();
     }
 
     pub fn find_msg(&self, channel: Id, id: Id) -> Option<&Message> {
@@ -371,7 +371,7 @@ impl PhoenixApp {
 
     pub fn chat_note_incoming(&mut self, own: bool, ts: i64) {
         if own {
-            self.message_list.scroll_to_end();
+            self.lists.message_list.scroll_to_end();
             self.chat.new_messages = None;
         } else if !self.chat.at_bottom || self.chat.new_messages.is_some() {
             let e = self.chat.new_messages.get_or_insert(NewMessages { count: 0, since: ts, estimated: false });
@@ -384,7 +384,7 @@ impl PhoenixApp {
         if self.leave_detached(cx) {
             return;
         }
-        self.message_list.scroll_to_end();
+        self.lists.message_list.scroll_to_end();
         self.chat.at_bottom = true;
         self.chat.more_after = false;
         self.chat.new_messages = None;
@@ -398,15 +398,15 @@ impl PhoenixApp {
         };
         match self.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id)) {
             Some(ix) => {
-                let view = self.message_list.viewport_bounds();
-                match self.message_list.bounds_for_item(ix + 1).filter(|_| view.size.height > gpui::px(0.)) {
+                let view = self.lists.message_list.viewport_bounds();
+                match self.lists.message_list.bounds_for_item(ix + 1).filter(|_| view.size.height > gpui::px(0.)) {
                     Some(node) => {
                         let rel = f32::from(node.top() - view.top());
                         let by = super::page_scroll::middle_offset(rel, f32::from(node.size.height), f32::from(view.size.height), f32::from(crate::theme::z(1.)));
                         let reduced = crate::ui::settings::effects::reduced_motion();
-                        super::page_scroll::animate_by(&self.message_list, f64::from(by), cx.entity_id(), window, reduced);
+                        super::page_scroll::animate_by(&self.lists.message_list, f64::from(by), cx.entity_id(), window, reduced);
                     }
-                    None => self.message_list.scroll_to_reveal_item(ix + 1),
+                    None => self.lists.message_list.scroll_to_reveal_item(ix + 1),
                 }
                 cx.notify();
             }
@@ -458,7 +458,7 @@ impl PhoenixApp {
         self.chat.menu = None;
         self.chat.edit = Some(EditState { id, channel, input, _sub: sub });
         if let Some(ix) = self.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id)) {
-            super::rows::refresh(&self.message_list, ix + 1);
+            super::rows::refresh(&self.lists.message_list, ix + 1);
         }
         cx.notify();
     }
@@ -517,7 +517,7 @@ impl PhoenixApp {
         if self.selected_channel == Some(channel)
             && let Some(ix) = self.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id))
         {
-            super::rows::refresh(&self.message_list, ix + 1);
+            super::rows::refresh(&self.lists.message_list, ix + 1);
         }
     }
 
@@ -812,7 +812,7 @@ impl PhoenixApp {
             return;
         };
         if let Some(ix) = e.msgs.iter().position(|m| m.id == id) {
-            self.message_list.scroll_to_reveal_item(ix + 1);
+            self.lists.message_list.scroll_to_reveal_item(ix + 1);
             self.flash_message(id, cx);
             return;
         }
@@ -1339,7 +1339,7 @@ impl PhoenixApp {
             })
             .collect();
         self.send_uploads(ch, text, reply, files, cx);
-        self.message_list.scroll_to_end();
+        self.lists.message_list.scroll_to_end();
         cx.notify();
         true
     }

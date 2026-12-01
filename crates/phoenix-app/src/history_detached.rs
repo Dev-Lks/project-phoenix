@@ -27,11 +27,11 @@ impl PhoenixApp {
             return;
         }
         let Some(entry) = self.messages.get(&channel).filter(|e| e.loaded_once && !e.msgs.is_empty()) else { return };
-        if self.message_list.viewport_bounds().size.height <= px(0.) {
+        if self.lists.message_list.viewport_bounds().size.height <= px(0.) {
             return;
         }
-        let top = self.message_list.logical_scroll_top();
-        if !entry.detached && (top.item_ix >= self.message_list.item_count() || self.message_list.is_scrolled_to_end() == Some(true)) {
+        let top = self.lists.message_list.logical_scroll_top();
+        if !entry.detached && (top.item_ix >= self.lists.message_list.item_count() || self.lists.message_list.is_scrolled_to_end() == Some(true)) {
             self.nav.scroll_positions.remove(&channel);
             return;
         }
@@ -48,7 +48,7 @@ impl PhoenixApp {
         let Some(entry) = self.messages.get(&channel) else { return };
         let row = entry.index_of(position.message).map(|i| i + 1);
         if let Some(item_ix) = row {
-            self.message_list.scroll_to(ListOffset { item_ix, offset_in_item: px(position.offset as f32) });
+            self.lists.message_list.scroll_to(ListOffset { item_ix, offset_in_item: px(position.offset as f32) });
             self.chat.at_bottom = false;
         } else if !entry.reached_start {
             self.request_around(channel, position.message, Some(position.offset), cx);
@@ -82,9 +82,9 @@ impl PhoenixApp {
                 a.set_detached_page(channel, page);
                 if let Some(ix) = found {
                     if let Some(offset) = offset {
-                        a.message_list.scroll_to(ListOffset { item_ix: ix + 1, offset_in_item: px(offset as f32) });
+                        a.lists.message_list.scroll_to(ListOffset { item_ix: ix + 1, offset_in_item: px(offset as f32) });
                     } else {
-                        a.message_list.scroll_to_reveal_item(ix + 1);
+                        a.lists.message_list.scroll_to_reveal_item(ix + 1);
                         a.flash_message(id, cx);
                     }
                 }
@@ -106,7 +106,7 @@ impl PhoenixApp {
         self.messages.insert(channel, e);
         self.chat.at_bottom = false;
         self.chat.new_messages = None;
-        self.message_list.reset(len + 1);
+        self.lists.message_list.reset(len + 1);
     }
 
     pub fn leave_detached(&mut self, cx: &mut Context<Self>) -> bool {
@@ -129,7 +129,7 @@ impl PhoenixApp {
                     Ok(page) => {
                         app.messages.remove(&ch);
                         app.insert_history(ch, page, false, cx);
-                        app.message_list.scroll_to_end();
+                        app.lists.message_list.scroll_to_end();
                         app.chat.at_bottom = true;
                         app.chat.new_messages = None;
                         app.mark_channel_read(cx);
@@ -189,7 +189,7 @@ impl PhoenixApp {
         let added = e.msgs.len() - start;
         self.messages.insert(ch, e);
         if self.selected_channel == Some(ch) && added > 0 {
-            crate::ui::chat::rows::insert(&self.message_list, start + 1, added);
+            crate::ui::chat::rows::insert(&self.lists.message_list, start + 1, added);
         }
         cx.notify();
     }

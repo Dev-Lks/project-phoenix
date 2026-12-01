@@ -77,7 +77,7 @@ impl Qa {
 #[gpui::test]
 fn right_click_on_a_message_opens_its_menu_and_escape_closes_it(cx: &mut TestAppContext) {
     let mut qa = setup(cx);
-    let chat = qa.read(|a| a.message_list.viewport_bounds());
+    let chat = qa.read(|a| a.lists.message_list.viewport_bounds());
     assert!(f32::from(chat.size.height) > 0., "the message list is laid out");
     qa.press_at(point(chat.center().x, chat.bottom() - px(36.)), MouseButton::Right);
     assert!(qa.read(|a| a.chat.menu.is_some()), "a right click on a message did not open its menu");
@@ -89,9 +89,9 @@ fn right_click_on_a_message_opens_its_menu_and_escape_closes_it(cx: &mut TestApp
 fn clicking_a_channel_row_opens_that_channel(cx: &mut TestAppContext) {
     let mut qa = setup(cx);
     let target = qa.read(|a| {
-        a.sidebar_rows.iter().enumerate().find_map(|(i, r)| match r {
+        a.lists.sidebar_rows.iter().enumerate().find_map(|(i, r)| match r {
             SidebarRow::Channel(c) if Some(*c) != a.selected_channel && a.channels.get(c).is_some_and(|ch| ch.kind == ChannelKind::Text) => {
-                a.sidebar_list.bounds_for_item(i + 1).map(|b| (*c, b))
+                a.lists.sidebar_list.bounds_for_item(i + 1).map(|b| (*c, b))
             }
             _ => None,
         })
@@ -125,10 +125,10 @@ fn typing_a_mention_opens_the_autocomplete(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_member_menu_submenu_at_the_right_edge_opens_on_the_left_of_the_menu(cx: &mut TestAppContext) {
     let mut qa = setup(cx);
-    let n = qa.read(|a| a.member_list.item_count());
+    let n = qa.read(|a| a.lists.member_list.item_count());
     let mut opened = false;
     for i in 0..n {
-        let Some(row) = qa.read(|a| a.member_list.bounds_for_item(i)) else { continue };
+        let Some(row) = qa.read(|a| a.lists.member_list.bounds_for_item(i)) else { continue };
         qa.press(row, MouseButton::Right);
         if crate::ui::user_menu::is_open() {
             opened = true;

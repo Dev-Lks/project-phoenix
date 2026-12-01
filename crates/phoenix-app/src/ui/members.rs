@@ -44,21 +44,21 @@ pub fn sync_server_list(app: &mut PhoenixApp) -> bool {
     let Some(len) = app.selected_guild.and_then(|g| rows_for(app, g)).map(|l| l.len() + 1) else {
         return false;
     };
-    app.member_rows.clear();
-    let old = app.member_list.item_count();
+    app.lists.member_rows.clear();
+    let old = app.lists.member_list.item_count();
     if old == len {
-        app.member_list.remeasure();
+        app.lists.member_list.remeasure();
     } else if old < len {
-        app.member_list.splice(old..old, len - old);
+        app.lists.member_list.splice(old..old, len - old);
     } else {
-        app.member_list.splice(len..old, 0);
+        app.lists.member_list.splice(len..old, 0);
     }
     true
 }
 
 fn request_ranges(app: &PhoenixApp, g: Id, cx: &mut Context<PhoenixApp>) {
     let (Some(ch), true) = (app.selected_channel, app.people.lists.contains_key(&g)) else { return };
-    let top = app.member_list.logical_scroll_top().item_ix.saturating_sub(1);
+    let top = app.lists.member_list.logical_scroll_top().item_ix.saturating_sub(1);
     let key = (g, top / 100);
     if app.people.requested.get() == key {
         return;
@@ -120,7 +120,7 @@ fn thread_rows(app: &PhoenixApp, g: Id, mut members: Vec<Member>) -> Vec<ListEnt
 
 fn ensure_thread_list(app: &PhoenixApp, g: Id, cx: &mut Context<PhoenixApp>) {
     let want = rows_for(app, g).map(|l| l.len() + 1);
-    if want.is_some_and(|n| n != app.member_list.item_count()) {
+    if want.is_some_and(|n| n != app.lists.member_list.item_count()) {
         let e = cx.entity();
         cx.defer(move |cx| {
             e.update(cx, |a, cx| {
@@ -195,12 +195,12 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
                 .relative()
                 .group(crate::ui::chat::scrollbar::THIN_FADE_GROUP)
                 .child(
-                    list(app.member_list.clone(), move |ix, _w, cx| row(&entity, ix, cx))
+                    list(app.lists.member_list.clone(), move |ix, _w, cx| row(&entity, ix, cx))
                         .size_full()
                         .pr(z(8.))
                         .pb(z(10.)),
                 )
-                .children(crate::ui::chat::scrollbar::thin_fade_scrollbar("members", &app.member_list)),
+                .children(crate::ui::chat::scrollbar::thin_fade_scrollbar("members", &app.lists.member_list)),
         )
         .when(nobody, |d| d.child(empty_thread()))
 }
@@ -307,7 +307,7 @@ fn activity_section(app: &PhoenixApp, entity: &Entity<PhoenixApp>, g: Id) -> Any
                                 .on_click(move |_, _, cx| {
                                     ACTIVITY_EXPANDED.fetch_xor(true, std::sync::atomic::Ordering::Relaxed);
                                     ent.update(cx, |a, cx| {
-                                        a.member_list.remeasure();
+                                        a.lists.member_list.remeasure();
                                         cx.notify();
                                     });
                                 })
@@ -588,7 +588,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
             None => div().into_any_element(),
         };
     }
-    match app.member_rows.get(ix) {
+    match app.lists.member_rows.get(ix) {
         Some(MemberRow::Header(t)) => header(t.clone()),
         Some(MemberRow::Member(i)) => match app.members.get(&g).and_then(|ms| ms.get(*i)) {
             Some(mem) => member_row(app, entity, g, mem, None),

@@ -173,12 +173,12 @@ struct Row {
 }
 
 fn rows(app: &PhoenixApp, hide_muted: bool) -> Vec<Row> {
-    let list = &app.sidebar_list;
+    let list = &app.lists.sidebar_list;
     let vp = list.viewport_bounds();
     let (vt, vb) = (f32::from(vp.top()), f32::from(vp.bottom()));
     let mut out = Vec::new();
     let mut category: Option<Id> = None;
-    for (r, row) in app.sidebar_rows.iter().enumerate() {
+    for (r, row) in app.lists.sidebar_rows.iter().enumerate() {
         let (id, thread) = match *row {
             SidebarRow::Category(id) => {
                 category = Some(id);
@@ -226,7 +226,7 @@ fn bars(app: &PhoenixApp) -> Option<(Bar, Bar)> {
     let g = app
         .selected_guild
         .and_then(|g| app.guilds.iter().find(|x| x.id == g))?;
-    app.sidebar_list.item_is_above_viewport(0)?;
+    app.lists.sidebar_list.item_is_above_viewport(0)?;
     let hide_muted = app.nav.hide_muted.contains(&g.id);
     let rows = rows(app, hide_muted);
     if !rows.iter().any(|r| r.place == Place::Visible) {
@@ -281,7 +281,7 @@ fn voice_section(app: &PhoenixApp, guild: Id, rows: &[Row]) -> Option<(usize, u3
     let target = rows
         .iter()
         .find(|r| r.voice_users > 0 && section.iter().any(|ch| ch.id == r.id))
-        .map_or(app.sidebar_rows.len(), |r| r.ix);
+        .map_or(app.lists.sidebar_rows.len(), |r| r.ix);
     Some((target, users))
 }
 
@@ -506,7 +506,7 @@ fn voice_faces(app: &PhoenixApp) -> Vec<Id> {
 }
 
 fn store_el(app: &PhoenixApp, s: Shown, view: gpui::EntityId) -> gpui::AnyElement {
-    let list = app.sidebar_list.clone();
+    let list = app.lists.sidebar_list.clone();
     let (transition, still) = slide(s, STORE_SLIDE_H);
     let mention = matches!(s.bar, Some((_, Mode::Mentions(_))));
     let voice = matches!(s.bar, Some((_, Mode::Voice(_))));
@@ -597,7 +597,7 @@ fn store_el(app: &PhoenixApp, s: Shown, view: gpui::EntityId) -> gpui::AnyElemen
 }
 
 fn legacy_el(app: &PhoenixApp, s: Shown, view: gpui::EntityId) -> gpui::AnyElement {
-    let list = app.sidebar_list.clone();
+    let list = app.lists.sidebar_list.clone();
     let (transition, still) = slide(s, LEGACY_H);
     let mention = matches!(s.bar, Some((_, Mode::New { mention: true, .. })));
     let pill = div()

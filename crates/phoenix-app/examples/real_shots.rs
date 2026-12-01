@@ -834,20 +834,20 @@ fn apply_scroll(
     let ch_anchor = cx.update(|cx| {
         use phoenix_app::app::SidebarRow::*;
         let (id, off) = sc.top_channel?;
-        let ix = v.read(cx).sidebar_rows.iter().position(|r| matches!(r, Category(c) | Channel(c) | Thread(c) if *c == id))?;
+        let ix = v.read(cx).lists.sidebar_rows.iter().position(|r| matches!(r, Category(c) | Channel(c) | Thread(c) if *c == id))?;
         Some((ix + 1, off))
     });
     cx.update(|cx| {
         let app = v.read(cx);
         match ch_anchor {
-            Some((ix, off)) => app.sidebar_list.scroll_to(ListOffset { item_ix: ix, offset_in_item: px(off.max(0.)) }),
-            None => app.sidebar_list.scroll_to(top),
+            Some((ix, off)) => app.lists.sidebar_list.scroll_to(ListOffset { item_ix: ix, offset_in_item: px(off.max(0.)) }),
+            None => app.lists.sidebar_list.scroll_to(top),
         }
-        app.member_list.scroll_to(top);
+        app.lists.member_list.scroll_to(top);
         phoenix_app::ui::server_bar::scroll_rail_to(sc.rail);
         match anchor {
-            Some((ix, off)) => app.message_list.scroll_to(ListOffset { item_ix: ix, offset_in_item: px(off.max(0.)) }),
-            None => app.message_list.scroll_to_end(),
+            Some((ix, off)) => app.lists.message_list.scroll_to(ListOffset { item_ix: ix, offset_in_item: px(off.max(0.)) }),
+            None => app.lists.message_list.scroll_to_end(),
         }
     });
     eprintln!("channel anchor {:?} -> {ch_anchor:?}", sc.top_channel);
@@ -860,7 +860,7 @@ fn apply_scroll(
         pump(cx, 100);
         cx.update(|cx| {
             let app = v.read(cx);
-            let lists = [&app.sidebar_list, &app.member_list, &app.message_list];
+            let lists = [&app.lists.sidebar_list, &app.lists.member_list, &app.lists.message_list];
             for (i, l) in lists.into_iter().enumerate() {
                 let step = left[i].min(300.);
                 if step > 0. {
@@ -1362,7 +1362,7 @@ fn main() -> anyhow::Result<()> {
         front.extend(feed);
         phoenix_app::ui::activity_traits::seed(front);
         cx.update(|cx| v.update(cx, |a, cx| {
-            a.member_list.remeasure();
+            a.lists.member_list.remeasure();
             cx.notify();
         }));
         pump(&mut cx, 500);
@@ -1708,7 +1708,7 @@ fn main() -> anyhow::Result<()> {
                     let direct = n.parse::<u64>().ok().filter(|v| *v > 1 << 32).map(phoenix_app::model::Id);
                     let n: usize = n.parse().unwrap_or(0);
                     let id = direct.or_else(|| app
-                        .sidebar_rows
+                        .lists.sidebar_rows
                         .iter()
                         .filter_map(|r| match r {
                             SidebarRow::Category(c) if cat => Some(*c),
@@ -3040,7 +3040,7 @@ fn main() -> anyhow::Result<()> {
             while t0.elapsed() < Duration::from_millis(ms) {
                 cx.simulate_frame_request(win.into());
                 input_script::settle(cx);
-                let y = cx.update(|cx| v.read(cx).message_list.scroll_px_offset_for_scrollbar().y);
+                let y = cx.update(|cx| v.read(cx).lists.message_list.scroll_px_offset_for_scrollbar().y);
                 trace.push(format!("{}:{:.0}", t0.elapsed().as_millis(), -f32::from(y)));
                 std::thread::sleep(Duration::from_millis(16));
             }
@@ -3055,7 +3055,7 @@ fn main() -> anyhow::Result<()> {
                 _ => None,
             };
             if let Some(delta) = wheel {
-                let chat = cx.update(|cx| v.read(cx).message_list.viewport_bounds());
+                let chat = cx.update(|cx| v.read(cx).lists.message_list.viewport_bounds());
                 cx.update_window(win.into(), |_, window, cx| {
                     let k = window.page_zoom();
                     let c = chat.center();
@@ -3076,7 +3076,7 @@ fn main() -> anyhow::Result<()> {
                     );
                 })?;
                 let trace = frames(&mut cx, 600);
-                let (top, bottom) = cx.update(|cx| (v.read(cx).message_list.logical_scroll_top(), v.read(cx).chat.at_bottom));
+                let (top, bottom) = cx.update(|cx| (v.read(cx).lists.message_list.logical_scroll_top(), v.read(cx).chat.at_bottom));
                 println!("wheel {key}: list_top=({}, {}) at_bottom={bottom} trace={trace}", top.item_ix, f32::from(top.offset_in_item));
                 shoot(&mut cx, &format!("{stem}-k{i}.png"))?;
                 continue;
@@ -3122,7 +3122,7 @@ fn main() -> anyhow::Result<()> {
                 cx.update_window(win.into(), |_, window, cx| window.dispatch_action(action, cx))?;
                 let trace = frames(&mut cx, 900);
                 pump(&mut cx, 200);
-                let (top, bottom) = cx.update(|cx| (v.read(cx).message_list.logical_scroll_top(), v.read(cx).chat.at_bottom));
+                let (top, bottom) = cx.update(|cx| (v.read(cx).lists.message_list.logical_scroll_top(), v.read(cx).chat.at_bottom));
                 println!("action {key}: list_top=({}, {}) at_bottom={bottom} trace={trace}", top.item_ix, f32::from(top.offset_in_item));
                 shoot(&mut cx, &format!("{stem}-k{i}.png"))?;
                 continue;
@@ -3139,7 +3139,7 @@ fn main() -> anyhow::Result<()> {
             pump(&mut cx, 200);
             let (ch, text, edit, top) = cx.update(|cx| {
                 let app = v.read(cx);
-                let top = app.message_list.logical_scroll_top();
+                let top = app.lists.message_list.logical_scroll_top();
                 (
                     app.selected_channel,
                     app.composer.read(cx).value().to_string(),
@@ -3341,7 +3341,7 @@ fn main() -> anyhow::Result<()> {
             v.update(cx, |app, cx| {
                 if let Some(ch) = app.selected_channel {
                     app.messages.insert(ch, phoenix_app::app::ChannelMessages { loading: true, ..Default::default() });
-                    app.message_list.reset(1);
+                    app.lists.message_list.reset(1);
                 }
                 cx.notify();
             })

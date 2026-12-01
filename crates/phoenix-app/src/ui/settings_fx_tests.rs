@@ -317,10 +317,10 @@ fn server_navigation_restores_its_last_channel_and_message_position(cx: &mut Tes
         let guild = app.selected_guild.unwrap();
         let other_guild = app.guilds.iter().find(|g| g.id != guild).unwrap().id;
         assert_eq!(app.selected_channel, Some(channel));
-        assert!(app.message_list.viewport_bounds().size.height > gpui::px(0.));
+        assert!(app.lists.message_list.viewport_bounds().size.height > gpui::px(0.));
         let item_ix = 4;
         let message = app.messages[&channel].msgs[item_ix - 1].id;
-        app.message_list.scroll_to(gpui::ListOffset { item_ix, offset_in_item: gpui::px(7.) });
+        app.lists.message_list.scroll_to(gpui::ListOffset { item_ix, offset_in_item: gpui::px(7.) });
         (guild, other_guild, crate::ui::home::data::ScrollPosition { message, offset: 7 })
     });
     h.act(|app, _, cx| app.select_guild(Some(other_guild), cx));
@@ -329,7 +329,7 @@ fn server_navigation_restores_its_last_channel_and_message_position(cx: &mut Tes
     h.act(|app, _, _| {
         assert_eq!(app.selected_channel, Some(channel));
         assert!(!app.chat.at_bottom);
-        let top = app.message_list.logical_scroll_top();
+        let top = app.lists.message_list.logical_scroll_top();
         assert_eq!(app.messages[&channel].msgs[top.item_ix - 1].id, position.message);
         assert_eq!(top.offset_in_item, gpui::px(7.));
     });

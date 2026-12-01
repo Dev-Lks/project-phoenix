@@ -125,7 +125,7 @@ impl PhoenixApp {
         let Some(id) = step_in(&self.message_ids(ch), None, 0) else { return false };
         set_focused(Some((ch, id)));
         window.focus(&self.focus, cx);
-        self.message_list.scroll_to_reveal_item(self.messages[&ch].index_of(id).unwrap_or(0) + 1);
+        self.lists.message_list.scroll_to_reveal_item(self.messages[&ch].index_of(id).unwrap_or(0) + 1);
         cx.notify();
         true
     }
@@ -142,7 +142,7 @@ impl PhoenixApp {
                 if let Some(to) = to {
                     set_focused(Some((ch, to)));
                     if let Some(ix) = self.messages.get(&ch).and_then(|l| l.index_of(to)) {
-                        self.message_list.scroll_to_reveal_item(ix + 1);
+                        self.lists.message_list.scroll_to_reveal_item(ix + 1);
                     }
                 }
             }

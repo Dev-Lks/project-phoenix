@@ -116,14 +116,14 @@ impl PhoenixApp {
         if ui::members::sync_server_list(self) {
             return;
         }
-        self.member_rows.clear();
+        self.lists.member_rows.clear();
         let Some(g) = self.selected_guild else {
-            self.member_list.reset(0);
+            self.lists.member_list.reset(0);
             return;
         };
         let roles = self.roles.get(&g).cloned().unwrap_or_default();
         let Some(members) = self.members.get(&g) else {
-            self.member_list.reset(0);
+            self.lists.member_list.reset(0);
             return;
         };
         let mut hoisted: Vec<&Role> = roles.iter().filter(|r| r.hoist).collect();
@@ -153,11 +153,11 @@ impl PhoenixApp {
             } else {
                 crate::t!("members.h_offline").to_string()
             };
-            self.member_rows
+            self.lists.member_rows
                 .push(MemberRow::Header(format!("{title} — {}", b.len()).into()));
-            self.member_rows.extend(b.into_iter().map(MemberRow::Member));
+            self.lists.member_rows.extend(b.into_iter().map(MemberRow::Member));
         }
-        self.member_list.reset(self.member_rows.len() + 1);
+        self.lists.member_list.reset(self.lists.member_rows.len() + 1);
     }
 
     pub fn member_role_style(&self, guild: Id, m: &Member) -> (Option<u32>, Option<crate::ui::role_gradient::RoleGradient>) {

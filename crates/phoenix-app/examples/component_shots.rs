@@ -118,7 +118,7 @@ fn main() -> anyhow::Result<()> {
             if let Some(u) = app.users.get_mut(&Id(13)) {
                 u.display_name = "Quartz (a very long display name)".into();
             }
-            app.member_list.remeasure();
+            app.lists.member_list.remeasure();
         });
     })?;
     pump(&mut cx, 60);

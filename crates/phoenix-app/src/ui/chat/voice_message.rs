@@ -534,7 +534,7 @@ fn upload(app: &mut PhoenixApp, channel: Id, rec: Arc<Recording>, cx: &mut Conte
                 m.nonce.get_or_insert(nonce);
                 app.append_message(m, cx);
                 if app.selected_channel == Some(channel) {
-                    app.message_list.scroll_to_end();
+                    app.lists.message_list.scroll_to_end();
                 }
             }
             Err(e) => {

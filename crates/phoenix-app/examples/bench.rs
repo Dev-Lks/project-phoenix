@@ -151,7 +151,7 @@ fn main() -> anyhow::Result<()> {
     let t_load = Instant::now();
     while count(&mut cx) < target && t_load.elapsed() < Duration::from_secs(120) {
         cx.update(|cx| {
-            v.read(cx).message_list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.) });
+            v.read(cx).lists.message_list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.) });
             v.update(cx, |app, cx| app.load_older(cx));
         });
         std::thread::sleep(Duration::from_millis(5));
@@ -164,7 +164,7 @@ fn main() -> anyhow::Result<()> {
     let (a0, b0) = allocs();
     let mut times = Vec::with_capacity(frames);
     for _ in 0..frames {
-        cx.update(|cx| v.read(cx).message_list.scroll_by(px(400.)));
+        cx.update(|cx| v.read(cx).lists.message_list.scroll_by(px(400.)));
         let t = Instant::now();
         draw(&mut cx);
         times.push(t.elapsed().as_micros() as u64);

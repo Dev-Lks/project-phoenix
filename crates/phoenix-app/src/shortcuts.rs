@@ -394,7 +394,7 @@ impl PhoenixApp {
             self.channels.get(id).is_some_and(|c| c.guild == Some(g) && (texty(c.kind) || self.vc.voice_channel == Some(*id)))
         };
         let rows: Vec<Id> = self
-            .sidebar_rows
+            .lists.sidebar_rows
             .iter()
             .filter_map(|r| match r {
                 crate::app::SidebarRow::Channel(id) | crate::app::SidebarRow::Thread(id) => Some(*id),
@@ -475,7 +475,7 @@ impl PhoenixApp {
 
     fn page(&mut self, up: bool, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let reduced = ui::settings::effects::reduced_motion();
-        ui::chat::page_scroll::page(&self.message_list, up, cx.entity_id(), window, reduced);
+        ui::chat::page_scroll::page(&self.lists.message_list, up, cx.entity_id(), window, reduced);
     }
 
     fn toggle_all_categories(&mut self, cx: &mut Context<Self>) {
@@ -506,8 +506,8 @@ impl PhoenixApp {
         if self.selected_guild != guild || self.side.favorites_view {
             self.select_guild(guild, cx);
         }
-        if let Some(ix) = self.sidebar_rows.iter().position(|r| matches!(r, crate::app::SidebarRow::Channel(id) if *id == v)) {
-            self.sidebar_list.scroll_to_reveal_item(ix + 1);
+        if let Some(ix) = self.lists.sidebar_rows.iter().position(|r| matches!(r, crate::app::SidebarRow::Channel(id) if *id == v)) {
+            self.lists.sidebar_list.scroll_to_reveal_item(ix + 1);
         }
         cx.notify();
     }
@@ -605,7 +605,7 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
     .on_action(cx.listener(|a, _: &PageDown, w, cx| a.page(false, w, cx)))
     .on_action(cx.listener(|a, _: &ChatTop, w, cx| {
         let reduced = ui::settings::effects::reduced_motion();
-        ui::chat::page_scroll::to_top(&a.message_list, cx.entity_id(), w, reduced);
+        ui::chat::page_scroll::to_top(&a.lists.message_list, cx.entity_id(), w, reduced);
     }))
     .on_action(cx.listener(|a, _: &ChatBottom, _, cx| {
         ui::chat::page_scroll::stop();

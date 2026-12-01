@@ -72,7 +72,7 @@ fn refresh_when_idle(app: &mut PhoenixApp, channel: Id, messages: Vec<Message>, 
 
 fn replace_page(app: &mut PhoenixApp, channel: Id, msgs: Vec<Message>, rendered: Vec<RenderedMessage>, cx: &mut Context<PhoenixApp>) {
     let anchor = (app.selected_channel == Some(channel) && !app.chat.at_bottom).then(|| {
-        let top = app.message_list.logical_scroll_top();
+        let top = app.lists.message_list.logical_scroll_top();
         let id = top.item_ix.checked_sub(1).and_then(|i| app.messages.get(&channel)?.msgs.get(i).map(|m| m.id));
         (id, top.offset_in_item)
     });
@@ -80,7 +80,7 @@ fn replace_page(app: &mut PhoenixApp, channel: Id, msgs: Vec<Message>, rendered:
     if let Some((Some(id), offset_in_item)) = anchor
         && let Some(ix) = app.messages.get(&channel).and_then(|e| e.index_of(id))
     {
-        app.message_list.scroll_to(ListOffset { item_ix: ix + 1, offset_in_item });
+        app.lists.message_list.scroll_to(ListOffset { item_ix: ix + 1, offset_in_item });
     }
 }
 
@@ -496,7 +496,7 @@ fn insert_older(app: &mut PhoenixApp, ch: Id, page: Vec<Message>, mut rendered: 
     let len = entry.msgs.len();
     app.messages.insert(ch, entry);
     if app.selected_channel == Some(ch) {
-        crate::ui::chat::rows::prepend(&app.message_list, ch, n, len);
+        crate::ui::chat::rows::prepend(&app.lists.message_list, ch, n, len);
     }
     app.resume_pending_jump(ch, cx);
     cx.notify();
@@ -515,7 +515,7 @@ fn insert_first_page(app: &mut PhoenixApp, ch: Id, page: Vec<Message>, rendered:
     let msgs = if unknown { entry.msgs.clone() } else { Vec::new() };
     app.messages.insert(ch, entry);
     if app.selected_channel == Some(ch) {
-        app.message_list.reset(len + 1);
+        app.lists.message_list.reset(len + 1);
     }
     if unknown {
         fetch_mentioned_channels(app, &msgs, cx);

@@ -998,7 +998,7 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
             set(text.first(), false, 2);
             set(text.last(), true, 0);
             phoenix_app::ui::sidebar::build_rows(app);
-            app.sidebar_list.scroll_to(gpui::ListOffset { item_ix: 4, offset_in_item: px(0.) });
+            app.lists.sidebar_list.scroll_to(gpui::ListOffset { item_ix: 4, offset_in_item: px(0.) });
             return;
         }
         "none" => {
@@ -1016,6 +1016,6 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
     };
     phoenix_app::ui::sidebar::build_rows(app);
     if to_end {
-        app.sidebar_list.scroll_to(gpui::ListOffset { item_ix: app.sidebar_rows.len() + 1, offset_in_item: px(0.) });
+        app.lists.sidebar_list.scroll_to(gpui::ListOffset { item_ix: app.lists.sidebar_rows.len() + 1, offset_in_item: px(0.) });
     }
 }

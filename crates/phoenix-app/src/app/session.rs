@@ -94,8 +94,8 @@ impl PhoenixApp {
         self.last_channel.clear();
         self.nav.scroll_positions.clear();
         self.nav.prefs_loaded = false;
-        self.sidebar_rows.clear();
-        self.member_rows.clear();
+        self.lists.sidebar_rows.clear();
+        self.lists.member_rows.clear();
         self.composing.typing.clear();
         self.composing.typing_label = None;
         self.composing.replying_to = None;
@@ -104,10 +104,10 @@ impl PhoenixApp {
         self.vc.voice_taken_elsewhere = None;
         self.switcher = None;
         self.chat = Default::default();
-        self.guild_list.reset(0);
-        self.sidebar_list.reset(0);
-        self.message_list.reset(0);
-        self.member_list.reset(0);
+        self.lists.guild_list.reset(0);
+        self.lists.sidebar_list.reset(0);
+        self.lists.message_list.reset(0);
+        self.lists.member_list.reset(0);
     }
 
     pub fn logout(&mut self, cx: &mut Context<Self>) {

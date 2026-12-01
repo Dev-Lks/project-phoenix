@@ -52,7 +52,7 @@ pub fn refresh_containing(app: &PhoenixApp, needle: &str) {
     let Some(entry) = app.selected_channel.and_then(|c| app.messages.get(&c)) else { return };
     for (ix, m) in entry.msgs.iter().enumerate() {
         if m.content.contains(needle) {
-            app.message_list.remeasure_items(ix + 1..ix + 2);
+            app.lists.message_list.remeasure_items(ix + 1..ix + 2);
         }
     }
 }
@@ -120,7 +120,7 @@ pub fn measure_ahead(entity: Entity<PhoenixApp>, render: RenderRow) -> AnyElemen
             }
             let (list, channel) = {
                 let app = entity.read(cx);
-                (app.message_list.clone(), app.selected_channel)
+                (app.lists.message_list.clone(), app.selected_channel)
             };
             let Some(channel) = channel else { return };
             let view = list.viewport_bounds();
@@ -202,7 +202,7 @@ pub fn skeleton_shown(app: &PhoenixApp) -> bool {
     app.selected_channel
         .and_then(|c| app.messages.get(&c))
         .is_some_and(|e| !e.reached_start)
-        && skeleton_in_view(&app.message_list)
+        && skeleton_in_view(&app.lists.message_list)
 }
 
 fn anchor_above(heights: impl Iterator<Item = f32>, item: usize, y: f32) -> ListOffset {
@@ -231,7 +231,7 @@ pub fn keep_anchor(entity: Entity<PhoenixApp>, render: RenderRow) -> AnyElement 
             let Some(k) = KEEP.take() else { return };
             let (list, selected) = {
                 let app = entity.read(cx);
-                (app.message_list.clone(), app.selected_channel)
+                (app.lists.message_list.clone(), app.selected_channel)
             };
             if selected != Some(k.channel) || k.item >= list.item_count() {
                 return;
@@ -261,7 +261,7 @@ pub fn load_when_visible(entity: Entity<PhoenixApp>) -> AnyElement {
                 .selected_channel
                 .and_then(|c| app.messages.get(&c))
                 .is_some_and(|e| e.loaded_once && !e.loading && !e.reached_start)
-                && skeleton_in_view(&app.message_list);
+                && skeleton_in_view(&app.lists.message_list);
             if !wanted {
                 return;
             }

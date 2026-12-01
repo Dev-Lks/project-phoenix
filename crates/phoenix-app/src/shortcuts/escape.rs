@@ -140,7 +140,7 @@ impl PhoenixApp {
             return;
         }
         if !self.leave_detached(cx) {
-            self.message_list.scroll_to_end();
+            self.lists.message_list.scroll_to_end();
         }
     }
 
@@ -188,7 +188,7 @@ impl PhoenixApp {
         }
         self.mark_nav_read(Target::Guild(g), cx);
         if !self.leave_detached(cx) {
-            self.message_list.scroll_to_end();
+            self.lists.message_list.scroll_to_end();
         }
         cx.notify();
     }
