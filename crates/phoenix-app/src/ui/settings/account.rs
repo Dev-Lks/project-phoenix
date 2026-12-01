@@ -6,6 +6,7 @@ use crate::{
     theme::{c, generated::idx, tok, z},
     ui::controls::{self, BtnKind},
 };
+pub use phoenix_settings_ui::widgets::{bold_desc, bracket_runs, linked_desc};
 pub use phoenix_backend::types::account::{AccountInfo, set_from_user, info, set_activity_restricted, activity_restricted, set_dm_restricted, dm_restricted, set_connections, connections};
 
 type Cx<'a> = Context<'a, PhoenixApp>;
@@ -73,17 +74,6 @@ pub(super) fn reveal_button(id: &'static str, shown: bool, on: impl Fn(&mut Phoe
             cx.notify();
         }))
         .child(if shown { crate::t!("common.hide") } else { crate::t!("common.reveal") })
-        .into_any_element()
-}
-
-pub(super) fn linked_desc(t: SharedString) -> AnyElement {
-    let link = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
-    let (plain, hl) = bracket_runs(&t, link);
-    div()
-        .text_size(z(14.))
-        .line_height(z(18.))
-        .text_color(c(tok(idx::TEXT_SUBTLE)))
-        .child(gpui::StyledText::new(plain).with_highlights(hl))
         .into_any_element()
 }
 
@@ -206,35 +196,6 @@ pub(super) fn removal_rows(cx: &mut Cx) -> Vec<AnyElement> {
         controls::control_item(crate::t!("settings.account.close"), Some(crate::t!("settings.account.close_d")), Some(delete.into_any_element()))
             .into_any_element(),
     ]
-}
-
-pub(super) fn bold_desc(t: SharedString) -> AnyElement {
-    let strong = gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
-    let (plain, hl) = bracket_runs(&t, strong);
-    div()
-        .text_size(z(14.))
-        .line_height(z(18.))
-        .text_color(c(tok(idx::TEXT_SUBTLE)))
-        .child(gpui::StyledText::new(plain).with_highlights(hl))
-        .into_any_element()
-}
-
-pub(super) fn bracket_runs(t: &str, style: gpui::HighlightStyle) -> (String, Vec<(std::ops::Range<usize>, gpui::HighlightStyle)>) {
-    let mut plain = String::new();
-    let mut hl = Vec::new();
-    let mut start = None;
-    for ch in t.chars() {
-        match ch {
-            '[' => start = Some(plain.len()),
-            ']' => {
-                if let Some(s) = start.take() {
-                    hl.push((s..plain.len(), style));
-                }
-            }
-            _ => plain.push(ch),
-        }
-    }
-    (plain, hl)
 }
 
 pub fn sessions() -> Option<usize> {

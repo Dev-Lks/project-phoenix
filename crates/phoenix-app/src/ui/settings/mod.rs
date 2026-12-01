@@ -200,8 +200,9 @@ pub fn save(app: &mut PhoenixApp, patch: SettingsPatch, cx: &mut Context<Phoenix
     .detach();
 }
 
-pub fn update_local(app: &mut PhoenixApp, f: impl FnOnce(&mut LocalPrefs), cx: &mut Context<PhoenixApp>) {
-    f(&mut app.prefs.local);
+pub use phoenix_settings_ui::blocks::update_local;
+
+pub fn local_prefs_changed(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if app.clips.active() && !app.prefs.local.flag(crate::clips::ENABLED, false) {
         app.clips.stop();
     }

@@ -245,6 +245,14 @@ impl AppHost for PhoenixApp {
         crate::ui::settings::connections::connect(self, kind, cx);
     }
 
+    fn preview_sound(&self, name: &str) {
+        crate::sounds::preview(name);
+    }
+
+    fn local_prefs_changed(&mut self, cx: &mut Context<Self>) {
+        crate::ui::settings::local_prefs_changed(self, cx);
+    }
+
     fn voice_channel(&self) -> Option<Id> {
         self.vc.voice_channel
     }

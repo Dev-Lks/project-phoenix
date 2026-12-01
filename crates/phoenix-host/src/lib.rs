@@ -99,6 +99,8 @@ pub trait AppHost: Sized + 'static {
     fn open_nitro_home(&mut self, cx: &mut Context<Self>);
     fn open_nitro_settings(&mut self, cx: &mut Context<Self>);
     fn connect_account(&mut self, kind: &str, cx: &mut Context<Self>);
+    fn preview_sound(&self, name: &str);
+    fn local_prefs_changed(&mut self, cx: &mut Context<Self>);
     fn voice_channel(&self) -> Option<Id>;
     fn voice(&self) -> &phoenix_backend::types::voice::VoiceUi;
     fn own_stream_pending(&self) -> bool;

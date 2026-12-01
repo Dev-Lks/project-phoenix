@@ -200,9 +200,7 @@ fn my_account(app: &PhoenixApp, cx: &mut Cx) -> Div {
     div().children(sections.into_iter().enumerate().map(|(i, d)| if i < last { d.child(divider()) } else { d }))
 }
 
-pub(super) fn query(app: &PhoenixApp, cx: &Cx) -> String {
-    app.settings.as_ref().and_then(|s| s.search.as_ref()).map(|i| i.read(cx).value().trim().to_lowercase()).unwrap_or_default()
-}
+pub(super) use phoenix_settings_ui::blocks::query;
 
 fn filtered(q: &str, title: Option<SharedString>, rows: Vec<(SharedString, AnyElement)>) -> Option<Div> {
     let whole = q.is_empty() || title.as_ref().is_some_and(|t| t.to_lowercase().contains(q));

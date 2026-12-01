@@ -103,3 +103,43 @@ pub fn group(title: SharedString, rows: Vec<AnyElement>) -> Div {
         .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_MUTED, title))
         .child(div().flex().flex_col().gap(z(30.)).children(rows))
 }
+
+pub fn linked_desc(t: SharedString) -> AnyElement {
+    let link = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
+    let (plain, hl) = bracket_runs(&t, link);
+    div()
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .text_color(c(tok(idx::TEXT_SUBTLE)))
+        .child(gpui::StyledText::new(plain).with_highlights(hl))
+        .into_any_element()
+}
+
+pub fn bold_desc(t: SharedString) -> AnyElement {
+    let strong = gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
+    let (plain, hl) = bracket_runs(&t, strong);
+    div()
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .text_color(c(tok(idx::TEXT_SUBTLE)))
+        .child(gpui::StyledText::new(plain).with_highlights(hl))
+        .into_any_element()
+}
+
+pub fn bracket_runs(t: &str, style: gpui::HighlightStyle) -> (String, Vec<(std::ops::Range<usize>, gpui::HighlightStyle)>) {
+    let mut plain = String::new();
+    let mut hl = Vec::new();
+    let mut start = None;
+    for ch in t.chars() {
+        match ch {
+            '[' => start = Some(plain.len()),
+            ']' => {
+                if let Some(s) = start.take() {
+                    hl.push((s..plain.len(), style));
+                }
+            }
+            _ => plain.push(ch),
+        }
+    }
+    (plain, hl)
+}

@@ -1,5 +1,6 @@
 pub mod art;
 pub mod billing;
+pub mod blocks;
 pub mod boost;
 pub mod devices;
 pub mod dropdown;
