@@ -11,7 +11,7 @@ use crate::{
     ui::home::data::HomeView,
     assets::Icon,
     model::{ChannelKind, Id},
-    theme::{Palette, c, generated::idx, m, space, z},
+    theme::{Palette, c, generated::idx, m, space, tok, z},
     ui::{badge, icon},
 };
 pub use crate::discord_backend::sidebar_rules::{keep_hidden_muted_category};
