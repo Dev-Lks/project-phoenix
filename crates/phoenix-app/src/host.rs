@@ -130,6 +130,18 @@ impl AppHost for PhoenixApp {
         self.parity_toast(msg, cx);
     }
 
+    fn profile(&self, user: Id) -> Option<&phoenix_backend::types::presence::Profile> {
+        self.people.profiles.get(&user)
+    }
+
+    fn profile_mut(&mut self, user: Id) -> Option<&mut phoenix_backend::types::presence::Profile> {
+        self.people.profiles.get_mut(&user)
+    }
+
+    fn open_profile_modal_at(&mut self, user: Id, tab: u8, cx: &mut Context<Self>) {
+        PhoenixApp::open_profile_modal_at(self, user, tab, cx);
+    }
+
     fn action_toast(&mut self, req: ActionRequest, ok: Option<SharedString>, cx: &mut Context<Self>) {
         PhoenixApp::action_toast(self, req, ok, cx);
     }

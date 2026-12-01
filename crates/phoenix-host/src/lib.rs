@@ -7,6 +7,7 @@ use phoenix_backend::{
     types::{
         actions::ActionRequest,
         commands::ParityRequest,
+        presence::Profile,
         local_prefs::LocalPrefs,
         synced::{SettingsPatch, SyncedSettings},
     },
@@ -104,4 +105,8 @@ pub trait AppHost: Sized + 'static {
 
     fn save_settings(&mut self, patch: SettingsPatch, cx: &mut Context<Self>);
     fn parity_toast_request(&mut self, req: ParityRequest, ok: Option<SharedString>, cx: &mut Context<Self>);
+
+    fn profile(&self, user: Id) -> Option<&Profile>;
+    fn profile_mut(&mut self, user: Id) -> Option<&mut Profile>;
+    fn open_profile_modal_at(&mut self, user: Id, tab: u8, cx: &mut Context<Self>);
 }
