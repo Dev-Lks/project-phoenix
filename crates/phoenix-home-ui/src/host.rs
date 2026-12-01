@@ -5,7 +5,6 @@ use crate::nitro::model::Cta;
 
 pub trait HomeHost: AppHost {
     fn run_nitro_cta(&mut self, cta: Cta, cx: &mut Context<Self>);
-    fn open_gift_nitro(&mut self, cx: &mut Context<Self>);
     fn ensure_wishlist(&self, cx: &mut Context<Self>);
     fn toggle_nitro_wish(&mut self, cx: &mut Context<Self>);
     fn nitro_wish_state() -> (bool, bool);
