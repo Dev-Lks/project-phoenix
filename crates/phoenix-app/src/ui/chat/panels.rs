@@ -16,7 +16,7 @@ use crate::{
     app::{PhoenixApp, format_time_full, format_time_short},
     assets::Icon,
     model::Message,
-    theme::{Palette, c, z},
+    theme::{c, z},
     ui::{avatar, context_menu, modal},
 };
 
@@ -542,130 +542,66 @@ fn message_menu(app: &PhoenixApp, m: super::state::MenuState, cx: &mut Context<P
 fn message_card(app: &PhoenixApp, m: &Message, cx: &mut Context<PhoenixApp>) -> gpui::Div {
     let e = cx.entity();
     let u = app.users.get(&m.author);
-    div()
-        .p(z(12.))
-        .rounded(z(4.))
-        .bg(c(Palette::BG_SECONDARY))
-        .flex()
-        .gap(z(12.))
-        .child(avatar(u, 40.))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .flex()
-                        .items_baseline()
-                        .gap(z(8.))
-                        .child({
-                            let author_name: SharedString = m
-                                .author_nick
-                                .clone()
-                                .or_else(|| app.member_nick(m.author))
-                                .or_else(|| u.map(|u| u.display_name.clone()))
-                                .unwrap_or_else(|| crate::t!("common.unknown"));
-                            let (role_color, role_gradient) = app.author_role_style(m.author);
-                            crate::fonts::styled_name(
-                                div()
-                                    .text_size(z(16.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(crate::theme::role_color(role_color)),
-                                u,
-                                false,
-                            )
-                            .child(crate::fonts::role_name_text(author_name, u, 16., app.sel.guild.is_some(), role_gradient, false))
-                        })
-                        .child(
-                            div()
-                                .text_size(z(12.))
-                                .text_color(c(Palette::TEXT_MUTED))
-                                .child(format_time_full(m.timestamp)),
-                        ),
-                )
-                .child(
-                    div()
-                        .text_size(z(16.))
-                        .line_height(z(22.))
-                        .text_color(c(Palette::TEXT_NORMAL))
-                        .child(if m.content.is_empty() && !m.attachments.is_empty() {
-                            crate::t!("msg.attachments", n = m.attachments.len()).into_any_element()
-                        } else {
-                            crate::ui::components::markdown_in(app, &m.content, &e, m.id).into_any_element()
-                        }),
-                ),
-        )
+    let author_name: SharedString = m
+        .author_nick
+        .clone()
+        .or_else(|| app.member_nick(m.author))
+        .or_else(|| u.map(|u| u.display_name.clone()))
+        .unwrap_or_else(|| crate::t!("common.unknown"));
+    let (role_color, role_gradient) = app.author_role_style(m.author);
+    let name = crate::fonts::styled_name(
+        div().text_size(z(16.)).font_weight(FontWeight::MEDIUM).text_color(crate::theme::role_color(role_color)),
+        u,
+        false,
+    )
+    .child(crate::fonts::role_name_text(author_name, u, 16., app.sel.guild.is_some(), role_gradient, false));
+    let body = if m.content.is_empty() && !m.attachments.is_empty() {
+        crate::t!("msg.attachments", n = m.attachments.len()).into_any_element()
+    } else {
+        crate::ui::components::markdown_in(app, &m.content, &e, m.id).into_any_element()
+    };
+    phoenix_chat_ui::confirm::card(phoenix_chat_ui::confirm::MessageCardProps {
+        avatar: avatar(u, 40.).into_any_element(),
+        name: name.into_any_element(),
+        time: format_time_full(m.timestamp),
+        body,
+    })
 }
 
 fn delete_modal(app: &PhoenixApp, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let e = cx.entity();
     let e2 = e.clone();
     let msg = app.messages.get(&ch).and_then(|x| x.msgs.iter().find(|x| x.id == id));
-    let mut body: Vec<AnyElement> = vec![
-        div()
-            .text_size(z(16.))
-            .child(crate::t!("msg.delete_confirm"))
-            .into_any_element(),
-    ];
-    if let Some(m) = msg {
-        body.push(message_card(app, m, cx).shadow_md().into_any_element());
-    }
-    modal::confirm(modal::Confirm {
-        title: crate::t!("msg.delete"),
-        body,
-        confirm_label: crate::t!("common.delete"),
-        danger: true,
-        on_confirm: Rc::new(move |_, cx| e.update(cx, |a, cx| a.confirm_delete(cx))),
-        on_cancel: Rc::new(move |_, cx| {
+    let card = msg.map(|m| message_card(app, m, cx).shadow_md().into_any_element());
+    phoenix_chat_ui::confirm::delete_message(
+        card,
+        Rc::new(move |_, cx| e.update(cx, |a, cx| a.confirm_delete(cx))),
+        Rc::new(move |_, cx| {
             e2.update(cx, |a, cx| {
                 a.chat.confirm_delete = None;
                 cx.notify();
             })
         }),
-    })
+    )
 }
 
 fn pin_modal(app: &PhoenixApp, ch: crate::model::Id, msg: &Message, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let e = cx.entity();
     let e2 = e.clone();
-    let unpin = msg.pinned;
-    let channel = app.channels.get(&ch);
-    let subtitle = if unpin {
-        crate::t!("msg.unpin_confirm")
-    } else if let Some(c) = channel.filter(|c| c.guild.is_some()) {
-        crate::t!("msg.pin_confirm_channel", channel = c.name.clone())
-    } else {
-        crate::t!("msg.pin_confirm")
-    };
-    let mut body: Vec<AnyElement> = vec![div().text_size(z(16.)).child(subtitle).into_any_element()];
-    body.push(message_card(app, msg, cx).shadow_md().into_any_element());
-    if unpin {
-        body.push(
-            div()
-                .text_size(z(14.))
-                .child(crate::t!("msg.unpin_hint_lead"))
-                .child(div().font_weight(FontWeight::BOLD).child(crate::t!("msg.unpin_hint_action")))
-                .child(crate::t!("msg.unpin_hint_tail"))
-                .flex()
-                .flex_wrap()
-                .into_any_element(),
-        );
-    }
-    modal::confirm(modal::Confirm {
-        title: if unpin { crate::t!("msg.unpin") } else { crate::t!("msg.pin_title") },
-        body,
-        confirm_label: if unpin { crate::t!("msg.unpin_confirm_button") } else { crate::t!("msg.pin_confirm_button") },
-        danger: unpin,
-        on_confirm: Rc::new(move |_, cx| e.update(cx, |a, cx| a.confirm_pin(cx))),
-        on_cancel: Rc::new(move |_, cx| {
+    let channel = app.channels.get(&ch).filter(|c| c.guild.is_some()).map(|c| c.name.clone());
+    let card = message_card(app, msg, cx).shadow_md().into_any_element();
+    phoenix_chat_ui::confirm::pin_message(
+        msg.pinned,
+        channel,
+        card,
+        Rc::new(move |_, cx| e.update(cx, |a, cx| a.confirm_pin(cx))),
+        Rc::new(move |_, cx| {
             e2.update(cx, |a, cx| {
                 a.chat.confirm_pin = None;
                 cx.notify();
             })
         }),
-    })
+    )
 }
 
 pub fn pins_popout(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
