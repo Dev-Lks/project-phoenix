@@ -27,6 +27,7 @@ pub mod slash_view;
 pub mod spoiler;
 pub mod state;
 pub mod system;
+pub mod system_view;
 pub mod thread_chip;
 pub mod toolbar;
 pub mod upload_preview;
