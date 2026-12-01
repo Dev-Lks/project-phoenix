@@ -26,7 +26,7 @@
 > account being limited or terminated. You use this software at your own risk.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/RoxasYTB/project-phoenix/5e5783e58105d01f83ec9ff6db2c68bc6d8f5c47/pr-48/narrow-after.png" alt="Discord Phoenix demo showing a text channel and member list in a narrow window" width="900">
+  <img src="docs/screenshots/2026-12-01/server-chat.png" alt="Discord Phoenix demo showing a server with channels, an active chat and the member list" width="900">
 </p>
 
 ## Why
@@ -132,18 +132,31 @@ tables in [`docs/parity/`](docs/parity) track about 1,950 checked items.
 > [!WARNING]
 > <strong><ins>WORK IN PROGRESS. THESE SCREENSHOTS SHOW A DEVELOPMENT PREVIEW.</ins></strong>
 
-Discord Phoenix rendered these views with demo data. The images were published on 2026-11-28.
-The repository version is `0.1.0-beta.3` as of 2026-11-28 (`c937033e`).
-The media commits record the publication date. The exact capture date and build revision were not recorded.
+Discord Phoenix rendered these views offscreen with demo data, in a 1440x900 window, on 2026-12-01.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/RoxasYTB/project-phoenix/5e5783e58105d01f83ec9ff6db2c68bc6d8f5c47/pr-48/narrow-after.png" alt="Demo text channel with replies and a member list in a narrow window" width="900"><br>
-  <sub>Text channel and member list in a narrow window</sub>
+  <img src="docs/screenshots/2026-12-01/server-chat.png" alt="A server with channels, chat and the member list" width="900"><br>
+  <sub>A server with channels, chat and the member list</sub>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/RoxasYTB/project-phoenix/5e5783e58105d01f83ec9ff6db2c68bc6d8f5c47/pr-46/games-after.png" alt="Registered Games settings in the Phoenix demo" width="900"><br>
-  <sub>Registered Games settings</sub>
+  <img src="docs/screenshots/2026-12-01/home-friends.png" alt="Home with the friends list and Active Now" width="900"><br>
+  <sub>Home with the friends list and Active Now</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/2026-12-01/profile.png" alt="Full user profile" width="900"><br>
+  <sub>Full user profile</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/2026-12-01/settings-appearance.png" alt="Appearance settings" width="900"><br>
+  <sub>Appearance settings</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/2026-12-01/incoming-call.png" alt="Incoming call on the home screen" width="900"><br>
+  <sub>Incoming call on the home screen</sub>
 </p>
 
 ## Benchmarks
