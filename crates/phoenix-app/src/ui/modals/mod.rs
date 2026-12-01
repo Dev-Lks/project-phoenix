@@ -57,7 +57,7 @@ pub use phoenix_modals_ui::webhooks;
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{AnyElement, Context, IntoElement, SharedString, Window, prelude::*};
 use gpui_component::input::{InputState, TextareaState};
 
 pub use phoenix_modals_ui::card::{area_box, card, card_bare, card_max, card_rich, card_with, close_action, input_box, strong_ranges};
@@ -66,71 +66,31 @@ use crate::{
     actions::{close_modal, with_modal},
     app::PhoenixApp,
     model::Id,
-    theme::z,
-    ui::controls::{BtnKind, button},
 };
 
-pub type Submit = Rc<dyn Fn(&mut PhoenixApp, Vec<String>, Option<usize>, &mut Context<PhoenixApp>)>;
+pub use phoenix_modals_ui::form::{Field, label, values};
 
-pub struct Field {
-    pub label: SharedString,
-    pub placeholder: SharedString,
-    pub initial: String,
-    pub input: Option<Entity<InputState>>,
-    pub rows: usize,
-    pub area: Option<Entity<TextareaState>>,
-    pub max_len: Option<usize>,
-    pub disabled: bool,
-    pub required: bool,
-    limit: Option<gpui::Subscription>,
-}
+pub type Submit = phoenix_modals_ui::form::Submit<PhoenixApp>;
+pub type Form = phoenix_modals_ui::form::Form<PhoenixApp>;
 
-impl Field {
-    pub fn new(label: SharedString, placeholder: SharedString, initial: impl Into<String>) -> Self {
-        Self { label, placeholder, initial: initial.into(), input: None, rows: 1, area: None, max_len: None, disabled: false, required: false, limit: None }
+impl phoenix_modals_ui::form::FormHost for PhoenixApp {
+    fn with_form(f: &mut dyn FnMut(&mut Form)) {
+        with_modal(|m| {
+            if let Some(Modal::Form(s)) = m {
+                f(s);
+            }
+        });
     }
 
-    pub fn rows(mut self, rows: usize) -> Self {
-        self.rows = rows.max(1);
-        self
+    fn take_form() -> Option<Form> {
+        with_modal(|m| match m.take() {
+            Some(Modal::Form(f)) => Some(f),
+            other => {
+                *m = other;
+                None
+            }
+        })
     }
-
-    pub fn required(mut self) -> Self {
-        self.required = true;
-        self
-    }
-
-    pub fn disabled(mut self) -> Self {
-        self.disabled = true;
-        self
-    }
-
-    pub fn max_len(mut self, utf16_units: usize) -> Self {
-        self.max_len = Some(utf16_units);
-        self
-    }
-
-    fn value(&self, cx: &gpui::App) -> String {
-        match (&self.area, &self.input) {
-            (Some(a), _) => a.read(cx).value().to_string(),
-            (None, Some(i)) => i.read(cx).value().to_string(),
-            _ => String::new(),
-        }
-    }
-}
-
-pub struct Form {
-    pub title: SharedString,
-    pub subtitle: Option<SharedString>,
-    pub fields: Vec<Field>,
-    pub choices: Vec<SharedString>,
-    pub choice: Option<usize>,
-    pub check: Option<(SharedString, bool)>,
-    pub submit: SharedString,
-    pub danger: bool,
-    pub on_submit: Submit,
-    pub preview: Option<(gpui::ImageSource, u32, u32)>,
-    pub width: f32,
 }
 
 pub enum Modal {
@@ -362,7 +322,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     }
     with_modal(|m| {
         Some(match m.as_ref()? {
-            Modal::Form(f) => form(f, cx),
+            Modal::Form(f) => phoenix_modals_ui::form::render(f, cx),
             Modal::Forward(f) => forward::render(app, f, cx),
             Modal::Reactions(r) => reactions::render(app, r, cx),
             Modal::Report(r) => report::render(app, r, cx),
@@ -417,91 +377,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     })
 }
 
-
-fn disabled_input_box(i: &Entity<InputState>) -> gpui::Div {
-    input_box(i).opacity(0.5).child(div().absolute().inset_0().cursor(gpui::CursorStyle::OperationNotAllowed).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())).relative()
-}
-
-
-
-pub fn label(t: SharedString) -> gpui::Div {
-    field_label(t, false)
-}
-
-pub fn values(f: &Form, cx: &gpui::App) -> Vec<String> {
-    let mut v: Vec<String> = f.fields.iter().map(|fl| fl.value(cx)).collect();
-    if let Some((_, on)) = &f.check {
-        v.push(if *on { "1" } else { "0" }.to_string());
-    }
-    v
-}
-
-fn form(f: &Form, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let mut body = div().flex().flex_col().gap(z(16.));
-    if let Some((im, iw, ih)) = &f.preview {
-        let (w, h) = crate::media::fit(*iw, *ih, f.width - 80., 150.);
-        body = body.child(div().mt(z(8.)).ml(z(16.)).child(gpui::img(im.clone()).w(z(w)).h(z(h)).object_fit(gpui::ObjectFit::Contain)));
-    }
-    for (n, fl) in f.fields.iter().enumerate() {
-        let mut col = div().id(("aform-field", n)).flex().flex_col().child(field_label(fl.label.clone(), fl.required));
-        if let Some(a) = &fl.area {
-            col = col.child(area_box(a, fl.rows));
-        } else if let Some(i) = &fl.input {
-            col = col.child(if fl.disabled { disabled_input_box(i) } else { input_box(i) });
-        }
-        body = body.child(col);
-    }
-    for (n, ch) in f.choices.iter().enumerate() {
-        let on = f.choice == Some(n);
-        body = body.child(crate::ui::controls::radio_option(("aform-choice", n), ch.clone(), on).on_click(cx.listener(move |_, _, _, cx| {
-            with_modal(|m| {
-                if let Some(Modal::Form(f)) = m {
-                    f.choice = Some(n);
-                }
-            });
-            cx.notify();
-        })));
-    }
-    if let Some((text, on)) = f.check.clone() {
-        body = body.child(crate::ui::controls::checkbox_option("aform-check", text, on).on_click(cx.listener(move |_, _, _, cx| {
-            with_modal(|m| {
-                if let Some(Modal::Form(f)) = m
-                    && let Some((_, v)) = &mut f.check
-                {
-                    *v = !*v;
-                }
-            });
-            cx.notify();
-        })));
-    }
-    let alert = f.fields.is_empty() && f.choices.is_empty() && (f.submit == crate::t!("common.okay") || f.submit == crate::t!("forum.got_it"));
-    let footer = div()
-        .flex()
-        .gap(z(8.))
-        .when(!alert, |d| {
-            d.child(button("aform-cancel", crate::t!("common.cancel"), BtnKind::Secondary).on_click({
-                let close = close_action(cx);
-                move |_, w, cx| close(w, cx)
-            }))
-        })
-        .child(
-            button("aform-submit", f.submit.clone(), if f.danger { BtnKind::Critical } else { BtnKind::Primary }).on_click(cx.listener(|a, _, _, cx| {
-                let taken = with_modal(|m| match m.take() {
-                    Some(Modal::Form(f)) => Some(f),
-                    other => {
-                        *m = other;
-                        None
-                    }
-                });
-                if let Some(f) = taken {
-                    let vals = values(&f, cx);
-                    (f.on_submit)(a, vals, f.choice, cx);
-                }
-                cx.notify();
-            })),
-        );
-    card(f.width, f.title.clone(), f.subtitle.clone(), body.into_any_element(), Some(footer.into_any_element()), cx)
-}
 
 static SERVER_SETTINGS_HOOKS: phoenix_modals_ui::server_settings::hooks::Hooks = phoenix_modals_ui::server_settings::hooks::Hooks {
     user_menu: crate::ui::user_menu::open,
@@ -677,6 +552,10 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
 
     fn channel_kind_icon(kind: crate::model::ChannelKind) -> phoenix_ui_kit::icon::Icon {
         crate::ui::sidebar::channel_icon(kind)
+    }
+
+    fn group_avatar(&self, channel: Id, size: f32, ring: gpui::Hsla) -> AnyElement {
+        crate::ui::group_dm::group_avatar(self, channel, size, ring)
     }
 
     fn open_emoji_field(&mut self, field: phoenix_modals_ui::host::Field, window: &mut Window, cx: &mut Context<Self>) {

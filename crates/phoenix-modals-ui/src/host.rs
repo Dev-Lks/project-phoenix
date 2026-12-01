@@ -46,6 +46,7 @@ pub trait ModalsHost: AppHost {
     fn set_voice_switch_warn(&mut self, warn: bool, cx: &mut Context<Self>);
     fn enter_voice_channel(&mut self, channel: Id, cx: &mut Context<Self>);
     fn channel_kind_icon(kind: phoenix_model::ChannelKind) -> phoenix_ui_kit::icon::Icon;
+    fn group_avatar(&self, channel: Id, size: f32, ring: gpui::Hsla) -> AnyElement;
     fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)>;
     fn open_profile_settings(&mut self, cx: &mut Context<Self>);
     fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>);
