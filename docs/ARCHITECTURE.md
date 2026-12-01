@@ -296,7 +296,7 @@ Depends on: `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `ph
 
 ### `phoenix-profile-ui`
 
-Profile popouts, panels and editor pieces: bio, notes, games, cards, roles, sections, toolbar, voice card, profile backgrounds, effects and the profile editor. About 5800 lines. Main modules: `card.rs`, `sections.rs`, `roles.rs`, `editor.rs`, `editor_view.rs`, `parts.rs`.
+Profile popouts, panels and editor pieces: bio, notes, games, cards, roles, sections, toolbar, voice card, profile backgrounds, effects, the profile editor and the account popout menus (`StatusHost`). About 6200 lines. Main modules: `card.rs`, `sections.rs`, `roles.rs`, `editor.rs`, `editor_view.rs`, `parts.rs`.
 
 Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-server-pages-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Profile. [README](../crates/phoenix-profile-ui/README.md)
 

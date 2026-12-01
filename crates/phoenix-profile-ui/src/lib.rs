@@ -14,6 +14,7 @@ pub mod widgets;
 pub mod profile_bg;
 pub mod roles;
 pub mod sections;
+pub mod status_picker;
 pub mod toolbar;
 pub mod voice;
 

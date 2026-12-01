@@ -8,14 +8,7 @@ pub use phoenix_backend::types::presence::{Activity, ActivityKind, Badge, BadgeC
 
 pub use phoenix_backend::types::presence::{EMBEDDED_FLAG, XBOX_APPLICATION_ID};
 
-pub fn status_label(p: Presence) -> SharedString {
-    match p {
-        Presence::Online => crate::t!("status.online"),
-        Presence::Idle => crate::t!("status.idle"),
-        Presence::Dnd => crate::t!("status.dnd"),
-        Presence::Offline => crate::t!("status.invisible"),
-    }
-}
+pub use phoenix_profile_ui::status_picker::status_label;
 
 pub fn ranges_for(first_visible: usize) -> Vec<[u32; 2]> {
     let chunk = (first_visible / 100) as u32;
