@@ -1,4 +1,3 @@
-pub mod expr_upload;
 pub mod guide_editors;
 pub mod mock;
 pub mod onboarding;
@@ -49,6 +48,22 @@ impl Host for PhoenixApp {
 
     fn onboarding_wizard(&self, guild: Id, ob: &serde_json::Value, cx: &mut Context<Self>) -> AnyElement {
         onboarding::wizard(self, guild, ob, cx)
+    }
+
+    fn field_label(label: gpui::SharedString, required: bool) -> gpui::Div {
+        crate::ui::modals::field_label(label, required)
+    }
+
+    fn play_pcm(pcm: std::sync::Arc<phoenix_voice::audio::effects::Pcm>, volume: f32) -> Option<phoenix_voice::audio::effects::Handle> {
+        crate::sounds::play_pcm(pcm, volume)
+    }
+
+    fn open_expr_emoji_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::ExprUpload, window, cx);
+    }
+
+    fn volume_slider(id: &'static str, frac: f32, bubble: gpui::SharedString, on: OnSlide<Self>, cx: &mut Context<Self>) -> AnyElement {
+        crate::ui::settings::voice::slider(id, frac, bubble, None, on, cx).into_any_element()
     }
 }
 
@@ -124,7 +139,7 @@ pub fn open_sub(guild: Id, s: &str) {
                 expr_upload::load_path(std::path::Path::new(path));
             }
             if let Some(ms) = play {
-                expr_upload::play_silent_from(ms);
+                expr_upload::play_silent_from::<PhoenixApp>(ms);
             }
         }
         w if w.starts_with("wizard:") => {

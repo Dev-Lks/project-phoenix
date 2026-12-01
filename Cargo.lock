@@ -6892,8 +6892,10 @@ dependencies = [
  "phoenix-media",
  "phoenix-model",
  "phoenix-modals-ui",
+ "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
+ "phoenix-voice",
  "serde_json",
  "zbus 5.19.0",
 ]

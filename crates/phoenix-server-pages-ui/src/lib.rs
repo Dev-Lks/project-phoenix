@@ -3,6 +3,7 @@ pub mod automod;
 pub mod boost;
 pub mod community;
 pub mod delete;
+pub mod expr_upload;
 pub mod integrations;
 pub mod presence;
 pub mod safety;
@@ -36,7 +37,13 @@ pub trait Host: phoenix_modals_ui::host::ModalsHost {
     fn tag_preview(lily_chip: AnyElement) -> gpui::Div;
     fn open_boost_layer(guild: Id);
     fn onboarding_wizard(&self, guild: Id, onboarding: &Value, cx: &mut Context<Self>) -> AnyElement;
+    fn field_label(label: SharedString, required: bool) -> gpui::Div;
+    fn play_pcm(pcm: std::sync::Arc<phoenix_voice::audio::effects::Pcm>, volume: f32) -> Option<phoenix_voice::audio::effects::Handle>;
+    fn open_expr_emoji_picker(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>);
+    fn volume_slider(id: &'static str, frac: f32, bubble: SharedString, on: OnSlide<Self>, cx: &mut Context<Self>) -> AnyElement;
 }
+
+pub type OnSlide<H> = std::rc::Rc<dyn Fn(&mut H, f32, bool, &mut Context<H>)>;
 
 pub fn action<H: Host>(
     app: &mut H,

@@ -13,12 +13,9 @@ use phoenix_api::rest::{
 use phoenix_voice::audio::effects::Pcm;
 
 use super::{icon, t, text};
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    theme::{generated::idx, z},
-    ui::controls::{BtnKind, button, button_sm},
-};
+use phoenix_model::Id;
+use phoenix_theme::{generated::idx, z};
+use phoenix_ui_kit::controls::{BtnKind, button, button_sm};
 
 pub const STICKER_MAX_BYTES: usize = 524_288;
 pub const STICKER_SIZE: u32 = 320;
@@ -54,7 +51,7 @@ impl Tag {
 
     pub fn label(&self) -> String {
         match self {
-            Tag::Unicode(s) => crate::ui::pickers::emoji::index_of(s).map(|i| crate::ui::pickers::emoji::shortcode(i).to_owned()).unwrap_or_else(|| s.clone()),
+            Tag::Unicode(s) => phoenix_text::emoji_table::index_of(s).map(|i| phoenix_text::emoji_table::shortcode(i).to_owned()).unwrap_or_else(|| s.clone()),
             Tag::Custom { name, .. } => name.clone(),
         }
     }
@@ -138,7 +135,7 @@ pub fn glide(g: Glide, target: f32, immediate: bool, now: std::time::Instant) ->
     if k >= 1. {
         return Glide { shown: target, from: target, to: target, t0: None };
     }
-    let e = crate::ui::states::cubic_bezier(0.25, 0.1, 0.25, 1.)(k);
+    let e = phoenix_ui_kit::hover::cubic_bezier(0.25, 0.1, 0.25, 1.)(k);
     Glide { shown: g.from + (g.to - g.from) * e, ..g }
 }
 
@@ -384,12 +381,12 @@ pub fn sound_write(guild: Id, name: &str, volume: f32, tag: Option<&Tag>, ogg: &
     };
     GuardedWrite::create_sound(
         guild.0,
-        &SoundUpload { name: name.to_owned(), sound: crate::ui::file_pick::encode(ogg, "audio/ogg"), volume: f64::from((volume * 100.).round() / 100.), emoji_id, emoji_name },
+        &SoundUpload { name: name.to_owned(), sound: phoenix_modals_ui::file_pick::encode(ogg, "audio/ogg"), volume: f64::from((volume * 100.).round() / 100.), emoji_id, emoji_name },
     )
 }
 
 fn kib(bytes: usize) -> SharedString {
-    crate::t!("size.kb", size = bytes.div_ceil(1024))
+    phoenix_i18n::t!("size.kb", size = bytes.div_ceil(1024))
 }
 
 fn load_sticker(path: &Path) {
@@ -400,9 +397,9 @@ fn load_sticker(path: &Path) {
     let partnered = snapshot(|u| u.partnered).unwrap_or(false);
     let res = check_sticker(mime, &bytes, partnered);
     with(|u| match res {
-        StickerCheck::Unsupported => u.error = Some((crate::t!("eu.unsupported"), true)),
-        StickerCheck::TooBig => u.error = Some((crate::t!("eu.too_big", size = kib(STICKER_MAX_BYTES)), !had_file)),
-        StickerCheck::LottieNotAllowed => u.error = Some((crate::t!("eu.lottie"), true)),
+        StickerCheck::Unsupported => u.error = Some((phoenix_i18n::t!("eu.unsupported"), true)),
+        StickerCheck::TooBig => u.error = Some((phoenix_i18n::t!("eu.too_big", size = kib(STICKER_MAX_BYTES)), !had_file)),
+        StickerCheck::LottieNotAllowed => u.error = Some((phoenix_i18n::t!("eu.lottie"), true)),
         StickerCheck::Ok { bytes: out, mime: out_mime, .. } => {
             let preview = match out_mime {
                 "image/gif" => Some(gpui::ImageFormat::Gif),
@@ -421,12 +418,12 @@ fn load_sound(path: &Path) {
     let mime = sound_mime(path);
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("sound").to_owned();
     if !SOUND_TYPES.contains(&mime) {
-        with(|u| u.error = Some((crate::t!("eu.bad_audio", kind = mime), false)));
+        with(|u| u.error = Some((phoenix_i18n::t!("eu.bad_audio", kind = mime), false)));
         return;
     }
     let Ok(bytes) = std::fs::read(path) else { return };
-    let Some(pcm) = crate::media::audio_file::decode(&bytes, &name) else {
-        with(|u| u.error = Some((crate::t!("eu.unreadable"), false)));
+    let Some(pcm) = phoenix_media::audio_file::decode(&bytes, &name) else {
+        with(|u| u.error = Some((phoenix_i18n::t!("eu.unreadable"), false)));
         return;
     };
     let total = duration_ms(&pcm);
@@ -452,29 +449,29 @@ pub fn load_path(path: &Path) {
     }
 }
 
-fn browse(cx: &mut Context<PhoenixApp>) {
+fn browse<H: crate::Host>(cx: &mut Context<H>) {
     let exts: &'static [&'static str] = match snapshot(|u| u.kind) {
         Some(Kind::Sound) => &SOUND_EXTS,
         _ => &STICKER_EXTS,
     };
-    crate::ui::file_pick::pick(exts, cx, |_, path, cx| {
+    phoenix_modals_ui::file_pick::pick(exts, cx, |_, path, cx| {
         load_path(&path);
         cx.notify();
     });
 }
 
-fn label(s: SharedString, required: bool) -> gpui::Div {
-    crate::ui::modals::field_label(s, required)
+fn label<H: crate::Host>(s: SharedString, required: bool) -> gpui::Div {
+    H::field_label(s, required)
 }
 
 fn input_shell() -> gpui::Div {
     div().rounded(z(8.)).bg(t(idx::INPUT_BACKGROUND_DEFAULT)).border_1().border_color(t(idx::INPUT_BORDER_DEFAULT))
 }
 
-fn file_input(id: &'static str, filename: Option<&str>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn file_input<H: crate::Host>(id: &'static str, filename: Option<&str>, cx: &mut Context<H>) -> AnyElement {
     let (shown, col) = match filename {
         Some(f) if !f.is_empty() => (SharedString::from(f.to_owned()), idx::TEXT_DEFAULT),
-        _ => (crate::t!("eu.choose_file"), idx::TEXT_MUTED),
+        _ => (phoenix_i18n::t!("eu.choose_file"), idx::TEXT_MUTED),
     };
     input_shell()
         .id(id)
@@ -487,7 +484,7 @@ fn file_input(id: &'static str, filename: Option<&str>, cx: &mut Context<Phoenix
         .cursor_pointer()
         .child(icon("chat/upload", 18., idx::INTERACTIVE_TEXT_DEFAULT).flex_none())
         .child(div().flex_1().min_w_0().child(text(16., 20., FontWeight::NORMAL, col, shown).truncate()))
-        .child(button_sm(SharedString::from(format!("{id}-browse")), crate::t!("eu.browse"), BtnKind::Secondary).flex_none())
+        .child(button_sm(SharedString::from(format!("{id}-browse")), phoenix_i18n::t!("eu.browse"), BtnKind::Secondary).flex_none())
         .on_click(cx.listener(|_, _, _, cx| browse(cx)))
         .into_any_element()
 }
@@ -502,15 +499,15 @@ fn tag_glyph(tag: &Tag) -> AnyElement {
     }
 }
 
-fn emoji_input(required: bool, tag: Option<&Tag>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn emoji_input<H: crate::Host>(required: bool, tag: Option<&Tag>, cx: &mut Context<H>) -> AnyElement {
     let (shown, col) = match tag {
         Some(t) => (SharedString::from(format!(":{}:", t.label())), idx::TEXT_DEFAULT),
-        None => (crate::t!("eu.click_select"), idx::TEXT_MUTED),
+        None => (phoenix_i18n::t!("eu.click_select"), idx::TEXT_MUTED),
     };
     let has = tag.is_some();
     div()
         .w_full()
-        .child(label(crate::t!("eu.related_emoji"), required))
+        .child(label::<H>(phoenix_i18n::t!("eu.related_emoji"), required))
         .child(
             input_shell()
                 .id("eu-emoji")
@@ -542,13 +539,13 @@ fn emoji_input(required: bool, tag: Option<&Tag>, cx: &mut Context<PhoenixApp>) 
                     )
                 })
                 .on_click(cx.listener(|a, _, w, cx| {
-                    crate::ui::pickers::open(a, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::ExprUpload, w, cx);
+                    a.open_expr_emoji_picker(w, cx);
                 })),
         )
         .into_any_element()
 }
 
-fn text_input(guild: Id, key: &str, placeholder: SharedString, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+fn text_input<H: crate::Host>(guild: Id, key: &str, placeholder: SharedString, cx: &mut Context<H>) -> gpui::Div {
     let empty = super::value(guild, key, cx).is_none_or(|v| v.is_empty());
     super::field(guild, key, "", cx).relative().when(empty, |d| {
         d.child(div().absolute().top_0().left(z(12.)).right(z(12.)).h_full().flex().items_center().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_MUTED, placeholder).truncate()))
@@ -559,7 +556,7 @@ fn clipped(guild: Id, key: &str, max: usize, cx: &gpui::App) -> String {
     super::value(guild, key, cx).or_else(|| super::area_value(guild, key, cx)).unwrap_or_default().chars().take(max).collect()
 }
 
-fn primary(id: &'static str, label: SharedString, ok: bool, run: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static, cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
+fn primary<H: crate::Host>(id: &'static str, label: SharedString, ok: bool, run: impl Fn(&mut H, &mut Context<H>) + 'static, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
     button(id, label, BtnKind::Primary).when(!ok, |d| d.opacity(0.5).cursor(gpui::CursorStyle::OperationNotAllowed)).when(ok, |d| {
         d.on_click(cx.listener(move |a, _, _, cx| {
             run(a, cx);
@@ -568,10 +565,10 @@ fn primary(id: &'static str, label: SharedString, ok: bool, run: impl Fn(&mut Ph
     })
 }
 
-fn footer(kind: Kind, ok: bool, run: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn footer<H: crate::Host>(kind: Kind, ok: bool, run: impl Fn(&mut H, &mut Context<H>) + 'static, cx: &mut Context<H>) -> AnyElement {
     let (cancel, upload) = match kind {
-        Kind::Sticker => (crate::t!("eu.never_mind"), crate::t!("eu.upload")),
-        Kind::Sound => (crate::t!("eu.sound_never_mind"), crate::t!("eu.sound_upload")),
+        Kind::Sticker => (phoenix_i18n::t!("eu.never_mind"), phoenix_i18n::t!("eu.upload")),
+        Kind::Sound => (phoenix_i18n::t!("eu.sound_never_mind"), phoenix_i18n::t!("eu.sound_upload")),
     };
     div()
         .flex()
@@ -584,7 +581,7 @@ fn footer(kind: Kind, ok: bool, run: impl Fn(&mut PhoenixApp, &mut Context<Phoen
         .into_any_element()
 }
 
-fn close_action(cx: &mut Context<PhoenixApp>) -> crate::ui::modal::Action {
+fn close_action<H: crate::Host>(cx: &mut Context<H>) -> phoenix_ui_kit::modal::Action {
     let e = cx.entity();
     Rc::new(move |_, cx| {
         close();
@@ -598,8 +595,8 @@ fn sticker_preview(file: Option<&Picked>) -> AnyElement {
         let inner: AnyElement = match (file.and_then(|f| f.preview.clone()), lottie) {
             (Some(img), _) => gpui::img(img).size(z(160.)).object_fit(gpui::ObjectFit::Contain).into_any_element(),
             (None, Some((key, bytes))) => {
-                let still = !crate::media::sticker_plays(&key);
-                crate::media::sticker_hover(key.clone(), crate::media::lottie::image_bytes(key, bytes, 320, still).size(z(160.)).object_fit(gpui::ObjectFit::Contain)).into_any_element()
+                let still = !phoenix_media::sticker_plays(&key);
+                phoenix_media::sticker_hover(key.clone(), phoenix_media::lottie::image_bytes(key, bytes, 320, still).size(z(160.)).object_fit(gpui::ObjectFit::Contain)).into_any_element()
             }
             (None, None) => icon("image-plus", 32., idx::PRIMARY_400).into_any_element(),
         };
@@ -608,7 +605,7 @@ fn sticker_preview(file: Option<&Picked>) -> AnyElement {
     div().h(z(214.)).w_full().flex().overflow_hidden().rounded(z(8.)).border_1().border_color(t(idx::BORDER_SUBTLE)).child(half(true)).child(half(false)).into_any_element()
 }
 
-fn sticker_modal(u: &Upload, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn sticker_modal<H: crate::Host>(u: &Upload, cx: &mut Context<H>) -> AnyElement {
     let g = u.guild;
     let name = clipped(g, "eu-name", STICKER_NAME_MAX, cx);
     let desc = clipped(g, "eu-desc", STICKER_DESC_MAX, cx);
@@ -623,27 +620,27 @@ fn sticker_modal(u: &Upload, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .flex_col()
         .gap(z(16.))
         .pb(z(16.))
-        .child(div().child(label(crate::t!("eu.preview"), false)).child(sticker_preview(u.file.as_ref())))
-        .child(div().child(label(crate::t!("eu.file"), true)).child(file_input("eu-file", u.file.as_ref().map(|f| f.name.as_str()), cx)))
+        .child(div().child(label::<H>(phoenix_i18n::t!("eu.preview"), false)).child(sticker_preview(u.file.as_ref())))
+        .child(div().child(label::<H>(phoenix_i18n::t!("eu.file"), true)).child(file_input("eu-file", u.file.as_ref().map(|f| f.name.as_str()), cx)))
         .child(emoji_input(true, u.tag.as_ref(), cx))
-        .child(div().child(label(crate::t!("eu.sticker_name"), true)).child(text_input(g, "eu-name", crate::t!("eu.sticker_name_ph"), cx)))
+        .child(div().child(label::<H>(phoenix_i18n::t!("eu.sticker_name"), true)).child(text_input(g, "eu-name", phoenix_i18n::t!("eu.sticker_name_ph"), cx)))
         .child(
             div()
-                .child(label(crate::t!("eu.description"), false))
+                .child(label::<H>(phoenix_i18n::t!("eu.description"), false))
                 .child(super::area_field(g, "eu-desc", "", 3, 64., cx).when(desc_empty, |d| {
-                    d.child(div().absolute().top(z(10.)).left(z(10.)).right(z(10.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("eu.description_ph"))))
+                    d.child(div().absolute().top(z(10.)).left(z(10.)).right(z(10.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_MUTED, phoenix_i18n::t!("eu.description_ph"))))
                 }))
-                .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE, crate::t!("eu.description_help")).mt(z(8.))),
+                .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE, phoenix_i18n::t!("eu.description_help")).mt(z(8.))),
         )
         .children(u.error.as_ref().map(|(m, _)| text(14., 18., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL, m.clone())));
-    let submit = move |a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| {
+    let submit = move |a: &mut H, cx: &mut Context<H>| {
         let name = clipped(g, "eu-name", STICKER_NAME_MAX, cx);
         let desc = clipped(g, "eu-desc", STICKER_DESC_MAX, cx);
         let Some((Some(tag), Some(file))) = snapshot(|u| (u.tag.clone(), u.file.clone())) else { return };
         a.blocked_write(sticker_write(g, &name, &tag, &desc, &file), cx);
     };
-    let subtitle = if u.partnered { crate::t!("eu.sticker_sub_lottie", size = kib(STICKER_MAX_BYTES)) } else { crate::t!("eu.sticker_sub", size = kib(STICKER_MAX_BYTES)) };
-    crate::ui::modals::card_with(MODAL_W, crate::t!("eu.sticker_title"), Some(subtitle), body.into_any_element(), Some(footer(Kind::Sticker, ok, submit, cx)), close_action(cx))
+    let subtitle = if u.partnered { phoenix_i18n::t!("eu.sticker_sub_lottie", size = kib(STICKER_MAX_BYTES)) } else { phoenix_i18n::t!("eu.sticker_sub", size = kib(STICKER_MAX_BYTES)) };
+    phoenix_modals_ui::card::card_with(MODAL_W, phoenix_i18n::t!("eu.sticker_title"), Some(subtitle), body.into_any_element(), Some(footer(Kind::Sticker, ok, submit, cx)), close_action(cx))
 }
 
 fn frac_at(x: Pixels) -> Option<f64> {
@@ -699,31 +696,31 @@ fn stop_playback() {
     with(halt);
 }
 
-fn start(u: &mut Upload, volume: f32) {
+fn start<H: crate::Host>(u: &mut Upload, volume: f32) {
     let Some(pcm) = u.file.as_ref().and_then(|f| f.pcm.clone()) else { return };
     let from = if u.trim.playhead_ms >= u.trim.end_ms { u.trim.start_ms } else { u.trim.playhead_ms };
     let clip = Arc::new(trimmed(&pcm, from, u.trim.end_ms));
     u.trim.playhead_ms = from;
-    u.playing = crate::sounds::play_pcm(clip, volume);
+    u.playing = H::play_pcm(clip, volume);
     u.clock = Some((std::time::Instant::now(), from));
 }
 
-fn toggle_play() {
+fn toggle_play<H: crate::Host>() {
     with(|u| {
         if u.clock.is_some() {
             halt(u);
             return;
         }
         let v = u.volume.min(1.);
-        start(u, v);
+        start::<H>(u, v);
     });
 }
 
-pub fn play_silent_from(ms: f64) {
+pub fn play_silent_from<H: crate::Host>(ms: f64) {
     with(|u| {
         halt(u);
         u.trim.playhead_ms = ms.clamp(u.trim.start_ms, u.trim.end_ms);
-        start(u, 0.);
+        start::<H>(u, 0.);
     });
 }
 
@@ -793,7 +790,7 @@ fn handle_bar(start: bool) -> gpui::Div {
     if start { d.left(z(-2.)) } else { d.right(z(-2.)) }
 }
 
-fn trimmer(u: &Upload, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn trimmer<H: crate::Host>(u: &Upload, cx: &mut Context<H>) -> AnyElement {
     let Some(file) = u.file.as_ref() else { return div().into_any_element() };
     let total = file.duration_ms;
     let tr = u.trim;
@@ -894,7 +891,7 @@ fn trimmer(u: &Upload, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .justify_center()
         .child(icon(if playing { "stop" } else { "play" }, 16., idx::INTERACTIVE_TEXT_DEFAULT))
         .on_click(cx.listener(|_, _, _, cx| {
-            toggle_play();
+            toggle_play::<H>();
             cx.notify();
         }));
     let play_col = div()
@@ -920,19 +917,19 @@ fn trimmer(u: &Upload, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .into_any_element()
 }
 
-fn volume_slider(u: &Upload, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn volume_slider<H: crate::Host>(u: &Upload, cx: &mut Context<H>) -> AnyElement {
     let max = u.max_volume.max(f32::EPSILON);
     let frac = u.volume / max;
-    let on: crate::ui::settings::voice::OnSlide = Rc::new(move |_, f, end, _| {
+    let on: crate::OnSlide<H> = Rc::new(move |_, f, end, _| {
         with(|u| {
             let v = f * u.max_volume;
             u.volume = if end { (100. * v).round() / 100. } else { v };
         });
     });
-    crate::ui::settings::voice::slider("eu-volume", frac, volume_label(u.volume, max).into(), None, on, cx).into_any_element()
+    H::volume_slider("eu-volume", frac, volume_label(u.volume, max).into(), on, cx)
 }
 
-fn sound_modal(u: &Upload, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn sound_modal<H: crate::Host>(u: &Upload, cx: &mut Context<H>) -> AnyElement {
     let g = u.guild;
     let name = clipped(g, "eu-name", SOUND_NAME_MAX, cx);
     let ok = sound_ready(&name, u.file.is_some(), u.file.as_ref().map(|_| u.trim));
@@ -956,31 +953,31 @@ fn sound_modal(u: &Upload, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .child(icon("circle-error", 20., idx::TEXT_FEEDBACK_CRITICAL).flex_none())
                 .child(div().flex_1().min_w_0().child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, m.clone())))
         }))
-        .when(u.file.is_some(), |d| d.child(div().child(label(crate::t!("eu.preview"), false)).child(trimmer(u, cx))))
-        .child(div().child(label(crate::t!("eu.file"), true)).child(file_input("eu-file", u.file.as_ref().map(|f| f.name.as_str()), cx)))
+        .when(u.file.is_some(), |d| d.child(div().child(label::<H>(phoenix_i18n::t!("eu.preview"), false)).child(trimmer(u, cx))))
+        .child(div().child(label::<H>(phoenix_i18n::t!("eu.file"), true)).child(file_input("eu-file", u.file.as_ref().map(|f| f.name.as_str()), cx)))
         .child(
             div()
                 .flex()
                 .items_end()
                 .gap(z(8.))
-                .child(div().flex_1().min_w_0().child(label(crate::t!("eu.sound_name"), true)).child(text_input(g, "eu-name", crate::t!("eu.sound_name"), cx)))
+                .child(div().flex_1().min_w_0().child(label::<H>(phoenix_i18n::t!("eu.sound_name"), true)).child(text_input(g, "eu-name", phoenix_i18n::t!("eu.sound_name"), cx)))
                 .child(div().flex_1().min_w_0().child(emoji_input(false, u.tag.as_ref(), cx))),
         )
-        .child(div().child(label(crate::t!("eu.volume"), false)).child(volume_slider(u, cx)));
-    let submit = move |a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| {
+        .child(div().child(label::<H>(phoenix_i18n::t!("eu.volume"), false)).child(volume_slider(u, cx)));
+    let submit = move |a: &mut H, cx: &mut Context<H>| {
         let name = clipped(g, "eu-name", SOUND_NAME_MAX, cx);
         let Some((Some(file), tag, volume, trim)) = snapshot(|u| (u.file.clone(), u.tag.clone(), u.volume, u.trim)) else { return };
         let Some(pcm) = file.pcm else { return };
         let Ok(ogg) = phoenix_voice::audio::voice_message::encode_sound_ogg(&trimmed(&pcm, trim.start_ms, trim.end_ms)) else {
-            with(|u| u.error = Some((crate::t!("eu.processing_failed"), false)));
+            with(|u| u.error = Some((phoenix_i18n::t!("eu.processing_failed"), false)));
             return;
         };
         a.blocked_write(sound_write(g, &name, volume, tag.as_ref(), &ogg), cx);
     };
-    crate::ui::modals::card_with(MODAL_W, crate::t!("eu.sound_title"), None, body.into_any_element(), Some(footer(Kind::Sound, ok, submit, cx)), close_action(cx))
+    phoenix_modals_ui::card::card_with(MODAL_W, phoenix_i18n::t!("eu.sound_title"), None, body.into_any_element(), Some(footer(Kind::Sound, ok, submit, cx)), close_action(cx))
 }
 
-pub fn render(cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn render<H: crate::Host>(cx: &mut Context<H>) -> Option<AnyElement> {
     tick();
     let u = snapshot(Upload::clone)?;
     Some(match u.kind {
@@ -1098,7 +1095,7 @@ mod tests {
         assert_eq!(b["volume"], serde_json::json!(0.85));
         assert_eq!(b["emoji_name"], "🔔");
         assert_eq!(b["sound"], "data:audio/ogg;base64,T2dnUw==");
-        assert!(!crate::actions::guard::read_only_write(&s));
+        assert!(!phoenix_backend::guard::read_only_write(&s));
     }
 
     #[test]
