@@ -564,12 +564,7 @@ pub fn render(p: &Picker, cx: &mut Context<PhoenixApp>) -> AnyElement {
     card(480., title, None, body.into_any_element(), Some(footer.into_any_element()), cx)
 }
 
-pub struct SchedEdit {
-    pub id: Id,
-    pub flags: u64,
-    pub input: gpui::Entity<gpui_component::input::InputState>,
-    _sub: gpui::Subscription,
-}
+pub use phoenix_inbox_ui::state::SchedEdit;
 
 pub fn edit_content_call(id: Id, content: String, flags: u64) -> AdminCall {
     AdminCall::EditScheduled { id: Snowflake(id.0), at: None, content: Some(content), flags: Some(flags) }
