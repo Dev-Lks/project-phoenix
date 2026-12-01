@@ -156,7 +156,7 @@ fn result_card<H: AppHost>(app: &H, ix: usize, m: &Message, query: &str, cx: &mu
     let open_author = app.open_user_click(m.author, m.channel, cx);
     let badges = app.author_badges(guild, m.author, author);
     let deco = app.avatar_deco(author, 40. * phoenix_theme::zoom());
-    let time = app.format_time_full(m.timestamp);
+    let time = app.format_timestamp_full(m.timestamp);
     div()
         .id(("search-hit", ix))
         .mb(z(8.))

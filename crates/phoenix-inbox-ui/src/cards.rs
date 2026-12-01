@@ -121,7 +121,7 @@ pub fn cozy_message_with<H: AppHost>(app: &H, m: &Message, pad_y: f32, cx: &mut 
     let dot = role_dot.map(|(col, gradient)| app.role_dot(("inbox-role-dot", m.id.0).into(), col, gradient));
     let tag = app.member_server_tag(m.author, u);
     let role_icon = app.role_icon(guild, m.author);
-    let time = app.format_time_full(m.timestamp);
+    let time = app.format_timestamp_full(m.timestamp);
     let reply_h = if reply.is_some() { 22. } else { 0. };
     div()
         .relative()
@@ -192,7 +192,7 @@ pub fn reply_line<H: AppHost>(app: &H, m: &Message, guild: Option<Id>) -> Option
     let empty = m.reply_preview.is_none() || key.is_some();
     let text = key.map_or(text, |k| phoenix_i18n::t!(k));
     let bot = ru.is_some_and(|u| u.bot).then(|| app.bot_tag(ru, true));
-    let label = app.emoji_label(text, 14.);
+    let label = app.emoji_text_label(text, 14.);
     Some(
         div()
             .relative()

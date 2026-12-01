@@ -181,7 +181,7 @@ pub trait AppHost: Sized + 'static {
     fn author_role_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<RoleGradient>);
     fn dm_label(&self, channel: Id) -> SharedString;
     fn channel_icon(&self, kind: ChannelKind) -> SharedString;
-    fn format_time_full(&self, ts: i64) -> SharedString;
+    fn format_timestamp_full(&self, ts: i64) -> SharedString;
     fn jump_to_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
     fn focus_chat_composer(&self, window: &mut Window, cx: &mut Context<Self>);
     fn message_extras(&self, msg: &Message, cx: &mut Context<Self>) -> Vec<AnyElement>;
@@ -210,5 +210,5 @@ pub trait AppHost: Sized + 'static {
     fn bot_tag(&self, user: Option<&User>, flush: bool) -> AnyElement;
     fn reply_server_tag(&self, tag: &(SharedString, Option<SharedString>)) -> AnyElement;
     fn reply_preview_text(&self, text: &str) -> SharedString;
-    fn emoji_label(&self, text: SharedString, size: f32) -> AnyElement;
+    fn emoji_text_label(&self, text: SharedString, size: f32) -> AnyElement;
 }

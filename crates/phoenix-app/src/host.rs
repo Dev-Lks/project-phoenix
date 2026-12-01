@@ -487,7 +487,7 @@ impl AppHost for PhoenixApp {
         ui::sidebar::channel_icon(kind).path()
     }
 
-    fn format_time_full(&self, ts: i64) -> SharedString {
+    fn format_timestamp_full(&self, ts: i64) -> SharedString {
         crate::app::format_time_full(ts)
     }
 
@@ -642,7 +642,7 @@ impl AppHost for PhoenixApp {
         crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &self.resolver())).0.into()
     }
 
-    fn emoji_label(&self, text: SharedString, size: f32) -> AnyElement {
+    fn emoji_text_label(&self, text: SharedString, size: f32) -> AnyElement {
         ui::emoji_text::label_with_custom(text, size).into_any_element()
     }
 }
