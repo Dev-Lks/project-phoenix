@@ -29,7 +29,7 @@ The other channels (rules, roles, discussion, feedback, bugs, support, team, log
 Posts go through `crates/phoenix-app/examples/community_post.rs`, which uses the real Phoenix REST client with the token from the keyring. It refuses anything but this guild and the four channels above (checked by id and by name), any text over 2000 characters or containing `@everyone`, `@here` or a mention, any image outside `docs/screenshots/` or a local `reviewed-screenshots/` folder, and edits or pins of messages the account did not write. Mentions are disabled with `allowed_mentions`.
 
 ```sh
-cargo build -p phoenix-app --example community_post
+cargo build -p phoenix-shots --example community_post
 EX=target/debug/examples/community_post
 $EX check annonces annonces.txt docs/screenshots/2026-11-25b/chat-text-channel.png
 $EX send annonces annonces.txt docs/screenshots/2026-11-25b/chat-text-channel.png

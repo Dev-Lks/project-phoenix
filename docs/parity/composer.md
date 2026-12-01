@@ -22,7 +22,7 @@ that observed state. The preference state was not changed, so this does **not** 
 composer looks when Send Message is enabled. No screenshot or private account content was retained.
 Compare enabled and disabled states before upgrading the row below from ⚠.
 
-Renders: `cargo run -p phoenix-app --example shortcuts_shot -- out.png <mention|emoji|channel|long|upload>` (mock data).
+Renders: `cargo run -p phoenix-shots --example shortcuts_shot -- out.png <mention|emoji|channel|long|upload>` (mock data).
 
 | element | CSS / JS source | property | value | our code | status |
 |---|---|---|---|---|---|

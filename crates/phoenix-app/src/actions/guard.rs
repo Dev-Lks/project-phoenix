@@ -11,7 +11,7 @@ mod tests {
     fn protected_writes_stay_off_by_default_and_examples_never_enable_them() {
         assert!(!crate::ui::settings::LocalPrefs::default().protected_writes());
         assert!(!writes_enabled());
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../phoenix-shots/examples");
         let mut seen = 0;
         for entry in std::fs::read_dir(&dir).unwrap() {
             let path = entry.unwrap().path();

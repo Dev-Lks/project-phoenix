@@ -152,7 +152,7 @@ Per CSS: channel rows, member rows, header icons and toolbar buttons have NO tra
 (instant is correct). Faded: user panel buttons .2s, composer buttons .2s, rail tiles .15s,
 pill .2s, reactions .1s (with the pressed colour over the fading layer).
 
-Offscreen check: `phoenix-build <out> build -p phoenix-app --example states_shots`, then `<out>/states_shots <dir> x,y[,down|,right] ...`
+Offscreen check: `phoenix-build <out> build -p phoenix-shots --example states_shots`, then `<out>/states_shots <dir> x,y[,down|,right] ...`
 (`PHX_SETTINGS=1` for settings, `PHX_OPEN=pins|inbox|threads|search[:q]` for popouts)
 renders the mock app with the mouse at each point (pressed with `,down`).
 

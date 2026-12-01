@@ -1,7 +1,7 @@
 # Voice call view (2026 vanilla client)
 
 Reference dump: `dumps/vanilla-call-view.json` (live vanilla client, focused Go Live + participant strip, chat closed).
-Code: `crates/phoenix-app/src/ui/call_view.rs`. Offscreen render: `cargo run -p phoenix-app --example call_view -- out.png [chat]` (mock voice state, never joins voice).
+Code: `crates/phoenix-app/src/ui/call_view.rs`. Offscreen render: `cargo run -p phoenix-shots --example call_view -- out.png [chat]` (mock voice state, never joins voice).
 
 | element | CSS source (file + selector prefix) | property | CSS value | our code | status |
 |---|---|---|---|---|---|
