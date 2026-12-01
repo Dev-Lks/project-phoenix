@@ -31,6 +31,10 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 
 ## Host traits
 
+- `rows::RowsHost: HistoryHost` drives the message list rows: height cache and measure-ahead, prepend anchor, skeleton detection and loading older pages when the top is on screen.
+- `pending::PendingHost: RowsHost` handles optimistic sends: local copies, gateway echo matching, failed sends with the Clyde notice, retry and dismiss of local or ephemeral messages.
+- `media_actions::MediaActionsHost: HistoryHost` renders the edit, remove and download buttons on attachments and patches them; the app opens the edit and remove forms.
+- `command_msg::CommandHost: MessageExtHost` tracks slash command interactions (sending, thinking, failed, timed out) and renders their header, status line and dismiss link.
 - `system_view::SysHost: AppHost` renders system message lines (author chip, links, bot tag).
 - `intro::IntroHost: AppHost` renders the start of a channel, DM or group DM (welcome text, mutual servers, friend and block buttons).
 - `header::ChatHeaderHost: IntroHost + ChatHost + FriendsHost` renders the channel header (icon or avatar, thread breadcrumb, topic, call, pin, bell, members and search buttons), the slim header of a voice channel chat and the discovery notice under it.
