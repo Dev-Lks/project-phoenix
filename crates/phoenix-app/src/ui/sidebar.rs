@@ -435,10 +435,6 @@ impl phoenix_nav_ui::sidebar_list::SidebarListHost for PhoenixApp {
         &mut self.lists
     }
 
-    fn nav_state(&self) -> &crate::ui::home::data::NavState {
-        &self.nav
-    }
-
     fn dm_ids(&self) -> &[Id] {
         &self.dms
     }

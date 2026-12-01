@@ -1,6 +1,5 @@
 use gpui::{AnyElement, App, Context, Entity, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, Window, div, list, prelude::*};
 use phoenix_backend::{backend::Backend as _, sidebar_rules::keep_hidden_muted_category, state::lists::{ListsSlice, SidebarRow}, voice_flags::flags};
-use phoenix_home_ui::state::NavState;
 use phoenix_model::{ChannelKind, Id};
 use phoenix_theme::{Palette, c, m, z};
 use phoenix_ui_kit::{a11y, scrollbar};
@@ -10,7 +9,6 @@ use crate::{channel_dnd, channel_list::drop_empty_categories, sidebar_resize, si
 pub trait SidebarListHost: SidebarHost {
     fn lists(&self) -> &ListsSlice;
     fn lists_mut(&mut self) -> &mut ListsSlice;
-    fn nav_state(&self) -> &NavState;
     fn dm_ids(&self) -> &[Id];
     fn channel_visible(&self, guild: Id, channel: Id) -> bool;
     fn view_as_active(guild: Id) -> bool;
@@ -61,7 +59,7 @@ pub fn build_rows<H: SidebarListHost>(app: &mut H) {
     let rows = match app.selected_guild() {
         _ if favorites => app.favorites_rows(),
         None => {
-            let nav = app.nav_state();
+            let nav = app.nav_ref();
             let (reqs, spam) = (&nav.message_requests, &nav.spam_requests);
             let mut rows: Vec<SidebarRow> = app
                 .dm_ids()
@@ -91,7 +89,7 @@ pub fn build_rows<H: SidebarListHost>(app: &mut H) {
 }
 
 fn guild_rows<H: SidebarListHost>(app: &H, g: Id) -> Vec<SidebarRow> {
-    let nav = app.nav_state();
+    let nav = app.nav_ref();
     let collapsed_set = &app.side().collapsed;
     let sel = app.selected_channel();
     let hide_muted = nav.hide_muted.contains(&g);

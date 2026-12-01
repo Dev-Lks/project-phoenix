@@ -1,5 +1,15 @@
 use super::*;
 
+impl phoenix_nav_ui::nav_access::NavAccess for PhoenixApp {
+    fn nav_ref(&self) -> &ui::home::data::NavState {
+        &self.nav
+    }
+
+    fn nav_ref_mut(&mut self) -> &mut ui::home::data::NavState {
+        &mut self.nav
+    }
+}
+
 impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
     fn rail_entries(&self) -> Vec<phoenix_nav_ui::rail_host::RailEntry> {
         ui::server_bar::rail_entries(self)
@@ -22,20 +32,12 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         self.guilds.iter().find(|g| g.id == guild).map(|g| ui::server_bar::collect_guild_tooltip(self, g)).unwrap_or_default()
     }
 
-    fn guild_features(&self, guild: Id) -> Vec<String> {
-        self.backend.guild_features(guild)
-    }
-
     fn rail_dms(&self) -> Vec<Id> {
         ui::server_bar::unread_dm_ids(self)
     }
 
     fn dm_a11y_label(&self, name: &str, mentions: u32, unread: bool) -> SharedString {
         ui::a11y::channel(ui::a11y::Kind::Dm, name, &ui::a11y::ChannelInfo { mentions, unread, ..Default::default() })
-    }
-
-    fn home_pending(&self) -> u32 {
-        self.nav.pending_requests() + self.nav.message_requests.len() as u32
     }
 
     fn home_label(&self) -> SharedString {
@@ -86,21 +88,9 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::drop_on_rail(self, src, at, cx)
     }
 
-    fn guild_banner(&self, guild: Id) -> Option<String> {
-        self.nav.banners.get(&guild).cloned()
-    }
-
     fn sidebar_scrolled(&self) -> f32 {
         let top = self.lists.sidebar_list.logical_scroll_top();
         if top.item_ix > 0 { f32::MAX } else { f32::from(top.offset_in_item) }
-    }
-
-    fn guild_menu_open(&self) -> bool {
-        self.nav.guild_menu
-    }
-
-    fn toggle_guild_menu(&mut self, _: &mut Context<Self>) {
-        self.nav.guild_menu = !self.nav.guild_menu;
     }
 
     fn open_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -109,22 +99,6 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
 
     fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
         PhoenixApp::open_invite_people(self, guild, cx)
-    }
-
-    fn home_view(&self) -> phoenix_home_ui::state::HomeView {
-        self.nav.home
-    }
-
-    fn message_request_count(&self) -> u32 {
-        self.nav.message_requests.len() as u32
-    }
-
-    fn pending_friend_requests(&self) -> u32 {
-        self.nav.pending_requests()
-    }
-
-    fn premium_tier2(&self) -> bool {
-        self.backend.premium_tier2()
     }
 
     fn quest_row(&self) -> phoenix_nav_ui::dm_list::QuestRow {
@@ -158,10 +132,6 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
 
     fn open_group_dm_picker(&mut self, cx: &mut Context<Self>) {
         PhoenixApp::open_group_dm_picker(self, cx)
-    }
-
-    fn nav_thread(&self, id: Id) -> Option<&Channel> {
-        self.nav.find_thread(id)
     }
 
     fn thread_unread(&self, id: Id) -> (bool, u32) {

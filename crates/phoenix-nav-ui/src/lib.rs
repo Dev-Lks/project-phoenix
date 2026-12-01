@@ -9,6 +9,7 @@ pub mod favorites_view;
 pub mod user_panel;
 pub mod header_menu;
 pub mod a11y;
+pub mod nav_access;
 pub mod rail_host;
 pub mod rail_view;
 pub mod server_header;
