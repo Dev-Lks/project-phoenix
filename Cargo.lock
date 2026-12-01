@@ -6959,6 +6959,8 @@ dependencies = [
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
+ "phoenix-voice",
+ "phoenix-voice-session",
  "serde_json",
 ]
 
