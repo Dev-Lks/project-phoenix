@@ -499,6 +499,38 @@ impl AppHost for PhoenixApp {
     fn user_video_disabled(&self, user: Id) -> bool {
         crate::voice::prefs::prefs().lock().user(user).video_disabled
     }
+
+    fn channel_guild(&self, channel: Id) -> Option<Id> {
+        PhoenixApp::channel_guild(self, channel)
+    }
+
+    fn copy_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
+        PhoenixApp::copy_image(self, url, cx);
+    }
+
+    fn save_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
+        PhoenixApp::save_image(self, url, cx);
+    }
+
+    fn save_file_as(&mut self, url: SharedString, name: String, cx: &mut Context<Self>) {
+        PhoenixApp::save_file_as(self, url, name, cx);
+    }
+
+    fn confirm_remove_friend(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::confirm_remove_friend(self, user, cx);
+    }
+
+    fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::confirm_block(self, user, cx);
+    }
+
+    fn insert_mention(&mut self, raw: String, window: &mut Window, cx: &mut Context<Self>) {
+        ui::chat::rich_input::insert_mention(self, raw, window, cx);
+    }
+
+    fn open_role_settings(&mut self, guild: Id, role: u64, cx: &mut Context<Self>) {
+        PhoenixApp::open_role_settings(self, guild, role, cx);
+    }
 }
 
 impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
