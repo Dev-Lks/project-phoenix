@@ -155,6 +155,12 @@ fn init_base(cx: &mut App) {
     app::bind_keys(cx);
     app_menu::install(cx);
     media::lru::init(cx);
+    ui::chat::voice_message::set_call_hooks(ui::chat::voice_message::CallHooks {
+        toggle_mute: ui::call_view::toggle_participant_mute,
+        set_slider: ui::call_view::set_participant_slider,
+        slider: ui::call_view::participant_slider,
+        muted: ui::call_view::participant_muted,
+    });
     ui::chat::video_player::set_volume_hooks(ui::chat::video_player::VolumeHooks {
         volume: ui::chat::voice_message::media_volume,
         key_volume: ui::chat::voice_message::media_key_volume,
