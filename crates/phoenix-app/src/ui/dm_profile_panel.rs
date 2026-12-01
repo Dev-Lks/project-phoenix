@@ -140,7 +140,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         return None;
     }
     let uid = peer(app)?;
-    if !app.show_members && !app.users.get(&uid).is_some_and(crate::model::User::is_system) {
+    if !app.view.show_members && !app.users.get(&uid).is_some_and(crate::model::User::is_system) {
         return None;
     }
     ensure_profile(app, uid, cx);

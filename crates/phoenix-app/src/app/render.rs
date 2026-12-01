@@ -145,7 +145,7 @@ impl Render for PhoenixApp {
             }))
             .map(|d| crate::shortcuts::handlers(self, d, window, cx))
             .on_action(cx.listener(|this, _: &ToggleMembers, _, cx| {
-                this.show_members = !this.show_members;
+                this.view.show_members = !this.view.show_members;
                 cx.notify();
             }))
             .size_full()

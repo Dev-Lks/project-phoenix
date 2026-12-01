@@ -428,7 +428,7 @@ fn header_text(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, d: 
 fn flagged_message(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, d: &Data, footer_row: Vec<Foot>, reason: Option<String>) -> AnyElement {
     let user = app.users.get(&msg.author);
     let author = username(app, entity, msg, msg.author, "automod-author");
-    let revealed = |i: usize| app.revealed.contains(&(msg.id, i));
+    let revealed = |i: usize| app.view.revealed.contains(&(msg.id, i));
     let segments = highlight(&d.content, d.get("keyword_matched_content"));
     let rich = crate::richtext::highlighted_inline(&segments, &app.resolver_with_sounds(&[], msg.channel), &revealed, tk(idx::TEXT_DEFAULT), tk(idx::YELLOW_300).opacity(0.3));
     let content = (!rich.text.is_empty()).then(|| super::rich(entity, msg.id, CONTENT_BLOCK, &rich, None));

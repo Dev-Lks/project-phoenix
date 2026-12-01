@@ -32,7 +32,7 @@ pub fn voice_status(
     let src = src.replace(['\r', '\n'], " ");
     let inline = crate::markdown::parse_voice_status(&src, &app.resolver());
     let always = crate::ui::settings::effects::spoilers_always();
-    let revealed = |sp: Option<usize>| sp.is_some_and(|i| always || app.revealed.contains(&(channel, i)));
+    let revealed = |sp: Option<usize>| sp.is_some_and(|i| always || app.view.revealed.contains(&(channel, i)));
     let text = inline.text.as_str();
     let segment = |range: std::ops::Range<usize>, last: bool| -> AnyElement {
         let off = range.start;
@@ -85,7 +85,7 @@ pub fn voice_status(
             match targets[ix].clone() {
                 StatusClick::Link(label, url) => e.update(cx, |a, cx| crate::ui::modals::leave_link::click(a, &label, &url, w, cx)),
                 StatusClick::Spoiler(sp) => e.update(cx, |a, cx| {
-                    a.revealed.insert((channel, sp));
+                    a.view.revealed.insert((channel, sp));
                     cx.notify();
                 }),
             }
@@ -119,7 +119,7 @@ pub fn voice_status(
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         e.update(cx, |a, cx| {
-                            a.revealed.insert((channel, sp));
+                            a.view.revealed.insert((channel, sp));
                             cx.notify();
                         });
                     })

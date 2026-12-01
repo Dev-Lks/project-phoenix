@@ -75,11 +75,11 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     {
         crate::ui::dm_profile_panel::ensure_profile(app, peer, cx);
     }
-    let show_members = app.show_members && app.sel.guild.is_some();
+    let show_members = app.view.show_members && app.sel.guild.is_some();
     let show_members = show_members && app.chat.thread.is_none() && app.active_thread_form().is_none();
     let show_members = show_members && !in_voice_panel && !crate::ui::call_view::active(app);
     let search_results = crate::ui::search::results_shown(cx);
-    app.backend.set_members_shown(app.show_members && app.chat.thread.is_none() && !search_results);
+    app.backend.set_members_shown(app.view.show_members && app.chat.thread.is_none() && !search_results);
     let mod_view = crate::ui::mod_view::render(app, window, cx);
     let search_width = crate::ui::search::results_width();
     let chat_w = crate::ui::search::chat_width(window);
@@ -684,8 +684,8 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
                                     .debug_selector(|| "hdr-dm-profile".to_owned()).tag(|| "hdr-dm-profile".to_owned()),
                                 );
                             }
-                            d.child(hdr_named(if is_group_dm { "gdm-members" } else { "dm-profile" }, "user-profile", if app.show_members { on } else { ic }).on_click(cx.listener(|a, _, _, cx| {
-                                a.show_members = !a.show_members;
+                            d.child(hdr_named(if is_group_dm { "gdm-members" } else { "dm-profile" }, "user-profile", if app.view.show_members { on } else { ic }).on_click(cx.listener(|a, _, _, cx| {
+                                a.view.show_members = !a.view.show_members;
                                 cx.notify();
                             })))
                         })
@@ -720,9 +720,9 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
                             )
                         })
                         .when(!thread_info.as_ref().is_some_and(|i| i.archived), |d| {
-                            d.child(hdr_button("members", Icon::Members, if app.show_members { on } else { ic }, HDR_ICON).on_click(
+                            d.child(hdr_button("members", Icon::Members, if app.view.show_members { on } else { ic }, HDR_ICON).on_click(
                                 cx.listener(|a, _, _, cx| {
-                                    a.show_members = !a.show_members;
+                                    a.view.show_members = !a.view.show_members;
                                     cx.notify();
                                 }),
                             ))
