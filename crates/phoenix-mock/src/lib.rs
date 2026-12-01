@@ -133,6 +133,7 @@ fn user(i: usize) -> User {
 
 impl MockBackend {
     pub fn new() -> Self {
+        let locale = phoenix_backend::types::synced::SyncedSettings::default().locale;
         let mut rng = Lcg(0x5eed);
         let users: Vec<User> = (0..NAMES.len()).map(user).collect();
 
@@ -294,8 +295,8 @@ impl MockBackend {
                     _ => Presence::Online,
                 };
                 let activity = match rng.next() % 5 {
-                    0 => Some(phoenix_i18n::t!("activity.playing_n", n = "Rust")),
-                    1 => Some(phoenix_i18n::t!("activity.listening_n", n = "Spotify")),
+                    0 => Some(phoenix_i18n::t_in(&locale, "activity.playing_n", &[("n", "Rust")])),
+                    1 => Some(phoenix_i18n::t_in(&locale, "activity.listening_n", &[("n", "Spotify")])),
                     _ => None,
                 };
                 ms.push(Member {

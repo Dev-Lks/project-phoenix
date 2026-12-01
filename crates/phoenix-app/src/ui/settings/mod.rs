@@ -157,7 +157,16 @@ pub fn on_ready(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         let res = fut.await;
         let _ = this.update(cx, |this, cx| {
             if let Ok(s) = res {
+                let before = crate::i18n::locale();
                 crate::i18n::set_locale(&s.locale);
+                if crate::i18n::locale() != before {
+                    this.people.relocalize();
+                    for m in this.members.values_mut().flatten() {
+                        if let Some(acts) = this.people.activities.get(&m.user) {
+                            m.activity = crate::presence::summary(acts);
+                        }
+                    }
+                }
                 this.prefs.synced = s;
                 this.chat.style_gen = u32::MAX;
                 cx.notify();

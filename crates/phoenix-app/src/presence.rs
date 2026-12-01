@@ -102,6 +102,18 @@ impl People {
         changed
     }
 
+    pub fn relocalize(&mut self) {
+        for rows in self.lists.values_mut() {
+            for r in rows.iter_mut() {
+                if let ListEntry::Member(m, _) = r
+                    && let Some(acts) = self.activities.get(&m.user)
+                {
+                    m.activity = summary(acts);
+                }
+            }
+        }
+    }
+
     pub fn on_activities(&mut self, user: Id, acts: Vec<Activity>) -> bool {
         let sum = summary(&acts);
         let mut changed = false;
