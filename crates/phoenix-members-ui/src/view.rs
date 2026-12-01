@@ -390,7 +390,7 @@ pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>,
         .flex()
         .items_center()
         .cursor_pointer()
-        .when(offline, |d| d.opacity(0.3))
+        .when(offline && uid != app.me().id, |d| d.opacity(0.3))
         .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))).opacity(1.))
         .active(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_ACTIVE))))
         .relative()
