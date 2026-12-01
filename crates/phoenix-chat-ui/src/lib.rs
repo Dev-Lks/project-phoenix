@@ -12,6 +12,7 @@ pub mod files;
 pub mod forward;
 pub mod game_mention;
 pub mod icons;
+pub mod message_bits;
 pub mod message_components;
 pub mod page_scroll;
 pub mod message_menu;

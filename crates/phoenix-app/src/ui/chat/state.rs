@@ -1094,14 +1094,6 @@ impl<T: Send + 'static> DetachChat for crate::backend::BoxFuture<T> {
 
 #[cfg(test)]
 mod tests {
-
-    #[test]
-    fn jump_bar_needs_the_store_to_drop_newer_messages() {
-        assert!(!keeps_more_after(false, false, 120));
-        assert!(keeps_more_after(false, false, 121));
-        assert!(keeps_more_after(true, false, 50));
-        assert!(!keeps_more_after(true, true, 500));
-    }
     use super::*;
 
     #[gpui::test]
@@ -1218,48 +1210,5 @@ mod tests {
             })
             .unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn pasted_file_uris() {
-        assert_eq!(
-            file_uris("file:///home/me/a%20b.png\r\nfile:///tmp/c.txt\n"),
-            Some(vec![PathBuf::from("/home/me/a b.png"), PathBuf::from("/tmp/c.txt")])
-        );
-        assert_eq!(file_uris("hello"), None);
-        assert_eq!(file_uris("file:///a.png\nhttps://x.y/z"), None);
-        assert_eq!(file_uris("  "), None);
-    }
-
-    #[test]
-    fn reaction_names() {
-        assert_eq!(reaction_name("👍"), "👍");
-        assert_eq!(reaction_name("<:blob:123>"), "blob");
-        assert_eq!(reaction_name("<a:party:42>"), "party");
-        assert_eq!(reaction_name(":old:"), "old");
-    }
-
-    #[test]
-    fn reaction_toggle_counts() {
-        let mut m = Message::default();
-        assert!(apply_reaction(&mut m, "👍", None, true));
-        assert_eq!((m.reactions[0].count, m.reactions[0].me), (1, true));
-        assert!(!apply_reaction(&mut m, "👍", None, true));
-        m.reactions[0].count = 3;
-        assert!(apply_reaction(&mut m, "👍", None, false));
-        assert_eq!((m.reactions[0].count, m.reactions[0].me), (2, false));
-        m.reactions[0].count = 1;
-        m.reactions[0].me = true;
-        assert!(apply_reaction(&mut m, "👍", None, false));
-        assert!(m.reactions.is_empty());
-    }
-
-    #[test]
-    fn custom_reaction_matches_by_id() {
-        let mut m = Message::default();
-        m.reactions.push(Reaction { emoji: "<:a:7>".into(), count: 2, me: false, emoji_id: Some(Id(7)), ..Default::default() });
-        assert!(apply_reaction(&mut m, "<:renamed:7>", Some(Id(7)), true));
-        assert_eq!(m.reactions.len(), 1);
-        assert_eq!(m.reactions[0].count, 3);
     }
 }

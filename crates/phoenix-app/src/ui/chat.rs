@@ -64,6 +64,7 @@ pub use state::ChatState;
 
 pub(crate) use phoenix_chat_ui::tk;
 pub use phoenix_chat_ui::row::*;
+pub use phoenix_chat_ui::message_bits::{discovery_notice_text, edited_marker, edited_overlay, embed_player, format_time_tooltip, time_tooltip};
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) -> impl IntoElement {
     let entity = cx.entity();
@@ -294,34 +295,6 @@ fn discovery_notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gp
     )
 }
 
-fn discovery_notice_text() -> gpui::AnyElement {
-    let lead = crate::t!("chat.discovery_notice");
-    let more = crate::t!("chat.discovery_more");
-    if crate::i18n::is_rtl() && crate::ui::bidi::has_rtl(&lead) {
-        let core = lead.trim();
-        let word = core.trim_end_matches(|ch: char| ch.is_ascii_punctuation() || matches!(ch, '،' | '؛' | '؟' | '…'));
-        let punct = &core[word.len()..];
-        return div()
-            .flex()
-            .flex_wrap()
-            .flex_row_reverse()
-            .justify_start()
-            .gap(z(4.))
-            .child(crate::ui::bidi::label(word.to_owned()))
-            .when(!punct.is_empty(), |d| d.child(div().ml(z(-4.)).child(punct.to_owned())))
-            .child(div().border_b_1().border_color(tk(idx::TEXT_DEFAULT)).line_height(z(16.)).child(crate::ui::bidi::label(more)))
-            .into_any_element();
-    }
-    let start = lead.len();
-    let text = format!("{lead}{more}");
-    let underline = gpui::HighlightStyle {
-        underline: Some(gpui::UnderlineStyle { thickness: gpui::px(1.), ..Default::default() }),
-        ..Default::default()
-    };
-    let end = text.len();
-    StyledText::new(text).with_highlights([(start..end, underline)]).into_any_element()
-}
-
 fn hdr_button(id: &'static str, i: Icon, color: gpui::Hsla, size: f32) -> gpui::Stateful<gpui::Div> {
     let _ = size;
     hdr(id, i.path(), color)
@@ -359,22 +332,7 @@ fn hdr_named(id: &'static str, name: &str, color: gpui::Hsla) -> gpui::Stateful<
 
 fn hdr(id: &'static str, path: SharedString, color: gpui::Hsla) -> gpui::Stateful<gpui::Div> {
     let selected = color == tk(idx::ICON_STRONG);
-    let label = match id {
-        "threads" => crate::t!("threads.title"),
-        "bell" => crate::t!("menu.notify_settings"),
-        "pin" => crate::t!("pins.title"),
-        "members" if selected => crate::t!("header.members_hide"),
-        "members" => crate::t!("header.members_show"),
-        "dm-call" => crate::t!("header.voice_call"),
-        "dm-video" => crate::t!("header.video_call"),
-        "dm-add" => crate::t!("header.add_to_dm"),
-        "gdm-add" => crate::t!("header.add_to_gdm"),
-        "gdm-members" if selected => crate::t!("header.members_hide"),
-        "gdm-members" => crate::t!("header.members_show"),
-        "dm-profile" if selected => crate::t!("header.profile_hide"),
-        "dm-profile" => crate::t!("header.profile_show"),
-        _ => crate::t!("header.more"),
-    };
+    let label = phoenix_chat_ui::message_bits::header_label(id, selected);
     crate::ui::states::header_button(id, path, selected, label).debug_selector(move || format!("hdr-{id}")).tag(move || format!("hdr-{id}"))
 }
 
@@ -987,19 +945,6 @@ fn dm_intro_actions(app: &PhoenixApp, entity: &Entity<PhoenixApp>, uid: Id) -> g
     )
 }
 
-pub fn format_time_tooltip(ts: i64) -> SharedString {
-    use chrono::{Local, TimeZone};
-    Local
-        .timestamp_opt(ts, 0)
-        .single()
-        .map(|d| crate::i18n::full_datetime(d).into())
-        .unwrap_or_default()
-}
-
-fn time_tooltip(ts: i64) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView + 'static {
-    move |window, cx| crate::ui::tooltip::tip(format_time_tooltip(ts))(window, cx)
-}
-
 pub(crate) fn bot_tag(user: Option<&crate::model::User>) -> gpui::Div {
     if user.is_some_and(crate::model::User::is_system) {
         return bot_tag_label(true, crate::t!("sys.official"));
@@ -1594,48 +1539,6 @@ fn system_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, sys:
         .into_any_element()
 }
 
-fn edited_marker(ts: i64) -> impl IntoElement {
-    div()
-        .id(("edited", ts as u64))
-        .tooltip(time_tooltip(ts))
-        .text_size(z(10.))
-        .line_height(z(10.))
-        .font_weight(FontWeight::NORMAL)
-        .text_color(tk(idx::TEXT_MUTED))
-        .child(crate::ui::bidi::label(crate::t!("chat.edited")))
-}
-
-fn edited_overlay(layout: gpui::TextLayout, at: usize) -> impl IntoElement {
-    gpui::canvas(
-        |_, _, _| (),
-        move |_, _, window, cx| {
-            let (Some(here), Some(next)) = (layout.position_for_index(at), layout.position_for_index(at + 1)) else {
-                return;
-            };
-            let origin = if next.y > here.y { gpui::point(layout.bounds().origin.x, next.y) } else { here };
-            let lh = layout.line_height();
-            let text_size = window.text_style().font_size.to_pixels(window.rem_size());
-            let size = z(10.);
-            let font = edited_font();
-            let label = crate::ui::bidi::label(crate::t!("chat.edited"));
-            let run = gpui::TextRun { len: label.len(), font: font.clone(), color: c(Palette::TEXT_MUTED), background_color: None, underline: None, strikethrough: None };
-            let ts = window.text_system().clone();
-            let id = ts.resolve_font(&font);
-            let baseline = |s: gpui::Pixels| {
-                let (a, d) = (ts.ascent(id, s).abs(), ts.descent(id, s).abs());
-                (lh - a - d) / 2. + a
-            };
-            let dy = baseline(text_size) - baseline(size);
-            let line = ts.shape_line(label, size, &[run], None);
-            let _ = line.paint(gpui::point(origin.x, origin.y + dy), lh, gpui::TextAlign::Left, None, window, cx);
-        },
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_0()
-}
-
 fn rich(entity: &Entity<PhoenixApp>, msg: Id, bi: usize, t: &RichText, edited: Option<i64>) -> AnyElement {
     rich_k(entity, msg, bi, t, edited, 1.)
 }
@@ -2173,28 +2076,6 @@ fn embed_text(entity: &Entity<PhoenixApp>, key: Id, bi: usize, t: &RichText, emo
     push(row, last..t.text.len())
 }
 
-fn embed_player(v: &crate::model::EmbedMedia, poster: SharedString, size: (f32, f32), cx: &App) -> AnyElement {
-    div()
-        .mt(z(8.))
-        .w(z(size.0))
-        .max_w_full()
-        .aspect_ratio(size.0 / size.1.max(1.))
-        .child(video_player::attachment(
-            video_player::Spec {
-                key: v.url.clone(),
-                src: v.url.clone(),
-                poster,
-                layout: video_player::Layout::Single,
-                portrait: v.height > v.width,
-                width: size.0,
-                radius: 4.,
-                viewer: None,
-            },
-            cx,
-        ))
-        .into_any_element()
-}
-
 fn with_gif_favorite(fav: Option<phoenix_api::rest::frecency::NewFavoriteGif>, width: f32, child: impl IntoElement, cx: &App) -> AnyElement {
     let Some(g) = fav else { return child.into_any_element() };
     let group: SharedString = format!("gif-fav-embed-{}", g.url).into();
@@ -2598,30 +2479,8 @@ pub(crate) fn reply_preview_text(app: &PhoenixApp, content: &SharedString) -> Sh
 }
 
 #[cfg(test)]
-mod embed_emoji_tests {
+mod layout_tests {
     #[test]
-    fn embed_emoji_are_18px_except_in_headings() {
-        assert_eq!(super::embed_emoji_px(false, 14.), 18.);
-        assert_eq!(super::embed_emoji_px(true, 14.), 16. * 1.375);
-    }
-}
-
-#[cfg(test)]
-mod indent_tests {
-    use super::indent_split;
-
-    #[test]
-    fn compact_indent_mixes_regular_and_italic_spaces_to_hit_the_width() {
-        let (a, b) = (3.52, 3.84);
-        for w in [0.5, 2., 10., 40., 57.3, 121.9] {
-            let (r, i) = indent_split(w, a, b);
-            let got = r as f32 * a + i as f32 * b;
-            let bound = if w >= 40. { (b - a) / 2. + 1e-3 } else { a / 2. + 1e-3 };
-            assert!((got - w).abs() <= bound, "{w}: {r}+{i} gives {got}");
-        }
-        assert_eq!(indent_split(0., a, b), (0, 0));
-    }
-}#[test]
     fn thread_sidebar_floats_when_the_chat_area_is_narrow() {
         let at = |w: f32| crate::ui::chat::thread_sidebar_layout(false, gpui::px(w), 450.);
         assert_eq!(at(628.), (gpui::px(450.), true));
@@ -2633,5 +2492,4 @@ mod indent_tests {
         assert_eq!(saved(1200., 600.), (gpui::px(600.), false));
         assert_eq!(saved(1000., 900.), (gpui::px(685.), false));
     }
-
-    
+}

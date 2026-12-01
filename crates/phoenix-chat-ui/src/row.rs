@@ -572,3 +572,26 @@ pub fn animated_attachment(url: &str) -> bool {
     let p = url.split(['?', '#']).next().unwrap_or(url).to_ascii_lowercase();
     p.ends_with(".gif") || (url.contains("animated=true") && (p.ends_with(".webp") || p.ends_with(".avif")))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{embed_emoji_px, indent_split};
+
+    #[test]
+    fn embed_emoji_are_18px_except_in_headings() {
+        assert_eq!(embed_emoji_px(false, 14.), 18.);
+        assert_eq!(embed_emoji_px(true, 14.), 16. * 1.375);
+    }
+
+    #[test]
+    fn compact_indent_mixes_regular_and_italic_spaces_to_hit_the_width() {
+        let (a, b) = (3.52, 3.84);
+        for w in [0.5, 2., 10., 40., 57.3, 121.9] {
+            let (r, i) = indent_split(w, a, b);
+            let got = r as f32 * a + i as f32 * b;
+            let bound = if w >= 40. { (b - a) / 2. + 1e-3 } else { a / 2. + 1e-3 };
+            assert!((got - w).abs() <= bound, "{w}: {r}+{i} gives {got}");
+        }
+        assert_eq!(indent_split(0., a, b), (0, 0));
+    }
+}
