@@ -1,10 +1,11 @@
 use std::cell::RefCell;
 
-use gpui::{App, ClipboardItem, Context, InteractiveElement, IntoElement, KeyBinding, Stateful, actions};
+use gpui::{App, ClipboardItem, Context, InteractiveElement, IntoElement, Stateful};
 
 pub mod escape;
 pub mod message;
 
+pub use phoenix_desktop::keymap::{self, *};
 pub use phoenix_desktop::shortcuts::*;
 
 use crate::{
@@ -13,143 +14,19 @@ use crate::{
     ui,
 };
 
-actions!(
-    phoenix_shortcuts,
-    [
-        ToggleHelp,
-        PrevChannel,
-        NextChannel,
-        PrevUnread,
-        NextUnread,
-        PrevMention,
-        NextMention,
-        PrevGuild,
-        NextGuild,
-        ToggleLastGuild,
-        HistoryBack,
-        HistoryForward,
-        ToggleInbox,
-        TogglePins,
-        UploadFile,
-        FocusSearch,
-        ToggleMute,
-        ToggleDeafen,
-        ToggleEmoji,
-        ToggleGif,
-        ToggleSticker,
-        PageUp,
-        PageDown,
-        ChatTop,
-        ChatBottom,
-        JumpOldestUnread,
-        MarkServerRead,
-        CreateGuild,
-        CreateGroupDm,
-        CopyChannelLink,
-        GetHelp,
-        MarkInboxRead,
-        CallDm,
-        JumpToCall,
-        CreateThread,
-        RecordVoiceMessage,
-        ToggleSoundboard,
-        ZoomIn,
-        ZoomOut,
-        ZoomReset,
-        ToggleFullscreen,
-        QuickSwitcherAlt,
-        JumpToPresent,
-        ToggleAllCategories,
-        JumpToVoiceGuild,
-        Quit,
-    ]
-);
-
-const COMPOSER: Option<&str> = Some("Composer > Input");
-
 pub fn bind_keys(cx: &mut App) {
-    let ctx = Some(CONTEXT);
-    cx.on_action(|_: &Quit, cx| escape::quit_app(cx));
-    cx.bind_keys([
-        KeyBinding::new(QUIT_KEY, Quit, None),
-        KeyBinding::new(platform_keys("ctrl-/"), ToggleHelp, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-/"), ToggleHelp, ctx),
-        KeyBinding::new("alt-up", PrevChannel, ctx),
-        KeyBinding::new("alt-down", NextChannel, ctx),
-        KeyBinding::new("alt-shift-up", PrevUnread, ctx),
-        KeyBinding::new("alt-shift-down", NextUnread, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-alt-up"), PrevMention, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-alt-down"), NextMention, ctx),
-        KeyBinding::new(platform_keys("ctrl-alt-up"), PrevGuild, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-["), PrevGuild, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-tab"), PrevGuild, ctx),
-        KeyBinding::new(platform_keys("ctrl-alt-down"), NextGuild, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-]"), NextGuild, ctx),
-        KeyBinding::new(platform_keys("ctrl-tab"), NextGuild, ctx),
-        KeyBinding::new(platform_keys("ctrl-alt-right"), ToggleLastGuild, ctx),
-        KeyBinding::new("alt-left", HistoryBack, ctx),
-        KeyBinding::new("alt-right", HistoryForward, ctx),
-        KeyBinding::new(platform_keys("ctrl-i"), ToggleInbox, ctx),
-        KeyBinding::new(platform_keys("ctrl-p"), TogglePins, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-u"), UploadFile, ctx),
-        KeyBinding::new(platform_keys("ctrl-f"), FocusSearch, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-f"), FocusSearch, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-m"), ToggleMute, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-d"), ToggleDeafen, ctx),
-        KeyBinding::new(platform_keys("ctrl-e"), ToggleEmoji, ctx),
-        KeyBinding::new(platform_keys("ctrl-g"), ToggleGif, ctx),
-        KeyBinding::new(platform_keys("ctrl-s"), ToggleSticker, ctx),
-        KeyBinding::new("pageup", PageUp, COMPOSER),
-        KeyBinding::new("pagedown", PageDown, COMPOSER),
-        KeyBinding::new("shift-pageup", JumpOldestUnread, COMPOSER),
-        KeyBinding::new("shift-pagedown", JumpToPresent, COMPOSER),
-        KeyBinding::new("pageup", PageUp, ctx),
-        KeyBinding::new("pagedown", PageDown, ctx),
-        KeyBinding::new(platform_keys("ctrl-home"), ChatTop, ctx),
-        KeyBinding::new(platform_keys("ctrl-end"), ChatBottom, ctx),
-        KeyBinding::new("shift-pageup", JumpOldestUnread, ctx),
-        KeyBinding::new("shift-escape", MarkServerRead, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-n"), CreateGuild, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-t"), CreateGroupDm, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-l"), CopyChannelLink, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-h"), GetHelp, ctx),
-        KeyBinding::new("f1", GetHelp, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-e"), MarkInboxRead, ctx),
-        KeyBinding::new(platform_keys("ctrl-'"), CallDm, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-'"), CallDm, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-alt-v"), JumpToCall, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-alt-n"), CreateThread, ctx),
-        KeyBinding::new("alt-r", RecordVoiceMessage, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-b"), ToggleSoundboard, ctx),
-        KeyBinding::new(platform_keys("ctrl-="), ZoomIn, ctx),
-        KeyBinding::new(platform_keys("ctrl-+"), ZoomIn, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-="), ZoomIn, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-+"), ZoomIn, ctx),
-        KeyBinding::new(platform_keys("ctrl--"), ZoomOut, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift--"), ZoomOut, ctx),
-        KeyBinding::new(platform_keys("ctrl-0"), ZoomReset, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-0"), ZoomReset, ctx),
-        KeyBinding::new(platform_keys("ctrl-à"), ZoomReset, ctx),
-        KeyBinding::new("f11", ToggleFullscreen, ctx),
-        KeyBinding::new(platform_keys("ctrl-t"), QuickSwitcherAlt, ctx),
-        KeyBinding::new("shift-pagedown", JumpToPresent, ctx),
-        KeyBinding::new(platform_keys("ctrl-shift-a"), ToggleAllCategories, ctx),
-        KeyBinding::new(platform_keys("ctrl-alt-left"), JumpToVoiceGuild, ctx),
-    ]);
-}
-
-#[derive(Default)]
-struct State {
-    help_open: bool,
-    keys: Option<gpui::Subscription>,
-    app: Option<gpui::WeakEntity<PhoenixApp>>,
-    window: Option<gpui::AnyWindowHandle>,
-    history: History,
-    last_guild: Option<Id>,
+    phoenix_desktop::keymap::bind_quit::<PhoenixApp>(cx);
+    phoenix_desktop::keymap::bind_keys(cx, CONTEXT);
 }
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::default();
+}
+
+#[derive(Default)]
+struct State {
+    keys: Option<gpui::Subscription>,
+    app: Option<gpui::WeakEntity<PhoenixApp>>,
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -158,10 +35,6 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
 
 pub fn main_app() -> Option<gpui::Entity<PhoenixApp>> {
     with(|s| s.app.clone())?.upgrade()
-}
-
-pub fn is_main_window(window: &gpui::Window) -> bool {
-    with(|s| s.window) == Some(window.window_handle())
 }
 
 impl PhoenixApp {
@@ -183,18 +56,6 @@ impl PhoenixApp {
         }
         cx.notify();
     }
-}
-
-pub fn open_help() {
-    with(|s| s.help_open = true);
-}
-
-pub fn help_open() -> bool {
-    with(|s| s.help_open)
-}
-
-pub fn on_escape() -> bool {
-    with(|s| std::mem::take(&mut s.help_open))
 }
 
 fn texty(kind: ChannelKind) -> bool {
@@ -269,10 +130,10 @@ impl PhoenixApp {
     fn toggle_last_guild(&mut self, cx: &mut Context<Self>) {
         let target = match self.sel.guild {
             Some(g) => {
-                with(|s| s.last_guild = Some(g));
+                keymap::set_last_guild(g);
                 None
             }
-            None => match with(|s| s.last_guild) {
+            None => match keymap::last_guild() {
                 Some(g) => Some(g),
                 None => return,
             },
@@ -281,7 +142,7 @@ impl PhoenixApp {
     }
 
     pub(crate) fn history_step(&mut self, back: bool, cx: &mut Context<Self>) {
-        let to = with(|s| if back { s.history.back() } else { s.history.forward() });
+        let to = keymap::history_step(back);
         if let Some(id) = to.filter(|id| self.channels.contains_key(id)) {
             self.goto_channel(id, cx);
         }
@@ -336,17 +197,15 @@ impl PhoenixApp {
 pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Window, cx: &mut Context<PhoenixApp>) -> Stateful<gpui::Div> {
     let handle = window.window_handle();
     let me = cx.entity().downgrade();
-    with(|s| {
-        s.window = Some(handle);
-        s.app = Some(me);
-    });
+    keymap::set_main_window(handle);
+    with(|s| s.app = Some(me));
     crate::keybinds::listen(cx);
     crate::keybinds::sync_global(app);
     if let Some(ch) = app.sel.channel {
-        with(|s| s.history.visit(ch));
+        keymap::visit(ch);
     }
     if let Some(g) = app.sel.guild {
-        with(|s| s.last_guild = Some(g));
+        keymap::set_last_guild(g);
     }
     if with(|s| s.keys.is_none()) {
         let weak = cx.entity().downgrade();
@@ -380,7 +239,7 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
     }
     use ui::pickers::{EmojiTarget, Tab};
     root.on_action(cx.listener(|_, _: &ToggleHelp, _, cx| {
-        with(|s| s.help_open = !s.help_open);
+        keymap::toggle_help();
         cx.notify();
     }))
     .on_action(cx.listener(|a, _: &PrevChannel, _, cx| a.step_channel(-1, cx)))
@@ -477,7 +336,7 @@ pub fn render_help(_app: &PhoenixApp, window: &mut gpui::Window, cx: &mut Contex
     }
     let entity = cx.entity().downgrade();
     let close: ui::modal::Action = std::rc::Rc::new(move |_, cx| {
-        with(|s| s.help_open = false);
+        keymap::close_help();
         let _ = entity.update(cx, |_, cx| cx.notify());
     });
     Some(ui::modal::frame("shortcuts-modal", close, help_card(window, crate::ui::easter::arrows().into_any_element())))
@@ -496,22 +355,6 @@ mod tests {
     }
 
     #[test]
-    fn zoom_shortcuts_match_the_client() {
-        let cx = gpui::TestAppContext::single();
-        cx.update(|cx| {
-            bind_keys(cx);
-            for (k, name) in [("ctrl-=", "ZoomIn"), ("ctrl-+", "ZoomIn"), ("ctrl--", "ZoomOut"), ("ctrl-0", "ZoomReset")] {
-                let ks = gpui::Keystroke::parse(k).unwrap();
-                let keymap = cx.key_bindings();
-                let keymap = keymap.borrow();
-                let hit = keymap.bindings().find(|b| b.keystrokes().len() == 1 && b.keystrokes()[0].inner().modifiers == ks.modifiers && b.keystrokes()[0].inner().key == ks.key);
-                let hit = hit.unwrap_or_else(|| panic!("{k} not bound"));
-                assert!(hit.action().name().ends_with(name), "{k} -> {}", hit.action().name());
-            }
-        });
-    }
-
-    #[test]
     fn every_listed_key_is_bound() {
         let cx = gpui::TestAppContext::single();
         cx.update(|cx| {
@@ -527,30 +370,6 @@ mod tests {
                         "{k} not bound"
                     );
                 }
-            }
-        });
-    }
-
-    #[test]
-    fn client_only_binds_are_wired() {
-        let cx = gpui::TestAppContext::single();
-        cx.update(|cx| {
-            bind_keys(cx);
-            for (k, name) in [
-                ("ctrl-t", "QuickSwitcherAlt"),
-                ("shift-pagedown", "JumpToPresent"),
-                ("ctrl-shift-a", "ToggleAllCategories"),
-                ("ctrl-alt-left", "JumpToVoiceGuild"),
-                ("ctrl-shift-tab", "PrevGuild"),
-                ("ctrl-tab", "NextGuild"),
-                ("f1", "GetHelp"),
-            ] {
-                let ks = gpui::Keystroke::parse(k).unwrap();
-                let keymap = cx.key_bindings();
-                let keymap = keymap.borrow();
-                let hit = keymap.bindings().find(|b| b.keystrokes().len() == 1 && b.keystrokes()[0].inner().modifiers == ks.modifiers && b.keystrokes()[0].inner().key == ks.key);
-                let hit = hit.unwrap_or_else(|| panic!("{k} not bound"));
-                assert!(hit.action().name().ends_with(name), "{k} -> {}", hit.action().name());
             }
         });
     }

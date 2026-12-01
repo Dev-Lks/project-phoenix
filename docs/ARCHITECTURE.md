@@ -359,7 +359,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-model`, `
 
 ### `phoenix-desktop`
 
-Desktop platform glue behind the `DesktopHost` trait: notification rules and toasts, sounds and voice cues, text to speech, the shortcut table and help card, deep links, autostart, window activation, the tray and the updater. About 6,426 lines. Main modules: `notify/`, `updater.rs`, `tray.rs`, `sounds/`, `shortcuts.rs`, `sound_assets.rs`, `deeplink/`, `tts.rs`. Host traits: `DesktopHost`.
+Desktop platform glue behind the `DesktopHost` trait: notification rules and toasts, sounds and voice cues, text to speech, the shortcut table, actions, key bindings and help card, deep links, autostart, window activation, the tray and the updater. About 6,426 lines. Main modules: `notify/`, `updater.rs`, `tray.rs`, `sounds/`, `shortcuts.rs`, `keymap.rs`, `sound_assets.rs`, `deeplink/`, `tts.rs`. Host traits: `DesktopHost`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`. [README](../crates/phoenix-desktop/README.md)
 

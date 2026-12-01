@@ -6,7 +6,8 @@ Desktop platform glue. App state is reached only through the `DesktopHost` trait
 - `notify/`: notification rules (`should_notify`, `show_message`, thread, event, stage, reminder and friend toasts), content, D-Bus toasts and the gateway hooks. `spawn::<H>` wires toast clicks to `H::open_notification`.
 - `sounds/`: sound gates, playback, message sounds, and `watch` (voice cues, ringtones, push to talk) generic over `H: DesktopHost`.
 - `tts.rs`: text to speech engine (gating, formatting, spd-say, recording for tests). The per-message glue reading app state stays in the app.
-- `shortcuts.rs`: shortcut table, zoom steps, history, navigation helpers and the keyboard shortcuts help card. Key binding and action handlers stay in the app.
+- `shortcuts.rs`: shortcut table, zoom steps, history, navigation helpers and the keyboard shortcuts help card.
+- `keymap.rs`: the shortcut actions, `bind_keys` for a key context, `bind_quit::<H>` wired to `DesktopHost::quit`, and the help, history, last server and main window state. The action handlers that act on app state stay in the app.
 - `tray.rs`: StatusNotifierItem D-Bus item, menu, icons, and the state feed and command dispatch generic over `H: DesktopHost`.
 - `updater.rs`, `local_update.rs`: release check, install and changelog, with GPUI spawn helpers generic over the view type.
 - `deeplink/`, `autostart.rs`, `activation.rs`, `sound_assets.rs`: `discord://` links, login autostart, window activation, sound files from the local install.
