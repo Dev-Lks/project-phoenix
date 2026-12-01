@@ -6683,15 +6683,18 @@ name = "phoenix-forum-ui"
 version = "0.1.0-beta.3"
 dependencies = [
  "chrono",
+ "gpui-component",
  "gpui-pre",
  "phoenix-api",
  "phoenix-backend",
  "phoenix-base",
+ "phoenix-chat-ui",
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-modals-ui",
  "phoenix-model",
+ "phoenix-shell-ui",
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",

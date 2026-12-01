@@ -243,9 +243,9 @@ Depends on: `phoenix-backend`, `phoenix-i18n`. Used by: `phoenix-app`. Zone: Log
 
 ### `phoenix-forum-ui`
 
-Forums, media channels, threads, pins and scheduled events, generic over `ForumHost`. Main modules: `events.rs`, `forum_kit.rs`, `cards.rs`, `thread_menu.rs`, `thread_resize.rs`.
+Forums, media channels, threads, pins and scheduled events, generic over `ForumHost`. Main modules: `view.rs` (`ForumViewHost`), `state.rs`, `events.rs`, `forum_kit.rs`, `cards.rs`, `thread_menu.rs`, `thread_resize.rs`.
 
-Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Forums and threads. [README](../crates/phoenix-forum-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Forums and threads. [README](../crates/phoenix-forum-ui/README.md)
 
 ### `phoenix-members-ui`
 
