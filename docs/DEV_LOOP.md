@@ -25,7 +25,7 @@ On NTFS the rustc process sat at under 1 % CPU for 28 min: `/proc/pressure/io` s
 - Cranelift saves about 30 % on the edit loop (A to E). It is the only lever that clearly helped.
 - `-Zthreads=8` on top of 6 cargo jobs oversubscribes the CPU: C was slower than stable on edits. Use it only when a single crate is rebuilding.
 - debug=0 alone made no measurable difference (NTFS row 2; on ext4 it is folded into E).
-- mold: the integrator sets `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=phoenix-cc-mold`, which covers bins, examples and tests. `scripts/dev-run.sh` adds `-fuse-ld=mold` when mold is on PATH.
+- mold: the integrator sets `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=phoenix-cc-mold`, which covers bins, examples and tests. `scripts/dev-run.sh` passes `-B<mold>/libexec/mold` when mold is on PATH (`-fuse-ld=mold` fails with this gcc).
 
 ## 3. `dev-fast` profile and `scripts/dev-run.sh`
 
@@ -40,6 +40,28 @@ scripts/dev-run.sh --hot
 
 - Dynamic linking of deps (a `phoenix-deps` dylib, like bevy's `dynamic_linking`): not committed. With `members = ["crates/*"]` the integrator would build and link that dylib on every all-crates batch, and the link is not where the time goes (see 5).
 
-## 5. Remaining limit: size of phoenix-app
+## 5. Per-crate target
+
+Measured rate: about 1 s of rebuild per 10k lines in the edited crate (Cranelift), plus the final link. So an edit in a feature crate of 80k lines or less should rebuild in under 10 s, as long as that crate is not depended on by many others (its dependents are re-checked too; `phoenix-app` is always relinked).
+
+Crate sizes on 1 December 2026 after the split (`.rs` lines, origin/main):
+
+| Crate | Lines | Edit under 10 s expected |
+|---|---|---|
+| phoenix-app | 154,760 | no (about 15 to 20 s) |
+| phoenix-theme | 28,534 | yes, but everything depends on it |
+| phoenix-api | 19,640 | yes |
+| phoenix-modals-ui | 16,817 | yes |
+| phoenix-voice | 14,442 | yes |
+| phoenix-discord | 10,789 | yes |
+| phoenix-chat-ui | 10,470 | yes |
+| phoenix-text | 8,978 | yes |
+| phoenix-backend | 7,037 | yes |
+| phoenix-ui-kit | 6,467 | yes |
+| other 17 crates | under 3,000 each | yes |
+
+Measured edits in phoenix-chat-ui and phoenix-settings-ui: pending (evening run).
+
+## 6. Remaining limit: size of phoenix-app
 
 The edit loop is dominated by re-type-checking and codegen of `phoenix-app` itself (214k lines), not by linking: about 1.2 s per 10k lines with stable (26 to 32 s) and 0.9 to 1.1 s per 10k lines with Cranelift (19 to 23 s). Getting under 10 s means the edited code must live in a crate of roughly 80k lines or less, which is what the split in `MODULARIZATION.md` is doing; for theme and size tweaks, `--hot` avoids the rebuild entirely.

@@ -19,11 +19,12 @@ flags=()
 if [ -z "$PHX_STABLE" ] && rustup +nightly component list --installed 2>/dev/null | grep -q '^rustc-codegen-cranelift'; then
   tc=(+nightly)
   flags=(-Zcodegen-backend --config 'profile.dev-fast.codegen-backend="cranelift"' --config 'profile.dev-fast.package."*".codegen-backend="llvm"')
-  export RUSTFLAGS="${RUSTFLAGS:--Zshare-generics=y -Zthreads=8}"
+  export RUSTFLAGS="${RUSTFLAGS:--Zshare-generics=y}"
   export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target/nightly}"
 fi
 if [ -z "$CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER" ] && command -v mold >/dev/null; then
-  export RUSTFLAGS="${RUSTFLAGS} -Clink-arg=-fuse-ld=mold"
+  m=$(dirname "$(readlink -f "$(command -v mold)")")/../libexec/mold
+  [ -x "$m/ld" ] && export RUSTFLAGS="${RUSTFLAGS} -Clink-arg=-B$m"
 fi
 sel=(--bin "$bin"); [ -n "$ex" ] && sel=(--example "$ex")
 f=(); [ ${#features[@]} -gt 0 ] && f=(--features "$(IFS=,; echo "${features[*]}")")
