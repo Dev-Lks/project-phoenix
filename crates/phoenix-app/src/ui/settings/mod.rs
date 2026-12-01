@@ -38,48 +38,7 @@ pub use phoenix_backend::types::synced::{SyncedSettings, SettingsPatch};
 
 pub use phoenix_backend::types::local_prefs::{LocalPrefs, PROTECTED_WRITES};
 
-pub const LOCAL_THEME: &str = "theme-local";
-
-pub const LOCAL_CLIENT_THEME: &str = "client-theme-local";
-
-pub fn client_source(prefs: &Prefs) -> Option<crate::theme::client_theme::Source> {
-    use crate::theme::client_theme::{Source, by_id};
-    let preset = |id: u64| u32::try_from(id).ok().and_then(by_id).map(Source::Preset);
-    match prefs.local.ui.get(LOCAL_CLIENT_THEME) {
-        Some(0) => None,
-        Some(v) => preset(v - 1),
-        None => match &prefs.synced.custom_theme {
-            Some(t) => Some(Source::Custom(t.clone())),
-            None => preset(*prefs.synced.proto.get("client-theme")?),
-        },
-    }
-}
-
-pub fn client_preset(prefs: &Prefs) -> Option<&'static crate::theme::client_theme::Preset> {
-    match client_source(prefs)? {
-        crate::theme::client_theme::Source::Preset(p) => Some(p),
-        crate::theme::client_theme::Source::Custom(_) => None,
-    }
-}
-
-pub fn effective_theme(prefs: &Prefs, os_dark: bool) -> AppTheme {
-    if let Some(p) = client_preset(prefs) {
-        return if p.light { AppTheme::Light } else { AppTheme::Dark };
-    }
-    let local = prefs.local.ui.get(LOCAL_THEME).and_then(|i| AppTheme::ALL.get(*i as usize)).copied();
-    let base = match local {
-        Some(t) if !prefs.local.flag("theme-devices", true) => t,
-        _ => prefs.synced.theme,
-    };
-    if !prefs.local.flag("theme-sync", false) {
-        return base;
-    }
-    match (os_dark, base) {
-        (false, _) => AppTheme::Light,
-        (true, AppTheme::Light) => AppTheme::Dark,
-        (true, t) => t,
-    }
-}
+pub use phoenix_settings_ui::appearance::{LOCAL_CLIENT_THEME, LOCAL_THEME, client_preset, client_source, effective_theme};
 
 pub use phoenix_settings_ui::state::Prefs;
 

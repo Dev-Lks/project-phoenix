@@ -279,7 +279,7 @@ Depends on: `phoenix-api`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `pho
 
 ### `phoenix-settings-ui`
 
-User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 2,200 lines. Main modules: `state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, one file per page, including `billing_view.rs` (billing page) and `appearance.rs` (limited theme countdown, app icons).
+User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 2,200 lines. Main modules: `state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, one file per page, including `billing_view.rs` (billing page) and `appearance.rs` (client theme resolution, Nitro and limited themes, app icons).
 
 Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-discord`, `phoenix-mock`, `phoenix-modals-ui`. Zone: Settings. [README](../crates/phoenix-settings-ui/README.md)
 

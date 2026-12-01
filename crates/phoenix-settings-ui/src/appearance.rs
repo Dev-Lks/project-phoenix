@@ -1,9 +1,54 @@
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::{self, BtnKind};
 
-use crate::blocks::{desc_text, eid, title_text, tr};
+use crate::blocks::{desc_text, eid, title_text, tr, update_local};
+use crate::state::Prefs;
 use crate::host::SettingsHost;
+use phoenix_backend::backend::Backend;
+
+pub const LOCAL_THEME: &str = "theme-local";
+
+pub const LOCAL_CLIENT_THEME: &str = "client-theme-local";
+
+pub fn client_source(prefs: &Prefs) -> Option<phoenix_theme::client_theme::Source> {
+    use phoenix_theme::client_theme::{Source, by_id};
+    let preset = |id: u64| u32::try_from(id).ok().and_then(by_id).map(Source::Preset);
+    match prefs.local.ui.get(LOCAL_CLIENT_THEME) {
+        Some(0) => None,
+        Some(v) => preset(v - 1),
+        None => match &prefs.synced.custom_theme {
+            Some(t) => Some(Source::Custom(t.clone())),
+            None => preset(*prefs.synced.proto.get("client-theme")?),
+        },
+    }
+}
+
+pub fn client_preset(prefs: &Prefs) -> Option<&'static phoenix_theme::client_theme::Preset> {
+    match client_source(prefs)? {
+        phoenix_theme::client_theme::Source::Preset(p) => Some(p),
+        phoenix_theme::client_theme::Source::Custom(_) => None,
+    }
+}
+
+pub fn effective_theme(prefs: &Prefs, os_dark: bool) -> phoenix_theme::AppTheme {
+    if let Some(p) = client_preset(prefs) {
+        return if p.light { phoenix_theme::AppTheme::Light } else { phoenix_theme::AppTheme::Dark };
+    }
+    let local = prefs.local.ui.get(LOCAL_THEME).and_then(|i| phoenix_theme::AppTheme::ALL.get(*i as usize)).copied();
+    let base = match local {
+        Some(t) if !prefs.local.flag("theme-devices", true) => t,
+        _ => prefs.synced.theme,
+    };
+    if !prefs.local.flag("theme-sync", false) {
+        return base;
+    }
+    match (os_dark, base) {
+        (false, _) => phoenix_theme::AppTheme::Light,
+        (true, phoenix_theme::AppTheme::Light) => phoenix_theme::AppTheme::Dark,
+        (true, t) => t,
+    }
+}
 
 pub const LIMITED_THEME_END_ALL: i64 = 1_797_184_800_000;
 pub const LIMITED_THEME_END_NITRO: i64 = 1_803_146_400_000;
@@ -86,6 +131,240 @@ fn app_icon_tile(i: usize, url: String) -> gpui::Stateful<Div> {
             inset: false,
         }])
         .child(gpui::img(SharedString::from(url)).size_full().rounded(z(8.)))
+}
+
+pub fn theme_banner<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
+    div()
+        .mt(z(29.))
+        .flex()
+        .items_center()
+        .gap(z(16.))
+        .py(z(16.))
+        .px(z(25.))
+        .rounded(z(8.))
+        .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
+        .child(gpui::img(SharedString::from(crate::art::theme_banner())).w(z(117.)).h(z(69.)).flex_none())
+        .child(
+            div()
+                .w(z(378.))
+                .flex_none()
+                .flex()
+                .flex_col()
+                .gap(z(4.))
+                .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(tr("sp.ap.banner")))
+                .child(desc_text(tr("sp.ap.banner_d")).text_color(c(tok(idx::TEXT_DEFAULT)))),
+        )
+        .child(controls::button(eid("theme-banner-try"), tr("sp.ap.banner_try"), BtnKind::Primary))
+        .into_any_element()
+}
+
+pub fn limited_theme<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
+    let selected = client_preset(app.prefs()).is_some_and(|p| p.id == phoenix_theme::client_theme::VICE_CITY.id);
+    let end = if app.backend().premium_tier2() { LIMITED_THEME_END_NITRO } else { LIMITED_THEME_END_ALL };
+    let left = limited_time_left(chrono::Utc::now().timestamp_millis(), end).map(time_left_label);
+    div()
+        .mt(z(39.))
+        .flex()
+        .flex_col()
+        .gap(z(4.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(z(8.))
+                .child(title_text(tr("sp.ap.limited")).font_weight(FontWeight::SEMIBOLD))
+                .children(left.map(|left| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(z(4.))
+                        .px(z(8.))
+                        .h(z(16.))
+                        .rounded_full()
+                        .bg(c(tok(idx::BACKGROUND_MOD_STRONG)))
+                        .text_size(z(12.))
+                        .line_height(z(16.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(tok(idx::TEXT_DEFAULT)))
+                        .child(gpui::svg().path(phoenix_theme::icons::path("picker/clock")).size(z(12.)).text_color(c(tok(idx::TEXT_DEFAULT))))
+                        .child(left)
+                })),
+        )
+        .child(
+            div()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child({
+                    let (note, more) = (tr("sp.ap.limited_d"), tr("sp.ap.limited_more"));
+                    let start = note.len() + 1;
+                    let text = format!("{note} {more}");
+                    let end = text.len();
+                    gpui::StyledText::new(text).with_highlights([(start..end, gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() })])
+                }),
+        )
+        .child(
+            div().pt(z(20.)).child(
+                div()
+                    .id("theme-vice-city")
+                    .relative()
+                    .size(z(48.))
+                    .rounded(z(8.))
+                    .cursor_pointer()
+                    .bg(gpui::linear_gradient(135., gpui::linear_color_stop(gpui::rgb(0x4645ff), 0.), gpui::linear_color_stop(gpui::rgb(0xf89a03), 1.)))
+                    .child(
+                        div()
+                            .size_full()
+                            .rounded(z(8.))
+                            .bg(gpui::linear_gradient(135., gpui::linear_color_stop(gpui::rgba(0xaf01f380), 0.33), gpui::linear_color_stop(gpui::rgba(0xff669880), 0.67)))
+                            .child(div().size_full().rounded(z(8.)).bg(gpui::rgba(0x00000033))),
+                    )
+                    .when(selected, |d| d.child(selected_ring()))
+                    .hover(|s| s.opacity(0.9))
+                    .on_click(cx.listener(|a, _, _, cx| {
+                        update_local(a, |p| {
+                            p.ui.insert(LOCAL_CLIENT_THEME.into(), u64::from(phoenix_theme::client_theme::VICE_CITY.id) + 1);
+                        }, cx)
+                    })),
+            ),
+        )
+        .into_any_element()
+}
+
+pub fn theme_title<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .pb(z(15.))
+        .child(controls::section_title(tr("sp.ap.t1")).pb_0())
+        .child(controls::button(eid("theme-preview"), tr("sp.ap.theme_preview"), BtnKind::Secondary))
+        .into_any_element()
+}
+
+const THEME_SWATCHES: [(f32, u32, f32, u32, f32); 22] = [
+    (180., 0xa7d9cd, 0.06, 0xcde3b0, 0.93),
+    (180., 0xf9d796, 0.31, 0xf6c0a8, 0.67),
+    (149., 0x99bbce, 0.06, 0xbcbcdb, 0.26),
+    (38., 0xf7d3d7, 0.04, 0xd1eccf, 0.69),
+    (154., 0xcd9cb7, 0.09, 0xd1c89a, 0.76),
+    (180., 0xf9d3da, 0.09, 0xd6dffd, 0.94),
+    (180., 0xd0defb, 0.07, 0xe6eecf, 0.96),
+    (39., 0xf3ece7, 0.13, 0xefeacf, 0.52),
+    (180., 0x48288c, 0.28, 0xdb7f4b, 0.71),
+    (180., 0x0eb5bf, 0.04, 0xa308a7, 0.40),
+    (180., 0x142215, 0.11, 0xa98e4b, 0.84),
+    (180., 0x950909, 0.16, 0x000000, 0.72),
+    (180., 0x5348ca, 0.11, 0x140730, 0.62),
+    (180., 0x895240, 0.15, 0x8f4343, 0.75),
+    (180., 0x665069, 0.13, 0x91a3d1, 0.86),
+    (180., 0x647962, 0.02, 0x6a8482, 0.96),
+    (180., 0x3a7ca1, 0.06, 0x58579a, 0.26),
+    (180., 0x01a89e, 0.00, 0xb43898, 1.00),
+    (180., 0xaf1a6c, 0.19, 0xe7a525, 0.81),
+    (180., 0x062053, 0.10, 0x13929a, 0.48),
+    (180., 0x857664, 0.14, 0x5b4421, 0.60),
+    (180., 0x2c3fe7, 0.11, 0x261d83, 0.65),
+];
+
+fn selected_ring() -> gpui::Div {
+    div().absolute().top(z(-2.)).left(z(-2.)).size(z(52.)).child(div().size_full().rounded(z(8.)).border(z(4.)).border_color(c(tok(idx::BRAND_500)))).child(
+        div()
+            .absolute()
+            .top(z(-4.))
+            .right(z(-4.))
+            .size(z(20.))
+            .rounded_full()
+            .bg(c(tok(idx::BRAND_500)))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(14.)).text_color(gpui::white())),
+    )
+}
+
+pub fn nitro_themes<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
+    let current = client_preset(app.prefs()).map(|p| p.id);
+    let tile = |i: usize, (ang, a, pa, b, pb): (f32, u32, f32, u32, f32)| {
+        let preset = phoenix_theme::client_theme::PRESETS.get(i).map(|p| p.id);
+        let selected = preset.is_some() && preset == current;
+        let face = div().size_full().rounded(z(8.)).bg(gpui::linear_gradient(
+            ang,
+            gpui::linear_color_stop(gpui::rgb(a), pa),
+            gpui::linear_color_stop(gpui::rgb(b), pb),
+        ));
+        div()
+            .id(eid(format!("nitro-theme-{i}")))
+            .relative()
+            .flex_none()
+            .size(z(48.))
+            .cursor_pointer()
+            .child(face)
+            .when(selected, |d| d.child(selected_ring()))
+            .hover(|s| s.opacity(0.9))
+            .when_some(preset, |d, id| {
+                d.on_click(cx.listener(move |a, _, _, cx| {
+                    update_local(a, |p| {
+                        p.ui.insert(LOCAL_CLIENT_THEME.into(), u64::from(id) + 1);
+                    }, cx)
+                }))
+            })
+    };
+    let custom = div()
+        .id("nitro-theme-custom")
+        .relative()
+        .flex_none()
+        .size(z(48.))
+        .rounded(z(8.))
+        .border_1()
+        .border_color(c(tok(idx::BORDER_STRONG)))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(gpui::svg().path(phoenix_theme::icons::path("palette")).size(z(24.)).text_color(c(tok(idx::ICON_STRONG))))
+        .child(
+            div()
+                .absolute()
+                .top(z(-8.))
+                .left(z(-12.))
+                .w(z(72.))
+                .flex()
+                .justify_center()
+                .child(
+                    div()
+                        .px(z(8.))
+                        .rounded_full()
+                        .bg(c(tok(idx::BACKGROUND_BRAND)))
+                        .text_size(z(12.))
+                        .line_height(z(16.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(gpui::white())
+                        .child(tr("sp.ap.new")),
+                ),
+        );
+    div()
+        .flex()
+        .flex_col()
+        .pt(z(30.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(z(4.))
+                .child(title_text(tr("sp.ap.color_themes")).font_weight(FontWeight::SEMIBOLD))
+                .child(gpui::svg().path(phoenix_theme::icons::path("nitro")).size(z(16.)).text_color(c(tok(idx::TEXT_STRONG)))),
+        )
+        .child(desc_text(tr("sp.ap.color_themes_d")))
+        .child(
+            div()
+                .pt(z(24.))
+                .flex()
+                .flex_wrap()
+                .gap(z(8.))
+                .child(custom)
+                .children(THEME_SWATCHES.iter().enumerate().map(|(i, s)| tile(i, *s))),
+        )
+        .into_any_element()
 }
 
 #[cfg(test)]
