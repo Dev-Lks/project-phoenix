@@ -5,6 +5,7 @@ pub mod call_controls;
 pub mod call_header;
 pub mod call_layers;
 pub mod call_menus;
+pub mod call_room;
 pub mod call_tile;
 pub mod call_toasts;
 pub mod effects;

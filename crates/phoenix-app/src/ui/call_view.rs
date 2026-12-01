@@ -1,8 +1,6 @@
-use crate::ui::tooltip::Tipped as _;
-use std::cell::Cell;
 use std::time::Duration;
 
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 
 use crate::app::PhoenixApp;
 use crate::model::{ChannelKind, Id};
@@ -12,10 +10,10 @@ pub use phoenix_voice_ui::call::*;
 pub use phoenix_voice_ui::call_controls::*;
 pub use phoenix_voice_session::prefs::{participant_muted, participant_slider, set_participant_slider, set_stream_slider, stream_audio, stream_slider, toggle_participant_mute, toggle_stream_mute};
 use phoenix_voice_ui::call_bar::bottom_controls;
-use phoenix_voice_ui::call_header::{header_stream_title, live_indicator, lobby_bg, lobby_subtitle};
+use phoenix_voice_ui::call_room::{AvatarState, chat_column, split_handle, stream_menu, top_bar};
 pub use phoenix_voice_ui::call_header::{premium_quality, quality_label};
 use phoenix_voice_ui::call_layers::{LayerBox, focused_layer, grid_layer};
-use phoenix_voice_ui::call_tile::{STREAM_MENU, StreamTile, TileBody, TileBox, TileHead, UserTile};
+use phoenix_voice_ui::call_tile::{StreamTile, TileBody, TileBox, TileHead, UserTile};
 
 pub(crate) fn schedule_video_refresh(window: &Window, cx: &gpui::App) {
     thread_local! {
@@ -33,8 +31,6 @@ pub(crate) fn schedule_video_refresh(window: &Window, cx: &gpui::App) {
 }
 
 thread_local! {
-    static SPLIT_DRAG: Cell<bool> = const { Cell::new(false) };
-    static SPLIT_TOP: Cell<f32> = const { Cell::new(0.) };
     static DRAWN: std::cell::RefCell<Vec<(Id, bool, f32, f32)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
@@ -136,19 +132,7 @@ fn solo_tile_allowed(app: &PhoenixApp, ch_id: Id) -> bool {
 }
 
 fn lobby_tile(app: &PhoenixApp, user: Id, zoom: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    div()
-        .id(SharedString::from(format!("lobby-tile-{}", user.0)))
-        .w(z(160.))
-        .h(z(90.))
-        .flex_none()
-        .rounded(z(8.))
-        .overflow_hidden()
-        .bg(tile_background(app, user, cx))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(crate::ui::voice_panel::speaking_deco_avatar(app.users.get(&user), 48. * zoom, false))
-        .into_any_element()
+    phoenix_voice_ui::call_room::lobby_tile(user, tile_background(app, user, cx), crate::ui::voice_panel::speaking_deco_avatar(app.users.get(&user), 48. * zoom, false))
 }
 
 fn render_lobby(app: &PhoenixApp, ch_id: Id, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
@@ -156,178 +140,19 @@ fn render_lobby(app: &PhoenixApp, ch_id: Id, window: &mut Window, cx: &mut Conte
     let zoom = crate::theme::zoom();
     let name = crate::ui::dm_profile_panel::channel_name(app, ch);
     let names: Vec<String> = members(app, ch).iter().map(|&u| crate::ui::sidebar::voice_user_name(app, u).to_string()).collect();
-    let preview: Vec<Id> = members(app, ch).iter().copied().take(5).collect();
-    let can_connect = lobby_can_connect(app, ch_id);
-    let tiles_el = (!preview.is_empty()).then(|| {
-        let row = |slice: &[Id], cx: &mut Context<PhoenixApp>| {
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .gap(z(8.))
-                .children(slice.iter().map(|&u| lobby_tile(app, u, zoom, cx)))
-        };
-        let mut col = div().flex().flex_col().items_center().gap(z(8.)).mb(z(24.));
-        if preview.len() <= 3 {
-            col = col.child(row(&preview, cx));
-        } else {
-            col = col.child(row(&preview[..3], cx)).child(row(&preview[3..], cx));
-        }
-        col
-    });
-
-    let open = chat_open(ch_id);
-    let header = div()
-        .flex_none()
-        .pt(z(8.))
-        .pb(z(8.))
-        .child(
-            div()
-                .h(z(33.))
-                .px(z(24.))
-                .flex()
-                .items_center()
-                .gap(z(10.))
-                .child(named(header_icon(app, ch_id, false), 20., t(idx::CHANNEL_ICON)))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(z(16.))
-                        .line_height(z(20.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(t(idx::TEXT_STRONG))
-                        .text_ellipsis()
-                        .child(crate::ui::emoji_text::label(name.clone(), 16.)),
-                )
-                .child(
-                    div()
-                        .id("lobby-chat")
-                        .size(z(24.))
-                        .rounded(z(8.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .cursor_pointer()
-                        .tip(if open {
-                            crate::t!("call.hide_chat")
-                        } else {
-                            crate::t!("call.show_chat")
-                        })
-                        .child(named(
-                            "chat",
-                            24.,
-                            t(if open { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::INTERACTIVE_TEXT_DEFAULT }),
-                        ))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            toggle_chat(ch_id);
-                            cx.notify();
-                        })),
-                ),
-        );
-
-    let center = div()
-        .flex_1()
-        .min_h_0()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .px(z(24.))
-        .children(tiles_el)
-        .child(
-            div()
-                .my(z(8.))
-                .max_w(gpui::relative(0.75))
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .text_size(z(28.))
-                .line_height(z(34.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(t(idx::TEXT_STRONG))
-                .child(crate::ui::emoji_text::label(name, 28.)),
-        )
-        .child(
-            div()
-                .text_size(z(14.))
-                .line_height(z(20.))
-                .text_color(t(idx::TEXT_DEFAULT))
-                .child(lobby_subtitle(&names)),
-        )
-        .child(
-            div()
-                .id("lobby-join-voice")
-                .mt(z(24.))
-                .h(z(40.))
-                .px(z(16.))
-                .rounded(z(8.))
-                .bg(t(idx::WHITE))
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(gpui::rgba(0x060607ff))
-                .when(!can_connect, |d| d.opacity(0.5))
-                .when(can_connect, |d| {
-                    d.cursor_pointer()
-                        .hover(|s| s.bg(gpui::rgba(0xe3e5e8ff)))
-                        .on_click(cx.listener(move |a, _, _, cx| lobby_join(a, ch_id, cx)))
-                })
-                .child(if can_connect { crate::t!("call.lobby_join") } else { crate::t!("call.lobby_locked") }),
-        );
-
-    let lobby = div()
-        .id("voice-lobby")
-        .relative()
-        .flex_1()
-        .min_w_0()
-        .h_full()
-        .overflow_hidden()
-        .flex()
-        .flex_col()
-        .when(crate::theme::frame_borders(), |d| d.border_t_1().border_color(t(idx::APP_FRAME_BORDER)))
-        .child(
-            gpui::img(gpui::ImageSource::Render(lobby_bg()))
-                .absolute()
-                .inset_0()
-                .size_full()
-                .object_fit(gpui::ObjectFit::Fill),
-        )
-        .child(div().relative().size_full().flex().flex_col().child(header).child(center));
-
-    let root = div()
-        .relative()
-        .flex_1()
-        .min_w_0()
-        .size_full()
-        .overflow_hidden()
-        .flex()
-        .flex_row()
-        .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
-        .child(lobby);
-
-    Some(
-        root.when(open, |d| {
-            d.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .right_0()
-                    .bottom_0()
-                    .w(z(CHAT_W))
-                    .flex()
-                    .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
-                    .when(crate::theme::frame_borders(), |d| d.border_l_1().border_color(c(tok(idx::APP_FRAME_BORDER))))
-                    .overflow_hidden()
-                    .child(div().w(z(CHAT_W)).h_full().flex().flex_col().child(crate::ui::chat::render(app, window, cx, true))),
-            )
-        })
-        .into_any_element(),
-    )
+    let tiles = members(app, ch).iter().take(5).map(|&u| lobby_tile(app, u, zoom, cx)).collect();
+    let chat = chat_open(ch_id).then(|| crate::ui::chat::render(app, window, cx, true).into_any_element());
+    let lobby = phoenix_voice_ui::call_room::Lobby {
+        ch: ch_id,
+        icon: header_icon(app, ch_id, false),
+        header_name: crate::ui::emoji_text::label(name.clone(), 16.).into_any_element(),
+        title: crate::ui::emoji_text::label(name, 28.).into_any_element(),
+        names,
+        tiles,
+        can_connect: lobby_can_connect(app, ch_id),
+        chat,
+    };
+    Some(phoenix_voice_ui::call_room::lobby(lobby, lobby_join, cx))
 }
 
 struct Tile {
@@ -439,18 +264,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         .children(stream_menu(app, cx))
         .children(crate::ui::call_menus::render(app, ch_id, cx));
     Some(if chat_open(ch_id) {
-        root.child(
-            div()
-                .w(z(CHAT_W))
-                .flex_none()
-                .min_w_0()
-                .h_full()
-                .flex()
-                .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
-                .when(crate::theme::frame_borders(), |d| d.border_l_1().border_color(c(tok(idx::APP_FRAME_BORDER))))
-                .overflow_hidden()
-                .child(div().w(z(CHAT_W)).h_full().flex().flex_col().child(crate::ui::chat::render(app, window, cx, true))),
-        )
+        root.child(chat_column(crate::ui::chat::render(app, window, cx, true).into_any_element()).w(z(CHAT_W)).flex_none().min_w_0().h_full())
         .into_any_element()
     } else {
         root.into_any_element()
@@ -550,176 +364,16 @@ fn voice_avatar(app: &PhoenixApp, user: Id, size: f32) -> AnyElement {
         f.self_deaf = app.vc.deafened;
     }
     let local_muted = !me && crate::voice::prefs::prefs().lock().user(user).muted;
-    let muted = f.self_mute || f.server_mute;
-    let deaf = f.self_deaf || f.server_deaf;
-    let can_ring = !muted && !deaf && !local_muted;
+    let can_ring = !(f.self_mute || f.server_mute) && !(f.self_deaf || f.server_deaf) && !local_muted;
     let sb = crate::voice::soundboard::is_user_playing(user);
     let active = can_ring && (app.voice.is_speaking(user) || sb);
-    let ring_alpha = crate::ui::voice_panel::speaking_alpha(active);
-    let ring_color = t(if sb { idx::BRAND_500 } else { idx::STATUS_SPEAKING });
-    let status = voice_status_icon(f, local_muted);
-    let (badge_box, badge_icon) = if size >= 72. { (24., 16.) } else { (16., 10.) };
-    let cutout = c(tok(idx::BACKGROUND_SURFACE_HIGH));
-    div()
-        .id(SharedString::from(format!("dm-call-avatar-{}", user.0)))
-        .relative()
-        .mx(z(8.))
-        .size(z(size))
-        .flex_none()
-        .rounded_full()
-        .child(crate::ui::voice_panel::speaking_avatar(app.users.get(&user), size * crate::theme::zoom(), None, crate::ui::voice_panel::speaking_plays(active)))
-        .when(ring_alpha > 0.001, |d| {
-            d.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded_full()
-                    .opacity(ring_alpha)
-                    .border(z(2.))
-                    .border_color(ring_color)
-                    .child(div().size_full().rounded_full().border(z(1.)).border_color(t(idx::BACKGROUND_BASE_LOWER))),
-            )
-        })
-        .when(f.stream, |d| {
-            d.child(
-                div()
-                    .absolute()
-                    .top(z(-2.))
-                    .right(z(-6.))
-                    .h(z(16.))
-                    .px(z(6.))
-                    .rounded_full()
-                    .bg(t(idx::BACKGROUND_FEEDBACK_NOTIFICATION))
-                    .flex()
-                    .items_center()
-                    .text_size(z(10.))
-                    .line_height(z(14.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(t(idx::WHITE))
-                    .child(crate::t!("voice.live")),
-            )
-        })
-        .when(f.video && !f.stream, |d| {
-            d.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .right_0()
-                    .size(z(badge_box))
-                    .rounded_full()
-                    .bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
-                    .border(z(2.))
-                    .border_color(cutout)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(glyph("icons/voice/camera.svg", badge_icon - 2., t(idx::WHITE))),
-            )
-        })
-        .when_some(status, |d, (icon_name, _)| {
-            d.child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .right_0()
-                    .size(z(badge_box))
-                    .rounded_full()
-                    .bg(t(idx::RED_400))
-                    .border(z(2.))
-                    .border_color(cutout)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(named(icon_name, badge_icon, t(idx::WHITE))),
-            )
-        })
-        .into_any_element()
-}
-
-fn split_handle(max: f32, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    use gpui::{Bounds, DispatchPhase, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, canvas};
-    let weak = cx.entity().downgrade();
-    let probe = canvas(
-        |b: Bounds<Pixels>, _, _| SPLIT_TOP.with(|t| t.set(f32::from(b.origin.y))),
-        move |_, _, window, _| {
-            if !SPLIT_DRAG.with(Cell::get) {
-                return;
-            }
-            let w1 = weak.clone();
-            window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
-                if phase != DispatchPhase::Bubble || !SPLIT_DRAG.with(Cell::get) {
-                    return;
-                }
-                let h = (f32::from(ev.position.y) - SPLIT_TOP.with(Cell::get)) / crate::theme::zoom();
-                set_split_height(Some(h.min(max).max(SPLIT_MIN_H)), false);
-                let _ = w1.update(cx, |_, cx| cx.notify());
-            });
-            let w2 = weak.clone();
-            window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-                if phase != DispatchPhase::Bubble || !SPLIT_DRAG.with(Cell::get) {
-                    return;
-                }
-                SPLIT_DRAG.with(|d| d.set(false));
-                set_split_height(current_split_height(), true);
-                let _ = w2.update(cx, |_, cx| cx.notify());
-            });
-        },
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full();
-    div().absolute().top_0().left_0().size_full().child(probe).child(
-        div()
-            .id("dm-call-resize")
-            .absolute()
-            .left_0()
-            .w_full()
-            .bottom(z(-2.))
-            .h(z(4.))
-            .cursor_ns_resize()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                SPLIT_DRAG.with(|d| d.set(true));
-                cx.stop_propagation();
-            }),
-    )
+    let avatar = crate::ui::voice_panel::speaking_avatar(app.users.get(&user), size * crate::theme::zoom(), None, crate::ui::voice_panel::speaking_plays(active));
+    let state = AvatarState { flags: f, local_muted, ring_alpha: crate::ui::voice_panel::speaking_alpha(active), soundboard: sb };
+    phoenix_voice_ui::call_room::voice_avatar(user, size, state, avatar)
 }
 
 fn popped_out(cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id("call-popped-out")
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(z(16.))
-        .bg(t(idx::BLACK))
-        .child(glyph(POPOUT, 40., t(idx::INTERACTIVE_TEXT_DEFAULT)))
-        .child(
-            div()
-                .text_size(z(16.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(t(idx::TEXT_STRONG))
-                .child(crate::t!("call.popped_out_notice")),
-        )
-        .child(
-            div()
-                .id("call-bring-back")
-                .px(z(16.))
-                .py(z(8.))
-                .rounded(z(8.))
-                .bg(t(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
-                .hover(|s| s.bg(t(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
-                .text_size(z(14.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(t(idx::CONTROL_SECONDARY_TEXT_DEFAULT))
-                .cursor_pointer()
-                .child(crate::t!("call.return_main"))
-                .on_click(cx.listener(|_, _, _, cx| {
-                    cx.defer(crate::ui::call_popout::close);
-                    cx.notify();
-                })),
-        )
+    phoenix_voice_ui::call_room::popped_out(crate::ui::call_popout::close, cx)
 }
 
 fn call_tiles(app: &PhoenixApp, ch_id: Id, users: &[Id]) -> Vec<Tile> {
@@ -770,122 +424,6 @@ fn woke(cx: &mut Context<PhoenixApp>) {
     }
 }
 
-fn stream_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    use crate::ui::context_menu::{Dismiss, MenuItem};
-    let (owner, pos) = STREAM_MENU.with(Cell::get)?;
-    let key = stream_key(app, owner)?;
-    let watching = app.voice.watching.contains(&key);
-    let own = owner == app.me.id;
-    let e = cx.entity();
-    let dismiss: Dismiss = std::rc::Rc::new(move |_, cx| {
-        STREAM_MENU.with(|m| m.set(None));
-        e.update(cx, |_, cx| cx.notify());
-    });
-    let e = cx.entity();
-    let k = key.clone();
-    let watch_label = if own {
-        crate::t!("call.stop_streaming")
-    } else if watching {
-        crate::t!("voice.stop_watching")
-    } else {
-        crate::t!("voice.watch_stream")
-    };
-    let mut items = vec![MenuItem::action(watch_label, None, move |_, _, cx| {
-        let k = k.clone();
-        e.update(cx, |a, cx| {
-            let c = if own {
-                crate::voice::VoiceControl::StopStream
-            } else if watching {
-                crate::voice::VoiceControl::StopWatching(k)
-            } else {
-                crate::voice::VoiceControl::WatchStream(k)
-            };
-            drop(a.backend.voice_control(c));
-            cx.notify();
-        });
-    })];
-    if watching && !own {
-        let e = cx.entity();
-        items.push(MenuItem::check(crate::t!("call.stream_menu_mute"), stream_audio(owner).muted, move |_, _, cx| {
-            toggle_stream_mute(owner);
-            e.update(cx, |_, cx| cx.notify());
-        }));
-        let vol = (stream_slider(owner) * 200.).round() as u32;
-        items.push(MenuItem::Separator);
-        items.push(MenuItem::Custom(
-            div()
-                .px(z(8.))
-                .py(z(6.))
-                .flex()
-                .flex_col()
-                .gap(z(8.))
-                .child(div().text_size(z(14.)).font_weight(FontWeight::MEDIUM).text_color(t(idx::INTERACTIVE_TEXT_DEFAULT)).child(crate::t!("call.stream_volume")))
-                .child(crate::ui::settings::voice::slider(
-                    "stream-volume",
-                    vol as f32 / 200.,
-                    format!("{vol}%").into(),
-                    None,
-                    std::rc::Rc::new(move |_: &mut PhoenixApp, f: f32, done: bool, cx: &mut Context<PhoenixApp>| {
-                        set_stream_slider(owner, f, done);
-                        cx.notify();
-                    }),
-                    cx,
-                ))
-                .into_any_element(),
-        ));
-        let p = crate::voice::prefs::prefs().lock().clone();
-        let e = cx.entity();
-        items.push(MenuItem::Separator);
-        items.push(MenuItem::Check {
-            label: crate::t!("sp.vo.stream_att"),
-            checked: p.attenuate_others,
-            radio: false,
-            subtext: Some(crate::t!("sp.vo.stream_att_d")),
-            icon: None,
-            danger: false,
-            disabled: false,
-            dot: None,
-            on_click: std::rc::Rc::new(move |_, _, cx| {
-                crate::voice::prefs::update(|p| p.attenuate_others = !p.attenuate_others, true);
-                e.update(cx, |_, cx| cx.notify());
-            }),
-        });
-        if p.attenuate_others {
-            let force = p.attenuation;
-            items.push(MenuItem::Custom(
-                div()
-                    .px(z(8.))
-                    .py(z(6.))
-                    .flex()
-                    .flex_col()
-                    .gap(z(8.))
-                    .child(div().text_size(z(14.)).font_weight(FontWeight::MEDIUM).text_color(t(idx::INTERACTIVE_TEXT_DEFAULT)).child(crate::t!("sp.vo.stream_att_force")))
-                    .child(crate::ui::settings::voice::slider(
-                        "stream-attenuation",
-                        force as f32 / 100.,
-                        format!("{force}%").into(),
-                        None,
-                        std::rc::Rc::new(move |_: &mut PhoenixApp, f: f32, done: bool, cx: &mut Context<PhoenixApp>| {
-                            let v = (f.clamp(0., 1.) * 100.).round() as _;
-                            crate::voice::prefs::update(move |p| p.attenuation = v, done);
-                            cx.notify();
-                        }),
-                        cx,
-                    ))
-                    .into_any_element(),
-            ));
-        }
-    }
-    if watching {
-        items.push(MenuItem::Separator);
-        items.push(MenuItem::action(crate::t!("call.fullscreen"), None, move |_, w, _| {
-            set_focus(Focus::Tile(owner, true));
-            w.toggle_fullscreen();
-        }));
-    }
-    Some(crate::ui::context_menu::render(pos, items, dismiss))
-}
-
 fn header_status(app: &PhoenixApp, channel: Id, cx: &mut Context<PhoenixApp>) -> Option<gpui::Div> {
     let status = crate::voice::start_time::status(channel.0)?;
     Some(
@@ -911,73 +449,6 @@ fn focus_aspect(app: &PhoenixApp, ft: &Tile) -> f32 {
     } else {
         16. / 9.
     }
-}
-
-fn top_bar(app: &PhoenixApp, name: SharedString, selected: Option<(Id, bool)>, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let chat_ch = app.vc.voice_channel.unwrap_or(Id(0));
-    let open = chat_open(chat_ch);
-    let streamer = selected.filter(|s| s.1).map(|s| s.0);
-    let stage = app.vc.voice_channel.filter(|c| crate::ui::stage::stage_channel(app, *c).is_some());
-    div()
-        .h(z(33.))
-        .flex_none()
-        .px(z(24.))
-        .flex()
-        .items_center()
-        .gap(z(10.))
-        .children(app.vc.voice_channel.map(|ch| named(header_icon(app, ch, stage.is_some()), 20., t(idx::CHANNEL_ICON))))
-        .child(
-            div()
-                .when(stage.is_none() && streamer.is_none(), |d| d.flex_1())
-                .min_w_0()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(t(idx::TEXT_STRONG))
-                .text_ellipsis()
-                .child(name),
-        )
-        .when_some(streamer.filter(|_| stage.is_none()), |d, owner| d.child(header_stream_title(app, owner)).child(div().flex_1()))
-        .when_some(stage, |d, ch| {
-            d.children(crate::ui::stage::header_summary(app, ch))
-                .children(crate::ui::stage::header_topic(app, ch, cx))
-                .child(div().flex_1())
-        })
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(z(20.))
-                .children(stage.and_then(|ch| crate::ui::stage::audience_toggle(app, ch, cx)))
-                .children(streamer.and_then(|o| header_viewers(app, o)))
-                .children(streamer.and_then(|o| header_warning(app, o)))
-                .children(streamer.map(|o| live_indicator(o, app.me.id)))
-                .child(
-                    div()
-                        .id("call-chat")
-                        .occlude()
-                        .size(z(24.))
-                        .rounded(z(8.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .cursor_pointer()
-                        .tip(if open {
-                            crate::t!("call.hide_chat")
-                        } else {
-                            crate::t!("call.show_chat")
-                        })
-                        .child(named(
-                            "chat",
-                            24.,
-                            t(if open { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::INTERACTIVE_TEXT_DEFAULT }),
-                        ))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            toggle_chat(chat_ch);
-                            cx.notify();
-                        })),
-                ),
-        )
 }
 
 fn tile_background(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> gpui::Background {
@@ -1106,19 +577,21 @@ fn user_tile(app: &PhoenixApp, user: Id, me: bool, (w, h, rule_w): (f32, f32, f3
 }
 
 fn header_icon(app: &PhoenixApp, ch: Id, stage: bool) -> &'static str {
-    phoenix_voice_ui::call_header::header_icon(app.nav.extras.get(&ch).is_some_and(|e| e.locked), stage)
-}
-
-fn header_viewers(app: &PhoenixApp, owner: Id) -> Option<AnyElement> {
-    phoenix_voice_ui::call_header::header_viewers(app, &stream_key(app, owner)?)
-}
-
-fn header_warning(app: &PhoenixApp, owner: Id) -> Option<AnyElement> {
-    phoenix_voice_ui::call_header::header_warning(owner, app.me.id)
+    phoenix_voice_ui::call_room::header_icon(app, ch, stage)
 }
 
 fn solo_tile(w: f32, h: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
     phoenix_voice_ui::call_header::solo_tile(w, h, |a, cx| a.stub(&crate::t!("call.choose_activity"), cx), cx)
+}
+
+impl phoenix_voice_ui::call_room::CallRoomHost for PhoenixApp {
+    fn call_voice_control(&mut self, control: crate::voice::VoiceControl) {
+        drop(self.backend.voice_control(control));
+    }
+
+    fn channel_locked(&self, ch: Id) -> bool {
+        self.nav.extras.get(&ch).is_some_and(|e| e.locked)
+    }
 }
 
 #[cfg(test)]
