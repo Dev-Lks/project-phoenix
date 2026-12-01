@@ -629,7 +629,7 @@ pub fn member_row_in(
         .flex()
         .items_center()
         .cursor_pointer()
-        .when(offline, |d| d.opacity(0.3))
+        .when(phoenix_menus_ui::member_list::row_dimmed(offline, uid == app.me.id), |d| d.opacity(0.3))
         .hover(|s| s.bg(c(crate::theme::tok(crate::theme::generated::idx::INTERACTIVE_BACKGROUND_HOVER))).opacity(1.))
         .active(|s| s.bg(c(crate::theme::tok(crate::theme::generated::idx::INTERACTIVE_BACKGROUND_ACTIVE))))
         .relative()

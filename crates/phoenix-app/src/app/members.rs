@@ -146,13 +146,14 @@ impl PhoenixApp {
                 continue;
             }
             b.sort_by_cached_key(|x| users.get(&members[*x].user).map(|u| u.display_name.to_lowercase()));
-            let title = if bi < hoisted.len() {
-                hoisted[bi].name.to_uppercase()
+            use phoenix_menus_ui::member_list::{Group, group_title};
+            let title = group_title(if bi < hoisted.len() {
+                Group::Role(&hoisted[bi].name)
             } else if bi == hoisted.len() {
-                crate::t!("friends.h_online").to_string()
+                Group::Online
             } else {
-                crate::t!("members.h_offline").to_string()
-            };
+                Group::Offline
+            });
             self.lists.member_rows
                 .push(MemberRow::Header(format!("{title} — {}", b.len()).into()));
             self.lists.member_rows.extend(b.into_iter().map(MemberRow::Member));
