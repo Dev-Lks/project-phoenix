@@ -3,6 +3,7 @@ pub mod autocomplete_view;
 pub mod avatar_color;
 pub mod bars;
 pub mod burst;
+pub mod channel_unread_bar;
 pub mod composer;
 pub mod composer_bars;
 pub mod composer_input;

@@ -2,9 +2,10 @@ use std::ops::Range;
 
 use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, Pixels, Point, SharedString, TextRun, Window};
 use phoenix_api::rest::frecency::NewFavoriteGif;
+use phoenix_backend::state::lists::ListsSlice;
 use phoenix_host::AppHost;
 use phoenix_media::StickerFormat;
-use phoenix_model::{Attachment, Id};
+use phoenix_model::{Attachment, Id, User};
 use phoenix_text::markdown::Mention;
 use phoenix_text::richtext::{ClickTarget, RBlock, RichText};
 
@@ -49,4 +50,11 @@ pub trait ChatHost: AppHost {
     fn text_preview(a: &Attachment, cx: &App) -> Option<AnyElement>;
     fn mosaic(items: &[&Attachment], cx: &App) -> AnyElement;
     fn gif_favorite(id: SharedString, gif: NewFavoriteGif, group: SharedString, cx: &App) -> gpui::Stateful<gpui::Div>;
+}
+
+pub trait UnreadBarHost: AppHost {
+    fn lists(&self) -> &ListsSlice;
+    fn hides_muted(&self, guild: Id) -> bool;
+    fn guild_channel_ids(&self, guild: Id) -> &[Id];
+    fn cached_user(&self, id: Id) -> Option<&User>;
 }
