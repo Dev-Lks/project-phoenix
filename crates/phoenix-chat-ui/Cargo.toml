@@ -10,6 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.12" }
+base64 = "0.23"
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 phoenix-base = { path = "../phoenix-base" }
@@ -19,4 +20,5 @@ phoenix-model = { path = "../phoenix-model" }
 phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }
+phoenix-voice = { path = "../phoenix-voice", features = ["audio"] }
 url = "2"

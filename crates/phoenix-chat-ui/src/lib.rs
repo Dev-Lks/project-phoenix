@@ -7,6 +7,7 @@ pub mod selection;
 pub mod skeleton;
 pub mod spoiler;
 pub mod video_player;
+pub mod voice_message;
 
 pub fn tk(i: usize) -> gpui::Hsla {
     phoenix_theme::c(phoenix_theme::tok(i))
