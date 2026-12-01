@@ -6,6 +6,7 @@ use phoenix_api::{
     gateway::{GatewayEvent, Ready},
     models::{self as api, ChannelType, RelationshipType},
 };
+use phoenix_api::rest::settings::read_varint;
 use reqwest::Method;
 use serde_json::{Value, json};
 
@@ -52,28 +53,15 @@ fn relationship(r: &api::Relationship) -> Option<Relationship> {
     })
 }
 
-fn varint(b: &[u8], i: &mut usize) -> Option<u64> {
-    let mut v = 0u64;
-    for shift in (0..64).step_by(7) {
-        let byte = *b.get(*i)?;
-        *i += 1;
-        v |= u64::from(byte & 0x7f) << shift;
-        if byte & 0x80 == 0 {
-            return Some(v);
-        }
-    }
-    None
-}
-
 pub fn fields(b: &[u8]) -> Vec<(u64, u8, &[u8], u64)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < b.len() {
-        let Some(key) = varint(b, &mut i) else { break };
+        let Some(key) = read_varint(b, &mut i) else { break };
         let (num, wt) = (key >> 3, (key & 7) as u8);
         match wt {
             0 => {
-                let Some(v) = varint(b, &mut i) else { break };
+                let Some(v) = read_varint(b, &mut i) else { break };
                 out.push((num, wt, &b[0..0], v));
             }
             1 => {
@@ -82,7 +70,7 @@ pub fn fields(b: &[u8]) -> Vec<(u64, u8, &[u8], u64)> {
                 out.push((num, wt, s, u64::from_le_bytes(s.try_into().unwrap_or_default())));
             }
             2 => {
-                let Some(len) = varint(b, &mut i) else { break };
+                let Some(len) = read_varint(b, &mut i) else { break };
                 let Some(s) = usize::try_from(len).ok().and_then(|n| b.get(i..i.checked_add(n)?)) else { break };
                 i += s.len();
                 out.push((num, wt, s, 0));

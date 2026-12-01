@@ -5,6 +5,7 @@ use base64::engine::general_purpose::STANDARD;
 use reqwest::Method;
 use serde::Deserialize;
 
+use super::settings::read_varint;
 use super::{Body, RestClient};
 use crate::error::{Error, Result};
 
@@ -375,36 +376,23 @@ pub struct FrecencyOrder {
     pub commands: Vec<String>,
 }
 
-fn varint(b: &[u8], i: &mut usize) -> Option<u64> {
-    let mut v = 0u64;
-    for shift in (0..64).step_by(7) {
-        let byte = *b.get(*i)?;
-        *i += 1;
-        v |= u64::from(byte & 0x7f) << shift;
-        if byte & 0x80 == 0 {
-            return Some(v);
-        }
-    }
-    None
-}
-
 fn wire_fields(b: &[u8]) -> Vec<(u64, u8, &[u8])> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < b.len() {
-        let Some(tag) = varint(b, &mut i) else { break };
+        let Some(tag) = read_varint(b, &mut i) else { break };
         let wt = (tag & 7) as u8;
         let start = i;
         let len = match wt {
             0 => {
-                if varint(b, &mut i).is_none() {
+                if read_varint(b, &mut i).is_none() {
                     break;
                 }
                 0
             }
             1 => 8,
             5 => 4,
-            2 => match varint(b, &mut i) {
+            2 => match read_varint(b, &mut i) {
                 Some(n) => n as usize,
                 None => break,
             },

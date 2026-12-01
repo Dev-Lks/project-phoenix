@@ -208,7 +208,7 @@ pub enum ProtoValue {
     Str(String),
 }
 
-fn read_varint(b: &[u8], i: &mut usize) -> Option<u64> {
+pub fn read_varint(b: &[u8], i: &mut usize) -> Option<u64> {
     let mut v = 0u64;
     let mut shift = 0;
     loop {
