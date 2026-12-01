@@ -22,7 +22,15 @@ pub use phoenix_menus_ui::{
         sized, spellcheck_article_url, wishlist_article_url,
     },
     textarea::{SpellMenu, SpellTarget, TextareaEntry, textarea_layout},
+    extra_view::{ExtraMenusHost, search_result_items, security_key_items, spell_target, spellcheck_on, textarea_items},
 };
+
+type Area = gpui::Entity<gpui_component::input::TextareaState>;
+
+pub fn open_textarea(area: &Area, window: &mut Window) {
+    open(Target::Textarea, window.mouse_position(), window);
+    phoenix_menus_ui::extra_view::set_textarea(Some(area));
+}
 
 type Ent = gpui::Entity<PhoenixApp>;
 
@@ -62,7 +70,7 @@ thread_local! {
 }
 
 pub fn open(target: Target, pos: Point<Pixels>, window: &mut Window) {
-    TEXTAREA.with(|t| *t.borrow_mut() = None);
+    phoenix_menus_ui::extra_view::set_textarea(None);
     OPEN.with(|o| *o.borrow_mut() = Some((target, pos)));
     window.refresh();
 }
@@ -73,177 +81,6 @@ pub fn opened() -> Option<Target> {
 
 pub fn close() {
     OPEN.with(|o| *o.borrow_mut() = None);
-}
-
-fn quest_major_items(e: &Ent, q: &crate::ui::quests_page::Quest) -> Vec<MenuItem> {
-    let quest = q.id;
-    let mut items = Vec::new();
-    if let Some((label, url)) = q.cta.clone().zip(q.cta_link.clone()) {
-        items.push(MenuItem::action(label, Some(crate::icons::path("menu/open-link")), move |_, _, cx: &mut App| cx.open_url(&url)));
-    }
-    let share = e.clone();
-    items.push(MenuItem::action(crate::t!("quests.share"), Some(crate::icons::path("chat/link")), move |_, _, cx: &mut App| {
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(quest_link(quest)));
-        share.update(cx, |a, cx| a.parity_toast(crate::t!("viewer.link_copied"), cx));
-    }));
-    items
-}
-
-fn quest_bar_items(e: &Ent, q: &crate::ui::quests_page::Quest) -> Vec<MenuItem> {
-    let quest = q.id;
-    let mut items = quest_major_items(e, q);
-    items.push(MenuItem::Separator);
-    items.push(act(e, crate::t!("quests.view_more"), |a, _, cx| a.open_home_view(crate::ui::home::data::HomeView::Quests, cx)).with_icon("quests"));
-    items.push(
-        act(e, crate::t!("quests.hide"), move |a, _, cx| {
-            a.blocked_write(crate::actions::guard::GuardedWrite::quest_dismiss(quest, crate::ui::quest_bar::QUEST_BAR_V2), cx)
-        })
-        .with_subtext(crate::t!("quests.hide_hint")),
-    );
-    items
-}
-
-fn quest_items(e: &Ent, q: &crate::ui::quests_page::Quest) -> Vec<MenuItem> {
-    let mut items = quest_major_items(e, q);
-    items.push(MenuItem::Separator);
-    let why = e.clone();
-    let detail = q.clone();
-    items.push(MenuItem::action(crate::t!("quests.why"), None, move |_, _, cx: &mut App| {
-        let d = detail.clone();
-        why.update(cx, |a, cx| a.open_quest_disclosure(d, cx))
-    }));
-    items
-}
-
-fn pref_check(app: &PhoenixApp, e: &Ent, label: SharedString, key: &'static str, default: bool) -> MenuItem {
-    let on = app.prefs.local.flag(key, default);
-    let e = e.clone();
-    MenuItem::check(label, on, move |_, _, cx: &mut App| {
-        e.update(cx, |a, cx| {
-            let v = !a.prefs.local.flag(key, default);
-            a.prefs.local.ui.insert(key.into(), v as u64);
-            a.prefs.local.save();
-            cx.notify();
-        })
-    })
-}
-
-fn edit_in(area: &Area, label: SharedString, keys: &str, action: fn() -> Box<dyn gpui::Action>) -> MenuItem {
-    let area = area.clone();
-    MenuItem::action(label, None, move |_, w, cx: &mut App| {
-        area.update(cx, |s, cx| s.focus(w, cx));
-        w.dispatch_action(action(), cx);
-    })
-    .with_shortcut(keys)
-}
-
-fn synced_check(app: &PhoenixApp, e: &Ent, label: SharedString, key: &'static str) -> MenuItem {
-    let on = app.prefs.synced.flag(key);
-    let e = e.clone();
-    MenuItem::check(label, on, move |_, _, cx: &mut App| {
-        e.update(cx, |a, cx| {
-            let w = crate::ui::settings::synced_map::bool_wire(&a.prefs.synced.proto, key, !on);
-            crate::ui::settings::save(a, crate::ui::settings::SettingsPatch::Proto(key, w), cx);
-        })
-    })
-}
-
-type Area = gpui::Entity<gpui_component::input::TextareaState>;
-
-thread_local! {
-    static TEXTAREA: RefCell<Option<gpui::WeakEntity<gpui_component::input::TextareaState>>> = const { RefCell::new(None) };
-}
-
-pub fn spellcheck_on(app: &PhoenixApp) -> bool {
-    app.prefs.local.flag(SPELLCHECK, true)
-}
-
-pub fn open_textarea(area: &Area, window: &mut Window) {
-    open(Target::Textarea, window.mouse_position(), window);
-    TEXTAREA.with(|t| *t.borrow_mut() = Some(area.downgrade()));
-}
-
-fn textarea_area(app: &PhoenixApp) -> Area {
-    TEXTAREA.with(|t| t.borrow().as_ref().and_then(|w| w.upgrade())).unwrap_or_else(|| app.composer.clone())
-}
-
-pub fn spell_target(text: &str, offset: usize, misspelled: impl Fn(&str) -> bool, corrections: impl Fn(&str) -> Option<Vec<String>>, learned: impl Fn(&str) -> Option<String>) -> SpellTarget {
-    let word = crate::spell::words::word_at(text, offset).map(|r| (r.clone(), text[r].to_owned())).filter(|(_, w)| misspelled(w));
-    let corrections = word.as_ref().and_then(|(_, w)| corrections(w)).unwrap_or_default();
-    let learned = if word.is_none() { learned(text) } else { None };
-    SpellTarget { word, corrections, learned }
-}
-
-fn replace_word(area: &Area, range: std::ops::Range<usize>, word: &str, with: &str, w: &mut Window, cx: &mut App) {
-    area.update(cx, |s, cx| {
-        let text = s.value().to_string();
-        let target = if text.get(range.clone()) == Some(word) { Some(range.clone()) } else { crate::spell::words::nearest(&text, word, s.cursor()) };
-        if let Some(r) = target {
-            s.set_selected_range(r, cx);
-            s.replace(with.to_owned(), w, cx);
-        }
-        s.focus(w, cx);
-    });
-}
-
-pub fn textarea_items(app: &PhoenixApp, e: &Ent, cx: &App) -> Vec<MenuItem> {
-    use TextareaEntry as T;
-    let spell_on = spellcheck_on(app);
-    let area = textarea_area(app);
-    let (text, offset, selection) = {
-        let st = area.read(cx);
-        let sel = st.selected_range();
-        (st.value().to_string(), st.context_menu_offset().unwrap_or(st.cursor()), !sel.is_empty())
-    };
-    let target = if spell_on {
-        spell_target(&text, offset, crate::spell::is_misspelled, crate::spell::suggestions, crate::spell::learned_in)
-    } else {
-        SpellTarget::default()
-    };
-    if let Some((_, w)) = &target.word {
-        crate::spell::request_suggestions(w, cx);
-    }
-    let spell = SpellMenu { corrections: target.corrections.len(), misspelled: target.word.is_some(), learned: target.learned.is_some() };
-    textarea_layout(true, true, spell, spell_on, selection)
-        .into_iter()
-        .map(|entry| match entry {
-            T::Suggestions => MenuItem::submenu(crate::t!("ta.suggestions"), vec![synced_check(app, e, crate::t!("ta.slash_commands"), SLASH_SUGGEST)]),
-            T::SendButton => pref_check(app, e, crate::t!("ta.send_button"), "send-btn", false),
-            T::Correction(i) => {
-                let with = target.corrections.get(i).cloned().unwrap_or_default();
-                let (range, word) = target.word.clone().unwrap_or_default();
-                let area = area.clone();
-                MenuItem::action(SharedString::from(with.clone()), None, move |_, w, cx: &mut App| replace_word(&area, range.clone(), &word, &with, w, cx))
-            }
-            T::AddToDictionary => {
-                let word = target.word.as_ref().map(|(_, w)| w.clone()).unwrap_or_default();
-                MenuItem::action(crate::t!("ta.add_to_dictionary"), None, move |_, w, _| {
-                    crate::spell::learn(&word);
-                    w.refresh();
-                })
-            }
-            T::RemoveFromDictionary => {
-                let word = target.learned.clone().unwrap_or_default();
-                MenuItem::action(crate::t!("ta.remove_from_dictionary"), None, move |_, w, _| {
-                    crate::spell::unlearn(&word);
-                    w.refresh();
-                })
-            }
-            T::Spellcheck => pref_check(app, e, crate::t!("ta.spellcheck"), SPELLCHECK, true),
-            T::Languages => MenuItem::action(crate::t!("ta.languages"), None, |_, _, cx: &mut App| cx.open_url(&spellcheck_article_url())),
-            T::Cut => edit_in(&area, crate::t!("ta.cut"), phoenix_menus_ui::textarea::cut_keys(), || Box::new(gpui_component::input::Cut)),
-            T::Copy => edit_in(&area, crate::t!("ta.copy"), phoenix_menus_ui::textarea::copy_keys(), || Box::new(gpui_component::input::Copy)),
-            T::Paste => edit_in(&area, crate::t!("ta.paste"), phoenix_menus_ui::textarea::paste_keys(), || Box::new(gpui_component::input::Paste)),
-            T::PastePlain => {
-                let area = area.clone();
-                MenuItem::action(crate::t!("ta.paste_plain"), None, move |_, w, cx: &mut App| {
-                    area.update(cx, |s, cx| s.focus(w, cx));
-                    w.dispatch_action(Box::new(gpui_component::input::Paste), cx);
-                })
-            }
-            T::Separator => MenuItem::Separator,
-        })
-        .collect()
 }
 
 thread_local! {
@@ -329,8 +166,8 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         Target::WishlistMore(w) => wishlist_more_items(&e, w.clone()),
         Target::AnnouncementSend { channel, can_thread } => announcement_items(*channel, *can_thread),
         Target::ModViewRoles { user, guild } => mod_view_role_items(app, &e, *user, *guild),
-        Target::QuestMore(q) => quest_items(&e, q),
-        Target::QuestBarMore(q) => quest_bar_items(&e, q),
+        Target::QuestMore(q) => phoenix_menus_ui::extra_view::quest_items(&e, q),
+        Target::QuestBarMore(q) => phoenix_menus_ui::extra_view::quest_bar_items(&e, q),
         Target::SecurityKey { id, name, last } => security_key_items(&e, id.clone(), name.clone(), *last),
         Target::BoostBar(g) => boost_bar_items(app, &e, *g),
         Target::SearchResult { channel, msg, author, pinned, kind, link } => {
@@ -387,146 +224,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         return Some(context_menu::render_anchored_at(pos, gpui::Anchor::TopLeft, items, dismiss, 24));
     }
     Some(context_menu::render(pos, items, dismiss))
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn search_result_items(
-    app: &PhoenixApp,
-    e: &Ent,
-    channel: Id,
-    msg: Id,
-    author: Id,
-    pinned: bool,
-    kind: u8,
-    link: Option<SharedString>,
-) -> Vec<MenuItem> {
-    let mut groups: Vec<Vec<MenuItem>> = Vec::new();
-    if let Some(sel) = crate::ui::chat::selection::selected_text() {
-        groups.push(vec![MenuItem::action(crate::t!("ta.copy"), None, |_, _, cx: &mut App| {
-            crate::ui::chat::selection::copy(cx);
-        })
-        .with_shortcut(phoenix_menus_ui::textarea::copy_keys())]);
-        let url = crate::ui::chat::selection::google_url(&sel);
-        groups.push(vec![MenuItem::action(crate::t!("msg.search_google"), Some(crate::icons::path("search")), move |_, _, cx: &mut App| cx.open_url(&url))]);
-    }
-    let rules = crate::ui::chat::panels::type_rules(kind);
-    let guild = app.channels.get(&channel).and_then(|c| c.guild);
-    let manage = crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES);
-    let mut acts = Vec::new();
-    if rules.pin && (guild.is_none() || crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES | (1 << 51))) {
-        let label = if pinned { crate::t!("msg.unpin") } else { crate::t!("msg.pin") };
-        let ep = e.clone();
-        acts.push(MenuItem::action(label, Some(crate::icons::path("pin")), move |ev, _, cx: &mut App| {
-            let skip = ev.modifiers().shift;
-            ep.update(cx, |a, cx| {
-                let found = a.find_msg(channel, msg).cloned().or_else(|| a.chat.search_menu_msg.clone().filter(|m| m.id == msg));
-                match found {
-                    Some(mut m) => {
-                        m.pinned = pinned;
-                        a.request_pin_message(channel, m, skip, cx)
-                    }
-                    None => a.set_pinned_by_id(channel, msg, !pinned, cx),
-                }
-            })
-        }));
-    }
-    let eu = e.clone();
-    acts.push(MenuItem::action(crate::t!("msg.mark_unread"), Some(crate::icons::path("mark-unread")), move |_, _, cx: &mut App| {
-        eu.update(cx, |a, cx| a.mark_unread_by_id(channel, msg, cx))
-    }));
-    let el = e.clone();
-    acts.push(MenuItem::action(crate::t!("msg.copy_link"), Some(crate::icons::path("link")), move |_, _, cx: &mut App| {
-        el.update(cx, |a, cx| a.copy_message_link(channel, msg, cx))
-    }));
-    if rules.delete && (author == app.me.id || manage) {
-        let ed = e.clone();
-        acts.push(MenuItem::danger(crate::t!("msg.delete"), Some(crate::icons::path("delete")), move |ev, _, cx: &mut App| {
-            let skip = ev.modifiers().shift;
-            ed.update(cx, |a, cx| a.request_delete(channel, msg, skip, cx))
-        }));
-    }
-    groups.push(acts);
-    if let Some(url) = link {
-        groups.push(native_link_items(e, url));
-    }
-    if app.prefs.synced.developer_mode {
-        groups.push(vec![
-            MenuItem::action(crate::t!("msg.copy_id"), Some(crate::icons::path("id")), move |_, _, cx: &mut App| {
-                cx.write_to_clipboard(ClipboardItem::new_string(msg.0.to_string()))
-            }),
-            MenuItem::action(crate::t!("msg.copy_author_id"), Some(crate::icons::path("id")), move |_, _, cx: &mut App| {
-                cx.write_to_clipboard(ClipboardItem::new_string(author.0.to_string()))
-            }),
-        ]);
-    }
-    let mut out = Vec::new();
-    for g in groups {
-        if !out.is_empty() {
-            out.push(MenuItem::Separator);
-        }
-        out.extend(g);
-    }
-    out
-}
-
-pub fn security_key_items(e: &Ent, id: String, name: SharedString, last: bool) -> Vec<MenuItem> {
-    let id2 = id.clone();
-    vec![
-        act(e, crate::t!("settings.mfa.key_edit"), move |_, w, cx| {
-            let id = id.clone();
-            crate::actions::open_modal(
-                crate::ui::modals::Modal::Form(crate::ui::modals::Form {
-                    title: crate::t!("settings.mfa.key_rename_title"),
-                    subtitle: None,
-                    fields: vec![crate::ui::modals::Field::new(crate::t!("settings.mfa.key_rename_label"), name.clone(), "").max_len(32)],
-                    choices: Vec::new(),
-                    choice: None,
-                    check: None,
-                    submit: crate::t!("settings.mfa.key_rename_done"),
-                    danger: false,
-                    on_submit: Rc::new(move |a, v, _, cx| {
-                        let n = v.first().map(|s| s.trim().to_owned()).unwrap_or_default();
-                        if (1..=32).contains(&n.chars().count()) {
-                            a.blocked_write(crate::actions::guard::GuardedWrite::rename_webauthn(&id, &n), cx);
-                        }
-                    }),
-                    preview: None,
-                    width: 440.,
-                }),
-                Some(w),
-            );
-            cx.notify();
-        }),
-        {
-            let e = e.clone();
-            MenuItem::danger(crate::t!("common.delete"), None, move |_, w, cx: &mut App| {
-                let id = id2.clone();
-                e.update(cx, |a, cx| {
-                    if !last {
-                        a.blocked_write(crate::actions::guard::GuardedWrite::delete_webauthn(&id), cx);
-                        return;
-                    }
-                    crate::actions::open_modal(
-                        crate::ui::modals::Modal::Form(crate::ui::modals::Form {
-                            title: crate::t!("settings.mfa.key_last_title"),
-                            subtitle: Some(crate::t!("settings.mfa.key_last_body")),
-                            fields: Vec::new(),
-                            choices: Vec::new(),
-                            choice: None,
-                            check: None,
-                            submit: crate::t!("common.delete"),
-                            danger: true,
-                            on_submit: Rc::new(move |a, _, _, cx| a.blocked_write(crate::actions::guard::GuardedWrite::delete_webauthn(&id), cx)),
-                            preview: None,
-                            width: 440.,
-                        }),
-                        Some(w),
-                    );
-                    cx.notify();
-                })
-            })
-        },
-    ]
 }
 
 impl PhoenixApp {
@@ -632,6 +329,121 @@ impl PhoenixApp {
     }
 }
 
+impl ExtraMenusHost for PhoenixApp {
+    fn composer_area(&self) -> Area {
+        self.composer.clone()
+    }
+
+    fn toggle_local_flag(&mut self, key: &'static str, default: bool, cx: &mut Context<Self>) {
+        let v = !self.prefs.local.flag(key, default);
+        self.prefs.local.ui.insert(key.into(), v as u64);
+        self.prefs.local.save();
+        cx.notify();
+    }
+
+    fn set_synced_flag(&mut self, key: &'static str, on: bool, cx: &mut Context<Self>) {
+        let w = crate::ui::settings::synced_map::bool_wire(&self.prefs.synced.proto, key, on);
+        crate::ui::settings::save(self, crate::ui::settings::SettingsPatch::Proto(key, w), cx);
+    }
+
+    fn selected_text() -> Option<String> {
+        crate::ui::chat::selection::selected_text()
+    }
+
+    fn copy_selection(cx: &mut App) {
+        crate::ui::chat::selection::copy(cx);
+    }
+
+    fn search_url(text: &str) -> String {
+        crate::ui::chat::selection::google_url(text)
+    }
+
+    fn message_rules(kind: u8) -> (bool, bool) {
+        let r = crate::ui::chat::panels::type_rules(kind);
+        (r.pin, r.delete)
+    }
+
+    fn pin_search_result(&mut self, channel: Id, msg: Id, pinned: bool, skip: bool, cx: &mut Context<Self>) {
+        let found = self.find_msg(channel, msg).cloned().or_else(|| self.chat.search_menu_msg.clone().filter(|m| m.id == msg));
+        match found {
+            Some(mut m) => {
+                m.pinned = pinned;
+                self.request_pin_message(channel, m, skip, cx)
+            }
+            None => self.set_pinned_by_id(channel, msg, !pinned, cx),
+        }
+    }
+
+    fn mark_unread_at(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        self.mark_unread_by_id(channel, msg, cx)
+    }
+
+    fn delete_at(&mut self, channel: Id, msg: Id, skip: bool, cx: &mut Context<Self>) {
+        self.request_delete(channel, msg, skip, cx)
+    }
+
+    fn open_quests_home(&mut self, cx: &mut Context<Self>) {
+        self.open_home_view(crate::ui::home::data::HomeView::Quests, cx)
+    }
+
+    fn hide_quest_bar(&mut self, quest: u64, cx: &mut Context<Self>) {
+        self.blocked_write(crate::actions::guard::GuardedWrite::quest_dismiss(quest, crate::ui::quest_bar::QUEST_BAR_V2), cx)
+    }
+
+    fn open_quest_why(&mut self, quest: crate::ui::quests_page::Quest, cx: &mut Context<Self>) {
+        self.open_quest_disclosure(quest, cx)
+    }
+
+    fn rename_security_key(&mut self, id: String, name: SharedString, w: &mut Window, cx: &mut Context<Self>) {
+        crate::actions::open_modal(
+            crate::ui::modals::Modal::Form(crate::ui::modals::Form {
+                title: crate::t!("settings.mfa.key_rename_title"),
+                subtitle: None,
+                fields: vec![crate::ui::modals::Field::new(crate::t!("settings.mfa.key_rename_label"), name, "").max_len(32)],
+                choices: Vec::new(),
+                choice: None,
+                check: None,
+                submit: crate::t!("settings.mfa.key_rename_done"),
+                danger: false,
+                on_submit: Rc::new(move |a, v, _, cx| {
+                    let n = v.first().map(|s| s.trim().to_owned()).unwrap_or_default();
+                    if (1..=32).contains(&n.chars().count()) {
+                        a.blocked_write(crate::actions::guard::GuardedWrite::rename_webauthn(&id, &n), cx);
+                    }
+                }),
+                preview: None,
+                width: 440.,
+            }),
+            Some(w),
+        );
+        cx.notify();
+    }
+
+    fn delete_security_key(&mut self, id: String, last: bool, w: &mut Window, cx: &mut Context<Self>) {
+        if !last {
+            self.blocked_write(crate::actions::guard::GuardedWrite::delete_webauthn(&id), cx);
+            return;
+        }
+        crate::actions::open_modal(
+            crate::ui::modals::Modal::Form(crate::ui::modals::Form {
+                title: crate::t!("settings.mfa.key_last_title"),
+                subtitle: Some(crate::t!("settings.mfa.key_last_body")),
+                fields: Vec::new(),
+                choices: Vec::new(),
+                choice: None,
+                check: None,
+                submit: crate::t!("common.delete"),
+                danger: true,
+                on_submit: Rc::new(move |a, _, _, cx| a.blocked_write(crate::actions::guard::GuardedWrite::delete_webauthn(&id), cx)),
+                preview: None,
+                width: 440.,
+            }),
+            Some(w),
+        );
+        cx.notify();
+    }
+}
+
 fn to_png(bytes: &[u8]) -> Option<Vec<u8>> {
     let img = image::load_from_memory(bytes).ok()?;
     let mut out = std::io::Cursor::new(Vec::new());
@@ -646,21 +458,6 @@ fn dirs_download() -> std::path::PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn spell_target_reads_the_word_under_the_pointer() {
-        let text = "salut fauxx ami";
-        let t = spell_target(text, 8, |w| w == "fauxx", |_| Some(vec!["faux".into()]), |_| Some("ami".into()));
-        assert_eq!(t.word, Some((6..11, "fauxx".to_owned())));
-        assert_eq!(t.corrections, vec!["faux".to_owned()]);
-        assert_eq!(t.learned, None);
-        let t = spell_target(text, 1, |w| w == "fauxx", |_| None, |_| Some("ami".into()));
-        assert_eq!(t.word, None);
-        assert_eq!(t.learned.as_deref(), Some("ami"));
-        let t = spell_target(text, 8, |w| w == "fauxx", |_| None, |_| None);
-        assert!(t.corrections.is_empty());
-        assert!(spellcheck_article_url().ends_with("/articles/360000877191"));
-    }
 
     #[test]
     fn slash_suggestions_read_text_and_images_field_8() {

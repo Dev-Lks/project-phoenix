@@ -9,6 +9,7 @@ Context menus and member list pieces that do not need `PhoenixApp`.
 - `nav.rs`: mute durations, permission bits and CDN links used by the server and channel menus.
 - `items.rs`, `links.rs`, `textarea.rs`, `announce.rs`: menu item helpers, link parsing, textarea menu layout, announcement options.
 - `extra.rs`: profile overflow, mod view roles, soundboard sound, boost goal and wishlist menus, generic over `MenusHost`.
+- `extra_view.rs`: textarea and spellcheck menu, search result menu, quest menus and security key menu, generic over `ExtraMenusHost: MenusHost`.
 - Tags, activity summaries, group titles and row dimming live in `phoenix-members-ui`.
 
 ## Dependencies

@@ -9,6 +9,7 @@ name = "phoenix_menus_ui"
 path = "src/lib.rs"
 
 [dependencies]
+gpui-component = "0.10.0"
 gpui = { package = "gpui-pre", version = "=0.3.12" }
 phoenix-api = { path = "../phoenix-api" }
 phoenix-backend = { path = "../phoenix-backend" }
@@ -16,5 +17,7 @@ phoenix-host = { path = "../phoenix-host" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-model = { path = "../phoenix-model" }
+phoenix-shop-ui = { path = "../phoenix-shop-ui" }
+phoenix-spell = { path = "../phoenix-spell" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }
