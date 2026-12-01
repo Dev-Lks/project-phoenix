@@ -217,6 +217,7 @@ trait in `crates/phoenix-app/src/host.rs`, the only place that maps it onto `Pho
 |---|---|---|
 | Backend actions | `host.backend()` → `&Arc<H::Backend>` | `H::Backend = dyn Backend` today. A UI crate can call backend methods once the `Backend` trait moves to a lower crate (`phoenix-backend-api`, next step); until then it bounds `H::Backend` on the trait it needs |
 | Store reads | `me`, `user`, `guilds`, `guild`, `channel`, `presence_of`, `selected_guild`, `selected_channel` | read-only; add a method here rather than exposing a field |
+| Chat reads | `chat()`/`chat_mut()` (`type Chat`), `member_user`, `member_nick`, `author_role_style`, `author_role_dot`, `synced()`, `local_prefs()` | borrows only; `member_user` returns `Cow` so a guild member override costs a clone only when it exists |
 | Navigation | `navigate(Nav, cx)` | `Home`, `Guild`, `Channel`, `DirectMessage`, `Profile`, `ProfileSettings`; new targets are new `Nav` variants |
 | Feedback | `toast(msg, cx)` | same toast as `parity_toast` |
 | Actions | `action_toast(req, ok, cx)`, `close_modal`, `start_edit`, `delete_message`, `copy_message_text`/`_link`, `open_forward`, `open_thread_form`, `remind_message`, `report_message` | thin glue in `host.rs` over the existing `PhoenixApp` methods |

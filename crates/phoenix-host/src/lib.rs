@@ -1,9 +1,15 @@
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
 use gpui::{Context, SharedString, Window};
 use phoenix_backend::{
     reducers::channel_order::Dest,
-    types::{actions::ActionRequest, commands::ParityRequest, synced::SettingsPatch},
+    role_gradient::RoleGradient,
+    types::{
+        actions::ActionRequest,
+        commands::ParityRequest,
+        local_prefs::LocalPrefs,
+        synced::{SettingsPatch, SyncedSettings},
+    },
 };
 use phoenix_model::{Channel, Guild, Id, Presence, User};
 
@@ -22,6 +28,7 @@ pub trait AppHost: Sized + 'static {
     type Prefs: 'static;
     type Settings: 'static;
     type Modal: 'static;
+    type Chat: 'static;
 
     fn backend(&self) -> &Arc<Self::Backend>;
 
@@ -41,6 +48,15 @@ pub trait AppHost: Sized + 'static {
 
     fn side(&self) -> &phoenix_backend::state::side::SideState;
     fn side_mut(&mut self) -> &mut phoenix_backend::state::side::SideState;
+
+    fn chat(&self) -> &Self::Chat;
+    fn chat_mut(&mut self) -> &mut Self::Chat;
+    fn synced(&self) -> &SyncedSettings;
+    fn local_prefs(&self) -> &LocalPrefs;
+    fn member_user(&self, guild: Option<Id>, user: Id) -> Option<Cow<'_, User>>;
+    fn member_nick(&self, user: Id) -> Option<SharedString>;
+    fn author_role_style(&self, user: Id) -> (Option<u32>, Option<RoleGradient>);
+    fn author_role_dot(&self, user: Id) -> Option<(u32, Option<RoleGradient>)>;
 
     fn prefs(&self) -> &Self::Prefs;
     fn prefs_mut(&mut self) -> &mut Self::Prefs;

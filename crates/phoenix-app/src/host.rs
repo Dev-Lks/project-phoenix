@@ -17,6 +17,7 @@ impl AppHost for PhoenixApp {
     type Prefs = ui::settings::Prefs;
     type Settings = ui::settings::SettingsState;
     type Modal = crate::actions::Modal;
+    type Chat = ui::chat::ChatState;
 
     fn backend(&self) -> &Arc<dyn Backend> {
         &self.backend
@@ -48,6 +49,38 @@ impl AppHost for PhoenixApp {
 
     fn selected_channel(&self) -> Option<Id> {
         self.selected_channel
+    }
+
+    fn chat(&self) -> &ui::chat::ChatState {
+        &self.chat
+    }
+
+    fn chat_mut(&mut self) -> &mut ui::chat::ChatState {
+        &mut self.chat
+    }
+
+    fn synced(&self) -> &phoenix_backend::types::synced::SyncedSettings {
+        &self.prefs.synced
+    }
+
+    fn local_prefs(&self) -> &phoenix_backend::types::local_prefs::LocalPrefs {
+        &self.prefs.local
+    }
+
+    fn member_user(&self, guild: Option<Id>, user: Id) -> Option<std::borrow::Cow<'_, User>> {
+        PhoenixApp::member_user(self, guild, user)
+    }
+
+    fn member_nick(&self, user: Id) -> Option<SharedString> {
+        PhoenixApp::member_nick(self, user)
+    }
+
+    fn author_role_style(&self, user: Id) -> (Option<u32>, Option<phoenix_backend::role_gradient::RoleGradient>) {
+        PhoenixApp::author_role_style(self, user)
+    }
+
+    fn author_role_dot(&self, user: Id) -> Option<(u32, Option<phoenix_backend::role_gradient::RoleGradient>)> {
+        PhoenixApp::author_role_dot(self, user)
     }
 
     fn compose(&self) -> &phoenix_backend::state::compose::ComposeState {
