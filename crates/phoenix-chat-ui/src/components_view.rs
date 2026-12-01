@@ -32,6 +32,9 @@ pub trait ComponentsHost: ChatHost {
     fn poll_show_results(&mut self, channel: Id, msg: Id, on: bool, cx: &mut Context<Self>);
     fn vote_poll(&mut self, channel: Id, msg: Id, answers: Vec<u32>, cx: &mut Context<Self>);
     fn pick_option(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, value: String, max: u32, cx: &mut Context<Self>);
+    fn interaction_modal(&self) -> Option<&crate::interaction_modal::ModalView>;
+    fn close_interaction_modal(&mut self);
+    fn submit_interaction_modal(&mut self, cx: &mut Context<Self>);
 }
 
 pub struct CompCtx<H: 'static> {

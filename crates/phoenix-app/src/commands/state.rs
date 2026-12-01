@@ -107,12 +107,7 @@ pub struct ForumView {
     pub generation: u64,
 }
 
-pub struct ModalView {
-    pub spec: ModalSpec,
-    pub inputs: Vec<crate::ui::components::Field>,
-    pub sending: bool,
-    pub error: Option<SharedString>,
-}
+pub use phoenix_chat_ui::interaction_modal::ModalView;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModKind {
