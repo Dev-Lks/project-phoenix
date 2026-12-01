@@ -31,7 +31,7 @@ GIFs:
 Run on main and on this branch, same machine:
   scripts/bench/run.sh --no-window
 or, headless numbers only:
-  cargo run --profile bench -p phoenix-app --example bench
+  cargo run --profile bench -p phoenix-shots --example bench
 No frame time or RAM regression. See docs/BENCHMARKS.md.
 -->
 

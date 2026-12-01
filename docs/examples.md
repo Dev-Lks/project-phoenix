@@ -1,6 +1,6 @@
 # Examples
 
-Offscreen renderers, probes and benchmarks in `crates/phoenix-app/examples/`.
+Offscreen renderers, probes and benchmarks in `crates/phoenix-shots/examples/`.
 Run them from `int-bin/` (see `docs/BUILD.md`).
 
 ## Demo people (MockBackend)
@@ -32,7 +32,7 @@ once with the emoji playing and once with `Play animated emoji` off.
 ## `bench`
 
 Headless micro/macro benchmark on mock data (no on-screen window).
-`cargo run --release -p phoenix-app --example bench [-- N]`
+`cargo run --release -p phoenix-shots --example bench [-- N]`
 
 1. markdown parse + rich-text layout of a message corpus (ns and allocs per message)
 2. mock login and a channel of N (default 5000) messages loaded by scrolling to the top,
@@ -43,7 +43,7 @@ Prints `key=value` lines that scripts/bench/run.sh collects.
 ## `call_view`
 
 Offscreen render of the voice call view with mock voice state (never joins voice).
-`cargo run -p phoenix-app --example call_view -- out.png [chat] [grid] [nostrip] [caret=mic|camera]`
+`cargo run -p phoenix-shots --example call_view -- out.png [chat] [grid] [nostrip] [caret=mic|camera]`
 `PHX_MOUSE=x,y PHX_HOVER_ANIM=0,100,… [PHX_MOUSE_LEAVE=x,y]` writes one frame per instant of the hover animation (`out-t0100.png`, `out-leave.png`), see docs/parity/hover-animations.md.
 
 ## `component_shots`
@@ -51,7 +51,7 @@ Offscreen render of the voice call view with mock voice state (never joins voice
 Offscreen MOCK render of components that the plain mock screenshot does not show:
 member list Activity cards, a nameplated member row, and the profile popout opened
 from a voice channel member (with its "In a voice channel" card).
-`cargo run -p phoenix-app --example component_shots -- out_dir`
+`cargo run -p phoenix-shots --example component_shots -- out_dir`
 
 ## `content_shots`
 
@@ -61,13 +61,13 @@ Offscreen render of the mock #showcase channel (every kind of message content).
 ## `dialog_shots`
 
 Offscreen renders of dialogs and settings pages at the live client's
-1280x700 viewport. `cargo run -p phoenix-app --example dialog_shots -- out.png <scene>`
+1280x700 viewport. `cargo run -p phoenix-shots --example dialog_shots -- out.png <scene>`
 scene: settings:<page> | leave | delete | status
 
 ## `frames`
 
 Frame times per interaction, offscreen on mock data (no window on screen).
-`cargo run --release -p phoenix-app --example frames [-- N]`
+`cargo run --release -p phoenix-shots --example frames [-- N]`
 
 For each scenario: p50 / p95 / max frame time, frames over 16 ms, and
 allocations per frame. A "frame" is refresh + layout + paint
@@ -91,12 +91,12 @@ usage: gif_mem <dir> <prefix>   (see scripts/bench/gifs.sh)
 
 Offscreen render of the navigation (guild rail, channel list, voice and
 user panels) while connected to a voice channel.
-`cargo run -p phoenix-app --example nav_shots -- out.png`
+`cargo run -p phoenix-shots --example nav_shots -- out.png`
 
 ## `profile_editor`
 
 Offscreen render of the full-screen profile editor to a PNG.
-`cargo run -p phoenix-app --example profile_editor -- out.png [dirty]`
+`cargo run -p phoenix-shots --example profile_editor -- out.png [dirty]`
 (`dirty` types into the pronouns field to show the unsaved-changes bar).
 
 `PHX_REAL=1` renders the user's REAL account instead of the mock (token from
@@ -114,7 +114,7 @@ voice. It logs parse failures, unknown events, suspicious empty fields and
 slow requests so they can be turned into anonymized regression tests.
 
 ```sh
-cargo run -p phoenix-app --example real_probe -- [seconds=150] [live.json]
+cargo run -p phoenix-shots --example real_probe -- [seconds=150] [live.json]
 ```
 `live.json` (optional) is a list of `{id, pill, badge}` read from the
 official client's guild bar, to compare guild order and unread state.
@@ -124,7 +124,7 @@ Output contains ids but never the token; keep it out of the repo.
 
 Offscreen render of Phoenix on the user's REAL account, strictly read-only.
 
-`cargo run -p phoenix-app --example real_shots -- out.png`
+`cargo run -p phoenix-shots --example real_shots -- out.png`
 
 The token comes from the keyring (never printed, never rewritten). The
 backend is wrapped so nothing can be sent, acked, typed, reacted, joined or
@@ -181,7 +181,7 @@ makes the run fail when a check fails. Every check prints `QA OK|KO [step] ...`,
 ## `screenshot`
 
 Offscreen render of the main window to a PNG (no on-screen window).
-`cargo run -p phoenix-app --example screenshot -- out.png [login]`
+`cargo run -p phoenix-shots --example screenshot -- out.png [login]`
 `PHX_DM=<channel id>` opens a demo DM (901 NEON, 902 TOON, 903 POP, 904 GUMMY display name styles).
 `PHX_W` / `PHX_H` set the window size in logical px (default 1280x800), `PHX_SCALE` the scale factor.
 `PHX_SCRIPT=<file or inline script>` drives the demo window with the input script of `real_shots` (docs/qa.md): `shot <name>` writes `<out>-<name>.png`, `record <name> <n>@<fps>` writes a frame sequence and its `.ffconcat` timing for a GIF. This is the way to make before/after media for PRs and issues, since it never touches a real account.
@@ -193,14 +193,14 @@ like `real_shots`.
 ## `shortcuts_shot`
 
 Offscreen renders (mock data) of the keyboard-shortcut UI at the live dump's
-1536x840 viewport: `cargo run -p phoenix-app --example shortcuts_shot -- out.png <scene>`
+1536x840 viewport: `cargo run -p phoenix-shots --example shortcuts_shot -- out.png <scene>`
 scene: modal (Ctrl+/ combos) | focus (keyboard-focused message) | thread ("Nouveau fil" sidebar)
 | mention / emoji / channel (composer autocomplete) | long (character counter) | multiline | slowmode | blocked | upload (attachment tray)
 
 ## `states_shots`
 
 Offscreen renders of hover / pressed states (docs/parity/states.md).
-`cargo run -p phoenix-app --example states_shots -- out_dir x,y[,down] ...`
+`cargo run -p phoenix-shots --example states_shots -- out_dir x,y[,down] ...`
 writes one PNG per point with the mouse moved there (left-pressed with `,down`,
 right-clicked with `,right`; a later point can then hover the open menu).
 Env: `PHX_SETTINGS=1` opens settings; `PHX_OPEN=pins|inbox|threads|groupdm|privacy|server_profile|search[:query]` a popout.
@@ -208,13 +208,13 @@ Env: `PHX_SETTINGS=1` opens settings; `PHX_OPEN=pins|inbox|threads|groupdm|priva
 ## `theme_shots`
 
 Offscreen render of the main window in a given theme and zoom.
-`cargo run -p phoenix-app --example theme_shots -- out.png [dark|light|ash|onyx] [zoom%]` (PHOENIX_HC=1: high contrast)
+`cargo run -p phoenix-shots --example theme_shots -- out.png [dark|light|ash|onyx] [zoom%]` (PHOENIX_HC=1: high contrast)
 Env: `PHX_COMPACT` (compact mode), `PHX_DM` (open a DM).
 
 ## `threads_shots`
 
 Offscreen render of the threads browser with archived ("older") threads.
-`cargo run -p phoenix-app --example threads_shots -- out.png`
+`cargo run -p phoenix-shots --example threads_shots -- out.png`
 
 ## `upload_probe`
 
@@ -226,20 +226,20 @@ token or the signed URLs.
 
 ```sh
 PROBE_CHANNEL=phoenix|general PROBE_CHUNK_KIB=4096 \
-  cargo run -p phoenix-app --example upload_probe -- "<what is tested>" <file>[:spoiler][:alt=text] ...
+  cargo run -p phoenix-shots --example upload_probe -- "<what is tested>" <file>[:spoiler][:alt=text] ...
 ```
 
 ## `views`
 
 Offscreen render of one non-chat view in a given theme.
-`cargo run -p phoenix-app --example views -- out.png [dark|light|ash|onyx] <scene>`
+`cargo run -p phoenix-shots --example views -- out.png [dark|light|ash|onyx] <scene>`
 Scenes: friends-all, friends-pending, inbox, pins, threads, search, profile, profile-modal, appearance, account, status, switcher, emoji, gif, sticker, friends, forum, post, events, browse, guide, dm-menu, dm-submenu.
 Login scenes (no mock session, demo accounts of `mock::mock_mfa`): login, login-mfa (authenticator code), login-mfa-error (wrong code), login-mfa-select, login-mfa-backup (10 s warning), login-mfa-backup-code, login-mfa-sms, login-mfa-key (security key only).
 
 ## `voice_settings`
 
 Offscreen render of the Voice & Video settings page to a PNG.
-`cargo run -p phoenix-app --example voice_settings -- out.png`
+`cargo run -p phoenix-shots --example voice_settings -- out.png`
 
 
 `PHX_SOAK=<steps>` (real_shots) runs a long read-only navigation: it cycles through channels and DMs that have nothing unread, scrolls up, opens the author's profile and the last image, and writes RSS, live heap and cache sizes to `PHX_SOAK_CSV` (default `soak.csv`) every `PHX_SOAK_EVERY` steps (5). `PHX_SOAK_GUILDS` (12), `PHX_SOAK_PER_GUILD` (4) and `PHX_SOAK_DMS` (12) size the channel set. `PHX_SOAK_SITES=1` samples one allocation per 256 KiB from the second lap on (or from step `PHX_SOAK_SITES_FROM`) and prints the call sites of what is still alive at the end. `PHX_SOAK_IDLE_MIN=<minutes>` then stays idle on the last channel, with only gateway traffic, and logs RSS and heap every minute.

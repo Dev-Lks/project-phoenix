@@ -1,0 +1,20 @@
+# phoenix-shots
+
+Offscreen render, probe, benchmark and automation tools built on top of `phoenix-app`. Nothing here ships in the client.
+
+## Contents
+
+`examples/` only, `src/lib.rs` is empty. Main tools: `real_shots` (real account renders for parity compares), `views` and the other `*_shots` (demo renders), `call_view`, `frames`, `screenshot`, `bench`, `automation_host` and `phoenix-mcp` (MCP automation server), plus `*_probe` checks. Shared helpers live in `examples/common/` and are pulled in with `#[path]`.
+
+## Dependencies
+
+- Uses: `phoenix-app`, `phoenix-api`, `phoenix-voice` (dev-dependencies, examples only).
+- Used by: nothing. The integrator, `scripts/compare`, `scripts/bench` and the render agents run its binaries.
+
+## Testing
+
+Build an example with `cargo build -p phoenix-shots --example real_shots`. Binaries land in `target/debug/examples/`, as before the move out of `phoenix-app`.
+
+## Owner zone
+
+Tooling. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).

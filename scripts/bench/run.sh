@@ -9,7 +9,7 @@ for a in "$@"; do case $a in --no-window) window=0;; --skip-build) build=0;; esa
 
 if (( build )); then
   nice -n 19 cargo rustc --release -p phoenix-app --bin discord-phoenix -- -L "$HOME/.local/lib/devlinks"
-  nice -n 19 cargo build --release -p phoenix-app --example bench
+  nice -n 19 cargo build --release -p phoenix-shots --example bench
 fi
 echo "== hardware"
 echo "cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs) ($(nproc) threads)"

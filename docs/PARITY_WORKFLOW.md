@@ -32,8 +32,8 @@ Le CSS, les styles calculés, les SVG, les polices, les traductions et le compor
 Pour vérifier un état sans toucher au compte réel, l’exemple `screenshot` utilise le `MockBackend` :
 
 ```sh
-PHX_COMPACT=1 PHX_COMPACT_AVATARS=1 cargo run -p phoenix-app --example screenshot -- /tmp/phoenix-compact-avatars.png
-PHX_COMPACT=1 PHX_COMPACT_AVATARS=0 cargo run -p phoenix-app --example screenshot -- /tmp/phoenix-compact-no-avatars.png
+PHX_COMPACT=1 PHX_COMPACT_AVATARS=1 cargo run -p phoenix-shots --example screenshot -- /tmp/phoenix-compact-avatars.png
+PHX_COMPACT=1 PHX_COMPACT_AVATARS=0 cargo run -p phoenix-shots --example screenshot -- /tmp/phoenix-compact-no-avatars.png
 ```
 
 Ces variables ne changent que les préférences en mémoire de la capture synthétique. La sortie n’est pas une référence officielle et ne doit pas être utilisée pour fermer une mesure de parité sans comparaison séparée avec la capture CDP correspondante.

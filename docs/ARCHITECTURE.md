@@ -24,6 +24,7 @@ Computed from `cargo metadata --no-deps` (normal dependencies only). A crate sit
 | 11 | [`phoenix-chat-ui`](../crates/phoenix-chat-ui), [`phoenix-server-pages-ui`](../crates/phoenix-server-pages-ui) |
 | 12 | [`phoenix-forum-ui`](../crates/phoenix-forum-ui), [`phoenix-nav-ui`](../crates/phoenix-nav-ui), [`phoenix-profile-ui`](../crates/phoenix-profile-ui), [`phoenix-spell`](../crates/phoenix-spell) |
 | 13 | [`phoenix-app`](../crates/phoenix-app) |
+| 14 | [`phoenix-shots`](../crates/phoenix-shots) (examples only, through dev-dependencies) |
 
 ```mermaid
 graph BT
@@ -502,6 +503,12 @@ Depends on: `phoenix-base`, `phoenix-chat-ui`, `phoenix-i18n`, `phoenix-text`. U
 The desktop application and the only binary: `PhoenixApp`, the window, the `AppHost` implementation and every zone trait impl, event handling, the render root, the MCP automation server, and the UI modules not yet moved to a feature crate. About 71,104 lines. Main modules: `ui/`, `actions/`, `app/`, `host.rs`, `app.rs`, `commands/`, `automation/`, `auth/`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-media`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`, `phoenix-voice-ui`. Used by: nothing (top of the graph). [README](../crates/phoenix-app/README.md)
+
+### `phoenix-shots`
+
+Offscreen render, probe, benchmark and MCP automation examples (`real_shots`, `views`, `call_view`, `frames`, `screenshot`, `automation_host`, `phoenix-mcp`, ...). Moved out of `phoenix-app` so the app crate holds only the client. Build with `cargo build -p phoenix-shots --example <name>`.
+
+Depends on (dev): `phoenix-app`, `phoenix-api`, `phoenix-voice`. Used by: nothing. [README](../crates/phoenix-shots/README.md)
 
 ## Host traits
 

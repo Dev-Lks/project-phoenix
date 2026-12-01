@@ -85,7 +85,7 @@ Every contribution goes through a pull request, no exceptions. Each PR includes 
 
 - **Tests**: the unit tests you added, and `cargo test --workspace` run.
 - **Before/after screenshots**, mandatory for anything visual, plus a GIF when something moves.
-- **Before/after benchmarks**: frame time and RAM, no regression, and a reasonable effort to optimise. Run `scripts/bench/run.sh --no-window` on `main` and on your branch (or `cargo run --profile bench -p phoenix-app --example bench` for the headless numbers only) and paste both results. See [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+- **Before/after benchmarks**: frame time and RAM, no regression, and a reasonable effort to optimise. Run `scripts/bench/run.sh --no-window` on `main` and on your branch (or `cargo run --profile bench -p phoenix-shots --example bench` for the headless numbers only) and paste both results. See [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 - **A check against the official client**: same view, same window size and zoom.
 
 The maintainer then reviews every PR personally before it is merged. The goal is simple: ship the best client we can to the people using it.
@@ -118,8 +118,8 @@ PHOENIX_MOCK=1 PHOENIX_MOCK_AUTOLOGIN=1 cargo run -p phoenix-app
 For the screenshots, render the same view offscreen on `main` and on your branch with the `screenshot` example (demo data, no window on screen):
 
 ```sh
-PHX_W=1280 PHX_H=800 PHX_SCALE=1.5 cargo run -p phoenix-app --example screenshot -- before.png
-PHX_W=1280 PHX_H=800 PHX_SCALE=1.5 cargo run -p phoenix-app --example screenshot -- after.png
+PHX_W=1280 PHX_H=800 PHX_SCALE=1.5 cargo run -p phoenix-shots --example screenshot -- before.png
+PHX_W=1280 PHX_H=800 PHX_SCALE=1.5 cargo run -p phoenix-shots --example screenshot -- after.png
 ```
 
 `PHX_DM=<id>` opens a demo DM, and `PHX_SCRIPT` drives the window with real input events (clicks, hovers, keys, wheel) before the capture; the script language is in [docs/qa.md](docs/qa.md#script-commands). Other views have their own examples in [docs/examples.md](docs/examples.md).
@@ -133,7 +133,7 @@ record hover 45@30
 
 ```sh
 PHX_W=1280 PHX_H=800 PHX_SCALE=1.5 PHX_SCRIPT=hover.qa \
-  cargo run -p phoenix-app --example screenshot -- after.png
+  cargo run -p phoenix-shots --example screenshot -- after.png
 ```
 
 Then turn the frames into a GIF:

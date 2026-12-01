@@ -10,5 +10,5 @@ for v in C d M; do
   done <"$dir/ids.txt"
 done
 target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys;print(json.load(sys.stdin)["target_directory"])')
-nice -n 5 cargo build -q -p phoenix-app --example gif_mem
+nice -n 5 cargo build -q -p phoenix-shots --example gif_mem
 for v in C d M; do "$target/debug/examples/gif_mem" "$dir" "$v-"; done

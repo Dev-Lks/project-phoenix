@@ -4,7 +4,7 @@ The desktop application and the only binary: `PhoenixApp`, the window, `AppHost`
 
 ## Contents
 
-`app.rs` (`PhoenixApp`, `handle_event`), `app/render.rs`, `host.rs` (`impl AppHost`), `ui/` (remaining views), `actions/`, `commands/`, `automation/` (MCP server), `voice/`, `notifications/`, `tray/`, `deeplink/`, `updater.rs`, `examples/`, `tools/`.
+`app.rs` (`PhoenixApp`, `handle_event`), `app/render.rs`, `host.rs` (`impl AppHost`), `ui/` (remaining views), `actions/`, `commands/`, `automation/` (MCP server), `voice/`, `notifications/`, `tray/`, `deeplink/`, `updater.rs`, `tools/` (render examples are in `phoenix-shots`).
 
 ## Dependencies
 

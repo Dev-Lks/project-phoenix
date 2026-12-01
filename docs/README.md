@@ -17,7 +17,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) for the crate graph and how data r
 - [PLATFORMS.md](PLATFORMS.md): supported platforms and their status.
 - [AUTOMATION.md](AUTOMATION.md): driving Phoenix through the MCP server, and comparing with the official client.
 - [HOT_RELOAD.md](HOT_RELOAD.md): study of hot reload for development (French).
-- [examples.md](examples.md): the examples shipped with phoenix-app.
+- [examples.md](examples.md): the examples in phoenix-shots.
 - [qa.md](qa.md): input QA checklist.
 - [RELEASE.md](RELEASE.md): release process.
 

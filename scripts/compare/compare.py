@@ -158,7 +158,7 @@ def run(a):
     p_path = Path(a.phoenix) if a.phoenix else out / "phoenix.png"
     if not a.phoenix:
         if not BIN.exists():
-            sys.exit(f"build first: cargo rustc -p phoenix-app --example real_shots -- -L ~/.local/lib/devlinks")
+            sys.exit(f"build first: cargo rustc -p phoenix-shots --example real_shots -- -L ~/.local/lib/devlinks")
         env = dict(os.environ)
         ov = boxes.get("overlay")
         if a.no_effects:

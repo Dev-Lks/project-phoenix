@@ -91,7 +91,7 @@ fn main() -> anyhow::Result<()> {
                 cx.notify();
             }
             "upload" | "spoiler" => {
-                let icon = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png"));
+                let icon = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../phoenix-app/assets/icon.png"));
                 app.add_paths(vec![icon], cx);
                 if scene == "spoiler" {
                     cx.spawn(async move |this, cx| {

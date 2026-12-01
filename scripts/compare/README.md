@@ -4,7 +4,7 @@ Renders Phoenix offscreen on the user's **real account**, on the screen the user
 
 ## Build once
 
-    nice -n 19 cargo rustc -p phoenix-app --example real_shots -- -L /home/yohan/.local/lib/devlinks
+    nice -n 19 cargo rustc -p phoenix-shots --example real_shots -- -L /home/yohan/.local/lib/devlinks
 
 ## Run
 

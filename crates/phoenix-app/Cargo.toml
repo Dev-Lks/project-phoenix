@@ -8,10 +8,6 @@ description = "Discord Phoenix - native GPUI desktop client (UI shell)"
 name = "discord-phoenix"
 path = "src/main.rs"
 
-[[example]]
-name = "phoenix-mcp"
-path = "examples/phoenix-mcp.rs"
-
 [lib]
 name = "phoenix_app"
 path = "src/lib.rs"
