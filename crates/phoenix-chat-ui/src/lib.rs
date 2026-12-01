@@ -33,6 +33,7 @@ pub mod message_bits;
 pub mod message_components;
 pub mod message_ext;
 pub mod page_scroll;
+pub mod message_view;
 pub mod menu_targets;
 pub mod message_menu;
 pub mod panels;

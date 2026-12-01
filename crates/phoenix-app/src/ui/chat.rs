@@ -1,16 +1,14 @@
-use crate::automation::Tag as _;
 use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement,
-    SharedString, StyledText, Styled, Window, div, list, prelude::*,
+    SharedString, Styled, Window, div, list, prelude::*,
 };
 
 use crate::{
     app::PhoenixApp,
-    media,
-    model::{Attachment, AttachmentKind, Id, Message},
-    richtext::{RBlock, RenderedMessage, RichText},
-    theme::{Palette, c, fz, generated::idx, space, z},
-    ui::{avatar, members},
+    model::{Attachment, Id, Message},
+    richtext::{RenderedMessage, RichText},
+    theme::{Palette, generated::idx, z},
+    ui::members,
 };
 
 pub mod announce;
@@ -228,41 +226,8 @@ pub(crate) fn thread_sidebar_layout(in_voice_panel: bool, chat_width: gpui::Pixe
     (z(crate::ui::thread_resize::clamp(saved, f32::from(max) / crate::theme::zoom())), false)
 }
 
-
 fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
-    let app = entity.read(cx);
-    let Some(ch_id) = app.sel.channel else { return div().into_any_element() };
-    let Some(entry) = app.messages.get(&ch_id) else { return div().into_any_element() };
-    if ix == 0 {
-        return row_wrapper()
-            .relative()
-            .when(entry.msgs.is_empty() && !entry.reached_start, |d| d.pb(z(20.)))
-            .child(intro(app, entity, ch_id, entry.reached_start))
-            .when(entry.msgs.is_empty(), |d| d.children(crate::ui::wave::chat_block(app, entity, ch_id, entry)))
-            .child(rows::top_row_probe())
-            .into_any_element();
-    }
-    let i = ix - 1;
-    let (Some(msg), Some(r)) = (entry.msgs.get(i), entry.rendered.get(i)) else {
-        return div().into_any_element();
-    };
-    let el = match blocked::row(app, entity, entry, i) {
-        blocked::Row::Normal => message(app, entity, msg, r, entry, cx),
-        blocked::Row::Hidden => div().into_any_element(),
-        blocked::Row::Collapsed(bar) => bar,
-        blocked::Row::Expanded(bar) => {
-            let m = message(app, entity, msg, r, entry, cx);
-            row_wrapper().bg(tk(idx::MESSAGE_BACKGROUND_HOVER)).children(bar).child(m).into_any_element()
-        }
-    };
-    if i + 1 == entry.msgs.len() {
-        return row_wrapper().pb(z(24.)).child(el).children(crate::ui::wave::chat_block(app, entity, ch_id, entry)).into_any_element();
-    }
-    el
-}
-
-fn intro(app: &PhoenixApp, entity: &Entity<PhoenixApp>, ch: Id, reached_start: bool) -> gpui::Div {
-    phoenix_chat_ui::intro::intro(app, entity, ch, reached_start)
+    phoenix_chat_ui::message_view::row(entity, ix, cx)
 }
 
 pub(crate) fn bot_tag(user: Option<&crate::model::User>) -> gpui::Div {
@@ -857,8 +822,6 @@ pub(crate) fn rich(entity: &Entity<PhoenixApp>, msg: Id, bi: usize, t: &RichText
     phoenix_chat_ui::rich_body::rich(entity, msg, bi, t, edited)
 }
 
-pub(crate) use phoenix_chat_ui::rich_body::block;
-
 pub(crate) fn harm_context(app: &PhoenixApp, msg: &Message) -> crate::ui::settings::effects::HarmContext {
     use crate::ui::settings::effects::HarmContext as H;
     if msg.author == app.me.id {
@@ -876,7 +839,7 @@ pub(crate) fn attachment(a: &Attachment, cx: &App) -> AnyElement {
     phoenix_chat_ui::embed::attachment::<PhoenixApp>(a, cx)
 }
 
-pub(crate) use phoenix_chat_ui::embed::{embed, embed_for_msg, message_attachment};
+pub(crate) use phoenix_chat_ui::embed::embed;
 
 pub(crate) fn reply_placeholder(app: &PhoenixApp, referenced: Option<&crate::model::Message>, voice: bool, preview_empty: bool) -> (Option<&'static str>, Option<crate::ui::call_toasts::Trailing>) {
     match referenced {
