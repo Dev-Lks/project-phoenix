@@ -147,3 +147,43 @@ impl ChatHost for PhoenixApp {
         gif_favorite::in_media(id, gif, group, cx)
     }
 }
+
+impl phoenix_chat_ui::intro::IntroHost for PhoenixApp {
+    fn intro_welcome(&self, entity: &gpui::Entity<Self>, ch: Id) -> Option<gpui::Div> {
+        super::welcome::render(self, entity, ch)
+    }
+    fn intro_is_group(&self, ch: Id) -> bool {
+        crate::ui::dm_profile_panel::is_group_dm(self, ch)
+    }
+    fn intro_group_avatar(&self, ch: Id, size: f32, ring: Hsla) -> AnyElement {
+        crate::ui::group_dm::group_avatar(self, ch, size, ring)
+    }
+    fn intro_is_thread(&self, ch: Id) -> bool {
+        self.nav.thread_parent(ch).is_some()
+    }
+    fn intro_channel_icon(kind: crate::model::ChannelKind) -> crate::assets::Icon {
+        crate::ui::sidebar::channel_icon(kind)
+    }
+    fn intro_is_friend(&self, user: Id) -> bool {
+        self.nav.relationship(user).is_some_and(|r| r.kind == crate::ui::home::data::RelationshipKind::Friend)
+    }
+    fn intro_open_mutual(&mut self, user: Id, cx: &mut Context<Self>) {
+        self.open_profile_modal_at(user, crate::ui::profile::TAB_SERVERS, cx)
+    }
+    fn intro_add_to_group(&mut self, ch: Id, cx: &mut Context<Self>) {
+        self.open_add_to_dm(ch, cx)
+    }
+    fn intro_edit_group(&mut self, ch: Id, cx: &mut Context<Self>) {
+        self.open_edit_group(ch, cx)
+    }
+    fn intro_toggle_friend(&mut self, user: Id, is_friend: bool, cx: &mut Context<Self>) {
+        if is_friend {
+            self.confirm_remove_friend(user, cx)
+        } else {
+            self.relationship_action(user, crate::ui::home::data::RelAction::Accept, cx)
+        }
+    }
+    fn intro_block(&mut self, user: Id, cx: &mut Context<Self>) {
+        self.confirm_block(user, cx)
+    }
+}

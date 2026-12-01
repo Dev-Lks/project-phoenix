@@ -28,6 +28,7 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 ## Host traits
 
 - `system_view::SysHost: AppHost` renders system message lines (author chip, links, bot tag).
+- `intro::IntroHost: AppHost` renders the start of a channel, DM or group DM (welcome text, mutual servers, friend and block buttons).
 - `components_view::ComponentsHost: ChatHost` renders interactive message components (action rows, buttons, select menus, sections, containers, thumbnails, galleries, files) with `render` and `render_static`. The host supplies the component store, markdown, select state, mosaic grid and the interaction requests.
 - `poll_view` renders message polls (answers, results, vote buttons) through the same `ComponentsHost`.
 - `interaction_modal` holds the bot modal window (`Field`, `ModalView`, `build_modal`, `collect_fields`, `modal_el`), also driven by `ComponentsHost`; the app only sends the submit request.

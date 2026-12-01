@@ -29,6 +29,7 @@ pub mod panels;
 pub mod plaintext;
 pub mod components_view;
 pub mod interaction_modal;
+pub mod intro;
 pub mod poll_view;
 pub mod popout_host;
 pub mod reactions;
