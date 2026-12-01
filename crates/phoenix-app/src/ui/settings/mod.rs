@@ -10,7 +10,6 @@ use phoenix_settings_ui::boost;
 mod gift;
 use phoenix_settings_ui::games;
 mod game_media;
-mod nitro;
 mod pages;
 pub mod subscriptions;
 pub mod synced_map;
