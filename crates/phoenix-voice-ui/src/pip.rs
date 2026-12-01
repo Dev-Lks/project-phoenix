@@ -116,6 +116,12 @@ pub struct Motion {
     pub width_anim: Option<(f32, i64)>,
 }
 
+impl Default for Motion {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Motion {
     pub const fn new() -> Self {
         Self {
