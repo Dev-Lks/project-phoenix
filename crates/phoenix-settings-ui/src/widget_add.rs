@@ -5,6 +5,7 @@ use std::{
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::*};
 
+use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
 use phoenix_theme::{c, generated::idx, tok, z};
 
