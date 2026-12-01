@@ -5,7 +5,7 @@ mod expression;
 pub mod kit;
 pub mod people;
 mod profile;
-pub mod role_links;
+pub use phoenix_modals_ui::role_links;
 pub mod roles;
 
 use std::collections::{HashMap, HashSet};

@@ -8,7 +8,7 @@ pub struct Country {
 
 impl Country {
     pub fn name(&self) -> &'static str {
-        if crate::i18n::locale().starts_with("fr") { self.fr } else { self.en }
+        if phoenix_i18n::locale().starts_with("fr") { self.fr } else { self.en }
     }
 }
 
