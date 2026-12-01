@@ -161,7 +161,7 @@ impl PhoenixApp {
         let Some(roles) = self.roles.get(&guild) else {
             return (None, None);
         };
-        crate::ui::role_gradient::style_for_roles(roles, &m.roles)
+        cached_role_style(guild, roles, &m.roles)
     }
 
     pub fn channel_guild(&self, channel: Id) -> Option<Id> {
@@ -204,7 +204,7 @@ impl PhoenixApp {
         }
         let g = guild?;
         let m = crate::member_index::find(self.members.get(&g)?, g, user)?;
-        let (color, gradient) = crate::ui::role_gradient::style_for_roles(self.roles.get(&g)?, &m.roles);
+        let (color, gradient) = cached_role_style(g, self.roles.get(&g)?, &m.roles);
         Some((color?, gradient))
     }
 
@@ -291,5 +291,41 @@ mod tests {
             connection: false,
         };
         assert_eq!(local_member_header(Some(&role), false, 2), "Demo Moderators — 2");
+    }
+}
+
+type TopRole = Option<(Id, Option<u32>)>;
+
+static ROLES_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+thread_local! {
+    static TOP_ROLES: std::cell::RefCell<std::collections::HashMap<(Id, u64, u64), TopRole>> = std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+const TOP_ROLES_CAP: usize = 8_192;
+
+pub(crate) fn roles_changed() {
+    ROLES_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    TOP_ROLES.with_borrow_mut(|c| c.clear());
+}
+
+fn cached_role_style(guild: Id, roles: &[Role], member_roles: &[Id]) -> (Option<u32>, Option<crate::ui::role_gradient::RoleGradient>) {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    member_roles.hash(&mut h);
+    let key = (guild, h.finish(), ROLES_GEN.load(std::sync::atomic::Ordering::Relaxed));
+    let top = TOP_ROLES.with_borrow(|c| c.get(&key).copied()).unwrap_or_else(|| {
+        let top = crate::ui::role_gradient::highest_colored_role(roles, member_roles).map(|r| (r.id, r.color));
+        TOP_ROLES.with_borrow_mut(|c| {
+            if c.len() >= TOP_ROLES_CAP {
+                c.clear();
+            }
+            c.insert(key, top);
+        });
+        top
+    });
+    match top {
+        Some((id, color)) => (color.map(crate::theme::user_color), crate::ui::role_gradient::get(id)),
+        None => (None, None),
     }
 }

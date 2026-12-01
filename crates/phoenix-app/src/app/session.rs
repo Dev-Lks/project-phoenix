@@ -84,6 +84,7 @@ impl PhoenixApp {
         self.guild_channels.clear();
         self.dms.clear();
         self.roles.clear();
+        crate::app::members::roles_changed();
         self.members.clear();
         self.people.clear();
         self.presences.clear();

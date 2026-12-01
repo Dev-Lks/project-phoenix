@@ -233,6 +233,7 @@ impl PhoenixApp {
         for (g, roles) in r.roles {
             self.roles.insert(g, roles);
         }
+        crate::app::members::roles_changed();
         for mut ch in r.channels {
             if let Some(g) = ch.guild {
                 self.guild_channels.entry(g).or_default().push(ch.id);

@@ -156,6 +156,7 @@ impl PhoenixApp {
             }
             AppEvent::GuildRoles { guild, roles } => {
                 self.roles.insert(guild, roles);
+                crate::app::members::roles_changed();
                 if self.sel.guild == Some(guild) {
                     self.rebuild_members();
                 }
@@ -181,6 +182,7 @@ impl PhoenixApp {
                     }
                 }
                 self.roles.insert(gid, roles);
+                crate::app::members::roles_changed();
                 self.set_guild_channels(gid, channels);
                 self.refresh_selected_guild_channels(gid, cx);
             }
