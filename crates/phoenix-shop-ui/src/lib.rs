@@ -4,3 +4,4 @@ pub mod collection;
 pub mod look;
 pub mod model;
 pub mod pdp;
+pub mod quest;
