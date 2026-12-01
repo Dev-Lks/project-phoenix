@@ -1,4 +1,4 @@
-use gpui::{AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 
 use super::{AppTheme, LocalPrefs, Page, SettingsPatch, SyncedSettings, save, update_local};
 use crate::{
