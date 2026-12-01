@@ -8,6 +8,8 @@ pub use phoenix_chat_ui::menu_targets::{arm_menu_media, set_menu_item, set_menu_
 pub use phoenix_chat_ui::panels::*;
 use phoenix_chat_ui::thread_panel::{ForumPostBar, PostStarter, ThreadFrame, ThreadHost, forum_post_bar as forum_post_bar_view, thread_frame};
 
+use phoenix_chat_ui::favorites::apply_favorite;
+
 use super::state::EmojiTarget;
 use crate::{
     app::{PhoenixApp, format_time_full, format_time_short},
@@ -30,85 +32,50 @@ pub fn overlays(app: &PhoenixApp, _window: &mut Window, cx: &mut Context<Phoenix
     out
 }
 
-pub fn unicode_fav_key(glyph: &str) -> Option<SharedString> {
-    let base: String = glyph.chars().filter(|c| !('\u{1F3FB}'..='\u{1F3FF}').contains(c)).collect();
-    let ix = crate::ui::pickers::emoji::index_of(&base).or_else(|| crate::ui::pickers::emoji::index_of(base.trim_end_matches('\u{FE0F}')))?;
-    Some(crate::ui::pickers::emoji::shortcode(ix).into())
-}
+pub use phoenix_chat_ui::favorites::unicode_fav_key;
 
-fn favorite_item(e: &Entity<PhoenixApp>, t: &MenuItemTarget, cx: &gpui::App) -> Option<context_menu::MenuItem> {
-    let f = cx.try_global::<crate::ui::pickers::Pickers>().and_then(|p| p.frecency.as_ref())?;
-    let (on, label_on, label_off, req) = if t.sticker {
-        let on = f.favorite_stickers.contains(&t.id);
-        (on, "msg.sticker_unfavorite", "msg.sticker_favorite", crate::actions::ActionRequest::FavoriteSticker { id: t.id, on: !on })
-    } else {
-        let key: SharedString = t.fav.clone().or_else(|| (t.id != 0).then(|| t.id.to_string().into()))?;
-        let on = f.favorite_emojis.contains(&key);
-        (on, "msg.emoji_unfavorite", "msg.emoji_favorite", crate::actions::ActionRequest::FavoriteEmoji { key: key.to_string(), on: !on })
-    };
-    let ee = e.clone();
-    let label = if on { crate::t!(label_on) } else { crate::t!(label_off) };
-    let icon = crate::icons::path(if on { "star-outline" } else { "star" });
-    Some(context_menu::MenuItem::action(label, Some(icon), move |_, _, cx| {
-        let req = req.clone();
-        ee.update(cx, |a, cx| {
-            a.chat.menu = None;
-            a.set_favorite_expression(req, cx)
-        })
-    }))
-}
-
-fn apply_favorite(req: &crate::actions::ActionRequest, undo: bool, cx: &mut gpui::App) {
-    if !cx.has_global::<crate::ui::pickers::Pickers>() {
-        return;
+impl phoenix_chat_ui::favorites::FavoritesHost for PhoenixApp {
+    fn favorites(cx: &gpui::App) -> Option<&phoenix_backend::types::pickers::Frecency> {
+        cx.try_global::<crate::ui::pickers::Pickers>().and_then(|p| p.frecency.as_ref())
     }
-    let Some(f) = cx.global_mut::<crate::ui::pickers::Pickers>().frecency.as_mut() else { return };
-    match req {
-        crate::actions::ActionRequest::FavoriteEmoji { key, on } => {
-            let key: SharedString = key.clone().into();
-            f.favorite_emojis.retain(|k| *k != key);
-            if *on != undo {
-                f.favorite_emojis.push(key);
-            }
+
+    fn favorites_mut(cx: &mut gpui::App) -> Option<&mut phoenix_backend::types::pickers::Frecency> {
+        if !cx.has_global::<crate::ui::pickers::Pickers>() {
+            return None;
         }
-        crate::actions::ActionRequest::FavoriteSticker { id, on } => {
-            f.favorite_stickers.retain(|k| k != id);
-            if *on != undo {
-                f.favorite_stickers.push(*id);
-            }
-        }
-        crate::actions::ActionRequest::FavoriteSound { id, on } => {
-            f.favorite_sounds.retain(|k| k != id);
-            if *on != undo {
-                f.favorite_sounds.push(*id);
-            }
-        }
-        crate::actions::ActionRequest::FavoriteGif { url, add } => {
-            let key = phoenix_api::rest::frecency::favorite_gif_key(url);
-            let gone: Vec<crate::ui::pickers::types::GifItem> = f.favorite_gifs.iter().filter(|g| &*g.url == url.as_str() || &*g.url == key.as_str()).cloned().collect();
-            f.favorite_gifs.retain(|g| &*g.url != url.as_str() && &*g.url != key.as_str());
-            match (add, undo) {
-                (Some(g), false) => f.favorite_gifs.insert(0, crate::ui::pickers::types::GifItem { url: key.into(), preview: g.src.clone().into(), width: g.width, height: g.height }),
-                (None, true) => {
-                    if let Some(prev) = REMOVED_GIF.with(|r| r.borrow_mut().take()) {
-                        f.favorite_gifs.insert(0, prev);
-                    }
-                }
-                (None, false) => REMOVED_GIF.with(|r| *r.borrow_mut() = gone.into_iter().next()),
-                (Some(_), true) => {}
-            }
-        }
-        _ => {}
+        cx.global_mut::<crate::ui::pickers::Pickers>().frecency.as_mut()
+    }
+
+    fn set_favorite_expression(&mut self, req: crate::actions::ActionRequest, cx: &mut Context<Self>) {
+        PhoenixApp::set_favorite_expression(self, req, cx)
+    }
+}
+
+impl phoenix_chat_ui::favorites::ReactionPickerHost for PhoenixApp {
+    fn reaction_choices(&self, cx: &mut Context<Self>) -> Vec<phoenix_chat_ui::favorites::ReactionChoice> {
+        use crate::ui::pickers::grid::PickItem;
+        crate::ui::pickers::grid::build(self, "", true, cx)
+            .items
+            .into_iter()
+            .take(12)
+            .map(|it| {
+                let (token, emoji_id): (SharedString, _) = match &it {
+                    PickItem::Unicode(ix) => (crate::ui::pickers::emoji::glyph(*ix).into(), None),
+                    PickItem::Custom(em) => (em.token().into(), Some(em.id)),
+                };
+                phoenix_chat_ui::favorites::ReactionChoice { token, emoji_id, name: it.name() }
+            })
+            .collect()
     }
 }
 
 impl PhoenixApp {
     pub(crate) fn set_favorite_expression(&mut self, req: crate::actions::ActionRequest, cx: &mut Context<Self>) {
-        apply_favorite(&req, false, cx);
+        apply_favorite::<Self>(&req, false, cx);
         let back = req.clone();
         self.action(req, cx, move |a, r, cx| {
             if let Err(e) = r {
-                apply_favorite(&back, true, cx);
+                apply_favorite::<Self>(&back, true, cx);
                 crate::ui::pickers::soundboard::refresh(a, cx);
                 a.parity_toast(e.0, cx);
             }
@@ -116,10 +83,6 @@ impl PhoenixApp {
         });
         cx.notify();
     }
-}
-
-thread_local! {
-    static REMOVED_GIF: std::cell::RefCell<Option<crate::ui::pickers::types::GifItem>> = const { std::cell::RefCell::new(None) };
 }
 
 impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
@@ -137,33 +100,6 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
 
     fn menu_quick_reactions(&self, guild: Option<crate::model::Id>) -> Vec<phoenix_chat_ui::state::QuickReaction> {
         self.chat.quick_reactions_for(guild, self.backend.has_premium(), 4)
-    }
-
-    fn menu_reaction_items(&self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) -> Vec<context_menu::MenuItem> {
-        use context_menu::MenuItem;
-        let e = cx.entity();
-        crate::ui::pickers::grid::build(self, "", true, cx)
-            .items
-            .into_iter()
-            .take(12)
-            .map(|it| {
-                use crate::ui::pickers::grid::PickItem;
-                let (token, eid): (gpui::SharedString, _) = match &it {
-                    PickItem::Unicode(ix) => (crate::ui::pickers::emoji::glyph(*ix).into(), None),
-                    PickItem::Custom(em) => (em.token().into(), Some(em.id)),
-                };
-                let label: gpui::SharedString = format!(":{}:", it.name()).into();
-                let icon: gpui::SharedString = format!("{}{token}", context_menu::EMOJI_ICON).into();
-                let ee = e.clone();
-                MenuItem::action(label, Some(icon), move |_, _, cx| {
-                    let token = token.clone();
-                    ee.update(cx, |a, cx| {
-                        a.chat.menu = None;
-                        a.react_with(ch, id, token, eid, cx)
-                    })
-                })
-            })
-            .collect()
     }
 
     fn menu_app_items(&self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) -> Vec<context_menu::MenuItem> {
@@ -215,7 +151,7 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
     fn menu_tail_items(&self, id: crate::model::Id, voice_file: Option<SharedString>, cx: &mut Context<Self>) -> Vec<context_menu::MenuItem> {
         let e = cx.entity();
         let target = phoenix_chat_ui::menu_targets::armed_item();
-        let favorite = target.as_ref().and_then(|t| favorite_item(&e, t, cx));
+        let favorite = target.as_ref().and_then(|t| phoenix_chat_ui::favorites::favorite_item(&e, t, cx));
         let voice = voice_file.map(|url| {
             let ee = e.clone();
             context_menu::MenuItem::action(crate::t!("msg.save_voice_file"), Some(crate::icons::path("download")), move |_, _, cx| {

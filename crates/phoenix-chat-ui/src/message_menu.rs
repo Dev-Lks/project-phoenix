@@ -29,7 +29,6 @@ pub trait MenuHost: SysHost {
     fn menu_is_local(msg: &Message) -> bool;
     fn menu_can_edit(&self, msg: &Message) -> bool;
     fn menu_quick_reactions(&self, guild: Option<Id>) -> Vec<QuickReaction>;
-    fn menu_reaction_items(&self, channel: Id, msg: Id, cx: &mut Context<Self>) -> Vec<MenuItem>;
     fn menu_app_items(&self, channel: Id, msg: Id, cx: &mut Context<Self>) -> Vec<MenuItem>;
     fn menu_interaction_item(&self, msg: Id, entity: &Entity<Self>) -> Option<MenuItem>;
     fn menu_tail_items(&self, msg: Id, voice_file: Option<SharedString>, cx: &mut Context<Self>) -> Vec<MenuItem>;
@@ -138,7 +137,7 @@ fn reminder_items<H: MenuHost>(e: &Entity<H>, ch: Id, id: Id) -> Vec<MenuItem> {
     out
 }
 
-pub fn message_menu<H: MenuHost>(app: &H, m: MenuState, cx: &mut Context<H>) -> AnyElement {
+pub fn message_menu<H: crate::favorites::ReactionPickerHost>(app: &H, m: MenuState, cx: &mut Context<H>) -> AnyElement {
     let e = cx.entity();
     let (ch, id) = (m.channel, m.msg);
     let msg = app.menu_message(ch, id);
@@ -169,7 +168,7 @@ pub fn message_menu<H: MenuHost>(app: &H, m: MenuState, cx: &mut Context<H>) -> 
         let quick = app.menu_quick_reactions(guild);
         items.push(MenuItem::Custom(quick_strip(&e, ch, id, quick)));
     }
-    let mut frequent = app.menu_reaction_items(ch, id, cx);
+    let mut frequent = crate::favorites::reaction_items(app, ch, id, cx);
     if !frequent.is_empty() {
         frequent.push(MenuItem::Separator);
     }
