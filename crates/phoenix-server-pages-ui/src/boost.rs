@@ -130,12 +130,12 @@ fn vanity_bar<H: crate::Host>(guild: Id, code: &str, cx: &mut Context<H>) -> Opt
     let ok = vanity_ok(&typed);
     let key = super::save_key(guild, "vanity");
     let reset_key = key.clone();
-    let reset: phoenix_modals_ui::settings_layout::Act = std::rc::Rc::new(move |_, _, _| {
+    let reset: phoenix_modals_ui::settings_layout::Act<H> = std::rc::Rc::new(move |_, _, _| {
         phoenix_modals_ui::save_batch::clear(&reset_key);
         super::forget_input(guild, "vanity")
     });
     let save_key = key.clone();
-    let save: phoenix_modals_ui::settings_layout::Act = std::rc::Rc::new(move |a, _, cx| {
+    let save: phoenix_modals_ui::settings_layout::Act<H> = std::rc::Rc::new(move |a, _, cx| {
         let code = super::value(guild, "vanity", cx).unwrap_or_default();
         if !ok {
             phoenix_ui_kit::unsaved::block();

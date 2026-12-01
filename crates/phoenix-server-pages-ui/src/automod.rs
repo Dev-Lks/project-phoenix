@@ -576,13 +576,13 @@ pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEle
     if let Some(d) = draft.filter(|_| dirty) {
         let key = super::save_key(guild, "automod");
         let reset_key = key.clone();
-        let reset: phoenix_modals_ui::settings_layout::Act = Rc::new(move |_, _, _| {
+        let reset: phoenix_modals_ui::settings_layout::Act<H> = Rc::new(move |_, _, _| {
             phoenix_modals_ui::save_batch::clear(&reset_key);
             super::with(|s| s.rule_draft = None);
             super::forget_prefix(guild, "am-");
         });
         let save_key = key.clone();
-        let save: phoenix_modals_ui::settings_layout::Act = Rc::new(move |a, _, cx| {
+        let save: phoenix_modals_ui::settings_layout::Act<H> = Rc::new(move |a, _, cx| {
             let r = d.clone();
             let call = if r.id.is_none() { ServerCall::CreateAutomodRule { guild: sf(guild), rule: r } } else { ServerCall::EditAutomodRule { guild: sf(guild), rule: r } };
             phoenix_modals_ui::save_batch::commit(

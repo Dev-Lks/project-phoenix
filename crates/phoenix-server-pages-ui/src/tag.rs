@@ -211,9 +211,9 @@ pub fn notice<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> Option
     if orig == eff && error.is_none() {
         return None;
     }
-    let reset: phoenix_modals_ui::settings_layout::Act =
+    let reset: phoenix_modals_ui::settings_layout::Act<H> =
         std::rc::Rc::new(move |_, _, _| forget(guild));
-    let save: phoenix_modals_ui::settings_layout::Act = std::rc::Rc::new(move |a, _, cx| {
+    let save: phoenix_modals_ui::settings_layout::Act<H> = std::rc::Rc::new(move |a, _, cx| {
         let Some(prof) = fetch(a, guild, ServerCall::Profile { guild: sf(guild) }, cx) else {
             return;
         };

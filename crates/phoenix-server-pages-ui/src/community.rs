@@ -602,13 +602,13 @@ pub fn notice<H: crate::Host>(_app: &H, guild: Id, cx: &mut Context<H>) -> Optio
     }
     let key = super::save_key(guild, "community");
     let reset_key = key.clone();
-    let reset: phoenix_modals_ui::settings_layout::Act = Rc::new(move |_, _, _| {
+    let reset: phoenix_modals_ui::settings_layout::Act<H> = Rc::new(move |_, _, _| {
         phoenix_modals_ui::save_batch::clear(&reset_key);
         EDITS.with(|m| m.borrow_mut().remove(&guild));
         super::forget_prefix(guild, "com2-desc");
     });
     let save_key = key.clone();
-    let save: phoenix_modals_ui::settings_layout::Act = Rc::new(move |a, _, cx| {
+    let save: phoenix_modals_ui::settings_layout::Act<H> = Rc::new(move |a, _, cx| {
         let Some(g) = super::cached(guild, &guild_call(guild)) else { return };
         let e = edit(guild, |e| e.clone());
         let body = save_edit(&e, &g, pending_description(guild, &g, cx));

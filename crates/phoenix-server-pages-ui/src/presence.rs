@@ -233,13 +233,13 @@ pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEle
     if let Some(d) = draft.filter(|d| *d != orig || picked.is_some()) {
         let key = super::save_key(guild, "presence");
         let reset_key = key.clone();
-        let reset: phoenix_modals_ui::settings_layout::Act = std::rc::Rc::new(move |_, _, _| {
+        let reset: phoenix_modals_ui::settings_layout::Act<H> = std::rc::Rc::new(move |_, _, _| {
             phoenix_modals_ui::save_batch::clear(&reset_key);
             forget_draft(guild)
         });
         let reasons0: Vec<Value> = meta.get("reasons_to_join").and_then(Value::as_array).cloned().unwrap_or_default();
         let save_key = key.clone();
-        let save: phoenix_modals_ui::settings_layout::Act = std::rc::Rc::new(move |a, _, cx| {
+        let save: phoenix_modals_ui::settings_layout::Act<H> = std::rc::Rc::new(move |a, _, cx| {
             let (meta_patch, desc) = d.patch(&orig, &reasons0);
             if let Some(w) = splash_draft(guild).map(|p| splash_write(guild, &p)) {
                 a.blocked_write(w, cx);
