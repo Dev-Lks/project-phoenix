@@ -1,6 +1,6 @@
 use std::{cell::RefCell, collections::HashMap};
 
-use gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{AnyElement, IntoElement, ParentElement, SharedString, Styled, div};
 use phoenix_backend::backend::Backend as _;
 use phoenix_model::Id;
 use phoenix_theme::z;
