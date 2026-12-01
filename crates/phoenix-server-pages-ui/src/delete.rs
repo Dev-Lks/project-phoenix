@@ -33,7 +33,7 @@ fn owns_server<H: crate::Host>(app: &H, guild: Id) -> bool {
     app.guilds().iter().any(|g| g.id == guild && g.owner == Some(app.me().id))
 }
 
-pub(super) fn cancel(guild: Id) {
+pub fn cancel(guild: Id) {
     if super::flag(guild, "delete-pending").unwrap_or(false) {
         return;
     }
