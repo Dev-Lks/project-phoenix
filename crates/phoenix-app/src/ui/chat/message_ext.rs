@@ -1,20 +1,19 @@
-pub(crate) use phoenix_chat_ui::text_runs::{slice_runs, words};
-use gpui::{AnyElement, Context, Div, Entity, IntoElement, Pixels, Point, SharedString, Stateful, Styled, Window, div};
+pub(crate) use phoenix_chat_ui::text_runs::words;
+use gpui::{AnyElement, Context, Div, Entity, IntoElement, Pixels, Point, SharedString, Stateful, Window};
 
 use super::state::EmojiTarget;
 use crate::{
     app::PhoenixApp,
     assets::Icon,
     model::{Id, ImageRef, Message, Reaction, ThreadRef},
-    theme::{generated::idx, z},
 };
 
-use super::tk;
 
 pub use phoenix_chat_ui::message_ext::{
     MessageExtHost, burst_pill, edit_box, edit_frame, normal_pill, on_right_click, open_author, open_author_menu, open_user, open_user_menu, reactions, thread_chip, toolbar,
 };
 pub use phoenix_chat_ui::rich_emoji::{RichEmojiHost, link_icon, new_divider, runs_fg_at};
+pub use phoenix_chat_ui::row::thread_spine;
 pub use phoenix_chat_ui::toolbar::{CROSSPOSTED, ToolbarButton, ToolbarCaps, toolbar_layout};
 
 impl RichEmojiHost for PhoenixApp {
@@ -151,19 +150,4 @@ impl MessageExtHost for PhoenixApp {
 
 pub fn rich_with_emoji_scaled(entity: &Entity<PhoenixApp>, msg: crate::model::Id, bi: usize, t: &crate::richtext::RichText, k: f32) -> AnyElement {
     phoenix_chat_ui::rich_emoji::rich_with_emoji_scaled(entity, msg, bi, t, k)
-}
-
-pub fn thread_spine(top: f32) -> Div {
-    let mh = crate::theme::space::md();
-    let av = super::msg_avatar_size();
-    div()
-        .absolute()
-        .left(z(mh + av / 2. - 1.))
-        .top(crate::theme::fz(top))
-        .bottom(z(29.))
-        .w(z(super::msg_left() - mh - av / 2. - 4.))
-        .border_l_2()
-        .border_b_2()
-        .rounded_bl(z(8.))
-        .border_color(tk(idx::SPINE_DEFAULT))
 }

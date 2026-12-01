@@ -1,15 +1,13 @@
 use std::collections::HashSet;
 
-use gpui::{
-    AnyElement, App, Entity, FontWeight, IntoElement, ParentElement, StyledText, Window,
-    div, prelude::*,
-};
+use gpui::{AnyElement, App, Entity, FontWeight, Window};
 
 use phoenix_api::models as api;
 pub use phoenix_chat_ui::message_components::*;
 pub use phoenix_ui_kit::message_controls::*;
 use phoenix_backend::types::poll::apply_own_vote;
 pub use phoenix_chat_ui::poll_view::render_poll;
+pub use phoenix_chat_ui::rich_text_view::{markdown, markdown_body_sm, markdown_highlighted, markdown_in, markdown_md};
 pub use phoenix_chat_ui::components_view::{CompCtx, ComponentsHost, render, render_static};
 pub use phoenix_chat_ui::interaction_modal::{Field, ModalView, build_modal, collect_fields, modal_el};
 
@@ -21,8 +19,6 @@ use crate::{
     },
     markdown::MentionResolver,
     model::Id,
-    richtext::{self, RBlock},
-    theme::{Palette, c, fz, z},
 };
 
 struct Names<'a>(&'a PhoenixApp);
@@ -42,122 +38,22 @@ impl MentionResolver for Names<'_> {
     }
 }
 
-pub fn markdown(app: &PhoenixApp, text: &str) -> AnyElement {
-    markdown_sized(app, text, false, None, None)
-}
-
-pub fn markdown_in(app: &PhoenixApp, text: &str, entity: &Entity<PhoenixApp>, msg: Id) -> AnyElement {
-    markdown_sized(app, text, false, Some((entity, msg)), None)
-}
-
-pub fn markdown_highlighted(
-    app: &PhoenixApp,
-    text: &str,
-    entity: &Entity<PhoenixApp>,
-    msg: Id,
-    hl: &crate::search_highlight::Highlighter,
-) -> AnyElement {
-    markdown_sized(app, text, false, Some((entity, msg)), Some(hl))
-}
-
-pub fn markdown_md(app: &PhoenixApp, text: &str) -> AnyElement {
-    markdown_lines(app, text, false, None, None, Some(20.))
-}
-
-pub fn markdown_body_sm(app: &PhoenixApp, text: &str) -> AnyElement {
-    markdown_lines(app, text, true, None, None, Some(18.))
-}
-
-fn markdown_sized(
-    app: &PhoenixApp,
-    text: &str,
-    reduced: bool,
-    ctx: Option<(&Entity<PhoenixApp>, Id)>,
-    hl: Option<&crate::search_highlight::Highlighter>,
-) -> AnyElement {
-    markdown_lines(app, text, reduced, ctx, hl, None)
-}
-
-fn markdown_lines(
-    app: &PhoenixApp,
-    text: &str,
-    reduced: bool,
-    ctx: Option<(&Entity<PhoenixApp>, Id)>,
-    hl: Option<&crate::search_highlight::Highlighter>,
-    line: Option<f32>,
-) -> AnyElement {
-    let k = if reduced { 0.875 } else { 1. };
-    let (parsed, mut blocks, _, _, _) = richtext::build(text, &Names(app), app.me.id, &|_| true);
-    if let Some(hl) = hl {
-        richtext::apply_highlights(&parsed, &mut blocks, hl);
+impl phoenix_chat_ui::rich_text_view::RichTextHost for PhoenixApp {
+    fn mention_resolver(&self) -> impl MentionResolver + '_ {
+        self.resolver()
     }
-    let mut col = div()
-        .flex()
-        .flex_col()
-        .min_w_0()
-        .text_size(fz(16. * k))
-        .line_height(fz(line.unwrap_or(22. * k)))
-        .text_color(c(Palette::TEXT_NORMAL));
-    let n = blocks.len();
-    for (bi, b) in blocks.into_iter().enumerate() {
-        col = col.child(match b {
-            RBlock::Code { code, .. } => div()
-                .my(z(4.))
-                .p(z(8.))
-                .rounded(z(4.))
-                .bg(c(Palette::CODE_BG))
-                .border_1()
-                .border_color(c(Palette::CODE_BORDER))
-                .font_family(crate::theme::FONT_MONO())
-                .text_size(fz(14.))
-                .child(code)
-                .into_any_element(),
-            RBlock::Quote(t) => div()
-                .flex()
-                .gap(z(8.))
-                .child(div().w(z(4.)).rounded(z(4.)).bg(c(Palette::INTERACTIVE_MUTED)))
-                .child(div().flex_1().min_w_0().child(text_el(ctx, bi, t, k)))
-                .into_any_element(),
-            RBlock::Heading(l, t) => {
-                let size = heading_px(l);
-                div()
-                    .when(bi > 0, |d| d.mt(z(16.)))
-                    .when(bi + 1 < n, |d| d.mb(z(8.)))
-                    .text_size(fz(size))
-                    .line_height(gpui::relative(1.375))
-                    .child(text_el(ctx, bi, t, size / 16.))
-                    .into_any_element()
-            }
-            RBlock::Subtext(t) => {
-                let size = if reduced { 12. } else { 14. };
-                div()
-                    .text_size(fz(size))
-                    .line_height(fz(size * 1.375))
-                    .text_color(crate::theme::c(crate::theme::tok(crate::theme::generated::idx::TEXT_SUBTLE)))
-                    .child(text_el(ctx, bi, t, size / 16.))
-                    .into_any_element()
-            }
-            RBlock::ListItem { ordered, depth, text } => div()
-                .flex()
-                .pl(z(16. * (depth as f32 + 1.)))
-                .gap(z(4.))
-                .child(match ordered {
-                    Some(n) => format!("{n}."),
-                    None => "•".into(),
-                })
-                .child(div().flex_1().min_w_0().child(text_el(ctx, bi, text, k)))
-                .into_any_element(),
-            RBlock::Text(t) => text_el(ctx, bi, t, k),
-        });
+    fn names(&self) -> impl MentionResolver + '_ {
+        Names(self)
     }
-    col.into_any_element()
-}
-
-fn text_el(ctx: Option<(&Entity<PhoenixApp>, Id)>, bi: usize, t: richtext::RichText, k: f32) -> AnyElement {
-    match ctx {
-        Some((e, msg)) if !t.emoji.is_empty() || t.has_mention() => crate::ui::chat::message_ext::rich_with_emoji_scaled(e, msg, bi, &t, k),
-        None if !t.emoji.is_empty() => crate::ui::emoji_text::rich_static(&t, 16. * k, 22. * k),
-        _ => div().child(StyledText::new(t.text).with_runs(t.runs)).into_any_element(),
+    fn me_id(&self) -> Id {
+        self.me.id
+    }
+    fn status_revealed(&self, channel: Id, spoiler: usize) -> bool {
+        self.view.revealed.contains(&(channel, spoiler))
+    }
+    fn reveal_status(&mut self, channel: Id, spoiler: usize, cx: &mut gpui::Context<Self>) {
+        self.view.revealed.insert((channel, spoiler));
+        cx.notify();
     }
 }
 
@@ -172,7 +68,7 @@ impl ComponentsHost for PhoenixApp {
     }
 
     fn component_markdown(&self, text: &str, reduced: bool, entity: &Entity<Self>, msg: Id) -> AnyElement {
-        markdown_sized(self, text, reduced, Some((entity, msg)), None)
+        phoenix_chat_ui::rich_text_view::markdown_sized(self, text, reduced, Some((entity, msg)), None)
     }
 
     fn component_pending(&self, msg: Id, custom_id: &str) -> bool {

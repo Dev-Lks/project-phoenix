@@ -69,6 +69,21 @@ pub fn msg_left() -> f32 {
     if phoenix_theme::font_scaled_down() { 72. * phoenix_theme::font_scale() } else { phoenix_theme::m::AVATAR + 2. * phoenix_theme::space::md() }
 }
 
+pub fn thread_spine(top: f32) -> gpui::Div {
+    let mh = phoenix_theme::space::md();
+    let av = msg_avatar_size();
+    div()
+        .absolute()
+        .left(z(mh + av / 2. - 1.))
+        .top(fz(top))
+        .bottom(z(29.))
+        .w(z(msg_left() - mh - av / 2. - 4.))
+        .border_l_2()
+        .border_b_2()
+        .rounded_bl(z(8.))
+        .border_color(tk(idx::SPINE_DEFAULT))
+}
+
 pub fn msg_avatar_size() -> f32 {
     msg_avatar()
 }
