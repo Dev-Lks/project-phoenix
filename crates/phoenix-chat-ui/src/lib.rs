@@ -1,6 +1,8 @@
+pub mod announce;
 pub mod autocomplete;
 pub mod autocomplete_view;
 pub mod avatar_color;
+pub mod automod;
 pub mod bars;
 pub mod burst;
 pub mod channel_unread_bar;
