@@ -243,7 +243,7 @@ Depends on: `phoenix-backend`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`,
 
 ### `phoenix-nav-ui`
 
-Navigation pieces: guild rail and channel list drag and drop, guild badges. Quick switcher query model (`switcher.rs`). About 600 lines. Main modules: `rail_dnd.rs`, `channel_dnd.rs`, `guild_badge.rs`.
+Navigation pieces: guild rail and channel list drag and drop, guild badges. Quick switcher query model (`switcher.rs`) and ranking (`switcher_rank.rs`, trait `SwitcherSource`). About 600 lines. Main modules: `rail_dnd.rs`, `channel_dnd.rs`, `guild_badge.rs`.
 
 Depends on: `phoenix-backend`, `phoenix-model`, `phoenix-theme`. Used by: `phoenix-app`. Zone: Navigation. [README](../crates/phoenix-nav-ui/README.md)
 

@@ -8,6 +8,8 @@ Navigation pieces: guild rail and channel list drag and drop, guild badges.
 
 `switcher.rs`: quick switcher (Ctrl+K) query model: prefix modes, result rows, arrow stepping, accent folding and the match scores of the client.
 
+`switcher_rank.rs`: quick switcher ranking (channels, guilds, users, group DMs, empty-query sections) over the `SwitcherSource` data trait, implemented by `PhoenixApp`.
+
 ## Dependencies
 
 - Uses: `phoenix-backend`, `phoenix-model`, `phoenix-theme`.
