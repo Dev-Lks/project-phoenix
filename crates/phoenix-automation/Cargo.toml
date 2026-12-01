@@ -1,0 +1,17 @@
+[package]
+name = "phoenix-automation"
+version.workspace = true
+edition.workspace = true
+description = "Discord Phoenix - UI automation tools (element tree, input, state) behind the AutomationHost trait"
+publish = false
+
+[lib]
+name = "phoenix_automation"
+path = "src/lib.rs"
+
+[dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.12" }
+serde_json = "1"
+tracing = "0.1"
+phoenix-api = { path = "../phoenix-api" }
+phoenix-ui-kit = { path = "../phoenix-ui-kit" }

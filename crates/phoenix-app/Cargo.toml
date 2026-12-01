@@ -23,6 +23,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 phoenix-actions = { path = "../phoenix-actions" }
 phoenix-api = { path = "../phoenix-api" }
+phoenix-automation = { path = "../phoenix-automation" }
 phoenix-backend = { path = "../phoenix-backend" }
 phoenix-chat-ui = { path = "../phoenix-chat-ui" }
 phoenix-discord = { path = "../phoenix-discord" }

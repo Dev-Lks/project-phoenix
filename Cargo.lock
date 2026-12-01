@@ -6511,6 +6511,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "phoenix-actions",
  "phoenix-api",
+ "phoenix-automation",
  "phoenix-backend",
  "phoenix-base",
  "phoenix-chat-ui",
@@ -6554,6 +6555,17 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "phoenix-automation"
+version = "0.1.0-beta.3"
+dependencies = [
+ "gpui-pre",
+ "phoenix-api",
+ "phoenix-ui-kit",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

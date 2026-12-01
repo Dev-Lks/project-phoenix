@@ -1,11 +1,10 @@
 use gpui::{
-    AnyWindowHandle, App, AppContext, Bounds, Entity, Focusable, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    AnyWindowHandle, App, AppContext, Bounds, Entity, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, point, px,
 };
 use serde_json::{Value, json};
 
-use crate::app::{PhoenixApp, SidebarRow};
-use phoenix_api::rest::agent_scope::{SANDBOX, VOICE};
+use crate::AutomationHost;
 
 pub enum Step {
     Input(PlatformInput),
@@ -19,9 +18,9 @@ pub enum Outcome {
     Screenshot(Option<Bounds<Pixels>>),
 }
 
-pub struct Ctx {
+pub struct Ctx<H: AutomationHost> {
     pub win: AnyWindowHandle,
-    pub app: Entity<PhoenixApp>,
+    pub app: Entity<H>,
     pub offline: bool,
 }
 
@@ -52,21 +51,15 @@ fn arg_str<'a>(a: &'a Value, k: &str) -> Option<&'a str> {
     a.get(k).and_then(Value::as_str)
 }
 
-fn clip(s: &str, n: usize) -> String {
-    s.chars().take(n).collect()
-}
-
-pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
+pub fn tree<H: AutomationHost>(cx: &Ctx<H>, app: &mut App) -> Result<Vec<Element>, String> {
     let (vp, zoom) = app.update_window(cx.win, |_, w, _| (w.viewport_size(), w.page_zoom())).map_err(|e| e.to_string())?;
     let scaled = |b: Bounds<Pixels>| Bounds { origin: point(b.origin.x * zoom, b.origin.y * zoom), size: gpui::size(b.size.width * zoom, b.size.height * zoom) };
     let visible = |b: &Bounds<Pixels>| b.size.width > px(0.) && b.size.height > px(0.) && b.origin.y < vp.height * zoom && b.origin.y + b.size.height > px(0.);
     let tagged = super::tags();
     let a = cx.app.read(app);
     let mut out = vec![Element { id: "window".into(), role: "window", text: None, bounds: Bounds { origin: point(px(0.), px(0.)), size: vp } }];
-    let channel_name = |id| a.channels.get(&id).map(|c| c.name.to_string());
-    let msgs = a.sel.channel.and_then(|c| a.messages.get(&c)).map(|e| e.msgs.as_slice()).unwrap_or_default();
-    let lists = [("guilds", "guild", &a.lists.guild_list), ("sidebar", "channel", &a.lists.sidebar_list), ("chat", "message", &a.lists.message_list), ("members", "member", &a.lists.member_list)];
-    for (name, role, list) in lists {
+    for view in a.lists() {
+        let (name, role, list) = (view.name, view.role, view.state);
         let view = scaled(list.viewport_bounds());
         if !visible(&view) {
             continue;
@@ -76,25 +69,8 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
         for ix in 0..n {
             let Some(b) = list.bounds_for_item(ix).map(scaled).filter(visible) else { continue };
             let (role, text) = match name {
-                "sidebar" => match a.lists.sidebar_rows.get(ix) {
-                    Some(SidebarRow::Category(id)) => ("category", channel_name(*id)),
-                    Some(SidebarRow::Channel(id)) => (role, channel_name(*id)),
-                    Some(SidebarRow::Thread(id)) => ("thread", channel_name(*id)),
-                    Some(SidebarRow::VoiceUser { user }) => ("voice_user", a.users.get(user).map(|u| u.display_name.to_string())),
-                    Some(SidebarRow::StageAudience(_)) | None => (role, None),
-                },
-                "chat" if n == msgs.len() => (
-                    role,
-                    msgs.get(ix).map(|m| {
-                        let who = a.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
-                        format!("{who}: {}", clip(&m.content, 200))
-                    }),
-                ),
-                "members" => match a.lists.member_rows.get(ix) {
-                    Some(crate::app::MemberRow::Header(t)) => ("header", Some(t.to_string())),
-                    _ => (role, None),
-                },
-                _ => (role, None),
+                "chat" if n == a.message_count() => (role, a.message_line(ix)),
+                _ => a.row(name, ix).unwrap_or((role, None)),
             };
             out.push(Element { id: format!("{name}#{ix}"), role, text, bounds: b });
         }
@@ -109,18 +85,16 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
         }
         if !has_chat_rows
             && let Some(mid) = id.strip_prefix("chat-messages-").and_then(|r| r.rsplit('-').next()).and_then(|m| m.parse::<u64>().ok())
-            && let Some(ix) = msgs.iter().position(|m| m.id.0 == mid)
+            && let Some(ix) = a.message_index(mid)
         {
-            let m = &msgs[ix];
-            let who = a.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
-            extra.push(Element { id: format!("chat#{}", ix + 1), role: "message", text: Some(format!("{who}: {}", clip(&m.content, 200))), bounds: b });
+            extra.push(Element { id: format!("chat#{}", ix + 1), role: "message", text: a.message_line(ix), bounds: b });
         }
         extra.push(Element { id: id.clone(), role: tag_role(&id), text: super::text_of(&id), bounds: b });
     }
     extra.reverse();
     out.extend(extra);
-    if let Some(s) = a.settings.as_ref() {
-        let b = scaled(s.scroll.bounds());
+    if let Some(b) = a.settings_bounds() {
+        let b = scaled(b);
         if visible(&b) {
             out.push(Element { id: "settings".into(), role: "page", text: None, bounds: b });
         }
@@ -170,7 +144,7 @@ fn corner(b: Bounds<Pixels>, c: &str) -> Point<Pixels> {
     }
 }
 
-fn resolve_id(cx: &Ctx, app: &mut App, id: &str) -> Result<Bounds<Pixels>, String> {
+fn resolve_id<H: AutomationHost>(cx: &Ctx<H>, app: &mut App, id: &str) -> Result<Bounds<Pixels>, String> {
     let els = tree(cx, app)?;
     let wanted = match id.split_once('#') {
         Some((list, ix)) if ix.starts_with('-') => {
@@ -185,7 +159,7 @@ fn resolve_id(cx: &Ctx, app: &mut App, id: &str) -> Result<Bounds<Pixels>, Strin
     els.iter().find(|e| e.id == wanted).map(|e| e.bounds).ok_or_else(|| format!("no element {id} on screen, see ui_tree"))
 }
 
-fn target(cx: &Ctx, app: &mut App, a: &Value, prefix: &str) -> Result<Point<Pixels>, String> {
+fn target<H: AutomationHost>(cx: &Ctx<H>, app: &mut App, a: &Value, prefix: &str) -> Result<Point<Pixels>, String> {
     let key = |k: &str| format!("{prefix}{k}");
     let mut p = if let Some(id) = arg_str(a, &key("id")) {
         corner(resolve_id(cx, app, id)?, arg_str(a, &key("corner")).unwrap_or("c"))
@@ -220,8 +194,8 @@ fn press(at: Point<Pixels>, b: MouseButton, m: Modifiers, count: usize, out: &mu
     out.push(Step::Input(PlatformInput::MouseUp(MouseUpEvent { button: b, position: at, modifiers: m, click_count: count })));
 }
 
-fn channel_allows_writes(cx: &Ctx, app: &App) -> bool {
-    cx.offline || cx.app.read(app).sel.channel.is_some_and(|c| c.0 == SANDBOX || c.0 == VOICE)
+fn channel_allows_writes<H: AutomationHost>(cx: &Ctx<H>, app: &App) -> bool {
+    cx.offline || cx.app.read(app).channel_allows_writes()
 }
 
 pub const QA_ASSETS: &str = "/mnt/windata/project-phoenix/qa/assets";
@@ -239,7 +213,7 @@ fn sends(ks: &Keystroke) -> bool {
     ks.key == "enter" && !ks.modifiers.shift
 }
 
-pub fn plan(cx: &Ctx, tool: &str, a: &Value, app: &mut App) -> Result<Outcome, String> {
+pub fn plan<H: AutomationHost>(cx: &Ctx<H>, tool: &str, a: &Value, app: &mut App) -> Result<Outcome, String> {
     let m = modifiers(a);
     let point_json = |p: Point<Pixels>| json!({ "x": f32::from(p.x), "y": f32::from(p.y) });
     Ok(match tool {
@@ -344,15 +318,15 @@ pub fn plan(cx: &Ctx, tool: &str, a: &Value, app: &mut App) -> Result<Outcome, S
                 return Err("attach_file only works in the test channels".into());
             }
             let shown = path.display().to_string();
-            cx.app.update(app, |a, cx| a.add_paths(vec![path], cx));
+            cx.app.update(app, |a, cx| a.attach_paths(vec![path], cx));
             Outcome::Done(json!({ "attached": shown }))
         }
-        "logs" => Outcome::Done(logs(a.get("lines").and_then(Value::as_u64).unwrap_or(100).min(2000) as usize)),
+        "logs" => Outcome::Done(json!({ "lines": H::log_lines(a.get("lines").and_then(Value::as_u64).unwrap_or(100).min(2000) as usize) })),
         _ => return Err(format!("unknown tool {tool}")),
     })
 }
 
-pub fn apply(cx: &Ctx, step: Step, app: &mut App) {
+pub fn apply<H: AutomationHost>(cx: &Ctx<H>, step: Step, app: &mut App) {
     let target = cx.app.clone();
     let _ = app.update_window(cx.win, |_, window, cx| {
         match step {
@@ -378,42 +352,27 @@ pub fn apply(cx: &Ctx, step: Step, app: &mut App) {
     });
 }
 
-fn navigate(cx: &Ctx, route: &str, app: &mut App) -> Result<Value, String> {
+fn navigate<H: AutomationHost>(cx: &Ctx<H>, route: &str, app: &mut App) -> Result<Value, String> {
     let route = route.trim();
     let url = match route {
         "home" | "@me" | "/channels/@me" => {
-            cx.app.update(app, |a, cx| {
-                a.settings = None;
-                a.select_guild(None, cx);
-            });
+            cx.app.update(app, |a, cx| a.go_home(cx));
             return Ok(json!({ "route": "home" }));
         }
         "settings" => {
-            cx.app.update(app, crate::ui::settings::open);
+            cx.app.update(app, |a, cx| a.open_settings(cx));
             return Ok(json!({ "route": "settings" }));
         }
         r if r.ends_with("/customize-community") || r.ends_with("/channel-browser") => {
             let g = r.trim_start_matches("/channels/").split('/').next().and_then(|g| g.parse::<u64>().ok()).ok_or_else(|| format!("unknown route {route}"))?;
             let browse = r.ends_with("/channel-browser");
-            cx.app.update(app, |a, cx| {
-                a.settings = None;
-                a.select_guild(Some(crate::model::Id(g)), cx);
-                crate::ui::community::open_tab(a, crate::model::Id(g), browse, cx);
-            });
+            cx.app.update(app, |a, cx| a.open_community(g, browse, cx));
             return Ok(json!({ "route": route }));
         }
-        r if r.starts_with("/channels/") => format!("{}://-{r}", crate::deeplink::PROTOCOL),
-        r => r.to_owned(),
+        r => r,
     };
-    match crate::deeplink::parse(&url) {
-        Some(crate::deeplink::Target::Channel { .. }) => {}
-        Some(_) => return Err("refused: only channel, DM, home and settings routes can be opened".into()),
-        None => return Err(format!("unknown route {route}")),
-    }
-    cx.app.update(app, |a, cx| {
-        a.settings = None;
-        crate::deeplink::open_deep_link(a, &url, cx)
-    });
+    let url = H::channel_link(url)?;
+    cx.app.update(app, |a, cx| a.open_link(&url, cx));
     Ok(json!({ "route": url }))
 }
 
@@ -436,66 +395,23 @@ pub fn switch_account_allowed(offline: bool, demo_active: bool, target: &str) ->
     Ok(true)
 }
 
-fn switch_account(cx: &Ctx, target: &str, app: &mut App) -> Result<Value, String> {
-    if !crate::demo_account::enabled() {
-        return Err(format!("refused: the Phoenix Demo account needs a dev build with {}=1", crate::demo_account::DEV_ENV));
-    }
-    let changed = switch_account_allowed(cx.offline, crate::demo_account::active(), target)?;
+fn switch_account<H: AutomationHost>(cx: &Ctx<H>, target: &str, app: &mut App) -> Result<Value, String> {
+    H::demo_available()?;
+    let changed = switch_account_allowed(cx.offline, H::demo_active(), target)?;
     if changed {
         cx.app.update(app, |a, cx| a.enter_demo(cx));
     }
     Ok(json!({ "account": "demo", "changed": changed }))
 }
 
-fn state(cx: &Ctx, app: &mut App) -> Result<Value, String> {
+fn state<H: AutomationHost>(cx: &Ctx<H>, app: &mut App) -> Result<Value, String> {
     let entity = cx.app.clone();
-    let (composer, focused) = app
-        .update_window(cx.win, |_, window, cx| {
-            let a = entity.read(cx);
-            (Focusable::focus_handle(a.composer.read(cx), cx).is_focused(window), a.focus.is_focused(window))
-        })
-        .map_err(|e| e.to_string())?;
-    let a = entity.read(app);
-    let guild = a.sel.guild.and_then(|g| a.guilds.iter().find(|x| x.id == g));
-    let channel = a.sel.channel.and_then(|c| a.channels.get(&c));
-    let route = match (a.settings.is_some(), a.sel.guild, a.sel.channel) {
-        (true, _, _) => "settings".to_string(),
-        (_, Some(g), Some(c)) => format!("/channels/{}/{}", g.0, c.0),
-        (_, None, Some(c)) => format!("/channels/@me/{}", c.0),
-        (_, Some(g), None) => format!("/channels/{}", g.0),
-        _ => "/channels/@me".to_string(),
-    };
+    let mut out = app.update_window(cx.win, |_, window, cx| H::state(&entity, window, cx)).map_err(|e| e.to_string())?;
     let (fps, frame_ms) = super::frame_stats();
-    Ok(json!({
-        "route": route,
-        "screen": if a.screen == crate::app::Screen::Main { "main" } else { "login" },
-        "account": if crate::demo_account::active() { "demo" } else { "real" },
-        "guild": guild.map(|g| json!({ "id": g.id.0.to_string(), "name": g.name.to_string() })),
-        "channel": channel.map(|c| json!({ "id": c.id.0.to_string(), "name": c.name.to_string() })),
-        "messages": a.sel.channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len()),
-        "modal": crate::actions::with_modal(|m| m.is_some()),
-        "menus": {
-            "message": a.chat.menu.is_some(),
-            "nav": crate::ui::nav_menus::is_open(),
-            "user": crate::ui::user_menu::is_open(),
-            "popout": a.people.popout.is_some(),
-            "profile": a.people.modal.is_some(),
-        },
-        "focus": { "composer": composer, "app_root": focused },
-        "composer_text": clip(&a.composer.read(app).value(), 500),
-        "version": crate::diagnostics::version_line(),
-        "fps": fps,
-        "frame_ms": frame_ms,
-        "rss_mb": rss_mb(),
-    }))
-}
-
-fn logs(n: usize) -> Value {
-    let Some(path) = crate::logging::log_file() else { return json!({ "lines": [] }) };
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
-    let all: Vec<&str> = text.lines().collect();
-    let lines: Vec<String> = all[all.len().saturating_sub(n)..].iter().map(|l| crate::logging::redact(l).into_owned()).collect();
-    json!({ "lines": lines })
+    out["fps"] = json!(fps);
+    out["frame_ms"] = json!(frame_ms);
+    out["rss_mb"] = json!(rss_mb());
+    Ok(out)
 }
 
 #[cfg(test)]
