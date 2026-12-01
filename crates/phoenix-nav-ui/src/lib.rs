@@ -15,3 +15,4 @@ pub mod dm_list;
 pub mod sidebar_rows;
 pub mod channel_row;
 pub mod switcher;
+pub mod sidebar_view;

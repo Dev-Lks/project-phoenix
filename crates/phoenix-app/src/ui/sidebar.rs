@@ -1,8 +1,8 @@
 
 use crate::ui::tooltip::Tipped as _;
 use gpui::{
-    AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
-    div, list, prelude::*, px,
+    AnyElement, App, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
+    div, list, prelude::*,
 };
 
 use crate::{
@@ -14,6 +14,7 @@ use crate::{
 };
 pub use crate::discord_backend::sidebar_rules::{keep_hidden_muted_category};
 pub use phoenix_nav_ui::channel_list::*;
+pub use phoenix_nav_ui::sidebar_view::{panels, sync_prompt};
 
 
 pub fn build_rows(app: &mut PhoenixApp) {
@@ -181,7 +182,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .rounded_tl(z(m::FRAME_RADIUS))
         .overflow_hidden()
         .relative()
-        .child(header(app, cx))
+        .child(phoenix_nav_ui::sidebar_view::header(app, cx))
         .child(
             crate::ui::a11y::named(div().id("channels-list"), gpui::Role::List, || crate::t!("a11y.channels"))
                 .flex_1()
@@ -219,79 +220,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .into_any_element()
 }
 
-fn favorites_header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let menu_open = app.nav.guild_menu;
-    let fg = t(idx::TEXT_STRONG);
-    div()
-        .h(px(m::HEADER_H + 1.))
-        .flex_none()
-        .p(z(10.))
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(z(4.))
-        .border_b_1()
-        .border_color(t(idx::BORDER_SUBTLE))
-        .child(
-            div()
-                .id("favorites-header")
-                .h(z(32.))
-                .min_w_0()
-                .px(z(10.))
-                .flex()
-                .items_center()
-                .gap(z(2.))
-                .rounded(z(8.))
-                .cursor_pointer()
-                .hover(|s| s.bg(t(idx::BACKGROUND_MOD_NORMAL)))
-                .when(menu_open, |d| d.bg(t(idx::BACKGROUND_MOD_NORMAL)))
-                .on_click(cx.listener(|a, _, _, cx| {
-                    a.nav.guild_menu = !a.nav.guild_menu;
-                    cx.notify();
-                }))
-                .child(
-                    div()
-                        .min_w_0()
-                        .text_size(z(16.))
-                        .line_height(z(20.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(fg)
-                        .whitespace_nowrap()
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .child(crate::t!("fav.title")),
-                )
-                .child(icon(Icon::Chevron, 16. * crate::theme::zoom(), fg).when(menu_open, |i| i.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI))))),
-        )
-        .child(
-            div()
-                .id("favorites-add")
-                .tooltip(crate::ui::tooltip::tip(crate::t!("fav.add_title")))
-                .size(z(32.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(z(8.))
-                .cursor_pointer()
-                .hover(|s| s.bg(t(idx::BACKGROUND_MOD_NORMAL)))
-                .on_mouse_down(gpui::MouseButton::Left, |ev, w, cx| {
-                    cx.stop_propagation();
-                    let pos = gpui::point(ev.position.x - z(16.), ev.position.y + z(20.));
-                    crate::ui::nav_menus::open(crate::ui::nav_menus::Target::FavoritesAdd, pos, w);
-                })
-                .child(gpui::svg().path(crate::icons::path("plus-medium")).size(z(20.)).flex_none().text_color(fg)),
-        )
-        .into_any_element()
-}
-
-fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    if app.side.favorites_view {
-        return favorites_header(app, cx);
-    }
-    phoenix_nav_ui::server_header::render(app, cx)
-}
-
 fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
     let app = entity.read(cx);
     if ix == 0 {
@@ -300,7 +228,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
         } else if app.sel.guild.is_none() {
             dm_top(entity, cx).into_any_element()
         } else {
-            guild_top(app, entity.clone(), cx).into_any_element()
+            phoenix_nav_ui::sidebar_view::guild_top(app, entity.clone(), cx).into_any_element()
         };
     }
     let Some(r) = app.lists.sidebar_rows.get(ix - 1).copied() else {
@@ -310,166 +238,10 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
         crate::ui::channel_dnd::set_over(None);
     }
     match r {
-        SidebarRow::Category(id) => reorderable(app, entity, id, phoenix_nav_ui::sidebar_rows::category_row(app, entity, id)),
-        SidebarRow::Channel(id) => reorderable(app, entity, id, phoenix_nav_ui::channel_row::channel_row(app, entity, id)),
+        SidebarRow::Category(id) => phoenix_nav_ui::sidebar_view::reorderable(app, entity, id, phoenix_nav_ui::sidebar_rows::category_row(app, entity, id)),
+        SidebarRow::Channel(id) => phoenix_nav_ui::sidebar_view::reorderable(app, entity, id, phoenix_nav_ui::channel_row::channel_row(app, entity, id)),
         _ => other_row(app, entity, r, ix),
     }
-}
-
-fn reorder_slots(app: &PhoenixApp, g: Id) -> Vec<crate::ui::channel_dnd::Slot> {
-    app.guild_channels
-        .get(&g)
-        .into_iter()
-        .flatten()
-        .filter_map(|id| app.channels.get(id))
-        .map(|c| crate::ui::channel_dnd::Slot { id: c.id, kind: c.kind, parent: c.parent, position: c.position })
-        .collect()
-}
-
-
-fn reorderable(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id, el: AnyElement) -> AnyElement {
-    let Some(ch) = app.channels.get(&id) else { return el };
-    let Some(g) = ch.guild.filter(|g| *g != crate::ui::favorites::GUILD) else { return el };
-    if !crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 4) {
-        return el;
-    }
-    let slots = reorder_slots(app, g);
-    let mark = crate::ui::channel_dnd::over().filter(|(_, target)| *target == id).map(|(dragged, _)| {
-        reorder_line(match crate::ui::channel_dnd::category_drop(&slots, dragged, id) {
-            Some(d) => d.after,
-            None => crate::ui::channel_dnd::lands_after(&slots, dragged, id),
-        })
-    });
-    let drop_e = entity.clone();
-    div()
-        .id(("channel-dnd", id.0))
-        .w_full()
-        .relative()
-        .on_drag(DraggedChannel { id, name: ch.name.clone() }, |d: &DraggedChannel, _, _, cx: &mut App| cx.new(|_| d.clone()))
-        .on_drag_move::<DraggedChannel>(move |ev, window, cx| {
-            let dragged = ev.drag(cx).id;
-            let next = if ev.bounds.contains(&ev.event.position) {
-                (crate::ui::channel_dnd::can_drop(&slots, dragged, id) || crate::ui::channel_dnd::category_drop(&slots, dragged, id).is_some())
-                    .then_some((dragged, id))
-            } else if crate::ui::channel_dnd::over().is_some_and(|(_, t)| t == id) {
-                None
-            } else {
-                return;
-            };
-            if crate::ui::channel_dnd::set_over(next) {
-                window.refresh();
-            }
-        })
-        .on_drop(move |d: &DraggedChannel, _, cx| {
-            crate::ui::channel_dnd::set_over(None);
-            drop_e.update(cx, |a, cx| a.drop_channel(d.id, id, cx))
-        })
-        .child(el)
-        .children(mark)
-        .into_any_element()
-}
-
-impl PhoenixApp {
-    pub fn drop_channel(&mut self, dragged: Id, target: Id, cx: &mut gpui::Context<Self>) {
-        cx.notify();
-        let Some(g) = self.channels.get(&target).and_then(|c| c.guild) else { return };
-        let slots = reorder_slots(self, g);
-        if let Some(d) = crate::ui::channel_dnd::category_drop(&slots, dragged, target) {
-            self.drop_into_category(g, dragged, d, &slots, cx);
-            return;
-        }
-        let Some(body) = crate::ui::channel_dnd::reorder_body(&slots, dragged, target) else { return };
-        self.blocked_write(crate::actions::guard::GuardedWrite::batch_channel_update(g.0, body), cx);
-    }
-
-    fn drop_into_category(&mut self, g: Id, dragged: Id, d: crate::ui::channel_dnd::CategoryDrop, slots: &[crate::ui::channel_dnd::Slot], cx: &mut gpui::Context<Self>) {
-        let old_parent = self.channels.get(&dragged).and_then(|c| c.parent);
-        let moved = old_parent != d.parent;
-        let perms = |c: Id| self.backend.channel_permissions(c);
-        if moved && let Some(cat) = d.parent {
-            let ok = perms(cat).is_none_or(|p| p & (1 << 10) != 0 && p & (1 << 4) != 0);
-            if !ok {
-                return;
-            }
-        }
-        let Some(body) = crate::ui::channel_dnd::move_body(slots, dragged, d.reference, d.parent) else { return };
-        let category = d.parent.filter(|_| moved);
-        let prompt = category.is_some_and(|cat| {
-            let roles = |c: Id| perms(c).is_some_and(|p| p & (1 << 28) != 0);
-            crate::ui::channel_dnd::wants_sync_prompt(
-                roles(dragged) && roles(cat),
-                self.backend.overwrites_match(dragged, cat),
-                old_parent,
-                old_parent.and_then(|p| self.backend.overwrites_match(dragged, p)),
-            )
-        });
-        match category {
-            Some(cat) if prompt => {
-                SYNC_PROMPT.with(|p| *p.borrow_mut() = Some(SyncPrompt { guild: g, channel: dragged, category: cat, body }));
-            }
-            _ => self.blocked_write(crate::actions::guard::GuardedWrite::batch_channel_update(g.0, body), cx),
-        }
-    }
-
-    fn finish_sync_prompt(&mut self, sync: bool, cx: &mut gpui::Context<Self>) {
-        let Some(mut p) = SYNC_PROMPT.with(|s| s.borrow_mut().take()) else { return };
-        if sync && let Some(items) = p.body.as_array_mut() {
-            let id = serde_json::json!(p.channel.0.to_string());
-            if let Some(m) = items.iter_mut().find(|m| m.get("id") == Some(&id)) {
-                m["lock_permissions"] = serde_json::json!(true);
-            }
-        }
-        self.blocked_write(crate::actions::guard::GuardedWrite::batch_channel_update(p.guild.0, p.body), cx);
-        cx.notify();
-    }
-}
-
-struct SyncPrompt {
-    guild: Id,
-    channel: Id,
-    category: Id,
-    body: serde_json::Value,
-}
-
-thread_local! {
-    static SYNC_PROMPT: std::cell::RefCell<Option<SyncPrompt>> = const { std::cell::RefCell::new(None) };
-}
-
-pub fn sync_prompt(app: &PhoenixApp, cx: &mut gpui::Context<PhoenixApp>) -> Option<AnyElement> {
-    let (channel, category) = SYNC_PROMPT.with(|p| p.borrow().as_ref().map(|p| (p.channel, p.category)))?;
-    let ch = app.channels.get(&channel)?;
-    let channel_name = if crate::ui::channel_dnd::class(ch.kind) == crate::ui::channel_dnd::Class::Text {
-        format!("#{}", ch.name)
-    } else {
-        ch.name.to_string()
-    };
-    let category_name = app.channels.get(&category).map(|c| c.name.to_string()).unwrap_or_default();
-    let text = crate::t!("dnd.sync_body", channel = channel_name.as_str(), category = category_name.as_str()).to_string();
-    let bold = gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
-    let mut ranges = Vec::new();
-    if let Some(a) = text.find(channel_name.as_str()) {
-        ranges.push((a..a + channel_name.len(), bold));
-        if let Some(b) = text[a + channel_name.len()..].find(category_name.as_str()).filter(|_| !category_name.is_empty()) {
-            let b = b + a + channel_name.len();
-            ranges.push((b..b + category_name.len(), bold));
-        }
-    }
-    let (ok, cancel, close) = (cx.entity(), cx.entity(), cx.entity());
-    Some(crate::ui::modal::confirm_labeled(
-        crate::ui::modal::Confirm {
-            title: crate::t!("dnd.sync_title"),
-            body: vec![gpui::StyledText::new(text).with_highlights(ranges).into_any_element()],
-            confirm_label: crate::t!("dnd.sync_confirm"),
-            danger: false,
-            on_confirm: std::rc::Rc::new(move |_, cx| ok.update(cx, |a, cx| a.finish_sync_prompt(true, cx))),
-            on_cancel: std::rc::Rc::new(move |_, cx| cancel.update(cx, |a, cx| a.finish_sync_prompt(false, cx))),
-        },
-        crate::t!("dnd.sync_keep"),
-        std::rc::Rc::new(move |_, cx| {
-            SYNC_PROMPT.with(|p| *p.borrow_mut() = None);
-            close.update(cx, |_, cx| cx.notify());
-        }),
-    ))
 }
 
 fn other_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, r: SidebarRow, ix: usize) -> AnyElement {
@@ -774,48 +546,6 @@ pub fn thread_unread(app: &PhoenixApp, id: Id) -> (bool, u32) {
     }
 }
 
-pub fn panels(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    div()
-        .flex_none()
-        .w(z(m::SERVER_BAR_W + crate::ui::sidebar_resize::width()))
-        .mt(z(-10.))
-        .relative()
-        .child(div().absolute().top(z(10.)).bottom_0().left_0().w(z(m::server_bar_w())).bg(crate::theme::client_theme::surface(crate::theme::client_theme::Level::AppFrame, Some(crate::theme::client_theme::Level::AppFrame), Palette::BG_TERTIARY)))
-        .child(
-            div()
-                .absolute()
-                .top(z(10.))
-                .bottom_0()
-                .right_0()
-                .left(z(m::server_bar_w()))
-                .border_l_1()
-                .border_color(c(Palette::APP_FRAME_BORDER))
-                .bg(crate::theme::client_theme::surface(crate::theme::client_theme::Level::AppFrame, Some(crate::theme::client_theme::Level::AppFrame), Palette::BG_SECONDARY)),
-        )
-        .child(crate::ui::quest_bar::host_probe())
-        .child(panels_card(app, cx))
-        .children(crate::ui::quest_bar::overlay(app, 10. + 1. + m::USER_PANEL_H, 11., cx))
-}
-
-fn panels_card(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    crate::ui::a11y::named(div().id("user-area"), gpui::Role::Region, || crate::t!("a11y.user_area"))
-        .flex_none()
-        .m(z(10.))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(t(idx::BORDER_MUTED))
-        .bg(crate::theme::client_theme::fixed_bg(crate::theme::tok(idx::BACKGROUND_BASE_LOW)))
-        .overflow_hidden()
-        .relative()
-        .flex()
-        .flex_col()
-        .children(crate::theme::client_theme::fixed_layer(crate::theme::client_theme::Level::Highest, z(7.)))
-        .children(crate::ui::quest_bar::render(app, cx))
-        .when(app.vc.voice_channel.is_some(), |d| d.child(crate::ui::voice_panel::voice_panel(app, cx)))
-        .when(app.clips.active(), |d| d.child(crate::clips::activity(app, cx)))
-        .child(phoenix_nav_ui::user_panel::render(app, cx))
-}
-
 pub fn self_audio_controls(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     use crate::ui::voice_panel::{Audio, audio_button, panel_button, panel_glyph};
     let muted = app.vc.mic_muted || app.vc.deafened;
@@ -865,122 +595,96 @@ pub fn self_audio_controls(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> im
         )
 }
 
+impl phoenix_nav_ui::sidebar_view::SidebarHost for PhoenixApp {
+    fn favorites_view(&self) -> bool {
+        self.side.favorites_view
+    }
 
-fn guild_top(app: &PhoenixApp, entity: Entity<PhoenixApp>, cx: &App) -> impl IntoElement {
-    let ev_entity = entity.clone();
-    let boost_entity = entity.clone();
-    let perms = app.sel.guild.map(|g| app.backend.guild_permissions(g)).unwrap_or(0);
-    let mods = crate::ui::inbox::has_perm(perms, (1 << 1) | (1 << 2) | (1 << 5));
-    let features = app.sel.guild.map(|g| app.backend.guild_features(g)).unwrap_or_default();
-    let has = |f: &str| features.iter().any(|x| x == f);
-    let browse: Option<SharedString> = if has("GUILD_ONBOARDING") {
-        Some(crate::t!("guild.top.channels_roles"))
-    } else if has("COMMUNITY") {
-        Some(crate::t!("guild.top.browse"))
-    } else {
-        None
-    };
-    let guide = has("COMMUNITY") && crate::ui::guide::has_guide(&features);
-    let member_safety = mods
-        && (has("COMMUNITY") || has("ENABLED_MODERATION_EXPERIENCE_FOR_NON_COMMUNITY") || has("MEMBER_VERIFICATION_MANUAL_APPROVAL"));
-    let (guide_on, page_on) = (crate::ui::guide::is_open(app, cx), crate::ui::community::is_open(app, cx));
-    let item = |id: &'static str, glyph: &'static str, label: SharedString, on: bool| {
-        div().pl(z(10.)).pr(z(8.)).py(z(1.)).child(
-            div()
-                .id(id)
-                .h(z(36.))
-                .px(z(10.))
-                .rounded(z(ROW_RADIUS))
-                .flex()
-                .items_center()
-                .gap(z(10.))
-                .cursor_pointer()
-                .text_color(t(if on { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::CHANNELS_DEFAULT }))
-                .when(on, |d| d.bg(t(idx::INTERACTIVE_BACKGROUND_SELECTED)))
-                .when(!on, |d| d.hover(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER)).text_color(t(idx::INTERACTIVE_TEXT_HOVER))))
-                .child(gpui::svg().path(crate::icons::path(glyph)).size(z(20.)).flex_none().text_color(t(if on { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::CHANNEL_ICON })))
-                .child(
-                    crate::ui::bidi::align(div(), &label)
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(z(16.))
-                        .line_height(z(28.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_ellipsis()
-                        .child(label),
-                ),
-        )
-    };
-    div()
-        .w_full()
-        .pt(z(12.))
-        .flex()
-        .flex_col()
-        .children(app.sel.guild.and_then(|g| {
-            let (n, on) = app.backend.guild_boosts(g)?;
-            let admin = crate::actions::has(app, Some(g), crate::actions::ADMINISTRATOR);
-            let menu: Option<BoostMenu> = admin.then(|| {
-                Box::new(move |pos: gpui::Point<gpui::Pixels>, w: &mut gpui::Window, _: &mut App| crate::ui::extra_menus::open(crate::ui::extra_menus::Target::BoostBar(g), pos, w)) as BoostMenu
-            });
-            boost_goal(n, on, boost_goal_max(&app.backend.guild_features(g)), Box::new(move |_: &mut gpui::Window, _: &mut App| crate::ui::boost_layer::open(g)), menu)
-        }))
-        .when(guide, |d| {
-            let ent = entity.clone();
-            d.child(
-                div()
-                    .id("g-guide-open")
-                    .on_click(move |_, _, cx| {
-                        ent.update(cx, |a, cx| {
-                            if let Some(g) = a.sel.guild {
-                                crate::ui::guide::open(a, g, cx);
-                            }
-                        })
-                    })
-                    .child(item("g-guide", "signpost", crate::t!("guild.top.guide"), guide_on)),
-            )
-        })
-        .child(
-            div()
-                .id("g-events-open")
-                .on_click(move |_, _, cx| {
-                    ev_entity.update(cx, |a, cx| {
-                        if let Some(g) = a.sel.guild {
-                            crate::ui::events::open(a, g, cx);
-                        }
-                    })
-                })
-                .child(item("g-events", "calendar", crate::t!("guild.top.events"), false)),
-        )
-        .when_some(browse, |d, label| {
-            let ent = entity.clone();
-            d.child(
-                div()
-                    .id("g-browse-open")
-                    .on_click(move |_, _, cx| {
-                        ent.update(cx, |a, cx| {
-                            if let Some(g) = a.sel.guild {
-                                crate::ui::community::open(a, g, cx);
-                            }
-                        })
-                    })
-                    .child(item("g-browse", "channel-browse", label, page_on)),
-            )
-        })
-        .when(member_safety, |d| d.child(item("g-members", "members", crate::t!("guild.top.members"), false)))
-        .child(
-            div()
-                .id("g-boosts-open")
-                .on_click(move |_, _, cx| {
-                    boost_entity.update(cx, |a, cx| {
-                        if let Some(g) = a.sel.guild {
-                            crate::ui::boost_layer::open(g);
-                            cx.notify();
-                        }
-                    })
-                })
-                .child(item("g-boosts", "boost", crate::t!("guild.top.boosts"), false)),
-        )
-        .child(div().mt(z(15.)).ml(z(20.)).mr(z(20.)).h(z(1.)).bg(t(idx::BORDER_SUBTLE)))
-        .child(div().h(z(12.)))
+    fn open_favorites_add(pos: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
+        crate::ui::nav_menus::open(crate::ui::nav_menus::Target::FavoritesAdd, pos, window)
+    }
+
+    fn open_boost_bar_menu(guild: Id, pos: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
+        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::BoostBar(guild), pos, window)
+    }
+
+    fn open_boost_layer(guild: Id) {
+        crate::ui::boost_layer::open(guild)
+    }
+
+    fn guild_permissions(&self, guild: Id) -> u64 {
+        self.backend.guild_permissions(guild)
+    }
+
+    fn channel_permissions(&self, channel: Id) -> Option<u64> {
+        self.backend.channel_permissions(channel)
+    }
+
+    fn overwrites_match(&self, a: Id, b: Id) -> Option<bool> {
+        self.backend.overwrites_match(a, b)
+    }
+
+    fn guild_channel_ids(&self, guild: Id) -> Vec<Id> {
+        self.guild_channels.get(&guild).cloned().unwrap_or_default()
+    }
+
+    fn favorites_guild() -> Id {
+        crate::ui::favorites::GUILD
+    }
+
+    fn batch_channel_update(&mut self, guild: Id, body: serde_json::Value, cx: &mut Context<Self>) {
+        self.blocked_write(crate::actions::guard::GuardedWrite::batch_channel_update(guild.0, body), cx);
+    }
+
+    fn guild_boosts(&self, guild: Id) -> Option<(u32, bool)> {
+        self.backend.guild_boosts(guild)
+    }
+
+    fn is_admin(&self, guild: Id) -> bool {
+        crate::actions::has(self, Some(guild), crate::actions::ADMINISTRATOR)
+    }
+
+    fn has_guide(features: &[String]) -> bool {
+        crate::ui::guide::has_guide(features)
+    }
+
+    fn guide_open(&self, cx: &App) -> bool {
+        crate::ui::guide::is_open(self, cx)
+    }
+
+    fn community_open(&self, cx: &App) -> bool {
+        crate::ui::community::is_open(self, cx)
+    }
+
+    fn open_guide(&mut self, guild: Id, cx: &mut Context<Self>) {
+        crate::ui::guide::open(self, guild, cx)
+    }
+
+    fn open_events(&mut self, guild: Id, cx: &mut Context<Self>) {
+        crate::ui::events::open(self, guild, cx)
+    }
+
+    fn open_community(&mut self, guild: Id, cx: &mut Context<Self>) {
+        crate::ui::community::open(self, guild, cx)
+    }
+
+    fn quest_probe() -> AnyElement {
+        crate::ui::quest_bar::host_probe()
+    }
+
+    fn quest_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        crate::ui::quest_bar::render(self, cx)
+    }
+
+    fn quest_overlay(&self, bottom: f32, inset: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
+        crate::ui::quest_bar::overlay(self, bottom, inset, cx)
+    }
+
+    fn voice_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        self.vc.voice_channel.is_some().then(|| crate::ui::voice_panel::voice_panel(self, cx).into_any_element())
+    }
+
+    fn clips_activity(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        self.clips.active().then(|| crate::clips::activity(self, cx).into_any_element())
+    }
 }
-
