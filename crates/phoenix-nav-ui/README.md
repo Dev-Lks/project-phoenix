@@ -18,6 +18,8 @@ Navigation pieces: guild rail and channel list drag and drop, guild badges.
 
 `switcher_view.rs`: the quick switcher overlay (results, rows, pro tip) generic over `SwitcherHost` (hover, activate, close).
 
+`src/channel_row_parts.rs` builds the data of one sidebar channel row (`channel_row_parts`, `is_rules_channel`) behind `ChannelRowHost: SidebarListHost`; phoenix-app only supplies avatars, names, tags and the a11y label in `ui/sidebar.rs`.
+
 ## Dependencies
 
 - Uses: `phoenix-backend`, `phoenix-model`, `phoenix-theme`.
