@@ -108,13 +108,13 @@ pub fn cozy_message_with<H: AppHost>(app: &H, m: &Message, pad_y: f32, cx: &mut 
     let name: SharedString = m
         .author_nick
         .clone()
-        .or_else(|| app.member_nick_in(guild, m.author))
+        .or_else(|| app.guild_nick(guild, m.author))
         .or_else(|| u.map(|u| u.display_name.clone()))
         .unwrap_or_else(|| phoenix_i18n::t!("common.unknown"));
     let (name_color, role_gradient) = app.author_role_style_in(guild, m.author);
     let name_color = name_color.map(c).unwrap_or_else(|| tk(idx::TEXT_STRONG));
     let role_dot = app.author_role_dot_in(guild, m.author);
-    let bot = u.is_some_and(|u| u.bot).then(|| app.bot_tag(u, false));
+    let bot = u.is_some_and(|u| u.bot).then(|| app.bot_tag_chip(u, false));
     let reply = reply_line(app, m, guild);
     let open_author = app.open_user_click(m.author, m.channel, cx);
     let deco = app.avatar_deco(u, 40. * phoenix_theme::zoom());
@@ -159,7 +159,7 @@ pub fn cozy_message_with<H: AppHost>(app: &H, m: &Message, pad_y: f32, cx: &mut 
                     .hover(|s| s.underline())
                     .on_click(open_author)
                     .children(dot.map(|d| div().flex_none().mr(z(4.)).child(d)))
-                    .child(app.role_name(name, u, 16., guild.is_some(), role_gradient)),
+                    .child(app.role_name_label(name, u, 16., guild.is_some(), role_gradient)),
                 )
                 .children(tag)
                 .children(role_icon)
@@ -176,7 +176,7 @@ pub fn reply_line<H: AppHost>(app: &H, m: &Message, guild: Option<Id>) -> Option
     m.reply_to?;
     let (ru, nick, text) = match &m.reply_preview {
         Some((a, nick, text)) => {
-            (app.member_user(guild, *a), nick.clone().or_else(|| app.member_nick_in(guild, *a)), app.reply_preview_text(text))
+            (app.member_user(guild, *a), nick.clone().or_else(|| app.guild_nick(guild, *a)), app.reply_preview_text(text))
         }
         None => (None, None, phoenix_i18n::t!("chat.reply_deleted")),
     };
@@ -191,7 +191,7 @@ pub fn reply_line<H: AppHost>(app: &H, m: &Message, guild: Option<Id>) -> Option
     let (key, trailing) = if m.reply_preview.is_some() { app.reply_placeholder(m, text.is_empty()) } else { (None, None) };
     let empty = m.reply_preview.is_none() || key.is_some();
     let text = key.map_or(text, |k| phoenix_i18n::t!(k));
-    let bot = ru.is_some_and(|u| u.bot).then(|| app.bot_tag(ru, true));
+    let bot = ru.is_some_and(|u| u.bot).then(|| app.bot_tag_chip(ru, true));
     let label = app.emoji_text_label(text, 14.);
     Some(
         div()
@@ -219,7 +219,7 @@ pub fn reply_line<H: AppHost>(app: &H, m: &Message, guild: Option<Id>) -> Option
             .children(bot)
             .child(
                 phoenix_text::fonts::styled_name(div().flex_none().font_weight(FontWeight::MEDIUM).text_color(color).opacity(0.64), ru, false)
-                    .child(app.role_name(name.into(), ru, 14., guild.is_some(), gradient)),
+                    .child(app.role_name_label(name.into(), ru, 14., guild.is_some(), gradient)),
             )
             .when_some(ru.and_then(|u| u.tag.clone()), |d, tg| d.child(app.reply_server_tag(&tg)))
             .child(
