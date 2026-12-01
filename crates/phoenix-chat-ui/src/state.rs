@@ -12,7 +12,7 @@ pub struct EditState {
     pub id: Id,
     pub channel: Id,
     pub input: Entity<gpui_component::input::TextareaState>,
-    _sub: Subscription,
+    pub _sub: Subscription,
 }
 
 #[derive(Clone, Copy)]
@@ -32,7 +32,7 @@ pub struct ThreadPanel {
     pub thread: ThreadRef,
     pub input: Entity<InputState>,
     pub uploads: Vec<PendingFile>,
-    _sub: Subscription,
+    pub _sub: Subscription,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
