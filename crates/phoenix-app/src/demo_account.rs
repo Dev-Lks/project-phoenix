@@ -1,3 +1,4 @@
+pub use phoenix_api::offline::active;
 use std::cell::RefCell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -36,10 +37,6 @@ pub fn enabled() -> bool {
 
 pub fn shown() -> bool {
     enabled() && active()
-}
-
-pub fn active() -> bool {
-    phoenix_api::offline::active()
 }
 
 pub fn start_offline() {

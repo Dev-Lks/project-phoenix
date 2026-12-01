@@ -1,4 +1,5 @@
 pub use phoenix_chat_ui::composer::*;
+use phoenix_chat_ui::composer_input::can_attach;
 use gpui::{Context, IntoElement, SharedString, Window, prelude::*};
 
 use super::state::{EmojiTarget, Tray};
@@ -54,10 +55,6 @@ fn upload_tray(app: &PhoenixApp, which: Tray, cx: &mut Context<PhoenixApp>) -> O
         remove: |a: &mut PhoenixApp, which, ix, cx| a.remove_upload(which, ix, cx),
     };
     Some(phoenix_chat_ui::composer_bars::upload_tray(which, files.iter().enumerate().filter(|(_, f)| !super::announce::is_hero(hero_ch, f)), events, cx))
-}
-
-fn can_attach(app: &PhoenixApp) -> bool {
-    phoenix_chat_ui::composer_input::can_attach(app)
 }
 
 fn attach_click(a: &mut PhoenixApp, ev: &gpui::ClickEvent, cx: &mut Context<PhoenixApp>) {

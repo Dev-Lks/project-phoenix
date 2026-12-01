@@ -1,3 +1,4 @@
+pub(crate) use phoenix_search_ui::filters::calendar_box;
 use gpui::{AnyElement, Context, SharedString, Window};
 
 use crate::{
@@ -70,10 +71,6 @@ pub(crate) fn channel_options(app: &PhoenixApp, q: &str) -> Vec<(ChannelKind, Sh
 
 pub fn open(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     phoenix_search_ui::filters::open(&props(app), window, cx);
-}
-
-pub(crate) fn calendar_box(spec: CalSpec, on_month: OnMonth, on_day: OnDay, cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
-    phoenix_search_ui::filters::calendar_box(spec, on_month, on_day, cx)
 }
 
 pub fn render(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
