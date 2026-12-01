@@ -633,6 +633,28 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         PhoenixApp::open_profile_settings(self, cx);
     }
 
+    fn set_keybind_channel(&mut self, keybind: u64, channel: Id, cx: &mut Context<Self>) {
+        crate::keybinds::edit(self, keybind, |b| b.channel = Some(channel.0), cx);
+    }
+
+    fn set_voice_switch_warn(&mut self, warn: bool, cx: &mut Context<Self>) {
+        crate::ui::settings::update_local(
+            self,
+            |p| {
+                p.ui.insert("vo-switch-warn".into(), u64::from(warn));
+            },
+            cx,
+        );
+    }
+
+    fn enter_voice_channel(&mut self, channel: Id, cx: &mut Context<Self>) {
+        PhoenixApp::enter_voice_channel(self, channel, cx);
+    }
+
+    fn channel_kind_icon(kind: crate::model::ChannelKind) -> crate::ui::Icon {
+        crate::ui::sidebar::channel_icon(kind)
+    }
+
     fn open_emoji_field(&mut self, field: phoenix_modals_ui::host::Field, window: &mut Window, cx: &mut Context<Self>) {
         crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::Field(field), window, cx);
     }

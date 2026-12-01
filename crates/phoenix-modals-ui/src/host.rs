@@ -42,6 +42,10 @@ pub trait ModalsHost: AppHost {
     #[allow(clippy::too_many_arguments)]
     fn create_channel(&mut self, guild: Id, parent: Option<Id>, kind: phoenix_model::ChannelKind, name: String, private: bool, members: Vec<(Id, u8)>, cx: &mut Context<Self>);
     fn save_nickname(&mut self, cx: &mut Context<Self>);
+    fn set_keybind_channel(&mut self, keybind: u64, channel: Id, cx: &mut Context<Self>);
+    fn set_voice_switch_warn(&mut self, warn: bool, cx: &mut Context<Self>);
+    fn enter_voice_channel(&mut self, channel: Id, cx: &mut Context<Self>);
+    fn channel_kind_icon(kind: phoenix_model::ChannelKind) -> phoenix_ui_kit::icon::Icon;
     fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)>;
     fn open_profile_settings(&mut self, cx: &mut Context<Self>);
     fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>);
