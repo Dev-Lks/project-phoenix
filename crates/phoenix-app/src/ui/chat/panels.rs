@@ -1075,8 +1075,6 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
 }
 
 pub fn new_messages_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    use crate::{theme::generated::idx, ui::chat::tk};
-    use gpui::px;
     let crate::ui::chat::state::NewMessages { count: n, since: ts, estimated } = app.chat.new_messages?;
     let today = chrono::TimeZone::timestamp_opt(&chrono::Local, ts, 0)
         .single()
@@ -1093,66 +1091,18 @@ pub fn new_messages_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Optio
     } else {
         crate::t!("chat.new_since_many", n = n, since = since)
     };
+    let (j, r) = (cx.entity().downgrade(), cx.entity().downgrade());
     Some(
-        div()
-            .id("new-messages-bar")
-            .absolute()
-            .top_0()
-            .left(z(8.))
-            .right(z(16.))
-            .h(z(32.))
-            .px(z(16.))
-            .rounded_b(z(8.))
-            .border_1()
-            .border_color(tk(idx::BORDER_SUBTLE))
-            .bg(tk(idx::BRAND_500))
-            .shadow(vec![gpui::BoxShadow {
-                color: gpui::hsla(0., 0., 0., 0.2),
-                offset: gpui::point(px(0.), px(1.)),
-                blur_radius: px(0.),
-                spread_radius: px(0.),
-                inset: false,
-            }])
-            .flex()
-            .items_center()
-            .text_size(z(14.))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(tk(idx::WHITE))
-            .child(
-                div()
-                    .id("new-messages-jump")
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .pl(z(4.))
-                    .pr(z(12.))
-                    .cursor_pointer()
-                    .on_click(cx.listener(|a, _, w, cx| a.jump_to_first_unread(w, cx)))
-                    .child(div().truncate().child(text)),
-            )
-            .child(
-                div()
-                    .id("mark-read")
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .py(z(4.))
-                    .pl(z(4.))
-                    .pr(z(8.))
-                    .rounded(z(8.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .cursor_pointer()
-                    .hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
-                    .on_click(cx.listener(|a, _, _, cx| {
-                        cx.stop_propagation();
-                        a.mark_channel_read(cx)
-                    }))
-                    .child(crate::t!("menu.mark_read"))
-                    .child(gpui::svg().path(crate::icons::path("chat-check")).flex_none().size(z(16.)).ml(z(8.)).mt(z(-1.)).text_color(tk(idx::WHITE))),
-            )
-            .into_any_element(),
+        phoenix_chat_ui::bars::NewMessagesBar::new(
+            text,
+            move |w, cx| {
+                j.update(cx, |a, cx| a.jump_to_first_unread(w, cx)).ok();
+            },
+            move |_, cx| {
+                r.update(cx, |a, cx| a.mark_channel_read(cx)).ok();
+            },
+        )
+        .into_any_element(),
     )
 }
 
@@ -1161,61 +1111,17 @@ pub fn jump_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEle
     if !scrolled_up {
         return None;
     }
-    use crate::theme::{generated::idx, tok};
     let reply = app.chat.reply_return.filter(|(ch, _)| Some(*ch) == app.sel.channel);
-    let go = move |a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| match reply {
-        Some((ch, msg)) => a.jump_to_message(ch, msg, cx),
-        None => a.jump_to_present(cx),
-    };
+    let e = cx.entity().downgrade();
     Some(
-        div()
-            .absolute()
-            .bottom(z(20.))
-            .left_0()
-            .right(z(16.))
-            .flex()
-            .justify_center()
-            .child(
-                div()
-                    .id("jump-present")
-                    .min_w(z(284.))
-                    .min_h(z(44.))
-                    .py(z(8.))
-                    .px(z(12.))
-                    .rounded(z(16.))
-                    .border_1()
-                    .border_color(c(tok(idx::BORDER_NORMAL)))
-                    .bg(c(tok(idx::BACKGROUND_SURFACE_HIGHEST)))
-                    .shadow(crate::ui::inbox::shadow_medium())
-                    .cursor_pointer()
-                    .flex()
-                    .items_center()
-                    .text_color(c(tok(idx::TEXT_DEFAULT)))
-                    .on_click(cx.listener(move |a, _, _, cx| go(a, cx)))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .pl(z(4.))
-                            .pr(z(12.))
-                            .text_size(z(14.))
-                            .line_height(z(18.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .whitespace_nowrap()
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .child(if reply.is_some() { crate::t!("chat.viewing_reply") } else { crate::t!("chat.older") }),
-                    )
-                    .child(
-                        crate::ui::controls::button_sm(
-                            "jump-present-btn",
-                            if reply.is_some() { crate::t!("chat.jump_original") } else { crate::t!("chat.jump_present") },
-                            crate::ui::controls::BtnKind::Primary,
-                        )
-                        .on_click(cx.listener(move |a, _, _, cx| go(a, cx))),
-                    ),
-            )
-            .into_any_element(),
+        phoenix_chat_ui::bars::JumpBar::new(reply.is_some(), move |_, cx| {
+            e.update(cx, |a, cx| match reply {
+                Some((ch, msg)) => a.jump_to_message(ch, msg, cx),
+                None => a.jump_to_present(cx),
+            })
+            .ok();
+        })
+        .into_any_element(),
     )
 }
 
