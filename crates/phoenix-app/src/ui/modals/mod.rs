@@ -33,7 +33,12 @@ pub mod report;
 pub mod report_raid;
 pub mod server_settings;
 pub use phoenix_modals_ui::settings_form;
-pub mod settings_layout;
+pub mod settings_layout {
+    pub use phoenix_modals_ui::settings_layout::*;
+
+    pub type Act = phoenix_modals_ui::settings_layout::Act<crate::app::PhoenixApp>;
+    pub type Pick = phoenix_modals_ui::settings_layout::Pick<crate::app::PhoenixApp>;
+}
 pub mod stream_feedback {
     pub use phoenix_modals_ui::stream_feedback::*;
 
@@ -532,6 +537,14 @@ fn form(f: &Form, cx: &mut Context<PhoenixApp>) -> AnyElement {
 }
 
 impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
+    fn viewport_w_css() -> f32 {
+        crate::ui::title_bar::viewport_w_css()
+    }
+
+    fn admin(&mut self, call: phoenix_api::rest::guild_manage::AdminCall, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<serde_json::Value, String>, &mut Context<Self>) + 'static) {
+        PhoenixApp::admin(self, call, cx, done);
+    }
+
     fn admin_toast(&mut self, call: phoenix_api::rest::guild_manage::AdminCall, ok: Option<SharedString>, cx: &mut Context<Self>) {
         PhoenixApp::admin_toast(self, call, ok, cx);
     }

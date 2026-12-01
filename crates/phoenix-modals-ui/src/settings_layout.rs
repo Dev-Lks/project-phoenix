@@ -2,13 +2,11 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 
-use crate::{
-    actions::close_modal,
-    app::PhoenixApp,
-    theme::{c, generated::idx, tok, z},
-};
+use phoenix_theme::{c, generated::idx, tok, z};
 
-pub type Pick = Rc<dyn Fn(usize, &mut PhoenixApp, &mut Context<PhoenixApp>)>;
+use crate::host::ModalsHost;
+
+pub type Pick<H> = Rc<dyn Fn(usize, &mut H, &mut Context<H>)>;
 
 pub enum SideItem {
     Header(SharedString),
@@ -18,7 +16,7 @@ pub enum SideItem {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn side_item(n: usize, label: SharedString, index: usize, danger: bool, icon: Option<&'static str>, external: bool, on: bool, pick: Pick, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn side_item<H: ModalsHost>(n: usize, label: SharedString, index: usize, danger: bool, icon: Option<&'static str>, external: bool, on: bool, pick: Pick<H>, cx: &mut Context<H>) -> AnyElement {
     let fg = if danger {
         idx::TEXT_FEEDBACK_CRITICAL
     } else if on {
@@ -63,14 +61,14 @@ fn side_item(n: usize, label: SharedString, index: usize, danger: bool, icon: Op
         }))
         .children(icon.map(|i| {
             gpui::svg()
-                .path(crate::icons::path(i))
+                .path(phoenix_theme::icons::path(i))
                 .flex_none()
                 .size(z(20.))
                 .text_color(c(tok(fg)))
                 .group_hover(SharedString::from(format!("settings-side-{n}")), move |s| s.text_color(c(tok(hover_fg))))
         }))
         .child(div().flex_1().min_w_0().truncate().child(label))
-        .when(external, |d| d.child(gpui::svg().path(crate::icons::path("viewer/open")).flex_none().size(z(16.)).text_color(c(tok(fg)))))
+        .when(external, |d| d.child(gpui::svg().path(phoenix_theme::icons::path("viewer/open")).flex_none().size(z(16.)).text_color(c(tok(fg)))))
         .into_any_element()
 }
 
@@ -92,7 +90,7 @@ fn side_header(icon: Option<&'static str>, name: SharedString, category: Option<
                 .line_height(z(18.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(c(tok(idx::TEXT_MUTED)))
-                .children(icon.map(|i| gpui::svg().path(crate::icons::path(i)).flex_none().self_center().mr(z(4.)).size(z(12.)).text_color(c(tok(idx::TEXT_MUTED)))))
+                .children(icon.map(|i| gpui::svg().path(phoenix_theme::icons::path(i)).flex_none().self_center().mr(z(4.)).size(z(12.)).text_color(c(tok(idx::TEXT_MUTED)))))
                 .child(div().flex_shrink(1.).min_w_0().truncate().child(name))
                 .children(category.map(|cat| {
                     div()
@@ -110,7 +108,7 @@ fn side_header(icon: Option<&'static str>, name: SharedString, category: Option<
         .into_any_element()
 }
 
-pub fn close_tools(cx: &mut Context<PhoenixApp>) -> gpui::Div {
+pub fn close_tools<H: ModalsHost>(cx: &mut Context<H>) -> gpui::Div {
     div()
         .flex()
         .flex_col()
@@ -131,13 +129,13 @@ pub fn close_tools(cx: &mut Context<PhoenixApp>) -> gpui::Div {
                 .cursor_pointer()
                 .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))).border_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))).text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
                 .active(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_ACTIVE))).border_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))).text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))))
-                .on_click(cx.listener(|_, _, _, cx| {
-                    if !crate::ui::unsaved::block() {
-                        close_modal();
+                .on_click(cx.listener(|h, _, _, cx| {
+                    if !phoenix_ui_kit::unsaved::block() {
+                        h.close_modal(cx);
                     }
                     cx.notify();
                 }))
-                .child(gpui::svg().path(crate::icons::path("close-small")).size(z(18.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).group_hover("settings-close", |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))),
+                .child(gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(18.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).group_hover("settings-close", |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))),
         )
         .child(
             div()
@@ -156,41 +154,41 @@ pub fn page_title(t: SharedString) -> gpui::Div {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn overlay(id: &'static str, side_items: Vec<SideItem>, selected: usize, pick: Pick, title: SharedString, content: AnyElement, notice: Option<AnyElement>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn overlay<H: ModalsHost>(id: &'static str, side_items: Vec<SideItem>, selected: usize, pick: Pick<H>, title: SharedString, content: AnyElement, notice: Option<AnyElement>, cx: &mut Context<H>) -> AnyElement {
     overlay_ex(id, side_items, selected, pick, title, content, notice, false, None, false, cx)
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn overlay_fixed(id: &'static str, side_items: Vec<SideItem>, selected: usize, pick: Pick, content: AnyElement, notice: Option<AnyElement>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn overlay_fixed<H: ModalsHost>(id: &'static str, side_items: Vec<SideItem>, selected: usize, pick: Pick<H>, content: AnyElement, notice: Option<AnyElement>, cx: &mut Context<H>) -> AnyElement {
     overlay_ex(id, side_items, selected, pick, SharedString::default(), content, notice, true, None, true, cx)
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn overlay_with(id: &'static str, side_items: Vec<SideItem>, selected: usize, pick: Pick, title: SharedString, content: AnyElement, notice: Option<AnyElement>, extra: Option<AnyElement>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn overlay_with<H: ModalsHost>(id: &'static str, side_items: Vec<SideItem>, selected: usize, pick: Pick<H>, title: SharedString, content: AnyElement, notice: Option<AnyElement>, extra: Option<AnyElement>, cx: &mut Context<H>) -> AnyElement {
     overlay_ex(id, side_items, selected, pick, title, content, notice, false, extra, false, cx)
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn overlay_wide(id: &'static str, side_items: Vec<SideItem>, selected: usize, pick: Pick, content: AnyElement, notice: Option<AnyElement>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn overlay_wide<H: ModalsHost>(id: &'static str, side_items: Vec<SideItem>, selected: usize, pick: Pick<H>, content: AnyElement, notice: Option<AnyElement>, cx: &mut Context<H>) -> AnyElement {
     overlay_ex(id, side_items, selected, pick, SharedString::default(), content, notice, true, None, false, cx)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn overlay_ex(
+fn overlay_ex<H: ModalsHost>(
     id: &'static str,
     side_items: Vec<SideItem>,
     selected: usize,
-    pick: Pick,
+    pick: Pick<H>,
     title: SharedString,
     content: AnyElement,
     notice: Option<AnyElement>,
     wide: bool,
     extra: Option<AnyElement>,
     fixed: bool,
-    cx: &mut Context<PhoenixApp>,
+    cx: &mut Context<H>,
 ) -> AnyElement {
     let pick = guarded_pick(pick);
-    crate::ui::unsaved::end();
+    phoenix_ui_kit::unsaved::end();
     let notice = notice.or_else(leaving_bar);
     let mut side = div().flex_1().min_w_0().overflow_hidden().flex().flex_col();
     for (n, it) in side_items.into_iter().enumerate() {
@@ -201,7 +199,7 @@ fn overlay_ex(
             SideItem::Item { label, index, danger, icon, external } => side_item(n, label, index, danger, icon, external, index == selected, pick.clone(), cx),
         });
     }
-    let narrow = is_narrow(crate::ui::title_bar::viewport_w_css());
+    let narrow = is_narrow(H::viewport_w_css());
     let column = |body: Option<AnyElement>| {
         div()
             .when(!narrow, |d| d.flex_grow(1.).flex_shrink(1.).min_w(z(460.)).when(!wide, |d| d.max_w(z(740.))))
@@ -222,7 +220,7 @@ fn overlay_ex(
             .flex()
             .items_start()
             .overflow_y_scroll()
-            .track_scroll(&crate::ui::chat::scrollbar::handle_n(id, 1))
+            .track_scroll(&phoenix_ui_kit::scrollbar::handle_n(id, 1))
             .when(narrow, |d| d.pr(z(16.)))
             .child(column(Some(body)))
             .when(!narrow, |d| d.child(div().flex_none().w(z(36.)).mr(z(21.))))
@@ -251,9 +249,9 @@ fn overlay_ex(
         .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
         .child(scroller)
         .child(tools)
-        .when(!fixed, |d| d.children(crate::ui::chat::scrollbar::bar_for_n(id, 1, crate::ui::chat::scrollbar::Bar::Auto)))
+        .when(!fixed, |d| d.children(phoenix_ui_kit::scrollbar::bar_for_n(id, 1, phoenix_ui_kit::scrollbar::Bar::Auto)))
         .children(notice.map(|n| div().absolute().bottom_0().left_0().right(z(71.)).max_w(z(740.)).px(z(20.)).pb(z(20.)).child(n)));
-    let sidebar_region = crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::ThinFade)
+    let sidebar_region = phoenix_ui_kit::scrollbar::host(phoenix_ui_kit::scrollbar::Bar::ThinFade)
         .flex_grow(1.)
         .when(!narrow, |d| d.flex_shrink_0().flex_basis(z(264.)))
         .when(narrow, |d| d.flex_shrink(1.).flex_basis(gpui::relative(0.3)).min_w_0())
@@ -268,11 +266,11 @@ fn overlay_ex(
                 .items_start()
                 .pr(z(8.))
                 .overflow_y_scroll()
-                .track_scroll(&crate::ui::chat::scrollbar::handle_n(id, 2))
+                .track_scroll(&phoenix_ui_kit::scrollbar::handle_n(id, 2))
                 .child(div().flex_none().when(narrow, |d| d.w_full()).when(!narrow, |d| d.w(z(264.))).py(z(60.)).pl(z(20.)).pr(z(6.)).flex().child(side)),
         )
-        .children(crate::ui::chat::scrollbar::bar_for_n(id, 2, crate::ui::chat::scrollbar::Bar::ThinFade));
-    crate::media::lru::deferred_full(crate::ui::popout_motion::layer(
+        .children(phoenix_ui_kit::scrollbar::bar_for_n(id, 2, phoenix_ui_kit::scrollbar::Bar::ThinFade));
+    phoenix_media::lru::deferred_full(phoenix_ui_kit::popout_motion::layer(
         id,
         div()
             .id(id)
@@ -295,9 +293,9 @@ pub fn is_narrow(viewport_css: f32) -> bool {
     viewport_css > 0. && viewport_css < 780.
 }
 
-pub type Act = Rc<dyn Fn(&mut PhoenixApp, &mut Window, &mut Context<PhoenixApp>)>;
+pub type Act<H> = Rc<dyn Fn(&mut H, &mut Window, &mut Context<H>)>;
 
-pub fn unsaved_bar(reset: Act, save: Act, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn unsaved_bar<H: ModalsHost>(reset: Act<H>, save: Act<H>, cx: &mut Context<H>) -> AnyElement {
     unsaved_bar_with(BarText::default(), reset, Some(save), cx)
 }
 
@@ -309,11 +307,11 @@ pub struct BarText {
     pub save_disabled: bool,
 }
 
-pub fn unsaved_bar_with(text: BarText, reset: Act, save: Option<Act>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn unsaved_bar_with<H: ModalsHost>(text: BarText, reset: Act<H>, save: Option<Act<H>>, cx: &mut Context<H>) -> AnyElement {
     let critical = text.error.is_some();
-    let message = text.error.or(text.message).unwrap_or_else(|| crate::t!("admin.unsaved"));
-    crate::ui::unsaved::mark(message.clone());
-    let save_label = text.save.unwrap_or_else(|| crate::t!("admin.save_changes"));
+    let message = text.error.or(text.message).unwrap_or_else(|| phoenix_i18n::t!("admin.unsaved"));
+    phoenix_ui_kit::unsaved::mark(message.clone());
+    let save_label = text.save.unwrap_or_else(|| phoenix_i18n::t!("admin.save_changes"));
     let save_disabled = text.save_disabled;
     type Click = Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App)>;
     let on_reset: Click = Rc::new(cx.listener(move |a, _, w, cx| {
@@ -326,7 +324,7 @@ pub fn unsaved_bar_with(text: BarText, reset: Act, save: Option<Act>, cx: &mut C
             cx.notify();
         })) as Click
     });
-    let paint: crate::ui::unsaved::Paint = Rc::new(move |p| {
+    let paint: phoenix_ui_kit::unsaved::Paint = Rc::new(move |p| {
         let on_reset = on_reset.clone();
         bar_frame(message.clone(), p)
             .child(
@@ -348,10 +346,10 @@ pub fn unsaved_bar_with(text: BarText, reset: Act, save: Option<Act>, cx: &mut C
             )
             .into_any_element()
     });
-    crate::ui::unsaved::animate(paint, critical)
+    phoenix_ui_kit::unsaved::animate(paint, critical)
 }
 
-fn bar_frame(message: SharedString, p: crate::ui::unsaved::Palette) -> gpui::Div {
+fn bar_frame(message: SharedString, p: phoenix_ui_kit::unsaved::Palette) -> gpui::Div {
     div()
         .pt(z(10.))
         .pb(z(10.))
@@ -370,7 +368,7 @@ fn bar_frame(message: SharedString, p: crate::ui::unsaved::Palette) -> gpui::Div
 }
 
 fn reset_link() -> gpui::Div {
-    div().h(z(32.)).flex().items_center().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::BRAND_360))).child(crate::t!("admin.reset"))
+    div().h(z(32.)).flex().items_center().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::BRAND_360))).child(phoenix_i18n::t!("admin.reset"))
 }
 
 fn save_button(label: SharedString) -> gpui::Div {
@@ -391,12 +389,12 @@ fn save_button(label: SharedString) -> gpui::Div {
 }
 
 fn leaving_bar() -> Option<AnyElement> {
-    crate::ui::unsaved::ghost(|message, p| bar_frame(message, p).child(div().flex_none().flex().justify_end().gap(z(10.)).child(reset_link()).child(save_button(crate::t!("admin.save_changes")))).into_any_element())
+    phoenix_ui_kit::unsaved::ghost(|message, p| bar_frame(message, p).child(div().flex_none().flex().justify_end().gap(z(10.)).child(reset_link()).child(save_button(phoenix_i18n::t!("admin.save_changes")))).into_any_element())
 }
 
-pub fn guarded_pick(pick: Pick) -> Pick {
+pub fn guarded_pick<H: ModalsHost>(pick: Pick<H>) -> Pick<H> {
     Rc::new(move |i, a, cx| {
-        if crate::ui::unsaved::block() {
+        if phoenix_ui_kit::unsaved::block() {
             cx.notify();
             return;
         }
@@ -430,10 +428,10 @@ pub fn link_btn(id: impl Into<gpui::ElementId>, t: SharedString, danger: bool) -
 mod tests {
     #[test]
     fn the_split_layout_starts_below_780_css_px() {
-        assert!(super::is_narrow(779.));
-        assert!(super::is_narrow(640.));
-        assert!(!super::is_narrow(780.));
-        assert!(!super::is_narrow(1280.));
-        assert!(!super::is_narrow(0.));
+        assert!(is_narrow(779.));
+        assert!(is_narrow(640.));
+        assert!(!is_narrow(780.));
+        assert!(!is_narrow(1280.));
+        assert!(!is_narrow(0.));
     }
 }

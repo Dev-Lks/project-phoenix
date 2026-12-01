@@ -4,7 +4,7 @@ use gpui::{Context, SharedString};
 use phoenix_api::rest::guild_manage::AdminCall;
 use serde_json::Value;
 
-use crate::{app::PhoenixApp, ui::modals::settings_layout::BarText};
+use crate::{host::ModalsHost, settings_layout::BarText};
 
 #[derive(Default)]
 struct Batch {
@@ -98,14 +98,14 @@ pub fn reply(
     })
 }
 
-pub type Done = Box<dyn FnOnce(&mut PhoenixApp, Vec<Value>, &mut Context<PhoenixApp>)>;
+pub type Done<H> = Box<dyn FnOnce(&mut H, Vec<Value>, &mut Context<H>)>;
 
-pub fn commit(
-    app: &mut PhoenixApp,
+pub fn commit<H: ModalsHost>(
+    app: &mut H,
     key: &str,
     calls: Vec<AdminCall>,
-    done: impl FnOnce(&mut PhoenixApp, Vec<Value>, &mut Context<PhoenixApp>) + 'static,
-    cx: &mut Context<PhoenixApp>,
+    done: impl FnOnce(&mut H, Vec<Value>, &mut Context<H>) + 'static,
+    cx: &mut Context<H>,
 ) {
     if calls.is_empty() {
         clear(key);
@@ -116,7 +116,7 @@ pub fn commit(
     if !begin(key, calls.len()) {
         return;
     }
-    let done: Rc<RefCell<Option<Done>>> = Rc::new(RefCell::new(Some(Box::new(done))));
+    let done: Rc<RefCell<Option<Done<H>>>> = Rc::new(RefCell::new(Some(Box::new(done))));
     for (i, call) in calls.into_iter().enumerate() {
         let key = key.to_owned();
         let done = done.clone();
@@ -128,7 +128,7 @@ pub fn commit(
                     }
                 }
                 Some(Err(_)) => {
-                    crate::ui::unsaved::block();
+                    phoenix_ui_kit::unsaved::block();
                 }
                 None => {}
             }

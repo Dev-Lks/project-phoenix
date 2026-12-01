@@ -5,7 +5,7 @@ pub mod role_picker;
 pub mod guild_template;
 pub mod a11y;
 pub mod region;
-pub mod save_batch;
+pub use phoenix_modals_ui::save_batch;
 pub use phoenix_ui_kit::unsaved;
 pub use phoenix_ui_kit::spinner;
 pub mod boot;
@@ -136,7 +136,7 @@ pub mod quests_page;
 pub mod shop_catalog;
 pub mod shop_page;
 pub mod emoji_text;
-pub mod file_pick;
+pub use phoenix_modals_ui::file_pick;
 pub mod shake;
 
 use crate::theme::z;
