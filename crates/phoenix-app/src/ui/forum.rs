@@ -231,7 +231,7 @@ impl PhoenixApp {
             match_all: v.match_all,
         };
         self.parity_request(req, cx, move |a, res, cx| {
-            let waiting_for_session = a.logging_in;
+            let waiting_for_session = a.login.busy;
             let v = a.parity.forums.entry(forum).or_default();
             if v.generation != generation {
                 return;

@@ -111,7 +111,7 @@ pub fn stable(app: &PhoenixApp) -> bool {
         return false;
     }
     if app.screen == Screen::Login {
-        return !app.logging_in;
+        return !app.login.busy;
     }
     let text_like = |ch: crate::model::Id| {
         app.channels.get(&ch).is_none_or(|c| {

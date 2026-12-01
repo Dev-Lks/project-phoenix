@@ -48,9 +48,9 @@ pub fn end(a: &mut PhoenixApp) {
     a.login_ui.qr_retry_gen += 1;
     a.login_ui.mfa = Default::default();
     a.login_ui.reveal_password = false;
-    a.login_mfa_step = false;
-    a.login_account = None;
-    a.login_error = None;
+    a.login.mfa_step = false;
+    a.login.account = None;
+    a.login.error = None;
 }
 
 pub fn sync(a: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) {
@@ -61,14 +61,14 @@ pub fn sync(a: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         return;
     }
     a.login_ui.clear_fields = false;
-    for f in [a.login_email.clone(), a.login_password.clone(), a.login_mfa.clone()] {
+    for f in [a.login.email.clone(), a.login.password.clone(), a.login.mfa.clone()] {
         f.update(cx, |s, cx| s.set_value("", window, cx));
     }
-    a.login_password.update(cx, |s, cx| s.set_masked(true, window, cx));
+    a.login.password.update(cx, |s, cx| s.set_masked(true, window, cx));
 }
 
 fn form(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let err: Option<&str> = app.login_error.as_ref().map(AsRef::<str>::as_ref);
+    let err: Option<&str> = app.login.error.as_ref().map(AsRef::<str>::as_ref);
     let (err_login, err_password) = match err.and_then(BackendError::field_errors) {
         Some(fields) => fields,
         None => (err, err),
@@ -85,7 +85,7 @@ fn form(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -> gpui
                 .flex()
                 .flex_col()
                 .child(login::label(crate::t!("login.email")))
-                .child(login::field(&app.login_email, 44., 10., err_login.is_some(), None, window, cx))
+                .child(login::field(&app.login.email, 44., 10., err_login.is_some(), None, window, cx))
                 .children(login::error_line(err_login)),
         )
         .child(
@@ -93,7 +93,7 @@ fn form(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -> gpui
                 .flex()
                 .flex_col()
                 .child(login::label(crate::t!("login.password")))
-                .child(login::field(&app.login_password, 40., 12., err_password.is_some(), Some(reveal), window, cx))
+                .child(login::field(&app.login.password, 40., 12., err_password.is_some(), Some(reveal), window, cx))
                 .children(login::error_line(err_password))
                 .child(div().mt(z(4.)).flex().child(login::text_link("addacct-forgot", crate::t!("login.forgot")))),
         )
@@ -101,17 +101,17 @@ fn form(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -> gpui
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let close = close_action(cx);
-    if app.login_mfa_step {
+    if app.login.mfa_step {
         return crate::ui::modal::frame("addacct-mfa", close, crate::ui::login_mfa::render(app, window, cx));
     }
-    match app.login_account {
+    match app.login.account {
         Some(AccountStatus::PhoneAuthorization) => return crate::ui::modal::frame("addacct-gate", close, crate::ui::login_gate::phone_form(app, window, cx)),
         Some(s @ (AccountStatus::Disabled | AccountStatus::ScheduledForDeletion)) => return crate::ui::modal::frame("addacct-gate", close, login::account_status(app, s, cx)),
         _ => {}
     }
     let body = div().pb(z(8.)).flex().items_center().gap(z(32.)).child(form(app, window, cx)).child(login::qr_panel(app, cx));
     let back_btn = button("addacct-back", crate::t!("addacct.back"), BtnKind::Secondary).on_click(cx.listener(|a, _, _, cx| back(a, cx)));
-    let label: SharedString = if app.logging_in { "…".into() } else { crate::t!("addacct.continue") };
+    let label: SharedString = if app.login.busy { "…".into() } else { crate::t!("addacct.continue") };
     let go = button("addacct-continue", label, BtnKind::Primary).on_click(cx.listener(|a, _, w, cx| a.submit_login(w, cx)));
     let footer = div().w_full().flex().items_center().justify_between().child(back_btn).child(go);
     crate::ui::modals::card_with(WIDTH, crate::t!("addacct.title"), Some(crate::t!("addacct.subtitle")), body.into_any_element(), Some(footer.into_any_element()), close)
@@ -125,8 +125,8 @@ mod tests {
     use crate::{app::Screen, mock::MockBackend};
 
     fn type_login(app: &mut PhoenixApp, who: &str, window: &mut Window, cx: &mut Context<PhoenixApp>) {
-        app.login_email.update(cx, |s, cx| s.set_value(who, window, cx));
-        app.login_password.update(cx, |s, cx| s.set_value("pw", window, cx));
+        app.login.email.update(cx, |s, cx| s.set_value(who, window, cx));
+        app.login.password.update(cx, |s, cx| s.set_value("pw", window, cx));
         app.submit_login(window, cx);
     }
 
@@ -164,13 +164,13 @@ mod tests {
             .update(cx, |app, window, cx| {
                 let me = app.me.id;
                 app.add_account(cx);
-                app.login_email.update(cx, |s, cx| s.set_value("other@phoenix.demo", window, cx));
+                app.login.email.update(cx, |s, cx| s.set_value("other@phoenix.demo", window, cx));
                 crate::actions::close_modal();
                 sync(app, window, cx);
                 assert!(!app.login_ui.adding);
                 assert!(app.screen == Screen::Main);
                 assert_eq!(app.me.id, me);
-                assert!(app.login_email.read(cx).value().is_empty());
+                assert!(app.login.email.read(cx).value().is_empty());
             })
             .unwrap();
     }
@@ -188,7 +188,7 @@ mod tests {
         window
             .update(cx, |app, _, _| {
                 assert!(is_open());
-                assert!(app.login_error.is_some());
+                assert!(app.login.error.is_some());
                 assert!(app.screen == Screen::Main);
             })
             .unwrap();
@@ -229,10 +229,10 @@ mod tests {
                 assert!(!is_open());
                 assert!(!app.login_ui.adding);
                 assert!(app.screen == Screen::Main);
-                assert_eq!(app.login_account, Some(AccountStatus::Suspended));
+                assert_eq!(app.login.account, Some(AccountStatus::Suspended));
                 assert!(matches!(app.login_ui.suspended.hub, crate::auth::gate::HubState::Ready(_)));
                 crate::auth::gate::close_suspended(app, window, cx);
-                assert_eq!(app.login_account, None);
+                assert_eq!(app.login.account, None);
                 assert!(app.screen == Screen::Main);
             })
             .unwrap();

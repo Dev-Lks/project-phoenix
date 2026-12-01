@@ -1088,7 +1088,7 @@ fn main() -> anyhow::Result<()> {
         let early = std::env::var_os("PHX_EARLY").is_some();
         ready = cx.update(|cx| {
             let a = v.read(cx);
-            !a.channels.is_empty() && (early || !a.logging_in)
+            !a.channels.is_empty() && (early || !a.login.busy)
         });
         if ready {
             break;

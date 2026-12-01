@@ -57,7 +57,7 @@ fn error(flow: &MfaFlow) -> Option<gpui::Div> {
 }
 
 fn code_field(app: &PhoenixApp, slide: MfaSlide, window: &Window, cx: &Cx) -> gpui::Div {
-    let focused = app.login_mfa.focus_handle(cx).is_focused(window);
+    let focused = app.login.mfa.focus_handle(cx).is_focused(window);
     let disabled = app.login_ui.mfa.submitting;
     div()
         .flex_1()
@@ -80,7 +80,7 @@ fn code_field(app: &PhoenixApp, slide: MfaSlide, window: &Window, cx: &Cx) -> gp
                 .when(disabled, |d| d.opacity(0.5))
                 .child(
                     div().flex_1().min_w_0().child(
-                        Input::new(&app.login_mfa)
+                        Input::new(&app.login.mfa)
                             .appearance(false)
                             .bordered(false)
                             .disabled(disabled)
@@ -119,7 +119,7 @@ fn footer(flow: &MfaFlow, trailing: Option<AnyElement>, cx: &mut Cx) -> Option<A
 
 fn confirm(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
     let flow = &app.login_ui.mfa;
-    let code = app.login_mfa.read(cx).value().to_string();
+    let code = app.login.mfa.read(cx).value().to_string();
     action("mfa-confirm", crate::t!("login_mfa.confirm"), BtnKind::Primary, flow.slide.can_submit(&code), flow.submitting, auth::submit_mfa, cx)
 }
 

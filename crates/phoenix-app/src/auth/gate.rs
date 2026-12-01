@@ -137,21 +137,21 @@ pub fn enter(app: &mut PhoenixApp, status: AccountStatus, cx: &mut Context<Phoen
 }
 
 pub fn sync(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) {
-    if app.login_account != Some(AccountStatus::PhoneAuthorization) || !app.login_ui.phone.pending_focus {
+    if app.login.account != Some(AccountStatus::PhoneAuthorization) || !app.login_ui.phone.pending_focus {
         return;
     }
     app.login_ui.phone.pending_focus = false;
-    app.login_phone.update(cx, |s, cx| {
+    app.login.phone.update(cx, |s, cx| {
         s.set_value("", window, cx);
         s.focus(window, cx);
     });
 }
 
 pub fn on_phone_change(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) {
-    let value = app.login_phone.read(cx).value().to_string();
+    let value = app.login.phone.read(cx).value().to_string();
     let code = digits(&value);
     if code != value {
-        app.login_phone.update(cx, |s, cx| s.set_value(code.clone(), window, cx));
+        app.login.phone.update(cx, |s, cx| s.set_value(code.clone(), window, cx));
     }
     if code.len() == CODE_LEN {
         submit_phone(app, code, window, cx);
@@ -160,10 +160,10 @@ pub fn on_phone_change(app: &mut PhoenixApp, window: &mut Window, cx: &mut Conte
 }
 
 pub fn submit_phone(app: &mut PhoenixApp, code: String, window: &mut Window, cx: &mut Context<PhoenixApp>) {
-    if app.login_ui.phone.submitting || app.login_account != Some(AccountStatus::PhoneAuthorization) {
+    if app.login_ui.phone.submitting || app.login.account != Some(AccountStatus::PhoneAuthorization) {
         return;
     }
-    let login = app.login_email.read(cx).value().to_string();
+    let login = app.login.email.read(cx).value().to_string();
     let generation = app.login_ui.phone.generation;
     let fut = app.backend.authorize_ip(login, code);
     app.login_ui.phone.submitting = true;
@@ -187,7 +187,7 @@ pub fn submit_phone(app: &mut PhoenixApp, code: String, window: &mut Window, cx:
 }
 
 pub fn resend(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let login = app.login_email.read(cx).value().to_string();
+    let login = app.login.email.read(cx).value().to_string();
     let fut = app.backend.resend_phone_code(login);
     cx.background_executor().spawn(async move {
         let _ = fut.await;
@@ -198,8 +198,8 @@ pub fn resend(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 pub fn cancel_phone(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let generation = app.login_ui.phone.generation + 1;
     app.login_ui.phone = PhoneForm { generation, ..Default::default() };
-    app.login_account = None;
-    app.login_error = None;
+    app.login.account = None;
+    app.login.error = None;
     cx.notify();
 }
 

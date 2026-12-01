@@ -12,9 +12,9 @@ use crate::{
 };
 
 pub fn toggle_token(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    a.login_with_token = !a.login_with_token;
-    a.login_mfa_step = false;
-    a.login_error = None;
+    a.login.with_token = !a.login.with_token;
+    a.login.mfa_step = false;
+    a.login.error = None;
     cx.notify();
 }
 
@@ -133,7 +133,7 @@ pub(crate) fn reveal_button(revealed: bool, cx: &mut Context<PhoenixApp>) -> Any
         .on_click(cx.listener(|a, _, w, cx| {
             a.login_ui.reveal_password = !a.login_ui.reveal_password;
             let masked = !a.login_ui.reveal_password;
-            a.login_password.update(cx, |s, cx| s.set_masked(masked, w, cx));
+            a.login.password.update(cx, |s, cx| s.set_masked(masked, w, cx));
             cx.notify();
         }))
         .child(
@@ -146,11 +146,11 @@ pub(crate) fn reveal_button(revealed: bool, cx: &mut Context<PhoenixApp>) -> Any
 }
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    if app.login_mfa_step && !app.login_with_token {
+    if app.login.mfa_step && !app.login.with_token {
         return backdrop().child(super::login_mfa::render(app, window, cx)).into_any_element();
     }
-    if let Some(status) = app.login_account
-        && !app.login_with_token
+    if let Some(status) = app.login.account
+        && !app.login.with_token
     {
         return match status {
             crate::backend::AccountStatus::PhoneAuthorization => backdrop().child(super::login_gate::phone_form(app, window, cx)).into_any_element(),
@@ -158,7 +158,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
             _ => backdrop().child(account_status(app, status, cx)).into_any_element(),
         };
     }
-    let err: Option<&str> = app.login_error.as_ref().map(AsRef::<str>::as_ref);
+    let err: Option<&str> = app.login.error.as_ref().map(AsRef::<str>::as_ref);
     let (err_login, err_password) = match err.and_then(BackendError::field_errors) {
         Some(fields) => fields,
         None => (err, err),
@@ -181,15 +181,15 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                 .text_size(z(16.))
                 .line_height(z(20.))
                 .text_color(c(tok(idx::TEXT_DEFAULT)))
-                .child(if app.login_with_token { crate::t!("login.paste_token") } else { crate::t!("login.excited") }),
+                .child(if app.login.with_token { crate::t!("login.paste_token") } else { crate::t!("login.excited") }),
         );
-    let fields = if app.login_with_token {
+    let fields = if app.login.with_token {
         div()
             .flex()
             .flex_col()
             .mb(z(20.))
             .child(label(crate::t!("login.token")))
-            .child(field(&app.login_token, 44., 10., err.is_some(), None, window, cx))
+            .child(field(&app.login.token, 44., 10., err.is_some(), None, window, cx))
             .children(error_line(err))
             .child(
                 div()
@@ -210,7 +210,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                     .flex()
                     .flex_col()
                     .child(label(crate::t!("login.email")))
-                    .child(field(&app.login_email, 44., 10., err_login.is_some(), None, window, cx))
+                    .child(field(&app.login.email, 44., 10., err_login.is_some(), None, window, cx))
                     .children(error_line(err_login)),
             )
             .child(
@@ -218,7 +218,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                     .flex()
                     .flex_col()
                     .child(label(crate::t!("login.password")))
-                    .child(field(&app.login_password, 40., 12., err_password.is_some(), Some(reveal), window, cx))
+                    .child(field(&app.login.password, 40., 12., err_password.is_some(), Some(reveal), window, cx))
                     .children(error_line(err_password)),
             )
             .child(div().mt(z(4.)).mb(z(20.)).flex().child(text_link("login-forgot", crate::t!("login.forgot"))))
@@ -241,7 +241,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         .font_weight(FontWeight::MEDIUM)
         .text_color(gpui::white())
         .on_click(cx.listener(|a, _, w, cx| a.submit_login(w, cx)))
-        .child(if app.logging_in { SharedString::from("…") } else { crate::t!("login.login") });
+        .child(if app.login.busy { SharedString::from("…") } else { crate::t!("login.login") });
     let footer = div()
         .mt(z(4.))
         .flex()
@@ -257,11 +257,11 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         .child(text_link("login-register", crate::t!("login.register")));
     let toggle = text_link(
         "toggle-token",
-        if app.login_with_token { crate::t!("login.with_email") } else { crate::t!("login.with_token") },
+        if app.login.with_token { crate::t!("login.with_email") } else { crate::t!("login.with_token") },
     )
     .mt(z(4.))
     .on_click(cx.listener(|a, _, _, cx| toggle_token(a, cx)));
-    let show_toggle = app.login_with_token;
+    let show_toggle = app.login.with_token;
     let form = div()
         .w(z(FORM_W))
         .flex_none()
@@ -454,7 +454,7 @@ pub(crate) fn account_status(app: &PhoenixApp, status: crate::backend::AccountSt
         .items_center()
         .child(div().text_size(z(14.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("login.account.change_mind")))
         .child(
-            text_link("login-account-restore", if app.logging_in { SharedString::from("…") } else { crate::t!("login.account.restore") })
+            text_link("login-account-restore", if app.login.busy { SharedString::from("…") } else { crate::t!("login.account.restore") })
                 .on_click(cx.listener(|a, _, w, cx| a.restore_account(w, cx))),
         );
     card()

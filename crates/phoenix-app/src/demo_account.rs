@@ -200,7 +200,7 @@ impl PhoenixApp {
         self.nav.relationships.clear();
         self.nav.pending_friend_actions.clear();
         self.nav.relationship_revision = self.nav.relationship_revision.wrapping_add(1);
-        self.login_error = None;
+        self.login.error = None;
     }
 
     pub fn enter_demo(&mut self, cx: &mut Context<Self>) {
@@ -219,7 +219,7 @@ impl PhoenixApp {
         let demo: Arc<dyn Backend> = Arc::new(MockBackend::new());
         demo.set_event_sink(sink);
         self.backend = demo.clone();
-        self.logging_in = true;
+        self.login.busy = true;
         self.screen = Screen::Login;
         cx.spawn(async move |this, cx| {
             if let Some(f) = leave {
@@ -228,7 +228,7 @@ impl PhoenixApp {
             let _ = suspend.unwrap_or_else(|| real.suspend()).await;
             let res = demo.login(Credentials::Token("mock-token".into())).await;
             let _ = this.update(cx, |this, cx| {
-                this.logging_in = false;
+                this.login.busy = false;
                 if let Ok(ready) = res
                     && active()
                 {
@@ -254,19 +254,19 @@ impl PhoenixApp {
         self.backend = parked.backend.clone();
         self.screen = Screen::Login;
         let Some(fut) = parked.backend.resume() else {
-            self.logging_in = false;
+            self.login.busy = false;
             cx.notify();
             return;
         };
-        self.logging_in = true;
+        self.login.busy = true;
         cx.spawn(async move |this, cx| {
             let res = fut.await;
             let _ = this.update(cx, |this, cx| {
-                this.logging_in = false;
+                this.login.busy = false;
                 match res {
                     Ok(ready) if !active() => this.apply_ready(ready, cx),
                     Ok(_) => {}
-                    Err(e) if !e.0.is_empty() => this.login_error = Some(e.0.into()),
+                    Err(e) if !e.0.is_empty() => this.login.error = Some(e.0.into()),
                     Err(_) => {}
                 }
                 cx.notify();

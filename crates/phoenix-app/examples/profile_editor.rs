@@ -249,8 +249,8 @@ fn main() -> anyhow::Result<()> {
         } else {
             cx.update_window(win.into(), |_, window, cx| {
                 v.update(cx, |app, cx| {
-                    app.login_with_token = true;
-                    app.login_token
+                    app.login.with_token = true;
+                    app.login.token
                         .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                     app.submit_login(window, cx);
                 });

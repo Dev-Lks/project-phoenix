@@ -76,8 +76,8 @@ fn main() -> anyhow::Result<()> {
         let v = view.borrow().clone().expect("view");
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
-                app.login_with_token = true;
-                app.login_token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login.with_token = true;
+                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;
@@ -671,8 +671,8 @@ fn main() -> anyhow::Result<()> {
         if !scene.starts_with("login-qr") && scene != "login" {
             cx.update_window(win.into(), |_, window, cx| {
                 v.update(cx, |app, cx| {
-                    app.login_email.update(cx, |s, cx| s.set_value(who, window, cx));
-                    app.login_password.update(cx, |s, cx| s.set_value("demo", window, cx));
+                    app.login.email.update(cx, |s, cx| s.set_value(who, window, cx));
+                    app.login.password.update(cx, |s, cx| s.set_value("demo", window, cx));
                     app.submit_login(window, cx);
                 });
             })?;
@@ -695,12 +695,12 @@ fn main() -> anyhow::Result<()> {
                     }
                     "login-qr-loading" => app.login_ui.qr = auth::QrState::Connecting,
                     "login-mfa-error" => {
-                        app.login_mfa.update(cx, |s, cx| s.set_value("000000", window, cx));
+                        app.login.mfa.update(cx, |s, cx| s.set_value("000000", window, cx));
                         auth::submit_mfa(app, cx);
                     }
-                    "login-location-partial" => app.login_phone.update(cx, |s, cx| s.set_value("123", window, cx)),
+                    "login-location-partial" => app.login.phone.update(cx, |s, cx| s.set_value("123", window, cx)),
                     "login-location-error" => {
-                        app.login_phone.update(cx, |s, cx| s.set_value("000000", window, cx));
+                        app.login.phone.update(cx, |s, cx| s.set_value("000000", window, cx));
                         auth::gate::submit_phone(app, "000000".into(), window, cx);
                     }
                     "login-suspended-open" => {

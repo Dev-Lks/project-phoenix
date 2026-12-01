@@ -71,6 +71,19 @@ pub enum QrState {
     Unavailable(String),
 }
 
+pub struct LoginForm {
+    pub email: gpui::Entity<gpui_component::input::InputState>,
+    pub password: gpui::Entity<gpui_component::input::InputState>,
+    pub token: gpui::Entity<gpui_component::input::InputState>,
+    pub with_token: bool,
+    pub mfa: gpui::Entity<gpui_component::input::InputState>,
+    pub phone: gpui::Entity<gpui_component::input::InputState>,
+    pub mfa_step: bool,
+    pub error: Option<gpui::SharedString>,
+    pub account: Option<crate::backend::AccountStatus>,
+    pub busy: bool,
+}
+
 #[derive(Default)]
 pub struct LoginUi {
     pub mfa: MfaFlow,
@@ -104,7 +117,7 @@ pub fn qr_matrix(url: &str) -> Option<(Vec<bool>, usize)> {
 }
 
 pub fn ensure_qr(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    if (app.screen != crate::app::Screen::Login && !app.login_ui.adding) || app.logging_in || app.login_mfa_step || app.login_account.is_some() || app.login_ui.qr != QrState::Idle {
+    if (app.screen != crate::app::Screen::Login && !app.login_ui.adding) || app.login.busy || app.login.mfa_step || app.login.account.is_some() || app.login_ui.qr != QrState::Idle {
         return;
     }
     let Some(fut) = app.backend.remote_auth() else {
@@ -123,7 +136,7 @@ fn finish(app: &mut PhoenixApp, res: Result<ReadyData, crate::backend::BackendEr
     match res {
         Ok(ready) => {
             app.login_ui.qr = QrState::Idle;
-            app.login_error = None;
+            app.login.error = None;
             app.apply_ready(ready, cx);
         }
         Err(e) if e.0.is_empty() => {
@@ -183,8 +196,8 @@ pub fn retry_qr(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 pub fn start_mfa(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     app.backend.cancel_remote_auth();
     app.login_ui.qr = QrState::Idle;
-    app.login_error = None;
-    app.login_mfa_step = true;
+    app.login.error = None;
+    app.login.mfa_step = true;
     let flow = MfaFlow::new(app.backend.mfa_options());
     let slide = flow.slide;
     app.login_ui.mfa = flow;
@@ -252,12 +265,12 @@ pub fn send_sms(app: &mut PhoenixApp, initial: bool, cx: &mut Context<PhoenixApp
 }
 
 pub fn sync(app: &mut PhoenixApp, window: &mut gpui::Window, cx: &mut Context<PhoenixApp>) {
-    if !app.login_mfa_step || !app.login_ui.mfa.pending_input {
+    if !app.login.mfa_step || !app.login_ui.mfa.pending_input {
         return;
     }
     app.login_ui.mfa.pending_input = false;
     let placeholder = crate::i18n::t(app.login_ui.mfa.slide.placeholder_key(), &[]);
-    app.login_mfa.update(cx, |s, cx| {
+    app.login.mfa.update(cx, |s, cx| {
         s.set_value("", window, cx);
         s.set_placeholder(placeholder, window, cx);
         s.focus(window, cx);
@@ -266,9 +279,9 @@ pub fn sync(app: &mut PhoenixApp, window: &mut gpui::Window, cx: &mut Context<Ph
 
 pub fn on_code_change(app: &mut PhoenixApp, window: &mut gpui::Window, cx: &mut Context<PhoenixApp>) {
     let Some(max) = app.login_ui.mfa.slide.max_len() else { return };
-    let value = app.login_mfa.read(cx).value().to_string();
+    let value = app.login.mfa.read(cx).value().to_string();
     if let Some(cut) = clamp_code(&value, max) {
-        app.login_mfa.update(cx, |s, cx| s.set_value(cut, window, cx));
+        app.login.mfa.update(cx, |s, cx| s.set_value(cut, window, cx));
     }
     if app.login_ui.mfa.slide == MfaSlide::BackupAck {
         app.login_ui.mfa.error = None;
@@ -278,10 +291,10 @@ pub fn on_code_change(app: &mut PhoenixApp, window: &mut gpui::Window, cx: &mut 
 
 pub fn go_back(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     app.backend.reset_mfa();
-    app.login_mfa_step = false;
+    app.login.mfa_step = false;
     app.login_ui.mfa = MfaFlow::default();
-    app.login_error = None;
-    app.logging_in = false;
+    app.login.error = None;
+    app.login.busy = false;
     cx.notify();
 }
 
@@ -295,7 +308,7 @@ pub fn submit_mfa(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if flow.submitting {
         return;
     }
-    let code = app.login_mfa.read(cx).value().to_string();
+    let code = app.login.mfa.read(cx).value().to_string();
     let Some((method, data)) = flow.slide.payload(&code) else { return };
     let generation = flow.generation;
     let fut = app.backend.login_mfa(method, data);
@@ -307,7 +320,7 @@ pub fn submit_mfa(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         let _ = this.update(cx, |this, cx| {
             match res {
                 Ok(ready) => {
-                    this.login_mfa_step = false;
+                    this.login.mfa_step = false;
                     this.login_ui = LoginUi::default();
                     this.backend.cancel_remote_auth();
                     this.apply_ready(ready, cx);

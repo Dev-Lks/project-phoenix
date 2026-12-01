@@ -53,8 +53,8 @@ fn main() -> anyhow::Result<()> {
         let v = view.borrow().clone().expect("view");
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
-                app.login_with_token = true;
-                app.login_token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login.with_token = true;
+                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;

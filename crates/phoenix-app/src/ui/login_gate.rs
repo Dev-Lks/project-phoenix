@@ -24,7 +24,7 @@ fn text(t: impl Into<SharedString>, size: f32, line: f32, weight: FontWeight, co
 }
 
 fn code_boxes(app: &PhoenixApp, window: &Window, cx: &Cx) -> AnyElement {
-    let state = app.login_phone.read(cx);
+    let state = app.login.phone.read(cx);
     let focused = state.focus_handle(cx).is_focused(window);
     let value: Vec<char> = state.value().chars().collect();
     let mut row = div().relative().flex().items_center().justify_center();
@@ -50,12 +50,12 @@ fn code_boxes(app: &PhoenixApp, window: &Window, cx: &Cx) -> AnyElement {
                 .children(value.get(i).map(|ch| SharedString::from(ch.to_string()))),
         );
     }
-    let hidden = div().absolute().top_0().left_0().w(px(1.)).h(px(1.)).overflow_hidden().opacity(0.).child(Input::new(&app.login_phone));
+    let hidden = div().absolute().top_0().left_0().w(px(1.)).h(px(1.)).overflow_hidden().opacity(0.).child(Input::new(&app.login.phone));
     div()
         .id("login-phone-code")
         .relative()
         .cursor_text()
-        .on_click(cx.listener(|a, _, window, cx| a.login_phone.update(cx, |s, cx| s.focus(window, cx))))
+        .on_click(cx.listener(|a, _, window, cx| a.login.phone.update(cx, |s, cx| s.focus(window, cx))))
         .child(row)
         .child(hidden)
         .into_any_element()
@@ -354,8 +354,8 @@ mod tests {
     use crate::{app::PhoenixApp, auth::gate, backend::AccountStatus, mock::MockBackend};
 
     fn login(app: &mut PhoenixApp, who: &str, window: &mut gpui::Window, cx: &mut gpui::Context<PhoenixApp>) {
-        app.login_email.update(cx, |s, cx| s.set_value(who, window, cx));
-        app.login_password.update(cx, |s, cx| s.set_value("pw", window, cx));
+        app.login.email.update(cx, |s, cx| s.set_value(who, window, cx));
+        app.login.password.update(cx, |s, cx| s.set_value("pw", window, cx));
         app.submit_login(window, cx);
     }
 
@@ -386,8 +386,8 @@ mod tests {
         cx.run_until_parked();
         window
             .update(cx, |app, window, cx| {
-                assert_eq!(app.login_account, Some(AccountStatus::PhoneAuthorization));
-                assert!(app.login_error.is_none());
+                assert_eq!(app.login.account, Some(AccountStatus::PhoneAuthorization));
+                assert!(app.login.error.is_none());
                 gate::submit_phone(app, "000000".into(), window, cx);
             })
             .unwrap();
@@ -395,14 +395,14 @@ mod tests {
         window
             .update(cx, |app, window, cx| {
                 assert_eq!(app.login_ui.phone.error.as_deref(), Some("Invalid verification code"));
-                assert_eq!(app.login_account, Some(AccountStatus::PhoneAuthorization));
+                assert_eq!(app.login.account, Some(AccountStatus::PhoneAuthorization));
                 gate::submit_phone(app, "123456".into(), window, cx);
             })
             .unwrap();
         cx.run_until_parked();
         window
             .update(cx, |app, _, _| {
-                assert_eq!(app.login_account, None);
+                assert_eq!(app.login.account, None);
                 assert!(app.screen != crate::app::Screen::Login);
             })
             .unwrap();
@@ -418,8 +418,8 @@ mod tests {
         window
             .update(cx, |app, _, cx| {
                 gate::cancel_phone(app, cx);
-                assert_eq!(app.login_account, None);
-                assert_eq!(app.login_email.read(cx).value().as_ref(), "location@phoenix.demo");
+                assert_eq!(app.login.account, None);
+                assert_eq!(app.login.email.read(cx).value().as_ref(), "location@phoenix.demo");
             })
             .unwrap();
     }
@@ -433,7 +433,7 @@ mod tests {
         cx.run_until_parked();
         window
             .update(cx, |app, window, cx| {
-                assert_eq!(app.login_account, Some(AccountStatus::Suspended));
+                assert_eq!(app.login.account, Some(AccountStatus::Suspended));
                 let gate::HubState::Ready(hub) = &app.login_ui.suspended.hub else { panic!("hub not loaded") };
                 assert_eq!(hub.state, 500);
                 let (active, _) = hub.split(chrono::Utc::now());
@@ -475,8 +475,8 @@ mod tests {
                 gate::close_detail(app, cx);
                 assert!(app.login_ui.suspended.detail.is_none());
                 gate::close_suspended(app, window, cx);
-                assert_eq!(app.login_account, None);
-                assert!(app.login_email.read(cx).value().is_empty());
+                assert_eq!(app.login.account, None);
+                assert!(app.login.email.read(cx).value().is_empty());
                 assert_eq!(app.login_ui.suspended.hub, gate::HubState::Loading);
             })
             .unwrap();
@@ -484,7 +484,7 @@ mod tests {
         cx.run_until_parked();
         window
             .update(cx, |app, _, _| {
-                assert_eq!(app.login_account, Some(AccountStatus::Suspended));
+                assert_eq!(app.login.account, Some(AccountStatus::Suspended));
                 assert_eq!(app.login_ui.suspended.hub, gate::HubState::Expired);
             })
             .unwrap();

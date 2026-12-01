@@ -147,7 +147,7 @@ mod imp {
                 pump(&mut cx, win, 5);
                 ready = cx.update(|cx| {
                     let a = app.read(cx);
-                    !a.channels.is_empty() && !a.logging_in
+                    !a.channels.is_empty() && !a.login.busy
                 });
                 if ready {
                     break;
@@ -157,8 +157,8 @@ mod imp {
         } else {
             cx.update_window(win, |_, window, cx| {
                 app.update(cx, |a, cx| {
-                    a.login_with_token = true;
-                    a.login_token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                    a.login.with_token = true;
+                    a.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
                     a.submit_login(window, cx);
                 });
             })?;
