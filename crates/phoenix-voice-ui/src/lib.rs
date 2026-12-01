@@ -8,6 +8,7 @@ pub mod call_tile;
 pub mod call_toasts;
 pub mod effects;
 pub mod go_live;
+pub mod go_live_modal;
 pub mod layout;
 pub mod panel;
 pub mod panel_view;

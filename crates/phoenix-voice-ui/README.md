@@ -4,7 +4,9 @@ Voice and call UI components: call view layout, call toasts, activities, Go Live
 
 ## Contents
 
-`call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`.
+`call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `go_live_modal.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`.
+
+`go_live_modal.rs` renders the Go Live source picker and its quality menu generically over `H: GoLiveHost` (modal state access and the Nitro upsell), implemented by `PhoenixApp` in `ui/modals/go_live.rs`.
 
 `stage.rs` holds the Stage permission math. `stage_view.rs` renders the Stage channel (audience sidebar, start screen, header pieces, bottom tray, leave menu) generically over `H: StageHost`, a trait defined there and implemented by `PhoenixApp` in `ui/stage.rs`.
 
