@@ -5,7 +5,7 @@ pub fn provider_of(e: &Embed) -> Option<&str> {
     if matches!(name, Some("YouTube" | "TikTok")) {
         return name;
     }
-    let host = e.video.as_ref().and_then(|v| reqwest::Url::parse(&v.url).ok()).and_then(|u| u.host_str().map(str::to_owned));
+    let host = e.video.as_ref().and_then(|v| url::Url::parse(&v.url).ok()).and_then(|u| u.host_str().map(str::to_owned));
     match host.as_deref() {
         Some("www.youtube.com") => Some("YouTube"),
         Some("www.tiktok.com") => Some("TikTok"),

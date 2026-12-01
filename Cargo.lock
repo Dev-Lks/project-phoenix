@@ -6575,6 +6575,7 @@ dependencies = [
  "phoenix-media",
  "phoenix-model",
  "phoenix-theme",
+ "url",
 ]
 
 [[package]]

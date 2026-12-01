@@ -14,3 +14,4 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 phoenix-media = { path = "../phoenix-media" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-theme = { path = "../phoenix-theme" }
+url = "2"
