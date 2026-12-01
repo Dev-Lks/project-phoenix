@@ -282,9 +282,9 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-home-ui`, `phoenix-i18n`,
 
 ### `phoenix-server-pages-ui`
 
-Server settings pages (safety, automod, integrations, onboarding, tags, boost, analytics, templates), plus the full screen boost layer (`BoostHost`) and the guild template modal (`TemplateHost`), generic over `Host: ModalsHost`.
+Server settings pages (safety, automod, integrations, onboarding, tags, boost, analytics, templates), plus the full screen boost layer (`BoostHost`) and the guild template modal (`TemplateHost`), the Server Guide, Channels & Roles page and server tag popout (`GuideHost`), generic over `Host: ModalsHost`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`. Zone: Server pages. [README](../crates/phoenix-server-pages-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-nav-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`. Zone: Server pages. [README](../crates/phoenix-server-pages-ui/README.md)
 
 ### `phoenix-shell-ui`
 

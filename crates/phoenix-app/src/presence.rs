@@ -45,16 +45,7 @@ pub struct Popout {
     pub _sub: gpui::Subscription,
 }
 
-pub struct TagPopout {
-    pub guild_id: Id,
-    pub tag: SharedString,
-    pub badge: Option<SharedString>,
-    pub at: Point<Pixels>,
-    pub profile: Option<crate::commands::guide::GuildProfile>,
-    pub loading: bool,
-    pub private: bool,
-    pub error: Option<SharedString>,
-}
+pub use phoenix_server_pages_ui::tag_popout::TagPopout;
 
 #[derive(Clone, Copy)]
 pub(crate) enum ProfileRequestState {

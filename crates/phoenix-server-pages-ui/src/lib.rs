@@ -3,8 +3,10 @@ pub mod automod;
 pub mod boost_layer;
 pub mod boost;
 pub mod community;
+pub mod community_page;
 pub mod delete;
 pub mod expr_upload;
+pub mod guide;
 pub mod guild_template;
 pub mod guide_editors;
 pub mod integrations;
@@ -14,6 +16,7 @@ pub mod presence;
 pub mod safety;
 pub mod tag;
 pub mod tag_colors;
+pub mod tag_popout;
 pub mod template;
 
 use std::{cell::RefCell, collections::HashMap};
