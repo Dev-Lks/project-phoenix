@@ -1,3 +1,5 @@
+use std::collections::{HashSet, VecDeque};
+
 use phoenix_voice::connection::ConnStats;
 use phoenix_model::Id;
 
@@ -124,4 +126,136 @@ pub enum VoiceControl {
     StopWatching(String),
     SetStreamVolume(Id, f32),
     SetStreamMute(Id, bool),
+}
+
+pub const PING_HISTORY: usize = 40;
+
+#[derive(Debug, Clone, Default)]
+pub struct VoiceUi {
+    pub status: VoiceStatus,
+    pub ping_ms: Option<u32>,
+    pub speaking: HashSet<Id>,
+    pub e2ee: bool,
+    pub last_error: Option<String>,
+    pub ping_history: VecDeque<u32>,
+    pub privacy_code: Option<String>,
+    pub stats: ConnStats,
+    pub endpoint: Option<String>,
+    pub mode: Option<String>,
+    pub own_stream: Option<String>,
+    pub watching: std::collections::BTreeSet<String>,
+    pub stream_error: Option<String>,
+    pub input_detected: Option<bool>,
+    pub input_detected_once: bool,
+}
+
+impl VoiceUi {
+    pub fn apply(&mut self, ev: VoiceUiEvent) {
+        match ev {
+            VoiceUiEvent::Status(s) => {
+                self.status = s;
+                if matches!(s, VoiceStatus::Idle | VoiceStatus::Failed | VoiceStatus::NoRoute) {
+                    self.speaking.clear();
+                    self.ping_ms = None;
+                    self.e2ee = false;
+                    self.ping_history.clear();
+                    self.privacy_code = None;
+                    self.stats = ConnStats::default();
+                    self.endpoint = None;
+                    self.mode = None;
+                    self.own_stream = None;
+                    self.watching.clear();
+                    self.input_detected = None;
+                    self.input_detected_once = false;
+                }
+                if s == VoiceStatus::Connected {
+                    self.last_error = None;
+                }
+            }
+            VoiceUiEvent::Ping(p) => {
+                self.ping_ms = Some(p);
+                if self.ping_history.len() >= PING_HISTORY {
+                    self.ping_history.pop_front();
+                }
+                self.ping_history.push_back(p);
+            }
+            VoiceUiEvent::PrivacyCode(c) => self.privacy_code = c,
+            VoiceUiEvent::Stats(s) => self.stats = s,
+            VoiceUiEvent::Server { endpoint, mode } => {
+                self.endpoint = Some(endpoint);
+                self.mode = Some(mode);
+            }
+            VoiceUiEvent::Speaking { user, speaking } => {
+                if speaking {
+                    self.speaking.insert(user);
+                } else {
+                    self.speaking.remove(&user);
+                }
+            }
+            VoiceUiEvent::Encryption(on) => {
+                self.e2ee = on;
+                if !on {
+                    self.privacy_code = None;
+                }
+            }
+            VoiceUiEvent::Error(e) => self.last_error = Some(e),
+            VoiceUiEvent::InputDetected(d) => {
+                self.input_detected = Some(d);
+                self.input_detected_once |= d;
+            }
+            VoiceUiEvent::SpeakingFlags { .. } | VoiceUiEvent::Clients { .. } | VoiceUiEvent::CameraFailed(_) | VoiceUiEvent::ScreenFailed(_) => {}
+            VoiceUiEvent::Stream(e) => match e {
+                StreamUiEvent::Live(k) => {
+                    self.own_stream = k;
+                    if self.own_stream.is_some() {
+                        self.stream_error = None;
+                    }
+                }
+                StreamUiEvent::Watching { key, on } => {
+                    if on {
+                        self.watching.insert(key);
+                    } else {
+                        self.watching.remove(&key);
+                    }
+                }
+                StreamUiEvent::Preview { .. } => {}
+                StreamUiEvent::Failed(e) => {
+                    self.own_stream = None;
+                    self.stream_error = Some(e);
+                }
+            },
+        }
+    }
+
+    pub fn average_ping(&self) -> Option<u32> {
+        let n = self.ping_history.len() as u32;
+        (n > 0).then(|| self.ping_history.iter().sum::<u32>() / n)
+    }
+
+    pub fn inbound_loss_pct(&self) -> f32 {
+        let s = self.stats;
+        let total = s.packets_received + s.packets_lost;
+        if total == 0 { 0. } else { s.packets_lost as f32 * 100. / total as f32 }
+    }
+
+    pub fn is_speaking(&self, user: Id) -> bool {
+        self.speaking.contains(&user)
+    }
+
+    pub fn quality(&self) -> Quality {
+        match self.ping_ms {
+            None => Quality::Unknown,
+            Some(p) if p < 150 => Quality::Good,
+            Some(p) if p < 400 => Quality::Fair,
+            Some(_) => Quality::Bad,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Quality {
+    Unknown,
+    Good,
+    Fair,
+    Bad,
 }
