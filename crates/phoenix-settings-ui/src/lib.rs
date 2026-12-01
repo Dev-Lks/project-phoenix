@@ -12,6 +12,7 @@ pub mod platforms;
 pub mod profile_activity;
 pub mod rewards;
 pub mod sessions;
+pub mod slider;
 pub mod state;
 pub mod subscriptions;
 pub mod widget_add;
