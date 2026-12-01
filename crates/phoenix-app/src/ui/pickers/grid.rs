@@ -1,153 +1,37 @@
 use crate::ui::tooltip::Tipped as _;
 use gpui::{
-    AnyElement, App, Context, FontWeight, ListOffset, ParentElement, SharedString, Styled, div,
+    AnyElement, Context, ListOffset, ParentElement, SharedString, Styled, div,
     list, prelude::*, px, Window,
 };
 
 use super::{Pickers, emoji, pick, with_app};
+use std::rc::Rc;
+
 use crate::{app::PhoenixApp, media::emoji::emoji_element};
 
 
 pub use phoenix_pickers_ui::grid::*;
 
 
-thread_local! {
-    static HOVER_SINCE: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
-}
-
-use super::{idx, section_header, tk};
+use super::{idx, tk};
 
 
-fn render_row(ix: usize, cx: &mut App) -> AnyElement {
-    let p = cx.global::<Pickers>();
-    let Some(op) = p.open.as_ref() else { return div().into_any_element() };
-    let tone = p.prefs.tone;
-    let last_of_section = !matches!(op.grid.rows.get(ix + 1), Some(Row::Cells { .. }));
-    match op.grid.rows.get(ix).copied() {
-        Some(Row::Header(si)) => {
-            let s = &op.grid.sections[si];
-            section_header(section_icon(&s.icon), s.title.clone()).into_any_element()
-        }
-        Some(Row::Cells { start, end }) => {
-            let selected = op.selected;
-            let newly = op.grid.newly.clone();
-            let guild = op.grid.current_guild;
-            let newest = op.grid.newly_newest;
-            let cell = |i: usize| {
-                let item = op.grid.items[i].clone();
-                let is_sel = i == selected;
-                let locked = op.grid.locked(&item);
-                let is_newly = newly.contains(&i);
-                div()
-                    .id(("emoji-cell", i))
-                    .relative()
-                    .size(px(CELL))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(4.))
-                    .cursor_pointer()
-                    .when(is_sel, |d| {
-                        if crate::theme::is_light() {
-                            d.bg(tk(idx::BACKGROUND_BASE_LOW)).border_1().border_color(tk(idx::BORDER_SUBTLE))
-                        } else {
-                            d.bg(tk(idx::INTERACTIVE_BACKGROUND_SELECTED))
-                        }
-                    })
-                    .on_hover(move |h, w, cx| {
-                        if is_newly {
-                            let since = HOVER_SINCE.with(|c| c.replace((*h).then(std::time::Instant::now)));
-                            if !*h
-                                && since.is_some_and(|t| t.elapsed() >= std::time::Duration::from_millis(250))
-                                && let (Some(g), Some(n)) = (guild, newest)
-                                && cx.has_global::<Pickers>()
-                            {
-                                cx.global_mut::<Pickers>().prefs.newly_acknowledge(g.0, n.0, chrono::Utc::now().timestamp_millis());
-                            }
-                        }
-                        if *h {
-                            with_app(cx, w, |a, _, cx| {
-                                if let Some(op) = cx.global_mut::<Pickers>().open.as_mut()
-                                    && (op.hovered != Some(i) || op.selected != i)
-                                {
-                                    op.hovered = Some(i);
-                                    op.selected = i;
-                                    super::notify_picker(a, cx);
-                                }
-                            });
-                        }
-                    })
-                    .when(!locked, |d| {
-                        d.on_click({
-                            let item = item.clone();
-                            move |ev, w, cx| {
-                                let keep = ev.modifiers().shift;
-                                let item = item.clone();
-                                with_app(cx, w, move |a, w, cx| pick(a, item, keep, w, cx));
-                            }
-                        })
-                    })
-                    .child(div().when(locked, |d| d.opacity(0.3)).child(item_element_hover(&item, tone, EMOJI_PX)))
-                    .when(locked, |d| d.child(lock_badge()))
-            };
-            let unseen = op.grid.newly_unseen.clone();
-            let hl = unseen.start.max(start)..unseen.end.min(end);
-            let badge_row = !hl.is_empty();
-            let mut row = div().flex().items_start().pl(px(8.)).when(last_of_section, |d| d.pb(px(if badge_row { NEWLY_SECTION_PB } else { 12. })));
-            let before = if badge_row { start..hl.start } else { start..end };
-            for i in before {
-                row = row.child(cell(i));
-            }
-            if badge_row {
-                let align_right = hl.start > start;
-                let one = hl.len() == 1;
-                let mut boxed = div().flex().border_1().border_color(gpui::rgb(NEWLY_GREEN));
-                boxed = if one {
-                    boxed.rounded_t(px(4.))
-                } else if align_right {
-                    boxed.rounded_t(px(4.)).rounded_bl(px(4.))
-                } else {
-                    boxed.rounded_t(px(4.)).rounded_br(px(4.))
-                };
-                for i in hl.clone() {
-                    boxed = boxed.child(cell(i));
+fn cell_events() -> CellEvents {
+    CellEvents {
+        hover: Rc::new(|i, w, cx| {
+            with_app(cx, w, move |a, _, cx| {
+                if let Some(op) = cx.global_mut::<Pickers>().open.as_mut()
+                    && (op.hovered != Some(i) || op.selected != i)
+                {
+                    op.hovered = Some(i);
+                    op.selected = i;
+                    super::notify_picker(a, cx);
                 }
-                let badge = div()
-                    .absolute()
-                    .bottom(px(-NEWLY_BADGE_H))
-                    .when(align_right, |d| d.right_0())
-                    .when(!align_right, |d| d.left_0())
-                    .min_w(px(CELL + 2.))
-                    .h(px(NEWLY_BADGE_H))
-                    .rounded_b(px(4.))
-                    .bg(gpui::rgb(NEWLY_GREEN))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(gpui::svg().path(crate::icons::path("picker/sparkle")).size(px(12.)).mr(px(2.)).flex_none().text_color(gpui::white()))
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .line_height(px(16.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(tk(idx::TEXT_OVERLAY_LIGHT))
-                            .whitespace_nowrap()
-                            .child(crate::t!("picker.newly_badge").to_uppercase()),
-                    );
-                row = row.child(div().relative().flex().flex_col().child(boxed).child(badge));
-            }
-            if badge_row {
-                for i in hl.end..end {
-                    row = row.child(cell(i));
-                }
-            }
-            row.into_any_element()
-        }
-        None => div().into_any_element(),
+            });
+        }),
+        pick: Rc::new(|item, keep, w, cx| with_app(cx, w, move |a, w, cx| pick(a, item, keep, w, cx))),
     }
 }
-
 
 pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let p = cx.global::<Pickers>();
@@ -250,7 +134,10 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
         div()
             .relative()
             .size_full()
-            .child(list(list_state.clone(), |ix, _w, cx| render_row(ix, cx)).size_full())
+            .child({
+                let ev = cell_events();
+                list(list_state.clone(), move |ix, _w, cx| render_row(ix, &ev, cx)).size_full()
+            })
             .children(crate::ui::chat::scrollbar::thin_list_scrollbar("picker-grid", &list_state))
             .into_any_element()
     };

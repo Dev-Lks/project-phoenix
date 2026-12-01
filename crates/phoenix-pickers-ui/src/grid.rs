@@ -1,6 +1,9 @@
 use gpui::{AnyElement, App, FontWeight, ParentElement, SharedString, Styled, div, img, prelude::*, px};
 use phoenix_backend::types::pickers::GuildEmoji;
 use phoenix_media::emoji::emoji_element;
+use std::rc::Rc;
+
+use gpui::Window;
 use phoenix_backend::backend::Backend;
 use phoenix_host::AppHost;
 use phoenix_model::{Guild, ImageRef};
@@ -9,7 +12,10 @@ use phoenix_theme::generated::idx;
 use phoenix_ui_kit::icon::{Icon, icon};
 
 pub use crate::item::PickItem;
-use crate::{parts::tk, state::Pickers};
+use crate::{
+    parts::{section_header, tk},
+    state::Pickers,
+};
 
 pub const COLS: usize = 9;
 pub const CELL: f32 = 48.;
@@ -521,4 +527,133 @@ pub fn build<H: AppHost>(app: &H, query: &str, reaction: bool, cx: &App) -> Grid
         grid.push_section(phoenix_i18n::t!("picker.results"), SectionIcon::Frequent, items, false);
     }
     grid
+}
+
+pub type OnHoverCell = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+pub type OnPick = Rc<dyn Fn(PickItem, bool, &mut Window, &mut App)>;
+
+pub struct CellEvents {
+    pub hover: OnHoverCell,
+    pub pick: OnPick,
+}
+
+thread_local! {
+    static HOVER_SINCE: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
+pub fn render_row(ix: usize, ev: &CellEvents, cx: &mut App) -> AnyElement {
+    let p = cx.global::<Pickers>();
+    let Some(op) = p.open.as_ref() else { return div().into_any_element() };
+    let tone = p.prefs.tone;
+    let last_of_section = !matches!(op.grid.rows.get(ix + 1), Some(Row::Cells { .. }));
+    match op.grid.rows.get(ix).copied() {
+        Some(Row::Header(si)) => {
+            let s = &op.grid.sections[si];
+            section_header(section_icon(&s.icon), s.title.clone()).into_any_element()
+        }
+        Some(Row::Cells { start, end }) => {
+            let selected = op.selected;
+            let newly = op.grid.newly.clone();
+            let guild = op.grid.current_guild;
+            let newest = op.grid.newly_newest;
+            let cell = |i: usize| {
+                let (hover, pick) = (ev.hover.clone(), ev.pick.clone());
+                let item = op.grid.items[i].clone();
+                let is_sel = i == selected;
+                let locked = op.grid.locked(&item);
+                let is_newly = newly.contains(&i);
+                div()
+                    .id(("emoji-cell", i))
+                    .relative()
+                    .size(px(CELL))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(4.))
+                    .cursor_pointer()
+                    .when(is_sel, |d| {
+                        if phoenix_theme::is_light() {
+                            d.bg(tk(idx::BACKGROUND_BASE_LOW)).border_1().border_color(tk(idx::BORDER_SUBTLE))
+                        } else {
+                            d.bg(tk(idx::INTERACTIVE_BACKGROUND_SELECTED))
+                        }
+                    })
+                    .on_hover(move |h, w, cx| {
+                        if is_newly {
+                            let since = HOVER_SINCE.with(|c| c.replace((*h).then(std::time::Instant::now)));
+                            if !*h
+                                && since.is_some_and(|t| t.elapsed() >= std::time::Duration::from_millis(250))
+                                && let (Some(g), Some(n)) = (guild, newest)
+                                && cx.has_global::<Pickers>()
+                            {
+                                cx.global_mut::<Pickers>().prefs.newly_acknowledge(g.0, n.0, chrono::Utc::now().timestamp_millis());
+                            }
+                        }
+                        if *h {
+                            hover(i, w, cx);
+                        }
+                    })
+                    .when(!locked, |d| {
+                        let item = item.clone();
+                        d.on_click(move |ev, w, cx| pick(item.clone(), ev.modifiers().shift, w, cx))
+                    })
+                    .child(div().when(locked, |d| d.opacity(0.3)).child(item_element_hover(&item, tone, EMOJI_PX)))
+                    .when(locked, |d| d.child(lock_badge()))
+            };
+            let unseen = op.grid.newly_unseen.clone();
+            let hl = unseen.start.max(start)..unseen.end.min(end);
+            let badge_row = !hl.is_empty();
+            let mut row = div().flex().items_start().pl(px(8.)).when(last_of_section, |d| d.pb(px(if badge_row { NEWLY_SECTION_PB } else { 12. })));
+            let before = if badge_row { start..hl.start } else { start..end };
+            for i in before {
+                row = row.child(cell(i));
+            }
+            if badge_row {
+                let align_right = hl.start > start;
+                let one = hl.len() == 1;
+                let mut boxed = div().flex().border_1().border_color(gpui::rgb(NEWLY_GREEN));
+                boxed = if one {
+                    boxed.rounded_t(px(4.))
+                } else if align_right {
+                    boxed.rounded_t(px(4.)).rounded_bl(px(4.))
+                } else {
+                    boxed.rounded_t(px(4.)).rounded_br(px(4.))
+                };
+                for i in hl.clone() {
+                    boxed = boxed.child(cell(i));
+                }
+                let badge = div()
+                    .absolute()
+                    .bottom(px(-NEWLY_BADGE_H))
+                    .when(align_right, |d| d.right_0())
+                    .when(!align_right, |d| d.left_0())
+                    .min_w(px(CELL + 2.))
+                    .h(px(NEWLY_BADGE_H))
+                    .rounded_b(px(4.))
+                    .bg(gpui::rgb(NEWLY_GREEN))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(gpui::svg().path(phoenix_theme::icons::path("picker/sparkle")).size(px(12.)).mr(px(2.)).flex_none().text_color(gpui::white()))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .line_height(px(16.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(tk(idx::TEXT_OVERLAY_LIGHT))
+                            .whitespace_nowrap()
+                            .child(phoenix_i18n::t!("picker.newly_badge").to_uppercase()),
+                    );
+                row = row.child(div().relative().flex().flex_col().child(boxed).child(badge));
+            }
+            if badge_row {
+                for i in hl.end..end {
+                    row = row.child(cell(i));
+                }
+            }
+            row.into_any_element()
+        }
+        None => div().into_any_element(),
+    }
 }
