@@ -15,6 +15,7 @@ phoenix-api = { path = "../phoenix-api" }
 phoenix-backend = { path = "../phoenix-backend" }
 phoenix-base = { path = "../phoenix-base" }
 phoenix-chat-ui = { path = "../phoenix-chat-ui" }
+phoenix-host = { path = "../phoenix-host" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-model = { path = "../phoenix-model" }

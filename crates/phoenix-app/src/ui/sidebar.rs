@@ -1524,150 +1524,55 @@ fn panels_card(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoEleme
         .children(crate::ui::quest_bar::render(app, cx))
         .when(app.vc.voice_channel.is_some(), |d| d.child(crate::ui::voice_panel::voice_panel(app, cx)))
         .when(app.clips.active(), |d| d.child(crate::clips::activity(app, cx)))
-        .child(user_panel(app, cx))
+        .child(phoenix_nav_ui::user_panel::render(app, cx))
 }
 
-fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
+pub fn self_audio_controls(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     use crate::ui::voice_panel::{Audio, audio_button, panel_button, panel_glyph};
     let muted = app.vc.mic_muted || app.vc.deafened;
     div()
-        .tag(|| "user-panel".into())
-        .relative()
-        .overflow_hidden()
-        .h(z(m::USER_PANEL_H))
-        .flex_none()
-        .px(z(14.))
         .flex()
-        .items_center()
-        .gap(z(10.))
-        .when_some(
-            crate::ui::nameplate::layer(&app.me, m::USER_PANEL_H, crate::ui::nameplate::Place::Account, false, false),
-            |d, l| d.child(l),
-        )
+        .flex_none()
+        .gap(z(8.))
+        .child(audio_button(
+            Audio::Mic,
+            if muted { Icon::MicOff } else { Icon::Mic },
+            muted,
+            if muted { crate::t!("voice.unmute") } else { crate::t!("voice.mute") },
+            |a, cx| {
+                a.vc.mic_muted = !a.vc.mic_muted;
+                crate::voice::sync_self_state(a);
+                cx.notify();
+            },
+            cx,
+        ))
+        .child(audio_button(
+            Audio::Deafen,
+            if app.vc.deafened { Icon::HeadphonesOff } else { Icon::Headphones },
+            app.vc.deafened,
+            if app.vc.deafened { crate::t!("voice.undeafen") } else { crate::t!("voice.deafen") },
+            |a, cx| {
+                a.vc.deafened = !a.vc.deafened;
+                crate::voice::sync_self_state(a);
+                cx.notify();
+            },
+            cx,
+        ))
         .child(
-            crate::ui::a11y::named(div().id("me"), gpui::Role::Button, || crate::t!("a11y.manage_profile"))
-                .flex_1()
-                .min_w_0()
-                .ml(z(-6.))
-                .py(z(5.))
-                .px(z(6.))
-                .flex()
-                .items_center()
-                .gap(z(8.))
-                .rounded(z(4.))
-                .cursor_pointer()
-                .group("user-panel-avatar")
-                .hover(|s| s.bg(t(idx::BACKGROUND_MOD_NORMAL)))
-                .on_click(cx.listener(|a, _, w, cx| a.toggle_status_picker(w, cx)))
-                .child(crate::ui::avatar_deco::guard(crate::ui::avatar_deco::hover_key(3, 0)))
-                .child(crate::ui::states::hover_guard(crate::ui::states::key("user-panel-roll")))
-                .on_hover(cx.listener(|_, h: &bool, _, cx| {
-                    let deco = crate::ui::avatar_deco::set_hover(crate::ui::avatar_deco::hover_key(3, 0), *h, cx);
-                    if crate::ui::states::set_hover(crate::ui::states::key("user-panel-roll"), *h) || deco {
-                        cx.notify();
-                    }
-                }))
-                .overflow_hidden()
-                .child(crate::ui::avatar_with_status_speaking(
-                    Some(&app.me),
-                    32.,
-                    app.presence,
-                    c(Palette::BG_SECONDARY_ALT),
-                    crate::ui::avatar_deco::source(Some(&app.me), Some(crate::ui::avatar_deco::hover_key(3, 0))),
+            panel_button(
+                "settings",
+                crate::ui::voice_panel::lottie_glyph(
+                    crate::ui::voice_panel::panel_key("settings", false),
+                    crate::icons::lottie_icons::Lottie::Settings,
                     false,
-                    crate::ui::voice_panel::self_speaking_ring(app),
-                ))
-                .child(
-                    div()
-                        .flex_1()
-                        .overflow_hidden()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .mt(z(-1.))
-                                .mb(z(2.))
-                                .text_size(z(16.))
-                                .line_height(z(22.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(t(idx::TEXT_STRONG))
-                                .text_ellipsis()
-                                .child(
-                                    crate::fonts::styled_name(div().text_ellipsis(), Some(&app.me), false)
-                                        .child(crate::ui::emoji_text::label(app.me.display_name.clone(), 14.)),
-                                ),
-                        )
-                        .child(crate::ui::states::hover_roll(crate::ui::states::key("user-panel-roll"), 13. * crate::theme::zoom(), match crate::ui::members::self_sub_text(app) {
-                            Some(row) => row.into_any_element(),
-                            None => div()
-                                .text_size(z(12.))
-                                .line_height(z(13.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(t(idx::INTERACTIVE_TEXT_DEFAULT))
-                                .text_ellipsis()
-                                .child(crate::ui::emoji_text::status_label(
-                                    phoenix_nav_ui::user_panel::status_line(app.presence, app.people.custom_status.as_ref(), app.people.activities.get(&app.me.id).map(|v| v.as_slice())),
-                                    14. * crate::theme::zoom() / 1.375,
-                                ))
-                                .into_any_element(),
-                        },
-                        div()
-                            .text_size(z(12.))
-                            .line_height(z(13.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t(idx::INTERACTIVE_TEXT_DEFAULT))
-                            .text_ellipsis()
-                            .child(app.me.name.clone())
-                            .into_any_element(),
-                        )),
+                    false,
+                    || panel_glyph(Icon::Gear, false),
                 ),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .gap(z(8.))
-                .child(audio_button(
-                    Audio::Mic,
-                    if muted { Icon::MicOff } else { Icon::Mic },
-                    muted,
-                    if muted { crate::t!("voice.unmute") } else { crate::t!("voice.mute") },
-                    |a, cx| {
-                        a.vc.mic_muted = !a.vc.mic_muted;
-                        crate::voice::sync_self_state(a);
-                        cx.notify();
-                    },
-                    cx,
-                ))
-                .child(audio_button(
-                    Audio::Deafen,
-                    if app.vc.deafened { Icon::HeadphonesOff } else { Icon::Headphones },
-                    app.vc.deafened,
-                    if app.vc.deafened { crate::t!("voice.undeafen") } else { crate::t!("voice.deafen") },
-                    |a, cx| {
-                        a.vc.deafened = !a.vc.deafened;
-                        crate::voice::sync_self_state(a);
-                        cx.notify();
-                    },
-                    cx,
-                ))
-                .child(
-                    panel_button(
-                        "settings",
-                        crate::ui::voice_panel::lottie_glyph(
-                            crate::ui::voice_panel::panel_key("settings", false),
-                            crate::icons::lottie_icons::Lottie::Settings,
-                            false,
-                            false,
-                            || panel_glyph(Icon::Gear, false),
-                        ),
-                        false,
-                    )
-                        .tip(crate::t!("settings.user_settings"))
-                        .map(|d| crate::ui::a11y::named(d, gpui::Role::Button, || crate::t!("a11y.user_settings")))
-                        .on_click(cx.listener(|a, _, _, cx| crate::ui::settings::open(a, cx))),
-                ),
+                false,
+            )
+                .tip(crate::t!("settings.user_settings"))
+                .map(|d| crate::ui::a11y::named(d, gpui::Role::Button, || crate::t!("a11y.user_settings")))
+                .on_click(cx.listener(|a, _, _, cx| crate::ui::settings::open(a, cx))),
         )
 }
 
