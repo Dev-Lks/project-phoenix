@@ -349,22 +349,3 @@ pub(super) fn typing(app: &PhoenixApp, window: &Window) -> impl IntoElement + us
         .unwrap_or_default();
     typing_bar(names, window, app.chat.error.clone(), cooldown(app))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::slowmode_tip;
-
-    #[test]
-    fn slowmode_tooltip_follows_the_client_strings() {
-        if crate::i18n::locale() == "fr" {
-            assert!(slowmode_tip(10).ends_with("toutes les 10\u{a0}secondes."));
-            assert!(slowmode_tip(60).ends_with("toutes les 1\u{a0}minute "));
-            assert!(slowmode_tip(1).ends_with("toutes les secondes."));
-            assert!(slowmode_tip(3725).ends_with("1\u{a0}heure 2\u{a0}minutes 5\u{a0}secondes"));
-        } else {
-            assert_eq!(slowmode_tip(10), "Slowmode is enabled. Members can send one message every 10 seconds.");
-            assert_eq!(slowmode_tip(60), "Slowmode is enabled. Members can send one message every 1 minute ");
-            assert!(slowmode_tip(7200).ends_with("every 2 hours  "));
-        }
-    }
-}

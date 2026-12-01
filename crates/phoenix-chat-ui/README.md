@@ -40,6 +40,8 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 - `interaction_modal` holds the bot modal window (`Field`, `ModalView`, `build_modal`, `collect_fields`, `modal_el`), also driven by `ComponentsHost`; the app only sends the submit request.
 - `popout_host::PopoutHost: AppHost` lets the emoji and sticker popouts lurk or open a guild, open the Nitro upsell, load sticker packs and open the sticker picker.
 - `burst_tip::BurstTipHost: PopoutHost` backs the hover card of reaction and burst reaction pills (reactor names cache, delays, Nitro footer). The app implements it in `ui/chat/burst_tip.rs`.
+- `reaction_emoji` renders the custom emoji details block inside that hover card (source fetch, guild card, join and Nitro calls to action), generic over `BurstTipHost`.
+- `mention` holds the hover, pill and link underline state of mentions and links in message text, plus `link_title`. The app keeps `click` and `link_tip` in `ui/chat/mention.rs`.
 - `app_launcher::LauncherHost: AppHost` backs the app launcher and the voice activities shelf (search, recents, collections, commands). The app implements it in `ui/chat/app_launcher.rs`.
 - `attach::AttachHost: ChatHost` backs the upload progress card. `attach.rs` also holds the file, audio and video attachment cards and the embed play/open buttons, called directly by `embed.rs` and `components_view.rs`.
 - `rich_emoji::RichEmojiHost: ChatHost + PopoutHost` renders message text with inline emoji, mention pills, link icons and code spans (`rich_with_emoji_scaled`); the app supplies the mention pill hover state.

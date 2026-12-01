@@ -4,7 +4,7 @@ Forums, media channels, threads, pins and scheduled events.
 
 ## Contents
 
-`events.rs` (scheduled events list, detail, RSVP), `forum_kit.rs` (leaf pieces of the forum view: tags, pills, mosaic, loading cards), `cards.rs` (post and grid cards, card reactions, unread state), `thread_menu.rs` (thread and post context menus), `thread_resize.rs` (sidebar resize handle), `state.rs` (`ForumView`, `ForumCompose`, `ForumSort`), `view.rs` (forum page: search bar, filters, sort menu, tags popout, post composer with file uploads and tag menu, guidelines card and modal), `backdrop.rs`.
+`events.rs` (scheduled events list, detail, RSVP), `forum_kit.rs` (leaf pieces of the forum view: tags, pills, mosaic, loading cards), `cards.rs` (post and grid cards, card reactions, unread state), `thread_menu.rs` (thread and post context menus), `thread_resize.rs` (sidebar resize handle), `state.rs` (`ForumView`, `ForumCompose`, `ForumSort`), `view.rs` (forum page: search bar, filters, sort menu, tags popout, post composer with file uploads and tag menu, guidelines card and modal), `backdrop.rs`, `thread_create.rs` (new thread side panel and `default_thread_name`, generic over `ThreadCreateHost`, which the app implements in `ui/thread_create.rs`).
 
 Components are generic over `H: ForumHost` (`src/host.rs`, extends `AppHost`); phoenix-app implements it in `crates/phoenix-app/src/host.rs` and implements `ForumViewHost` (`src/view.rs`, extends `ForumHost`: forum state, loading, posting, markdown and emoji picker hooks) in `crates/phoenix-app/src/ui/forum.rs`. The app re-exports the modules from `ui::forum`, `ui::events`, `ui::thread_menu`.
 

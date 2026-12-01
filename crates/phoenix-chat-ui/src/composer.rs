@@ -281,4 +281,18 @@ mod tests {
         assert_eq!(format_cooldown(125), "2:05");
         assert_eq!(format_cooldown(3725), "1:02:05");
     }
+
+    #[test]
+    fn slowmode_tooltip_follows_the_client_strings() {
+        if phoenix_i18n::locale() == "fr" {
+            assert!(super::slowmode_tip(10).ends_with("toutes les 10\u{a0}secondes."));
+            assert!(super::slowmode_tip(60).ends_with("toutes les 1\u{a0}minute "));
+            assert!(super::slowmode_tip(1).ends_with("toutes les secondes."));
+            assert!(super::slowmode_tip(3725).ends_with("1\u{a0}heure 2\u{a0}minutes 5\u{a0}secondes"));
+        } else {
+            assert_eq!(super::slowmode_tip(10), "Slowmode is enabled. Members can send one message every 10 seconds.");
+            assert_eq!(super::slowmode_tip(60), "Slowmode is enabled. Members can send one message every 1 minute ");
+            assert!(super::slowmode_tip(7200).ends_with("every 2 hours  "));
+        }
+    }
 }
