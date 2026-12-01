@@ -43,6 +43,7 @@ phoenix-pickers-ui = { path = "../phoenix-pickers-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-moderation-ui = { path = "../phoenix-moderation-ui" }
 phoenix-profile-ui = { path = "../phoenix-profile-ui" }
+phoenix-shop-ui = { path = "../phoenix-shop-ui" }
 phoenix-settings-ui = { path = "../phoenix-settings-ui" }
 phoenix-search-ui = { path = "../phoenix-search-ui" }
 phoenix-shell-ui = { path = "../phoenix-shell-ui" }
