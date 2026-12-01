@@ -1,4 +1,4 @@
-use gpui::{AnyElement, FontWeight, SharedString, Window, div, img, prelude::*, px};
+use gpui::{AnyElement, FontWeight, SharedString, Window, div, img, prelude::*};
 use phoenix_backend::types::commands::{ForumPost, ForumTag};
 use phoenix_model::Id;
 use phoenix_theme::{c, generated::idx, tok, z};
