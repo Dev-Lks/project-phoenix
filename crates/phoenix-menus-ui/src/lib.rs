@@ -5,3 +5,6 @@ pub mod items;
 pub mod links;
 pub mod member_tags;
 pub mod textarea;
+pub mod host;
+pub mod nav;
+pub mod simple;

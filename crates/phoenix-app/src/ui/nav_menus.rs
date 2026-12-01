@@ -4,7 +4,10 @@ use std::{
     rc::Rc,
 };
 
-use gpui::{AnyElement, App, ClipboardItem, Context, Pixels, Point, Window};
+use gpui::{AnyElement, App, Context, Pixels, Point, Window};
+
+use phoenix_menus_ui::nav::{DURATIONS, FORUM_POSTS, MANAGE_CHANNELS, MANAGE_EVENTS, SERVER_SETTINGS_PERMS, server_asset_link};
+use phoenix_menus_ui::items::{act, copy};
 
 use crate::{
     app::PhoenixApp,
@@ -92,25 +95,7 @@ pub fn is_bell_open() -> bool {
     OPEN.with(|o| matches!(*o.borrow(), Some((Target::ChannelBell(_), _))))
 }
 
-const DURATIONS: [(&str, Option<u32>); 6] = [
-    ("menu.mute.15m", Some(900)),
-    ("menu.mute.1h", Some(3600)),
-    ("menu.mute.3h", Some(10800)),
-    ("menu.mute.8h", Some(28800)),
-    ("menu.mute.24h", Some(86400)),
-    ("menu.mute.forever", None),
-];
-
 type Ent = gpui::Entity<PhoenixApp>;
-
-fn act(e: &Ent, label: gpui::SharedString, f: impl Fn(&mut PhoenixApp, &mut Window, &mut Context<PhoenixApp>) + 'static) -> MenuItem {
-    let e = e.clone();
-    MenuItem::action(label, None, move |_, w, cx: &mut App| e.update(cx, |a, cx| f(a, w, cx)))
-}
-
-fn copy(label: gpui::SharedString, text: String) -> MenuItem {
-    MenuItem::action(label, None, move |_, _, cx: &mut App| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
-}
 
 fn mute_end(app: &PhoenixApp, guild: Option<Id>, channel: Option<Id>) -> Option<i64> {
     let p = app.backend.notify_prefs()?;
@@ -237,8 +222,6 @@ fn forum_posts_item(app: &PhoenixApp, e: &Ent, g: Id, ch: Id) -> MenuItem {
     })
 }
 
-const FORUM_POSTS: usize = usize::MAX;
-
 fn guild_flag_item(e: &Ent, g: Id, i: usize, on: bool) -> MenuItem {
     let on = GUILD_FLAGS.with(|f| f.borrow().get(&(g, i)).copied()).unwrap_or(on);
     let e = e.clone();
@@ -263,13 +246,7 @@ fn guild_notify_items(app: &PhoenixApp, e: &Ent, g: Id) -> Vec<MenuItem> {
 
 fn guild_icon_hash(app: &PhoenixApp, g: Id) -> Option<String> {
     let crate::model::ImageRef::Url(url) = &app.guilds.iter().find(|x| x.id == g)?.icon else { return None };
-    let rest = url.split_once(&format!("/icons/{}/", g.0))?.1;
-    Some(rest.split(['.', '?']).next()?.to_owned()).filter(|h| !h.is_empty())
-}
-
-fn server_asset_link(kind: &str, g: Id, hash: &str, size: u32) -> String {
-    let animated = if hash.starts_with("a_") { "&animated=true" } else { "" };
-    format!("https://cdn.discordapp.com/{kind}/{}/{hash}.webp?size={size}{animated}", g.0)
+    phoenix_menus_ui::nav::guild_icon_hash(url, g)
 }
 
 fn copy_server_info(app: &PhoenixApp, g: Id, icons: bool) -> Option<MenuItem> {
@@ -290,17 +267,6 @@ fn copy_server_info(app: &PhoenixApp, g: Id, icons: bool) -> Option<MenuItem> {
         MenuItem::submenu(crate::t!("menu.copy_server_info"), sub)
     })
 }
-
-const MANAGE_CHANNELS: u64 = 1 << 4;
-const MANAGE_EVENTS: u64 = 1 << 33;
-const SERVER_SETTINGS_PERMS: u64 = (1 << 2)
-    | (1 << 5)
-    | (1 << 7)
-    | (1 << 27)
-    | (1 << 28)
-    | (1 << 29)
-    | (1 << 30)
-    | (1 << 43);
 
 fn perms(app: &PhoenixApp, g: Id, bit: u64) -> bool {
     crate::ui::inbox::has_perm(app.backend.guild_permissions(g), bit)
@@ -952,16 +918,5 @@ impl PhoenixApp {
         self.nav_request(NavRequest::Mute { guild, channel, muted, secs }, cx, |_, _, _| {});
         self.inbox_mutes_changed(cx);
         cx.notify();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn server_asset_links_match_the_client_cdn_format() {
-        assert_eq!(server_asset_link("icons", Id(7), "abc", 1024), "https://cdn.discordapp.com/icons/7/abc.webp?size=1024");
-        assert_eq!(server_asset_link("banners", Id(7), "a_f", 480), "https://cdn.discordapp.com/banners/7/a_f.webp?size=480&animated=true");
     }
 }

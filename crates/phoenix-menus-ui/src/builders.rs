@@ -1,12 +1,12 @@
 use gpui::{App, Entity, SharedString};
-use phoenix_host::AppHost;
+use crate::host::MenusHost;
 use phoenix_model::Id;
 use phoenix_theme::icons;
 use phoenix_ui_kit::context_menu::MenuItem;
 
 use crate::items::{act, copy, grouped, native_link_items};
 
-pub fn image_items<H: AppHost>(e: &Entity<H>, url: SharedString) -> Vec<MenuItem> {
+pub fn image_items<H: MenusHost>(e: &Entity<H>, url: SharedString) -> Vec<MenuItem> {
     let (ci, si) = (url.clone(), url.clone());
     let (ec, es) = (e.clone(), e.clone());
     vec![
@@ -25,7 +25,7 @@ pub fn image_items<H: AppHost>(e: &Entity<H>, url: SharedString) -> Vec<MenuItem
     .collect()
 }
 
-pub fn friend_row_items<H: AppHost>(e: &Entity<H>, user: Id) -> Vec<MenuItem> {
+pub fn friend_row_items<H: MenusHost>(e: &Entity<H>, user: Id) -> Vec<MenuItem> {
     let rm = e.clone();
     vec![
         act(e, phoenix_i18n::t!("friends.start_video_call"), move |a, _, cx| a.open_call_ui(user, cx)),
@@ -36,11 +36,11 @@ pub fn friend_row_items<H: AppHost>(e: &Entity<H>, user: Id) -> Vec<MenuItem> {
     ]
 }
 
-pub fn insert_mention<H: AppHost>(e: &Entity<H>, raw: String) -> MenuItem {
+pub fn insert_mention<H: MenusHost>(e: &Entity<H>, raw: String) -> MenuItem {
     act(e, phoenix_i18n::t!("menu.mention"), move |a, w, cx| a.insert_mention(raw.clone(), w, cx))
 }
 
-pub fn channel_mention_items<H: AppHost>(host: &H, e: &Entity<H>, channel: Id) -> Vec<MenuItem> {
+pub fn channel_mention_items<H: MenusHost>(host: &H, e: &Entity<H>, channel: Id) -> Vec<MenuItem> {
     let mut items = Vec::new();
     if host.selected_channel().is_some() {
         items.push(insert_mention(e, format!("<#{}>", channel.0)));
@@ -54,7 +54,7 @@ pub fn channel_mention_items<H: AppHost>(host: &H, e: &Entity<H>, channel: Id) -
     items
 }
 
-pub fn role_mention_items<H: AppHost>(host: &H, e: &Entity<H>, guild: Id, role: u64) -> Vec<MenuItem> {
+pub fn role_mention_items<H: MenusHost>(host: &H, e: &Entity<H>, guild: Id, role: u64) -> Vec<MenuItem> {
     let mut groups: Vec<Vec<MenuItem>> = Vec::new();
     if host.selected_channel().is_some() {
         groups.push(vec![insert_mention(e, format!("<@&{role}>"))]);

@@ -504,7 +504,9 @@ impl AppHost for PhoenixApp {
     fn user_video_disabled(&self, user: Id) -> bool {
         crate::voice::prefs::prefs().lock().user(user).video_disabled
     }
+}
 
+impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
     fn channel_guild(&self, channel: Id) -> Option<Id> {
         PhoenixApp::channel_guild(self, channel)
     }
@@ -535,6 +537,18 @@ impl AppHost for PhoenixApp {
 
     fn open_role_settings(&mut self, guild: Id, role: u64, cx: &mut Context<Self>) {
         PhoenixApp::open_role_settings(self, guild, role, cx);
+    }
+
+    fn open_gdm_cleanup(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::open_gdm_cleanup(self, cx);
+    }
+
+    fn open_changelog(&mut self, cx: &mut Context<Self>) {
+        if let Some(s) = self.settings.as_mut() {
+            s.show_changelog = true;
+        }
+        crate::updater::spawn_changelog(cx);
+        cx.notify();
     }
 }
 
