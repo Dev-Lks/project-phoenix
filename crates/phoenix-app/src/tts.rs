@@ -311,7 +311,7 @@ fn reply_name(app: &PhoenixApp, m: &Message, guild: Option<Id>) -> Option<String
 }
 
 fn in_view(app: &PhoenixApp, channel: Id) -> bool {
-    app.selected_channel == Some(channel) || app.chat.thread.as_ref().is_some_and(|t| t.thread.id == channel)
+    app.sel.channel == Some(channel) || app.chat.thread.as_ref().is_some_and(|t| t.thread.id == channel)
 }
 
 pub fn on_message(app: &PhoenixApp, m: &Message) {
@@ -381,7 +381,7 @@ pub fn sync(app: &PhoenixApp) {
     if DEAF.swap(deaf, std::sync::atomic::Ordering::Relaxed) != deaf && deaf {
         stop();
     }
-    let view = app.selected_channel;
+    let view = app.sel.channel;
     let changed = VIEW.lock().is_ok_and(|mut v| v.replace(view).is_some_and(|old| old != view));
     if changed {
         on_channel_select(view);

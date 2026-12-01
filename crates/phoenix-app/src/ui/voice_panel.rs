@@ -980,7 +980,7 @@ pub fn voice_user_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, user: Id) -
     let tag = u.and_then(|u| u.tag.clone());
     let e2 = entity.clone();
     let selected = app.people.popout.as_ref().is_some_and(|p| p.user == user);
-    let guild = app.selected_guild;
+    let guild = app.sel.guild;
     let name_color = if speaking || selected { t(idx::INTERACTIVE_TEXT_ACTIVE) } else { state };
     div()
         .id(("voice-user-row", user.0))

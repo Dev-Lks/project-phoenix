@@ -42,7 +42,7 @@ pub fn channel_name(app: &PhoenixApp, ch: &crate::model::Channel) -> gpui::Share
 }
 
 pub fn peer(app: &PhoenixApp) -> Option<Id> {
-    let ch = app.selected_channel.and_then(|c| app.channels.get(&c))?;
+    let ch = app.sel.channel.and_then(|c| app.channels.get(&c))?;
     if ch.guild.is_some() || ch.voice_users.len() != 1 || is_group_dm(app, ch.id) {
         return None;
     }
@@ -662,7 +662,7 @@ fn blocked_notice(app: &PhoenixApp, uid: Id, blocked: bool, ignored: bool, cx: &
 }
 
 fn hidden_panel(app: &PhoenixApp, uid: Id, i: &Info, blocked: bool, cx: &mut Context<PhoenixApp>) -> Div {
-    let channel = app.selected_channel;
+    let channel = app.sel.channel;
     let e = cx.entity();
     let body = crate::t!(if blocked { "dm_panel.hidden_blocked" } else { "dm_panel.hidden_ignored" }, name = i.display.clone());
     let bold = crate::ui::modals::channel_perms::bold_range(&body, &i.display);
@@ -741,7 +741,7 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
     let ring_bg = theme.map(|t| crate::ui::profile_theme::composite(t, t.0)).unwrap_or(card_bg);
     let blocked = app.nav.is_blocked(uid);
     let ignored = !blocked && is_ignored(app, uid);
-    let revealed = REVEALED.with(|r| r.get()).is_some_and(|ch| Some(ch) == app.selected_channel);
+    let revealed = REVEALED.with(|r| r.get()).is_some_and(|ch| Some(ch) == app.sel.channel);
     if !revealed {
         REVEALED.with(|r| r.set(None));
     }

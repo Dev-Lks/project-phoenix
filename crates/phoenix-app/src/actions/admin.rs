@@ -132,9 +132,9 @@ impl PhoenixApp {
                 c.parent = None;
             }
         }
-        if self.selected_channel == Some(channel) {
+        if self.sel.channel == Some(channel) {
             self.chat.create_thread = None;
-            self.selected_channel = None;
+            self.sel.channel = None;
         }
         self.rebuild_sidebar();
     }
@@ -172,7 +172,7 @@ impl PhoenixApp {
                     });
                     if kind != ChannelKind::Category && kind != ChannelKind::Voice && kind != ChannelKind::Stage {
                         a.chat.create_thread = None;
-                        a.selected_channel = Some(id);
+                        a.sel.channel = Some(id);
                     }
                 }
                 cx.notify();

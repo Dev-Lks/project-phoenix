@@ -576,7 +576,7 @@ pub fn lurker_banner(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
     if crate::ui::discovery::current().is_some() {
         return None;
     }
-    let gid = app.selected_guild?;
+    let gid = app.sel.guild?;
     if !is_lurking(gid) {
         return None;
     }
@@ -626,7 +626,7 @@ pub fn lurker_banner(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
 }
 
 pub fn verification_banner(app: &PhoenixApp, _cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let gid = app.selected_guild?;
+    let gid = app.sel.guild?;
     let level = STATE.with(|s| s.borrow().verification_levels.get(&gid).copied().unwrap_or(0));
     let gate = verification_gate(level);
     if gate == VerificationGate::None {
@@ -658,9 +658,9 @@ pub fn verification_banner(app: &PhoenixApp, _cx: &mut Context<PhoenixApp>) -> O
 }
 
 pub fn nsfw_gate(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let ch_id = app.selected_channel?;
+    let ch_id = app.sel.channel?;
     let is_nsfw = app.nav.extras.get(&ch_id).is_some_and(|e| e.nsfw);
-    if !is_nsfw || is_nsfw_accepted(ch_id, app.selected_guild) {
+    if !is_nsfw || is_nsfw_accepted(ch_id, app.sel.guild) {
         return None;
     }
     Some(
@@ -728,7 +728,7 @@ pub fn nsfw_gate(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEl
                                     .hover(|s| s.bg(c(Palette::BG_MOD_HOVER)))
                                     .on_click(cx.listener(|a, _, _, cx| {
                                         a.chat.create_thread = None;
-                                        a.selected_channel = None;
+                                        a.sel.channel = None;
                                         cx.notify();
                                     }))
                                     .child(crate::t!("join_flow.nsfw_nope")),

@@ -372,7 +372,7 @@ pub fn channel_type(kind: &crate::model::ChannelKind, guild: bool) -> i64 {
 }
 
 fn location(app: &PhoenixApp) -> (Option<u64>, Option<u64>, i64) {
-    let ch = app.selected_channel.and_then(|c| app.channels.get(&c));
+    let ch = app.sel.channel.and_then(|c| app.channels.get(&c));
     (ch.and_then(|c| c.guild).map(|g| g.0), ch.map(|c| c.id.0), ch.map_or(-1, |c| channel_type(&c.kind, c.guild.is_some())))
 }
 

@@ -148,7 +148,7 @@ pub fn status_line(st: Status) -> AnyElement {
 
 pub fn header(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, cu: &CommandUse, compact: bool, cx: &App) -> gpui::Div {
     let _ = cx;
-    let user = app.member_user(app.selected_guild, cu.user);
+    let user = app.member_user(app.sel.guild, cu.user);
     let user = user.as_deref();
     let nick = app.member_nick(cu.user).or_else(|| user.map(|u| u.display_name.clone())).unwrap_or_else(|| crate::t!("common.unknown"));
     let (role_color, role_gradient) = app.author_role_style(cu.user);
@@ -187,7 +187,7 @@ pub fn header(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, cu: 
                 .cursor_pointer()
                 .hover(|s| s.underline())
                 .on_click(super::message_ext::open_user(entity, cu.user, msg.channel))
-                .child(crate::fonts::role_name_text(nick, user, 14., app.selected_guild.is_some(), role_gradient, false)),
+                .child(crate::fonts::role_name_text(nick, user, 14., app.sel.guild.is_some(), role_gradient, false)),
         )
         .child(div().flex_none().mr(z(4.)).child(SharedString::from(lead.trim().to_owned())))
         .child(

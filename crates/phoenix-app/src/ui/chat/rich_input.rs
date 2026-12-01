@@ -105,7 +105,7 @@ fn wanted(app: &PhoenixApp, area: &Area, cx: &App) -> InputContent {
     if !enabled(app) {
         return InputContent::new(text);
     }
-    match app.selected_channel {
+    match app.sel.channel {
         Some(ch) => content(&text, &app.resolver_with_sounds(&[], ch)),
         None => content(&text, &app.resolver()),
     }

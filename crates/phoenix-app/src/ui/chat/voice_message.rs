@@ -19,7 +19,7 @@ fn source() -> Source {
 }
 
 pub fn start(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let Some(channel) = app.selected_channel else { return };
+    let Some(channel) = app.sel.channel else { return };
     if app.nav.extras.get(&channel).is_some_and(|x| x.send_blocked) {
         return;
     }
@@ -140,7 +140,7 @@ fn stop_recording(app: &mut PhoenixApp, channel: Id, interrupted: bool, by_butto
 }
 
 pub fn send(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
-    let Some(channel) = app.selected_channel else { return false };
+    let Some(channel) = app.sel.channel else { return false };
     if !active(cx, channel) {
         return false;
     }
@@ -188,7 +188,7 @@ fn upload(app: &mut PhoenixApp, channel: Id, rec: Arc<Recording>, cx: &mut Conte
             Ok(mut m) => {
                 m.nonce.get_or_insert(nonce);
                 app.append_message(m, cx);
-                if app.selected_channel == Some(channel) {
+                if app.sel.channel == Some(channel) {
                     app.lists.message_list.scroll_to_end();
                 }
             }
@@ -202,7 +202,7 @@ fn upload(app: &mut PhoenixApp, channel: Id, rec: Arc<Recording>, cx: &mut Conte
 }
 
 pub fn on_enter(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
-    let Some(channel) = app.selected_channel else { return false };
+    let Some(channel) = app.sel.channel else { return false };
     let ready = cx
         .try_global::<Store>()
         .and_then(|s| s.draft.as_ref())
@@ -212,7 +212,7 @@ pub fn on_enter(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
 
 pub fn on_channel_change(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let Some(d) = cx.try_global::<Store>().and_then(|s| s.draft.as_ref()) else { return };
-    if Some(d.channel) == app.selected_channel {
+    if Some(d.channel) == app.sel.channel {
         return;
     }
     let ch = d.channel;
@@ -244,7 +244,7 @@ pub fn bar(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) 
     if let Some(h) = fresh {
         st.send_focus = Some(h);
     }
-    let channel = app.selected_channel?;
+    let channel = app.sel.channel?;
     let st = cx.try_global::<Store>()?;
     let d = st.draft.as_ref().filter(|d| d.channel == channel)?;
     let key = draft_key(channel);
@@ -445,7 +445,7 @@ pub fn bar(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) 
 }
 
 pub fn shot_state(app: &PhoenixApp, spec: &str, cx: &mut App) {
-    let Some(channel) = app.selected_channel else { return };
+    let Some(channel) = app.sel.channel else { return };
     let found = app.messages.get(&channel).and_then(|e| {
         e.msgs.iter().rev().find_map(|m| m.attachments.iter().find_map(|a| a.voice.as_ref().map(|v| (a.url.clone(), v.duration_secs as f32))))
     });

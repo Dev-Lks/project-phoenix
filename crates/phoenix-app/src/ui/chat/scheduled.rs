@@ -124,7 +124,7 @@ pub fn menu_items(e: &gpui::Entity<PhoenixApp>, channel: Id) -> Vec<MenuItem> {
 }
 
 pub fn bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let ch = app.selected_channel?;
+    let ch = app.sel.channel?;
     let at = draft(ch)?;
     Some(
         div()

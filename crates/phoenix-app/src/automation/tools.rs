@@ -64,7 +64,7 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
     let a = cx.app.read(app);
     let mut out = vec![Element { id: "window".into(), role: "window", text: None, bounds: Bounds { origin: point(px(0.), px(0.)), size: vp } }];
     let channel_name = |id| a.channels.get(&id).map(|c| c.name.to_string());
-    let msgs = a.selected_channel.and_then(|c| a.messages.get(&c)).map(|e| e.msgs.as_slice()).unwrap_or_default();
+    let msgs = a.sel.channel.and_then(|c| a.messages.get(&c)).map(|e| e.msgs.as_slice()).unwrap_or_default();
     let lists = [("guilds", "guild", &a.lists.guild_list), ("sidebar", "channel", &a.lists.sidebar_list), ("chat", "message", &a.lists.message_list), ("members", "member", &a.lists.member_list)];
     for (name, role, list) in lists {
         let view = scaled(list.viewport_bounds());
@@ -221,7 +221,7 @@ fn press(at: Point<Pixels>, b: MouseButton, m: Modifiers, count: usize, out: &mu
 }
 
 fn channel_allows_writes(cx: &Ctx, app: &App) -> bool {
-    cx.offline || cx.app.read(app).selected_channel.is_some_and(|c| c.0 == SANDBOX || c.0 == VOICE)
+    cx.offline || cx.app.read(app).sel.channel.is_some_and(|c| c.0 == SANDBOX || c.0 == VOICE)
 }
 
 pub const QA_ASSETS: &str = "/mnt/windata/project-phoenix/qa/assets";
@@ -456,9 +456,9 @@ fn state(cx: &Ctx, app: &mut App) -> Result<Value, String> {
         })
         .map_err(|e| e.to_string())?;
     let a = entity.read(app);
-    let guild = a.selected_guild.and_then(|g| a.guilds.iter().find(|x| x.id == g));
-    let channel = a.selected_channel.and_then(|c| a.channels.get(&c));
-    let route = match (a.settings.is_some(), a.selected_guild, a.selected_channel) {
+    let guild = a.sel.guild.and_then(|g| a.guilds.iter().find(|x| x.id == g));
+    let channel = a.sel.channel.and_then(|c| a.channels.get(&c));
+    let route = match (a.settings.is_some(), a.sel.guild, a.sel.channel) {
         (true, _, _) => "settings".to_string(),
         (_, Some(g), Some(c)) => format!("/channels/{}/{}", g.0, c.0),
         (_, None, Some(c)) => format!("/channels/@me/{}", c.0),
@@ -472,7 +472,7 @@ fn state(cx: &Ctx, app: &mut App) -> Result<Value, String> {
         "account": if crate::demo_account::active() { "demo" } else { "real" },
         "guild": guild.map(|g| json!({ "id": g.id.0.to_string(), "name": g.name.to_string() })),
         "channel": channel.map(|c| json!({ "id": c.id.0.to_string(), "name": c.name.to_string() })),
-        "messages": a.selected_channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len()),
+        "messages": a.sel.channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len()),
         "modal": crate::actions::with_modal(|m| m.is_some()),
         "menus": {
             "message": a.chat.menu.is_some(),

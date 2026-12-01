@@ -112,7 +112,7 @@ impl PhoenixApp {
         self.parity.threads_open = !self.parity.threads_open;
         self.parity.inbox.open = false;
         if self.parity.threads_open
-            && let Some(ch) = self.selected_channel
+            && let Some(ch) = self.sel.channel
         {
             self.parity_request(ParityRequest::ArchivedThreads { channel: ch }, cx, move |a, r, _| {
                 if let Ok(ParityReply::ForumPosts { posts, .. }) = r {
@@ -333,7 +333,7 @@ impl PhoenixApp {
                 }
                 ParityRequest::Mentions {
                     before: i.mentions.last().map(|m| m.id),
-                    guild: if i.this_server { self.selected_guild } else { None },
+                    guild: if i.this_server { self.sel.guild } else { None },
                     everyone: i.everyone,
                     roles: i.roles,
                 }
@@ -389,7 +389,7 @@ impl PhoenixApp {
 
     fn jump_from_inbox(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
         self.parity.inbox.open = false;
-        if self.selected_channel != Some(channel) {
+        if self.sel.channel != Some(channel) {
             self.select_channel(channel, cx);
         }
         self.jump_to_message(channel, id, cx);
@@ -1714,7 +1714,7 @@ fn threads(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement>
     if !app.parity.threads_open {
         return None;
     }
-    let ch = app.selected_channel?;
+    let ch = app.sel.channel?;
     let search = THREAD_SEARCH.with(|s| s.borrow().clone());
     let query = search.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_default();
     let list_src: Vec<_> = app.nav.threads.get(&ch).cloned().unwrap_or_default().into_iter().filter(|t| thread_name_matches(&t.name, &query)).collect();
@@ -1758,7 +1758,7 @@ fn threads(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement>
         )
         .child(div().flex_1())
         .child(div().ml(z(8.)).child(sm_text_button("threads-create", crate::t!("threads.create"), true).on_click(cx.listener(|a, _, w, cx| {
-            if let Some(ch) = a.selected_channel {
+            if let Some(ch) = a.sel.channel {
                 a.open_create_thread(ch, w, cx);
             }
         }))));
@@ -1787,7 +1787,7 @@ fn threads(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement>
                 .child(
                     div().mt(z(24.)).child(
                         sm_text_button("threads-create-cta", crate::t!("threads.create_thread"), true).on_click(cx.listener(|a, _, w, cx| {
-                            if let Some(ch) = a.selected_channel {
+                            if let Some(ch) = a.sel.channel {
                                 a.open_create_thread(ch, w, cx);
                             }
                         })).h(z(40.)).px(z(16.)).text_size(z(16.)).line_height(z(20.)),
@@ -2540,14 +2540,14 @@ fn archived_row(app: &PhoenixApp, p: crate::commands::ForumPost, cx: &mut Contex
     let last = p.last_message.unwrap_or(p.thread);
     let secs = ((last.0 >> 22) / 1000 + 1_420_070_400) as i64;
     let date = crate::thread_recent::ago(chrono::Local::now().timestamp() - secs);
-    let owner_cow = p.owner.and_then(|o| app.member_user(app.selected_guild, o));
+    let owner_cow = p.owner.and_then(|o| app.member_user(app.sel.guild, o));
     let owner = owner_cow.as_deref();
     let owner_name = p
         .owner
         .and_then(|o| app.member_nick(o))
         .or_else(|| owner.map(|u| if u.display_name.is_empty() { u.name.clone() } else { u.display_name.clone() }))
         .unwrap_or_default();
-    let (owner_color, owner_gradient) = p.owner.map_or((None, None), |o| app.author_role_style_in(app.selected_guild, o));
+    let (owner_color, owner_gradient) = p.owner.map_or((None, None), |o| app.author_role_style_in(app.sel.guild, o));
     let owner_color = owner_color.map(c).unwrap_or_else(|| tk(idx::TEXT_DEFAULT));
     div()
         .id(("archived-thread-row", p.thread.0))
@@ -2611,7 +2611,7 @@ fn facepile_more(preview: usize, count: u32) -> Option<String> {
 
 pub(crate) fn thread_browser_row(app: &PhoenixApp, t: &crate::model::Channel, parent: Option<SharedString>) -> gpui::Stateful<gpui::Div> {
     let now = chrono::Local::now().timestamp();
-    let guild = t.guild.or(app.selected_guild);
+    let guild = t.guild.or(app.sel.guild);
     let info = app.backend.thread_info(t.id);
     let info = info.as_ref();
     let created = ((t.id.0 >> 22) / 1000 + 1_420_070_400) as i64;
@@ -2698,7 +2698,7 @@ fn thread_facepile(app: &PhoenixApp, ids: &[Id], count: u32) -> Option<gpui::Div
             .items_center()
             .children(ids.iter().enumerate().map(|(k, u)| {
                 let last = k + 1 == n && !has_more;
-                let u_cow = app.member_user(app.selected_guild, *u);
+                let u_cow = app.member_user(app.sel.guild, *u);
                 div().flex_none().size(z(24.)).when(!last, |d| d.mr(z(-6.))).child(avatar(u_cow.as_deref(), 24.))
             }))
             .when_some(more, |d, t| {

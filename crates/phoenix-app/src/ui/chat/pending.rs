@@ -146,7 +146,7 @@ impl PhoenixApp {
         entry.msgs[ix] = m.clone();
         self.messages.insert(ch, entry);
         super::welcome::record_message(self, m);
-        if self.selected_channel == Some(ch) {
+        if self.sel.channel == Some(ch) {
             super::rows::refresh(&self.lists.message_list, ix + 1);
         }
         cx.notify();
@@ -159,7 +159,7 @@ impl PhoenixApp {
         if let Some(ix) = ix {
             entry.msgs[ix].send_state = state;
             entry.rendered[ix] = self.render_msg(&entry.msgs[ix], ix.checked_sub(1).map(|p| &entry.msgs[p]));
-            if self.selected_channel == Some(ch) {
+            if self.sel.channel == Some(ch) {
                 super::rows::refresh(&self.lists.message_list, ix + 1);
             }
         }
@@ -205,7 +205,7 @@ impl PhoenixApp {
         entry.msgs.insert(at, notice);
         entry.rendered.insert(at, r);
         self.messages.insert(ch, entry);
-        if self.selected_channel == Some(ch) {
+        if self.sel.channel == Some(ch) {
             super::rows::insert(&self.lists.message_list, at + 1, 1);
         }
         cx.notify();

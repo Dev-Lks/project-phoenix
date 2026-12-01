@@ -62,7 +62,7 @@ pub fn mute_patch(window: i64, now: chrono::DateTime<chrono::Utc>) -> ThreadMemb
 }
 
 pub fn can_manage(app: &PhoenixApp, thread: Id) -> bool {
-    let guild = app.channels.get(&thread).and_then(|c| c.guild).or_else(|| app.nav.find_thread(thread).and_then(|c| c.guild)).or(app.selected_guild);
+    let guild = app.channels.get(&thread).and_then(|c| c.guild).or_else(|| app.nav.find_thread(thread).and_then(|c| c.guild)).or(app.sel.guild);
     guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 34))
 }
 
@@ -184,7 +184,7 @@ impl PhoenixApp {
                 if a.chat.thread.as_ref().is_some_and(|p| p.thread.id == thread) {
                     a.close_thread(cx);
                 }
-                if a.selected_channel == Some(thread)
+                if a.sel.channel == Some(thread)
                     && let Some(p) = parent
                 {
                     a.select_channel(p, cx);
@@ -205,7 +205,7 @@ impl PhoenixApp {
 
     pub fn jump_thread_top(&mut self, thread: Id, cx: &mut Context<Self>) {
         let start = self.messages.get(&thread).is_some_and(|e| e.reached_start);
-        if start && self.selected_channel == Some(thread) {
+        if start && self.sel.channel == Some(thread) {
             self.lists.message_list.scroll_to_reveal_item(0);
             cx.notify();
         } else {

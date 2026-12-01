@@ -90,7 +90,7 @@ fn clicking_a_channel_row_opens_that_channel(cx: &mut TestAppContext) {
     let mut qa = setup(cx);
     let target = qa.read(|a| {
         a.lists.sidebar_rows.iter().enumerate().find_map(|(i, r)| match r {
-            SidebarRow::Channel(c) if Some(*c) != a.selected_channel && a.channels.get(c).is_some_and(|ch| ch.kind == ChannelKind::Text) => {
+            SidebarRow::Channel(c) if Some(*c) != a.sel.channel && a.channels.get(c).is_some_and(|ch| ch.kind == ChannelKind::Text) => {
                 a.lists.sidebar_list.bounds_for_item(i + 1).map(|b| (*c, b))
             }
             _ => None,
@@ -98,7 +98,7 @@ fn clicking_a_channel_row_opens_that_channel(cx: &mut TestAppContext) {
     });
     let (channel, row): (Id, Bounds<Pixels>) = target.expect("another text channel row is laid out");
     qa.press(row, MouseButton::Left);
-    assert_eq!(qa.read(|a| a.selected_channel), Some(channel), "clicking the channel row did not open it");
+    assert_eq!(qa.read(|a| a.sel.channel), Some(channel), "clicking the channel row did not open it");
 }
 
 #[gpui::test]

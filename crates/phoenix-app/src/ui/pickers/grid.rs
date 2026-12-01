@@ -149,7 +149,7 @@ pub fn top_section(top_ids: &[crate::model::Id], guild_emojis: &[GuildEmoji], al
 
 pub fn build(app: &PhoenixApp, query: &str, reaction: bool, cx: &App) -> Grid {
     let mut guilds: Vec<&Guild> = app.guilds.iter().collect();
-    if let Some(sel) = app.selected_guild {
+    if let Some(sel) = app.sel.guild {
         guilds.sort_by_key(|g| g.id != sel);
     }
     let customs: Vec<(&Guild, Vec<GuildEmoji>)> = guilds
@@ -160,14 +160,14 @@ pub fn build(app: &PhoenixApp, query: &str, reaction: bool, cx: &App) -> Grid {
     let mut grid = Grid {
         guild_names: customs.iter().map(|(g, _)| (g.id, g.name.clone())).collect(),
         premium: app.backend.has_premium(),
-        current_guild: app.selected_guild,
+        current_guild: app.sel.guild,
         ..Default::default()
     };
     let q = query.trim().trim_matches(':').to_lowercase();
     if q.is_empty() {
         let now = chrono::Utc::now().timestamp();
         if !reaction
-            && let Some(g) = app.selected_guild
+            && let Some(g) = app.sel.guild
             && let Some(ids) = cx.try_global::<Pickers>().and_then(|p| p.top_emojis.get(&g)).map(|(_, ids)| ids.clone())
         {
             let own: &[GuildEmoji] = customs.iter().find(|(gg, _)| gg.id == g).map(|(_, es)| es.as_slice()).unwrap_or(&[]);

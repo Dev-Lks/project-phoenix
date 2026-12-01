@@ -28,7 +28,7 @@ pub fn results(app: &PhoenixApp, q: &str) -> Vec<(Id, SharedString, SharedString
     let q = q.trim().to_lowercase();
     let mut out = Vec::new();
     for g in &app.guilds {
-        if q.is_empty() && app.selected_guild != Some(g.id) {
+        if q.is_empty() && app.sel.guild != Some(g.id) {
             continue;
         }
         for id in app.guild_channels.get(&g.id).into_iter().flatten() {

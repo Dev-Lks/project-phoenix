@@ -709,7 +709,7 @@ pub fn open_user(
         let shift = ev.modifiers().shift;
         e.update(cx, |a, cx| {
             if shift {
-                if a.selected_channel.is_some() {
+                if a.sel.channel.is_some() {
                     crate::ui::chat::rich_input::insert_mention(a, format!("<@{}>", user.0), w, cx);
                 }
                 return;

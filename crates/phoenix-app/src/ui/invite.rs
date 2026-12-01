@@ -73,7 +73,7 @@ impl PhoenixApp {
 
     pub fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
         let channel = self
-            .selected_channel
+            .sel.channel
             .filter(|c| self.channels.get(c).is_some_and(|c| c.guild == Some(guild)))
             .or_else(|| {
                 self.guild_channels.get(&guild).and_then(|l| {

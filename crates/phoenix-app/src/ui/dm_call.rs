@@ -44,7 +44,7 @@ fn ringing_avatar(app: &PhoenixApp, user: crate::model::Id) -> AnyElement {
 }
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let ch = app.selected_channel?;
+    let ch = app.sel.channel?;
     if app.parity.incoming_call != Some(ch) {
         return None;
     }

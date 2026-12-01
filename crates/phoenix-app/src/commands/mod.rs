@@ -16,7 +16,7 @@ pub use phoenix_backend::types::commands::{FolderSync, ForumPost, ForumSettings,
 pub use phoenix_backend::session::{set_session_id, session_id};
 
 pub fn on_resync(app: &mut App, r: Resync, cx: &mut Context<App>) {
-    let (guild, channel) = (app.selected_guild, app.selected_channel);
+    let (guild, channel) = (app.sel.guild, app.sel.channel);
     let (home, discovery) = (app.nav.home, crate::ui::discovery::current());
     app.apply_ready(r.0, cx);
     app.forums_after_resync();
@@ -64,8 +64,8 @@ mod tests {
                 app.guilds.clear();
                 on_resync(app, Resync(ready()), cx);
                 assert!(!app.guilds.is_empty());
-                assert_eq!(app.selected_guild, Some(g));
-                assert_eq!(app.selected_channel, Some(ch));
+                assert_eq!(app.sel.guild, Some(g));
+                assert_eq!(app.sel.channel, Some(ch));
             })
             .unwrap();
     }
@@ -83,11 +83,11 @@ mod tests {
                 app.apply_ready(first, cx);
                 app.select_guild(None, cx);
                 app.chat.create_thread = None;
-                app.selected_channel = None;
+                app.sel.channel = None;
                 app.nav.home = HomeView::Quests;
                 on_resync(app, Resync(ready()), cx);
                 assert_eq!(app.nav.home, HomeView::Quests);
-                assert_eq!(app.selected_guild, None);
+                assert_eq!(app.sel.guild, None);
                 discovery::open(discovery::Tab::Apps);
                 on_resync(app, Resync(ready()), cx);
                 assert_eq!(discovery::current(), Some(discovery::Tab::Apps));

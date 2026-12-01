@@ -479,7 +479,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     let (user_id, is_stream) = select_subject(app, ch_id)?;
     let k = zoom();
     let vp = window.viewport_size();
-    let chat_w = if app.selected_channel == Some(ch_id) && crate::ui::call_view::chat_open(ch_id) {
+    let chat_w = if app.sel.channel == Some(ch_id) && crate::ui::call_view::chat_open(ch_id) {
         crate::ui::call_view::CHAT_W
     } else {
         0.

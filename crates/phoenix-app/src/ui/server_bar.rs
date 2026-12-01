@@ -974,7 +974,7 @@ pub fn dm_media_state(here: bool, tracked: bool, self_stream: bool, users: &[cra
 
 pub fn dm_media(app: &PhoenixApp, id: Id) -> MediaState {
     let here = app.vc.voice_channel == Some(id);
-    let tracked = here || app.selected_channel == Some(id);
+    let tracked = here || app.sel.channel == Some(id);
     let users: Vec<crate::model::VoiceFlags> =
         app.parity.call_users.get(&id).into_iter().flatten().map(|u| crate::ui::voice_panel::flags(*u)).collect();
     dm_media_state(here, tracked, here && crate::ui::go_live::live(app), &users)
@@ -1004,7 +1004,7 @@ fn unread_dm_items(app: &PhoenixApp, entity: &Entity<PhoenixApp>) -> Vec<AnyElem
                         a.select_channel(id, cx);
                     })
                 })
-                .child(pill(key, app.selected_guild.is_none() && app.selected_channel == Some(id), hover, ch.mentions > 0))
+                .child(pill(key, app.sel.guild.is_none() && app.sel.channel == Some(id), hover, ch.mentions > 0))
                 .child(masked(ICON, false, crate::ui::avatar(u, ICON), voice_badge(dm_media(app, id)), count(ch.mentions)))
                 .when(hover, |d| d.child(right_tooltip(name, ICON)))
                 .into_any_element()
@@ -1058,7 +1058,7 @@ fn home_label(app: &PhoenixApp) -> SharedString {
 }
 
 fn home(app: &PhoenixApp, entity: &Entity<PhoenixApp>) -> AnyElement {
-    let selected = app.selected_guild.is_none() && !app.side.favorites_view && crate::ui::discovery::current().is_none();
+    let selected = app.sel.guild.is_none() && !app.side.favorites_view && crate::ui::discovery::current().is_none();
     let hover = hovered(HOME_KEY);
     let pending = app.nav.pending_requests() + app.nav.message_requests.len() as u32;
     let e = entity.clone();
@@ -1317,7 +1317,7 @@ fn drop_target(el: gpui::Stateful<gpui::Div>, node: RailNode, folder: Option<u64
 
 fn guild(app: &PhoenixApp, entity: &Entity<PhoenixApp>, g: &Guild, folder: Option<u64>, last: bool) -> AnyElement {
     let id = g.id;
-    let selected = app.selected_guild == Some(id) && !app.side.favorites_view;
+    let selected = app.sel.guild == Some(id) && !app.side.favorites_view;
     let hover = hovered(id.0);
     let has_icon = matches!(g.icon, ImageRef::Url(_));
     let active = selected || hover;
@@ -1366,7 +1366,7 @@ fn folder(
     let hover = hovered(key);
     let unread = guilds.iter().any(|g| g.unread);
     let mentions: u32 = guilds.iter().map(|g| g.mentions).sum();
-    let has_selected = !app.side.favorites_view && guilds.iter().any(|g| Some(g.id) == app.selected_guild);
+    let has_selected = !app.side.favorites_view && guilds.iter().any(|g| Some(g.id) == app.sel.guild);
     let e = entity.clone();
     let head_inner: AnyElement = if open {
         div()

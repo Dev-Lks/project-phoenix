@@ -10,7 +10,7 @@ use crate::{
 pub fn wrap(app: &PhoenixApp, f: &Forward, body: gpui::Div) -> AnyElement {
     let guild = f.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g));
     let channel = match guild {
-        Some(g) if app.selected_guild != Some(g.id) => Some(g.name.clone()),
+        Some(g) if app.sel.guild != Some(g.id) => Some(g.name.clone()),
         _ => app.channels.get(&f.channel).map(|c| c.name.clone()),
     };
     let when = chrono::DateTime::from_timestamp(f.timestamp, 0).map(|t| crate::i18n::clock(t.with_timezone(&chrono::Local)));

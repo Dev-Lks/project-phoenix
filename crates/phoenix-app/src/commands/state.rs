@@ -271,7 +271,7 @@ pub fn on_event(app: &mut App, ev: ParityEvent, cx: &mut Context<App>) {
             }
         }
         ParityEvent::ForumUnreads { forum } => {
-            if app.selected_channel == Some(forum) {
+            if app.sel.channel == Some(forum) {
                 cx.notify();
             }
         }

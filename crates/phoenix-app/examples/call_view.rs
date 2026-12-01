@@ -204,7 +204,7 @@ fn main() -> anyhow::Result<()> {
                     phoenix_app::actions::open_modal(phoenix_app::ui::modals::Modal::StreamFeedback(st), None);
                 }
                 if pip_drag.is_some() {
-                    app.selected_channel = app.channels.values().find(|c| c.guild.is_some() && c.name.as_ref() == "general").map(|c| c.id);
+                    app.sel.channel = app.channels.values().find(|c| c.guild.is_some() && c.name.as_ref() == "general").map(|c| c.id);
                 }
                 if let Some(ix) = sub {
                     phoenix_app::ui::context_menu::debug_open_submenu(ix);

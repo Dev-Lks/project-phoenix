@@ -94,7 +94,7 @@ fn main() -> anyhow::Result<()> {
             let above: f32 = std::env::var("PHOENIX_SHOT_JUMP_OFFSET").ok().and_then(|v| v.parse().ok()).unwrap_or(16.);
             cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, cx| {
-                    let Some(ch) = app.selected_channel else { return };
+                    let Some(ch) = app.sel.channel else { return };
                     let Some(e) = app.messages.get(&ch) else { return };
                     let hit = |m: &phoenix_app::model::Message| match needle.strip_prefix("type:") {
                         Some(t) => t.parse::<u8>().is_ok_and(|t| t == m.type_id),

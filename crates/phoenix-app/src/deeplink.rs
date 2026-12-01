@@ -305,7 +305,7 @@ impl PhoenixApp {
         let Target::Channel { guild, channel, message } = *t else { return Step::Done };
         let guild_known = guild.is_none_or(|g| self.guilds.iter().any(|x| x.id == g));
         if *opened {
-            let Some(c) = channel.filter(|c| self.selected_channel == Some(*c)) else { return Step::Done };
+            let Some(c) = channel.filter(|c| self.sel.channel == Some(*c)) else { return Step::Done };
             return self.jump_when_loaded(c, message, cx);
         }
         match channel {

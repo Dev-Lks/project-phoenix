@@ -59,7 +59,7 @@ fn icon(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
 
 impl PhoenixApp {
     pub(crate) fn active_thread_form(&self) -> Option<&CreateThread> {
-        self.chat.create_thread.as_ref().filter(|form| self.selected_channel == Some(form.channel))
+        self.chat.create_thread.as_ref().filter(|form| self.sel.channel == Some(form.channel))
     }
 
     pub fn thread_form_open(&self) -> bool {
@@ -67,7 +67,7 @@ impl PhoenixApp {
     }
 
     pub fn open_create_thread(&mut self, channel: Id, window: &mut Window, cx: &mut Context<Self>) {
-        if self.selected_channel != Some(channel)
+        if self.sel.channel != Some(channel)
             || !self.channels.get(&channel).is_some_and(|c| c.guild.is_some() && matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement))
         {
             return;

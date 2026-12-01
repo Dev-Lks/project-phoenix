@@ -51,7 +51,7 @@ fn close_modals(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
         ui::events::close(cx);
         return true;
     }
-    if let Some(f) = app.selected_channel.and_then(|c| app.parity.forums.get_mut(&c))
+    if let Some(f) = app.sel.channel.and_then(|c| app.parity.forums.get_mut(&c))
         && std::mem::take(&mut f.guidelines_modal)
     {
         return true;
@@ -149,7 +149,7 @@ impl PhoenixApp {
     }
 
     fn escape_ack(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(ch) = self.selected_channel else { return false };
+        let Some(ch) = self.sel.channel else { return false };
         let detached = crate::history_detached::is_detached(self);
         self.chat.new_messages = None;
         self.chat.unread_marker = None;
@@ -182,7 +182,7 @@ impl PhoenixApp {
     }
 
     pub fn mark_server_read_shortcut(&mut self, cx: &mut Context<Self>) {
-        let Some(g) = self.selected_guild else { return };
+        let Some(g) = self.sel.guild else { return };
         if !self.guild_has_unread(g) {
             return;
         }
@@ -194,8 +194,8 @@ impl PhoenixApp {
     }
 
     pub fn restart_for_update(&mut self, exe: std::path::PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let guild = self.selected_guild.map(|g| g.0);
-        let channel = self.selected_channel.map(|c| c.0);
+        let guild = self.sel.guild.map(|g| g.0);
+        let channel = self.sel.channel.map(|c| c.0);
         let url = crate::local_update::route_url(guild, channel);
         let args: Vec<String> = std::env::args().collect();
         let bounds = crate::local_update::encode_bounds(&window.window_bounds());

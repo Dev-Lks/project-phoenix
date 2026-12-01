@@ -461,10 +461,10 @@ fn message_menu(app: &PhoenixApp, m: super::state::MenuState, cx: &mut Context<P
         ee.update(cx, |a, cx| a.open_custom_reminder(ch, id, cx))
     }));
     items.push(MenuItem::submenu_with_icon(crate::t!("msg.remind"), "inbox/clock", reminders));
-    if app.selected_channel == Some(ch) {
+    if app.sel.channel == Some(ch) {
         super::slash::ensure_loaded(app, cx);
     }
-    let cmds = if app.selected_channel == Some(ch) { super::slash::message_commands(app, cx) } else { Vec::new() };
+    let cmds = if app.sel.channel == Some(ch) { super::slash::message_commands(app, cx) } else { Vec::new() };
     let apps: Vec<MenuItem> = if cmds.is_empty() {
         vec![MenuItem::disabled(crate::t!("menu.apps_none"), None)]
     } else {
@@ -644,7 +644,7 @@ fn message_card(app: &PhoenixApp, m: &Message, cx: &mut Context<PhoenixApp>) -> 
                                 u,
                                 false,
                             )
-                            .child(crate::fonts::role_name_text(author_name, u, 16., app.selected_guild.is_some(), role_gradient, false))
+                            .child(crate::fonts::role_name_text(author_name, u, 16., app.sel.guild.is_some(), role_gradient, false))
                         })
                         .child(
                             div()
@@ -773,7 +773,7 @@ fn copy_post_link(thread: crate::model::Id, link: String, cx: &mut gpui::App) {
 fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, width: gpui::Pixels, scroll: &gpui::ScrollHandle, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     use crate::theme::{generated::idx, tok};
     let ch = app.channels.get(&thread).or_else(|| app.nav.find_thread(thread));
-    let forum = ch.and_then(|c| c.parent).or(app.selected_channel)?;
+    let forum = ch.and_then(|c| c.parent).or(app.sel.channel)?;
     let f = app.channels.get(&forum)?;
     if f.kind != crate::model::ChannelKind::Forum {
         return None;
@@ -1013,7 +1013,7 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
         .get(&id)
         .or_else(|| app.nav.find_thread(id))
         .and_then(|ch| ch.parent)
-        .or(app.selected_channel)
+        .or(app.sel.channel)
         .and_then(|f| app.channels.get(&f))
         .is_some_and(|f| f.kind == crate::model::ChannelKind::Forum);
     let tk = |i: usize| c(crate::theme::tok(i));
@@ -1234,7 +1234,7 @@ pub fn jump_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEle
         return None;
     }
     use crate::theme::{generated::idx, tok};
-    let reply = app.chat.reply_return.filter(|(ch, _)| Some(*ch) == app.selected_channel);
+    let reply = app.chat.reply_return.filter(|(ch, _)| Some(*ch) == app.sel.channel);
     let go = move |a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| match reply {
         Some((ch, msg)) => a.jump_to_message(ch, msg, cx),
         None => a.jump_to_present(cx),

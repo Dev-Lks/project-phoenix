@@ -79,7 +79,7 @@ fn main() -> anyhow::Result<()> {
                 phoenix_app::ui::autocomplete::refresh(app, window, cx);
             }
             "slowmode" | "blocked" => {
-                if let Some(ch) = app.selected_channel {
+                if let Some(ch) = app.sel.channel {
                     let x = app.nav.extras.entry(ch).or_default();
                     if scene == "blocked" {
                         x.send_blocked = true;
@@ -102,7 +102,7 @@ fn main() -> anyhow::Result<()> {
                 }
             }
             "thread" => {
-                if let Some(ch) = app.selected_channel {
+                if let Some(ch) = app.sel.channel {
                     app.open_create_thread(ch, window, cx);
                 }
             }

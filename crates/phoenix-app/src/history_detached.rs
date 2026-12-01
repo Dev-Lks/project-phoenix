@@ -10,19 +10,19 @@ use crate::{
 const PAGE: u32 = 50;
 
 pub fn is_detached(app: &PhoenixApp) -> bool {
-    app.selected_channel.and_then(|c| app.messages.get(&c)).is_some_and(|e| e.detached)
+    app.sel.channel.and_then(|c| app.messages.get(&c)).is_some_and(|e| e.detached)
 }
 
 impl PhoenixApp {
     pub fn persist_chat_position(&mut self) {
-        if self.selected_channel.is_some() {
+        if self.sel.channel.is_some() {
             self.remember_chat_position();
             self.save_nav_prefs();
         }
     }
 
     pub fn remember_chat_position(&mut self) {
-        let Some(channel) = self.selected_channel else { return };
+        let Some(channel) = self.sel.channel else { return };
         if self.channels.get(&channel).and_then(|ch| ch.guild).is_some_and(crate::ui::join_flow::is_lurking) {
             return;
         }
@@ -41,7 +41,7 @@ impl PhoenixApp {
     }
 
     pub fn restore_chat_position(&mut self, channel: Id, cx: &mut Context<Self>) {
-        if self.selected_channel != Some(channel) {
+        if self.sel.channel != Some(channel) {
             return;
         }
         let Some(position) = self.nav.scroll_positions.get(&channel).copied() else { return };
@@ -72,7 +72,7 @@ impl PhoenixApp {
                 if let Some(e) = a.messages.get_mut(&channel) {
                     e.loading = false;
                 }
-                if page.is_empty() || a.selected_channel != Some(channel) {
+                if page.is_empty() || a.sel.channel != Some(channel) {
                     return;
                 }
                 let found = page.iter().position(|m| m.id == id);
@@ -110,7 +110,7 @@ impl PhoenixApp {
     }
 
     pub fn leave_detached(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(ch) = self.selected_channel else { return false };
+        let Some(ch) = self.sel.channel else { return false };
         let Some(entry) = self.messages.get_mut(&ch).filter(|entry| entry.detached) else { return false };
         if entry.loading {
             return true;
@@ -122,7 +122,7 @@ impl PhoenixApp {
             let _ = this.update(cx, |app, cx| {
                 let Some(entry) = app.messages.get_mut(&ch).filter(|entry| entry.detached) else { return };
                 entry.loading = false;
-                if app.selected_channel != Some(ch) {
+                if app.sel.channel != Some(ch) {
                     return;
                 }
                 match result {
@@ -143,7 +143,7 @@ impl PhoenixApp {
     }
 
     pub fn detached_on_scroll(&mut self, ev: &ListScrollEvent, cx: &mut Context<Self>) {
-        let Some(ch) = self.selected_channel else { return };
+        let Some(ch) = self.sel.channel else { return };
         let Some(e) = self.messages.get_mut(&ch) else { return };
         if !e.detached || e.loading || ev.visible_range.end < ev.count {
             return;
@@ -160,7 +160,7 @@ impl PhoenixApp {
                         if let Some(entry) = app.messages.get_mut(&ch) {
                             entry.loading = false;
                         }
-                        if app.selected_channel == Some(ch) {
+                        if app.sel.channel == Some(ch) {
                             app.parity_toast(crate::t!("chat.history_failed"), cx);
                         }
                     }
@@ -188,7 +188,7 @@ impl PhoenixApp {
         }
         let added = e.msgs.len() - start;
         self.messages.insert(ch, e);
-        if self.selected_channel == Some(ch) && added > 0 {
+        if self.sel.channel == Some(ch) && added > 0 {
             crate::ui::chat::rows::insert(&self.lists.message_list, start + 1, added);
         }
         cx.notify();

@@ -99,7 +99,7 @@ fn main() -> anyhow::Result<()> {
         if let Some(n) = std::env::var("PHX_TYPING").ok().and_then(|n| n.parse::<usize>().ok()) {
             cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, cx| {
-                    let Some(ch) = app.selected_channel else { return };
+                    let Some(ch) = app.sel.channel else { return };
                     let me = app.me.id;
                     let mut ids: Vec<_> = app.users.keys().copied().filter(|u| *u != me).collect();
                     ids.sort_by_key(|u| u.0);

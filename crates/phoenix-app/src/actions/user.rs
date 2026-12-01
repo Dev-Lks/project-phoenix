@@ -50,7 +50,7 @@ impl PhoenixApp {
     pub fn open_voice_channel(&mut self, cx: &mut Context<Self>) {
         let Some(ch) = self.vc.voice_channel else { return };
         let guild = self.channels.get(&ch).and_then(|c| c.guild);
-        if self.selected_guild != guild || self.side.favorites_view {
+        if self.sel.guild != guild || self.side.favorites_view {
             self.select_guild(guild, cx);
         }
         self.open_channel_chat(ch, cx);
@@ -72,7 +72,7 @@ impl PhoenixApp {
 
     pub fn open_call_ui(&mut self, user: Id, cx: &mut Context<Self>) {
         self.open_dm_with(user, cx);
-        let ch = self.selected_channel.unwrap_or(Id(0));
+        let ch = self.sel.channel.unwrap_or(Id(0));
         open_modal(Modal::Call { channel: ch, user }, None);
         cx.notify();
     }

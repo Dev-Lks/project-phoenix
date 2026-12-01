@@ -17,7 +17,7 @@ pub fn on_event(app: &mut PhoenixApp, ev: AppEvent, cx: &mut Context<PhoenixApp>
     match ev {
         AppEvent::MemberListRows { guild, rows } => {
             app.people.lists.insert(guild, rows);
-            if app.selected_guild == Some(guild) {
+            if app.sel.guild == Some(guild) {
                 sync_server_list(app);
             }
         }
@@ -41,7 +41,7 @@ pub fn on_event(app: &mut PhoenixApp, ev: AppEvent, cx: &mut Context<PhoenixApp>
 }
 
 pub fn sync_server_list(app: &mut PhoenixApp) -> bool {
-    let Some(len) = app.selected_guild.and_then(|g| rows_for(app, g)).map(|l| l.len() + 1) else {
+    let Some(len) = app.sel.guild.and_then(|g| rows_for(app, g)).map(|l| l.len() + 1) else {
         return false;
     };
     app.lists.member_rows.clear();
@@ -57,7 +57,7 @@ pub fn sync_server_list(app: &mut PhoenixApp) -> bool {
 }
 
 fn request_ranges(app: &PhoenixApp, g: Id, cx: &mut Context<PhoenixApp>) {
-    let (Some(ch), true) = (app.selected_channel, app.people.lists.contains_key(&g)) else { return };
+    let (Some(ch), true) = (app.sel.channel, app.people.lists.contains_key(&g)) else { return };
     let top = app.lists.member_list.logical_scroll_top().item_ix.saturating_sub(1);
     let key = (g, top / 100);
     if app.people.requested.get() == key {
@@ -72,7 +72,7 @@ fn request_ranges(app: &PhoenixApp, g: Id, cx: &mut Context<PhoenixApp>) {
 }
 
 fn open_thread(app: &PhoenixApp) -> Option<Id> {
-    app.selected_channel.filter(|c| app.nav.thread_parent(*c).is_some())
+    app.sel.channel.filter(|c| app.nav.thread_parent(*c).is_some())
 }
 
 static NO_ROWS: Vec<ListEntry> = Vec::new();
@@ -173,7 +173,7 @@ fn empty_thread() -> gpui::Div {
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     let entity = cx.entity();
-    if let Some(g) = app.selected_guild {
+    if let Some(g) = app.sel.guild {
         request_ranges(app, g, cx);
         ensure_thread_list(app, g, cx);
     }
@@ -245,7 +245,7 @@ fn feed_cards(app: &PhoenixApp, g: Id) -> Vec<crate::commands::InventoryEntry> {
             }
             continue;
         }
-        if app.selected_channel.is_some_and(|ch| !app.backend.member_can_view(ch, e.author)) {
+        if app.sel.channel.is_some_and(|ch| !app.backend.member_can_view(ch, e.author)) {
             continue;
         }
         out.push(e);
@@ -263,7 +263,7 @@ fn activity_section(app: &PhoenixApp, entity: &Entity<PhoenixApp>, g: Id) -> Any
     let count = acts.len();
     let expanded = ACTIVITY_EXPANDED.load(std::sync::atomic::Ordering::Relaxed);
     let forum = app
-        .selected_channel
+        .sel.channel
         .and_then(|id| app.channels.get(&id))
         .is_some_and(|ch| ch.kind == crate::model::ChannelKind::Forum && !app.backend.is_media_channel(ch.id));
     if acts.is_empty() || forum || !app.backend.activity_feed_enabled(g) {
@@ -564,7 +564,7 @@ fn placeholder(ix: usize) -> AnyElement {
 
 fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
     let app = entity.read(cx);
-    let Some(g) = app.selected_guild else { return div().into_any_element() };
+    let Some(g) = app.sel.guild else { return div().into_any_element() };
     let Some(ix) = ix.checked_sub(1) else {
         let entity = entity.clone();
         let el = div().flex().flex_col().child(activity_section(app, &entity, g)).into_any_element();
@@ -629,7 +629,7 @@ pub fn member_row_in(
     let tag = user.and_then(|u| u.tag.clone());
     let acts = app.people.activities.get(&uid).map(Vec::as_slice).unwrap_or(&[]);
     let streaming = !offline && acts.iter().any(|a| a.kind == crate::presence::ActivityKind::Streaming);
-    let typing = member_typing(&app.composing.typing, app.selected_channel, uid, offline);
+    let typing = member_typing(&app.composing.typing, app.sel.channel, uid, offline);
     let in_voice = match g {
         Some(g) => app
             .guild_channels

@@ -160,7 +160,7 @@ impl PhoenixApp {
                 TAB_WISHLIST => 2,
                 _ => 1,
             };
-            crate::ui::settings::profile_editor::open_modal(self, self.selected_guild, tab, cx);
+            crate::ui::settings::profile_editor::open_modal(self, self.sel.guild, tab, cx);
             return;
         }
         set_modal_tab(tab);
@@ -245,7 +245,7 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
                 .w(w)
                 .h(h)
                 .occlude()
-                .child(crate::ui::profile_bot::card(app, u, app.selected_guild, vp, cx)),
+                .child(crate::ui::profile_bot::card(app, u, app.sel.guild, vp, cx)),
         ));
     } else if let Some(u) = app.people.modal {
         crate::ui::dm_profile_panel::ensure_profile(app, u, cx);
@@ -261,7 +261,7 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
                 .w(w)
                 .h(h)
                 .occlude()
-                .child(modal_card(app, u, app.selected_guild, vp, cx)),
+                .child(modal_card(app, u, app.sel.guild, vp, cx)),
         ));
     }
     if app.people.status_picker {

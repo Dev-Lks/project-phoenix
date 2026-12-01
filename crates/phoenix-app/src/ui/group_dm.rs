@@ -60,7 +60,7 @@ pub fn group_avatar_with_status(app: &PhoenixApp, ch: Id, size: f32, ring: Hsla)
 }
 
 pub fn members_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let ch = app.selected_channel?;
+    let ch = app.sel.channel?;
     if !app.show_members || app.channels.get(&ch).is_none_or(|c| c.guild.is_some()) || !crate::ui::dm_profile_panel::is_group_dm(app, ch) {
         return None;
     }

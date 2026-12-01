@@ -141,7 +141,7 @@ fn main() -> anyhow::Result<()> {
     cx.update_window(win.into(), |_, window, cx| {
         v.update(cx, |app, cx| {
             let at = phoenix_app::ui::voice_row::popout_anchor(Id(7), gpui::point(px(300.), px(400.)));
-            let g = app.selected_guild;
+            let g = app.sel.guild;
             app.open_profile(Id(7), g, at, window, cx);
         });
     })?;

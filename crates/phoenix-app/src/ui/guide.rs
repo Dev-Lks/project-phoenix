@@ -52,7 +52,7 @@ pub fn has_guide(features: &[String]) -> bool {
 }
 
 pub fn is_open(app: &PhoenixApp, cx: &App) -> bool {
-    cx.try_global::<Slot>().and_then(|s| s.0.as_ref()).is_some_and(|p| Some(p.guild) == app.selected_guild && p.from == app.selected_channel)
+    cx.try_global::<Slot>().and_then(|s| s.0.as_ref()).is_some_and(|p| Some(p.guild) == app.sel.guild && p.from == app.sel.channel)
 }
 
 pub fn close(cx: &mut App) {
@@ -61,7 +61,7 @@ pub fn close(cx: &mut App) {
 
 pub fn open(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
     crate::ui::community::close(cx);
-    cx.set_global(Slot(Some(Page { guild, from: app.selected_channel, data: None, error: None, previews: Default::default() })));
+    cx.set_global(Slot(Some(Page { guild, from: app.sel.channel, data: None, error: None, previews: Default::default() })));
     app.parity_request(ParityRequest::ServerGuide { guild }, cx, move |a, r, cx| {
         let Some(mut page) = cx.try_global::<Slot>().and_then(|s| s.0.clone()).filter(|p| p.guild == guild) else { return };
         match r {

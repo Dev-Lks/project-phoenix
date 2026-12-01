@@ -176,7 +176,7 @@ fn guild_kind(app: &PhoenixApp, s: &StickerData) -> (Kind, bool) {
     let kind = Kind::Guild {
         guild_loaded: !fetch,
         joined: joined.is_some(),
-        from_current: joined.is_some() && joined == app.selected_guild,
+        from_current: joined.is_some() && joined == app.sel.guild,
         source: local,
     };
     (kind, fetch)
@@ -300,7 +300,7 @@ fn fetch_guild(app: &mut PhoenixApp, key: SharedString, sticker: Id, cx: &mut Co
             .and_then(parse_guild);
         let _ = this.update(cx, |a, cx| {
             let joined_ids: Vec<Id> = a.guilds.iter().map(|g| g.id).collect();
-            let current = a.selected_guild;
+            let current = a.sel.guild;
             set(&key, |o| {
                 if let Kind::Guild {
                     guild_loaded,

@@ -629,7 +629,7 @@ pub fn sound_items(app: &PhoenixApp, e: &Ent, sound: Id, guild: Option<Id>) -> V
     if app.backend.premium_tier2() {
         let source_guild = guild.map_or(0, |g| g.0);
         let js = JoinSound { sound: sound.0, source_guild };
-        if let Some(here) = app.selected_guild {
+        if let Some(here) = app.sel.guild {
             items.push(act(e, crate::t!("soundboard.menu_entrance_server"), move |a, _, cx| {
                 crate::ui::settings::save(a, crate::ui::settings::SettingsPatch::JoinSound(here.0, Some(js)), cx)
             }));
@@ -651,7 +651,7 @@ pub fn sound_items(app: &PhoenixApp, e: &Ent, sound: Id, guild: Option<Id>) -> V
 
 pub fn channel_mention_items(app: &PhoenixApp, e: &Ent, channel: Id) -> Vec<MenuItem> {
     let mut items = Vec::new();
-    if app.selected_channel.is_some() {
+    if app.sel.channel.is_some() {
         items.push(insert_mention(e, format!("<#{}>", channel.0)));
         items.push(MenuItem::Separator);
     }
@@ -665,7 +665,7 @@ pub fn channel_mention_items(app: &PhoenixApp, e: &Ent, channel: Id) -> Vec<Menu
 
 pub fn role_mention_items(app: &PhoenixApp, e: &Ent, guild: Id, role: u64) -> Vec<MenuItem> {
     let mut groups: Vec<Vec<MenuItem>> = Vec::new();
-    if app.selected_channel.is_some() {
+    if app.sel.channel.is_some() {
         groups.push(vec![insert_mention(e, format!("<@&{role}>"))]);
     }
     if crate::ui::inbox::has_perm(app.backend.guild_permissions(guild), 1 << 28) {

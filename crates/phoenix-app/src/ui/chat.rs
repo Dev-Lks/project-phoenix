@@ -68,14 +68,14 @@ pub use phoenix_chat_ui::row::*;
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) -> impl IntoElement {
     let entity = cx.entity();
     skeleton::set_window_height(f32::from(window.viewport_size().height));
-    if let Some(channel) = app.selected_channel.and_then(|id| app.channels.get(&id))
+    if let Some(channel) = app.sel.channel.and_then(|id| app.channels.get(&id))
         && channel.guild.is_none()
         && !crate::ui::dm_profile_panel::is_group_dm(app, channel.id)
         && let Some(&peer) = channel.voice_users.first()
     {
         crate::ui::dm_profile_panel::ensure_profile(app, peer, cx);
     }
-    let show_members = app.show_members && app.selected_guild.is_some();
+    let show_members = app.show_members && app.sel.guild.is_some();
     let show_members = show_members && app.chat.thread.is_none() && app.active_thread_form().is_none();
     let show_members = show_members && !in_voice_panel && !crate::ui::call_view::active(app);
     let search_results = crate::ui::search::results_shown(cx);
@@ -95,7 +95,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         other => (other, None),
     };
     let has_split = mod_view.is_some() || thread_sidebar.is_some();
-    let a11y_channel = || app.selected_channel.and_then(|c| app.channels.get(&c)).map(|c| c.name.clone()).unwrap_or_default();
+    let a11y_channel = || app.sel.channel.and_then(|c| app.channels.get(&c)).map(|c| c.name.clone()).unwrap_or_default();
     let main = crate::ui::a11y::named(div().id("chat-main"), gpui::Role::Main, || crate::t!("a11y.channel_main", name = a11y_channel()))
         .flex_1()
         .min_w_0()
@@ -150,12 +150,12 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                                 )
                                 .child(rows::load_when_visible(cx.entity()))
                                 .child(selection::listener(app.lists.message_list.clone()))
-                                .children(scrollbar::auto_scrollbar(&app.lists.message_list, app.selected_channel.map_or(0, |c| c.0)))
+                                .children(scrollbar::auto_scrollbar(&app.lists.message_list, app.sel.channel.map_or(0, |c| c.0)))
                                 .children(panels::new_messages_bar(app, cx))
                                 .children(panels::jump_bar(app, cx)),
                         )
                         .child(composer::render(app, window, cx))
-                        .children(panels::drop_overlay(app, file_drop::Zone::Chat, app.selected_channel, cx))
+                        .children(panels::drop_overlay(app, file_drop::Zone::Chat, app.sel.channel, cx))
                         .children(crate::ui::forum::render(app, cx)),
                 )
                 .when(search_results && !has_split, |d| d.child(div().flex_none().w(search_width)))
@@ -229,12 +229,12 @@ pub(crate) fn thread_sidebar_layout(in_voice_panel: bool, chat_width: gpui::Pixe
 }
 
 fn guild_discoverable(app: &PhoenixApp) -> bool {
-    app.selected_guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.discoverable)
+    app.sel.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.discoverable)
 }
 
 fn discovery_notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
-    let gid = app.selected_guild?;
-    let ch = app.selected_channel.and_then(|c| app.channels.get(&c))?;
+    let gid = app.sel.guild?;
+    let ch = app.sel.channel.and_then(|c| app.channels.get(&c))?;
     let locked = app.nav.extras.get(&ch.id).is_some_and(|e| e.locked);
     let thread = app.nav.thread_parent(ch.id).is_some();
     if ch.guild.is_none() || locked || thread || !guild_discoverable(app) || NOTICE_CLOSED.lock().ok()?.contains(&gid.0) {
@@ -335,7 +335,7 @@ fn pin_button(app: &PhoenixApp, color: gpui::Hsla) -> gpui::Stateful<gpui::Div> 
             .left_0()
             .size_full(),
     );
-    let unread = app.selected_channel.is_some_and(|c| app.backend.has_unread_pins(c)) && app.chat.pins.is_none();
+    let unread = app.sel.channel.is_some_and(|c| app.backend.has_unread_pins(c)) && app.chat.pins.is_none();
     b.when(unread, |b| {
         b.child(
             div()
@@ -379,7 +379,7 @@ fn hdr(id: &'static str, path: SharedString, color: gpui::Hsla) -> gpui::Statefu
 }
 
 fn call_chat_header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let ch = app.selected_channel.and_then(|c| app.channels.get(&c));
+    let ch = app.sel.channel.and_then(|c| app.channels.get(&c));
     let name = ch.map(|c| crate::ui::dm_profile_panel::channel_name(app, c)).unwrap_or_default();
     let ic = tk(idx::ICON_MUTED);
     div()
@@ -414,7 +414,7 @@ fn call_chat_header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div
                 .flex_none()
                 .tip(crate::t!("call.hide_chat"))
                 .on_click(cx.listener(|a, _, _, cx| {
-                    if let Some(ch) = a.selected_channel {
+                    if let Some(ch) = a.sel.channel {
                         crate::ui::call_view::set_chat_open(ch, false);
                     }
                     cx.notify();
@@ -432,7 +432,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
     if in_voice_panel {
         return call_chat_header(app, cx);
     }
-    let ch = app.selected_channel.and_then(|c| app.channels.get(&c));
+    let ch = app.sel.channel.and_then(|c| app.channels.get(&c));
     let is_dm = ch.is_some_and(|c| c.guild.is_none());
     let name = ch.map(|c| crate::ui::dm_profile_panel::channel_name(app, c)).unwrap_or_default();
     let topic = ch.and_then(|c| c.topic.clone());
@@ -454,7 +454,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
     let scope: SharedString = if is_dm {
         peer.map(|u| u.name.clone()).unwrap_or_else(|| name.clone())
     } else {
-        app.selected_guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone()).unwrap_or_default()
+        app.sel.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone()).unwrap_or_default()
     };
     let search_ph = if is_dm && crate::ui::search::cross_dm(app) {
         crate::t!("search.in_dms")
@@ -772,7 +772,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
 
 fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
     let app = entity.read(cx);
-    let Some(ch_id) = app.selected_channel else { return div().into_any_element() };
+    let Some(ch_id) = app.sel.channel else { return div().into_any_element() };
     let Some(entry) = app.messages.get(&ch_id) else { return div().into_any_element() };
     if ix == 0 {
         return row_wrapper()
@@ -1034,7 +1034,7 @@ pub(crate) fn message(
     entry: &crate::app::ChannelMessages,
     cx: &App,
 ) -> AnyElement {
-    let author_cow = app.member_user(app.selected_guild, msg.author);
+    let author_cow = app.member_user(app.sel.guild, msg.author);
     let author = author_cow.as_deref();
     let name = msg.author_nick.clone().or_else(|| app.member_nick(msg.author)).or_else(|| author.map(|u| u.display_name.clone())).unwrap_or_else(|| crate::t!("common.unknown"));
     let (author_role_color, author_role_gradient) = app.author_role_style(msg.author);
@@ -1195,7 +1195,7 @@ pub(crate) fn message(
         let found = entry.index_of(rid);
         let (ru, (preview, mranges), rnick) = match found {
             Some(p) => (
-                app.member_user(app.selected_guild, entry.msgs[p].author),
+                app.member_user(app.sel.guild, entry.msgs[p].author),
                 (entry.rendered[p].preview.clone(), entry.rendered[p].preview_mentions.clone()),
                 entry.msgs[p].author_nick.clone().or_else(|| app.member_nick(entry.msgs[p].author)).or_else(|| {
                     let a = entry.msgs[p].author;
@@ -1204,7 +1204,7 @@ pub(crate) fn message(
             ),
             None => match &msg.reply_preview {
                 Some((a, nick, text)) => (
-                    app.member_user(app.selected_guild, *a),
+                    app.member_user(app.sel.guild, *a),
                     {
                         let (t, m) = crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &app.resolver()));
                         (SharedString::from(t), m)
@@ -1250,7 +1250,7 @@ pub(crate) fn message(
                 .child({
                     let hovered = crate::ui::avatar_deco::hovered(crate::ui::avatar_deco::hover_key(2, msg.id.0));
                     let motion = if hovered { crate::fonts::Motion::Loop } else { crate::fonts::Motion::Still };
-                    crate::fonts::role_name_text_moving(reply_text, ru.as_deref(), 14., app.selected_guild.is_some(), reply_gradient, hovered, motion)
+                    crate::fonts::role_name_text_moving(reply_text, ru.as_deref(), 14., app.sel.guild.is_some(), reply_gradient, hovered, motion)
                 })
             }.into_any_element(),
             server_tag: ru.and_then(|u| u.tag.clone()).map(|tg| server_tag_chip(&tg, true).opacity(0.64).into_any_element()),
@@ -1317,7 +1317,7 @@ pub(crate) fn message(
                 } else {
                     div()
                         .when(selection::covers(id.0, selection::AUTHOR_BLOCK, &(0..name_len)), |d| d.bg(selection::selection_bg()))
-                        .child(crate::fonts::role_name_text_moving(name, author, 16., app.selected_guild.is_some(), author_role_gradient, hovered, motion))
+                        .child(crate::fonts::role_name_text_moving(name, author, 16., app.sel.guild.is_some(), author_role_gradient, hovered, motion))
                         .into_any_element()
                 }
             })
@@ -1333,9 +1333,9 @@ pub(crate) fn message(
             let replied = msg.reply_to.map(|rid| match entry.index_of(rid) {
                 Some(p) => {
                     let a = entry.msgs[p].author;
-                    entry.msgs[p].author_nick.clone().or_else(|| app.member_nick(a)).or_else(|| app.member_user(app.selected_guild, a).map(|u| u.display_name.clone()))
+                    entry.msgs[p].author_nick.clone().or_else(|| app.member_nick(a)).or_else(|| app.member_user(app.sel.guild, a).map(|u| u.display_name.clone()))
                 }
-                None => msg.reply_preview.as_ref().and_then(|(a, nick, _)| nick.clone().or_else(|| app.member_nick(*a)).or_else(|| app.member_user(app.selected_guild, *a).map(|u| u.display_name.clone()))),
+                None => msg.reply_preview.as_ref().and_then(|(a, nick, _)| nick.clone().or_else(|| app.member_nick(*a)).or_else(|| app.member_user(app.sel.guild, *a).map(|u| u.display_name.clone()))),
             });
             let replied = replied.flatten();
             let mut accessories: Vec<SharedString> = msg.attachments.iter().map(crate::ui::a11y::attachment).collect();
@@ -1709,10 +1709,10 @@ fn rich_k(entity: &Entity<PhoenixApp>, msg: Id, bi: usize, t: &RichText, edited:
             move |ev, w, cx| {
                 if let Some(u) = mention::hovered_user(msg, bi, 0) {
                     cx.stop_propagation();
-                    let g = re.read(cx).selected_guild;
+                    let g = re.read(cx).sel.guild;
                     crate::ui::user_menu::open(Id(u), g, ev.position, w);
                 } else if let Some((role, id)) = mention::hovered_tag(msg, bi, 0) {
-                    let g = re.read(cx).selected_guild;
+                    let g = re.read(cx).sel.guild;
                     let target = match (role, g) {
                         (true, Some(guild)) => Some(crate::ui::extra_menus::Target::RoleMention { guild, role: id }),
                         (false, _) => Some(crate::ui::extra_menus::Target::ChannelMention(Id(id))),

@@ -208,7 +208,7 @@ fn section_title(t: SharedString) -> gpui::Div {
 
 fn message_preview(app: &PhoenixApp, channel: Id, message: Id) -> Option<gpui::Div> {
     let m = app.messages.get(&channel)?.msgs.iter().find(|m| m.id == message)?;
-    let author = app.member_user(app.selected_guild, m.author);
+    let author = app.member_user(app.sel.guild, m.author);
     let u = author.as_deref();
     let name: SharedString = m
         .author_nick
@@ -231,7 +231,7 @@ fn message_preview(app: &PhoenixApp, channel: Id, message: Id) -> Option<gpui::D
                 .line_height(z(22.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(role_color.map(c).unwrap_or_else(|| c(tok(idx::TEXT_STRONG))))
-                .child(crate::fonts::role_name_text(name, u, 16., app.selected_guild.is_some(), role_gradient, false))
+                .child(crate::fonts::role_name_text(name, u, 16., app.sel.guild.is_some(), role_gradient, false))
         })
         .children(u.and_then(|u| u.tag.as_ref()).map(crate::ui::members::server_tag))
         .child(div().ml(z(4.)).text_size(z(12.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_MUTED))).child(when));
@@ -463,7 +463,7 @@ fn reported_user(app: &PhoenixApp, target: &ReportTarget) -> Option<(Id, Option<
 }
 
 fn user_name(app: &PhoenixApp, user: Id, channel: Option<Id>) -> String {
-    let guild = channel.and_then(|c| app.channels.get(&c)).and_then(|c| c.guild).or(app.selected_guild);
+    let guild = channel.and_then(|c| app.channels.get(&c)).and_then(|c| c.guild).or(app.sel.guild);
     app.member_nick_in(guild, user)
         .or_else(|| app.users.get(&user).map(|u| if u.display_name.is_empty() { u.name.clone() } else { u.display_name.clone() }))
         .map(|s| s.to_string())

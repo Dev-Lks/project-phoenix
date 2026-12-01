@@ -68,7 +68,7 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             cx.update(|cx| {
                 v.update(cx, |a, cx| {
                     let g = a.channels.get(&id).and_then(|c| c.guild);
-                    if a.selected_guild != g {
+                    if a.sel.guild != g {
                         a.select_guild(g, cx);
                     }
                     a.select_channel(id, cx);
@@ -96,7 +96,7 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             if let Some(u) = author {
                 cx.update_window(win, |_, window, cx| {
                     v.update(cx, |a, cx| {
-                        let g = a.selected_guild;
+                        let g = a.sel.guild;
                         a.open_profile(u, g, point(px(400.), px(300.)), window, cx)
                     })
                 })
@@ -138,7 +138,7 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
                     a.members.values().map(Vec::len).sum::<usize>(),
                     a.presences.len(),
                     a.people.profiles.len(),
-                    a.selected_channel.map_or(0, |c| c.0),
+                    a.sel.channel.map_or(0, |c| c.0),
                 )
             });
             let (rss, hp) = (rss_kib(), heap() / 1024);

@@ -63,7 +63,7 @@ pub fn cross_dm(app: &PhoenixApp) -> bool {
 }
 
 pub fn in_dm(app: &PhoenixApp) -> bool {
-    app.selected_guild.is_none() && app.selected_channel.is_some()
+    app.sel.guild.is_none() && app.sel.channel.is_some()
 }
 
 fn dm_peer(app: &PhoenixApp, ch: Id) -> Option<&crate::model::User> {
@@ -119,8 +119,8 @@ pub fn build_request(app: &PhoenixApp, text: &str) -> Result<SearchRequest, Stri
     let p = parse_search_with(text, &sq::keys());
     let all_dms = in_dm(app) && cross_dm(app);
     let mut req = SearchRequest {
-        guild: app.selected_guild,
-        channel: if app.selected_guild.is_none() && !all_dms { app.selected_channel } else { None },
+        guild: app.sel.guild,
+        channel: if app.sel.guild.is_none() && !all_dms { app.sel.channel } else { None },
         all_dms,
         content: (!p.content.trim().is_empty()).then(|| p.content.trim().to_owned()),
         has: p.has.iter().map(|h| h.as_str().to_owned()).collect(),
@@ -262,9 +262,9 @@ pub(crate) fn on_context_change(app: &PhoenixApp, cx: &mut App) {
     let same = if req.all_dms {
         in_dm(app)
     } else if req.guild.is_some() {
-        req.guild == app.selected_guild
+        req.guild == app.sel.guild
     } else {
-        app.selected_guild.is_none() && req.channel == app.selected_channel
+        app.sel.guild.is_none() && req.channel == app.sel.channel
     };
     if !same {
         cx.global_mut::<Search>().0 = None;
@@ -486,7 +486,7 @@ const FILTERS: [(FilterKey, &str, &str, &str); 4] = [
 
 
 fn result_card(app: &PhoenixApp, ix: usize, m: &Message, hl: &Highlighter, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let guild = app.channel_guild(m.channel).or(app.selected_guild);
+    let guild = app.channel_guild(m.channel).or(app.sel.guild);
     let author_cow = app.member_user(guild, m.author);
     let author = author_cow.as_deref();
     let channel = m.channel;
@@ -625,7 +625,7 @@ fn reply_line(app: &PhoenixApp, m: &Message, entity: &gpui::Entity<PhoenixApp>) 
     let row = div().relative().h(z(18.)).mb(z(4.)).flex().items_center().gap(z(4.)).text_size(z(14.)).line_height(z(18.)).text_color(tk(idx::TEXT_DEFAULT)).child(spine);
     match &m.reply_preview {
         Some((a, nick, text)) => {
-            let guild = app.channel_guild(m.channel).or(app.selected_guild);
+            let guild = app.channel_guild(m.channel).or(app.sel.guild);
             let ru_cow = app.member_user(guild, *a);
             let ru = ru_cow.as_deref();
             let name: SharedString = nick.clone().or_else(|| app.member_nick_in(guild, *a)).or_else(|| ru.map(|u| u.display_name.clone())).unwrap_or_else(|| crate::t!("common.unknown"));
@@ -1439,7 +1439,7 @@ fn popout_layout(app: &PhoenixApp, raw: &str, cx: &App) -> Layout {
     let filters = || Item::Group { title: crate::t!("search.filters"), clear: false, rows: filter_rows(skip_in) };
     let mut items = Vec::new();
     if raw.trim().is_empty() {
-        if all_dms && let Some(cur) = app.selected_channel {
+        if all_dms && let Some(cur) = app.sel.channel {
             let tag = dm_tag(app, cur);
             items.push(Item::Row(Row::FindIn(format!("{}{}", sq::token(FilterKey::In), quote(&tag)), tag)));
         }

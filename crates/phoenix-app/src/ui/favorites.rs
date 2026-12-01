@@ -200,7 +200,7 @@ pub fn rows(app: &mut PhoenixApp) -> Vec<SidebarRow> {
             Row::Channel(id) => {
                 let id = Id(id);
                 let ch = app.channels.get(&id);
-                let selected = app.selected_channel == Some(id);
+                let selected = app.sel.channel == Some(id);
                 let keep = !collapsed || selected || ch.is_some_and(|c| (c.unread && !c.muted) || !c.voice_users.is_empty());
                 if keep {
                     out.push(SidebarRow::Channel(id));
@@ -223,9 +223,9 @@ pub fn open(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     match target {
         Some(t) => app.open_channel_chat(t, cx),
         None => {
-            app.selected_guild = None;
+            app.sel.guild = None;
             app.chat.create_thread = None;
-            app.selected_channel = None;
+            app.sel.channel = None;
             app.rebuild_sidebar();
             app.rebuild_members();
         }
@@ -359,7 +359,7 @@ pub fn remove(app: &mut PhoenixApp, channel: Id, cx: &mut Context<PhoenixApp>) {
         return;
     }
     fav.prune(|id| known(app, id));
-    if app.side.favorites_view && app.selected_channel == Some(channel) {
+    if app.side.favorites_view && app.sel.channel == Some(channel) {
         app.side.favorites_last = None;
     }
     save(app, fav, cx);

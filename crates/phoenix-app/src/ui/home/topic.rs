@@ -96,7 +96,7 @@ pub fn render(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> AnyElem
 }
 
 pub fn on_click(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static {
-    let ch = app.selected_channel;
+    let ch = app.sel.channel;
     cx.listener(move |a, _, _, cx| {
         if let Some(ch) = ch {
             a.show_overlay(crate::ui::home::data::Overlay::Topic(ch), cx);

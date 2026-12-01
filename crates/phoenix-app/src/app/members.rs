@@ -117,7 +117,7 @@ impl PhoenixApp {
             return;
         }
         self.lists.member_rows.clear();
-        let Some(g) = self.selected_guild else {
+        let Some(g) = self.sel.guild else {
             self.lists.member_list.reset(0);
             return;
         };
@@ -180,7 +180,7 @@ impl PhoenixApp {
     }
 
     pub fn member_nick(&self, user: Id) -> Option<SharedString> {
-        self.member_nick_in(self.selected_guild, user)
+        self.member_nick_in(self.sel.guild, user)
     }
 
     pub fn member_user(&self, g: Option<Id>, user: Id) -> Option<std::borrow::Cow<'_, crate::model::User>> {
@@ -215,7 +215,7 @@ impl PhoenixApp {
     }
 
     pub fn author_role_dot(&self, user: Id) -> Option<(u32, Option<crate::ui::role_gradient::RoleGradient>)> {
-        self.author_role_dot_in(self.selected_guild, user)
+        self.author_role_dot_in(self.sel.guild, user)
     }
 
     pub fn author_role_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<crate::ui::role_gradient::RoleGradient>) {
@@ -225,7 +225,7 @@ impl PhoenixApp {
     }
 
     pub fn author_role_style(&self, user: Id) -> (Option<u32>, Option<crate::ui::role_gradient::RoleGradient>) {
-        self.author_role_style_in(self.selected_guild, user)
+        self.author_role_style_in(self.sel.guild, user)
     }
 
     pub fn author_role_icon_in(&self, guild: Option<Id>, user: Id) -> Option<(SharedString, SharedString)> {
@@ -236,12 +236,12 @@ impl PhoenixApp {
     }
 
     pub fn author_role_icon(&self, user: Id) -> Option<(SharedString, SharedString)> {
-        self.author_role_icon_in(self.selected_guild, user)
+        self.author_role_icon_in(self.sel.guild, user)
     }
 
     pub fn is_new_member(&self, user: Id) -> bool {
         const WEEK_MS: i64 = 7 * 86_400_000;
-        let Some(g) = self.selected_guild else { return false };
+        let Some(g) = self.sel.guild else { return false };
         let Some(m) = self.members.get(&g).and_then(|ms| crate::member_index::find(ms, g, user)) else { return false };
         let now = chrono::Utc::now().timestamp_millis();
         let guild_ms = (g.0 >> 22) as i64 + 1_420_070_400_000;
@@ -254,7 +254,7 @@ impl PhoenixApp {
             return self.presence;
         }
         let known = self.presences.get(&user).copied();
-        self.selected_guild
+        self.sel.guild
             .and_then(|g| self.members.get(&g))
             .and_then(|ms| ms.iter().find(|m| m.user == user))
             .map(|m| m.presence)

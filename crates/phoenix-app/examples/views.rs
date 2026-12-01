@@ -110,7 +110,7 @@ fn main() -> anyhow::Result<()> {
                         }
                         app.prefs.synced.developer_mode = true;
                         let at = gpui::point(px(560.), px(260.));
-                        let ch = app.selected_channel.unwrap_or_default();
+                        let ch = app.sel.channel.unwrap_or_default();
                         match &m["ctx-".len()..] {
                             "channel-mention" => open(Target::ChannelMention(ch), at, window),
                             "role-mention" => open(Target::RoleMention { guild: g.unwrap_or_default(), role: 1 }, at, window),
@@ -128,7 +128,7 @@ fn main() -> anyhow::Result<()> {
                     "reaction" => {
                         let g = app.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        let channel = app.selected_channel.unwrap_or_default();
+                        let channel = app.sel.channel.unwrap_or_default();
                         pickers::open(app, pickers::Tab::Emoji, pickers::EmojiTarget::Reaction { channel, message: phoenix_app::model::Id(1) }, window, cx);
                     }
                     m if m.starts_with("rtip-") => {
@@ -138,7 +138,7 @@ fn main() -> anyhow::Result<()> {
                         if let Some(general) = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "general").map(|c| c.id) {
                             app.select_channel(general, cx);
                         }
-                        let ch = app.selected_channel.unwrap_or_default();
+                        let ch = app.sel.channel.unwrap_or_default();
                         let variant = m["rtip-".len()..].to_string();
                         let custom = variant.starts_with("custom");
                         let burst = variant == "burst";
@@ -202,7 +202,7 @@ fn main() -> anyhow::Result<()> {
                         use phoenix_app::ui::modals::{self, Modal};
                         let g = app.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        let ch = app.selected_channel;
+                        let ch = app.sel.channel;
                         let user = app.users.keys().copied().find(|u| *u != app.me.id);
                         match &m["modal-".len()..] {
                             "shortcuts" => phoenix_app::shortcuts::open_help(),
@@ -412,7 +412,7 @@ fn main() -> anyhow::Result<()> {
                     "channel-menu" => {
                         let g = app.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        if let Some(id) = app.selected_channel {
+                        if let Some(id) = app.sel.channel {
                             phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Channel(id), gpui::point(px(200.), px(120.)), window);
                         }
                     }
@@ -527,8 +527,8 @@ fn main() -> anyhow::Result<()> {
                             let guild = app.channels.get(&id).and_then(|c| c.guild);
                             let me = app.me.id;
                             app.apply_voice_state(guild, Some(id), me, false);
-                            app.selected_guild = guild;
-                            app.selected_channel = Some(id);
+                            app.sel.guild = guild;
+                            app.sel.channel = Some(id);
                         }
                     }
                     "emoji-pop" => {
@@ -596,7 +596,7 @@ fn main() -> anyhow::Result<()> {
             for _ in 0..40 {
                 let ready = cx.update_window(win.into(), |_, _, cx| {
                     let app = v.read(cx);
-                    app.selected_channel.and_then(|ch| app.messages.get(&ch)).is_some_and(|x| x.msgs.iter().any(|m| !m.content.is_empty()))
+                    app.sel.channel.and_then(|ch| app.messages.get(&ch)).is_some_and(|x| x.msgs.iter().any(|m| !m.content.is_empty()))
                 })?;
                 if ready {
                     break;
@@ -609,7 +609,7 @@ fn main() -> anyhow::Result<()> {
                         if app.chat.confirm_pin.is_some() {
                             return;
                         }
-                        if let Some(ch) = app.selected_channel {
+                        if let Some(ch) = app.sel.channel {
                             let last = app.messages.get(&ch).and_then(|x| x.msgs.iter().rev().find(|m| !m.content.is_empty()).cloned());
                             if let Some(mut m) = last {
                                 m.pinned = unpin;
@@ -624,9 +624,9 @@ fn main() -> anyhow::Result<()> {
         if scene == "voice-elsewhere" {
             cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, cx| {
-                    eprintln!("voice-elsewhere: taken={:?} voice={:?} selected={:?}", app.vc.voice_taken_elsewhere, app.vc.voice_channel, app.selected_channel);
+                    eprintln!("voice-elsewhere: taken={:?} voice={:?} selected={:?}", app.vc.voice_taken_elsewhere, app.vc.voice_channel, app.sel.channel);
                     if app.vc.voice_taken_elsewhere.is_none() && app.vc.voice_channel.is_none() {
-                        app.vc.voice_taken_elsewhere = app.selected_channel;
+                        app.vc.voice_taken_elsewhere = app.sel.channel;
                     }
                     cx.notify();
                 });
@@ -637,7 +637,7 @@ fn main() -> anyhow::Result<()> {
             cx.update_window(win.into(), |_, window, cx| {
                 v.update(cx, |app, cx| {
                     let post = app
-                        .selected_channel
+                        .sel.channel
                         .and_then(|f| app.parity.forums.get(&f))
                         .and_then(|f| f.posts.first())
                         .map(|p| phoenix_app::model::ThreadRef { id: p.thread, name: p.title.clone().into(), message_count: p.message_count });

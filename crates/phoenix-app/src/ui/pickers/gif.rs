@@ -9,7 +9,7 @@ pub use phoenix_pickers_ui::gif::{GifState, is_picked_gif, load_home, picked_gif
 use phoenix_pickers_ui::gif::{GifBody, GifEvent};
 
 fn send(app: &mut PhoenixApp, gif: &GifItem, window: &mut gpui::Window, cx: &mut Context<PhoenixApp>) {
-    let Some(ch) = app.selected_channel else { return };
+    let Some(ch) = app.sel.channel else { return };
     let fut = app.backend.send_message(ch, picked_gif_content(gif), None);
     super::detach(fut, cx);
     close(app, window, cx);

@@ -389,7 +389,7 @@ fn texty(kind: ChannelKind) -> bool {
 
 impl PhoenixApp {
     fn shortcut_channels(&self) -> Vec<Id> {
-        let Some(g) = self.selected_guild else { return self.dms.clone() };
+        let Some(g) = self.sel.guild else { return self.dms.clone() };
         let ok = |id: &Id| {
             self.channels.get(id).is_some_and(|c| c.guild == Some(g) && (texty(c.kind) || self.vc.voice_channel == Some(*id)))
         };
@@ -415,7 +415,7 @@ impl PhoenixApp {
         let mut out = Vec::new();
         for g in self.shortcut_rail() {
             match g {
-                _ if g == self.selected_guild => out.extend(self.shortcut_channels()),
+                _ if g == self.sel.guild => out.extend(self.shortcut_channels()),
                 None => out.extend(self.dms.iter().copied()),
                 Some(g) => out.extend(
                     self.guild_channels.get(&g).into_iter().flatten().copied().filter(|id| self.channels.get(id).is_some_and(|c| texty(c.kind))),
@@ -431,7 +431,7 @@ impl PhoenixApp {
     }
 
     fn step_channel(&mut self, step: i32, cx: &mut Context<Self>) {
-        if let Some(id) = cycle(&self.shortcut_channels(), self.selected_channel, step) {
+        if let Some(id) = cycle(&self.shortcut_channels(), self.sel.channel, step) {
             self.goto_channel(id, cx);
         }
     }
@@ -441,19 +441,19 @@ impl PhoenixApp {
         let pred = |id: Id| {
             self.channels.get(&id).is_some_and(|c| if mentions_only { c.mentions > 0 } else { (c.unread && !c.muted) || c.mentions > 0 })
         };
-        if let Some(id) = seek(&list, self.selected_channel, step, pred) {
+        if let Some(id) = seek(&list, self.sel.channel, step, pred) {
             self.goto_channel(id, cx);
         }
     }
 
     fn step_guild(&mut self, step: i32, cx: &mut Context<Self>) {
-        if let Some(g) = cycle(&self.shortcut_rail(), Some(self.selected_guild), step) {
+        if let Some(g) = cycle(&self.shortcut_rail(), Some(self.sel.guild), step) {
             self.select_guild(g, cx);
         }
     }
 
     fn toggle_last_guild(&mut self, cx: &mut Context<Self>) {
-        let target = match self.selected_guild {
+        let target = match self.sel.guild {
             Some(g) => {
                 with(|s| s.last_guild = Some(g));
                 None
@@ -479,7 +479,7 @@ impl PhoenixApp {
     }
 
     fn toggle_all_categories(&mut self, cx: &mut Context<Self>) {
-        let Some(g) = self.selected_guild else { return };
+        let Some(g) = self.sel.guild else { return };
         let cats: Vec<Id> = self
             .guild_channels
             .get(&g)
@@ -503,7 +503,7 @@ impl PhoenixApp {
     fn jump_to_voice_guild(&mut self, cx: &mut Context<Self>) {
         let Some(v) = self.vc.voice_channel else { return };
         let guild = self.channels.get(&v).and_then(|c| c.guild);
-        if self.selected_guild != guild || self.side.favorites_view {
+        if self.sel.guild != guild || self.side.favorites_view {
             self.select_guild(guild, cx);
         }
         if let Some(ix) = self.lists.sidebar_rows.iter().position(|r| matches!(r, crate::app::SidebarRow::Channel(id) if *id == v)) {
@@ -513,7 +513,7 @@ impl PhoenixApp {
     }
 
     fn copy_channel_link(&self, cx: &mut Context<Self>) {
-        let Some(ch) = self.selected_channel else { return };
+        let Some(ch) = self.sel.channel else { return };
         let guild = self.channels.get(&ch).and_then(|c| c.guild).map_or("@me".to_string(), |g| g.0.to_string());
         cx.write_to_clipboard(ClipboardItem::new_string(format!("https://discord.com/channels/{guild}/{}", ch.0)));
     }
@@ -528,10 +528,10 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
     });
     crate::keybinds::listen(cx);
     crate::keybinds::sync_global(app);
-    if let Some(ch) = app.selected_channel {
+    if let Some(ch) = app.sel.channel {
         with(|s| s.history.visit(ch));
     }
-    if let Some(g) = app.selected_guild {
+    if let Some(g) = app.sel.guild {
         with(|s| s.last_guild = Some(g));
     }
     if with(|s| s.keys.is_none()) {
@@ -583,7 +583,7 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
     .on_action(cx.listener(|a, _: &ToggleInbox, _, cx| a.toggle_inbox(cx)))
     .on_action(cx.listener(|a, _: &TogglePins, _, cx| a.toggle_pins(cx)))
     .on_action(cx.listener(|a, _: &UploadFile, _, cx| {
-        if a.selected_channel.is_some() {
+        if a.sel.channel.is_some() {
             a.prompt_attach(cx)
         }
     }))

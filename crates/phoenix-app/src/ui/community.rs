@@ -29,7 +29,7 @@ fn t(i: usize) -> gpui::Hsla {
 }
 
 pub fn is_open(app: &PhoenixApp, cx: &App) -> bool {
-    cx.try_global::<Slot>().and_then(|s| s.0.as_ref()).is_some_and(|p| Some(p.guild) == app.selected_guild && p.from == app.selected_channel)
+    cx.try_global::<Slot>().and_then(|s| s.0.as_ref()).is_some_and(|p| Some(p.guild) == app.sel.guild && p.from == app.sel.channel)
 }
 
 pub fn close(cx: &mut App) {
@@ -42,9 +42,9 @@ pub fn open(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
 
 pub fn open_tab(app: &mut PhoenixApp, guild: Id, browse: bool, cx: &mut Context<PhoenixApp>) {
     crate::ui::guide::close(cx);
-    cx.set_global(Slot(Some(Page { guild, from: app.selected_channel, prompts: None, error: None, browse, intro_closed: false })));
+    cx.set_global(Slot(Some(Page { guild, from: app.sel.channel, prompts: None, error: None, browse, intro_closed: false })));
     app.parity_request(ParityRequest::Onboarding { guild }, cx, move |a, r, cx| {
-        let from = a.selected_channel;
+        let from = a.sel.channel;
         let (prompts, error) = match r {
             Ok(ParityReply::Onboarding(p)) => (Some(p), None),
             Ok(_) => (Some(vec![]), None),

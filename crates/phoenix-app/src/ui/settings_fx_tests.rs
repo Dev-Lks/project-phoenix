@@ -59,7 +59,7 @@ fn thread_links_follow_split_view(cx: &mut TestAppContext) {
         a.prefs.synced.proto.insert("split-threads", 0);
         a.open_thread_link(link(), w, cx);
     });
-    assert!(h.act(|a, _, _| a.chat.thread.is_none() && a.selected_channel == Some(t)));
+    assert!(h.act(|a, _, _| a.chat.thread.is_none() && a.sel.channel == Some(t)));
 }
 
 #[gpui::test]
@@ -70,7 +70,7 @@ fn reads_messages_in_the_viewed_channel_only(cx: &mut TestAppContext) {
     h.act(|a, _, cx| {
         a.vc.deafened = false;
         a.prefs.local.ui.insert("read-all".into(), 1);
-        a.selected_channel = Some(here);
+        a.sel.channel = Some(here);
         a.vc.deafened = false;
         let mut users: Vec<_> = a.users.keys().copied().filter(|u| *u != a.me.id && !a.nav.is_blocked(*u) && !a.nav.is_ignored(*u)).collect();
         users.sort_by_key(|u| u.0);
@@ -268,15 +268,15 @@ fn server_preview_opens_a_readable_channel_and_returns_to_discovery(cx: &mut Tes
 
     let mut h = setup(cx);
     h.act(|app, _, cx| {
-        let guild = app.selected_guild.unwrap();
-        let channel = app.channels[&app.selected_channel.unwrap()].clone();
+        let guild = app.sel.guild.unwrap();
+        let channel = app.channels[&app.sel.channel.unwrap()].clone();
         join_flow::mark_lurking(guild);
         app.handle_event(AppEvent::GuildChannels { guild, channels: vec![] }, cx);
-        assert_eq!(app.selected_channel, None);
+        assert_eq!(app.sel.channel, None);
 
         let channel_id = channel.id;
         app.handle_event(AppEvent::GuildChannels { guild, channels: vec![channel] }, cx);
-        assert_eq!(app.selected_channel, Some(channel_id));
+        assert_eq!(app.sel.channel, Some(channel_id));
         assert!(crate::ui::chat::composer::channel_read_only(app));
 
         app.handle_event(AppEvent::GuildDelete(guild), cx);
@@ -291,7 +291,7 @@ fn server_preview_opens_a_readable_channel_and_returns_to_discovery(cx: &mut Tes
 fn server_tag_opens_from_the_full_profile(cx: &mut TestAppContext) {
     let mut h = setup(cx);
     let guild_id = h.act(|app, _, cx| {
-        let guild_id = app.selected_guild.unwrap();
+        let guild_id = app.sel.guild.unwrap();
         let user = app.users.values_mut().find(|u| !u.bot && u.id != app.me.id).unwrap();
         user.tag = Some(("TEST".into(), None));
         user.tag_guild = Some(guild_id);
@@ -314,9 +314,9 @@ fn server_navigation_restores_its_last_channel_and_message_position(cx: &mut Tes
     let mut h = setup(cx);
     let channel = h.channels[0];
     let (guild, other_guild, position) = h.act(|app, _, _| {
-        let guild = app.selected_guild.unwrap();
+        let guild = app.sel.guild.unwrap();
         let other_guild = app.guilds.iter().find(|g| g.id != guild).unwrap().id;
-        assert_eq!(app.selected_channel, Some(channel));
+        assert_eq!(app.sel.channel, Some(channel));
         assert!(app.lists.message_list.viewport_bounds().size.height > gpui::px(0.));
         let item_ix = 4;
         let message = app.messages[&channel].msgs[item_ix - 1].id;
@@ -327,7 +327,7 @@ fn server_navigation_restores_its_last_channel_and_message_position(cx: &mut Tes
     assert_eq!(h.act(|app, _, _| app.nav.scroll_positions.get(&channel).copied()), Some(position));
     h.act(|app, _, cx| app.select_guild(Some(guild), cx));
     h.act(|app, _, _| {
-        assert_eq!(app.selected_channel, Some(channel));
+        assert_eq!(app.sel.channel, Some(channel));
         assert!(!app.chat.at_bottom);
         let top = app.lists.message_list.logical_scroll_top();
         assert_eq!(app.messages[&channel].msgs[top.item_ix - 1].id, position.message);

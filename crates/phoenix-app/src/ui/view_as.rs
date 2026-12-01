@@ -49,7 +49,7 @@ pub fn start(app: &mut PhoenixApp, guild: Id, role: Id, cx: &mut Context<Phoenix
     let roles = if role == guild { Vec::new() } else { vec![role] };
     set(Some(ViewAs { guild, roles, picker: false }));
     crate::actions::close_modal();
-    if app.selected_guild != Some(guild) {
+    if app.sel.guild != Some(guild) {
         app.select_guild(Some(guild), cx);
     }
     app.rebuild_sidebar();
@@ -91,7 +91,7 @@ fn button(id: &'static str) -> gpui::Stateful<gpui::Div> {
 }
 
 pub fn notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let v = current().filter(|v| Some(v.guild) == app.selected_guild)?;
+    let v = current().filter(|v| Some(v.guild) == app.sel.guild)?;
     let white = c(tok(idx::WHITE));
     let back = button("viewas-back")
         .ml(z(0.))

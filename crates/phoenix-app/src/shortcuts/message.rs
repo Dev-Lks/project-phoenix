@@ -121,7 +121,7 @@ impl PhoenixApp {
     }
 
     pub fn focus_last_message(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(ch) = self.selected_channel else { return false };
+        let Some(ch) = self.sel.channel else { return false };
         let Some(id) = step_in(&self.message_ids(ch), None, 0) else { return false };
         set_focused(Some((ch, id)));
         window.focus(&self.focus, cx);
@@ -213,7 +213,7 @@ impl PhoenixApp {
         let on_ring = crate::ui::focus_ring::owns_focus(window);
         let at_root = self.focus.is_focused(window) || on_ring;
         if let Some((ch, id)) = focused() {
-            if !at_root || self.selected_channel != Some(ch) {
+            if !at_root || self.sel.channel != Some(ch) {
                 set_focused(None);
             } else if self.focused_message_key(ch, id, ks, window, cx) {
                 return true;
@@ -237,7 +237,7 @@ impl PhoenixApp {
             }
             return false;
         }
-        if at_root && (m.control || m.platform) && !m.shift && !m.alt && ks.key == "v" && self.selected_channel.is_some() && crate::actions::with_modal(|m| m.is_none()) {
+        if at_root && (m.control || m.platform) && !m.shift && !m.alt && ks.key == "v" && self.sel.channel.is_some() && crate::actions::with_modal(|m| m.is_none()) {
             set_focused(None);
             let item = cx.read_from_clipboard();
             self.composer.update(cx, |s, cx| s.focus(window, cx));
@@ -249,7 +249,7 @@ impl PhoenixApp {
             }
             return true;
         }
-        if at_root && !m.control && !m.alt && !m.platform && self.selected_channel.is_some() && !(on_ring && ks.key == "space")
+        if at_root && !m.control && !m.alt && !m.platform && self.sel.channel.is_some() && !(on_ring && ks.key == "space")
             && let Some(ch) = ks.key_char.as_ref().filter(|c| !c.chars().any(char::is_control))
         {
             set_focused(None);
@@ -280,7 +280,7 @@ impl PhoenixApp {
                 self.open_create_thread_from(ch, id, window, cx);
             }
             _ => {
-                if let Some(ch) = self.selected_channel {
+                if let Some(ch) = self.sel.channel {
                     self.open_create_thread(ch, window, cx);
                 }
             }
@@ -288,7 +288,7 @@ impl PhoenixApp {
     }
 
     pub fn call_current_dm(&mut self, cx: &mut Context<Self>) {
-        let Some(ch) = self.selected_channel.and_then(|c| self.channels.get(&c)) else { return };
+        let Some(ch) = self.sel.channel.and_then(|c| self.channels.get(&c)) else { return };
         if ch.guild.is_some() {
             return;
         }

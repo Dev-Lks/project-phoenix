@@ -137,7 +137,7 @@ fn main() -> anyhow::Result<()> {
     let count = |cx: &mut HeadlessAppContext| {
         cx.update(|cx| {
             let a = v.read(cx);
-            a.selected_channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len())
+            a.sel.channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len())
         })
     };
     let t_login = Instant::now();

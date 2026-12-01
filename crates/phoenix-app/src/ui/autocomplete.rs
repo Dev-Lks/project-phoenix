@@ -98,7 +98,7 @@ pub fn dismiss(cx: &mut App) {
 
 fn custom_emojis(app: &PhoenixApp) -> Vec<GuildEmoji> {
     let mut guilds: Vec<Id> = app.guilds.iter().map(|g| g.id).collect();
-    if let Some(sel) = app.selected_guild {
+    if let Some(sel) = app.sel.guild {
         guilds.sort_by_key(|g| *g != sel);
     }
     guilds.into_iter().flat_map(|g| app.backend.guild_emojis(g)).collect()
@@ -134,11 +134,11 @@ pub fn suggestions(app: &PhoenixApp, kind: Kind, q: &str) -> Vec<Item> {
                     scored.push((s, u.display_name.clone(), Item::User(id)));
                 }
             };
-            if let Some(g) = app.selected_guild {
+            if let Some(g) = app.sel.guild {
                 for m in app.members.get(&g).into_iter().flatten() {
                     consider(m.user, &mut scored);
                 }
-                if let Some(msgs) = app.selected_channel.and_then(|c| app.messages.get(&c)) {
+                if let Some(msgs) = app.sel.channel.and_then(|c| app.messages.get(&c)) {
                     for m in msgs.msgs.iter().rev().take(200) {
                         consider(m.author, &mut scored);
                     }
@@ -159,7 +159,7 @@ pub fn suggestions(app: &PhoenixApp, kind: Kind, q: &str) -> Vec<Item> {
                 if crate::ui::game_mention::enabled(app) && "game".starts_with(&q) {
                     scored.push((if q.is_empty() { 6 } else { 1 }, "game".into(), Item::GameEntry));
                 }
-            } else if let Some(msgs) = app.selected_channel.and_then(|c| app.messages.get(&c)) {
+            } else if let Some(msgs) = app.sel.channel.and_then(|c| app.messages.get(&c)) {
                 for m in msgs.msgs.iter().rev().take(200) {
                     consider(m.author, &mut scored);
                 }
@@ -169,7 +169,7 @@ pub fn suggestions(app: &PhoenixApp, kind: Kind, q: &str) -> Vec<Item> {
             scored.into_iter().take(MAX).map(|(_, _, i)| i).collect()
         }
         Kind::Channel => {
-            let Some(g) = app.selected_guild else { return Vec::new() };
+            let Some(g) = app.sel.guild else { return Vec::new() };
             let mut scored: Vec<(u8, i32, Item)> = app
                 .guild_channels
                 .get(&g)
@@ -211,7 +211,7 @@ fn sticker_matches(app: &PhoenixApp, q: &str, cx: &App) -> Vec<Item> {
     let premium = app.backend.has_premium();
     let mut pool: Vec<(StickerData, Option<SharedString>)> = Vec::new();
     for g in &app.guilds {
-        if premium || Some(g.id) == app.selected_guild {
+        if premium || Some(g.id) == app.sel.guild {
             pool.extend(app.backend.guild_stickers(g.id).into_iter().map(|s| (s, Some(g.name.clone()))));
         }
     }
@@ -306,7 +306,7 @@ pub fn accept(app: &mut PhoenixApp, index: usize, window: &mut Window, cx: &mut 
     if let (Item::Emoji(pi), true) = (&item, cx.has_global::<Pickers>()) {
         cx.global_mut::<Pickers>().prefs.record(pi);
     }
-    if let (Item::Sticker { data, .. }, Some(ch)) = (&item, app.selected_channel) {
+    if let (Item::Sticker { data, .. }, Some(ch)) = (&item, app.sel.channel) {
         crate::ui::pickers::detach(app.backend.send_sticker(ch, data.id), cx);
     }
     let text = match &item {

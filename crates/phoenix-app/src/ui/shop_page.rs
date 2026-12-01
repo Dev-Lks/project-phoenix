@@ -605,7 +605,7 @@ fn tick_countdown(this: gpui::WeakEntity<PhoenixApp>, cx: &gpui::AsyncApp) {
             let now = chrono::Utc::now().timestamp();
             let live = HOME.with(|h| h.borrow().as_ref().is_some_and(|h| h.blocks.iter().any(|b| matches!(b, Block::Hero { sale: Some(s), .. } if s.ends_at > now - 1))));
             let alive = this.update(cx, |a, cx| {
-                if a.selected_guild.is_none() && a.nav.home == crate::ui::home::data::HomeView::Shop && TAB.with(Cell::get) == 0 && COLLECTION.with(Cell::get).is_none() {
+                if a.sel.guild.is_none() && a.nav.home == crate::ui::home::data::HomeView::Shop && TAB.with(Cell::get) == 0 && COLLECTION.with(Cell::get).is_none() {
                     cx.notify();
                 }
             });

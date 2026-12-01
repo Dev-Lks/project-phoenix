@@ -73,7 +73,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         items.push(MenuItem::Separator);
     }
     items.push(act(crate::t!("menu.profile"), Rc::new(move |a, _, _, cx| a.open_profile_modal(u, cx))));
-    if app.selected_channel.is_some() {
+    if app.sel.channel.is_some() {
         items.push(act(
             crate::t!("menu.mention"),
             Rc::new(move |a, _, w, cx| crate::ui::chat::rich_input::insert_mention(a, format!("<@{}>", u.0), w, cx)),
@@ -117,7 +117,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         }
     }
     if g.is_some() {
-        let ch = app.selected_channel.filter(|c| app.channels.get(c).is_some_and(|c| c.guild == g));
+        let ch = app.sel.channel.filter(|c| app.channels.get(c).is_some_and(|c| c.guild == g));
         if ch.is_some() {
             crate::ui::chat::slash::ensure_loaded(app, cx);
         }

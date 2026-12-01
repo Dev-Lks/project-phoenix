@@ -397,7 +397,7 @@ fn users(app: &PhoenixApp, b: &Boost, q: &str, pool: &[Id], limit: usize) -> Vec
         }
         let n = user.name.to_lowercase();
         let r = fold(&n);
-        let e = nick(app, app.selected_guild, user.id);
+        let e = nick(app, app.sel.guild, user.id);
         let d = e.as_deref().map(fold);
         let f = (user.display_name != user.name).then(|| user.display_name.to_lowercase());
         let h = f.as_deref().map(fold);
@@ -469,7 +469,7 @@ fn guild_or_friends(app: &PhoenixApp, g: Id) -> Vec<Id> {
 }
 
 fn recently_talked(app: &PhoenixApp) -> Vec<Target> {
-    let Some(ch) = app.selected_channel else { return Vec::new() };
+    let Some(ch) = app.sel.channel else { return Vec::new() };
     let guild = app.channels.get(&ch).and_then(|c| c.guild);
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -505,7 +505,7 @@ fn as_target(app: &PhoenixApp, id: Id, mode: Option<Mode>) -> Option<Target> {
 }
 
 fn sections(app: &PhoenixApp) -> Vec<Row> {
-    let current = app.selected_channel;
+    let current = app.sel.channel;
     let mut taken: HashSet<Id> = HashSet::new();
     let mut previous: Vec<Row> = Vec::new();
     for id in &app.nav.switcher_history {
@@ -538,7 +538,7 @@ fn sections(app: &PhoenixApp) -> Vec<Row> {
             rest.push(Row::Hit(t));
         }
     }
-    if let Some(g) = app.selected_guild {
+    if let Some(g) = app.sel.guild {
         let unread: Vec<Target> = app
             .guild_channels
             .get(&g)
@@ -572,7 +572,7 @@ fn sections(app: &PhoenixApp) -> Vec<Row> {
 
 fn header(app: &PhoenixApp, mode: Mode) -> SharedString {
     match mode {
-        Mode::User => match guild_name(app, app.selected_guild) {
+        Mode::User => match guild_name(app, app.sel.guild) {
             Some(name) => crate::t!("switcher.search_users_in", name = name),
             None => crate::t!("switcher.search_users"),
         },
@@ -602,7 +602,7 @@ pub fn compute_with(app: &PhoenixApp, b: &Boost, raw: &str) -> Vec<Row> {
         }
         return merged(app, b, q);
     };
-    let here = app.selected_guild;
+    let here = app.sel.guild;
     let rows: Vec<Row> = if q.is_empty() {
         match mode {
             Mode::User | Mode::UserGlobal => recently_talked(app).into_iter().map(Row::Hit).collect(),
@@ -634,7 +634,7 @@ pub fn compute_with(app: &PhoenixApp, b: &Boost, raw: &str) -> Vec<Row> {
 
 fn merged(app: &PhoenixApp, b: &Boost, q: &str) -> Vec<Row> {
     let pool = all_users(app);
-    let skip = app.selected_guild;
+    let skip = app.sel.guild;
     let run = |limit: usize| -> Vec<Vec<Hit>> {
         vec![users(app, b, q, &pool, limit), group_dms(app, b, q, limit), channels(app, b, q, None, false, limit), guilds(app, b, q, skip, limit)]
     };

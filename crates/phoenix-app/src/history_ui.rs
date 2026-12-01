@@ -71,7 +71,7 @@ fn refresh_when_idle(app: &mut PhoenixApp, channel: Id, messages: Vec<Message>, 
 }
 
 fn replace_page(app: &mut PhoenixApp, channel: Id, msgs: Vec<Message>, rendered: Vec<RenderedMessage>, cx: &mut Context<PhoenixApp>) {
-    let anchor = (app.selected_channel == Some(channel) && !app.chat.at_bottom).then(|| {
+    let anchor = (app.sel.channel == Some(channel) && !app.chat.at_bottom).then(|| {
         let top = app.lists.message_list.logical_scroll_top();
         let id = top.item_ix.checked_sub(1).and_then(|i| app.messages.get(&channel)?.msgs.get(i).map(|m| m.id));
         (id, top.offset_in_item)
@@ -91,7 +91,7 @@ fn preload_off() -> bool {
 
 fn preloadable(app: &PhoenixApp, id: Id) -> bool {
     !preload_off()
-        && app.selected_channel != Some(id)
+        && app.sel.channel != Some(id)
         && app.channels.get(&id).is_some_and(|c| matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement))
         && !app.messages.get(&id).is_some_and(|e| e.loaded_once || e.loading)
 }
@@ -108,8 +108,8 @@ pub fn preload(app: &mut PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
         if q.len() > PRELOAD_CAP { q.pop_front() } else { None }
     });
     if let Some(old) = evicted
-        && app.selected_channel != Some(old)
-        && !app.last_channel.values().any(|c| *c == old)
+        && app.sel.channel != Some(old)
+        && !app.sel.last_channel.values().any(|c| *c == old)
         && app.messages.get(&old).is_some_and(|e| !e.loading && !e.detached && e.msgs.len() <= 50)
     {
         app.messages.remove(&old);
@@ -132,7 +132,7 @@ pub fn hover_channel(app: &mut PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>)
 }
 
 pub fn hover_guild(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
-    if preload_off() || app.selected_guild == Some(guild) {
+    if preload_off() || app.sel.guild == Some(guild) {
         return;
     }
     if let Some(id) = app.guild_target(Some(guild)) {
@@ -403,7 +403,7 @@ pub fn load_first_page(app: &PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
     cx.spawn(async move |this, cx| {
         let res = fut.await;
         let loaded = res.is_ok();
-        let on_screen = this.update(cx, |a, _| a.selected_channel == Some(id)).unwrap_or(false);
+        let on_screen = this.update(cx, |a, _| a.sel.channel == Some(id)).unwrap_or(false);
         let msgs = match res {
             Ok(m) => m,
             Err(_) if !on_screen => {
@@ -452,7 +452,7 @@ pub fn load_first_page(app: &PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
 }
 
 pub fn load_older(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let Some(id) = app.selected_channel else { return };
+    let Some(id) = app.sel.channel else { return };
     let Some(entry) = app.messages.get_mut(&id) else { return };
     if entry.loading || entry.reached_start || !entry.loaded_once {
         return;
@@ -495,7 +495,7 @@ fn insert_older(app: &mut PhoenixApp, ch: Id, page: Vec<Message>, mut rendered: 
     entry.rendered = rendered;
     let len = entry.msgs.len();
     app.messages.insert(ch, entry);
-    if app.selected_channel == Some(ch) {
+    if app.sel.channel == Some(ch) {
         crate::ui::chat::rows::prepend(&app.lists.message_list, ch, n, len);
     }
     app.resume_pending_jump(ch, cx);
@@ -514,7 +514,7 @@ fn insert_first_page(app: &mut PhoenixApp, ch: Id, page: Vec<Message>, rendered:
     let unknown = !unknown_channel_mentions(app, &entry.msgs).is_empty();
     let msgs = if unknown { entry.msgs.clone() } else { Vec::new() };
     app.messages.insert(ch, entry);
-    if app.selected_channel == Some(ch) {
+    if app.sel.channel == Some(ch) {
         app.lists.message_list.reset(len + 1);
     }
     if unknown {
@@ -579,7 +579,7 @@ mod preload_tests {
         cx.run_until_parked();
         window
             .update(cx, |app, _, cx| {
-                assert_eq!(app.selected_channel, Some(first));
+                assert_eq!(app.sel.channel, Some(first));
                 let e = &app.messages[&next];
                 assert!(e.loaded_once && !e.loading);
                 assert_eq!(e.msgs.len(), e.rendered.len());

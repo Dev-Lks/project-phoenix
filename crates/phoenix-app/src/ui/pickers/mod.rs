@@ -358,7 +358,7 @@ pub fn quick_reactions(app: &PhoenixApp, f: &types::Frecency, tone: u8) -> Vec<c
 const TOP_EMOJIS_TTL: Duration = Duration::from_secs(24 * 3600);
 
 pub fn load_top_emojis(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let Some(g) = app.selected_guild else { return };
+    let Some(g) = app.sel.guild else { return };
     let p = cx.global_mut::<Pickers>();
     if p.top_loading.contains(&g) || p.top_emojis.get(&g).is_some_and(|(at, _)| at.elapsed() < TOP_EMOJIS_TTL) {
         return;
@@ -684,8 +684,8 @@ fn render_picker(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoenix
                 0.
             } else if crate::ui::dm_profile_panel::peer(app).is_some() {
                 320.
-            } else if app.selected_guild.is_some()
-                || app.selected_channel.is_some_and(|c| crate::ui::dm_profile_panel::is_group_dm(app, c))
+            } else if app.sel.guild.is_some()
+                || app.sel.channel.is_some_and(|c| crate::ui::dm_profile_panel::is_group_dm(app, c))
             {
                 crate::theme::m::member_list_w()
             } else {

@@ -154,7 +154,7 @@ fn keep_writable(fut: BoxFuture<Message>) -> BoxFuture<Message> {
 }
 
 fn writable_target(app: &PhoenixApp) -> Option<(Id, Id)> {
-    let ch = app.selected_channel.filter(|c| c.0 == SANDBOX_CHANNEL)?;
+    let ch = app.sel.channel.filter(|c| c.0 == SANDBOX_CHANNEL)?;
     let msgs = &app.messages.get(&ch)?.msgs;
     let wanted = std::env::var("PHX_TARGET").ok().and_then(|v| parse_id(&v));
     let m = msgs.iter().rev().find(|m| m.author == app.me.id && m.content.starts_with(TEST_MARK) && wanted.is_none_or(|w| w == m.id))?;
@@ -828,7 +828,7 @@ fn apply_scroll(
         }
         let app = v.read(cx);
         let (id, off) = sc.top_message?;
-        let ix = app.messages.get(&app.selected_channel?)?.index_of(id)?;
+        let ix = app.messages.get(&app.sel.channel?)?.index_of(id)?;
         Some((ix + 1, off))
     });
     let ch_anchor = cx.update(|cx| {
@@ -1043,13 +1043,13 @@ fn main() -> anyhow::Result<()> {
                     }
                     let target = guild.or(only);
                     if let Some(c) = channel {
-                        if app.selected_channel != Some(c) && app.channels.contains_key(&c) {
+                        if app.sel.channel != Some(c) && app.channels.contains_key(&c) {
                             let g = target.or_else(|| app.channels.get(&c).and_then(|ch| ch.guild));
                             app.select_guild(g, cx);
                             app.open_channel_chat(c, cx);
                         }
                     } else if let Some(g) = target
-                        && app.selected_guild != Some(g)
+                        && app.sel.guild != Some(g)
                         && app.guild_channels.contains_key(&g)
                     {
                         app.select_guild(Some(g), cx);
@@ -1157,13 +1157,13 @@ fn main() -> anyhow::Result<()> {
             if view == "inbox" && guild.is_none() && channel.is_none() {
                 app.select_guild(None, cx);
                 app.nav.home = phoenix_app::ui::home::data::HomeView::Friends;
-                app.selected_channel = None;
+                app.sel.channel = None;
             }
             if view == "friends" {
                 use phoenix_app::ui::home::data::FriendsTab as F;
                 app.select_guild(None, cx);
                 app.nav.home = phoenix_app::ui::home::data::HomeView::Friends;
-                app.selected_channel = None;
+                app.sel.channel = None;
                 app.nav.friends_tab = match tab.as_str() {
                     "all" => F::All,
                     "pending" => F::Pending,
@@ -1175,23 +1175,23 @@ fn main() -> anyhow::Result<()> {
                 app.select_guild(None, cx);
                 app.nav.home = phoenix_app::ui::home::data::HomeView::MessageRequests;
                 app.nav.requests_spam_tab = tab == "spam";
-                app.selected_channel = None;
+                app.sel.channel = None;
             } else if view == "discovery" {
                 app.select_guild(None, cx);
-                app.selected_channel = None;
+                app.sel.channel = None;
                 phoenix_app::ui::discovery::open(if tab == "apps" { phoenix_app::ui::discovery::Tab::Apps } else { phoenix_app::ui::discovery::Tab::Servers });
             } else if view == "shop" {
                 app.select_guild(None, cx);
                 app.nav.home = phoenix_app::ui::home::data::HomeView::Shop;
-                app.selected_channel = None;
+                app.sel.channel = None;
             } else if view == "quests" {
                 app.select_guild(None, cx);
                 app.nav.home = phoenix_app::ui::home::data::HomeView::Quests;
-                app.selected_channel = None;
+                app.sel.channel = None;
             } else if view == "nitro" {
                 app.select_guild(None, cx);
                 app.nav.home = phoenix_app::ui::home::data::HomeView::Nitro;
-                app.selected_channel = None;
+                app.sel.channel = None;
             } else if let (Some(g), None) = (guild, channel) {
                 app.select_guild(Some(g), cx);
                 let first = app.guild_channels.get(&g).and_then(|l| {
@@ -1279,7 +1279,7 @@ fn main() -> anyhow::Result<()> {
     let missing = |cx: &mut HeadlessAppContext| {
         cx.update(|cx| {
             let app = v.read(cx);
-            let (Some(g), Some(c)) = (app.selected_guild, app.selected_channel) else { return 0 };
+            let (Some(g), Some(c)) = (app.sel.guild, app.sel.channel) else { return 0 };
             let members = app.members.get(&g);
             let mut authors: Vec<Id> = app.messages.get(&c).map(|m| m.msgs.iter().map(|m| m.author).collect()).unwrap_or_default();
             authors.sort_unstable_by_key(|a| a.0);
@@ -1296,7 +1296,7 @@ fn main() -> anyhow::Result<()> {
     println!("authors without guild member: {}", missing(&mut cx));
     cx.update(|cx| {
         let app = v.read(cx);
-        let (Some(g), Some(c)) = (app.selected_guild, app.selected_channel) else { return };
+        let (Some(g), Some(c)) = (app.sel.guild, app.sel.channel) else { return };
         let Some(entry) = app.messages.get(&c) else { return };
         let mut authors: Vec<Id> = entry.msgs.iter().filter(|m| m.webhook_name.is_none()).map(|m| m.author).collect();
         authors.sort_unstable_by_key(|a| a.0);
@@ -1310,19 +1310,19 @@ fn main() -> anyhow::Result<()> {
     if std::env::var("PHX_DEBUG_NICKS").is_ok() {
         cx.update(|cx| {
             let app = v.read(cx);
-            for ch in app.channels.values().filter(|c| !c.voice_users.is_empty() && c.guild == app.selected_guild) {
+            for ch in app.channels.values().filter(|c| !c.voice_users.is_empty() && c.guild == app.sel.guild) {
                 let names: Vec<_> = ch.voice_users.iter().map(|u| app.users.get(u).map(|u| u.display_name.clone())).collect();
                 println!("voice {} {:?}", ch.name, names);
                 for u in &ch.voice_users {
-                    let m = app.selected_guild.and_then(|g| app.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == *u));
+                    let m = app.sel.guild.and_then(|g| app.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == *u));
                     println!("  vu {} member={:?}", u.0, m.map(|m| (m.nick.clone(), m.presence, m.activity.clone())));
                 }
             }
             let feed = phoenix_app::ui::activity_traits::entries();
-            let g = app.selected_guild;
+            let g = app.sel.guild;
             let members = feed.iter().filter(|e| g.and_then(|g| app.members.get(&g)).is_some_and(|ms| ms.iter().any(|m| m.user == e.author))).count();
             println!("feed {} entries, {} by guild members, {} with icons", feed.len(), members, feed.iter().filter(|e| e.icon.is_some()).count());
-            if let Some(c) = app.selected_channel.and_then(|c| app.messages.get(&c)) {
+            if let Some(c) = app.sel.channel.and_then(|c| app.messages.get(&c)) {
                 for m in c.msgs.iter().rev().take(12) {
                     let u = app.users.get(&m.author);
                     println!("msg {} author {} dn={:?} author_nick={:?} member_nick={:?} reply_to={:?}", m.id.0, m.author.0, u.map(|u| u.display_name.clone()), m.author_nick, app.member_nick(m.author), m.reply_to.map(|r| r.0));
@@ -1369,12 +1369,12 @@ fn main() -> anyhow::Result<()> {
     }
     eprintln!("[{:.1}s] waited", t0.elapsed().as_secs_f32());
     if let Some(c) = channel.filter(|_| !matches!(std::env::var("PHX_VIEW").as_deref(), Ok("favorites" | "support"))) {
-        let missed = cx.update(|cx| v.read(cx).selected_channel != Some(c));
+        let missed = cx.update(|cx| v.read(cx).sel.channel != Some(c));
         if missed {
             eprintln!("location: {} not selected after the wait, opening it again", c.0);
             cx.update(|cx| v.update(cx, |app, cx| phoenix_app::ui::forum::open_by_id(app, c, cx)));
             pump(&mut cx, 4000);
-            let ok = cx.update(|cx| v.read(cx).selected_channel == Some(c));
+            let ok = cx.update(|cx| v.read(cx).sel.channel == Some(c));
             eprintln!("location: second try {}", if ok { "ok" } else { "failed" });
             anyhow::ensure!(ok, "channel {} was not found on the account; stopping instead of falling back to another channel", c.0);
         }
@@ -1411,7 +1411,7 @@ fn main() -> anyhow::Result<()> {
     if let Some(id) = std::env::var("PHX_JUMP").ok().and_then(|v| parse_id(&v)) {
         cx.update(|cx| {
             v.update(cx, |app, cx| {
-                if let Some(ch) = app.selected_channel {
+                if let Some(ch) = app.sel.channel {
                     app.jump_to_message(ch, id, cx);
                 }
             })
@@ -1431,7 +1431,7 @@ fn main() -> anyhow::Result<()> {
     let member = nth.and_then(|n| {
         cx.update(|cx| {
             let app = v.read(cx);
-            app.selected_guild.and_then(|g| app.members.get(&g)?.get(n).map(|m| m.user))
+            app.sel.guild.and_then(|g| app.members.get(&g)?.get(n).map(|m| m.user))
         })
     });
     let profile = match want.as_deref() {
@@ -1448,7 +1448,7 @@ fn main() -> anyhow::Result<()> {
         });
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
-                let g = app.selected_guild;
+                let g = app.sel.guild;
                 let (x, y) = at.unwrap_or((900., 200.));
                 app.open_profile(uid, g, gpui::point(px(x + 316.), px(y + 60.)), window, cx);
                 if modal {
@@ -1494,7 +1494,7 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| match kind.as_str() {
                 "bell" => {
-                    if let Some(ch) = app.selected_channel {
+                    if let Some(ch) = app.sel.channel {
                         phoenix_app::ui::nav_menus::toggle_bell(ch, gpui::point(gpui::px(820.), gpui::px(48.)), window);
                     }
                 }
@@ -1508,14 +1508,14 @@ fn main() -> anyhow::Result<()> {
                                 .values()
                                 .find_map(|u| Some((u.tag_guild?, u.tag.as_ref()?.0.clone(), u.tag.as_ref()?.1.clone())))
                         })
-                        .or_else(|| app.selected_guild.map(|g| (g, gpui::SharedString::from("TAG"), None)));
+                        .or_else(|| app.sel.guild.map(|g| (g, gpui::SharedString::from("TAG"), None)));
                     if let Some((gid, tag, badge)) = target {
                         app.open_tag_popout(gid, tag, badge, gpui::point(gpui::px(560.), gpui::px(220.)), window, cx);
                     }
                 }
                 "threadmenu" => {
                     let mut it = arg.split(',');
-                    let id = it.next().and_then(|x| x.parse::<u64>().ok()).map(phoenix_app::model::Id).or(app.selected_channel);
+                    let id = it.next().and_then(|x| x.parse::<u64>().ok()).map(phoenix_app::model::Id).or(app.sel.channel);
                     let place = match it.next() {
                         Some("ctx") => phoenix_app::actions::thread::Place::ContextMenu,
                         Some("panel") => phoenix_app::actions::thread::Place::Sidebar,
@@ -1532,7 +1532,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "threadsettings" | "threaddelete" | "threadpanel" => {
-                    let id = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or(app.selected_channel);
+                    let id = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or(app.sel.channel);
                     if let Some(id) = id {
                         match kind.as_str() {
                             "threadsettings" => app.open_thread_settings(id, cx),
@@ -1591,7 +1591,7 @@ fn main() -> anyhow::Result<()> {
                         },
                         ("wishmenu", "more") => Some(Target::WishlistMore(None)),
                         ("wishmenu", _) => Some(Target::WishlistAdd),
-                        _ => app.selected_channel.map(|channel| Target::AnnouncementSend { channel, can_thread: true }),
+                        _ => app.sel.channel.map(|channel| Target::AnnouncementSend { channel, can_thread: true }),
                     };
                     let x = std::env::var("PHX_MENU_X").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(600.);
                     let y = std::env::var("PHX_MENU_Y").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(300.);
@@ -1671,7 +1671,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "server_settings" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         let (section, sub) = arg.split_once('/').unwrap_or((arg.as_str(), ""));
                         let index = section.parse().unwrap_or_else(|_| phoenix_app::ui::modals::server_settings::section_index(&if section.starts_with("menu.") { section.to_owned() } else { format!("menu.gs.{section}") }));
                         if phoenix_app::ui::modals::server_settings::opens_app_directory(index) {
@@ -1724,27 +1724,27 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "guildmenu" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Guild(g), menu_at(80., 200.), window);
                     }
                 }
                 "guilddrop" => app.nav.guild_menu = true,
                 "guildtag" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         app.open_guild_tag_adopt(g, cx);
                     }
                 }
                 "boostmenu" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         phoenix_app::ui::extra_menus::open(phoenix_app::ui::extra_menus::Target::BoostBar(g), gpui::point(px(160.), px(130.)), window);
                     }
                 }
                 "shiftbar" => app.chat.shift_held = true,
                 "usermenu" => {
                     let direct = arg.parse::<u64>().ok().filter(|v| *v > 1 << 32).map(phoenix_app::model::Id);
-                    let u = direct.or_else(|| app.selected_guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
+                    let u = direct.or_else(|| app.sel.guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
                     if let Some(u) = u {
-                        phoenix_app::ui::user_menu::open(u, app.selected_guild, menu_at(900., 250.), window);
+                        phoenix_app::ui::user_menu::open(u, app.sel.guild, menu_at(900., 250.), window);
                     }
                 }
                 "switcher" => {
@@ -1763,7 +1763,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 "attach" => app.chat.attach_menu = true,
                 "poll_create" => {
-                    if let Some(ch) = app.selected_channel {
+                    if let Some(ch) = app.sel.channel {
                         phoenix_app::actions::open_modal(
                             phoenix_app::ui::modals::Modal::CreatePoll(phoenix_app::ui::modals::poll_create::State::new(ch)),
                             Some(window),
@@ -1783,15 +1783,15 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "thread_create" => {
-                    if let (Some(ch), Ok(m)) = (app.selected_channel, arg.parse::<u64>()) {
+                    if let (Some(ch), Ok(m)) = (app.sel.channel, arg.parse::<u64>()) {
                         app.open_create_thread_from(ch, phoenix_app::model::Id(m), window, cx);
                     }
                 }
                 "chansettings" | "createchannel" | "privacy" | "serverprofile" | "security" | "createevent" | "nickname" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         match kind.as_str() {
                             "chansettings" => {
-                                let target = std::env::var("PHX_CS_CHANNEL").ok().and_then(|v| v.parse::<u64>().ok()).map(phoenix_app::model::Id).or(app.selected_channel);
+                                let target = std::env::var("PHX_CS_CHANNEL").ok().and_then(|v| v.parse::<u64>().ok()).map(phoenix_app::model::Id).or(app.sel.channel);
                                 if let Some(c) = target {
                                     app.open_channel_settings(c, cx);
                                     use phoenix_app::ui::modals::channel_settings::Section as S;
@@ -1871,7 +1871,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "reactiontip" => {
-                    let pick = app.selected_channel.and_then(|c| {
+                    let pick = app.sel.channel.and_then(|c| {
                         let msgs = &app.messages.get(&c)?.msgs;
                         let m = msgs.iter().rev().find(|m| m.reactions.iter().any(|r| r.count > 0))?;
                         let r = m.reactions.iter().find(|r| r.count > 0)?;
@@ -1887,7 +1887,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "bursttip" | "burstupsell" => {
-                    let pick = app.selected_channel.and_then(|c| {
+                    let pick = app.sel.channel.and_then(|c| {
                         let msgs = &app.messages.get(&c)?.msgs;
                         let m = msgs.iter().rev().find(|m| m.reactions.iter().any(|r| r.burst_count > 0))?;
                         let r = m.reactions.iter().find(|r| r.burst_count > 0)?;
@@ -1905,7 +1905,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "burstplay" => {
-                    let pick = app.selected_channel.and_then(|c| {
+                    let pick = app.sel.channel.and_then(|c| {
                         let msgs = &app.messages.get(&c)?.msgs;
                         let m = msgs.iter().rev().find(|m| m.reactions.iter().any(|r| r.burst_count > 0))?;
                         let r = m.reactions.iter().find(|r| r.burst_count > 0)?.clone();
@@ -1924,7 +1924,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 "reactions" | "forward" => {
                     let burst = arg == "burst";
-                    let pick = app.selected_channel.and_then(|c| {
+                    let pick = app.sel.channel.and_then(|c| {
                         let msgs = &app.messages.get(&c)?.msgs;
                         let m = msgs
                             .iter()
@@ -1942,7 +1942,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "guildnotify" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         let st = phoenix_app::ui::modals::guild_notify::State::new(app, g);
                         phoenix_app::actions::open_modal(phoenix_app::ui::modals::Modal::GuildNotify(st), None);
                     }
@@ -1991,7 +1991,7 @@ fn main() -> anyhow::Result<()> {
                     cx.notify();
                 }
                 "boost" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         phoenix_app::ui::boost_layer::open(g);
                         cx.notify();
                     }
@@ -2005,7 +2005,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "plaintextlang" | "plaintextmd" => {
-                    let url = app.selected_channel.and_then(|c| app.messages.get(&c)).and_then(|m| {
+                    let url = app.sel.channel.and_then(|c| app.messages.get(&c)).and_then(|m| {
                         m.msgs.iter().rev().flat_map(|m| m.attachments.iter()).find(|a| phoenix_app::ui::chat::plaintext::previewable(&a.filename)).map(|a| a.url.clone())
                     });
                     if let Some(u) = url {
@@ -2018,13 +2018,13 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "activethreads" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         app.open_active_threads(g, cx);
                     }
                 }
                 "ignore" => {
                     let target = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or_else(|| {
-                        let ch = app.selected_channel?;
+                        let ch = app.sel.channel?;
                         let me = app.me.id;
                         app.messages.get(&ch)?.msgs.iter().rev().map(|m| m.author).find(|a| *a != me)
                     });
@@ -2033,54 +2033,54 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "leave" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         app.show_overlay(phoenix_app::ui::home::data::Overlay::LeaveGuild(g), cx);
                     }
                 }
                 "raid" => {
-                    if let Some(guild) = app.selected_guild {
+                    if let Some(guild) = app.sel.guild {
                         app.open_report_raid(guild, cx);
                     }
                 }
                 "add_to_dm" => {
-                    if let Some(c) = app.selected_channel {
+                    if let Some(c) = app.sel.channel {
                         app.open_add_to_dm(c, cx);
                     }
                 }
                 "invite" => {
-                    if let Some(guild) = app.selected_guild {
+                    if let Some(guild) = app.sel.guild {
                         app.open_invite_people(guild, cx);
                     }
                 }
                 "community" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         phoenix_app::ui::community::open_tab(app, g, arg == "browse", cx);
                     }
                 }
                 "guide" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         phoenix_app::ui::guide::open(app, g, cx);
                     }
                 }
                 "guidelines" => {
-                    if let Some(f) = app.selected_channel {
+                    if let Some(f) = app.sel.channel {
                         let v = app.parity.forums.entry(f).or_default();
                         v.guidelines_open = true;
                         v.guidelines_modal = arg == "all";
                     }
                 }
                 "forumtags" => {
-                    if let Some(f) = app.selected_channel {
+                    if let Some(f) = app.sel.channel {
                         app.parity.forums.entry(f).or_default().tags_popout = true;
                     }
                 }
                 "gallery" => {
-                    if let Some(f) = app.selected_channel {
+                    if let Some(f) = app.sel.channel {
                         app.parity.forums.entry(f).or_default().gallery = arg != "list";
                     }
                 }
                 "compose" => {
-                    if let Some(f) = app.selected_channel {
+                    if let Some(f) = app.sel.channel {
                         app.parity.forum_compose_request = Some(f);
                     }
                 }
@@ -2088,14 +2088,14 @@ fn main() -> anyhow::Result<()> {
                 "favthreads" => phoenix_app::ui::favorites::open_thread_settings(app, cx),
                 "favlistmenu" => phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::FavoritesAdd, gpui::point(gpui::px(120.), gpui::px(420.)), window),
                 "events" => {
-                    if let Some(g) = app.selected_guild {
+                    if let Some(g) = app.sel.guild {
                         phoenix_app::ui::events::open(app, g, cx);
                     }
                 }
                 "post" => {
                     let n: usize = arg.parse().unwrap_or(0);
                     let post = app
-                        .selected_channel
+                        .sel.channel
                         .and_then(|f| app.parity.forums.get(&f))
                         .and_then(|v| v.posts.iter().chain(v.archived.iter()).nth(n))
                         .map(|p| phoenix_app::model::ThreadRef {
@@ -2108,7 +2108,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "report" => {
-                    let pick = app.selected_channel.and_then(|c| {
+                    let pick = app.sel.channel.and_then(|c| {
                         let msgs = &app.messages.get(&c)?.msgs;
                         let m = arg.parse::<u64>().ok().and_then(|id| msgs.iter().find(|m| m.id.0 == id)).or(msgs.last())?;
                         Some((c, m.id))
@@ -2127,7 +2127,7 @@ fn main() -> anyhow::Result<()> {
                 "profileoverflow" => {
                     let (user, sub) = arg.split_once(',').unwrap_or((arg.as_str(), ""));
                     if let Some(user) = parse_id(user) {
-                        let target = phoenix_app::ui::extra_menus::Target::ProfileOverflow { user, guild: app.selected_guild };
+                        let target = phoenix_app::ui::extra_menus::Target::ProfileOverflow { user, guild: app.sel.guild };
                         phoenix_app::ui::extra_menus::open(target, gpui::point(px(900.), px(250.)), window);
                         if let Ok(ix) = sub.parse::<usize>() {
                             phoenix_app::ui::context_menu::debug_open_submenu(ix);
@@ -2180,7 +2180,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "addtodm" => {
-                    if let Some(c) = app.selected_channel {
+                    if let Some(c) = app.sel.channel {
                         app.open_add_to_dm(c, cx);
                     }
                 }
@@ -2191,9 +2191,9 @@ fn main() -> anyhow::Result<()> {
                 }
                 "profilemenu" => {
                     let direct = arg.parse::<u64>().ok().filter(|v| *v > 1 << 32).map(phoenix_app::model::Id);
-                    let u = direct.or_else(|| app.selected_guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
+                    let u = direct.or_else(|| app.sel.guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
                     if let Some(user) = u {
-                        let target = phoenix_app::ui::extra_menus::Target::ProfileOverflow { user, guild: app.selected_guild };
+                        let target = phoenix_app::ui::extra_menus::Target::ProfileOverflow { user, guild: app.sel.guild };
                         phoenix_app::ui::extra_menus::open(target, gpui::point(px(900.), px(250.)), window);
                     }
                 }
@@ -2237,7 +2237,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "schedmodal" | "schedbar" | "schedmenu" | "schedcal" | "schedtime" => {
-                    if let Some(ch) = app.selected_channel {
+                    if let Some(ch) = app.sel.channel {
                         let at = phoenix_app::ui::chat::scheduled::default_at(chrono::Local::now());
                         match kind.as_str() {
                             "schedmodal" => app.open_schedule(ch, cx),
@@ -2265,7 +2265,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "remindcustom" | "remindcal" | "remindtime" => {
-                    let last = app.selected_channel.and_then(|c| Some((c, app.messages.get(&c)?.msgs.last()?.id)));
+                    let last = app.sel.channel.and_then(|c| Some((c, app.messages.get(&c)?.msgs.last()?.id)));
                     if let Some((c, m)) = last {
                         app.open_custom_reminder(c, m, cx);
                         let which = match kind.as_str() {
@@ -2281,14 +2281,14 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "follow" => {
-                    let ch = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or(app.selected_channel);
+                    let ch = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or(app.sel.channel);
                     if let Some(ch) = ch {
                         phoenix_app::ui::modals::follow::open(ch, window);
                     }
                 }
                 "followok" => phoenix_app::ui::modals::follow::open_success(),
                 "threadmore" => {
-                    let id = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or(app.selected_channel);
+                    let id = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or(app.sel.channel);
                     let w = f32::from(window.viewport_size().width);
                     let forum = id.and_then(|t| app.nav.thread_parent(t)).and_then(|p| app.channels.get(&p)).is_some_and(|p| p.kind == phoenix_app::model::ChannelKind::Forum);
                     let place = if forum { phoenix_app::actions::thread::Place::ForumToolbar } else { phoenix_app::actions::thread::Place::Toolbar };
@@ -2298,7 +2298,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 "modview" => {
                     let me = app.me.id;
-                    let g = app.selected_guild;
+                    let g = app.sel.guild;
                     let user = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or_else(|| {
                         g.and_then(|g| app.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user != me && !app.users.get(&m.user).is_some_and(|u| u.bot))).map(|m| m.user)
                     });
@@ -2324,7 +2324,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "msgmenu" => {
-                    let last = app.selected_channel.and_then(|c| Some((c, app.messages.get(&c)?.msgs.last()?.id)));
+                    let last = app.sel.channel.and_then(|c| Some((c, app.messages.get(&c)?.msgs.last()?.id)));
                     if let Some((c, m)) = last {
                         app.open_message_menu(c, m, gpui::point(px(700.), px(400.)), cx);
                     }
@@ -2452,7 +2452,7 @@ fn main() -> anyhow::Result<()> {
         pump(&mut cx, 1500);
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
-                let sec = app.selected_guild.map(|g| app.security_state(g));
+                let sec = app.sel.guild.map(|g| app.security_state(g));
                 if which == "widget-add" {
                     phoenix_app::ui::settings::widget_add::open(app, cx);
                 }
@@ -2559,7 +2559,7 @@ fn main() -> anyhow::Result<()> {
                 let last = if std::env::var_os("PHX_WRITE").is_some() {
                     writable_target(app).map(|(_, id)| id)
                 } else {
-                    app.selected_channel.and_then(|ch| app.messages.get(&ch)).and_then(|e| e.msgs.iter().rev().find(|m| m.author == me).map(|m| m.id))
+                    app.sel.channel.and_then(|ch| app.messages.get(&ch)).and_then(|e| e.msgs.iter().rev().find(|m| m.author == me).map(|m| m.id))
                 };
                 if let Some(id) = last {
                     app.start_edit(id, window, cx);
@@ -3141,7 +3141,7 @@ fn main() -> anyhow::Result<()> {
                 let app = v.read(cx);
                 let top = app.lists.message_list.logical_scroll_top();
                 (
-                    app.selected_channel,
+                    app.sel.channel,
                     app.composer.read(cx).value().to_string(),
                     app.chat.edit.as_ref().map(|e| e.input.read(cx).value().to_string()),
                     (top.item_ix, f32::from(top.offset_in_item)),
@@ -3339,7 +3339,7 @@ fn main() -> anyhow::Result<()> {
     if std::env::var_os("PHX_SKELETON").is_some() {
         cx.update(|cx| {
             v.update(cx, |app, cx| {
-                if let Some(ch) = app.selected_channel {
+                if let Some(ch) = app.sel.channel {
                     app.messages.insert(ch, phoenix_app::app::ChannelMessages { loading: true, ..Default::default() });
                     app.lists.message_list.reset(1);
                 }

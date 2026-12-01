@@ -118,7 +118,7 @@ pub fn stable(app: &PhoenixApp) -> bool {
             !matches!(c.kind, crate::model::ChannelKind::Forum | crate::model::ChannelKind::Voice | crate::model::ChannelKind::Category)
         })
     };
-    match app.selected_channel {
+    match app.sel.channel {
         Some(ch) if text_like(ch) => app.messages.get(&ch).is_some_and(|e| e.loaded_once),
         _ => true,
     }

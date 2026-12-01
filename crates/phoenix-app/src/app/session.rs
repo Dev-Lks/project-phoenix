@@ -88,10 +88,10 @@ impl PhoenixApp {
         self.people.clear();
         self.presences.clear();
         self.messages.clear();
-        self.selected_guild = None;
+        self.sel.guild = None;
         self.chat.create_thread = None;
-        self.selected_channel = None;
-        self.last_channel.clear();
+        self.sel.channel = None;
+        self.sel.last_channel.clear();
         self.nav.scroll_positions.clear();
         self.nav.prefs_loaded = false;
         self.lists.sidebar_rows.clear();

@@ -197,7 +197,7 @@ pub fn stream_card(app: &PhoenixApp, entity: &Entity<PhoenixApp>, p: &Rc<InviteP
             false,
         )
     };
-    let detail: AnyElement = match p.channel_id.and_then(|c| app.channels.get(&c)).filter(|_| app.selected_guild == Some(gid)) {
+    let detail: AnyElement = match p.channel_id.and_then(|c| app.channels.get(&c)).filter(|_| app.sel.guild == Some(gid)) {
         Some(ch) => div()
             .flex()
             .items_center()

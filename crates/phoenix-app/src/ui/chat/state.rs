@@ -71,7 +71,7 @@ impl PhoenixApp {
             cx.notify();
         }
         let bottom = ev.visible_range.end >= ev.count || ev.is_following_tail;
-        let loaded = self.selected_channel.and_then(|c| self.messages.get(&c)).map_or(0, |e| e.msgs.len());
+        let loaded = self.sel.channel.and_then(|c| self.messages.get(&c)).map_or(0, |e| e.msgs.len());
         let more_after = keeps_more_after(self.chat.more_after, bottom, loaded);
         if more_after != self.chat.more_after {
             self.chat.more_after = more_after;
@@ -109,7 +109,7 @@ impl PhoenixApp {
     }
 
     pub fn jump_to_first_unread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((channel, id)) = self.chat.unread_marker.filter(|(c, _)| Some(*c) == self.selected_channel) else {
+        let Some((channel, id)) = self.chat.unread_marker.filter(|(c, _)| Some(*c) == self.sel.channel) else {
             self.jump_to_present(cx);
             return;
         };
@@ -134,7 +134,7 @@ impl PhoenixApp {
     pub fn mark_channel_read(&mut self, cx: &mut Context<Self>) {
         self.chat.new_messages = None;
         self.chat.unread_marker = None;
-        if let Some(ch) = self.selected_channel {
+        if let Some(ch) = self.sel.channel {
             self.backend.select_channel(ch).detach_ok_chat();
         }
         cx.notify();
@@ -150,7 +150,7 @@ impl PhoenixApp {
     }
 
     pub fn start_edit(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(channel) = self.selected_channel else { return };
+        let Some(channel) = self.sel.channel else { return };
         let Some(m) = self.find_msg(channel, id) else { return };
         if !self.can_edit(m) {
             return;
@@ -231,7 +231,7 @@ impl PhoenixApp {
     }
 
     pub(crate) fn refresh_row(&mut self, channel: Id, id: Id) {
-        if self.selected_channel == Some(channel)
+        if self.sel.channel == Some(channel)
             && let Some(ix) = self.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id))
         {
             super::rows::refresh(&self.lists.message_list, ix + 1);
@@ -465,7 +465,7 @@ impl PhoenixApp {
             cx.notify();
             return;
         }
-        let Some(channel) = self.selected_channel else { return };
+        let Some(channel) = self.sel.channel else { return };
         self.chat.pins = Some(PinsState { channel, loading: true, msgs: Vec::new() });
         if self.backend.has_unread_pins(channel) {
             drop(self.backend.ack_pins(channel));
@@ -500,7 +500,7 @@ impl PhoenixApp {
         if vocal {
             crate::ui::call_view::set_chat_open(channel, true);
         }
-        if self.selected_channel != Some(channel) {
+        if self.sel.channel != Some(channel) {
             if vocal {
                 self.open_channel_chat(channel, cx);
             } else {
@@ -512,7 +512,7 @@ impl PhoenixApp {
     }
 
     pub(crate) fn resume_pending_jump(&mut self, channel: Id, cx: &mut Context<Self>) {
-        if self.selected_channel != Some(channel) {
+        if self.sel.channel != Some(channel) {
             return;
         }
         if let Some((c, id)) = self.chat.pending_jump.take()
@@ -556,7 +556,7 @@ impl PhoenixApp {
             let res = fut.await;
             let _ = this.update(cx, |this, cx| {
                 this.insert_history(channel, res.unwrap_or_default(), true, cx);
-                if this.selected_channel == Some(channel) {
+                if this.sel.channel == Some(channel) {
                     this.jump_reveal(channel, id, pages - 1, cx);
                 }
             });
@@ -715,7 +715,7 @@ impl PhoenixApp {
     }
 
     pub fn upload_limit(&self) -> u64 {
-        self.selected_channel.map_or(20 << 20, |ch| self.backend.max_upload_size(ch))
+        self.sel.channel.map_or(20 << 20, |ch| self.backend.max_upload_size(ch))
     }
 
     pub fn upload_text_as_file(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
@@ -756,7 +756,7 @@ impl PhoenixApp {
 
     fn tray_channel(&self, tray: Tray) -> Option<Id> {
         match tray {
-            Tray::Chat => self.selected_channel,
+            Tray::Chat => self.sel.channel,
             Tray::Thread => self.chat.thread.as_ref().map(|t| t.thread.id),
         }
     }
@@ -825,7 +825,7 @@ impl PhoenixApp {
     }
 
     pub fn drop_files(&mut self, paths: Vec<PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(ch) = self.selected_channel else { return };
+        let Some(ch) = self.sel.channel else { return };
         if !super::file_drop::accepts(self, ch) || super::file_drop::hidden_by_layers(self, super::file_drop::Zone::Chat, cx) {
             return;
         }
@@ -892,7 +892,7 @@ impl PhoenixApp {
     }
 
     pub fn paste_clipboard(&mut self, item: &ClipboardItem, cx: &mut Context<Self>) -> bool {
-        if self.selected_channel.is_none() {
+        if self.sel.channel.is_none() {
             return false;
         }
         let mut took = false;
@@ -1005,7 +1005,7 @@ impl PhoenixApp {
     }
 
     pub fn chat_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(ch) = self.selected_channel else { return true };
+        let Some(ch) = self.sel.channel else { return true };
         if super::voice_message::on_enter(self, cx) {
             return true;
         }

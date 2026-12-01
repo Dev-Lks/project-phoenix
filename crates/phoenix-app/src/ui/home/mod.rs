@@ -43,7 +43,7 @@ fn page_content(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
     if let Some(page) = crate::ui::community::render(app, window, cx) {
         return page;
     }
-    if app.selected_channel.is_none() && app.selected_guild.is_some_and(crate::ui::join_flow::is_lurking) {
+    if app.sel.channel.is_none() && app.sel.guild.is_some_and(crate::ui::join_flow::is_lurking) {
         return div()
             .size_full()
             .flex()
@@ -53,19 +53,19 @@ fn page_content(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
             .child(crate::t!("join_flow.preview_no_channels"))
             .into_any_element();
     }
-    if app.selected_guild.is_none() && app.nav.home == HomeView::Shop {
+    if app.sel.guild.is_none() && app.nav.home == HomeView::Shop {
         return crate::ui::shop_page::render(app, window, cx);
     }
-    if app.selected_guild.is_none() && app.nav.home == HomeView::Quests {
+    if app.sel.guild.is_none() && app.nav.home == HomeView::Quests {
         return crate::ui::quests_page::render(app, window, cx);
     }
-    if app.selected_guild.is_none() && app.nav.home == HomeView::Nitro {
+    if app.sel.guild.is_none() && app.nav.home == HomeView::Nitro {
         return nitro::render(app, window, cx);
     }
-    if app.side.favorites_view && app.selected_channel.is_none() {
+    if app.side.favorites_view && app.sel.channel.is_none() {
         return crate::ui::favorites::empty_page(cx);
     }
-    if app.selected_guild.is_none() && app.nav.home != HomeView::Dm {
+    if app.sel.guild.is_none() && app.nav.home != HomeView::Dm {
         friends::render(app, window, cx).into_any_element()
     } else {
         crate::ui::chat::render(app, window, cx, false).into_any_element()
@@ -130,7 +130,7 @@ impl PhoenixApp {
         self.nav.prefs_loaded = true;
         let p = NavPrefs::load();
         for (g, c) in p.last_channel {
-            self.last_channel.insert(g.map(Id), Id(c));
+            self.sel.last_channel.insert(g.map(Id), Id(c));
         }
         self.nav.scroll_positions.extend(p.scroll_positions);
         self.side.collapsed.extend(p.collapsed.into_iter().map(Id));
@@ -155,7 +155,7 @@ impl PhoenixApp {
 
     pub fn save_nav_prefs(&self) {
         let mut last: Vec<(Option<u64>, u64)> = self
-            .last_channel
+            .sel.last_channel
             .iter()
             .filter(|(g, _)| g.is_none_or(|g| self.guilds.iter().any(|x| x.id == g)))
             .map(|(g, c)| (g.map(|g| g.0), c.0))
@@ -182,14 +182,14 @@ impl PhoenixApp {
     }
 
     pub fn open_home_view(&mut self, view: HomeView, cx: &mut Context<Self>) {
-        if self.selected_guild.is_some() {
+        if self.sel.guild.is_some() {
             self.select_guild(None, cx);
         }
         self.remember_chat_position();
         self.nav.home = view;
         self.chat.create_thread = None;
-        self.selected_channel = None;
-        self.last_channel.remove(&None);
+        self.sel.channel = None;
+        self.sel.last_channel.remove(&None);
         self.save_nav_prefs();
         cx.notify();
     }
@@ -261,7 +261,7 @@ impl PhoenixApp {
 
     pub fn close_dm(&mut self, id: Id, cx: &mut Context<Self>) {
         self.dms.retain(|d| *d != id);
-        if self.selected_channel == Some(id) {
+        if self.sel.channel == Some(id) {
             self.open_home_view(HomeView::Friends, cx);
         }
         self.rebuild_sidebar();

@@ -109,7 +109,7 @@ fn placeholder(app: &PhoenixApp, key: &str) -> SharedString {
     match key {
         "from:" | "mentions:" => crate::t!("search.m_ph_user", u = app.me.name),
         "in:" => {
-            let ch = app.selected_channel.and_then(|c| app.channels.get(&c)).map(|c| c.name.to_string()).unwrap_or_default();
+            let ch = app.sel.channel.and_then(|c| app.channels.get(&c)).map(|c| c.name.to_string()).unwrap_or_default();
             crate::t!("search.m_ph_channel", c = ch)
         }
         "has:" => crate::t!("search.m_ph_has"),
@@ -249,13 +249,13 @@ fn score(name: &str, q: &str) -> Option<u8> {
 
 pub(crate) fn user_options(app: &PhoenixApp, q: &str) -> Vec<(Id, String, SharedString)> {
     let mut ids: Vec<Id> = vec![app.me.id];
-    if let Some(msgs) = app.selected_channel.and_then(|c| app.messages.get(&c)) {
+    if let Some(msgs) = app.sel.channel.and_then(|c| app.messages.get(&c)) {
         ids.extend(msgs.msgs.iter().rev().take(200).map(|m| m.author));
     }
     let nick = |u: Id| {
-        app.selected_guild.and_then(|g| app.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == u)).and_then(|m| m.nick.clone())
+        app.sel.guild.and_then(|g| app.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == u)).and_then(|m| m.nick.clone())
     };
-    if let Some(g) = app.selected_guild {
+    if let Some(g) = app.sel.guild {
         ids.extend(app.members.get(&g).into_iter().flatten().map(|m| m.user));
     }
     let mut seen = std::collections::HashSet::new();
@@ -274,14 +274,14 @@ pub(crate) fn user_options(app: &PhoenixApp, q: &str) -> Vec<(Id, String, Shared
 }
 
 pub(crate) fn channel_options(app: &PhoenixApp, q: &str) -> Vec<(ChannelKind, SharedString)> {
-    let Some(g) = app.selected_guild else { return Vec::new() };
+    let Some(g) = app.sel.guild else { return Vec::new() };
     let mut list: Vec<(u8, usize, (ChannelKind, SharedString))> = Vec::new();
     for (order, ch) in app.guild_channels.get(&g).into_iter().flatten().filter_map(|id| app.channels.get(id)).enumerate() {
         if matches!(ch.kind, ChannelKind::Category | ChannelKind::Voice | ChannelKind::Stage) {
             continue;
         }
         let Some(sc) = score(&ch.name, q) else { continue };
-        let first = Some(ch.id) == app.selected_channel;
+        let first = Some(ch.id) == app.sel.channel;
         list.push((sc, if first { 0 } else { order + 1 }, (ch.kind, ch.name.clone())));
     }
     list.sort_by_key(|(sc, order, _)| (*sc, *order));

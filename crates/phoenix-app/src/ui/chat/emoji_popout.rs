@@ -154,7 +154,7 @@ pub fn toggle(app: &mut PhoenixApp, key: SharedString, token: SharedString, cx: 
     let custom = crate::media::emoji::parse_custom(&token);
     let name = crate::ui::emoji_text::emoji_tip(&token);
     let premium = app.backend.has_premium();
-    let current = app.selected_guild;
+    let current = app.sel.guild;
     let mut st = Open { key: key.clone(), token, name, custom: custom.clone(), loading: false, source: None, joined: false, from_current: false, premium, more: false };
     if let Some(e) = &custom {
         let joined = joined_guild(app, e.id);
@@ -190,7 +190,7 @@ pub fn toggle(app: &mut PhoenixApp, key: SharedString, token: SharedString, cx: 
                     && joined_ids.contains(&Id(g.id))
                 {
                     o.joined = true;
-                    o.from_current = a.selected_guild == Some(Id(g.id));
+                    o.from_current = a.sel.guild == Some(Id(g.id));
                 }
                 if src.is_some() {
                     o.source = src;

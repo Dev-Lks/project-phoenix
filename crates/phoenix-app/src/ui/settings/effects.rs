@@ -36,7 +36,7 @@ pub fn sync(app: &PhoenixApp, cx: &mut App) {
         1 => true,
         2 => {
             use crate::actions::{ADMINISTRATOR, MANAGE_MESSAGES, has};
-            has(app, app.selected_guild, MANAGE_MESSAGES) || has(app, app.selected_guild, ADMINISTRATOR)
+            has(app, app.sel.guild, MANAGE_MESSAGES) || has(app, app.sel.guild, ADMINISTRATOR)
         }
         _ => false,
     };

@@ -67,7 +67,7 @@ fn post_matches(p: &ForumPost, tags: &[ForumTag], q: &str) -> bool {
 }
 
 fn open_forum(app: &PhoenixApp) -> Option<Id> {
-    let id = app.selected_channel?;
+    let id = app.sel.channel?;
     (app.channels.get(&id)?.kind == ChannelKind::Forum).then_some(id)
 }
 
@@ -265,7 +265,7 @@ impl PhoenixApp {
                             cx.background_executor().timer(delay).await;
                             let _ = this.update(cx, |a, cx| {
                                 let still = a.parity.forums.get(&forum).is_some_and(|v| v.error.is_some() && !v.loading);
-                                if still && a.selected_channel == Some(forum) {
+                                if still && a.sel.channel == Some(forum) {
                                     a.load_forum(forum, true, cx);
                                 }
                             });
@@ -667,7 +667,7 @@ fn compose_tag_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<An
     let (input, _) = comp.tag_menu.as_ref()?;
     let query = input.read(cx).value().to_lowercase();
     let full = comp.tags.len() >= 5;
-    let moderator = app.selected_guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 34));
+    let moderator = app.sel.guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 34));
     let tags = app.backend.forum_tags(forum);
     let rows: Vec<AnyElement> = tags
         .iter()
@@ -788,7 +788,7 @@ fn icon_button(id: &'static str, icon: &'static str) -> gpui::Stateful<gpui::Div
 }
 
 fn guidelines(app: &PhoenixApp, forum: Id, text: &str, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let manage = app.selected_guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 4));
+    let manage = app.sel.guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 4));
     let small_icon = |id: &'static str, path: &'static str| {
         div().id(id).group(id).flex().cursor_pointer().child(
             gpui::svg()
@@ -1117,7 +1117,7 @@ fn post_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, cx: &
     let first = p.first_message.as_ref();
     let author_id = first.map(|m| m.author).or(p.owner);
     let author = author_id.and_then(|u| app.users.get(&u));
-    let guild = app.channels.get(&p.thread).and_then(|ch| ch.guild).or(app.selected_guild);
+    let guild = app.channels.get(&p.thread).and_then(|ch| ch.guild).or(app.sel.guild);
     let (author_color, author_gradient) = author_id.map_or((None, None), |u| app.author_role_style_in(guild, u));
     let preview: SharedString =
         first.map(|m| crate::ui::chat::reply_preview_text(app, &preview_text(&m.content).into())).unwrap_or_default();
@@ -1385,7 +1385,7 @@ fn grid_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, width
     let first = p.first_message.as_ref();
     let author_id = first.map(|m| m.author).or(p.owner);
     let author = author_id.and_then(|u| app.users.get(&u));
-    let guild = app.channels.get(&p.thread).and_then(|ch| ch.guild).or(app.selected_guild);
+    let guild = app.channels.get(&p.thread).and_then(|ch| ch.guild).or(app.sel.guild);
     let (author_color, author_gradient) = author_id.map_or((None, None), |u| app.author_role_style_in(guild, u));
     let media_atts: Vec<&crate::model::Attachment> =
         first.map(|m| m.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Image | AttachmentKind::Video)).collect()).unwrap_or_default();
@@ -1798,7 +1798,7 @@ fn compose_card(app: &PhoenixApp, forum: Id, comp: &ForumCompose, tags: &[ForumT
     let (more_tags, more_left) = TAG_ROW.with(|r| r.get());
     let postable = ready && !comp.sending && !held;
     let full = comp.tags.len() >= 5;
-    let moderator = app.selected_guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 34));
+    let moderator = app.sel.guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 34));
     let usable: Vec<&ForumTag> = tags.iter().filter(|t| moderator || !t.moderated).collect();
     let mut tag_list = div().flex().flex_wrap().gap(z(4.));
     for t in usable.iter().copied() {

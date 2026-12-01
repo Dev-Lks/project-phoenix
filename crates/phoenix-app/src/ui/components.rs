@@ -1184,7 +1184,7 @@ impl PhoenixApp {
         } else {
             *set = HashSet::from([answer]);
         }
-        if let Some(ch) = self.selected_channel {
+        if let Some(ch) = self.sel.channel {
             self.refresh_message(ch, msg);
         }
         cx.notify();

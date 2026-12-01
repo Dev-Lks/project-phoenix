@@ -21,7 +21,7 @@ use crate::{
 
 fn reply_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<impl IntoElement + use<>> {
     let rid = app.composing.replying_to?;
-    let e = app.messages.get(&app.selected_channel?)?;
+    let e = app.messages.get(&app.sel.channel?)?;
     let m = e.msgs.iter().find(|m| m.id == rid)?;
     let name = app.users.get(&m.author).map(|u| u.display_name.clone()).unwrap_or_else(|| crate::t!("common.unknown"));
     let own = m.author == app.me.id;
@@ -232,7 +232,7 @@ thread_local! {
 }
 
 fn can_attach(app: &PhoenixApp) -> bool {
-    let guild = app.selected_channel.and_then(|ch| app.channels.get(&ch)).and_then(|c| c.guild);
+    let guild = app.sel.channel.and_then(|ch| app.channels.get(&ch)).and_then(|c| c.guild);
     guild.is_none() || (crate::actions::has(app, guild, 1 << 15) && crate::actions::has(app, guild, 1 << 11))
 }
 
@@ -253,7 +253,7 @@ fn attach_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::A
     if !app.chat.attach_menu {
         return None;
     }
-    let ch = app.selected_channel?;
+    let ch = app.sel.channel?;
     let b = ATTACH_BTN.with(|c| c.get())?;
     let e = cx.entity().downgrade();
     let act = |f: fn(&mut PhoenixApp, Id, &mut Window, &mut Context<PhoenixApp>)| {
@@ -349,12 +349,12 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
 }
 
 pub(crate) fn channel_read_only(app: &PhoenixApp) -> bool {
-    app.selected_guild.is_some_and(crate::ui::join_flow::is_lurking)
-        || app.selected_channel.and_then(|c| app.nav.extras.get(&c)).is_some_and(|extra| extra.send_blocked)
+    app.sel.guild.is_some_and(crate::ui::join_flow::is_lurking)
+        || app.sel.channel.and_then(|c| app.nav.extras.get(&c)).is_some_and(|extra| extra.send_blocked)
 }
 
 pub(super) fn placeholder(app: &PhoenixApp) -> SharedString {
-    match app.selected_channel.and_then(|c| app.channels.get(&c)) {
+    match app.sel.channel.and_then(|c| app.channels.get(&c)) {
         Some(c) if c.guild.is_none() && crate::ui::dm_profile_panel::is_group_dm(app, c.id) => crate::t!("chat.placeholder_thread", name = c.name),
         Some(c) if c.guild.is_none() => crate::t!("chat.placeholder_dm", name = crate::ui::dm_profile_panel::channel_name(app, c)),
         Some(c) if matches!(c.kind, crate::model::ChannelKind::Voice | crate::model::ChannelKind::Stage) => {
@@ -789,7 +789,7 @@ pub fn slowmode_label(app: &PhoenixApp, ch: crate::model::Id) -> Option<SharedSt
 
 fn cooldown(app: &PhoenixApp) -> Option<gpui::AnyElement> {
     use crate::ui::tooltip::Tipped as _;
-    let ch = app.selected_channel?;
+    let ch = app.sel.channel?;
     let text = slowmode_label(app, ch)?;
     let x = app.nav.extras.get(&ch)?;
     let color = super::tk(if emphasized() { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_MUTED });
@@ -823,7 +823,7 @@ fn cooldown(app: &PhoenixApp) -> Option<gpui::AnyElement> {
 
 pub(super) fn typing(app: &PhoenixApp, window: &Window) -> impl IntoElement + use<> {
     let names: Vec<SharedString> = app
-        .selected_channel
+        .sel.channel
         .and_then(|c| app.composing.typing.get(&c).map(|v| (c, v)))
         .map(|(c, v)| v.iter().filter_map(|(u, _)| app.typing_name(c, *u)).collect())
         .unwrap_or_default();

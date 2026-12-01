@@ -137,7 +137,7 @@ fn placeholders_on_screen_load_the_older_page_without_a_scroll(cx: &mut TestAppC
 fn a_page_that_arrives_after_the_click_replaces_the_placeholders(cx: &mut TestAppContext) {
     let mut chat = setup(cx);
     let next = chat.read(|a| {
-        let g = a.selected_guild.unwrap();
+        let g = a.sel.guild.unwrap();
         a.guild_channels[&g].iter().copied().filter(|c| a.channels[c].kind == ChannelKind::Text).nth(1).unwrap()
     });
     chat.act(|a, cx| {

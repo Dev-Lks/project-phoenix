@@ -55,7 +55,7 @@ fn split_item(a: &str) -> anyhow::Result<(&str, Option<i64>, &str)> {
 }
 
 fn last(a: &PhoenixApp) -> Option<&phoenix_app::model::Message> {
-    a.selected_channel.and_then(|c| a.messages.get(&c)).and_then(|e| e.msgs.last())
+    a.sel.channel.and_then(|c| a.messages.get(&c)).and_then(|e| e.msgs.last())
 }
 
 pub struct Env<'a> {
@@ -362,8 +362,8 @@ impl Run<'_, '_> {
                 "guilds_y" => y(a.lists.guild_list.scroll_px_offset_for_scrollbar()),
                 "settings" => b(a.settings.is_some()),
                 "settings_y" => a.settings.as_ref().map_or_else(|| "-".into(), |s| y(s.scroll.offset())),
-                "channel" => a.selected_channel.map_or_else(|| "-".into(), |c| c.0.to_string()),
-                "guild" => a.selected_guild.map_or_else(|| "-".into(), |g| g.0.to_string()),
+                "channel" => a.sel.channel.map_or_else(|| "-".into(), |c| c.0.to_string()),
+                "guild" => a.sel.guild.map_or_else(|| "-".into(), |g| g.0.to_string()),
                 "msgmenu" => b(a.chat.menu.is_some()),
                 "navmenu" => b(phoenix_app::ui::nav_menus::is_open()),
                 "usermenu" => b(phoenix_app::ui::user_menu::is_open()),
@@ -382,9 +382,9 @@ impl Run<'_, '_> {
                 "fullscreen" => b(phoenix_app::ui::chat::video_player::fullscreen_layer(cx).is_some()),
                 "flash" => a.chat.flash.map_or_else(|| "-".into(), |m| m.0.to_string()),
                 "replying" => a.composing.replying_to.map_or_else(|| "-".into(), |m| m.0.to_string()),
-                "messages" => a.selected_channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len()).to_string(),
-                "reached_start" => b(a.selected_channel.and_then(|c| a.messages.get(&c)).is_some_and(|e| e.reached_start)),
-                "oldest" => a.selected_channel.and_then(|c| a.messages.get(&c)).and_then(|e| e.msgs.first()).map_or_else(|| "-".into(), |m| m.id.0.to_string()),
+                "messages" => a.sel.channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len()).to_string(),
+                "reached_start" => b(a.sel.channel.and_then(|c| a.messages.get(&c)).is_some_and(|e| e.reached_start)),
+                "oldest" => a.sel.channel.and_then(|c| a.messages.get(&c)).and_then(|e| e.msgs.first()).map_or_else(|| "-".into(), |m| m.id.0.to_string()),
                 "last" => last(a).map_or_else(|| "-".into(), |m| m.id.0.to_string()),
                 "last_mine" => b(last(a).is_some_and(|m| m.author == a.me.id)),
                 "last_reply" => last(a).and_then(|m| m.reply_to).map_or_else(|| "-".into(), |m| m.0.to_string()),
@@ -398,11 +398,11 @@ impl Run<'_, '_> {
                 "last_forward" => b(last(a).is_some_and(|m| m.forward.is_some())),
                 "last_flags" => last(a).map_or(0, |m| m.flags).to_string(),
                 "tail" => a
-                    .selected_channel
+                    .sel.channel
                     .and_then(|c| a.messages.get(&c))
                     .map_or_else(|| "-".into(), |e| e.msgs.iter().rev().take(6).map(|m| format!("{}:{:?}", m.id.0 % 100_000, m.kind)).collect::<Vec<_>>().join(",")),
                 "dupes" => a
-                    .selected_channel
+                    .sel.channel
                     .and_then(|c| a.messages.get(&c))
                     .map_or(0, |e| {
                         let mut ids: Vec<u64> = e.msgs.iter().map(|m| m.id.0).collect();
@@ -412,7 +412,7 @@ impl Run<'_, '_> {
                         n - ids.len()
                     })
                     .to_string(),
-                "rows" => a.selected_channel.and_then(|c| a.messages.get(&c)).map_or_else(|| "-".into(), |e| format!("{}/{}", e.msgs.len(), e.rendered.len())),
+                "rows" => a.sel.channel.and_then(|c| a.messages.get(&c)).map_or_else(|| "-".into(), |e| format!("{}/{}", e.msgs.len(), e.rendered.len())),
                 "inbox" => b(a.parity.inbox.open),
                 "threads_panel" => b(a.parity.threads_open),
                 "thread" => a.chat.thread.as_ref().map_or_else(|| if a.thread_form_open() { "form".into() } else { "-".into() }, |t| t.thread.id.0.to_string()),
@@ -424,7 +424,7 @@ impl Run<'_, '_> {
                 "sending" => a.chat.sending.len().to_string(),
                 "uploads" => a.chat.uploads.len().to_string(),
                 "chat_error" => a.chat.error.as_ref().map_or_else(|| "-".into(), ToString::to_string),
-                "typing" => a.selected_channel.and_then(|c| a.composing.typing.get(&c)).map_or(0, Vec::len).to_string(),
+                "typing" => a.sel.channel.and_then(|c| a.composing.typing.get(&c)).map_or(0, Vec::len).to_string(),
                 "typing_any" => a.composing.typing.values().map(Vec::len).sum::<usize>().to_string(),
                 "typing_label" => a.composing.typing_label.as_ref().map_or_else(|| "-".into(), ToString::to_string),
                 "unread_guilds" => a.guilds.iter().filter(|g| g.unread).count().to_string(),
@@ -692,7 +692,7 @@ impl Run<'_, '_> {
                 let id = phoenix_app::model::Id(rest.parse()?);
                 cx.update_window(self.env.win, |_, _, cx| {
                     self.env.app.update(cx, |app, cx| {
-                        if let Some(ch) = app.selected_channel {
+                        if let Some(ch) = app.sel.channel {
                             app.jump_to_message(ch, id, cx);
                         }
                     })
@@ -703,7 +703,7 @@ impl Run<'_, '_> {
                 let wanted = if rest.is_empty() { None } else { Some(phoenix_app::model::Id(rest.parse()?)) };
                 let found = cx.update_window(self.env.win, |_, window, cx| {
                     self.env.app.update(cx, |app, cx| {
-                        let ch = app.selected_channel?;
+                        let ch = app.sel.channel?;
                         let known = app.messages.get(&ch)?.msgs.iter().rev().filter_map(|m| m.thread.clone()).find(|t| wanted.is_none_or(|w| w == t.id));
                         if let Some(t) = known {
                             let id = t.id;

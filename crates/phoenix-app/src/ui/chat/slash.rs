@@ -83,7 +83,7 @@ fn name_query(t: &str) -> Option<&str> {
 }
 
 pub fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let Some(ch) = app.selected_channel else { return };
+    let Some(ch) = app.sel.channel else { return };
     let st = state(cx);
     if st.cache.contains_key(&ch) || st.loading == Some(ch) {
         return;
@@ -107,7 +107,7 @@ pub fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 pub fn cached_commands(app: &PhoenixApp, cx: &App) -> Vec<SlashCommand> {
-    let Some(ch) = app.selected_channel else { return vec![] };
+    let Some(ch) = app.sel.channel else { return vec![] };
     let nsfw = allow_nsfw(app, ch);
     cx.try_global::<SlashUi>()
         .and_then(|s| s.cache.get(&ch))
@@ -164,12 +164,12 @@ pub fn run_message_command(app: &mut PhoenixApp, cmd: SlashCommand, ch: Id, targ
 }
 
 pub fn builtins(app: &PhoenixApp) -> Vec<SlashCommand> {
-    let Some(ch) = app.selected_channel else { return vec![] };
+    let Some(ch) = app.sel.channel else { return vec![] };
     builtin::list(&builtin::Context::of(app, ch))
 }
 
 fn all_slash(app: &PhoenixApp, cx: &App) -> Vec<SlashCommand> {
-    let Some(ch) = app.selected_channel else { return vec![] };
+    let Some(ch) = app.sel.channel else { return vec![] };
     let cached = cx.try_global::<SlashUi>().and_then(|s| s.cache.get(&ch));
     let nsfw = allow_nsfw(app, ch);
     builtins(app)
@@ -250,7 +250,7 @@ fn maybe_autocomplete(app: &PhoenixApp, cmd: &SlashCommand, args: &str, cx: &mut
     }
     let Some((opt_name, raw_val)) = slash::option_at(args, args.len()) else { return };
     let Some(opt) = cmd.options().iter().find(|o| slash::name(o) == opt_name && slash::autocomplete(o)) else { return };
-    let Some(ch) = app.selected_channel else { return };
+    let Some(ch) = app.sel.channel else { return };
     let key = format!("{}:{}:{opt_name}:{raw_val}", ch.0, cmd.id);
     if state(cx).auto_key == key {
         return;
@@ -309,7 +309,7 @@ pub fn command_active(app: &PhoenixApp, cx: &App) -> bool {
 pub fn submit(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> bool {
     let t = text(app, cx);
     let Some((cmd, args)) = find(app, t.trim(), cx) else { return false };
-    let Some(ch) = app.selected_channel else { return false };
+    let Some(ch) = app.sel.channel else { return false };
     if super::rich_input::legacy(app) && !cmd.builtin() {
         return false;
     }
@@ -505,7 +505,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     ensure_loaded(app, cx);
     let anchor = |inner: gpui::Div| div().relative().h(z(0.)).child(inner).into_any_element();
     if let Some(q) = name_query(&t) {
-        let loading = cx.try_global::<SlashUi>().is_some_and(|s| s.loading == app.selected_channel);
+        let loading = cx.try_global::<SlashUi>().is_some_and(|s| s.loading == app.sel.channel);
         let Some((_, items)) = list_open(app, cx) else {
             return loading.then(|| anchor(popup().p(z(12.)).text_size(z(14.)).text_color(c(Palette::TEXT_MUTED)).child(crate::t!("slash.loading"))));
         };

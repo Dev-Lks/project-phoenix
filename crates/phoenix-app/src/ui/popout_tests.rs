@@ -420,7 +420,7 @@ impl Harness {
 
     fn make_unread(&mut self) {
         self.act(|a, _, _| {
-            let ch = a.selected_channel.unwrap();
+            let ch = a.sel.channel.unwrap();
             let c = a.channels.get_mut(&ch).unwrap();
             c.unread = true;
             c.muted = false;
@@ -538,7 +538,7 @@ fn escape_works_after_the_focused_field_goes_away(cx: &mut TestAppContext) {
 fn shift_escape_only_acks_an_unread_server(cx: &mut TestAppContext) {
     let mut h = keyed(cx);
     h.act(|a, _, _| {
-        let g = a.selected_guild.unwrap();
+        let g = a.sel.guild.unwrap();
         for id in a.guild_channels[&g].clone() {
             if let Some(c) = a.channels.get_mut(&id) {
                 c.unread = false;
@@ -573,7 +573,7 @@ fn quit_shortcut_leaves_voice_and_quits(cx: &mut TestAppContext) {
 fn ctrl_shift_a_collapses_then_expands_every_category(cx: &mut TestAppContext) {
     let mut h = keyed(cx);
     let cats = h.read(|a| {
-        let g = a.selected_guild.unwrap();
+        let g = a.sel.guild.unwrap();
         a.guild_channels[&g].iter().copied().filter(|id| a.channels[id].kind == ChannelKind::Category).collect::<Vec<_>>()
     });
     assert!(!cats.is_empty());
@@ -618,7 +618,7 @@ fn own_full_profile_is_the_editor_from_every_entry_point(cx: &mut TestAppContext
     let (me, other, guild) = h.read(|a| {
         let me = a.me.id;
         let other = a.users.values().find(|u| u.id != me && !u.bot).map(|u| u.id).unwrap();
-        (me, other, a.selected_guild)
+        (me, other, a.sel.guild)
     });
     let at = point(px(900.), px(200.));
     let entries: [(&str, OpenFull); 5] = [

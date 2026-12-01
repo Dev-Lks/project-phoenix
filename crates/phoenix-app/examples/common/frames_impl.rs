@@ -354,7 +354,7 @@ pub fn run() -> anyhow::Result<()> {
     let count = |p: &mut Probe| {
         p.cx.update(|cx| {
             let a = v.read(cx);
-            a.selected_channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len())
+            a.sel.channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len())
         })
     };
     let t = Instant::now();

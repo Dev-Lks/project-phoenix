@@ -224,7 +224,7 @@ fn rows(app: &PhoenixApp, hide_muted: bool) -> Vec<Row> {
 
 fn bars(app: &PhoenixApp) -> Option<(Bar, Bar)> {
     let g = app
-        .selected_guild
+        .sel.guild
         .and_then(|g| app.guilds.iter().find(|x| x.id == g))?;
     app.lists.sidebar_list.item_is_above_viewport(0)?;
     let hide_muted = app.nav.hide_muted.contains(&g.id);
@@ -371,7 +371,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Vec<gpui::AnyEl
     let animate =
         crate::media::emoji::window_focused() && !crate::ui::settings::effects::reduced_motion();
     let want = bars(app);
-    let guild = app.selected_guild;
+    let guild = app.sel.guild;
     let legacy = guild
         .and_then(|g| app.guilds.iter().find(|x| x.id == g))
         .is_some_and(|g| !g.community);
@@ -484,7 +484,7 @@ fn slide(s: Shown, h: f32) -> (Option<gpui::Transition>, Option<gpui::Pixels>) {
 }
 
 fn voice_faces(app: &PhoenixApp) -> Vec<Id> {
-    let Some(g) = app.selected_guild else {
+    let Some(g) = app.sel.guild else {
         return Vec::new();
     };
     let Some(prefs) = app.backend.notify_prefs() else {

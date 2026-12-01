@@ -116,7 +116,7 @@ pub fn on_pill_hover(entity: &Entity<PhoenixApp>, channel: Id, id: Id, r: &React
     }
     let pill = pill_key(channel, id, r, burst);
     let hover = crate::ui::states::state(pill);
-    let route = entity.read(cx).selected_channel;
+    let route = entity.read(cx).sel.channel;
     let entity = entity.downgrade();
     let reaction = r.clone();
     cx.spawn(async move |cx| {
@@ -124,7 +124,7 @@ pub fn on_pill_hover(entity: &Entity<PhoenixApp>, channel: Id, id: Id, r: &React
         cx.update(|cx| {
             if crate::ui::states::state(pill) == hover && let Some(entity) = entity.upgrade() {
                 entity.update(cx, |a, cx| {
-                    if a.selected_channel == route {
+                    if a.sel.channel == route {
                         request_names(a, channel, id, &reaction, burst, cx);
                         cx.notify();
                     }
@@ -161,7 +161,7 @@ fn request_names(a: &mut PhoenixApp, channel: Id, id: Id, r: &Reaction, burst: b
         return;
     }
 
-    let route = a.selected_channel;
+    let route = a.sel.channel;
     let hover = crate::ui::states::state(pill);
     a.action(ActionRequest::Reactors { channel, msg: id, emoji: r.clone(), burst }, cx, move |a, res, _| {
         CACHE.with_borrow_mut(|cache| {
@@ -172,7 +172,7 @@ fn request_names(a: &mut PhoenixApp, channel: Id, id: Id, r: &Reaction, burst: b
             } else {
                 visible(current_hover, crate::ui::states::state(tip_key(pill)), SHOWN.get() == Some(pill), show_after(burst))
             };
-            if a.selected_channel != route || !active {
+            if a.sel.channel != route || !active {
                 cache.remove(index);
                 return;
             }

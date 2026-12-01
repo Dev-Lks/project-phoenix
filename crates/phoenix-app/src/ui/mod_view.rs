@@ -1287,7 +1287,7 @@ pub fn ensure_inputs(window: &mut gpui::Window, cx: &mut Context<PhoenixApp>) {
 
 pub fn render(app: &PhoenixApp, window: &mut gpui::Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let (guild, _, _) = current()?;
-    if app.selected_guild != Some(guild) {
+    if app.sel.guild != Some(guild) {
         return None;
     }
     ensure_inputs(window, cx);

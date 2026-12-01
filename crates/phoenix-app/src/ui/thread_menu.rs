@@ -54,7 +54,7 @@ fn act(e: &Entity<PhoenixApp>, label: gpui::SharedString, f: impl Fn(&mut Phoeni
 }
 
 fn guild_of(app: &PhoenixApp, t: Id) -> Option<Id> {
-    app.channels.get(&t).and_then(|c| c.guild).or_else(|| app.nav.find_thread(t).and_then(|c| c.guild)).or(app.selected_guild)
+    app.channels.get(&t).and_then(|c| c.guild).or_else(|| app.nav.find_thread(t).and_then(|c| c.guild)).or(app.sel.guild)
 }
 
 fn push_group(items: &mut Vec<MenuItem>, group: Vec<MenuItem>) {
@@ -203,7 +203,7 @@ fn render_post(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElem
     let (p, forum, pos) = POST.with(|o| o.borrow().clone())?;
     let e = cx.entity();
     let t = p.thread;
-    let guild = app.channels.get(&forum).and_then(|c| c.guild).or(app.selected_guild);
+    let guild = app.channels.get(&forum).and_then(|c| c.guild).or(app.sel.guild);
     let manage = guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 34));
     let owner = p.owner == Some(app.me.id);
     let followed = app.backend.is_thread_joined(t);

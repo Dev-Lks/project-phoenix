@@ -248,7 +248,7 @@ pub fn click(entity: &Entity<PhoenixApp>, m: &Mention, window: &mut Window, cx: 
         Mention::User(u) => {
             let at = window.mouse_position();
             entity.update(cx, |a, cx| {
-                let g = a.selected_guild;
+                let g = a.sel.guild;
                 a.open_profile(Id(u), g, at, window, cx);
             });
         }

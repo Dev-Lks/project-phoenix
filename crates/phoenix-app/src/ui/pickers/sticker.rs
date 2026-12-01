@@ -29,7 +29,7 @@ pub fn load_packs(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 fn send(app: &mut PhoenixApp, id: crate::model::Id, window: &mut gpui::Window, cx: &mut Context<PhoenixApp>) {
-    let Some(ch) = app.selected_channel else { return };
+    let Some(ch) = app.sel.channel else { return };
     super::detach(app.backend.send_sticker(ch, id), cx);
     close(app, window, cx);
 }
@@ -77,13 +77,13 @@ pub fn render_body(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement
     let premium = app.backend.has_premium();
     let mut sections: Vec<Section> = Vec::new();
     let mut guilds: Vec<_> = app.guilds.iter().collect();
-    if let Some(sel) = app.selected_guild {
+    if let Some(sel) = app.sel.guild {
         guilds.sort_by_key(|g| g.id != sel);
     }
     for g in guilds {
         let st: Vec<_> = app.backend.guild_stickers(g.id).into_iter().filter(|s| matches(s, &q)).collect();
         if !st.is_empty() {
-            let locked = !premium && Some(g.id) != app.selected_guild;
+            let locked = !premium && Some(g.id) != app.sel.guild;
             sections.push((g.name.clone(), Some((g.icon.clone(), g.acronym.clone())), st, locked));
         }
     }

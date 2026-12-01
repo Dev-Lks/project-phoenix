@@ -23,7 +23,7 @@ fn draw(cx: &mut HeadlessAppContext, win: AnyWindowHandle) {
 fn loaded(cx: &mut HeadlessAppContext, v: &Entity<PhoenixApp>) -> bool {
     cx.update(|cx| {
         let a = v.read(cx);
-        a.selected_channel.and_then(|c| a.messages.get(&c)).is_some_and(|e| e.loaded_once && !e.rendered.is_empty())
+        a.sel.channel.and_then(|c| a.messages.get(&c)).is_some_and(|e| e.loaded_once && !e.rendered.is_empty())
     })
 }
 
@@ -88,7 +88,7 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
     let hover_ms: u64 = std::env::var("PHX_SWITCH_HOVER").ok().and_then(|x| x.parse().ok()).unwrap_or(0);
     let (guilds, channels, dms) = cx.update(|cx| {
         let a = v.read(cx);
-        let guilds: Vec<Id> = a.guilds.iter().map(|g| g.id).filter(|g| Some(*g) != a.selected_guild && a.guild_channels.contains_key(g)).take(n).collect();
+        let guilds: Vec<Id> = a.guilds.iter().map(|g| g.id).filter(|g| Some(*g) != a.sel.guild && a.guild_channels.contains_key(g)).take(n).collect();
         let home = guilds.first().copied();
         let channels: Vec<Id> = home
             .and_then(|g| a.guild_channels.get(&g))

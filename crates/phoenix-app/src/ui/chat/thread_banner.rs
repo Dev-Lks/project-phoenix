@@ -5,7 +5,7 @@ use crate::theme::{generated::idx, z};
 use crate::ui::controls::{BtnKind, button_sm};
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
-    let ch = app.selected_channel?;
+    let ch = app.sel.channel?;
     let x = app.nav.extras.get(&ch)?;
     if !x.thread_locked && !x.thread_archived {
         return None;

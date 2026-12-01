@@ -12,7 +12,7 @@ pub fn answers(app: &PhoenixApp, key: FilterKey, partial: &str) -> Vec<Answer> {
             .take(MAX_ANSWERS)
             .map(|(id, value, label)| Answer { sub: Some(value.clone().into()), value, label, lead: AnswerLead::User(id) })
             .collect(),
-        FilterKey::In if app.selected_guild.is_none() => app
+        FilterKey::In if app.sel.guild.is_none() => app
             .dms
             .iter()
             .filter_map(|d| {

@@ -89,7 +89,7 @@ fn ensure(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 pub fn channel(app: &PhoenixApp) -> Option<Id> {
-    let id = app.selected_channel?;
+    let id = app.sel.channel?;
     let ch = app.channels.get(&id)?;
     (ch.kind == ChannelKind::Announcement && app.nav.thread_parent(id).is_none()).then_some(id)
 }

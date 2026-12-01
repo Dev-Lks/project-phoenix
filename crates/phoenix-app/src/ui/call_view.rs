@@ -218,7 +218,7 @@ pub fn toggle_chat(channel: Id) {
 }
 
 pub fn active(app: &PhoenixApp) -> bool {
-    let Some(ch) = app.selected_channel.filter(|c| app.vc.voice_channel == Some(*c)) else { return false };
+    let Some(ch) = app.sel.channel.filter(|c| app.vc.voice_channel == Some(*c)) else { return false };
     match app.channels.get(&ch) {
         Some(c) if c.guild.is_some() => matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage),
         Some(_) => SHOWN.with(|s| s.get()) == Some(ch),
@@ -227,7 +227,7 @@ pub fn active(app: &PhoenixApp) -> bool {
 }
 
 fn lobby_channel(app: &PhoenixApp) -> Option<Id> {
-    let ch = app.selected_channel?;
+    let ch = app.sel.channel?;
     if app.vc.voice_channel == Some(ch) {
         return None;
     }
@@ -2082,7 +2082,7 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
     let white = t(idx::WHITE);
 
     let owner = tile.user;
-    let tile_guild = app.selected_guild;
+    let tile_guild = app.sel.guild;
     let base = if tile.stream {
         base.on_mouse_down(
             gpui::MouseButton::Right,

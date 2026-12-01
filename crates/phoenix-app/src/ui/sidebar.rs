@@ -46,9 +46,9 @@ pub fn build_rows(app: &mut PhoenixApp) {
     let anchor = app.lists.sidebar_list.logical_scroll_top();
     let anchor_row = anchor.item_ix.checked_sub(1).and_then(|i| app.lists.sidebar_rows.get(i).copied());
     let old_guild = app.lists.sidebar_rows_guild;
-    app.lists.sidebar_rows_guild = if app.side.favorites_view { Some(crate::ui::favorites::GUILD) } else { app.selected_guild };
+    app.lists.sidebar_rows_guild = if app.side.favorites_view { Some(crate::ui::favorites::GUILD) } else { app.sel.guild };
     app.lists.sidebar_rows.clear();
-    match app.selected_guild {
+    match app.sel.guild {
         _ if app.side.favorites_view => {
             app.lists.sidebar_rows = crate::ui::favorites::rows(app);
         }
@@ -76,8 +76,8 @@ pub fn build_rows(app: &mut PhoenixApp) {
                     rows.push(SidebarRow::Category(id));
                     continue;
                 }
-                let selected = Some(id) == app.selected_channel
-                    || app.selected_channel.and_then(|s| app.nav.thread_parent(s)) == Some(id);
+                let selected = Some(id) == app.sel.channel
+                    || app.sel.channel.and_then(|s| app.nav.thread_parent(s)) == Some(id);
                 if !crate::ui::view_as::visible(app, g, id) {
                     continue;
                 }
@@ -89,7 +89,7 @@ pub fn build_rows(app: &mut PhoenixApp) {
                     .get(&id)
                     .into_iter()
                     .flatten()
-                    .filter(|t| all_threads || (t.unread && !t.muted) || Some(t.id) == app.selected_channel)
+                    .filter(|t| all_threads || (t.unread && !t.muted) || Some(t.id) == app.sel.channel)
                     .map(|t| t.id)
                     .collect();
                 let mentioned = ch.mentions > 0;
@@ -183,7 +183,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
             .child(crate::ui::sidebar_resize::handle(cx))
             .into_any_element();
     }
-    if app.selected_guild.is_none() && !app.side.favorites_view {
+    if app.sel.guild.is_none() && !app.side.favorites_view {
         crate::ui::quests_page::ensure_loaded(app, cx);
         crate::ui::quests_page::ensure_hero(app, cx);
     }
@@ -194,7 +194,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
             let _ = weak.update(cx, |_, cx| cx.notify());
         }
     });
-    crate::ui::a11y::named(div().id("channels-nav"), gpui::Role::Navigation, || match app.selected_guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
+    crate::ui::a11y::named(div().id("channels-nav"), gpui::Role::Navigation, || match app.sel.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
         Some(g) => crate::t!("a11y.guild_nav", name = g.name),
         None => crate::t!("a11y.direct_messages"),
     })
@@ -219,7 +219,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                         crate::ui::nav_menus::open(crate::ui::nav_menus::Target::FavoritesAdd, ev.position, w)
                     })
                 })
-                .when_some(app.selected_guild.filter(|_| !app.side.favorites_view), |d, g| {
+                .when_some(app.sel.guild.filter(|_| !app.side.favorites_view), |d, g| {
                     d.on_mouse_down(gpui::MouseButton::Right, move |ev, w, _| {
                         crate::ui::nav_menus::open(crate::ui::nav_menus::Target::SidebarBlank(g), ev.position, w)
                     })
@@ -229,7 +229,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .children(crate::ui::channel_unread_bar::render(app, cx)),
         )
         .when(app.side.favorites_view && app.nav.guild_menu, |d| d.child(crate::ui::guild_menu::render_favorites(m::HEADER_H + 4., cx)))
-        .when_some(app.selected_guild.filter(|_| app.nav.guild_menu && !app.side.favorites_view), |d, g| {
+        .when_some(app.sel.guild.filter(|_| app.nav.guild_menu && !app.side.favorites_view), |d, g| {
             d.child(crate::ui::guild_menu::render(app, g, m::HEADER_H + 4., cx))
         })
         .child(
@@ -315,7 +315,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
     if app.side.favorites_view {
         return favorites_header(app, cx);
     }
-    match app.selected_guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
+    match app.sel.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
         None => div()
             .h(px(m::HEADER_H + 1.))
             .flex_none()
@@ -517,7 +517,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
     if ix == 0 {
         return if app.side.favorites_view {
             div().w_full().pt(z(12.)).into_any_element()
-        } else if app.selected_guild.is_none() {
+        } else if app.sel.guild.is_none() {
             dm_top(entity, cx).into_any_element()
         } else {
             guild_top(app, entity.clone(), cx).into_any_element()
@@ -1125,7 +1125,7 @@ fn user_limit_pill(users: u32, limit: u32) -> AnyElement {
 
 fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElement {
     let Some(ch) = app.channels.get(&id) else { return div().into_any_element() };
-    let selected = app.selected_channel == Some(id);
+    let selected = app.sel.channel == Some(id);
     let is_dm = ch.guild.is_none();
     let connected = !is_dm && app.vc.voice_channel == Some(id);
     let extra = app.nav.extras.get(&id);
@@ -1610,7 +1610,7 @@ fn top_line(e: impl IntoElement, connected: bool) -> AnyElement {
 pub fn thread_unread(app: &PhoenixApp, id: Id) -> (bool, u32) {
     let live = app.channels.get(&id);
     match app.backend.thread_info(id) {
-        Some(_) if app.selected_channel == Some(id) => (false, 0),
+        Some(_) if app.sel.channel == Some(id) => (false, 0),
         Some(i) => (i.unread && !i.member_muted, i.mentions),
         None => (live.is_some_and(|c| c.unread), live.map(|c| c.mentions).unwrap_or(0)),
     }
@@ -1618,7 +1618,7 @@ pub fn thread_unread(app: &PhoenixApp, id: Id) -> (bool, u32) {
 
 fn thread_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElement {
     let Some(th) = app.nav.find_thread(id) else { return div().into_any_element() };
-    let selected = app.selected_channel == Some(id);
+    let selected = app.sel.channel == Some(id);
     let (unread, mentions) = thread_unread(app, id);
     let e = entity.clone();
     div()
@@ -2004,9 +2004,9 @@ fn boost_goal(guild: Id, admin: bool, count: u32, enabled: bool, max: u32) -> Op
 fn guild_top(app: &PhoenixApp, entity: Entity<PhoenixApp>, cx: &App) -> impl IntoElement {
     let ev_entity = entity.clone();
     let boost_entity = entity.clone();
-    let perms = app.selected_guild.map(|g| app.backend.guild_permissions(g)).unwrap_or(0);
+    let perms = app.sel.guild.map(|g| app.backend.guild_permissions(g)).unwrap_or(0);
     let mods = crate::ui::inbox::has_perm(perms, (1 << 1) | (1 << 2) | (1 << 5));
-    let features = app.selected_guild.map(|g| app.backend.guild_features(g)).unwrap_or_default();
+    let features = app.sel.guild.map(|g| app.backend.guild_features(g)).unwrap_or_default();
     let has = |f: &str| features.iter().any(|x| x == f);
     let browse: Option<SharedString> = if has("GUILD_ONBOARDING") {
         Some(crate::t!("guild.top.channels_roles"))
@@ -2051,7 +2051,7 @@ fn guild_top(app: &PhoenixApp, entity: Entity<PhoenixApp>, cx: &App) -> impl Int
         .pt(z(12.))
         .flex()
         .flex_col()
-        .children(app.selected_guild.and_then(|g| {
+        .children(app.sel.guild.and_then(|g| {
             let (n, on) = app.backend.guild_boosts(g)?;
             boost_goal(g, crate::actions::has(app, Some(g), crate::actions::ADMINISTRATOR), n, on, boost_goal_max(&app.backend.guild_features(g)))
         }))
@@ -2062,7 +2062,7 @@ fn guild_top(app: &PhoenixApp, entity: Entity<PhoenixApp>, cx: &App) -> impl Int
                     .id("g-guide-open")
                     .on_click(move |_, _, cx| {
                         ent.update(cx, |a, cx| {
-                            if let Some(g) = a.selected_guild {
+                            if let Some(g) = a.sel.guild {
                                 crate::ui::guide::open(a, g, cx);
                             }
                         })
@@ -2075,7 +2075,7 @@ fn guild_top(app: &PhoenixApp, entity: Entity<PhoenixApp>, cx: &App) -> impl Int
                 .id("g-events-open")
                 .on_click(move |_, _, cx| {
                     ev_entity.update(cx, |a, cx| {
-                        if let Some(g) = a.selected_guild {
+                        if let Some(g) = a.sel.guild {
                             crate::ui::events::open(a, g, cx);
                         }
                     })
@@ -2089,7 +2089,7 @@ fn guild_top(app: &PhoenixApp, entity: Entity<PhoenixApp>, cx: &App) -> impl Int
                     .id("g-browse-open")
                     .on_click(move |_, _, cx| {
                         ent.update(cx, |a, cx| {
-                            if let Some(g) = a.selected_guild {
+                            if let Some(g) = a.sel.guild {
                                 crate::ui::community::open(a, g, cx);
                             }
                         })
@@ -2103,7 +2103,7 @@ fn guild_top(app: &PhoenixApp, entity: Entity<PhoenixApp>, cx: &App) -> impl Int
                 .id("g-boosts-open")
                 .on_click(move |_, _, cx| {
                     boost_entity.update(cx, |a, cx| {
-                        if let Some(g) = a.selected_guild {
+                        if let Some(g) = a.sel.guild {
                             crate::ui::boost_layer::open(g);
                             cx.notify();
                         }
