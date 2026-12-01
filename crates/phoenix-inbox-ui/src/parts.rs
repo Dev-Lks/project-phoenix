@@ -1,20 +1,13 @@
 use gpui::{AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, div, prelude::*};
 use phoenix_host::AppHost;
+use phoenix_ui_kit::tokens::{named, tk};
 use phoenix_model::Id;
-use phoenix_theme::{c, generated::idx, space, tok, z};
+use phoenix_theme::{generated::idx, space, z};
 use phoenix_ui_kit::shadow::{shadow_high, shadow_medium};
 
 use crate::state::InboxTab;
 
 pub type OnTab<H> = std::rc::Rc<dyn Fn(&mut H, InboxTab, &mut Context<H>)>;
-
-pub fn tk(i: usize) -> gpui::Hsla {
-    c(tok(i))
-}
-
-pub fn named(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
-    gpui::svg().path(phoenix_theme::icons::path(name)).size(z(size)).flex_none().text_color(color)
-}
 
 pub fn sm_icon_button(id: impl Into<gpui::ElementId>, glyph: &str) -> gpui::Stateful<gpui::Div> {
     div()
