@@ -1,14 +1,3 @@
-// Windows shows a toast under the AppUserModelID it is sent with. Without one, notify-rust sends it
-// as Windows PowerShell, so the notification center labels Phoenix's toasts "Windows PowerShell".
-// An unpackaged app names itself by registering its ID under HKCU\Software\Classes\AppUserModelId,
-// but Windows 11 (checked on build 26300) still drops toasts from an ID that no Start menu shortcut
-// carries: they reach the notification database and are never shown. So Phoenix also keeps a
-// "Discord Phoenix" shortcut in the user's Start menu with System.AppUserModel.ID set to its ID.
-//
-// The notification shell only loads local images from the temp directory (checked on the same
-// build: the same PNG shows from %TEMP% and is dropped from %LOCALAPPDATA% or %APPDATA%), so the
-// header icon and the avatars live there.
-
 fn toast_dir() -> std::path::PathBuf {
     std::env::temp_dir().join("discord-phoenix")
 }
@@ -40,8 +29,6 @@ pub fn register() {
     });
 }
 
-// Shown like the official client's toasts: the sender's avatar as a round app logo, the title in
-// bold and the message below. Silent, since Phoenix plays its own notification sounds.
 pub fn show(t: &super::Toast) {
     use tauri_winrt_notification::{IconCrop, Toast};
     let avatar = t.icon.as_deref().and_then(avatar_file);
@@ -61,7 +48,6 @@ pub fn avatar_cache_name(url: &str) -> String {
     format!("{:016x}.png", h.finish())
 }
 
-// Toasts only load local images, so the avatar is fetched once into the toast directory.
 fn avatar_file(url: &str) -> Option<std::path::PathBuf> {
     let dir = toast_dir().join("toast-avatars");
     let path = dir.join(avatar_cache_name(url));
@@ -84,7 +70,6 @@ pub fn shortcut_path(appdata: &std::path::Path) -> std::path::PathBuf {
     appdata.join(r"Microsoft\Windows\Start Menu\Programs").join(format!("{DISPLAY_NAME}.lnk"))
 }
 
-// System.AppUserModel.ID (propkey.h).
 const PKEY_APP_USER_MODEL_ID: windows::Win32::Foundation::PROPERTYKEY =
     windows::Win32::Foundation::PROPERTYKEY { fmtid: windows::core::GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
 
@@ -110,8 +95,6 @@ fn write_start_shortcut() -> Result<(), String> {
                 link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))?;
             }
             link.SetDescription(&HSTRING::from(DISPLAY_NAME))?;
-            // The toast header shows the shortcut's icon; point it at Phoenix's icon file instead
-            // of relying on the one embedded in the executable.
             let icon = toast_dir().join("notification-icon.ico");
             if icon.exists() {
                 link.SetIconLocation(&HSTRING::from(icon.as_os_str()), 0)?;
