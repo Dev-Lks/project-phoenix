@@ -98,6 +98,8 @@ pub trait AppHost: Sized + 'static {
     fn report_user(&mut self, user: Id, guild: Option<Id>, cx: &mut Context<Self>);
     fn open_nitro_home(&mut self, cx: &mut Context<Self>);
     fn open_nitro_settings(&mut self, cx: &mut Context<Self>);
+    fn open_subscriptions_settings(&mut self, cx: &mut Context<Self>);
+    fn open_gift_nitro(&mut self, recipient: Option<Id>, cx: &mut Context<Self>);
     fn connect_account(&mut self, kind: &str, cx: &mut Context<Self>);
     fn preview_sound(&self, name: &str);
     fn local_prefs_changed(&mut self, cx: &mut Context<Self>);
