@@ -1,13 +1,13 @@
 use std::{borrow::Cow, sync::Arc};
 
-use gpui::{Context, SharedString, Window};
+use gpui::{AnyElement, App, Context, Div, SharedString, Window};
 use phoenix_backend::{
     reducers::channel_order::Dest,
     role_gradient::RoleGradient,
     types::{
         actions::ActionRequest,
         commands::ParityRequest,
-        presence::Profile,
+        presence::{Activity, Profile},
         local_prefs::LocalPrefs,
         synced::{SettingsPatch, SyncedSettings},
     },
@@ -109,4 +109,19 @@ pub trait AppHost: Sized + 'static {
     fn profile(&self, user: Id) -> Option<&Profile>;
     fn profile_mut(&mut self, user: Id) -> Option<&mut Profile>;
     fn open_profile_modal_at(&mut self, user: Id, tab: u8, cx: &mut Context<Self>);
+
+    fn self_presence(&self) -> Presence;
+    fn custom_status(&self) -> Option<&SharedString>;
+    fn activities(&self, user: Id) -> Option<&[Activity]>;
+    fn self_avatar(&self, size: f32, deco_key: u64) -> AnyElement;
+    fn styled_user_name(&self, user: Id, font_px: f32) -> AnyElement;
+    fn self_sub_text(&self) -> Option<AnyElement>;
+    fn status_text(&self, text: SharedString, font_px: f32) -> AnyElement;
+    fn account_nameplate(&self, h: f32) -> Option<AnyElement>;
+    fn self_audio_controls(&self, cx: &mut Context<Self>) -> AnyElement;
+    fn toggle_status_picker(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    fn avatar_hover_guard(&self, key: u64) -> AnyElement;
+    fn set_avatar_hover(key: u64, on: bool, cx: &mut App) -> bool;
+    fn avatar_hover_key(kind: u8, id: u64) -> u64;
+    fn hover_roll(&self, key: u64, line: f32, rest: AnyElement, hovered: AnyElement) -> Div;
 }

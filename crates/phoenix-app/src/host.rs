@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui::{Context, SharedString, Window};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window};
 pub use phoenix_host::{AppHost, Nav};
 
 use crate::{
@@ -270,5 +270,72 @@ impl AppHost for PhoenixApp {
             }
             Err(e) => a.parity_toast(e.0, cx),
         });
+    }
+
+    fn self_presence(&self) -> Presence {
+        self.presence
+    }
+
+    fn custom_status(&self) -> Option<&SharedString> {
+        self.people.custom_status.as_ref()
+    }
+
+    fn activities(&self, user: Id) -> Option<&[crate::presence::Activity]> {
+        self.people.activities.get(&user).map(|v| v.as_slice())
+    }
+
+    fn self_avatar(&self, size: f32, deco_key: u64) -> AnyElement {
+        ui::avatar_with_status_speaking(
+            Some(&self.me),
+            size,
+            self.presence,
+            crate::theme::c(crate::theme::Palette::BG_SECONDARY_ALT),
+            ui::avatar_deco::source(Some(&self.me), Some(deco_key)),
+            false,
+            ui::voice_panel::self_speaking_ring(self),
+        )
+        .into_any_element()
+    }
+
+    fn styled_user_name(&self, user: Id, font_px: f32) -> AnyElement {
+        let u = AppHost::user(self, user);
+        let name = u.map(|u| u.display_name.clone()).unwrap_or_default();
+        crate::fonts::styled_name(gpui::div().text_ellipsis(), u, false).child(ui::emoji_text::label(name, font_px)).into_any_element()
+    }
+
+    fn self_sub_text(&self) -> Option<AnyElement> {
+        ui::members::self_sub_text(self).map(|r| r.into_any_element())
+    }
+
+    fn status_text(&self, text: SharedString, font_px: f32) -> AnyElement {
+        ui::emoji_text::status_label(text, font_px)
+    }
+
+    fn account_nameplate(&self, h: f32) -> Option<AnyElement> {
+        ui::nameplate::layer(&self.me, h, ui::nameplate::Place::Account, false, false)
+    }
+
+    fn self_audio_controls(&self, cx: &mut Context<Self>) -> AnyElement {
+        ui::sidebar::self_audio_controls(self, cx).into_any_element()
+    }
+
+    fn toggle_status_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        PhoenixApp::toggle_status_picker(self, window, cx)
+    }
+
+    fn avatar_hover_guard(&self, key: u64) -> AnyElement {
+        ui::avatar_deco::guard(key)
+    }
+
+    fn set_avatar_hover(key: u64, on: bool, cx: &mut gpui::App) -> bool {
+        ui::avatar_deco::set_hover(key, on, cx)
+    }
+
+    fn avatar_hover_key(kind: u8, id: u64) -> u64 {
+        ui::avatar_deco::hover_key(kind, id)
+    }
+
+    fn hover_roll(&self, key: u64, line: f32, rest: AnyElement, hovered: AnyElement) -> gpui::Div {
+        ui::states::hover_roll(key, line, rest, hovered)
     }
 }
