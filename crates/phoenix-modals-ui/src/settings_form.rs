@@ -2,11 +2,8 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, App, Context, ElementId, FontWeight, IntoElement, MouseButton, ParentElement, SharedString, Styled, Window, deferred, div, prelude::*, relative};
 
-use crate::{
-    app::PhoenixApp,
-    theme::{c, generated::idx, tok, z},
-    ui::controls::{radio_indicator, switch},
-};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::{radio_indicator, switch};
 
 pub type OnPick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 pub type OnValue = Rc<dyn Fn(u32, &mut Window, &mut App)>;
@@ -46,11 +43,11 @@ pub fn inline_field(title: SharedString, desc: Option<AnyElement>, control: impl
         .child(div().flex_none().flex().flex_col().items_end().child(control))
 }
 
-pub fn switch_field(id: &'static str, title: SharedString, desc: Option<AnyElement>, on: bool, toggle: Rc<dyn Fn(&mut App)>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn switch_field<T: 'static>(id: &'static str, title: SharedString, desc: Option<AnyElement>, on: bool, toggle: Rc<dyn Fn(&mut App)>, cx: &mut Context<T>) -> AnyElement {
     div()
         .id(id)
         .cursor_pointer()
-        .group(crate::ui::controls::SWITCH_ROW)
+        .group(phoenix_ui_kit::controls::SWITCH_ROW)
         .on_click(cx.listener(move |_, _, _, cx| {
             toggle(cx);
             cx.notify();
@@ -92,11 +89,11 @@ pub fn select_box(id: impl Into<ElementId>, value: impl Into<SharedString>, open
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(gpui::svg().path(crate::icons::path("settings/chevron-down")).size(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).when(open, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI))))),
+                .child(gpui::svg().path(phoenix_theme::icons::path("settings/chevron-down")).size(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).when(open, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI))))),
         )
 }
 
-pub fn dropdown(id: &'static str, options: Vec<SharedString>, selected: usize, open: bool, toggle: Rc<dyn Fn(&mut App)>, pick: OnPick, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn dropdown<T: 'static>(id: &'static str, options: Vec<SharedString>, selected: usize, open: bool, toggle: Rc<dyn Fn(&mut App)>, pick: OnPick, cx: &mut Context<T>) -> AnyElement {
     let cur = options.get(selected).cloned().unwrap_or_default();
     let mut wrap = div().relative().w_full().child(select_box(SharedString::from(format!("{id}-box")), cur, open).on_click(cx.listener(move |_, _, _, cx| {
         toggle(cx);
@@ -136,7 +133,7 @@ pub fn dropdown(id: &'static str, options: Vec<SharedString>, selected: usize, o
                     .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
                     .cursor_pointer()
                     .child(div().truncate().child(l))
-                    .when(on, |d| d.child(gpui::svg().path(crate::icons::path("check")).size(z(20.)).text_color(c(tok(idx::TEXT_BRAND)))))
+                    .when(on, |d| d.child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(20.)).text_color(c(tok(idx::TEXT_BRAND)))))
                     .on_click(move |_, w, cx| pick(k, w, cx)),
             );
         }
@@ -260,7 +257,7 @@ pub fn info_notice(t: impl Into<SharedString>) -> AnyElement {
         .flex()
         .items_start()
         .gap(z(8.))
-        .child(div().h(z(18.)).flex().items_center().child(gpui::svg().path(crate::icons::path("info")).size(z(16.)).text_color(c(tok(idx::ICON_FEEDBACK_INFO)))))
+        .child(div().h(z(18.)).flex().items_center().child(gpui::svg().path(phoenix_theme::icons::path("info")).size(z(16.)).text_color(c(tok(idx::ICON_FEEDBACK_INFO)))))
         .child(div().flex_1().min_w_0().child(text(t, 14., 18., idx::TEXT_STRONG)))
         .into_any_element()
 }
@@ -285,7 +282,7 @@ pub fn format_toolbar(id: &'static str, extra: bool, on_wrap: OnWrap, trailing: 
                 .when(n == 0, |d| d.rounded_tl(z(4.)))
                 .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
                 .on_click(move |_, win, cx| w(mark, win, cx))
-                .child(gpui::svg().path(crate::icons::path(icon)).size(z(20.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
+                .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(20.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
         );
     }
     let w = on_wrap.clone();
@@ -299,7 +296,7 @@ pub fn format_toolbar(id: &'static str, extra: bool, on_wrap: OnWrap, trailing: 
             .cursor_pointer()
             .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
             .on_click(move |_, win, cx| w("||", win, cx))
-            .child(gpui::svg().path(crate::icons::path("settings/eye")).size(z(20.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
+            .child(gpui::svg().path(phoenix_theme::icons::path("settings/eye")).size(z(20.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
     );
     div().h(z(32.)).mb(z(-4.)).rounded_t(z(4.)).bg(c(tok(idx::BACKGROUND_MOD_NORMAL))).flex().justify_between().child(row).children(trailing).into_any_element()
 }

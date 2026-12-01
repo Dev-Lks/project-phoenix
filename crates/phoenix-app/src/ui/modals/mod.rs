@@ -32,7 +32,7 @@ pub mod reactions;
 pub mod report;
 pub mod report_raid;
 pub mod server_settings;
-pub mod settings_form;
+pub use phoenix_modals_ui::settings_form;
 pub mod settings_layout;
 pub mod stream_feedback;
 pub mod update;
