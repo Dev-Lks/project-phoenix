@@ -4,12 +4,8 @@ use gpui::{
     list, prelude::*, px, Window,
 };
 
-use super::{Pickers, emoji, pick, types::GuildEmoji, with_app};
-use crate::{
-    app::PhoenixApp,
-    media::emoji::emoji_element,
-    model::Guild,
-};
+use super::{Pickers, emoji, pick, with_app};
+use crate::{app::PhoenixApp, media::emoji::emoji_element};
 
 
 pub use phoenix_pickers_ui::grid::*;
@@ -17,101 +13,6 @@ pub use phoenix_pickers_ui::grid::*;
 
 thread_local! {
     static HOVER_SINCE: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
-}
-
-pub fn build(app: &PhoenixApp, query: &str, reaction: bool, cx: &App) -> Grid {
-    let mut guilds: Vec<&Guild> = app.guilds.iter().collect();
-    if let Some(sel) = app.sel.guild {
-        guilds.sort_by_key(|g| g.id != sel);
-    }
-    let customs: Vec<(&Guild, Vec<GuildEmoji>)> = guilds
-        .into_iter()
-        .map(|g| (g, app.backend.guild_emojis(g.id)))
-        .filter(|(_, e)| !e.is_empty())
-        .collect();
-    let mut grid = Grid {
-        guild_names: customs.iter().map(|(g, _)| (g.id, g.name.clone())).collect(),
-        premium: app.backend.has_premium(),
-        current_guild: app.sel.guild,
-        ..Default::default()
-    };
-    let q = query.trim().trim_matches(':').to_lowercase();
-    if q.is_empty() {
-        let now = chrono::Utc::now().timestamp();
-        if !reaction
-            && let Some(g) = app.sel.guild
-            && let Some(ids) = cx.try_global::<Pickers>().and_then(|p| p.top_emojis.get(&g)).map(|(_, ids)| ids.clone())
-        {
-            let own: &[GuildEmoji] = customs.iter().find(|(gg, _)| gg.id == g).map(|(_, es)| es.as_slice()).unwrap_or(&[]);
-            let all: Vec<&GuildEmoji> = customs.iter().flat_map(|(_, es)| es.iter()).collect();
-            let now_ms = chrono::Utc::now().timestamp_millis();
-            let (mut items, n_top) = top_section(&ids, own, &all, now_ms);
-            if !items.is_empty() {
-                let name = app.guilds.iter().find(|x| x.id == g).map(|x| x.name.clone()).unwrap_or_default();
-                let newly: Vec<PickItem> = items.split_off(n_top);
-                grid.newly_newest = newly.first().and_then(|it| if let PickItem::Custom(e) = it { Some(e.id) } else { None });
-                let prefs = cx.try_global::<Pickers>().map(|p| &p.prefs);
-                let unseen = |it: &PickItem| match (it, prefs) {
-                    (PickItem::Custom(e), Some(p)) => p.is_newer_than_last_seen(g.0, e.id.0, now_ms),
-                    (PickItem::Custom(_), None) => true,
-                    _ => false,
-                };
-                let (fresh, seen): (Vec<PickItem>, Vec<PickItem>) = newly.into_iter().partition(|it| unseen(it));
-                let start = grid.items.len();
-                grid.top = start..start + n_top;
-                grid.newly = start + n_top..start + n_top + seen.len() + fresh.len();
-                grid.newly_unseen = start + n_top + seen.len()..grid.newly.end;
-                items.extend(seen);
-                items.extend(fresh);
-                grid.push_section(crate::t!("picker.top_guild", g = name), SectionIcon::Top, items, true);
-            }
-        }
-        let mut freq: Vec<PickItem> = Vec::new();
-        if let Some(f) = cx.try_global::<Pickers>().and_then(|p| p.frecency.as_ref()) {
-            for key in if reaction { &f.reactions } else { &f.emojis } {
-                let item = match key.parse::<u64>() {
-                    Ok(id) => customs.iter().flat_map(|(_, es)| es).find(|e| e.id.0 == id).cloned().map(PickItem::Custom),
-                    Err(_) => emoji::by_shortcode(key).or_else(|| emoji::index_of(key)).map(PickItem::Unicode),
-                };
-                if let Some(it) = item
-                    && !freq.contains(&it)
-                {
-                    freq.push(it);
-                }
-                if freq.len() >= FREQUENT {
-                    break;
-                }
-            }
-        }
-        for it in cx.try_global::<Pickers>().map(|p| p.prefs.frequent(FREQUENT, now)).unwrap_or_default() {
-            if freq.len() >= FREQUENT {
-                break;
-            }
-            if !freq.contains(&it) {
-                freq.push(it);
-            }
-        }
-        grid.push_section(crate::t!("picker.frequent"), SectionIcon::Frequent, freq, true);
-        for (g, es) in customs {
-            let items = es.into_iter().map(PickItem::Custom).collect();
-            grid.push_section(g.name.clone(), SectionIcon::Guild(g.icon.clone(), g.acronym.clone()), items, true);
-        }
-        for cat in 0..emoji::CATEGORIES.len() {
-            let items = (0..emoji::EMOJI.len()).filter(|&i| emoji::EMOJI[i].3 as usize == cat).map(PickItem::Unicode).collect();
-            grid.push_section(crate::i18n::t(&format!("emoji.cat.{cat}"), &[]), SectionIcon::Category(cat), items, true);
-        }
-    } else {
-        let mut custom: Vec<(u8, GuildEmoji)> = customs
-            .into_iter()
-            .flat_map(|(_, es)| es)
-            .filter_map(|e| emoji::name_score(&e.name.to_lowercase(), &q).map(|s| (s, e)))
-            .collect();
-        custom.sort_by_key(|(s, _)| *s);
-        let mut items: Vec<PickItem> = custom.into_iter().map(|(_, e)| PickItem::Custom(e)).collect();
-        items.extend(emoji::search(&q, 300).into_iter().map(PickItem::Unicode));
-        grid.push_section(crate::t!("picker.results"), SectionIcon::Frequent, items, false);
-    }
-    grid
 }
 
 use super::{idx, section_header, tk};
@@ -528,6 +429,7 @@ pub fn tone_button(cx: &mut Context<PhoenixApp>) -> AnyElement {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::types::GuildEmoji;
 
     #[test]
     fn the_burst_icon_spins_a_full_turn_and_back() {
