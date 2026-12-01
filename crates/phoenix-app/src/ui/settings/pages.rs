@@ -795,7 +795,7 @@ static GAMES: &[B] = &[
     B::Related("user-profile", "settings.page.activity", "sp.rg.related_d", Page::ActivityPrivacy),
 ];
 
-static NITRO: &[B] = &[B::Custom("sp.ni.title", super::nitro::page)];
+static NITRO: &[B] = &[B::Custom("sp.ni.title", phoenix_settings_ui::nitro::page::<crate::app::PhoenixApp>)];
 
 static BOOST: &[B] = &[B::Custom("sp.bo.title", super::boost::page)];
 static SUBSCRIPTIONS: &[B] = &[B::Custom("sp.su.title", super::gift::subscriptions)];

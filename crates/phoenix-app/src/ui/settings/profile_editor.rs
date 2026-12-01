@@ -1488,7 +1488,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> AnyElement 
                 .when(e.switcher_open, |d| d.child(switcher(app, e, cx))),
         )
         .children(super::collectible_picker::render(app, e, cx))
-        .children(super::widget_add::modal(taken_kinds(app, e, cx), f32::from(window.viewport_size().height), cx))
+        .children(super::widget_add::modal(taken_kinds(app, e, cx), f32::from(window.viewport_size().height), super::widget_add::add_draft, cx))
         .into_any_element()
 }
 
