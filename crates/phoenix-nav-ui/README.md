@@ -6,6 +6,8 @@ Navigation pieces: guild rail and channel list drag and drop, guild badges.
 
 `rail_dnd.rs`, `channel_dnd.rs`, `guild_badge.rs`.
 
+`switcher.rs`: quick switcher (Ctrl+K) query model: prefix modes, result rows, arrow stepping, accent folding and the match scores of the client.
+
 ## Dependencies
 
 - Uses: `phoenix-backend`, `phoenix-model`, `phoenix-theme`.
