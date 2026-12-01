@@ -661,5 +661,35 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
 
     fn time_ago(&self, secs: i64) -> String {
         ui::settings::sessions::from_now(secs)
+    fn channel_guild(&self, channel: Id) -> Option<Id> {
+        PhoenixApp::channel_guild(self, channel)
+    }
+
+    fn copy_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
+        PhoenixApp::copy_image(self, url, cx);
+    }
+
+    fn save_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
+        PhoenixApp::save_image(self, url, cx);
+    }
+
+    fn save_file_as(&mut self, url: SharedString, name: String, cx: &mut Context<Self>) {
+        PhoenixApp::save_file_as(self, url, name, cx);
+    }
+
+    fn confirm_remove_friend(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::confirm_remove_friend(self, user, cx);
+    }
+
+    fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::confirm_block(self, user, cx);
+    }
+
+    fn insert_mention(&mut self, raw: String, window: &mut Window, cx: &mut Context<Self>) {
+        ui::chat::rich_input::insert_mention(self, raw, window, cx);
+    }
+
+    fn open_role_settings(&mut self, guild: Id, role: u64, cx: &mut Context<Self>) {
+        PhoenixApp::open_role_settings(self, guild, role, cx);
     }
 }
