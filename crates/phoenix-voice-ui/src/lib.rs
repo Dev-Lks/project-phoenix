@@ -1,9 +1,10 @@
 pub mod activity;
 pub mod call;
 pub mod call_bar;
-pub mod call_layers;
 pub mod call_controls;
+pub mod call_layers;
 pub mod call_menus;
+pub mod call_tile;
 pub mod call_toasts;
 pub mod effects;
 pub mod go_live;
@@ -11,3 +12,4 @@ pub mod layout;
 pub mod panel;
 pub mod pip;
 pub mod stage;
+pub mod video;

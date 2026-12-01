@@ -14,6 +14,7 @@ pub use phoenix_voice_ui::call::*;
 pub use phoenix_voice_ui::call_controls::*;
 use phoenix_voice_ui::call_bar::bottom_controls;
 use phoenix_voice_ui::call_layers::{LayerBox, focused_layer, grid_layer};
+use phoenix_voice_ui::call_tile::{STREAM_MENU, StreamTile, TileBody, TileBox, TileHead, UserTile};
 
 pub(crate) fn schedule_video_refresh(window: &Window, cx: &gpui::App) {
     thread_local! {
@@ -811,12 +812,6 @@ fn woke(cx: &mut Context<PhoenixApp>) {
     }
 }
 
-thread_local! {
-    static STREAM_MENU: Cell<Option<(Id, gpui::Point<gpui::Pixels>)>> = const { Cell::new(None) };
-    static HOVER_TILE: Cell<Option<(Id, bool)>> = const { Cell::new(None) };
-    static MORE_USER: Cell<Option<Id>> = const { Cell::new(None) };
-}
-
 pub fn stream_audio(owner: Id) -> crate::voice::prefs::StreamAudio {
     crate::voice::prefs::prefs().lock().stream(owner)
 }
@@ -1035,8 +1030,6 @@ fn focus_aspect(app: &PhoenixApp, ft: &Tile) -> f32 {
         16. / 9.
     }
 }
-
-const STREAM_PREVIEW_OPACITY: f32 = 0.15;
 
 fn header_icon(app: &PhoenixApp, ch: Id, stage: bool) -> &'static str {
     let locked = app.nav.extras.get(&ch).is_some_and(|e| e.locked);
@@ -1271,100 +1264,31 @@ fn tile_background(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> 
     }
 }
 
-thread_local! {
-    static CAMERA_FRAME: std::cell::RefCell<Option<(u64, std::sync::Arc<gpui::RenderImage>)>> = const { std::cell::RefCell::new(None) };
-}
+pub use phoenix_voice_ui::video::{VideoImage, demo_still, release_video_images, set_demo_still};
 
-pub fn camera_image() -> Option<std::sync::Arc<gpui::RenderImage>> {
+pub fn camera_image() -> Option<VideoImage> {
     mirrored_image(crate::voice::call::camera_preview())
 }
 
-pub fn mirrored_image(frame: Option<phoenix_voice::media::VideoFrame>) -> Option<std::sync::Arc<gpui::RenderImage>> {
-    let Some(f) = frame else {
-        prepared().lock().remove(&CAMERA_SLOT);
-        retire(CAMERA_FRAME.with(|c| c.borrow_mut().take()));
-        return None;
-    };
-    if let Some((pts, img)) = CAMERA_FRAME.with(|c| c.borrow().clone())
-        && pts == f.pts_us
-    {
-        return Some(img);
-    }
-    let previous = CAMERA_FRAME.with(|c| c.borrow().as_ref().map(|(_, img)| img.clone()));
-    let pts = f.pts_us;
-    let (img, fresh) = preview_image(CAMERA_SLOT, f, 2, true, previous)?;
-    if fresh {
-        retire(CAMERA_FRAME.with(|c| c.borrow_mut().replace((pts, img.clone()))));
-    }
-    Some(img)
+pub fn mirrored_image(frame: Option<phoenix_voice::media::VideoFrame>) -> Option<VideoImage> {
+    phoenix_voice_ui::video::mirrored_image(frame)
 }
 
-const CAMERA_SLOT: (bool, u64) = (false, u64::MAX);
-const OWN_STREAM_SLOT: (bool, u64) = (true, u64::MAX);
-
-fn sampled_image(slot: (bool, u64), f: &phoenix_voice::media::VideoFrame, step: u32, mirror: bool) -> Option<VideoImage> {
-    let rgba = image::RgbaImage::from_raw(f.width / step, f.height / step, sample_swapped(f, step, mirror)?)?;
-    Some(std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]).with_stream(stream_id(slot))))
+pub fn remote_aspect(user: Id) -> Option<f32> {
+    phoenix_voice_ui::video::remote_aspect(crate::voice::call::remote_frame(user.0), crate::voice::call::remote_rotation(user.0))
 }
 
-type PreviewJob = ((bool, u64), phoenix_voice::media::VideoFrame, u32, bool);
-
-fn preview_worker() -> Option<&'static std::sync::mpsc::SyncSender<PreviewJob>> {
-    static W: std::sync::OnceLock<Option<std::sync::mpsc::SyncSender<PreviewJob>>> = std::sync::OnceLock::new();
-    W.get_or_init(|| {
-        let (tx, rx) = std::sync::mpsc::sync_channel::<PreviewJob>(2);
-        std::thread::Builder::new()
-            .name("phoenix-video-preview".into())
-            .spawn(move || {
-                for (slot, f, step, mirror) in rx {
-                    if let Some(img) = sampled_image(slot, &f, step, mirror) {
-                        let old = prepared().lock().insert(slot, (f.pts_us, img));
-                        drop(old);
-                    }
-                }
-            })
-            .ok()
-            .map(|_| tx)
-    })
-    .as_ref()
+pub fn frame_sink(stream: bool, user: u64) -> phoenix_voice::media::ffmpeg::FrameSink {
+    phoenix_voice_ui::video::frame_sink(stream, user, crate::voice::call::remote_rotation)
 }
 
-thread_local! {
-    static PREVIEW_PENDING: std::cell::RefCell<std::collections::HashMap<(bool, u64), u64>> = Default::default();
+pub fn remote_image(user: Id) -> Option<VideoImage> {
+    phoenix_voice_ui::video::remote_image(user, crate::voice::call::remote_frame(user.0), crate::voice::call::remote_rotation(user.0))
 }
 
-fn preview_image(slot: (bool, u64), f: phoenix_voice::media::VideoFrame, step: u32, mirror: bool, previous: Option<VideoImage>) -> Option<(VideoImage, bool)> {
-    if let Some(img) = take_prepared(slot.0, slot.1, f.pts_us) {
-        return Some((img, true));
-    }
-    let Some(previous) = previous else {
-        return sampled_image(slot, &f, step, mirror).map(|img| (img, true));
-    };
-    let pts = f.pts_us;
-    let fresh = PREVIEW_PENDING.with(|p| p.borrow_mut().insert(slot, pts) != Some(pts));
-    if fresh && preview_worker().is_none_or(|w| w.try_send((slot, f, step, mirror)).is_err()) {
-        PREVIEW_PENDING.with(|p| p.borrow_mut().remove(&slot));
-    }
-    Some((previous, false))
-}
-
-pub fn sample_swapped(f: &phoenix_voice::media::VideoFrame, step: u32, mirror: bool) -> Option<Vec<u8>> {
-    let (sw, w, h) = (f.width as usize, (f.width / step) as usize, (f.height / step) as usize);
-    let step = step as usize;
-    if w == 0 || h == 0 {
-        return Some(Vec::new());
-    }
-    let src = f.data.get(..((h - 1) * step * sw + (w - 1) * step + 1) * 4)?;
-    let mut buf = vec![0u8; w * h * 4];
-    for (y, out) in buf.chunks_exact_mut(w * 4).enumerate() {
-        let row = &src[y * step * sw * 4..];
-        for (x, o) in out.chunks_exact_mut(4).enumerate() {
-            let sx = if mirror { w - 1 - x } else { x };
-            let p = &row[sx * step * 4..sx * step * 4 + 4];
-            o.copy_from_slice(&[p[2], p[1], p[0], p[3]]);
-        }
-    }
-    Some(buf)
+pub fn stream_image(owner: Id, own: bool) -> Option<VideoImage> {
+    let f = if own { crate::voice::call::own_stream_frame() } else { crate::voice::call::stream_frame(owner.0) };
+    phoenix_voice_ui::video::stream_image(owner, own, f)
 }
 
 const SOLO_ART: &str = "https://discord.com/assets/664390de11a80444.svg";
@@ -1456,170 +1380,6 @@ fn solo_tile(w: f32, h: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .into_any_element()
 }
 
-type FrameCache = std::collections::HashMap<u64, (u64, std::sync::Arc<gpui::RenderImage>)>;
-
-thread_local! {
-    static REMOTE_FRAMES: std::cell::RefCell<FrameCache> = std::cell::RefCell::new(FrameCache::new());
-    static RETIRED: std::cell::RefCell<(Vec<VideoImage>, Vec<VideoImage>)> = Default::default();
-}
-
-type VideoImage = std::sync::Arc<gpui::RenderImage>;
-
-fn retire(old: Option<(u64, std::sync::Arc<gpui::RenderImage>)>) {
-    if let Some((_, img)) = old {
-        RETIRED.with(|r| r.borrow_mut().0.push(img));
-    }
-}
-
-pub fn release_video_images(window: &mut Window, cx: &mut gpui::App) {
-    let aged = RETIRED.with(|r| {
-        let mut r = r.borrow_mut();
-        let fresh = std::mem::take(&mut r.0);
-        std::mem::replace(&mut r.1, fresh)
-    });
-    for img in aged {
-        cx.drop_image(img, Some(window));
-    }
-}
-
-pub fn remote_aspect(user: Id) -> Option<f32> {
-    let f = crate::voice::call::remote_frame(user.0).filter(|f| f.height > 0 && f.width > 0)?;
-    Some(rotated_aspect(f.width, f.height, crate::voice::call::remote_rotation(user.0)))
-}
-
-fn video_loading() -> AnyElement {
-    div()
-        .absolute()
-        .inset_0()
-        .flex()
-        .items_center()
-        .child(
-            div()
-                .w_full()
-                .aspect_ratio(16. / 9.)
-                .opacity(0.6)
-                .bg(gpui::linear_gradient(
-                    120.,
-                    gpui::linear_color_stop(t(idx::PRIMARY_730), 0.),
-                    gpui::linear_color_stop(t(idx::PRIMARY_660), 1.),
-                )),
-        )
-        .into_any_element()
-}
-
-type Prepared = std::collections::HashMap<(bool, u64), (u64, VideoImage)>;
-
-fn prepared() -> &'static parking_lot::Mutex<Prepared> {
-    static P: std::sync::OnceLock<parking_lot::Mutex<Prepared>> = std::sync::OnceLock::new();
-    P.get_or_init(Default::default)
-}
-
-fn take_prepared(stream: bool, user: u64, key: u64) -> Option<VideoImage> {
-    let mut p = prepared().lock();
-    match p.get(&(stream, user)) {
-        Some((k, _)) if *k == key => p.remove(&(stream, user)).map(|(_, img)| img),
-        _ => None,
-    }
-}
-
-pub fn frame_sink(stream: bool, user: u64) -> phoenix_voice::media::ffmpeg::FrameSink {
-    std::sync::Arc::new(move |f: &phoenix_voice::media::VideoFrame, buf: Vec<u8>| {
-        let rotation = if stream { 0 } else { crate::voice::call::remote_rotation(user) };
-        let key = f.pts_us ^ (u64::from(rotation) << 60);
-        let (w, h, data) = if matches!(rotation, 90 | 180 | 270) {
-            let r = phoenix_voice::media::rotate_frame(f, rotation);
-            (r.width, r.height, r.data.to_vec())
-        } else {
-            (f.width, f.height, buf)
-        };
-        let Some(rgba) = image::RgbaImage::from_raw(w, h, data) else { return };
-        let img = std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]).with_stream(stream_id((stream, user))));
-        let old = prepared().lock().insert((stream, user), (key, img));
-        drop(old);
-    })
-}
-
-pub fn remote_image(user: Id) -> Option<std::sync::Arc<gpui::RenderImage>> {
-    let Some(f) = crate::voice::call::remote_frame(user.0) else {
-        prepared().lock().remove(&(false, user.0));
-        retire(REMOTE_FRAMES.with(|c| c.borrow_mut().remove(&user.0)));
-        return None;
-    };
-    let rotation = crate::voice::call::remote_rotation(user.0);
-    let key = f.pts_us ^ (u64::from(rotation) << 60);
-    if let Some((pts, img)) = REMOTE_FRAMES.with(|c| c.borrow().get(&user.0).cloned())
-        && pts == key
-    {
-        return Some(img);
-    }
-    let img = match take_prepared(false, user.0, key) {
-        Some(img) => img,
-        None => {
-            let f = phoenix_voice::media::rotate_frame(&f, rotation);
-            let frame = image::Frame::new(image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?);
-            std::sync::Arc::new(gpui::RenderImage::new(vec![frame]).with_stream(stream_id((false, user.0))))
-        }
-    };
-    retire(REMOTE_FRAMES.with(|c| c.borrow_mut().insert(user.0, (key, img.clone()))));
-    Some(img)
-}
-
-thread_local! {
-    static STREAM_FRAMES: std::cell::RefCell<FrameCache> = Default::default();
-}
-
-thread_local! {
-    static DEMO_STILLS: std::cell::RefCell<std::collections::HashMap<u64, std::sync::Arc<gpui::RenderImage>>> = Default::default();
-}
-
-pub fn set_demo_still(owner: Id, img: Option<std::sync::Arc<gpui::RenderImage>>) {
-    DEMO_STILLS.with(|m| match img {
-        Some(i) => {
-            m.borrow_mut().insert(owner.0, i);
-        }
-        None => {
-            m.borrow_mut().remove(&owner.0);
-        }
-    });
-}
-
-pub fn demo_still(owner: Id) -> Option<std::sync::Arc<gpui::RenderImage>> {
-    DEMO_STILLS.with(|m| m.borrow().get(&owner.0).cloned())
-}
-
-pub fn stream_image(owner: Id, own: bool) -> Option<std::sync::Arc<gpui::RenderImage>> {
-    let f = if own { crate::voice::call::own_stream_frame() } else { crate::voice::call::stream_frame(owner.0) };
-    let Some(f) = f else {
-        prepared().lock().remove(&if own { OWN_STREAM_SLOT } else { (true, owner.0) });
-        retire(STREAM_FRAMES.with(|c| c.borrow_mut().remove(&owner.0)));
-        return None;
-    };
-    if let Some((pts, img)) = STREAM_FRAMES.with(|c| c.borrow().get(&owner.0).cloned())
-        && pts == f.pts_us
-    {
-        return Some(img);
-    }
-    if !own && let Some(img) = take_prepared(true, owner.0, f.pts_us) {
-        retire(STREAM_FRAMES.with(|c| c.borrow_mut().insert(owner.0, (f.pts_us, img.clone()))));
-        return Some(img);
-    }
-    let pts = f.pts_us;
-    let img = if own {
-        let step = if f.width > 1280 { 2 } else { 1 };
-        let previous = STREAM_FRAMES.with(|c| c.borrow().get(&owner.0).map(|(_, img)| img.clone()));
-        let (img, fresh) = preview_image(OWN_STREAM_SLOT, f, step, false, previous)?;
-        if !fresh {
-            return Some(img);
-        }
-        img
-    } else {
-        let rgba = image::RgbaImage::from_raw(f.width, f.height, f.data.to_vec())?;
-        std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(rgba)]).with_stream(stream_id((true, owner.0))))
-    };
-    retire(STREAM_FRAMES.with(|c| c.borrow_mut().insert(owner.0, (pts, img.clone()))));
-    Some(img)
-}
-
 pub fn stream_key_in(app: &PhoenixApp, owner: Id) -> Option<String> {
     let (id, ch) = app.channels.iter().find(|(_, c)| members(app, c).contains(&owner))?;
     Some(crate::voice::stream::key(ch.guild.map(|g| g.0), id.0, owner.0))
@@ -1638,311 +1398,63 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
     if let Some(app_id) = tile.activity {
         return crate::ui::call_activity::tile(app, app_id, w, h, cx);
     }
-    let u = app.users.get(&tile.user);
     let me = tile.user == app.me.id;
-    let in_strip = phoenix_voice_ui::call_layers::in_strip();
     DRAWN.with(|d| d.borrow_mut().push((tile.user, tile.stream, w, h)));
-    let mut f = crate::ui::voice_panel::flags(tile.user);
+    let head = TileHead { user: tile.user, stream: tile.stream, me, name: crate::ui::sidebar::voice_user_name(app, tile.user), guild: app.sel.guild };
+    let body = if tile.stream { TileBody::Stream(stream_tile(app, tile.user, me, cx)) } else { TileBody::User(user_tile(app, tile.user, me, (w, h, rule_w), cx)) };
+    phoenix_voice_ui::call_tile::tile(head, body, TileBox { w, h, rule_w, fade }, cx)
+}
+
+fn stream_tile(app: &PhoenixApp, owner: Id, me: bool, cx: &mut Context<PhoenixApp>) -> StreamTile {
+    let skey = stream_key(app, owner);
+    let watching = skey.as_ref().is_some_and(|k| app.voice.watching.contains(k));
+    let video = (if me || watching { stream_image(owner, me) } else { None }).or_else(|| demo_still(owner));
+    let preview = match (&video, &skey) {
+        (None, Some(k)) => {
+            crate::ui::voice_row::fetch_preview(app, k.clone(), cx);
+            crate::ui::voice_row::preview_url(k)
+        }
+        _ => None,
+    };
+    let still: Option<gpui::ImageSource> = video.map(Into::into).or_else(|| preview.map(Into::into));
+    let aspect = still
+        .as_ref()
+        .and_then(|_| if me { crate::voice::call::own_stream_frame() } else { crate::voice::call::stream_frame(owner.0) })
+        .filter(|f| f.height > 0)
+        .map(|f| f.width as f32 / f.height as f32);
+    StreamTile { key: skey, watching, still, aspect, muted: !me && stream_audio(owner).muted }
+}
+
+fn user_tile(app: &PhoenixApp, user: Id, me: bool, (w, h, rule_w): (f32, f32, f32), cx: &mut Context<PhoenixApp>) -> UserTile {
+    let mut f = crate::ui::voice_panel::flags(user);
     if me {
         f.self_mute = app.vc.mic_muted;
         f.self_deaf = app.vc.deafened;
     }
-    let speaking = !tile.stream && app.voice.is_speaking(tile.user);
-    let sb = !tile.stream && crate::voice::soundboard::is_user_playing(tile.user);
-    let name = crate::ui::sidebar::voice_user_name(app, tile.user);
-    let key = (tile.user, tile.stream);
-    let hovered = HOVER_TILE.with(Cell::get) == Some(key);
-    let base = div()
-        .id(SharedString::from(format!("call-tile-{}-{}", tile.user.0, tile.stream)))
-        .on_hover(move |h, w, _| {
-            let now = HOVER_TILE.with(Cell::get);
-            let next = if *h { Some(key) } else if now == Some(key) { None } else { now };
-            if next != now {
-                HOVER_TILE.with(|c| c.set(next));
-                w.refresh();
-            }
-        })
-        .on_click(cx.listener(move |_, _, _, cx| {
-            let cur = focus();
-            let focused = matches!(cur, Focus::Tile(u, s) if (u, s) == key) || (cur == Focus::Auto && key.1);
-            set_focus(if focused { Focus::Grid } else { Focus::Tile(key.0, key.1) });
-            cx.notify();
-        }))
-        .relative()
-        .w(z(w))
-        .h(z(h))
-        .flex_none()
-        .rounded(z(8.))
-        .overflow_hidden()
-        .cursor_pointer();
-
+    let speaking = app.voice.is_speaking(user);
+    let sb = crate::voice::soundboard::is_user_playing(user);
+    let local_muted = !me && crate::voice::prefs::prefs().lock().user(user).muted;
+    let show_video = f.video && !crate::voice::prefs::prefs().lock().user(user).video_disabled;
+    let background = tile_background(app, user, cx);
+    let video = show_video.then(|| if me { camera_image().filter(|_| !crate::ui::call_menus::self_video_hidden()) } else { remote_image(user).or_else(|| demo_still(user)) }).flatten();
+    let aspect = video.as_ref().and_then(|_| if me { None } else { remote_aspect(user) });
+    let loading = video.is_none() && show_video && !me && crate::voice::call::in_call();
     let look = crate::ui::call_layout::tile_look(rule_w);
-    let pill = |icon: Option<AnyElement>, label: Option<SharedString>| {
-        div()
-            .flex()
-            .flex_initial()
-            .items_center()
-            .gap(z(4.))
-            .min_w_0()
-            .min_h(z(20.))
-            .px(z(8.))
-            .py(z(6.))
-            .rounded(z(8.))
-            .bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
-            .text_color(t(idx::CONTROL_OVERLAY_SECONDARY_TEXT_DEFAULT))
-            .text_size(z(look.name_size.0))
-            .line_height(z(look.name_size.1))
-            .children(icon)
-            .children(label.map(|l| div().min_w_0().text_ellipsis().whitespace_nowrap().child(l)))
-    };
-    let white = t(idx::WHITE);
-
-    let owner = tile.user;
-    let tile_guild = app.sel.guild;
-    let base = if tile.stream {
-        base.on_mouse_down(
-            gpui::MouseButton::Right,
-            cx.listener(move |_, ev: &gpui::MouseDownEvent, _, cx| {
-                STREAM_MENU.with(|m| m.set(Some((owner, ev.position))));
-                cx.notify();
-            }),
-        )
-    } else {
-        base.on_mouse_down(
-            gpui::MouseButton::Right,
-            move |ev: &gpui::MouseDownEvent, window, cx| {
-                cx.stop_propagation();
-                crate::ui::user_menu::open_tile(owner, tile_guild, ev.position, window);
-            },
-        )
-    };
-    let inner = if tile.stream {
-        let skey = stream_key(app, tile.user);
-        let watching = skey.as_ref().is_some_and(|k| app.voice.watching.contains(k));
-        let video = (if me || watching { stream_image(tile.user, me) } else { None }).or_else(|| demo_still(tile.user));
-        let preview = match (&video, &skey) {
-            (None, Some(k)) => {
-                crate::ui::voice_row::fetch_preview(app, k.clone(), cx);
-                crate::ui::voice_row::preview_url(k)
-            }
-            _ => None,
-        };
-        let still: Option<gpui::ImageSource> = video.map(Into::into).or_else(|| preview.map(Into::into));
-        let has_still = still.is_some();
-        let idle_preview = !me && !watching;
-        base.bg(t(if idle_preview { idx::PRIMARY_700 } else { idx::BACKGROUND_BASE_LOWER }))
-            .flex()
-            .items_center()
-            .justify_center()
-            .children(still.map(|src| {
-                let aspect = if me { crate::voice::call::own_stream_frame() } else { crate::voice::call::stream_frame(tile.user.0) }
-                    .filter(|f| f.height > 0)
-                    .map(|f| f.width as f32 / f.height as f32);
-                gpui::img(src).absolute().inset_0().size_full().object_fit(video_fit(in_strip, aspect)).when(idle_preview, |i| i.opacity(STREAM_PREVIEW_OPACITY))
-            }))
-            .map(|d| {
-                if idle_preview {
-                    let small = w < 195.;
-                    let label = if w < 175. { crate::t!("call.watch_short") } else { crate::t!("voice.watch_stream") };
-                    d.child(
-                    div()
-                        .id(SharedString::from(format!("call-watch-{}", tile.user.0)))
-                        .relative()
-                        .flex_none()
-                        .rounded(z(8.))
-                        .border_1()
-                        .border_color(t(idx::CONTROL_SECONDARY_BORDER_DEFAULT))
-                        .bg(t(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
-                        .hover(|s| s.bg(t(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)).border_color(t(idx::CONTROL_SECONDARY_BORDER_HOVER)).text_color(t(idx::CONTROL_SECONDARY_TEXT_HOVER)))
-                        .active(|s| s.bg(t(idx::CONTROL_SECONDARY_BACKGROUND_ACTIVE)).border_color(t(idx::CONTROL_SECONDARY_BORDER_ACTIVE)).text_color(t(idx::CONTROL_SECONDARY_TEXT_ACTIVE)))
-                        .when(small, |d| d.min_w(z(60.)).min_h(z(30.)).px(z(11.)).py(z(3.)).text_size(z(14.)).line_height(z(18.)))
-                        .when(!small, |d| d.min_w(z(100.)).min_h(z(38.)).px(z(15.)).py(z(7.)).text_size(z(16.)).line_height(z(20.)))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(t(idx::CONTROL_SECONDARY_TEXT_DEFAULT))
-                        .child(label)
-                        .on_click(cx.listener({
-                            let skey = skey.clone();
-                            move |a, _, _, cx| {
-                                cx.stop_propagation();
-                                if let Some(k) = skey.clone() {
-                                    drop(a.backend.voice_control(crate::voice::VoiceControl::WatchStream(k)));
-                                }
-                                cx.notify();
-                            }
-                        })),
-                    )
-                } else if has_still {
-                    d
-                } else {
-                    d.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .flex()
-                        .flex_col()
-                        .items_center()
-                        .justify_center()
-                        .gap(z(10.))
-                        .child(
-                            div().w(gpui::relative(0.8)).h(gpui::relative(0.6)).child(
-                                gpui::img(SharedString::from(stream_empty_preview(crate::theme::is_light())))
-                                    .size_full()
-                                    .object_fit(gpui::ObjectFit::Contain),
-                            ),
-                        )
-                        .child(
-                            div()
-                                .text_center()
-                                .text_size(z(14.))
-                                .line_height(z(18.))
-                                .text_color(t(idx::TEXT_DEFAULT))
-                                .child(crate::t!("voice.stream_just_started")),
-                        ),
-                    )
-                }
-            })
-            .child(
-                div()
-                    .absolute()
-                    .top(z(8.))
-                    .right(z(8.))
-                    .px(z(8.))
-                    .rounded(z(4.))
-                    .bg(t(idx::STATUS_DANGER))
-                    .text_size(z(12.))
-                    .line_height(z(16.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(white)
-                    .child(crate::t!("voice.live")),
-            )
-            .when(look.show_name, |d| {
-                let idle = fade < 0.5;
-                let muted = !me && stream_audio(owner).muted;
-                let menu_open = STREAM_MENU.with(Cell::get).is_some_and(|(o, _)| o == owner);
-                let show_mute = stream_mute_shown(me, watching, w, muted);
-                let more = !idle && (hovered || menu_open);
-                let mute_btn = (!idle && show_mute && (hovered || muted || menu_open)).then(|| {
-                    tile_overlay_button(
-                        SharedString::from(format!("call-stream-mute-{}", owner.0)),
-                        if muted { "volume-off" } else { "speaker" },
-                        if muted { crate::t!("call.stream_tile_unmute") } else { crate::t!("call.stream_tile_mute") },
-                        fade,
-                    )
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.stop_propagation();
-                        toggle_stream_mute(owner);
-                        cx.notify();
-                    }))
-                });
-                let more_btn = more.then(|| {
-                    tile_overlay_button(SharedString::from(format!("call-stream-more-{}", owner.0)), "more-horizontal", crate::t!("call.tile_options"), fade).on_click(cx.listener(
-                        move |_, ev: &gpui::ClickEvent, _, cx| {
-                            cx.stop_propagation();
-                            STREAM_MENU.with(|m| m.set(Some((owner, ev.position()))));
-                            cx.notify();
-                        },
-                    ))
-                });
-                d.child(
-                    div()
-                        .absolute()
-                        .left(z(look.inset))
-                        .bottom(z(look.inset))
-                        .right(z(look.inset))
-                        .flex()
-                        .items_end()
-                        .justify_between()
-                        .child(pill(Some(named("golive/screen", 16., white).into_any_element()), Some(name)).opacity(fade))
-                        .child(div().flex().flex_none().items_end().gap(z(8.)).children(more_btn).children(mute_btn)),
-                )
-            })
-    } else {
-        let local_muted = !me && crate::voice::prefs::prefs().lock().user(tile.user).muted;
-        let state_icon = voice_status_icon(f, local_muted).map(|(name, critical)| {
-            let color = if critical { t(idx::ICON_FEEDBACK_CRITICAL) } else { white };
-            named(name, 16., color).into_any_element()
-        });
-        let ring_alpha = crate::ui::voice_panel::speaking_alpha(speaking || sb);
-        let show_video = f.video && !crate::voice::prefs::prefs().lock().user(tile.user).video_disabled;
-        base.bg(tile_background(app, tile.user, cx))
-            .flex()
-            .items_center()
-            .justify_center()
-            .map(|d| match show_video.then(|| if me { camera_image().filter(|_| !crate::ui::call_menus::self_video_hidden()) } else { remote_image(tile.user).or_else(|| demo_still(tile.user)) }).flatten() {
-                Some(img) => {
-                    let aspect = if me { None } else { remote_aspect(tile.user) };
-                    d.bg(t(idx::BACKGROUND_BASE_LOWER)).child(gpui::img(img).absolute().inset_0().size_full().object_fit(video_fit(in_strip, aspect)))
-                }
-                None if show_video && !me && crate::voice::call::in_call() => d.bg(t(idx::BLACK)).child(video_loading()),
-                None => d.child(crate::ui::voice_panel::speaking_deco_avatar(u, look.avatar * crate::theme::zoom(), crate::ui::voice_panel::speaking_plays(speaking))),
-            })
-            .children(crate::ui::voice_effects::overlay(tile.user, w, h))
-            .when(look.show_name, |d| {
-                let badge = crate::ui::call_activity::badge(app, tile.user, rule_w, cx);
-                let keep = state_icon.is_some();
-                let idle = fade < 0.5;
-                let user = tile.user;
-                d.child(
-                    div()
-                        .absolute()
-                        .left(z(look.inset))
-                        .bottom(z(look.inset))
-                        .right(z(look.inset))
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .flex()
-                                .flex_initial()
-                                .min_w_0()
-                                .items_center()
-                                .gap(z(if look.compact { 4. } else { 8. }))
-                                .mr(z(if look.compact { 4. } else { 8. }))
-                                .child(pill(state_icon, (!idle).then_some(name)).opacity(if keep { 1. } else { fade }))
-                                .children(badge.filter(|_| !idle).map(|b| div().flex_initial().min_w_0().opacity(fade).child(b))),
-                        )
-                        .when(!idle && (hovered || (crate::ui::user_menu::is_open() && MORE_USER.with(Cell::get) == Some(user))), |d| {
-                            d.child(
-                                div()
-                                    .id(SharedString::from(format!("call-tile-more-{}", user.0)))
-                                    .flex_none()
-                                    .size(z(32.))
-                                    .rounded(z(8.))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .opacity(fade)
-                                    .bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
-                                    .hover(|s| s.bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER)))
-                                    .tip(crate::t!("call.tile_options"))
-                                    .child(named("more-horizontal", 16., t(idx::CONTROL_OVERLAY_SECONDARY_TEXT_DEFAULT)))
-                                    .on_click(move |ev, window, cx| {
-                                        cx.stop_propagation();
-                                        MORE_USER.with(|m| m.set(Some(user)));
-                                        crate::ui::user_menu::open_tile(user, tile_guild, ev.position(), window);
-                                    }),
-                            )
-                        }),
-                )
-            })
-            .when(ring_alpha > 0.001, |d| {
-                d.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .rounded(z(8.))
-                        .opacity(ring_alpha)
-                        .border(z(2.))
-                        .border_color(t(if sb { idx::BRAND_500 } else { idx::STATUS_SPEAKING }))
-                        .child(div().size_full().rounded(z(6.)).border(z(1.)).border_color(t(idx::BLACK))),
-                )
-            })
-    };
-    inner.into_any_element()
+    let avatar = (video.is_none() && !loading).then(|| crate::ui::voice_panel::speaking_deco_avatar(app.users.get(&user), look.avatar * crate::theme::zoom(), crate::ui::voice_panel::speaking_plays(speaking)));
+    let effect = crate::ui::voice_effects::overlay(user, w, h);
+    let badge = if look.show_name { crate::ui::call_activity::badge(app, user, rule_w, cx) } else { None };
+    UserTile {
+        state_icon: voice_status_icon(f, local_muted),
+        ring_alpha: crate::ui::voice_panel::speaking_alpha(speaking || sb),
+        soundboard: sb,
+        background,
+        video,
+        aspect,
+        loading,
+        avatar,
+        effect,
+        badge,
+    }
 }
 
 #[cfg(test)]
@@ -2018,26 +1530,6 @@ mod overlay_click_tests {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn sampled_previews_match_the_per_pixel_reference() {
-        for (fw, fh) in [(7u32, 5u32), (8, 6), (1, 1), (1281, 721)] {
-            let data: Vec<u8> = (0..fw * fh * 4).map(|i| (i * 31 % 251) as u8).collect();
-            let f = phoenix_voice::media::VideoFrame { width: fw, height: fh, pts_us: 1, data: data.into() };
-            for (step, mirror) in [(2, true), (1, false), (2, false)] {
-                let (w, h) = (fw / step, fh / step);
-                let mut want = Vec::new();
-                for y in 0..h {
-                    for x in 0..w {
-                        let sx = if mirror { w - 1 - x } else { x };
-                        let i = ((y * step * fw + sx * step) * 4) as usize;
-                        want.extend_from_slice(&[f.data[i + 2], f.data[i + 1], f.data[i], f.data[i + 3]]);
-                    }
-                }
-                assert_eq!(super::sample_swapped(&f, step, mirror), Some(want), "{fw}x{fh} {step} {mirror}");
-            }
-        }
-    }
-
-    #[test]
     fn stream_header_quality_follows_the_client() {
         use super::premium_quality;
         use crate::voice::call::StreamQuality;
@@ -2045,15 +1537,6 @@ mod tests {
         assert!(premium_quality(StreamQuality { height: Some(1080), fps: 30 }));
         assert!(premium_quality(StreamQuality { height: Some(720), fps: 60 }));
         assert!(premium_quality(StreamQuality { height: None, fps: 15 }));
-    }
-
-    #[test]
-    fn replaced_video_frames_are_queued_for_atlas_release() {
-        let img = std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(2, 2))]));
-        super::retire(Some((1, img.clone())));
-        super::retire(None);
-        assert_eq!(super::RETIRED.with(|r| r.borrow().0.len()), 1);
-        assert_eq!(std::sync::Arc::strong_count(&img), 2);
     }
 
     #[test]
