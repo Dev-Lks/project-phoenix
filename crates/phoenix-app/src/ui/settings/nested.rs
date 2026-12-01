@@ -9,32 +9,7 @@ use crate::{
 
 type Cx<'a> = Context<'a, PhoenixApp>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Nested {
-    Mfa,
-    Devices,
-    Standing,
-    FamilyCenter,
-}
-
-impl Nested {
-    pub fn title(self) -> SharedString {
-        match self {
-            Self::Mfa => crate::t!("settings.account.mfa"),
-            Self::Devices => crate::t!("settings.devices.title"),
-            Self::Standing => crate::t!("settings.account.status"),
-            Self::FamilyCenter => crate::t!("settings.account.family"),
-        }
-    }
-
-    pub fn sub_index(self) -> usize {
-        match self {
-            Self::Mfa | Self::Devices => 1,
-            Self::Standing => 2,
-            Self::FamilyCenter => 3,
-        }
-    }
-}
+pub use phoenix_settings_ui::state::Nested;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Standing {

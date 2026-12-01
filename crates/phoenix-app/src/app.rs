@@ -483,7 +483,7 @@ impl PhoenixApp {
             revealed: HashSet::new(),
             utc_offset,
             settings: None,
-            prefs: ui::settings::Prefs::load(),
+            prefs: ui::settings::load_prefs(),
             login_ui: Default::default(),
             regions: None,
             _subs: subs,

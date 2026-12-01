@@ -82,92 +82,17 @@ pub fn effective_theme(prefs: &Prefs, os_dark: bool) -> AppTheme {
     }
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct Prefs {
-    pub synced: SyncedSettings,
-    pub local: LocalPrefs,
+pub use phoenix_settings_ui::state::Prefs;
+
+pub fn load_prefs() -> Prefs {
+    let local = LocalPrefs::load();
+    crate::notifications::set_enabled(local.notifications_on());
+    crate::sounds::sync_prefs(&local);
+    crate::voice::dave_key::sync_prefs(&local);
+    Prefs { synced: SyncedSettings::default(), local }
 }
 
-impl Prefs {
-    pub fn load() -> Self {
-        let local = LocalPrefs::load();
-        crate::notifications::set_enabled(local.notifications_on());
-        crate::sounds::sync_prefs(&local);
-        crate::voice::dave_key::sync_prefs(&local);
-        Self { synced: SyncedSettings::default(), local }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Page {
-    #[default]
-    MyAccount,
-    Profiles,
-    DataPrivacy,
-    PrivacySafety,
-    Devices,
-    Connections,
-    Notifications,
-    Keybinds,
-    Language,
-    Appearance,
-    Accessibility,
-    VoiceVideo,
-    Advanced,
-    System,
-    ActivityPrivacy,
-    RegisteredGames,
-    Clips,
-    GameOverlay,
-    Nitro,
-    ServerBoost,
-    Subscriptions,
-    GiftInventory,
-    Billing,
-}
-
-impl Page {
-    pub fn label(self) -> gpui::SharedString {
-        match self {
-            Self::MyAccount => crate::t!("settings.page.my_account"),
-            Self::Profiles => crate::t!("settings.page.profiles"),
-            Self::DataPrivacy => crate::t!("settings.page.privacy"),
-            Self::PrivacySafety => crate::t!("settings.page.content_social"),
-            Self::System => crate::t!("settings.page.system"),
-            Self::ActivityPrivacy => crate::t!("settings.page.activity"),
-            Self::Devices => crate::t!("settings.page.devices"),
-            Self::Connections => crate::t!("settings.page.connections"),
-            Self::Notifications => crate::t!("settings.page.notifications"),
-            Self::Keybinds => crate::t!("settings.page.keybinds"),
-            Self::Language => crate::t!("settings.page.language"),
-            Self::Appearance => crate::t!("settings.page.appearance"),
-            Self::Accessibility => crate::t!("settings.page.accessibility"),
-            Self::VoiceVideo => crate::t!("settings.page.voice_video"),
-            Self::Advanced => crate::t!("settings.page.advanced"),
-            Self::RegisteredGames => crate::t!("sp.games"),
-            Self::Clips => crate::t!("game.clips"),
-            Self::GameOverlay => crate::t!("game.overlay"),
-            Self::Nitro => crate::t!("settings.page.nitro"),
-            Self::ServerBoost => crate::t!("settings.page.server_boost"),
-            Self::Subscriptions => crate::t!("settings.page.subscriptions"),
-            Self::GiftInventory => crate::t!("settings.page.gift_inventory"),
-            Self::Billing => crate::t!("settings.page.billing"),
-        }
-    }
-}
-
-#[cfg(windows)]
-const APPS_NAV: &[Page] = &[Page::RegisteredGames, Page::ActivityPrivacy, Page::Clips, Page::GameOverlay, Page::Connections];
-#[cfg(not(windows))]
-const APPS_NAV: &[Page] = &[Page::RegisteredGames, Page::ActivityPrivacy, Page::Connections];
-
-pub const NAV: &[(&str, &[Page])] = &[
-    ("settings.nav.user", &[Page::MyAccount, Page::DataPrivacy, Page::PrivacySafety, Page::Notifications]),
-    ("settings.nav.billing", &[Page::Nitro, Page::ServerBoost, Page::Subscriptions, Page::GiftInventory, Page::Billing]),
-    ("settings.nav.app", &[Page::VoiceVideo, Page::Appearance, Page::Accessibility, Page::System, Page::Language]),
-    ("settings.nav.apps", APPS_NAV),
-    ("", &[Page::Advanced]),
-];
+pub use phoenix_settings_ui::state::{NAV, Page};
 
 #[derive(Default)]
 pub struct SettingsState {
