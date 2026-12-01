@@ -13,6 +13,7 @@ use crate::ui::avatar;
 pub use phoenix_voice_ui::call::*;
 pub use phoenix_voice_ui::call_controls::*;
 use phoenix_voice_ui::call_bar::bottom_controls;
+use phoenix_voice_ui::call_layers::{LayerBox, focused_layer, grid_layer};
 
 pub(crate) fn schedule_video_refresh(window: &Window, cx: &gpui::App) {
     thread_local! {
@@ -32,7 +33,6 @@ pub(crate) fn schedule_video_refresh(window: &Window, cx: &gpui::App) {
 thread_local! {
     static SPLIT_DRAG: Cell<bool> = const { Cell::new(false) };
     static SPLIT_TOP: Cell<f32> = const { Cell::new(0.) };
-    static IN_STRIP: Cell<bool> = const { Cell::new(false) };
     static DRAWN: std::cell::RefCell<Vec<(Id, bool, f32, f32)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
@@ -412,9 +412,9 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     } else if stage && tiles.is_empty() {
         stage_layer(crate::ui::stage::empty_state())
     } else if let Some(fi) = focused {
-        focused_layer(app, &tiles, fi, gw, gh, fade, cx)
+        focused_layer(app, &tiles, fi, focus_aspect(app, &tiles[fi]), LayerBox { w: gw, h: gh, fade }, &render_tile, cx)
     } else {
-        grid_layer(app, &tiles, gw, gh, fade, cx)
+        grid_layer(app, &tiles, LayerBox { w: gw, h: gh, fade }, &render_tile, cx)
     };
     report_video_view(app, members(app, ch), focused.and_then(|i| tiles.get(i)), zoom * window.scale_factor());
 
@@ -1027,88 +1027,13 @@ fn header_status(app: &PhoenixApp, channel: Id, cx: &mut Context<PhoenixApp>) ->
     )
 }
 
-fn grid_layer(app: &PhoenixApp, tiles: &[Tile], gw: f32, gh: f32, fade: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let n = tiles.len();
-    let g = crate::ui::call_layout::grid(n, gw, gh);
-    let (tw, th) = (g.tile_w, g.tile_h());
-    let spare = g.top - crate::ui::call_layout::GRID_PAD_Y;
-    div()
-        .id("call-grid")
-        .absolute()
-        .top_0()
-        .left_0()
-        .w(z(gw))
-        .h(z(gh))
-        .overflow_y_scroll()
-        .pt(z(g.top))
-        .pb(z(crate::ui::call_layout::GRID_PAD_Y + spare - 8.))
-        .px(z(8.))
-        .flex()
-        .flex_col()
-        .children(tiles.chunks(g.columns.max(1)).enumerate().map(|(r, row)| {
-            div().flex_none().flex().justify_center().children(row.iter().enumerate().map(|(c, tile)| {
-                let i = r * g.columns + c;
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .when(g.pad_column, |d| d.px(z(2.)))
-                    .when(!g.last_column(i, n), |d| d.mr(z(8.)))
-                    .when(!g.last_row(i), |d| d.mb(z(8.)))
-                    .child(render_tile(app, tile, tw, th, tw, fade, cx))
-            }))
-        }))
-        .into_any_element()
-}
-
-fn focused_layer(app: &PhoenixApp, tiles: &[Tile], fi: usize, gw: f32, gh: f32, fade: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    use crate::ui::call_layout as cl;
-    let open = strip_open();
-    let rest: Vec<&Tile> = tiles.iter().enumerate().filter(|(i, _)| *i != fi).map(|(_, t)| t).collect();
-    let ft = &tiles[fi];
-    let aspect = if ft.stream {
+fn focus_aspect(app: &PhoenixApp, ft: &Tile) -> f32 {
+    if ft.stream {
         let frame = if ft.user == app.me.id { crate::voice::call::own_stream_frame() } else { crate::voice::call::stream_frame(ft.user.0) };
         frame.filter(|f| f.width > 0 && f.height > 0).map_or(16. / 9., |f| f.width as f32 / f.height as f32)
     } else {
         16. / 9.
-    };
-    let f = cl::focus(gw, gh, aspect, open, rest.len());
-    let strip_shown = f.strip.is_some();
-    div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .w(z(gw))
-        .h(z(gh))
-        .child(div().absolute().left(z(f.x)).top(z(f.y)).child(render_tile(app, ft, f.w, f.h, gw, fade, cx)))
-        .children(f.strip.map(|s| {
-            IN_STRIP.with(|c| c.set(true));
-            let strip = div()
-                .absolute()
-                .left(z(cl::STRIP_GAP))
-                .right(z(cl::STRIP_GAP))
-                .top(z(s.top))
-                .h(z(cl::STRIP_TILE_H))
-                .flex()
-                .justify_center()
-                .children(rest.iter().take(s.count).enumerate().map(|(i, tile)| {
-                    div()
-                        .flex_none()
-                        .when(i > 0, |d| d.ml(z(cl::STRIP_GAP)))
-                        .child(render_tile(app, tile, s.tile_w, cl::STRIP_TILE_H, s.rule_w, fade, cx))
-                }));
-            IN_STRIP.with(|c| c.set(false));
-            strip
-        }))
-        .child(strip_button(open && strip_shown, f.action_top, fade, cx))
-        .into_any_element()
-}
-
-fn strip_button(open: bool, top: f32, fade: f32, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    div().absolute().left_0().right_0().top(z(top)).flex().justify_center().opacity(fade).child(participants_pill(open).on_click(cx.listener(|_, _, _, cx| {
-        set_strip_open(!strip_open());
-        cx.notify();
-    })))
+    }
 }
 
 const STREAM_PREVIEW_OPACITY: f32 = 0.15;
@@ -1715,7 +1640,7 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
     }
     let u = app.users.get(&tile.user);
     let me = tile.user == app.me.id;
-    let in_strip = IN_STRIP.with(|c| c.get());
+    let in_strip = phoenix_voice_ui::call_layers::in_strip();
     DRAWN.with(|d| d.borrow_mut().push((tile.user, tile.stream, w, h)));
     let mut f = crate::ui::voice_panel::flags(tile.user);
     if me {
