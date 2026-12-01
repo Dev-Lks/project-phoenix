@@ -7,7 +7,9 @@ pub mod fonts;
 pub mod markdown;
 pub mod plaintext;
 pub mod richtext;
+pub mod runs;
 pub mod search_highlight;
+pub mod simple_embed;
 
 #[cfg(all(test, target_os = "linux"))]
 #[used]

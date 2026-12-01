@@ -9,6 +9,7 @@ pub mod call_room;
 pub mod call_screen;
 pub mod call_tile;
 pub mod call_toasts;
+pub mod call_toasts_view;
 pub mod effects;
 pub mod go_live;
 pub mod go_live_modal;

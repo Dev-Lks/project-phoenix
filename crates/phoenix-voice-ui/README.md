@@ -20,6 +20,8 @@ Voice and call UI components: call view layout, call toasts, activities, Go Live
 
 `stage.rs` holds the Stage permission math. `stage_view.rs` renders the Stage channel (audience sidebar, start screen, header pieces, bottom tray, leave menu) generically over `H: StageHost`, a trait defined there and implemented by `PhoenixApp` in `ui/stage.rs`.
 
+`call_toasts_view.rs` renders the chat toasts of a call (one line previews, stickers, reply placeholders and their trailing icons) over `H: ToastHost`, implemented by `PhoenixApp` in `ui/call_toasts.rs`.
+
 ## Dependencies
 
 - Uses: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui` (fuzzy match), `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session` (stream quality and viewers), `gpui-component` (audience search input).

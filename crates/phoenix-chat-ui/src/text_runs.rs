@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use gpui::TextRun;
+pub use phoenix_text::runs::slice_runs;
 
 pub fn words(text: &str, range: Range<usize>) -> Vec<Range<usize>> {
     let mut out = Vec::new();
@@ -22,18 +22,3 @@ pub fn words(text: &str, range: Range<usize>) -> Vec<Range<usize>> {
     out
 }
 
-pub fn slice_runs(runs: &[TextRun], range: Range<usize>) -> Vec<TextRun> {
-    let mut out = Vec::new();
-    let mut pos = 0;
-    for r in runs {
-        let (s, e) = (pos, pos + r.len);
-        pos = e;
-        let (a, b) = (s.max(range.start), e.min(range.end));
-        if a < b {
-            let mut n = r.clone();
-            n.len = b - a;
-            out.push(n);
-        }
-    }
-    out
-}

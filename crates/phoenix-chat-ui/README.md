@@ -28,6 +28,8 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 
 ## Host traits
 
+- `mosaic::MosaicHost` renders the image and video mosaic of a message (row shapes, cell sizes, spoilers, players); the app supplies alt text badges, the GIF favorite star and the media action bar.
+- `slash_state::SlashHost` holds the slash command state (command cache, selection, autocomplete) and drives the command list, the options bar, key handling and submit checks; the app fetches commands, sends autocomplete requests and runs the command.
 - `system_view::SysHost: AppHost` renders system message lines (author chip, links, bot tag).
 - `intro::IntroHost: AppHost` renders the start of a channel, DM or group DM (welcome text, mutual servers, friend and block buttons).
 - `header::ChatHeaderHost: IntroHost + ChatHost + FriendsHost` renders the channel header (icon or avatar, thread breadcrumb, topic, call, pin, bell, members and search buttons), the slim header of a voice channel chat and the discovery notice under it.
