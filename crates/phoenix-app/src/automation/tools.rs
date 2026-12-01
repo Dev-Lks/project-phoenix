@@ -412,7 +412,7 @@ fn navigate(cx: &Ctx, route: &str, app: &mut App) -> Result<Value, String> {
     }
     cx.app.update(app, |a, cx| {
         a.settings = None;
-        a.open_deep_link(&url, cx)
+        crate::deeplink::open_deep_link(a, &url, cx)
     });
     Ok(json!({ "route": url }))
 }

@@ -1,168 +1,37 @@
 use std::time::Instant;
 
 use gpui::{Context, SharedString};
-use phoenix_nav_ui::rail_host::RailEntry;
 
 use crate::{
     app::PhoenixApp,
-    model::{Guild, Id},
+    model::Id,
     ui::rail_dnd::{self, RailDrop, RailNode},
 };
 
 pub use phoenix_nav_ui::rail::*;
+pub use phoenix_nav_ui::rail_model::*;
 pub use phoenix_nav_ui::rail_view::render;
 
-enum RailItem<'a> {
-    Guild(&'a Guild),
-    Folder { id: u64, name: SharedString, color: u32, guilds: Vec<&'a Guild>, open: bool },
-}
-
-fn rail(app: &PhoenixApp) -> Vec<RailItem<'_>> {
-    let by_id = |g: Id| app.guilds.iter().find(|x| x.id == g);
-    let in_folders: std::collections::HashSet<Id> =
-        app.nav.folders.iter().flat_map(|f| f.guilds.iter().copied()).collect();
-    let mut out: Vec<RailItem> =
-        app.guilds.iter().filter(|g| !in_folders.contains(&g.id)).map(RailItem::Guild).collect();
-    for f in &app.nav.folders {
-        let guilds: Vec<&Guild> = f.guilds.iter().filter_map(|g| by_id(*g)).collect();
-        match f.id {
-            Some(id) if !guilds.is_empty() => {
-                let name = f.name.clone().unwrap_or_else(|| {
-                    guilds.iter().map(|g| g.name.as_ref()).collect::<Vec<_>>().join(", ").into()
-                });
-                out.push(RailItem::Folder {
-                    id,
-                    name,
-                    color: f.color.filter(|c| *c != 0).unwrap_or(FOLDER_DEFAULT),
-                    open: app.nav.expanded_folders.contains(&id),
-                    guilds,
-                });
-            }
-            _ => out.extend(guilds.into_iter().map(RailItem::Guild)),
-        }
+impl RailSource for PhoenixApp {
+    fn nav_state(&self) -> &crate::ui::home::data::NavState {
+        &self.nav
     }
-    out
-}
 
-pub fn flat_guild_order(app: &PhoenixApp) -> Vec<Id> {
-    rail(app)
-        .into_iter()
-        .flat_map(|item| match item {
-            RailItem::Guild(g) => vec![g.id],
-            RailItem::Folder { guilds, .. } => guilds.iter().map(|g| g.id).collect(),
-        })
-        .collect()
-}
-
-pub(crate) fn collect_guild_tooltip(app: &PhoenixApp, g: &Guild) -> GuildTooltipState {
-    let prefs = app.backend.notify_prefs();
-    let guild_muted = prefs.as_ref().is_some_and(|p| p.is_guild_muted(Some(g.id.0)));
-    let Some(chans) = app.guild_channels.get(&g.id) else {
-        return GuildTooltipState { muted: guild_muted, ..Default::default() };
-    };
-    let connected = app.vc.voice_channel.is_some_and(|v| chans.contains(&v));
-    let flags = crate::ui::voice_panel::flags;
-    let me = app.me.id;
-    let self_stream = connected && (crate::ui::go_live::live(app) || flags(me).stream);
-    let mut participants = Vec::new();
-    for ch in chans.iter().filter_map(|c| app.channels.get(c)) {
-        if ch.voice_users.is_empty() {
-            continue;
-        }
-        let eligible = ch.kind != crate::model::ChannelKind::Stage && g.afk_channel != Some(ch.id);
-        let channel_muted = prefs.as_ref().is_some_and(|p| p.is_channel_muted(Some(g.id.0), ch.id.0));
-        for &u in &ch.voice_users {
-            let hidden_user = app.nav.is_blocked(u) || app.nav.is_ignored(u);
-            let streaming = flags(u).stream || (u == me && self_stream);
-            participants.push(TooltipParticipant { user: u, eligible, channel_muted, hidden_user, streaming });
-        }
+    fn vc(&self) -> &phoenix_backend::state::voice::VoiceSlice {
+        &self.vc
     }
-    let live = crate::guild_live::get(g.id.0);
-    let mut activity_users = Vec::new();
-    for a in live.activities.values() {
-        for &u in &a.users {
-            if !hidden(app, u) {
-                activity_users.push(Id(u));
-            }
-        }
+
+    fn guild_channel_ids(&self, guild: Id) -> Option<&[Id]> {
+        self.guild_channels.get(&guild).map(Vec::as_slice)
     }
-    guild_tooltip_state(guild_muted, &participants, &activity_users)
-}
 
-pub fn guild_media(app: &PhoenixApp, g: &Guild) -> MediaState {
-    let Some(chans) = app.guild_channels.get(&g.id) else { return MediaState::default() };
-    let flags = crate::ui::voice_panel::flags;
-    if let Some(v) = app.vc.voice_channel.filter(|v| chans.contains(v)) {
-        let users = app.channels.get(&v).map(|c| c.voice_users.as_slice()).unwrap_or_default();
-        let me = app.me.id;
-        let here = Here {
-            channel_has_video: users.iter().any(|u| flags(*u).video),
-            self_stream: crate::ui::go_live::live(app) || flags(me).stream,
-        };
-        let stage = app.channels.get(&v).is_some_and(|c| c.kind == crate::model::ChannelKind::Stage);
-        let live = crate::guild_live::get(g.id.0);
-        return media_state(Some(here), false, &[])
-            .with_live(&live, false, Some((v.0, stage)), |_| true)
-            .with_activities(&live, false, |u| hidden(app, u), |_| true);
+    fn rail_dm_ids(&self) -> &[Id] {
+        &self.dms
     }
-    let live = crate::guild_live::get(g.id.0);
-    let quiet = live.stages.is_empty() && live.events.is_empty() && live.activities.is_empty();
-    if quiet && chans.iter().filter_map(|c| app.channels.get(c)).all(|ch| ch.voice_users.is_empty()) {
-        return MediaState::default();
+
+    fn call_users(&self, dm: Id) -> &[Id] {
+        self.parity.call_users.get(&dm).map(Vec::as_slice).unwrap_or_default()
     }
-    let prefs = app.backend.notify_prefs();
-    let guild_muted = prefs.as_ref().is_some_and(|p| p.is_guild_muted(Some(g.id.0)));
-    let mut presences = Vec::new();
-    for ch in chans.iter().filter_map(|c| app.channels.get(c)) {
-        if ch.voice_users.is_empty() {
-            continue;
-        }
-        let eligible = ch.kind != crate::model::ChannelKind::Stage && g.afk_channel != Some(ch.id);
-        let channel_muted = prefs.as_ref().is_some_and(|p| p.is_channel_muted(Some(g.id.0), ch.id.0));
-        for &u in &ch.voice_users {
-            let hidden_user = app.nav.is_blocked(u) || app.nav.is_ignored(u);
-            presences.push(Presence { eligible, channel_muted, hidden_user, flags: flags(u) });
-        }
-    }
-    let visible = |c: u64| chans.contains(&crate::model::Id(c));
-    media_state(None, guild_muted, &presences)
-        .with_live(&live, guild_muted, None, visible)
-        .with_activities(&live, guild_muted, |u| hidden(app, u), |c| activity_channel(app, crate::model::Id(c)))
-}
-
-fn hidden(app: &PhoenixApp, u: u64) -> bool {
-    app.nav.is_blocked(crate::model::Id(u)) || app.nav.is_ignored(crate::model::Id(u))
-}
-
-const USE_EMBEDDED_ACTIVITIES: u64 = 1 << 39;
-
-fn activity_channel(app: &PhoenixApp, id: crate::model::Id) -> bool {
-    use crate::model::ChannelKind;
-    let Some(ch) = app.channels.get(&id) else { return false };
-    let top_level = ch.parent.and_then(|p| app.channels.get(&p)).is_none_or(|p| p.kind == ChannelKind::Category);
-    let vocal = matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage);
-    let launchable = top_level
-        && matches!(ch.kind, ChannelKind::Text | ChannelKind::Voice)
-        && app.backend.channel_permissions(id).is_none_or(|p| p & USE_EMBEDDED_ACTIVITIES != 0);
-    vocal || launchable || !top_level
-}
-
-pub fn folder_media(app: &PhoenixApp, guilds: &[&Guild]) -> MediaState {
-    guilds
-        .iter()
-        .map(|g| guild_media(app, g))
-        .find(|s| s.connected)
-        .map(|s| MediaState { audio: !s.video, live_stage: false, active_event: false, activity: false, ..s })
-        .unwrap_or_default()
-}
-
-
-pub fn dm_media(app: &PhoenixApp, id: Id) -> MediaState {
-    let here = app.vc.voice_channel == Some(id);
-    let tracked = here || app.sel.channel == Some(id);
-    let users: Vec<crate::model::VoiceFlags> =
-        app.parity.call_users.get(&id).into_iter().flatten().map(|u| crate::ui::voice_panel::flags(*u)).collect();
-    dm_media_state(here, tracked, here && crate::ui::go_live::live(app), &users)
 }
 
 pub(crate) fn on_home_click(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
@@ -214,54 +83,4 @@ impl PhoenixApp {
             }
         });
     }
-}
-
-
-thread_local! {
-    static RAIL: std::cell::RefCell<Option<(u64, Vec<RailEntry>)>> = const { std::cell::RefCell::new(None) };
-}
-
-fn rail_fingerprint(app: &PhoenixApp) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    for g in &app.guilds {
-        g.id.hash(&mut h);
-        g.name.as_ref().hash(&mut h);
-    }
-    for f in &app.nav.folders {
-        f.id.hash(&mut h);
-        f.name.as_ref().map(|n| n.as_ref()).hash(&mut h);
-        f.color.hash(&mut h);
-        f.guilds.hash(&mut h);
-        f.id.is_some_and(|id| app.nav.expanded_folders.contains(&id)).hash(&mut h);
-    }
-    h.finish()
-}
-
-pub(crate) fn rail_entries(app: &PhoenixApp) -> Vec<RailEntry> {
-    let key = rail_fingerprint(app);
-    if let Some(hit) = RAIL.with_borrow(|c| c.as_ref().filter(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
-        return hit;
-    }
-    let out = build_rail_entries(app);
-    RAIL.with_borrow_mut(|c| *c = Some((key, out.clone())));
-    out
-}
-
-fn build_rail_entries(app: &PhoenixApp) -> Vec<RailEntry> {
-    rail(app)
-        .into_iter()
-        .map(|item| match item {
-            RailItem::Guild(g) => RailEntry::Guild(g.id),
-            RailItem::Folder { id, name, color, guilds, open } => RailEntry::Folder { id, name, color, guilds: guilds.iter().map(|g| g.id).collect(), open },
-        })
-        .collect()
-}
-
-pub(crate) fn unread_dm_ids(app: &PhoenixApp) -> Vec<Id> {
-    let call_dm = app.vc.voice_channel.filter(|v| app.channels.get(v).is_some_and(|c| c.guild.is_none()));
-    let requests = |d: Id| app.nav.message_requests.contains(&d) || app.nav.spam_requests.contains(&d);
-    let prefs = app.backend.notify_prefs();
-    let favorite = |d: Id| prefs.as_ref().is_some_and(|p| p.is_messages_favorite(d.0));
-    rail_dm_ids(&app.dms, |d| app.channels.get(&d).map(|c| c.mentions), requests, favorite, call_dm)
 }

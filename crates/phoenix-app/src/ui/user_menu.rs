@@ -1,237 +1,114 @@
-use std::{cell::RefCell, rc::Rc};
+use std::rc::Rc;
 
-use gpui::{AnyElement, App, ClickEvent, Context, Pixels, Point, Window};
+use gpui::{Context, Entity, Pixels, Point, SharedString, Window};
 
 use crate::{
     app::PhoenixApp,
-    model::Id,
+    model::{Id, Role},
     ui::{
         context_menu::{self, MenuItem},
         home::data::{NavEvent, NavReply, NavRequest, RelAction, Relationship, RelationshipKind},
     },
 };
 
-const MANAGE_ROLES: u64 = 1 << 28;
-const MANAGE_NICKNAMES: u64 = 1 << 27;
-const ROLE_DEFAULT: u32 = 0x99AAB5;
+pub use phoenix_menus_ui::user_menu::*;
 
-type Act = Rc<dyn Fn(&mut PhoenixApp, &ClickEvent, &mut Window, &mut Context<PhoenixApp>)>;
-
-#[derive(Clone, Copy)]
-struct Open {
-    user: Id,
-    guild: Option<Id>,
-    pos: Point<Pixels>,
-    tile: bool,
-}
-
-thread_local! {
-    static OPEN: RefCell<Option<Open>> = const { RefCell::new(None) };
-}
-
-pub fn is_open() -> bool {
-    OPEN.with(|o| o.borrow().is_some())
-}
-
-pub fn close() -> bool {
-    OPEN.with(|open| open.borrow_mut().take().is_some())
-}
-
-pub fn open(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window) {
-    OPEN.with(|o| *o.borrow_mut() = Some(Open { user, guild, pos, tile: false }));
-    window.refresh();
-}
-
-pub fn open_tile(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window) {
-    OPEN.with(|o| *o.borrow_mut() = Some(Open { user, guild, pos, tile: true }));
-    window.refresh();
-}
-
-pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let o = OPEN.with(|o| *o.borrow())?;
-    let e = cx.entity();
-    let me = o.user == app.me.id;
-    let act = |label: gpui::SharedString, f: Act| {
-        let e = e.clone();
-        MenuItem::action(label, None, move |ev, w, cx: &mut App| e.update(cx, |a, cx| f(a, ev, w, cx)))
-    };
-    let (u, g) = (o.user, o.guild);
-    let dismiss: context_menu::Dismiss = Rc::new(|w, _| {
-        OPEN.with(|o| *o.borrow_mut() = None);
-        w.refresh();
-    });
-    if !me && !app.users.contains_key(&u) {
-        let copy = MenuItem::action(crate::t!("common.copy_user_id"), Some(crate::icons::path("id")), move |_, _, cx: &mut App| {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(u.0.to_string()))
-        });
-        return Some(context_menu::render(o.pos, vec![copy], dismiss));
-    }
-    let voice = crate::actions::user::voice_items(app, u, g, &e);
-    let mut items = Vec::new();
-    if let Some(w) = voice.watch {
-        items.push(w);
-        items.push(MenuItem::Separator);
-    }
-    items.push(act(crate::t!("menu.profile"), Rc::new(move |a, _, _, cx| a.open_profile_modal(u, cx))));
-    if app.sel.channel.is_some() {
-        items.push(act(
-            crate::t!("menu.mention"),
-            Rc::new(move |a, _, w, cx| crate::ui::chat::rich_input::insert_mention(a, format!("<@{}>", u.0), w, cx)),
-        ));
-    }
-    if !me {
-        items.push(act(crate::t!("menu.send_message"), Rc::new(move |a, _, _, cx| a.message_user(u, cx))));
-    }
-    let rel = app.nav.relationship(u).map(|r| r.kind);
-    let friend = rel == Some(crate::ui::home::data::RelationshipKind::Friend);
-    let blocked = rel == Some(crate::ui::home::data::RelationshipKind::Blocked);
-    let bot = app.users.get(&u).is_some_and(|x| x.bot);
-    if !me && !bot && !blocked {
-        items.push(act(crate::t!("menu.call"), Rc::new(move |a, _, _, cx| a.open_call_ui(u, cx))));
-    }
-    if !me && !app.prefs.local.streamer_hides_info() {
-        items.push(
-            act(crate::t!(crate::actions::user::note_label(app, u)), Rc::new(move |a, ev, w, cx| a.open_profile(u, g, ev.position(), w, cx)))
-                .with_subtext(crate::t!("menu.note_subtext")),
-        );
-    }
-    if !me && friend {
-        let has = app.nav.relationship(u).is_some_and(|r| r.nickname.is_some());
-        items.push(act(crate::ui::modals::nickname::friend_title(has), Rc::new(move |a, _, _, cx| a.open_friend_nickname(u, cx))));
-    }
-    let in_voice = app.channels.values().any(|c| c.kind != crate::model::ChannelKind::Category && c.voice_users.contains(&u));
-    items.push(MenuItem::Separator);
-    if in_voice {
-        let local = crate::ui::voice_panel::user_menu_items(app, u, o.tile, cx);
-        if me {
-            items.extend(local.into_iter().take(2));
-        } else {
-            items.extend(local);
+impl UserMenuHost for PhoenixApp {
+    fn relation(&self, user: Id) -> UserRelation {
+        let r = self.nav.relationship(user);
+        let kind = r.map(|r| r.kind);
+        UserRelation {
+            friend: kind == Some(RelationshipKind::Friend),
+            blocked: kind == Some(RelationshipKind::Blocked),
+            nicknamed: r.is_some_and(|r| r.nickname.is_some()),
+            pending: self.nav.pending_friend_actions.contains(&user),
         }
     }
-    if let Some(gid) = g {
-        if me {
-            items.push(act(crate::t!("menu.edit_server_profile"), Rc::new(move |a, _, _, cx| a.open_server_profile(gid, cx))));
-        } else if crate::ui::inbox::has_perm(app.backend.guild_permissions(gid), MANAGE_NICKNAMES) {
-            items.push(act(crate::t!("menu.change_nickname"), Rc::new(move |a, _, _, cx| a.open_nickname(gid, Some(u), cx))));
-        }
+
+    fn user_known(&self, user: Id) -> bool {
+        self.users.contains_key(&user)
     }
-    if g.is_some() {
-        let ch = app.sel.channel.filter(|c| app.channels.get(c).is_some_and(|c| c.guild == g));
-        if ch.is_some() {
-            crate::ui::chat::slash::ensure_loaded(app, cx);
-        }
-        let cmds = if ch.is_some() { crate::ui::chat::slash::user_commands(app, cx) } else { Vec::new() };
-        let apps: Vec<MenuItem> = match ch {
-            Some(ch) if !cmds.is_empty() => cmds
-                .into_iter()
-                .map(|c| {
-                    let ee = e.clone();
-                    let icon = crate::ui::chat::slash::app_icon(&c, 20.);
-                    let label: gpui::SharedString = c.name.clone().into();
-                    let run: context_menu::Handler = Rc::new(move |_, w, cx| {
-                        let c = c.clone();
-                        OPEN.with(|o| *o.borrow_mut() = None);
-                        w.refresh();
-                        ee.update(cx, |a, cx| crate::ui::chat::slash::run_message_command(a, c, ch, u, cx))
-                    });
-                    MenuItem::leading(label, icon, None, Some(run))
-                })
-                .collect(),
-            _ => vec![MenuItem::disabled(crate::t!("menu.apps_none"), None)],
-        };
-        items.push(MenuItem::submenu_with_icon(crate::t!("menu.apps"), "apps", apps));
+
+    fn user_is_bot(&self, user: Id) -> bool {
+        self.users.get(&user).is_some_and(|x| x.bot)
     }
-    if !me {
-        if !bot {
-            let invites: Vec<MenuItem> = app
-                .guilds
-                .iter()
-                .filter(|x| Some(x.id) != g)
-                .map(|x| {
-                    let gid = x.id;
-                    act_owned(&e, x.name.clone(), Rc::new(move |a, _, _, cx| a.open_invite_people(gid, cx)))
-                })
-                .collect();
-            if !invites.is_empty() {
-                items.push(MenuItem::submenu(crate::t!("menu.invite_to_server"), invites));
-            }
-        }
-        if !bot {
-            match rel.unwrap_or(RelationshipKind::None) {
-                RelationshipKind::Friend => items.push(act(crate::t!("menu.remove_friend"), Rc::new(move |a, _, _, cx| a.confirm_remove_friend(u, cx)))),
-                _ if app.nav.pending_friend_actions.contains(&u) => items.push(MenuItem::disabled(crate::t!("friends.request_sent_menu"), None)),
-                RelationshipKind::Blocked => items.push(MenuItem::disabled(crate::t!("friends.add"), None)),
-                RelationshipKind::Incoming | RelationshipKind::Outgoing | RelationshipKind::None => {
-                    items.push(act(crate::t!("friends.add"), Rc::new(move |a, _, _, cx| a.friend_menu_action(u, cx))))
-                }
-            }
-        }
-        if blocked {
-            items.push(act(
-                crate::t!("friends.unblock"),
-                Rc::new(move |a, _, _, cx| a.relationship_action(u, RelAction::Remove, cx)),
-            ));
-        } else {
-            let ign = if crate::actions::user::is_ignored(u) { "menu.unignore" } else { "menu.ignore" };
-            items.push(act(crate::t!(ign), Rc::new(move |a, _, _, cx| a.request_ignore(u, cx))));
-            items.push(MenuItem::danger(crate::t!("menu.block"), None, {
-                let e = e.clone();
-                move |_, _, cx: &mut App| e.update(cx, |a, cx| a.confirm_block(u, cx))
-            }));
-        }
+
+    fn user_in_voice(&self, user: Id) -> bool {
+        self.channels.values().any(|c| c.kind != crate::model::ChannelKind::Category && c.voice_users.contains(&user))
     }
-    if let Some(gid) = g {
-        let manage = crate::ui::inbox::has_perm(app.backend.guild_permissions(gid), MANAGE_ROLES);
-        let has: Vec<crate::model::Id> =
-            app.members.get(&gid).and_then(|m| m.iter().find(|m| m.user == u)).map(|m| m.roles.clone()).unwrap_or_default();
-        let mut roles: Vec<&crate::model::Role> = app.roles.get(&gid).into_iter().flatten().filter(|r| r.id != gid && (manage || has.contains(&r.id))).collect();
-        roles.sort_by_key(|r| -r.position);
-        let rows: Vec<MenuItem> = roles
+
+    fn streamer_hides_info(&self) -> bool {
+        self.prefs.local.streamer_hides_info()
+    }
+
+    fn note_label(&self, user: Id) -> &'static str {
+        crate::actions::user::note_label(self, user)
+    }
+
+    fn friend_nickname_title(nicknamed: bool) -> SharedString {
+        crate::ui::modals::nickname::friend_title(nicknamed)
+    }
+
+    fn can_manage_role(&self, guild: Id, role: &Role) -> bool {
+        crate::actions::user::can_manage_role(self, guild, role)
+    }
+
+    fn voice_menu(&self, user: Id, guild: Option<Id>, e: &Entity<Self>) -> VoiceMenu {
+        let v = crate::actions::user::voice_items(self, user, guild, e);
+        VoiceMenu { watch: v.watch, mods: v.mods }
+    }
+
+    fn local_voice_items(&self, user: Id, tile: bool, cx: &mut Context<Self>) -> Vec<MenuItem> {
+        crate::ui::voice_panel::user_menu_items(self, user, tile, cx)
+    }
+
+    fn app_command_items(&self, e: &Entity<Self>, user: Id, guild: Id, dismiss: context_menu::Dismiss, cx: &mut Context<Self>) -> Vec<MenuItem> {
+        let Some(ch) = self.sel.channel.filter(|c| self.channels.get(c).is_some_and(|c| c.guild == Some(guild))) else { return Vec::new() };
+        crate::ui::chat::slash::ensure_loaded(self, cx);
+        crate::ui::chat::slash::user_commands(self, cx)
             .into_iter()
-            .filter_map(|r| {
-                let e = e.clone();
-                let (role, on) = (r.id, has.contains(&r.id));
-                let locked = !crate::actions::user::can_manage_role(app, gid, r);
-                if locked && !on {
-                    return None;
-                }
-                let row = MenuItem::check(r.name.clone(), on, move |_, _, cx: &mut App| {
-                    e.update(cx, |a, cx| a.set_member_role(gid, u, role, !on, cx))
-                })
-                .with_dot(r.color.unwrap_or(ROLE_DEFAULT));
-                Some(if locked { row.as_disabled() } else { row })
+            .map(|c| {
+                let ee = e.clone();
+                let dismiss = dismiss.clone();
+                let icon = crate::ui::chat::slash::app_icon(&c, 20.);
+                let label: SharedString = c.name.clone().into();
+                let run: context_menu::Handler = Rc::new(move |_, w, cx| {
+                    let c = c.clone();
+                    dismiss(w, cx);
+                    ee.update(cx, |a, cx| crate::ui::chat::slash::run_message_command(a, c, ch, user, cx))
+                });
+                MenuItem::leading(label, icon, None, Some(run))
             })
-            .collect();
-        if !rows.is_empty() {
-            items.push(MenuItem::Separator);
-            items.push(MenuItem::submenu(crate::t!("menu.roles"), rows));
-        }
+            .collect()
     }
-    let mut moderation = crate::ui::inbox::moderation_items(app, u, g, &e);
-    if !voice.mods.is_empty() {
-        let at = if moderation.is_empty() {
-            moderation.push(MenuItem::Separator);
-            1
-        } else {
-            let has_mod_view = moderation.get(1).is_some_and(|m| matches!(m, MenuItem::Action { danger: false, .. }));
-            1 + has_mod_view as usize
-        };
-        moderation.splice(at..at, voice.mods);
-    }
-    items.extend(moderation);
-    if app.prefs.synced.developer_mode {
-        items.push(MenuItem::Separator);
-        items.push(MenuItem::action(crate::t!("common.copy_user_id"), Some(crate::icons::path("id")), move |_, _, cx: &mut App| {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(u.0.to_string()))
-        }));
-    }
-    Some(context_menu::render(o.pos, items, dismiss))
-}
 
-fn act_owned(e: &gpui::Entity<PhoenixApp>, label: gpui::SharedString, f: Act) -> MenuItem {
-    let e = e.clone();
-    MenuItem::action(label, None, move |ev, w, cx: &mut App| e.update(cx, |a, cx| f(a, ev, w, cx)))
+    fn moderation_items(&self, user: Id, guild: Option<Id>, e: &Entity<Self>) -> Vec<MenuItem> {
+        crate::ui::inbox::moderation_items(self, user, guild, e)
+    }
+
+    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_profile_modal(self, user, cx);
+    }
+
+    fn open_profile_at(&mut self, user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        PhoenixApp::open_profile(self, user, guild, pos, window, cx);
+    }
+
+    fn message_user(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::message_user(self, user, cx);
+    }
+
+    fn open_friend_nickname(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_friend_nickname(self, user, cx);
+    }
+
+    fn open_nickname(&mut self, guild: Id, user: Option<Id>, cx: &mut Context<Self>) {
+        PhoenixApp::open_nickname(self, guild, user, cx);
+    }
+
+    fn friend_menu_action(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::friend_menu_action(self, user, cx);
+    }
 }
 
 impl PhoenixApp {

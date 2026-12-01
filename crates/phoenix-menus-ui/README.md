@@ -23,3 +23,4 @@ Context menus and member list pieces that do not need `PhoenixApp`.
 ## Owner zone
 
 Menus. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+- `user_menu`: the user context menu, generic over `UserMenuHost: MenusHost`.

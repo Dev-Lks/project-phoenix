@@ -72,7 +72,7 @@ fn accept(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let Some((code, preview)) = taken else { return };
     if let Some(t) = member_route(app, &preview) {
         close_modal();
-        app.route_when_ready(t, cx);
+        crate::deeplink::route_when_ready(app, t, cx);
         cx.notify();
         return;
     }
@@ -80,7 +80,7 @@ fn accept(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         Ok(_) => {
             close_if(&code);
             if let Some(t) = joined_route(&preview) {
-                this.route_when_ready(t, cx);
+                crate::deeplink::route_when_ready(this, t, cx);
             }
         }
         Err(e) => with_modal(|m| {

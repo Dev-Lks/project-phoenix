@@ -30,3 +30,4 @@ Has unit tests next to the code. Builds and tests go through the integrator (`ph
 ## Owner zone
 
 Navigation. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+- `rail_model`: rail entries, folders, media and tooltip state computed from `RailSource`.

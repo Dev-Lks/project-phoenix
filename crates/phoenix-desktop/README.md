@@ -16,3 +16,4 @@ Depends on phoenix-api, phoenix-backend, phoenix-base, phoenix-i18n, phoenix-mod
 
 Test: `cargo test -p phoenix-desktop`.
 - `splash` and `diagnostics`: the startup splash window and the debug info report.
+- `deeplink::route`: deep link routing and retries behind `DeepLinkHost`.

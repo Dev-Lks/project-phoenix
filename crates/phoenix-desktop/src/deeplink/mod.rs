@@ -4,6 +4,7 @@ use futures::channel::mpsc;
 use phoenix_model::Id;
 
 pub mod ipc;
+pub mod route;
 
 pub const PROTOCOL: &str = "discord";
 pub const MULTI_INSTANCE_FLAG: &str = "--multi-instance";
