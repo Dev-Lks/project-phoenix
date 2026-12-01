@@ -6507,6 +6507,7 @@ dependencies = [
  "phoenix-theme",
  "phoenix-ui-kit",
  "phoenix-voice",
+ "phoenix-voice-ui",
  "png 0.18.1",
  "qrcode",
  "raw-window-handle",
@@ -6706,6 +6707,17 @@ dependencies = [
  "tracing",
  "windows-sys 0.61.2",
  "xcap",
+]
+
+[[package]]
+name = "phoenix-voice-ui"
+version = "0.1.0-beta.3"
+dependencies = [
+ "gpui-pre",
+ "phoenix-base",
+ "phoenix-i18n",
+ "phoenix-model",
+ "serde_json",
 ]
 
 [[package]]
