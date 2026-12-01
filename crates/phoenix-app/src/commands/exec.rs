@@ -360,6 +360,7 @@ fn iso_ms(s: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands::FolderSync;
 
     #[test]
     fn merge_dedups() {
