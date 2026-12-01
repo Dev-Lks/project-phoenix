@@ -8,6 +8,8 @@ fn pss_kib() -> u64 {
 }
 
 fn main() {
+
+    phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let (dir, prefix) = (args.next().expect("dir"), args.next().unwrap_or_default());
     let before = pss_kib();

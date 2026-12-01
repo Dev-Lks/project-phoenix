@@ -5,6 +5,8 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend, ui::settings::AppTheme};
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
     let theme = match args.next().as_deref() {

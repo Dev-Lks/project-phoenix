@@ -84,6 +84,8 @@ fn bench_markdown() {
 }
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     if std::env::var_os("PHX_FRAMES").is_some() {
         let _ = frames_impl::COUNTER.set(|| (ALLOCS.load(Ordering::Relaxed), BYTES.load(Ordering::Relaxed)));
         return frames_impl::run();

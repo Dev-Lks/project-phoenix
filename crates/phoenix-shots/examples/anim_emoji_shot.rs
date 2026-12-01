@@ -42,6 +42,8 @@ impl Render for Shot {
 }
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "anim".into());
     let dir = args.next().unwrap_or_default();

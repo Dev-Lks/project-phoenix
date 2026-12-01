@@ -67,6 +67,8 @@ unsafe impl GlobalAlloc for Counting {
 static A: Counting = Counting;
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     let _ = frames_impl::COUNTER.set(|| (ALLOCS.load(Ordering::Relaxed), BYTES.load(Ordering::Relaxed)));
     let _ = frames_impl::SAMPLER.set((start_sampling, stop_sampling));
     frames_impl::run()

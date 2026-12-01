@@ -60,6 +60,8 @@ async fn own_message(rest: &RestClient, ch: u64, id: u64, me: &str) -> anyhow::R
 }
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     let args: Vec<String> = std::env::args().skip(1).collect();
     anyhow::ensure!(args.len() >= 2, "{USAGE}");
     let op = args[0].clone();

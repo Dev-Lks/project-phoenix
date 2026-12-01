@@ -13,6 +13,8 @@ const TEST_GUILD: u64 = 1369382919948210248;
 const SANDBOX: u64 = 1576039645127385188;
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     let what = std::env::args().nth(1).unwrap_or_else(|| "message programmé".into());
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     rt.block_on(async move {

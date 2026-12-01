@@ -88,6 +88,8 @@ fn name_of(ev: &GatewayEvent) -> String {
 }
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let secs: u64 = args.first().and_then(|s| s.parse().ok()).unwrap_or(150);
     let live: Option<Vec<Value>> =

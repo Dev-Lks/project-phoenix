@@ -66,6 +66,7 @@ fn private_bus() -> anyhow::Result<String> {
 
 #[cfg(target_os = "linux")]
 fn main() -> anyhow::Result<()> {
+    phoenix_shots::isolate_prefs();
     let bus = private_bus()?;
     let secs: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(120);
     println!("probe: private bus {bus}, listening {secs}s on channel {TEST_CHANNEL}");
@@ -161,5 +162,6 @@ fn main() -> anyhow::Result<()> {
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
+    phoenix_shots::isolate_prefs();
     eprintln!("notify_probe is only available on Linux");
 }

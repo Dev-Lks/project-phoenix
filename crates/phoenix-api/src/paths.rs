@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 pub const APP_DIR: &str = "discord-phoenix";
 pub const DATA_DIR_ENV: &str = "PHOENIX_DATA_DIR";
+pub const CONFIG_DIR_ENV: &str = "PHOENIX_CONFIG_DIR";
 
 static SANDBOX: AtomicBool = AtomicBool::new(cfg!(test));
 static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -109,7 +110,7 @@ pub fn migrate_dir(old: &std::path::Path, new: &std::path::Path) -> bool {
 }
 
 pub fn config_dir() -> Option<PathBuf> {
-    Some(config_home()?.join(APP_DIR))
+    absolute_env(CONFIG_DIR_ENV).or_else(|| Some(config_home()?.join(APP_DIR)))
 }
 
 pub fn cache_dir() -> Option<PathBuf> {

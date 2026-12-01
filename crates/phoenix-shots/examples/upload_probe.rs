@@ -12,6 +12,8 @@ const GENERAL: (u64, &str) = (1403447573389381652, "général");
 const SANDBOX: (u64, &str) = (1576039645127385188, "phoenix");
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     let args: Vec<String> = std::env::args().collect();
     anyhow::ensure!(args.len() >= 3, "usage: upload_probe \"<what is tested>\" <file>[:spoiler][:alt=text] ...");
     let what = args[1].clone();

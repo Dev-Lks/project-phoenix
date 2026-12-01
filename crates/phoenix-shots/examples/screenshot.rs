@@ -12,6 +12,8 @@ mod input_script;
 mod name_frames;
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     if std::env::var_os("PHX_FRAMES").is_some() {
         return frames_impl::run();
     }

@@ -9,6 +9,8 @@ const SANDBOX: u64 = 1576039645127385188;
 const TEST_MESSAGE: u64 = 1575263335010799749;
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     let (url, name) = rt.block_on(async {
         let token = tokio::task::spawn_blocking(|| KeyringStore.load())

@@ -15,6 +15,8 @@ const TEST_GUILD: u64 = 1369382919948210248;
 const SANDBOX: (u64, &str) = (1576039645127385188, "phoenix");
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     let args: Vec<String> = std::env::args().collect();
     let secs: f32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(4.5);
     let hz: f32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(440.);

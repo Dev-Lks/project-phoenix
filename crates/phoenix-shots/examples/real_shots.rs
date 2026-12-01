@@ -880,6 +880,8 @@ fn parse_id(s: &str) -> Option<Id> {
 }
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     phoenix_app::perf::start();
     if let Ok(f) = std::env::var("RUST_LOG") {
         let _ = tracing_subscriber::fmt().with_env_filter(phoenix_app::logging::filter_from(Some(&f))).with_writer(std::io::stderr).with_ansi(false).try_init();

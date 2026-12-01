@@ -99,6 +99,8 @@ mod imp {
     }
 
     pub fn main() -> anyhow::Result<()> {
+
+        phoenix_shots::isolate_prefs();
         anyhow::ensure!(phoenix_app::automation::enabled(), "set {}=1 to start the automation host", phoenix_app::automation::AUTOMATION_ENV);
         let qa = qa_mode();
         let name = if qa { QA_NAME.to_owned() } else { std::env::var("PHX_AUTOMATION_NAME").unwrap_or_else(|_| format!("demo-{}", std::process::id())) };
@@ -208,10 +210,12 @@ mod imp {
 
 #[cfg(unix)]
 fn main() -> anyhow::Result<()> {
+    phoenix_shots::isolate_prefs();
     imp::main()
 }
 
 #[cfg(not(unix))]
 fn main() {
+    phoenix_shots::isolate_prefs();
     eprintln!("automation_host needs a Unix socket, it is not available on this platform");
 }

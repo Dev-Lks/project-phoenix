@@ -3,6 +3,16 @@
 Offscreen renderers, probes and benchmarks in `crates/phoenix-shots/examples/`.
 Run them from `int-bin/` (see `docs/BUILD.md`).
 
+## Isolated preferences
+
+Every example except the `phoenix-mcp` client calls `phoenix_shots::isolate_prefs()`
+first. It points `PHOENIX_CONFIG_DIR` at a fresh `$TMPDIR/phoenix-demo-config-<pid>`,
+so `settings.json`, the sidebar width, saved navigation and expression picks start
+from defaults (zoom 100 %) instead of the user's `~/.config/discord-phoenix`. Set
+`PHOENIX_CONFIG_DIR=<dir>` to reuse a given folder, or `PHX_USE_REAL_PREFS=1` to read
+the real preferences. The app itself only honours `PHOENIX_CONFIG_DIR` when it is set,
+so normal launches are unchanged.
+
 ## Demo people (MockBackend)
 
 The demo users in `crates/phoenix-app/src/demo_media.rs` carry real avatars

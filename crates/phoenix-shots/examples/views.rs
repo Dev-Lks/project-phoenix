@@ -5,6 +5,8 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend, ui::settings::AppTheme};
 
 fn main() -> anyhow::Result<()> {
+
+    phoenix_shots::isolate_prefs();
     if std::env::var_os("PHX_FIXED_NOW").is_none() {
         unsafe { std::env::set_var("PHX_FIXED_NOW", "1764590400") };
     }
