@@ -220,7 +220,7 @@ fn appeal_line<H: LoginHost>(v: &Violation, age: bool, cx: &mut Cx<H>) -> AnyEle
 }
 
 fn detail_card<H: LoginHost>(v: &Violation, f: Flags, name: &str, cx: &mut Cx<H>) -> AnyElement {
-    let (body, range) = crate::gate::violation_text(v);
+    let (body, range) = crate::text::violation_text(v);
     let bold = HighlightStyle { font_weight: Some(FontWeight::BOLD), ..Default::default() };
     let heading = div()
         .pr(z(40.))
