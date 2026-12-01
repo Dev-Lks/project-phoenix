@@ -23,10 +23,6 @@ impl HomeHost for PhoenixApp {
         cx.notify();
     }
 
-    fn open_gift_nitro(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::open_gift_nitro(self, None, cx);
-    }
-
     fn ensure_wishlist(&self, cx: &mut Context<Self>) {
         crate::ui::shop_page::ensure_wishlist(self, cx);
     }

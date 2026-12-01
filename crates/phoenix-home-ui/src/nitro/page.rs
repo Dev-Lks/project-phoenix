@@ -245,7 +245,7 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
                         btn.tip_side(phoenix_i18n::t!("wishlist.add_tip"), phoenix_ui_kit::tooltip::Side::Bottom)
                     }
                 })
-                .child(overlay_btn("nitro-gift").child(icon(Icon::Gift, 16., gpui::white())).child(phoenix_i18n::t!("nitro.gift")).on_click(cx.listener(|a, _, _, cx| a.open_gift_nitro(cx)))),
+                .child(overlay_btn("nitro-gift").child(icon(Icon::Gift, 16., gpui::white())).child(phoenix_i18n::t!("nitro.gift")).on_click(cx.listener(|a, _, _, cx| a.open_gift_nitro(None, cx)))),
         );
     let hello = div()
         .flex()
