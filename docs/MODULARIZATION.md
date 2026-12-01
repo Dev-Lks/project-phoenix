@@ -259,3 +259,5 @@ So far: clippy about -20 % (median 1 min 26 to 1 min 07), test build about -6 %,
 ## Feature UI crates (01/12)
 
 `phoenix-home-ui` holds the home area (friends, DM home, shop, quests, nitro, discovery), extracted one file at a time; phoenix-app keeps `pub use` re-exports so call sites do not change. First file: `add_friend` (request body, error mapping, form reducer).
+
+`phoenix-forum-ui` holds forums, media channels, threads, pins and scheduled events. First file: `events` (scheduled events list, detail and RSVP), generic over `AppHost`; backend calls go through `host.backend()` (`parity`, `action`), and `join_voice`, `open_create_event`, `inline_markdown` were added to the trait for it. phoenix-app re-exports it as `ui::events`.

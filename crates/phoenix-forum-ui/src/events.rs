@@ -2,16 +2,21 @@ use std::collections::HashSet;
 
 use gpui::{AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, Pixels, SharedString, Styled, Window, div, prelude::*, px};
 use phoenix_api::rest::guild_manage::AdminCall;
-use serde_json::Value;
-
-use crate::{
-    actions::admin::sf,
-    app::PhoenixApp,
-    commands::{GuildEvent, ParityReply, ParityRequest},
-    model::Id,
-    theme::{c, generated::idx, tok, z},
-    ui::controls::BtnKind,
+use phoenix_backend::{
+    backend::{Backend as _, BackendError},
+    perms::has_perm,
+    types::{
+        actions::{ActionReply, ActionRequest},
+        commands::{ParityReply, ParityRequest},
+        events::GuildEvent,
+    },
 };
+use phoenix_host::{AppHost, Nav};
+use phoenix_model::{ChannelKind, Id};
+use phoenix_modals_ui::{host::sf, server_settings::kit};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::BtnKind;
+use serde_json::Value;
 
 #[derive(Default)]
 struct Slot(Option<Events>);
@@ -51,6 +56,35 @@ thread_local! {
     static RSVP: std::cell::RefCell<HashSet<Id>> = std::cell::RefCell::new(HashSet::new());
 }
 
+fn parity<H: AppHost>(app: &mut H, req: ParityRequest, cx: &mut Context<H>, done: impl FnOnce(&mut H, Result<ParityReply, BackendError>, &mut Context<H>) + 'static) {
+    let fut = app.backend().parity(req);
+    cx.spawn(async move |this, cx| {
+        let res = fut.await;
+        let _ = this.update(cx, |this, cx| {
+            done(this, res, cx);
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
+fn admin<H: AppHost>(app: &mut H, call: AdminCall, cx: &mut Context<H>, done: impl FnOnce(&mut H, Result<Value, String>, &mut Context<H>) + 'static) {
+    let fut = app.backend().action(ActionRequest::Admin(call));
+    cx.spawn(async move |this, cx| {
+        let res = fut.await;
+        let _ = this.update(cx, |this, cx| {
+            let r = match res {
+                Ok(ActionReply::Json(v)) => Ok(v),
+                Ok(_) => Ok(Value::Null),
+                Err(e) => Err(e.0),
+            };
+            done(this, r, cx);
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
 pub fn rsvped(event: Id) -> bool {
     RSVP.with(|r| r.borrow().contains(&event))
 }
@@ -64,7 +98,7 @@ fn t(i: usize) -> gpui::Hsla {
 }
 
 fn can_create(perms: u64) -> bool {
-    crate::ui::inbox::has_perm(perms, (1 << 44) | (1 << 33))
+    has_perm(perms, (1 << 44) | (1 << 33))
 }
 
 pub fn is_open(cx: &App) -> bool {
@@ -105,7 +139,6 @@ pub fn parse_rsvps(v: &Value) -> HashSet<Id> {
 }
 
 pub fn parse_users(v: &Value) -> Vec<EventUser> {
-    use crate::ui::modals::server_settings::kit;
     let mut seen = HashSet::new();
     v.as_array()
         .into_iter()
@@ -124,9 +157,9 @@ pub fn not_shown(shown: usize, count: u32) -> u32 {
     if shown >= PAGE && count as usize > PAGE { count.saturating_sub(shown as u32) } else { 0 }
 }
 
-pub fn open(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
+pub fn open<H: AppHost>(app: &mut H, guild: Id, cx: &mut Context<H>) {
     cx.set_global(Slot(Some(Events { guild, list: None, error: None, copied: None, detail: None, menu: None })));
-    app.parity_request(ParityRequest::ScheduledEvents { guild }, cx, move |_, r, cx| {
+    parity(app, ParityRequest::ScheduledEvents { guild }, cx, move |_, r, cx| {
         if guild_of(cx) != Some(guild) {
             return;
         }
@@ -149,8 +182,8 @@ pub fn open(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
     cx.notify();
 }
 
-fn load_rsvps(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
-    app.admin(AdminCall::MyEventRsvps { guild: sf(guild) }, cx, move |_, r, cx| {
+fn load_rsvps<H: AppHost>(app: &mut H, guild: Id, cx: &mut Context<H>) {
+    admin(app, AdminCall::MyEventRsvps { guild: sf(guild) }, cx, move |_, r, cx| {
         if let Ok(v) = r {
             let got = parse_rsvps(&v);
             RSVP.with(|set| set.borrow_mut().extend(got));
@@ -183,14 +216,14 @@ fn apply(cx: &mut App, event: Id, on: bool) {
     RSVP.with(|r| *r.borrow_mut() = set);
 }
 
-pub fn toggle_rsvp(app: &mut PhoenixApp, guild: Id, event: Id, cx: &mut Context<PhoenixApp>) {
+pub fn toggle_rsvp<H: AppHost>(app: &mut H, guild: Id, event: Id, cx: &mut Context<H>) {
     let on = !rsvped(event);
     apply(cx, event, on);
     cx.notify();
-    app.admin(AdminCall::EventRsvp { guild: sf(guild), event: sf(event), interested: on }, cx, move |a, r, cx| {
+    admin(app, AdminCall::EventRsvp { guild: sf(guild), event: sf(event), interested: on }, cx, move |a, r, cx| {
         if let Err(err) = r {
             apply(cx, event, !on);
-            a.parity_toast(err, cx);
+            a.toast(err.into(), cx);
         }
         cx.notify();
     });
@@ -200,7 +233,7 @@ pub fn open_detail(event: Id, cx: &mut App) {
     with(cx, |e| e.detail = Some(Detail { event, tab: TAB_INFO, users: Users::Idle }));
 }
 
-fn select_tab(app: &mut PhoenixApp, tab: u8, cx: &mut Context<PhoenixApp>) {
+fn select_tab<H: AppHost>(app: &mut H, tab: u8, cx: &mut Context<H>) {
     let Some(guild) = guild_of(cx) else { return };
     let mut load = None;
     with(cx, |e| {
@@ -214,7 +247,7 @@ fn select_tab(app: &mut PhoenixApp, tab: u8, cx: &mut Context<PhoenixApp>) {
     });
     cx.notify();
     let Some(event) = load else { return };
-    app.admin(AdminCall::EventUsers { guild: sf(guild), event: sf(event) }, cx, move |_, r, cx| {
+    admin(app, AdminCall::EventUsers { guild: sf(guild), event: sf(event) }, cx, move |_, r, cx| {
         with(cx, |e| {
             if let Some(d) = e.detail.as_mut().filter(|d| d.event == event) {
                 d.users = match r {
@@ -271,7 +304,7 @@ const ISO_LOCAL: &str = "%Y-%m-%dT%H:%M:%S";
 pub fn event_location(e: &GuildEvent, guild_name: &str, channel_name: Option<&str>) -> String {
     match (&e.location, channel_name) {
         (Some(l), _) => l.clone(),
-        (None, Some(ch)) => crate::t!("events.location_in_guild", guild = guild_name, channel = ch).to_string(),
+        (None, Some(ch)) => phoenix_i18n::t!("events.location_in_guild", guild = guild_name, channel = ch).to_string(),
         (None, None) => "Discord".to_owned(),
     }
 }
@@ -340,7 +373,7 @@ pub fn ics(e: &GuildEvent, location: &str, now: i64) -> String {
 }
 
 fn save_ics(text: String, cx: &mut App) {
-    let rx = cx.prompt_for_new_path(&crate::paths::downloads_dir(), Some("discord-event.ics"));
+    let rx = cx.prompt_for_new_path(&phoenix_base::paths::downloads_dir(), Some("discord-event.ics"));
     cx.spawn(async move |cx| {
         let Ok(Ok(Some(path))) = rx.await else { return };
         let _ = cx.background_executor().spawn(async move { std::fs::write(path, text) }).await;
@@ -348,11 +381,11 @@ fn save_ics(text: String, cx: &mut App) {
     .detach();
 }
 
-fn event_menu(app: &PhoenixApp, guild: Id, e: &GuildEvent) -> Vec<crate::ui::context_menu::MenuItem> {
-    use crate::ui::context_menu::MenuItem;
+fn event_menu<H: AppHost>(app: &H, guild: Id, e: &GuildEvent) -> Vec<phoenix_ui_kit::context_menu::MenuItem> {
+    use phoenix_ui_kit::context_menu::MenuItem;
     let id = e.id;
-    let guild_name = app.guilds.iter().find(|g| g.id == guild).map(|g| g.name.to_string()).unwrap_or_default();
-    let channel_name = e.channel.and_then(|c| app.channels.get(&c)).map(|c| c.name.to_string());
+    let guild_name = app.guilds().iter().find(|g| g.id == guild).map(|g| g.name.to_string()).unwrap_or_default();
+    let channel_name = e.channel.and_then(|c| app.channel(c)).map(|c| c.name.to_string());
     let location = event_location(e, &guild_name, channel_name.as_deref());
     let mut items = Vec::new();
     if e.status != 2 {
@@ -360,26 +393,26 @@ fn event_menu(app: &PhoenixApp, guild: Id, e: &GuildEvent) -> Vec<crate::ui::con
         let text = ics(e, &location, chrono::Utc::now().timestamp());
         let text2 = text.clone();
         items.push(MenuItem::Submenu {
-            label: crate::t!("events.add_to_calendar"),
+            label: phoenix_i18n::t!("events.add_to_calendar"),
             icon: None,
             subtext: None,
             danger: false,
             on_click: Some(std::rc::Rc::new(move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| save_ics(text.clone(), cx))),
             items: vec![
-                MenuItem::action(crate::t!("events.calendar_google"), None, move |_, _, cx| cx.open_url(&g)),
-                MenuItem::action(crate::t!("events.calendar_ics"), None, move |_, _, cx| save_ics(text2.clone(), cx)),
-                MenuItem::action(crate::t!("events.calendar_yahoo"), None, move |_, _, cx| cx.open_url(&y)),
-                MenuItem::action(crate::t!("events.calendar_outlook"), None, move |_, _, cx| cx.open_url(&o)),
+                MenuItem::action(phoenix_i18n::t!("events.calendar_google"), None, move |_, _, cx| cx.open_url(&g)),
+                MenuItem::action(phoenix_i18n::t!("events.calendar_ics"), None, move |_, _, cx| save_ics(text2.clone(), cx)),
+                MenuItem::action(phoenix_i18n::t!("events.calendar_yahoo"), None, move |_, _, cx| cx.open_url(&y)),
+                MenuItem::action(phoenix_i18n::t!("events.calendar_outlook"), None, move |_, _, cx| cx.open_url(&o)),
             ],
         });
     }
-    items.push(MenuItem::action(crate::t!("events.copy_event_link"), None, move |_, _, cx| {
+    items.push(MenuItem::action(phoenix_i18n::t!("events.copy_event_link"), None, move |_, _, cx| {
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(format!("https://discord.com/events/{}/{}", guild.0, id.0)));
     }));
-    if app.prefs.synced.developer_mode {
+    if app.synced().developer_mode {
         items.push(MenuItem::Separator);
         items.push(
-            MenuItem::action(crate::t!("events.copy_event_id"), None, move |_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(id.0.to_string())))
+            MenuItem::action(phoenix_i18n::t!("events.copy_event_id"), None, move |_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(id.0.to_string())))
                 .with_icon("id"),
         );
     }
@@ -393,7 +426,7 @@ fn when_label(e: &GuildEvent) -> String {
 pub fn when_label_at(ts: i64) -> String {
     let Some(d) = chrono::DateTime::from_timestamp(ts, 0) else { return String::new() };
     let local = d.with_timezone(&chrono::Local);
-    format!("{} {}", crate::i18n::long_date(local.date_naive()), local.format("%H:%M"))
+    format!("{} {}", phoenix_i18n::long_date(local.date_naive()), local.format("%H:%M"))
 }
 
 fn sm_button(id: impl Into<gpui::ElementId>, icon: Option<&'static str>, label: Option<SharedString>, kind: BtnKind) -> gpui::Stateful<gpui::Div> {
@@ -402,10 +435,10 @@ fn sm_button(id: impl Into<gpui::ElementId>, icon: Option<&'static str>, label: 
         BtnKind::Primary => idx::CONTROL_PRIMARY_TEXT_DEFAULT,
         _ => idx::CONTROL_SECONDARY_TEXT_DEFAULT,
     };
-    let b = crate::ui::controls::button(id, SharedString::default(), kind).h(z(32.)).text_size(z(14.)).line_height(z(18.));
+    let b = phoenix_ui_kit::controls::button(id, SharedString::default(), kind).h(z(32.)).text_size(z(14.)).line_height(z(18.));
     let has_label = label.is_some();
     let b = if has_label { b.min_w(z(60.)).px(z(12.)) } else { b.min_w(z(32.)).w(z(32.)).px(z(0.)) };
-    b.when_some(icon, |d, i| d.child(gpui::svg().path(crate::icons::path(i)).size(z(16.)).flex_none().when(has_label, |s| s.mr(z(6.))).text_color(t(fg))))
+    b.when_some(icon, |d, i| d.child(gpui::svg().path(phoenix_theme::icons::path(i)).size(z(16.)).flex_none().when(has_label, |s| s.mr(z(6.))).text_color(t(fg))))
         .when_some(label, |d, l| d.child(l))
 }
 
@@ -426,16 +459,16 @@ pub fn join_label(joined: bool, can_join: bool, stage: bool) -> JoinLabel {
     }
 }
 
-fn event_channel(app: &PhoenixApp, e: &GuildEvent) -> Option<(Id, bool)> {
+fn event_channel<H: AppHost>(app: &H, e: &GuildEvent) -> Option<(Id, bool)> {
     let ch = e.channel?;
-    match app.channels.get(&ch)?.kind {
-        crate::model::ChannelKind::Voice => Some((ch, false)),
-        crate::model::ChannelKind::Stage => Some((ch, true)),
+    match app.channel(ch)?.kind {
+        ChannelKind::Voice => Some((ch, false)),
+        ChannelKind::Stage => Some((ch, true)),
         _ => None,
     }
 }
 
-fn actions(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &Entity<PhoenixApp>)>) -> Vec<AnyElement> {
+fn actions<H: AppHost>(app: &H, guild: Id, e: &GuildEvent, st: Option<(&Events, &Entity<H>)>) -> Vec<AnyElement> {
     let id = e.id;
     let live = e.status == 2;
     let copied = st.is_some_and(|(s, _)| s.copied == Some(id));
@@ -449,7 +482,7 @@ fn actions(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &En
         out.push(more.into_any_element());
     }
     let link = sm_button(("event-link", id.0), Some(if copied { "check" } else { "chat/link" }), None, BtnKind::Secondary)
-        .tooltip(crate::ui::tooltip::tip(if copied { crate::t!("events.copied") } else { crate::t!("events.copy_link") }))
+        .tooltip(phoenix_ui_kit::tooltip::tip(if copied { phoenix_i18n::t!("events.copied") } else { phoenix_i18n::t!("events.copy_link") }))
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
             copy_link(guild, id, cx);
@@ -457,13 +490,13 @@ fn actions(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &En
     out.push(link.into_any_element());
     if live {
         if let Some((ch, stage)) = event_channel(app, e) {
-            let can = app.backend.channel_permissions(ch).is_none_or(|p| crate::ui::inbox::has_perm(p, 1 << 20));
-            let joined = app.vc.voice_channel == Some(ch);
+            let can = app.backend().channel_permissions(ch).is_none_or(|p| has_perm(p, 1 << 20));
+            let joined = app.voice_channel() == Some(ch);
             let label = match join_label(joined, can, stage) {
-                JoinLabel::GoToChannel => crate::t!("events.go_to_channel"),
-                JoinLabel::Join => crate::t!("events.join"),
-                JoinLabel::Listen => crate::t!("events.listen"),
-                JoinLabel::Locked => crate::t!("events.channel_locked"),
+                JoinLabel::GoToChannel => phoenix_i18n::t!("events.go_to_channel"),
+                JoinLabel::Join => phoenix_i18n::t!("events.join"),
+                JoinLabel::Listen => phoenix_i18n::t!("events.listen"),
+                JoinLabel::Locked => phoenix_i18n::t!("events.channel_locked"),
             };
             let mut b = sm_button(("event-join", id.0), None, Some(label), BtnKind::Active);
             if can {
@@ -472,7 +505,7 @@ fn actions(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &En
                     b = b.on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         cx.set_global(Slot(None));
-                        ent.update(cx, |a, cx| if joined { a.select_channel(ch, cx) } else { a.join_voice(Some(ch), cx) });
+                        ent.update(cx, |a, cx| if joined { a.navigate(Nav::Channel(ch), cx) } else { a.join_voice(Some(ch), cx) });
                     });
                 }
             } else {
@@ -485,7 +518,7 @@ fn actions(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &En
         let mut b = sm_button(
             ("event-interested", id.0),
             Some(if on { "check" } else { "bell" }),
-            Some(crate::t!("events.interested")),
+            Some(phoenix_i18n::t!("events.interested")),
             if on { BtnKind::Active } else { BtnKind::Secondary },
         );
         if let Some((_, ent)) = st {
@@ -500,15 +533,15 @@ fn actions(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &En
     out
 }
 
-fn place(app: &PhoenixApp, e: &GuildEvent) -> (&'static str, String) {
-    let ch_kind = e.channel.and_then(|ch| app.channels.get(&ch)).map(|ch| ch.kind);
+fn place<H: AppHost>(app: &H, e: &GuildEvent) -> (&'static str, String) {
+    let ch_kind = e.channel.and_then(|ch| app.channel(ch)).map(|ch| ch.kind);
     let icon = match ch_kind {
-        Some(crate::model::ChannelKind::Voice) => "speaker",
-        Some(crate::model::ChannelKind::Stage) => "stage",
+        Some(ChannelKind::Voice) => "speaker",
+        Some(ChannelKind::Stage) => "stage",
         _ if e.location.is_some() => "event/location",
         _ => "calendar",
     };
-    let name = e.location.clone().or_else(|| e.channel.and_then(|ch| app.channels.get(&ch)).map(|ch| ch.name.to_string())).unwrap_or_default();
+    let name = e.location.clone().or_else(|| e.channel.and_then(|ch| app.channel(ch)).map(|ch| ch.name.to_string())).unwrap_or_default();
     (icon, name)
 }
 
@@ -522,8 +555,8 @@ fn status_line(e: &GuildEvent) -> gpui::Div {
         .line_height(z(18.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(if live { t(idx::TEXT_FEEDBACK_POSITIVE) } else { t(idx::TEXT_MUTED) })
-        .child(gpui::svg().path(crate::icons::path("calendar")).size(z(16.)).flex_none().text_color(if live { t(idx::TEXT_FEEDBACK_POSITIVE) } else { t(idx::ICON_MUTED) }))
-        .child(if live { crate::t!("events.live").to_string() } else { when_label(e) })
+        .child(gpui::svg().path(phoenix_theme::icons::path("calendar")).size(z(16.)).flex_none().text_color(if live { t(idx::TEXT_FEEDBACK_POSITIVE) } else { t(idx::ICON_MUTED) }))
+        .child(if live { phoenix_i18n::t!("events.live").to_string() } else { when_label(e) })
 }
 
 fn banner(e: &GuildEvent, h: f32) -> Option<gpui::Img> {
@@ -532,11 +565,11 @@ fn banner(e: &GuildEvent, h: f32) -> Option<gpui::Img> {
     Some(gpui::img(url).w_full().h(z(h)).flex_none().object_fit(gpui::ObjectFit::Cover))
 }
 
-pub fn card(app: &PhoenixApp, guild: Id, e: &GuildEvent) -> gpui::Div {
+pub fn card<H: AppHost>(app: &H, guild: Id, e: &GuildEvent) -> gpui::Div {
     card_el(app, guild, e, None)
 }
 
-fn card_el(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &Entity<PhoenixApp>)>) -> gpui::Div {
+fn card_el<H: AppHost>(app: &H, guild: Id, e: &GuildEvent, st: Option<(&Events, &Entity<H>)>) -> gpui::Div {
     let (loc_icon, place) = place(app, e);
     let body = div()
         .p(z(16.))
@@ -551,13 +584,13 @@ fn card_el(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &En
                     .gap(z(4.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(t(idx::TEXT_MUTED))
-                    .child(gpui::svg().path(crate::icons::path("members")).size(z(16.)).flex_none().text_color(t(idx::ICON_MUTED)))
+                    .child(gpui::svg().path(phoenix_theme::icons::path("members")).size(z(16.)).flex_none().text_color(t(idx::ICON_MUTED)))
                     .child(e.user_count.to_string()),
             )
         }))
         .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(t(idx::TEXT_STRONG)).child(e.name.clone()))
         .when(!e.description.is_empty(), |d| {
-            d.child(div().text_size(z(14.)).line_height(z(18.)).text_color(t(idx::TEXT_DEFAULT)).child(crate::ui::emoji_text::inline_markdown(app, &e.description, t(idx::TEXT_DEFAULT), gpui::FontWeight::NORMAL, 14., true)))
+            d.child(div().text_size(z(14.)).line_height(z(18.)).text_color(t(idx::TEXT_DEFAULT)).child(app.inline_markdown(&e.description, t(idx::TEXT_DEFAULT), gpui::FontWeight::NORMAL, 14., true)))
         })
         .child(
             div()
@@ -579,7 +612,7 @@ fn card_el(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &En
                         .line_height(z(18.))
                         .text_color(t(idx::TEXT_MUTED))
                         .when(!place.is_empty(), |d| {
-                            d.child(gpui::svg().path(crate::icons::path(loc_icon)).size(z(16.)).flex_none().text_color(t(idx::ICON_MUTED)))
+                            d.child(gpui::svg().path(phoenix_theme::icons::path(loc_icon)).size(z(16.)).flex_none().text_color(t(idx::ICON_MUTED)))
                                 .child(div().min_w_0().text_ellipsis().child(place))
                         }),
                 )
@@ -597,15 +630,15 @@ fn card_el(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &En
         .child(body)
 }
 
-pub fn modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn modal<H: AppHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement> {
     let s = cx.try_global::<Slot>()?.0.as_ref()?;
     let guild = s.guild;
     if let Some((d, ev)) = s.detail.as_ref().and_then(|d| s.list.iter().flatten().find(|e| e.id == d.event).map(|ev| (d, ev))) {
         return Some(detail_modal(app, s, d, ev, cx));
     }
-    let perms = app.backend.guild_permissions(guild);
+    let perms = app.backend().guild_permissions(guild);
     let e = cx.entity();
-    let on_close: crate::ui::modal::Action = std::rc::Rc::new(move |_: &mut Window, cx: &mut App| {
+    let on_close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_: &mut Window, cx: &mut App| {
         close(cx);
         e.update(cx, |_, cx| cx.notify());
     });
@@ -616,14 +649,14 @@ pub fn modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElemen
         .pb(z(8.))
         .flex()
         .items_center()
-        .child(gpui::svg().path(crate::icons::path("calendar")).size(z(24.)).mr(z(8.)).flex_none().text_color(t(idx::ICON_MUTED)))
+        .child(gpui::svg().path(phoenix_theme::icons::path("calendar")).size(z(24.)).mr(z(8.)).flex_none().text_color(t(idx::ICON_MUTED)))
         .child(
             div()
                 .text_size(z(16.))
                 .line_height(z(20.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(t(idx::TEXT_STRONG))
-                .child(crate::t!("events.title")),
+                .child(phoenix_i18n::t!("events.title")),
         )
         .when(can_create(perms), |d| {
             d.child(div().w(px(1.)).h(z(16.)).mx(z(16.)).bg(t(idx::BORDER_SUBTLE))).child(
@@ -645,7 +678,7 @@ pub fn modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElemen
                         close(cx);
                         a.open_create_event(guild, cx);
                     }))
-                    .child(crate::t!("events.create")),
+                    .child(phoenix_i18n::t!("events.create")),
             )
         })
         .child(div().flex_1())
@@ -654,10 +687,10 @@ pub fn modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElemen
                 .id("events-close")
                 .cursor_pointer()
                 .on_click(move |_, w, cx| close2(w, cx))
-                .child(gpui::svg().path(crate::icons::path("close")).size(z(24.)).flex_none().text_color(t(idx::ICON_MUTED))),
+                .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(24.)).flex_none().text_color(t(idx::ICON_MUTED))),
         );
     let body: AnyElement = match &s.list {
-        None => div().size_full().flex().items_center().justify_center().text_color(t(idx::TEXT_MUTED)).child(crate::t!("common.loading")).into_any_element(),
+        None => div().size_full().flex().items_center().justify_center().text_color(t(idx::TEXT_MUTED)).child(phoenix_i18n::t!("common.loading")).into_any_element(),
         Some(list) if list.is_empty() => {
             div()
                 .size_full()
@@ -673,9 +706,9 @@ pub fn modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElemen
                         .line_height(z(32.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(t(idx::TEXT_STRONG))
-                        .child(crate::t!("events.empty_title")),
+                        .child(phoenix_i18n::t!("events.empty_title")),
                 )
-                .child(div().text_size(z(14.)).line_height(z(18.)).text_color(t(idx::TEXT_DEFAULT)).child(crate::t!("events.empty_sub")))
+                .child(div().text_size(z(14.)).line_height(z(18.)).text_color(t(idx::TEXT_DEFAULT)).child(phoenix_i18n::t!("events.empty_sub")))
                 .when(can_create(perms), |d| {
                     d.child(
                         div()
@@ -683,15 +716,15 @@ pub fn modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElemen
                             .text_size(z(14.))
                             .line_height(z(18.))
                             .text_color(t(idx::TEXT_DEFAULT))
-                            .child(crate::t!("events.role_tip"))
-                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t(idx::TEXT_LINK)).child(crate::t!("events.role_tip_link"))),
+                            .child(phoenix_i18n::t!("events.role_tip"))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t(idx::TEXT_LINK)).child(phoenix_i18n::t!("events.role_tip_link"))),
                     )
                 })
                 .when_some(s.error.clone(), |d, er| d.child(div().mt(z(8.)).text_size(z(14.)).text_color(t(idx::TEXT_FEEDBACK_CRITICAL)).child(er)))
                 .into_any_element()
         }
         Some(list) => {
-            let mut col = div().id("events-list").size_full().overflow_y_scroll().track_scroll(&crate::ui::chat::scrollbar::handle("events-list")).flex().flex_col().gap(z(16.));
+            let mut col = div().id("events-list").size_full().overflow_y_scroll().track_scroll(&phoenix_ui_kit::scrollbar::handle("events-list")).flex().flex_col().gap(z(16.));
             let ent = cx.entity();
             for ev in list {
                 let id = ev.id;
@@ -727,25 +760,25 @@ pub fn modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElemen
         .flex_col()
         .child(header)
         .child(
-            crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::Thin)
+            phoenix_ui_kit::scrollbar::host(phoenix_ui_kit::scrollbar::Bar::Thin)
                 .flex_1()
                 .min_h_0()
                 .child(div().flex_1().min_h_0().pt(z(8.)).pr(z(16.)).pb(z(16.)).pl(z(24.)).child(body))
-                .children(crate::ui::chat::scrollbar::bar_for("events-list", crate::ui::chat::scrollbar::Bar::Thin)),
+                .children(phoenix_ui_kit::scrollbar::bar_for("events-list", phoenix_ui_kit::scrollbar::Bar::Thin)),
         );
-    Some(crate::ui::modal::frame("events-modal", on_close, card))
+    Some(phoenix_ui_kit::modal::frame("events-modal", on_close, card))
 }
 
-pub fn menu_layer(app: &PhoenixApp, cx: &App) -> Option<AnyElement> {
+pub fn menu_layer<H: AppHost>(app: &H, cx: &App) -> Option<AnyElement> {
     let s = cx.try_global::<Slot>()?.0.as_ref()?;
     let (id, pos) = s.menu?;
     let ev = s.list.iter().flatten().find(|e| e.id == id)?;
     let items = event_menu(app, s.guild, ev);
-    let dismiss: crate::ui::context_menu::Dismiss = std::rc::Rc::new(|w: &mut Window, cx: &mut App| {
+    let dismiss: phoenix_ui_kit::context_menu::Dismiss = std::rc::Rc::new(|w: &mut Window, cx: &mut App| {
         with(cx, |s| s.menu = None);
         w.refresh();
     });
-    Some(crate::ui::context_menu::render(pos, items, dismiss))
+    Some(phoenix_ui_kit::context_menu::render(pos, items, dismiss))
 }
 
 fn info_row(icon: AnyElement, content: impl IntoElement) -> gpui::Div {
@@ -753,21 +786,21 @@ fn info_row(icon: AnyElement, content: impl IntoElement) -> gpui::Div {
 }
 
 fn row_icon(path: &'static str) -> AnyElement {
-    gpui::svg().path(crate::icons::path(path)).size(z(20.)).flex_none().text_color(t(idx::ICON_MUTED)).into_any_element()
+    gpui::svg().path(phoenix_theme::icons::path(path)).size(z(20.)).flex_none().text_color(t(idx::ICON_MUTED)).into_any_element()
 }
 
 fn body_sm(text: impl Into<SharedString>) -> gpui::Div {
     div().min_w_0().text_size(z(14.)).line_height(z(18.)).text_color(t(idx::TEXT_DEFAULT)).child(text.into())
 }
 
-fn info_panel(app: &PhoenixApp, ev: &GuildEvent, guild: Id, ent: &Entity<PhoenixApp>) -> gpui::Div {
-    let g = app.guilds.iter().find(|g| g.id == guild);
+fn info_panel<H: AppHost>(app: &H, ev: &GuildEvent, guild: Id, ent: &Entity<H>) -> gpui::Div {
+    let g = app.guilds().iter().find(|g| g.id == guild);
     let (loc_icon, place) = place(app, ev);
     let count = ev.user_count;
-    let creator = ev.creator.and_then(|u| app.users.get(&u));
+    let creator = ev.creator.and_then(|u| app.user(u));
     let mut body = div().pt(z(8.)).pb(z(24.)).flex().flex_col();
     if let Some(g) = g {
-        let icon = div().size(z(20.)).rounded_full().overflow_hidden().child(crate::ui::invite::guild_icon(Some(&g.icon), &g.name, f32::from(z(20.)))).into_any_element();
+        let icon = div().size(z(20.)).rounded_full().overflow_hidden().child(phoenix_ui_kit::guild_icon::guild_icon(Some(&g.icon), &g.name, f32::from(z(20.)))).into_any_element();
         body = body.child(info_row(icon, body_sm(g.name.clone())));
     }
     if !place.is_empty() {
@@ -775,7 +808,7 @@ fn info_panel(app: &PhoenixApp, ev: &GuildEvent, guild: Id, ent: &Entity<Phoenix
     }
     if count > 0 {
         let e2 = ent.clone();
-        let label = if count == 1 { crate::t!("invite.card.event_people_one", n = count) } else { crate::t!("invite.card.event_people", n = count) };
+        let label = if count == 1 { phoenix_i18n::t!("invite.card.event_people_one", n = count) } else { phoenix_i18n::t!("invite.card.event_people", n = count) };
         body = body.child(info_row(
             row_icon("members"),
             body_sm(label).id("event-interested-count").cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| {
@@ -788,15 +821,14 @@ fn info_panel(app: &PhoenixApp, ev: &GuildEvent, guild: Id, ent: &Entity<Phoenix
         let e2 = ent.clone();
         let name = if u.display_name.is_empty() { u.name.clone() } else { u.display_name.clone() };
         body = body.child(info_row(
-            crate::ui::avatar(Some(u), f32::from(z(20.))),
-            body_sm(crate::t!("events.created_by", name = name)).id("event-creator").cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| {
-                e2.update(cx, |a, cx| a.open_profile_modal(uid, cx));
+            phoenix_ui_kit::avatar::avatar(Some(u), f32::from(z(20.))),
+            body_sm(phoenix_i18n::t!("events.created_by", name = name)).id("event-creator").cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| {
+                e2.update(cx, |a, cx| a.navigate(Nav::Profile(uid), cx));
             }),
         ));
     }
     if !ev.description.is_empty() {
-        body = body.child(div().mt(z(16.)).text_size(z(16.)).line_height(z(20.)).text_color(t(idx::TEXT_DEFAULT)).child(crate::ui::emoji_text::inline_markdown(
-            app,
+        body = body.child(div().mt(z(16.)).text_size(z(16.)).line_height(z(20.)).text_color(t(idx::TEXT_DEFAULT)).child(app.inline_markdown(
             &ev.description,
             t(idx::TEXT_DEFAULT),
             FontWeight::NORMAL,
@@ -818,7 +850,7 @@ fn info_panel(app: &PhoenixApp, ev: &GuildEvent, guild: Id, ent: &Entity<Phoenix
         .child(body)
 }
 
-fn users_panel(ev: &GuildEvent, d: &Detail, ent: &Entity<PhoenixApp>) -> AnyElement {
+fn users_panel<H: AppHost>(ev: &GuildEvent, d: &Detail, ent: &Entity<H>) -> AnyElement {
     let centered = |el: AnyElement| div().h(z(240.)).flex().flex_col().items_center().justify_center().text_center().child(el).into_any_element();
     let group_icon = || {
         div()
@@ -829,17 +861,17 @@ fn users_panel(ev: &GuildEvent, d: &Detail, ent: &Entity<PhoenixApp>) -> AnyElem
             .flex()
             .items_center()
             .justify_center()
-            .child(gpui::svg().path(crate::icons::path("members")).size(z(40.)).text_color(t(idx::ICON_MUTED)))
+            .child(gpui::svg().path(phoenix_theme::icons::path("members")).size(z(40.)).text_color(t(idx::ICON_MUTED)))
     };
     match &d.users {
-        Users::Idle | Users::Loading => centered(crate::ui::spinner::spinner()),
+        Users::Idle | Users::Loading => centered(phoenix_ui_kit::spinner::spinner()),
         Users::Failed => centered(
             div()
                 .flex()
                 .flex_col()
                 .items_center()
                 .child(group_icon())
-                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t(idx::TEXT_DEFAULT)).child(crate::t!("events.users_error")))
+                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t(idx::TEXT_DEFAULT)).child(phoenix_i18n::t!("events.users_error")))
                 .into_any_element(),
         ),
         Users::Done(list) if list.is_empty() => centered(
@@ -848,7 +880,7 @@ fn users_panel(ev: &GuildEvent, d: &Detail, ent: &Entity<PhoenixApp>) -> AnyElem
                 .flex_col()
                 .items_center()
                 .child(group_icon())
-                .child(div().text_size(z(24.)).line_height(z(30.)).font_weight(FontWeight::SEMIBOLD).text_color(t(idx::TEXT_STRONG)).child(crate::t!("events.nobody")))
+                .child(div().text_size(z(24.)).line_height(z(30.)).font_weight(FontWeight::SEMIBOLD).text_color(t(idx::TEXT_STRONG)).child(phoenix_i18n::t!("events.nobody")))
                 .into_any_element(),
         ),
         Users::Done(list) => {
@@ -868,13 +900,13 @@ fn users_panel(ev: &GuildEvent, d: &Detail, ent: &Entity<PhoenixApp>) -> AnyElem
                         .gap(z(12.))
                         .cursor_pointer()
                         .hover(|s| s.bg(t(idx::BACKGROUND_MOD_SUBTLE)))
-                        .on_click(move |_, _, cx| e2.update(cx, |a, cx| a.open_profile_modal(uid, cx)))
-                        .child(crate::ui::modals::server_settings::kit::avatar(u.avatar.clone(), 24.))
+                        .on_click(move |_, _, cx| e2.update(cx, |a, cx| a.navigate(Nav::Profile(uid), cx)))
+                        .child(kit::avatar(u.avatar.clone(), 24.))
                         .child(div().min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(t(idx::TEXT_STRONG)).child(u.name.clone())),
                 );
             }
             if more > 0 {
-                let label = if more == 1 { crate::t!("events.more_one", n = more) } else { crate::t!("events.more", n = more) };
+                let label = if more == 1 { phoenix_i18n::t!("events.more_one", n = more) } else { phoenix_i18n::t!("events.more", n = more) };
                 col = col.child(
                     div()
                         .h(z(40.))
@@ -882,7 +914,7 @@ fn users_panel(ev: &GuildEvent, d: &Detail, ent: &Entity<PhoenixApp>) -> AnyElem
                         .flex()
                         .items_center()
                         .gap(z(12.))
-                        .child(div().size(z(24.)).rounded_full().bg(t(idx::BACKGROUND_MOD_NORMAL)).flex().items_center().justify_center().child(gpui::svg().path(crate::icons::path("members")).size(z(14.)).text_color(t(idx::ICON_MUTED))))
+                        .child(div().size(z(24.)).rounded_full().bg(t(idx::BACKGROUND_MOD_NORMAL)).flex().items_center().justify_center().child(gpui::svg().path(phoenix_theme::icons::path("members")).size(z(14.)).text_color(t(idx::ICON_MUTED))))
                         .child(div().text_size(z(16.)).line_height(z(20.)).text_color(t(idx::TEXT_DEFAULT)).child(label)),
                 );
             }
@@ -891,10 +923,10 @@ fn users_panel(ev: &GuildEvent, d: &Detail, ent: &Entity<PhoenixApp>) -> AnyElem
     }
 }
 
-fn detail_modal(app: &PhoenixApp, s: &Events, d: &Detail, ev: &GuildEvent, cx: &Context<PhoenixApp>) -> AnyElement {
+fn detail_modal<H: AppHost>(app: &H, s: &Events, d: &Detail, ev: &GuildEvent, cx: &Context<H>) -> AnyElement {
     let ent = cx.entity();
     let guild = s.guild;
-    let on_close: crate::ui::modal::Action = {
+    let on_close: phoenix_ui_kit::modal::Action = {
         let ent = ent.clone();
         std::rc::Rc::new(move |_: &mut Window, cx: &mut App| {
             with(cx, |e| e.detail = None);
@@ -937,8 +969,8 @@ fn detail_modal(app: &PhoenixApp, s: &Events, d: &Detail, ev: &GuildEvent, cx: &
         .flex()
         .border_b_1()
         .border_color(t(idx::BORDER_SUBTLE))
-        .child(tab(TAB_INFO, crate::t!("events.info")))
-        .child(tab(TAB_RSVP, crate::t!("events.interested_tab", n = ev.user_count)));
+        .child(tab(TAB_INFO, phoenix_i18n::t!("events.info")))
+        .child(tab(TAB_RSVP, phoenix_i18n::t!("events.interested_tab", n = ev.user_count)));
     let panel = if d.tab == TAB_RSVP { users_panel(ev, d, &ent) } else { info_panel(app, ev, guild, &ent).into_any_element() };
     let close = on_close.clone();
     let card = div()
@@ -991,9 +1023,9 @@ fn detail_modal(app: &PhoenixApp, s: &Events, d: &Detail, ev: &GuildEvent, cx: &
                 .cursor_pointer()
                 .hover(|s| s.bg(t(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER)))
                 .on_click(move |_, w, cx| close(w, cx))
-                .child(gpui::svg().path(crate::icons::path("close")).size(z(20.)).text_color(t(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+                .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(20.)).text_color(t(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
         );
-    crate::ui::modal::frame("event-detail-modal", on_close, card)
+    phoenix_ui_kit::modal::frame("event-detail-modal", on_close, card)
 }
 
 #[cfg(test)]

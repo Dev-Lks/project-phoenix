@@ -41,6 +41,7 @@ phoenix-nav-ui = { path = "../phoenix-nav-ui" }
 phoenix-pickers-ui = { path = "../phoenix-pickers-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-profile-ui = { path = "../phoenix-profile-ui" }
+phoenix-forum-ui = { path = "../phoenix-forum-ui" }
 phoenix-settings-ui = { path = "../phoenix-settings-ui" }
 phoenix-search-ui = { path = "../phoenix-search-ui" }
 phoenix-text = { path = "../phoenix-text" }
