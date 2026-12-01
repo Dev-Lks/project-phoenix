@@ -18,7 +18,7 @@ use crate::{
     ui::controls::{BtnKind, button, button_sm, switch},
 };
 
-pub const ADMINISTRATOR: u64 = 1 << 3;
+pub use phoenix_backend::perms::ADMINISTRATOR;
 
 pub struct AddMembers {
     pub search: Option<Entity<InputState>>,

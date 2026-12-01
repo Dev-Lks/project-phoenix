@@ -23,7 +23,7 @@ use crate::{
 pub const VIEW_CHANNEL: u64 = 1 << 10;
 pub const SEND_MESSAGES: u64 = 1 << 11;
 pub const SEND_IN_THREADS: u64 = 1 << 38;
-pub const ADMINISTRATOR: u64 = 1 << 3;
+pub use phoenix_backend::perms::ADMINISTRATOR;
 pub const CONNECT: u64 = 1 << 20;
 pub const MAX_PREJOIN: usize = 4;
 pub const MAX_OPTIONS: usize = 50;
