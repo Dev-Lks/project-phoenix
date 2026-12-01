@@ -1,10 +1,10 @@
 # phoenix-search-ui
 
-Message search: query parsing, filters and the result list.
+Message search: query parsing, filters, the options popout and the result list.
 
 ## Contents
 
-`query.rs`, `filters.rs`.
+`query.rs` (parsing), `filters.rs` (filters modal), `parts.rs` (shared widgets), `results.rs` (state and results panel), `popout.rs` (options popout, keyboard navigation, submit). Generic over `H: SearchHost` (`host.rs`, extends `AppHost`).
 
 ## Dependencies
 
