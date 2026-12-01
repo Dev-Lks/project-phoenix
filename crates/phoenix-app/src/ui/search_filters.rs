@@ -1,4 +1,3 @@
-pub(crate) use phoenix_search_ui::filters::calendar_box;
 use gpui::{AnyElement, Context, SharedString, Window};
 
 use crate::{
