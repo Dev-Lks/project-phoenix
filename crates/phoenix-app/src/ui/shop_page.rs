@@ -1,8 +1,12 @@
-use gpui::{AnyElement, App, Context, Entity, Window};
+use gpui::{App, Context, Entity, Window};
 use gpui_component::input::InputState;
 use phoenix_api::rest::collectibles::LookSku;
 
 use crate::app::PhoenixApp;
+use crate::model::Id;
+use crate::ui::home::data::RelationshipKind;
+use crate::ui::modals::Modal;
+use phoenix_shop_ui::buy::{self, State};
 pub use phoenix_shop_ui::host::ShopHost;
 pub use phoenix_shop_ui::model::*;
 pub use phoenix_shop_ui::page::*;
@@ -12,6 +16,37 @@ pub fn wishlist_write(sku: u64, current: Option<&crate::ui::profile_wishlist::Wi
     match current {
         Some(it) => crate::actions::guard::GuardedWrite::wishlist_remove_sku(&it.wishlist, &sku),
         None => crate::actions::guard::GuardedWrite::wishlist_add_sku(&sku),
+    }
+}
+
+impl PhoenixApp {
+    pub fn open_shop_product(&mut self, l: LookSku, cx: &mut Context<Self>) {
+        crate::ui::extra_menus::close();
+        self.people.modal = None;
+        self.people.popout = None;
+        crate::actions::open_modal(Modal::ShopProduct(Box::new(l)), None);
+        cx.notify();
+    }
+
+    pub fn open_shop_purchase(&mut self, look: LookSku, gift: bool, cx: &mut Context<Self>) {
+        crate::ui::extra_menus::close();
+        self.people.popout = None;
+        crate::actions::open_modal(Modal::ShopPurchase(Box::new(State { look, gift, recipient: None, step: buy::first_step(gift) })), None);
+        cx.notify();
+    }
+
+    pub fn confirm_shop_purchase(&mut self, cx: &mut Context<Self>) {
+        let premium = self.backend.has_premium();
+        let balance = orbs_balance(self, cx);
+        let mut write = None;
+        <Self as ShopHost>::edit_purchase(|st| {
+            if buy::can_confirm(st) {
+                write = buy::charge(&st.look, premium, balance).map(|(amount, cur)| crate::actions::guard::GuardedWrite::sku_purchase(st.look.sku, st.gift, amount, &cur));
+            }
+        });
+        if let Some(w) = write {
+            self.blocked_write(w, cx);
+        }
     }
 }
 
@@ -32,12 +67,20 @@ impl ShopHost for PhoenixApp {
         self.blocked_write(wishlist_write(sku, current), cx);
     }
 
-    fn shop_collection(&self, sku: u64, width: f32, cx: &mut Context<Self>) -> AnyElement {
-        crate::ui::shop_collection::render(self, sku, width, cx)
+    fn confirm_shop_purchase(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::confirm_shop_purchase(self, cx);
     }
 
-    fn shop_catalog(&mut self, width: f32, window: &mut Window, default_body: AnyElement, cx: &mut Context<Self>) -> AnyElement {
-        crate::ui::shop_catalog::render(self, width, window, default_body, cx)
+    fn edit_purchase(f: impl FnOnce(&mut State)) {
+        crate::actions::with_modal(|m| {
+            if let Some(Modal::ShopPurchase(st)) = m {
+                f(st);
+            }
+        });
+    }
+
+    fn shop_friends(&self) -> Vec<Id> {
+        self.nav.relationships.iter().filter(|r| r.kind == RelationshipKind::Friend).map(|r| r.user).collect()
     }
 
     fn sidebar_width() -> f32 {

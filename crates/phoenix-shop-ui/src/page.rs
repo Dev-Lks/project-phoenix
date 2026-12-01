@@ -1273,7 +1273,7 @@ pub fn render<H: ShopHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>
     let offset = (-f32::from(handle.offset().y) / zoom).max(0.);
     let view_h = Some(f32::from(handle.bounds().size.height) / zoom).filter(|h| *h > 0.).unwrap_or(f32::from(window.viewport_size().height) / zoom);
     let body: AnyElement = match (coll, home, cards) {
-        (Some(sku), _, _) => app.shop_collection(sku, width - FEED_GUTTER, cx),
+        (Some(sku), _, _) => crate::collection::render(app, sku, width - FEED_GUTTER, cx),
         (None, Some(h), _) => feed(app, &h, Frame { inner: width - FEED_GUTTER - 2. * FEED_PAD_X, offset, view_h, orbs: tab == ORBS_TAB }, cx),
         (None, None, _) if tab == ORBS_TAB && q.trim().is_empty() => div().p(z(32.)).text_color(tk(idx::TEXT_MUTED)).child(phoenix_i18n::t!("common.loading")).into_any_element(),
         (None, None, None) => div().p(z(32.)).text_color(tk(idx::TEXT_MUTED)).child(phoenix_i18n::t!("common.loading")).into_any_element(),
@@ -1298,7 +1298,7 @@ pub fn render<H: ShopHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>
                 grid = grid.child(div().flex_none().h(z((rows - last) as f32 * ROW_H - CARD_GAP)));
             }
             let grid = grid.into_any_element();
-            if tab == 1 && q.trim().is_empty() { app.shop_catalog(width - FEED_GUTTER, window, grid, cx) } else { grid }
+            if tab == 1 && q.trim().is_empty() { crate::catalog::render(app, width - FEED_GUTTER, window, grid, cx) } else { grid }
         }
     };
     div()

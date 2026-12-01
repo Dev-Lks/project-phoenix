@@ -462,7 +462,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `p
 
 ### `phoenix-shop-ui`
 
-The collectibles shop: storefront data and pricing, the shop page generic over `ShopHost`, and the Quests page, quest bar and quest modals generic over `QuestHost: ShopHost`. About 4,875 lines. Main modules: `page.rs`, `quests.rs`, `model.rs`, `quest_bar.rs`, `quest_modals.rs`, `catalog.rs`, `collection.rs`, `buy.rs`. Host traits: `QuestHost`, `ShopHost`.
+The collectibles shop: storefront data and pricing, the shop page, Shop all filters, collection pages, product and purchase modals generic over `ShopHost`, and the Quests page, quest bar and quest modals generic over `QuestHost: ShopHost`. About 5,900 lines. Main modules: `page.rs`, `quests.rs`, `model.rs`, `quest_bar.rs`, `quest_modals.rs`, `catalog.rs`, `collection.rs`, `buy.rs`. Host traits: `QuestHost`, `ShopHost`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-shop-ui/README.md)
 

@@ -3,7 +3,8 @@ use std::{
     collections::HashMap,
 };
 
-use gpui::SharedString;
+use gpui::{AnyElement, IntoElement, ObjectFit, ParentElement, SharedString, Styled, div, img, prelude::*};
+use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_api::rest::collectibles::LookSku;
 use phoenix_backend::types::collectibles::Kind;
 
@@ -66,4 +67,53 @@ pub fn type_label(k: u64) -> Option<SharedString> {
 
 pub fn button_shown(experiment: bool, look: &Look) -> bool {
     experiment && renderable(look)
+}
+
+pub fn preview(l: &LookSku) -> AnyElement {
+    let url = kind(l.kind).and_then(|k| phoenix_backend::types::collectibles::item_preview(k, &l.item));
+    let r = z(4.);
+    match kind(l.kind) {
+        Some(Kind::Decoration) => div()
+            .relative()
+            .size(z(42.))
+            .child(img(PLACEHOLDER_AVATAR).absolute().left(z(3.5)).top(z(3.5)).size(z(35.)).rounded_full())
+            .children(url.map(|u| img(u).absolute().left_0().top_0().size(z(42.))))
+            .into_any_element(),
+        Some(Kind::Nameplate) => div()
+            .size(z(42.))
+            .rounded(r)
+            .overflow_hidden()
+            .bg(c(tok(idx::MODAL_BACKGROUND)))
+            .children(url.map(|u| img(u).size_full().object_fit(ObjectFit::Cover)))
+            .into_any_element(),
+        Some(Kind::Effect | Kind::Frame) => div()
+            .w(z(42.))
+            .h(z(52.))
+            .rounded(r)
+            .overflow_hidden()
+            .bg(c(tok(idx::BACKGROUND_MOD_STRONG)))
+            .children(url.map(|u| img(u).size_full().rounded(r).object_fit(ObjectFit::Cover)))
+            .into_any_element(),
+        None => div().into_any_element(),
+    }
+}
+
+pub fn skeleton(ix: usize) -> AnyElement {
+    div()
+        .id(("shop-look-skeleton", ix))
+        .flex()
+        .items_center()
+        .gap(z(8.))
+        .p(z(8.))
+        .child(div().size(z(45.)).flex_none().rounded(z(4.)).bg(c(tok(idx::BACKGROUND_MOD_MUTED))))
+        .child(
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .gap(z(8.))
+                .child(div().h(z(14.)).w_full().rounded(z(4.)).bg(c(tok(idx::BACKGROUND_MOD_MUTED))))
+                .child(div().h(z(14.)).w(gpui::relative(0.7)).rounded(z(4.)).bg(c(tok(idx::BACKGROUND_MOD_MUTED)))),
+        )
+        .into_any_element()
 }
