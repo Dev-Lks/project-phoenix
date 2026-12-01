@@ -1,124 +1,26 @@
-use gpui::{AppContext as _, Context, Entity, SharedString, Window};
+use gpui::{AppContext as _, Context, Window};
 use gpui_component::input::TextareaState;
+
+pub use phoenix_login_ui::state::{
+    AGE_VERIFICATION_LINK, APPEALS_LINK, Appeal, AppealStep, CODE_LEN, DSA_LINK, GUIDELINES_LINK, HELP_LINK, HubState, NOTE_MAX, PAGE, PhoneForm, SIGNALS, SOMETHING_ELSE,
+    SuspendedView, TOS_LINK, signal_label,
+};
 
 use crate::{
     app::PhoenixApp,
-    backend::{AccountStatus, SUSPENDED_EXPIRED, SuspendedHub, Violation},
+    backend::{AccountStatus, SUSPENDED_EXPIRED, Violation},
 };
 
-pub const CODE_LEN: usize = 6;
-pub const PAGE: usize = 3;
-pub const HELP_LINK: &str = "https://support.discord.com/hc/articles/18210965981847";
-pub const APPEALS_LINK: &str = "https://support.discord.com/hc/requests/new?ticket_form_id=360000029731";
-pub const TOS_LINK: &str = "https://discord.com/terms";
-pub const GUIDELINES_LINK: &str = "https://discord.com/guidelines";
-pub const AGE_VERIFICATION_LINK: &str = "https://support.discord.com/hc/requests/new?ticket_form_id=360000029731";
-pub const DSA_LINK: &str = "https://support.discord.com/hc/articles/17861767909527";
-pub const SOMETHING_ELSE: u8 = 3;
-pub const NOTE_MAX: usize = 1024;
-
-#[derive(Default)]
-pub struct PhoneForm {
-    pub error: Option<SharedString>,
-    pub submitting: bool,
-    pub pending_focus: bool,
-    generation: u64,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum HubState {
-    #[default]
-    Loading,
-    Failed,
-    Expired,
-    Ready(SuspendedHub),
-}
-
-#[derive(Default)]
-pub struct SuspendedView {
-    pub hub: HubState,
-    pub open: [bool; 2],
-    pub shown: [usize; 2],
-    pub detail: Option<u64>,
-    pub appeal: Option<Appeal>,
-    generation: u64,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AppealStep {
-    SpeedBump,
-    Signal,
-    Confirm,
-    Sent,
-}
-
-impl AppealStep {
-    pub fn next(self) -> Option<Self> {
-        match self {
-            Self::SpeedBump => Some(Self::Signal),
-            Self::Signal => Some(Self::Confirm),
-            Self::Confirm => Some(Self::Sent),
-            Self::Sent => None,
-        }
-    }
-
-    pub fn prev(self) -> Option<Self> {
-        match self {
-            Self::Signal => Some(Self::SpeedBump),
-            Self::Confirm => Some(Self::Signal),
-            Self::SpeedBump | Self::Sent => None,
-        }
-    }
-}
-
-pub const SIGNALS: [u8; 4] = [0, 1, 2, 3];
-
-pub fn signal_label(signal: u8) -> SharedString {
-    match signal {
-        0 => crate::t!("login.appeal.signal_didnt_violate"),
-        1 => crate::t!("login.appeal.signal_too_strict"),
-        2 => crate::t!("login.appeal.signal_penalty"),
-        _ => crate::t!("login.appeal.signal_else"),
-    }
-}
-
-#[derive(Clone)]
-pub struct Appeal {
-    pub violation: u64,
-    pub step: AppealStep,
-    pub signal: Option<u8>,
-    pub submitting: bool,
-    pub error: Option<SharedString>,
-    pub note: Option<Entity<TextareaState>>,
-    pub editing_note: bool,
-}
-
-impl Appeal {
-    pub fn note_text(&self, cx: &gpui::App) -> String {
-        self.note.as_ref().map(|n| n.read(cx).value().chars().take(NOTE_MAX).collect()).unwrap_or_default()
-    }
-}
-
 pub fn dsa_eligible(app: &PhoenixApp) -> bool {
-    matches!(&app.login_ui.suspended.hub, HubState::Ready(h) if h.dsa_eligible)
+    phoenix_login_ui::state::dsa_eligible(&app.login_ui)
 }
 
 pub fn age_verify(app: &PhoenixApp, v: &Violation) -> bool {
-    v.coppa && matches!(&app.login_ui.suspended.hub, HubState::Ready(h) if h.age_verify)
+    phoenix_login_ui::state::age_verify(&app.login_ui, v)
 }
 
 pub fn underage_decided(app: &PhoenixApp, v: &Violation) -> bool {
-    v.coppa && matches!(&app.login_ui.suspended.hub, HubState::Ready(h) if h.underage_decided)
-}
-
-impl SuspendedView {
-    pub fn shown(&self, list: usize, total: usize) -> usize {
-        (PAGE + self.shown[list]).min(total)
-    }
-
-    pub fn next_page(&self, list: usize, total: usize) -> usize {
-        total.saturating_sub(self.shown(list, total)).min(PAGE)
-    }
+    phoenix_login_ui::state::underage_decided(&app.login_ui, v)
 }
 
 pub fn digits(value: &str) -> String {
@@ -237,8 +139,7 @@ pub fn more(app: &mut PhoenixApp, list: usize, total: usize, cx: &mut Context<Ph
 }
 
 pub fn violation(app: &PhoenixApp, id: u64) -> Option<&Violation> {
-    let HubState::Ready(hub) = &app.login_ui.suspended.hub else { return None };
-    hub.violations.iter().find(|v| v.id == id)
+    phoenix_login_ui::state::violation(&app.login_ui, id)
 }
 
 pub fn open_detail(app: &mut PhoenixApp, id: u64, cx: &mut Context<PhoenixApp>) {

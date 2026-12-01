@@ -1,0 +1,43 @@
+use gpui::{AnyElement, Context, Window};
+use phoenix_backend::types::auth::MfaSlide;
+use phoenix_host::AppHost;
+
+use crate::state::{LoginForm, LoginUi};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoginAction {
+    Submit,
+    ReturnToLogin,
+    RestoreAccount,
+    RetryQr,
+    MfaBack,
+    MfaSlide(MfaSlide),
+    MfaSubmit,
+    MfaWebauthn,
+    MfaResendSms,
+    PhoneResend,
+    PhoneCancel,
+    CloseSuspended,
+    LoadHub,
+    ToggleList(usize),
+    More(usize, usize),
+    OpenDetail(u64),
+    CloseDetail,
+    CloseAppeal,
+    LetUsKnow,
+    AppealNext,
+    AppealBack,
+    SelectSignal(u8),
+    ToggleNote,
+}
+
+pub trait LoginHost: AppHost {
+    fn login(&self) -> &LoginForm;
+    fn login_mut(&mut self) -> &mut LoginForm;
+    fn login_ui(&self) -> &LoginUi;
+    fn login_ui_mut(&mut self) -> &mut LoginUi;
+    fn login_action(&mut self, action: LoginAction, window: &mut Window, cx: &mut Context<Self>);
+    fn standing_card(&self, state: u64) -> AnyElement;
+    fn scanned_avatar(&self, url: &str, size: f32) -> AnyElement;
+    fn time_ago(&self, secs: i64) -> String;
+}

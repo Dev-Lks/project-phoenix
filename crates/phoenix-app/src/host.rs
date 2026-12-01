@@ -436,3 +436,66 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         ui::nav_menus::open(t, pos, window)
     }
 }
+
+impl phoenix_login_ui::host::LoginHost for PhoenixApp {
+    fn login(&self) -> &crate::auth::LoginForm {
+        &self.login
+    }
+
+    fn login_mut(&mut self) -> &mut crate::auth::LoginForm {
+        &mut self.login
+    }
+
+    fn login_ui(&self) -> &crate::auth::LoginUi {
+        &self.login_ui
+    }
+
+    fn login_ui_mut(&mut self) -> &mut crate::auth::LoginUi {
+        &mut self.login_ui
+    }
+
+    fn login_action(&mut self, action: phoenix_login_ui::host::LoginAction, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::auth::{self, gate};
+        use phoenix_login_ui::host::LoginAction as A;
+        match action {
+            A::Submit => self.submit_login(window, cx),
+            A::ReturnToLogin => self.return_to_login(window, cx),
+            A::RestoreAccount => self.restore_account(window, cx),
+            A::RetryQr => auth::retry_qr(self, cx),
+            A::MfaBack => auth::go_back(self, cx),
+            A::MfaSlide(slide) => auth::set_slide(self, slide, cx),
+            A::MfaSubmit => auth::submit_mfa(self, cx),
+            A::MfaWebauthn => auth::webauthn(self, cx),
+            A::MfaResendSms => auth::send_sms(self, false, cx),
+            A::PhoneResend => gate::resend(self, cx),
+            A::PhoneCancel => gate::cancel_phone(self, cx),
+            A::CloseSuspended => gate::close_suspended(self, window, cx),
+            A::LoadHub => gate::load_hub(self, cx),
+            A::ToggleList(list) => gate::toggle(self, list, cx),
+            A::More(list, total) => gate::more(self, list, total, cx),
+            A::OpenDetail(id) => gate::open_detail(self, id, cx),
+            A::CloseDetail => gate::close_detail(self, cx),
+            A::CloseAppeal => gate::close_appeal(self, cx),
+            A::LetUsKnow => gate::let_us_know(self, window, cx),
+            A::AppealNext => gate::appeal_next(self, cx),
+            A::AppealBack => gate::appeal_back(self, cx),
+            A::SelectSignal(signal) => gate::select_signal(self, signal, window, cx),
+            A::ToggleNote => gate::toggle_note(self, cx),
+        }
+    }
+
+    fn standing_card(&self, state: u64) -> gpui::AnyElement {
+        use gpui::IntoElement as _;
+        use ui::settings::nested::{Standing, standing_card};
+        standing_card(Standing::from_state(state), None).into_any_element()
+    }
+
+    fn scanned_avatar(&self, url: &str, size: f32) -> gpui::AnyElement {
+        use gpui::IntoElement as _;
+        ui::members::mobile_avatar_at(ui::avatar_ref(crate::model::ImageRef::Url(url.to_owned().into()), size), size).into_any_element()
+    }
+
+    fn time_ago(&self, secs: i64) -> String {
+        ui::settings::sessions::from_now(secs)
+    }
+}

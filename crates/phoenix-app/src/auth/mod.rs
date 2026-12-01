@@ -1,108 +1,11 @@
 pub mod gate;
 
-use gpui::{Context, SharedString};
+use gpui::Context;
 
 use crate::{app::PhoenixApp, backend::ReadyData};
 pub use phoenix_backend::types::auth::{MfaMethod, MfaOptions, MfaSlide, RemoteAuthUpdate};
 pub use phoenix_backend::session::{scanned_avatar};
-
-pub const BACKUP_WAIT: u8 = 10;
-
-pub fn clamp_code(code: &str, max: usize) -> Option<String> {
-    let mut units = 0;
-    let mut out = String::new();
-    for ch in code.chars() {
-        units += ch.len_utf16();
-        if units > max {
-            return Some(out);
-        }
-        out.push(ch);
-    }
-    None
-}
-
-#[derive(Default)]
-pub struct MfaFlow {
-    pub methods: Vec<MfaMethod>,
-    pub slide: MfaSlide,
-    pub error: Option<SharedString>,
-    pub submitting: bool,
-    pub sms_phone: Option<SharedString>,
-    pub sms_sending: bool,
-    pub backup_wait: u8,
-    pub pending_input: bool,
-    generation: u64,
-}
-
-impl MfaFlow {
-    pub fn new(opts: MfaOptions) -> Self {
-        let methods = opts.methods();
-        let slide = methods.first().map_or(MfaSlide::Select, |m| m.slide());
-        Self { methods, slide, ..Default::default() }
-    }
-
-    pub fn can_choose(&self) -> bool {
-        self.methods.len() > 1
-    }
-
-    fn enter(&mut self, slide: MfaSlide) {
-        self.slide = slide;
-        self.error = None;
-        self.submitting = false;
-        self.sms_phone = None;
-        self.sms_sending = false;
-        self.backup_wait = if slide == MfaSlide::Backup { BACKUP_WAIT } else { 0 };
-        self.pending_input = slide.has_input();
-        self.generation += 1;
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub enum QrState {
-    #[default]
-    Idle,
-    Connecting,
-    Code {
-        url: String,
-        modules: Vec<bool>,
-        size: usize,
-    },
-    Scanned { name: String, avatar: String },
-    Unavailable(String),
-}
-
-pub struct LoginForm {
-    pub email: gpui::Entity<gpui_component::input::InputState>,
-    pub password: gpui::Entity<gpui_component::input::InputState>,
-    pub token: gpui::Entity<gpui_component::input::InputState>,
-    pub with_token: bool,
-    pub mfa: gpui::Entity<gpui_component::input::InputState>,
-    pub phone: gpui::Entity<gpui_component::input::InputState>,
-    pub mfa_step: bool,
-    pub error: Option<gpui::SharedString>,
-    pub account: Option<crate::backend::AccountStatus>,
-    pub busy: bool,
-}
-
-#[derive(Default)]
-pub struct LoginUi {
-    pub mfa: MfaFlow,
-    pub phone: gate::PhoneForm,
-    pub suspended: gate::SuspendedView,
-    pub qr: QrState,
-    pub qr_backoff_ms: u64,
-    pub qr_retry_gen: u64,
-    pub reveal_password: bool,
-    pub adding: bool,
-    pub clear_fields: bool,
-}
-
-pub const QR_BACKOFF_MIN_MS: u64 = 1500;
-pub const QR_BACKOFF_MAX_MS: u64 = 30_000;
-
-pub fn next_backoff(prev: u64) -> u64 {
-    if prev == 0 { QR_BACKOFF_MIN_MS } else { (prev * 2).min(QR_BACKOFF_MAX_MS) }
-}
+pub use phoenix_login_ui::state::{BACKUP_WAIT, LoginForm, LoginUi, MfaFlow, QR_BACKOFF_MAX_MS, QR_BACKOFF_MIN_MS, QrState, clamp_code, next_backoff};
 
 pub fn qr_matrix(url: &str) -> Option<(Vec<bool>, usize)> {
     let code = (1..=40).find_map(|v| {
