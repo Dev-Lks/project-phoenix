@@ -313,7 +313,7 @@ mod tests {
 
     #[test]
     fn hours_left() {
-        assert_eq!(time_left(7_200), "2h left");
-        assert_eq!(time_left(90_000), "1d left");
+        assert_eq!(time_left(7_200), phoenix_i18n::t!("poll.hours_left", n = 2).to_string());
+        assert_eq!(time_left(90_000), phoenix_i18n::t!("poll.days_left", n = 1).to_string());
     }
 }
