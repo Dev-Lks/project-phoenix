@@ -54,3 +54,5 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 - `scheduled.rs` holds the scheduled message logic and widgets: drafts, presets and limits, request bodies, the calendar and the time list. Both widgets are generic over the host; the app keeps the modal glue and the `PhoenixApp` actions in `ui/chat/scheduled.rs`.
 - `automod.rs` parses AutoMod system messages (header, footer, alert actions, raid cards, keyword highlight) and holds the card widgets; the app keeps the parts that read users, roles and channels in `ui/chat/automod.rs`.
 - `announce.rs` holds the announcement composer state (experiment flag, titles, hero image, thread and publish options per send) and its text rules; the app keeps the composer view in `ui/chat/announce.rs`.
+
+`message_view.rs` holds the full message line, the list row (intro, blocked bars, wave block) and the system message frame, generic over `H: ChatViewHost` (implemented by the app in `ui/chat/chat_host.rs`).

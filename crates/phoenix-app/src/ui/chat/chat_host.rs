@@ -326,11 +326,10 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
         message_ext::edit_box(self, entity, msg, cx)
     }
     fn mv_upload_card(&self, entity: &Entity<Self>, msg: &crate::model::Message) -> Option<AnyElement> {
-        attach::upload_progress_card(self, entity, msg)
+        crate::ui::chat::attach::upload_progress_card(self, entity, msg)
     }
-    fn mv_reply_preview(&self, text: &str) -> (SharedString, Vec<Range<usize>>) {
-        let (t, m) = crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &self.resolver()));
-        (SharedString::from(t), m)
+    fn mv_reply_preview(&self, id: crate::model::Id, text: &str) -> (SharedString, Vec<Range<usize>>) {
+        super::reply_preview_cached(id, text, || crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &self.resolver())))
     }
     fn mv_reply_placeholder(&self, referenced: Option<&crate::model::Message>, voice: bool, preview_empty: bool) -> (Option<&'static str>, Option<AnyElement>) {
         let (k, t) = super::reply_placeholder(self, referenced, voice, preview_empty);

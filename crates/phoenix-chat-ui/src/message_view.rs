@@ -47,7 +47,7 @@ pub trait ChatViewHost: ChatHeaderHost + ComponentsHost + InviteHost + AppHost<C
     fn mv_ephemeral_footer(entity: &Entity<Self>, msg: &Message) -> AnyElement;
     fn mv_edit_box(&self, entity: &Entity<Self>, msg: &Message, cx: &App) -> Option<Div>;
     fn mv_upload_card(&self, entity: &Entity<Self>, msg: &Message) -> Option<AnyElement>;
-    fn mv_reply_preview(&self, text: &str) -> (SharedString, Vec<std::ops::Range<usize>>);
+    fn mv_reply_preview(&self, id: Id, text: &str) -> (SharedString, Vec<std::ops::Range<usize>>);
     fn mv_reply_placeholder(&self, referenced: Option<&Message>, voice: bool, preview_empty: bool) -> (Option<&'static str>, Option<AnyElement>);
     fn mv_command_header(&self, entity: &Entity<Self>, msg: &Message, compact: bool, cx: &App) -> Option<AnyElement>;
     fn mv_bot_tag(user: Option<&User>) -> Div;
@@ -280,7 +280,7 @@ pub fn message<H: ChatViewHost>(
             None => match &msg.reply_preview {
                 Some((a, nick, text)) => (
                     app.member_user(app.selected_guild(), *a),
-                    app.mv_reply_preview(text),
+                    app.mv_reply_preview(msg.id, text),
                     nick.clone().or_else(|| app.member_nick(*a)),
                 ),
                 None => (None, (t!("chat.reply_deleted"), Vec::new()), None),
