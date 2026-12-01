@@ -7051,11 +7051,13 @@ version = "0.1.0-beta.3"
 dependencies = [
  "gpui-pre",
  "phoenix-base",
+ "phoenix-desktop",
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-theme",
  "phoenix-ui-kit",
+ "phoenix-voice",
  "serde_json",
 ]
 
@@ -7234,6 +7236,8 @@ dependencies = [
 name = "phoenix-voice-ui"
 version = "0.1.0-beta.3"
 dependencies = [
+ "chrono",
+ "futures",
  "gpui-component",
  "gpui-pre",
  "image",

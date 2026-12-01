@@ -1,4 +1,5 @@
 pub mod boot;
+pub mod easter;
 pub mod frame;
 pub mod layout;
 pub mod main_window;
