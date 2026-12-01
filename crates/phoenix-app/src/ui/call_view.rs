@@ -2,7 +2,7 @@ use crate::ui::tooltip::Tipped as _;
 use std::cell::Cell;
 use std::time::Duration;
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, svg};
+use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 
 use crate::app::PhoenixApp;
 use crate::model::{ChannelKind, Id};
@@ -10,10 +10,7 @@ use crate::theme::{DEFAULT_AVATAR, c, generated::idx, tok, z};
 use crate::ui::avatar;
 
 pub use phoenix_voice_ui::call::*;
-
-pub(crate) fn t(i: usize) -> Hsla {
-    crate::theme::c_for(tok(i), crate::ui::settings::AppTheme::Onyx)
-}
+pub use phoenix_voice_ui::call_controls::*;
 
 pub(crate) fn schedule_video_refresh(window: &Window, cx: &gpui::App) {
     thread_local! {
@@ -356,63 +353,6 @@ fn render_lobby(app: &PhoenixApp, ch_id: Id, window: &mut Window, cx: &mut Conte
         })
         .into_any_element(),
     )
-}
-
-pub(crate) const POPOUT: &str = "icons/call/popout.svg";
-pub(crate) const FULLSCREEN: &str = "icons/call/fullscreen.svg";
-const CAMERA_OFF: &str = "icons/call/camera-off.svg";
-
-pub fn svg_asset(path: &str) -> Option<&'static str> {
-    Some(match path {
-        POPOUT => concat!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">"#,
-            r#"<path d="M14 4h6v6M20 4l-8 8M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>"#,
-            "</svg>"
-        ),
-        FULLSCREEN => concat!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">"#,
-            r#"<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>"#,
-            "</svg>"
-        ),
-        CAMERA_OFF => concat!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black">"#,
-            r#"<path d="M4 5h11a2 2 0 0 1 2 2v2.4l3.6-2.6A1 1 0 0 1 22 7.6v8.8a1 1 0 0 1-1.4.8L17 14.6V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>"#,
-            r#"<path d="M3 3l18 18" stroke="black" stroke-width="2.4" stroke-linecap="round"/>"#,
-            "</svg>"
-        ),
-        "icons/call/fullscreen-exit.svg" => concat!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">"#,
-            r#"<path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4"/>"#,
-            "</svg>"
-        ),
-        "icons/golive/screen.svg" => concat!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black">"#,
-            r#"<rect x="2" y="3" width="20" height="13" rx="3"/><rect x="11" y="16" width="2" height="4"/><rect x="8" y="19" width="8" height="2" rx="1"/>"#,
-            "</svg>"
-        ),
-        "icons/golive/window.svg" => concat!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black">"#,
-            r#"<rect x="1" y="3" width="22" height="18" rx="3"/>"#,
-            "</svg>"
-        ),
-        _ => return None,
-    })
-}
-
-pub(crate) fn glyph(path: impl Into<SharedString>, size: f32, color: Hsla) -> gpui::Svg {
-    svg().path(path.into()).size(z(size)).flex_none().text_color(color)
-}
-
-fn call_key(id: &'static str) -> u64 {
-    crate::ui::states::key(("call-btn", id))
-}
-
-fn anim(id: &'static str, kind: crate::icons::lottie_icons::Lottie, on: bool, color: Hsla, fallback: gpui::Svg) -> AnyElement {
-    crate::ui::hover_icon::icon(call_key(id), kind, on, 20. * crate::theme::zoom(), (color, color), || fallback.into_any_element())
-}
-
-pub(crate) fn named(name: &str, size: f32, color: Hsla) -> gpui::Svg {
-    glyph(crate::icons::path(name), size, color)
 }
 
 struct Tile {
@@ -1167,29 +1107,6 @@ fn strip_button(open: bool, top: f32, fade: f32, cx: &mut Context<PhoenixApp>) -
         set_strip_open(!strip_open());
         cx.notify();
     })))
-}
-
-fn participants_pill(open: bool) -> gpui::Stateful<gpui::Div> {
-    let white = t(idx::WHITE);
-    div()
-        .id("call-participants")
-        .occlude()
-        .h(z(32.))
-        .p(z(4.))
-        .rounded(z(48.))
-        .flex()
-        .items_center()
-        .bg(t(idx::PRIMARY_630))
-        .hover(|s| s.bg(t(idx::PRIMARY_700)))
-        .shadow(crate::ui::inbox::popout_shadow())
-        .cursor_pointer()
-        .tip(if open {
-            crate::t!("call.hide_members")
-        } else {
-            crate::t!("call.show_members")
-        })
-        .child(named(if open { "chevron" } else { "chevron-up" }, 24., white))
-        .child(named("members", 24., white).mr(z(4.)))
 }
 
 const STREAM_PREVIEW_OPACITY: f32 = 0.15;
@@ -2101,161 +2018,12 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
     inner.into_any_element()
 }
 
-fn tile_overlay_button(id: SharedString, icon: &str, tip: SharedString, fade: f32) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .flex_none()
-        .size(z(32.))
-        .rounded(z(8.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .opacity(fade)
-        .bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
-        .hover(|s| s.bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER)))
-        .tip(tip)
-        .child(named(icon, 16., t(idx::CONTROL_OVERLAY_SECONDARY_TEXT_DEFAULT)))
-}
-
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Look {
-    Dark,
-    Red,
-    Green,
-}
-
-pub(crate) type CaretClick = std::rc::Rc<dyn Fn(&mut PhoenixApp, gpui::Point<gpui::Pixels>, &mut Context<PhoenixApp>)>;
-
-pub(crate) fn center_button(
-    id: &'static str,
-    icon: impl IntoElement,
-    look: Look,
-    caret: bool,
-    tip: SharedString,
-    on_click: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static,
-    cx: &mut Context<PhoenixApp>,
-) -> AnyElement {
-    center_button_ex(id, icon, look, caret, None, false, tip, on_click, cx)
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn center_button_ex(
-    id: &'static str,
-    icon: impl IntoElement,
-    look: Look,
-    caret: bool,
-    on_caret: Option<CaretClick>,
-    active: bool,
-    tip: SharedString,
-    on_click: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static,
-    cx: &mut Context<PhoenixApp>,
-) -> AnyElement {
-    center_button_full(id, icon, look, caret, on_caret, None, active, tip, on_click, cx)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn center_button_full(
-    id: &'static str,
-    icon: impl IntoElement,
-    look: Look,
-    caret: bool,
-    on_caret: Option<CaretClick>,
-    caret_tip: Option<SharedString>,
-    active: bool,
-    tip: SharedString,
-    on_click: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static,
-    cx: &mut Context<PhoenixApp>,
-) -> AnyElement {
-    let (bg, hover) = match look {
-        Look::Dark => (gpui::transparent_black(), t(idx::BACKGROUND_MOD_MUTED)),
-        Look::Red => (t(idx::OPACITY_RED_12), t(idx::OPACITY_RED_16)),
-        Look::Green => (t(idx::OPACITY_GREEN_12), t(idx::OPACITY_GREEN_24)),
-    };
-    let caret_color = match look {
-        Look::Red => t(idx::RED_400),
-        Look::Green => t(idx::GREEN_300),
-        Look::Dark => t(idx::WHITE),
-    };
-    let bg = if active { hover } else { bg };
-    let group: SharedString = format!("{id}-grp").into();
-    let right_caret = caret.then(|| on_caret.clone()).flatten();
-    let btn = crate::ui::states::track(div().id(id), call_key(id))
-        .size(z(40.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(bg)
-        .group_hover(group.clone(), |s| s.bg(hover))
-        .when(caret, |d| d.rounded_l(z(8.)))
-        .when(!caret, |d| d.rounded(z(8.)))
-        .cursor_pointer()
-        .occlude()
-        .tip(tip)
-        .child(icon)
-        .when_some(right_caret, |d, f| {
-            d.on_mouse_down(
-                gpui::MouseButton::Right,
-                cx.listener(move |a, ev: &gpui::MouseDownEvent, _, cx| f(a, ev.position, cx)),
-            )
-        })
-        .on_click(cx.listener(move |a, _, _, cx| on_click(a, cx)));
-    let mut wrap = div().group(group.clone()).flex().items_center().child(btn);
-    if caret {
-        wrap = wrap.child(
-            div()
-                .w(z(20.))
-                .h(z(40.))
-                .ml(z(1.))
-                .rounded_r(z(8.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(bg)
-                .group_hover(group, |s| s.bg(hover))
-                .cursor_pointer()
-                .child(named(if active { "chevron-up" } else { "chevron" }, 16., caret_color))
-                .id(SharedString::from(format!("{id}-caret")))
-                .occlude()
-                .when_some(caret_tip, |d, tip| d.tip(tip))
-                .when_some(on_caret, |d, f| d.on_click(cx.listener(move |a, ev: &gpui::ClickEvent, _, cx| f(a, ev.position(), cx)))),
-        );
-    }
-    wrap.into_any_element()
-}
-
-pub(crate) fn section() -> gpui::Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(z(8.))
-        .p(z(4.))
-        .rounded(z(12.))
-        .border_1()
-        .border_color(t(idx::BORDER_MUTED))
-        .bg(t(idx::BACKGROUND_SURFACE_HIGH))
-}
-
 fn invite(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let Some(ch) = a.vc.voice_channel else { return };
     match a.channels.get(&ch).and_then(|c| c.guild) {
         Some(g) => a.open_invite_to(g, Some(ch), cx),
         None => a.open_add_to_dm(ch, cx),
     }
-}
-
-pub(crate) fn tray_icon(id: &'static str, icon: gpui::Svg, tip: SharedString) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .size(z(24.))
-        .rounded(z(8.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .occlude()
-        .tip(tip)
-        .child(icon)
 }
 
 fn bottom_controls(app: &PhoenixApp, level: Collapse, fullscreen: bool, selected: Option<(Id, bool)>, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
