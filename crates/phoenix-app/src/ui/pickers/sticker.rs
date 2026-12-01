@@ -1,7 +1,8 @@
 use gpui::{AnyElement, Context, ParentElement, SharedString, Styled, div, img, prelude::*, px};
 
 use super::{Pickers, close, empty_state, grid, idx, section_header, tk, types::StickerData, with_app};
-use crate::{app::PhoenixApp, media::sticker_url, model::ImageRef};
+use crate::{app::PhoenixApp, model::ImageRef};
+pub use phoenix_pickers_ui::parts::{matches, sticker_graphic};
 
 const CELL: f32 = 98.;
 const COLS: usize = 4;
@@ -27,44 +28,10 @@ pub fn load_packs(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     .detach();
 }
 
-pub fn matches(s: &StickerData, q: &str) -> bool {
-    q.is_empty()
-        || s.name.to_lowercase().contains(q)
-        || s.tags.to_lowercase().split([',', ' ']).any(|t| !t.is_empty() && t.starts_with(q))
-}
-
 fn send(app: &mut PhoenixApp, id: crate::model::Id, window: &mut gpui::Window, cx: &mut Context<PhoenixApp>) {
     let Some(ch) = app.selected_channel else { return };
     super::detach(app.backend.send_sticker(ch, id), cx);
     close(app, window, cx);
-}
-
-pub(crate) fn sticker_graphic(s: &StickerData, size: f32) -> AnyElement {
-    match sticker_url(s.id.0, s.format) {
-        Some(u) => img(u).size(px(size)).flex_none().object_fit(gpui::ObjectFit::Contain).into_any_element(),
-        None => {
-            let name = s.name.clone();
-            crate::media::lottie::image(crate::media::lottie::url(s.id.0), (size * 2.) as u32, true)
-                .size(px(size))
-                .flex_none()
-                .with_fallback(move || lottie_name(name.clone(), size))
-                .into_any_element()
-        }
-    }
-}
-
-fn lottie_name(name: SharedString, size: f32) -> AnyElement {
-    div()
-        .size(px(size))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .overflow_hidden()
-        .text_size(px(12.))
-        .text_color(tk(idx::TEXT_MUTED))
-        .child(name)
-        .into_any_element()
 }
 
 fn cell(s: &StickerData, section: SharedString, inspected: bool, locked: bool) -> AnyElement {

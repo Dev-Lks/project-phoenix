@@ -15,4 +15,7 @@ serde_json = "1"
 phoenix-backend = { path = "../phoenix-backend" }
 phoenix-base = { path = "../phoenix-base" }
 phoenix-model = { path = "../phoenix-model" }
+phoenix-media = { path = "../phoenix-media" }
 phoenix-text = { path = "../phoenix-text" }
+phoenix-theme = { path = "../phoenix-theme" }
+phoenix-ui-kit = { path = "../phoenix-ui-kit" }
