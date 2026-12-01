@@ -12,7 +12,6 @@ use crate::history::HistoryHost;
 pub type RenderRow<H> = fn(&Entity<H>, usize, &mut App) -> AnyElement;
 
 pub trait RowsHost: HistoryHost {
-    fn message_list(&self) -> &ListState;
     fn load_older_page(&mut self, cx: &mut Context<Self>);
 }
 
