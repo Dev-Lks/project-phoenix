@@ -11,3 +11,17 @@ pub fn preview_jpeg(width: u32, height: u32, rgba: &[u8]) -> Option<String> {
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92).encode_image(&rgb).ok()?;
     Some(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(out)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_is_a_small_jpeg() {
+        let rgba = vec![200u8; 64 * 36 * 4];
+        let url = preview_jpeg(64, 36, &rgba).unwrap();
+        assert!(url.starts_with("data:image/jpeg;base64,"));
+        assert!(is_black(&[0, 0, 0, 255, 0, 0, 0, 255]));
+        assert!(!is_black(&rgba));
+    }
+}
