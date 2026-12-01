@@ -199,3 +199,71 @@ impl RenderOnce for DropCard {
         drop_inner(self.title, self.ms, self.reduced)
     }
 }
+
+pub fn reaction_token(r: &phoenix_model::Reaction) -> String {
+    match r.emoji_id {
+        Some(id) if phoenix_media::emoji::parse_custom(&r.emoji).is_none() => format!("<:{}:{}>", r.emoji, id.0),
+        _ => r.emoji.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn drop_card_does_not_bounce_with_reduced_motion() {
+        assert_eq!(super::drop_scale(0., true), 1.);
+        assert!((super::drop_scale(0., false) - 0.99).abs() < 1e-4);
+    }
+
+    #[test]
+    fn forum_toolbar_reaction_budget_follows_the_client_width_rule() {
+        assert_eq!(super::forum_bar_max_reactions(100.), 0);
+        assert_eq!(super::forum_bar_max_reactions(338.), 1);
+        assert_eq!(super::forum_bar_max_reactions(400.), 2);
+        assert_eq!(super::forum_bar_max_reactions(860.), 10);
+    }
+
+    #[test]
+    fn message_menu_follows_the_client_message_type_sets() {
+        use super::{TypeRules, type_rules, wire_type};
+        let text = type_rules(0);
+        assert_eq!(text, TypeRules { reply: true, forward: true, thread: true, pin: true, delete: true, report: true, configure: false });
+        let join = type_rules(7);
+        assert!(join.reply && join.configure && join.delete && !join.forward && !join.thread && !join.pin);
+        let pin = type_rules(6);
+        assert!(!pin.reply && !pin.forward && !pin.pin && pin.delete);
+        let added = type_rules(1);
+        assert!(!added.reply && !added.delete);
+        assert!(!type_rules(67).report);
+        let join_msg = phoenix_model::Message { kind: phoenix_model::MessageKind::Join, ..Default::default() };
+        assert_eq!(wire_type(&join_msg), 7);
+        let typed = phoenix_model::Message { kind: phoenix_model::MessageKind::OtherSystem, type_id: 24, ..Default::default() };
+        assert_eq!(wire_type(&typed), 24);
+        assert!(type_rules(wire_type(&typed)).reply);
+    }
+
+    #[test]
+    fn forum_post_reaction_keeps_custom_token() {
+        let r = |emoji: &str, id: Option<u64>| phoenix_model::Reaction { emoji: emoji.to_string().into(), count: 1, me: false, emoji_id: id.map(phoenix_model::Id), ..Default::default() };
+        assert_eq!(super::reaction_token(&r("<:icon_vote_fleche_up:673309754604388380>", Some(673309754604388380))), "<:icon_vote_fleche_up:673309754604388380>");
+        assert_eq!(super::reaction_token(&r("<a:Content:1548639781192208474>", Some(1548639781192208474))), "<a:Content:1548639781192208474>");
+        assert_eq!(super::reaction_token(&r("hihihi", Some(7))), "<:hihihi:7>");
+        assert_eq!(super::reaction_token(&r("👍", None)), "👍");
+        assert!(phoenix_media::emoji::parse_custom(&super::reaction_token(&r("<a:Content:9>", Some(9)))).unwrap().animated);
+    }
+
+    #[test]
+    fn upload_icon_pose_matches_live_samples() {
+        for (ms, x, y, deg) in [
+            (100., -25.80, -5.84, -19.35),
+            (250., -47.95, -9.95, -35.94),
+            (450., -41.02, -3.02, -28.03),
+            (600., -45., -8., -32.),
+            (800., -44., -6., -30.),
+        ] {
+            let (px, py, _, pr) = super::icon_pose(ms / 800.);
+            assert!((px - x).abs() < 0.6 && (py - y).abs() < 0.6, "{ms}ms: ({px}, {py}) vs ({x}, {y})");
+            assert!((pr - deg).abs() < 0.3, "{ms}ms: {pr}° vs {deg}°");
+        }
+    }
+}

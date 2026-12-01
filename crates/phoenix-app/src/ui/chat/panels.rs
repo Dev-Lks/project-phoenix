@@ -4,13 +4,11 @@ use gpui::{
     AnyElement, Context, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
     div, prelude::*,
 };
+pub use phoenix_chat_ui::menu_targets::{arm_menu_media, set_menu_item, set_menu_link, set_menu_media};
 pub use phoenix_chat_ui::panels::*;
 use phoenix_chat_ui::thread_panel::{ForumPostBar, PostStarter, ThreadFrame, ThreadHost, forum_post_bar as forum_post_bar_view, thread_frame};
 
-use super::{
-    icons::ChatIcon,
-    state::EmojiTarget,
-};
+use super::state::EmojiTarget;
 use crate::{
     app::{PhoenixApp, format_time_full, format_time_short},
     model::Message,
@@ -30,22 +28,6 @@ pub fn overlays(app: &PhoenixApp, _window: &mut Window, cx: &mut Context<Phoenix
         out.push(pin_modal(app, *ch, m, cx));
     }
     out
-}
-
-thread_local! {
-    static MENU_MEDIA: std::cell::RefCell<(Option<SharedString>, Option<SharedString>)> = const { std::cell::RefCell::new((None, None)) };
-}
-
-pub fn set_menu_media(url: SharedString) {
-    MENU_MEDIA.with(|m| m.borrow_mut().0 = Some(url));
-}
-
-thread_local! {
-    static MENU_LINK: std::cell::RefCell<(Option<SharedString>, Option<SharedString>)> = const { std::cell::RefCell::new((None, None)) };
-}
-
-pub fn set_menu_link(url: SharedString) {
-    MENU_LINK.with(|m| m.borrow_mut().0 = Some(url));
 }
 
 pub fn unicode_fav_key(glyph: &str) -> Option<SharedString> {
@@ -138,51 +120,6 @@ impl PhoenixApp {
 
 thread_local! {
     static REMOVED_GIF: std::cell::RefCell<Option<crate::ui::pickers::types::GifItem>> = const { std::cell::RefCell::new(None) };
-    static MENU_ITEM: std::cell::RefCell<(Option<MenuItemTarget>, Option<MenuItemTarget>)> = const { std::cell::RefCell::new((None, None)) };
-}
-
-pub fn set_menu_item(t: MenuItemTarget) {
-    MENU_ITEM.with(|m| m.borrow_mut().0 = Some(t));
-}
-
-pub fn arm_menu_media() {
-    for slot in [&MENU_MEDIA, &MENU_LINK] {
-        slot.with(|m| {
-            let mut m = m.borrow_mut();
-            m.1 = m.0.take();
-        });
-    }
-    MENU_ITEM.with(|m| {
-        let mut m = m.borrow_mut();
-        m.1 = m.0.take();
-    });
-}
-
-pub fn details_items(t: &MenuItemTarget, msg: crate::model::Id) -> Vec<context_menu::MenuItem> {
-    use context_menu::MenuItem;
-    let item = t.id;
-    let mut out = vec![
-        MenuItem::action(crate::t!("msg.copy_id"), Some(crate::icons::path("id")), move |_, _, cx| {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(msg.0.to_string()))
-        }),
-        MenuItem::action(crate::t!(if t.sticker { "msg.copy_sticker_id" } else { "msg.copy_emoji_id" }), Some(crate::icons::path("id")), move |_, _, cx| {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(item.to_string()))
-        }),
-    ];
-    if let Some(url) = t.image.clone() {
-        let u = url.clone();
-        out.push(MenuItem::action(
-            crate::t!(if t.sticker { "msg.copy_sticker_link" } else { "msg.copy_emoji_link" }),
-            Some(crate::icons::path("link")),
-            move |_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(u.to_string())),
-        ));
-        out.push(MenuItem::action(
-            crate::t!(if t.sticker { "msg.open_sticker_link" } else { "msg.open_emoji_link" }),
-            Some(crate::icons::path("golive/window")),
-            move |_, _, cx| cx.open_url(&url),
-        ));
-    }
-    out
 }
 
 impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
@@ -276,45 +213,28 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
     }
 
     fn menu_tail_items(&self, id: crate::model::Id, voice_file: Option<SharedString>, cx: &mut Context<Self>) -> Vec<context_menu::MenuItem> {
-        use context_menu::MenuItem;
         let e = cx.entity();
-        let mut items = Vec::new();
-        let target = MENU_ITEM.with(|m| m.borrow().1.clone());
+        let target = phoenix_chat_ui::menu_targets::armed_item();
         let favorite = target.as_ref().and_then(|t| favorite_item(&e, t, cx));
-        let details = target.filter(|t| t.id != 0 && self.prefs.synced.developer_mode);
-        if self.prefs.synced.developer_mode {
-            items.push(MenuItem::Separator);
-            match &details {
-                Some(t) => items.push(MenuItem::submenu_with_icon(crate::t!("msg.details"), "info", details_items(t, id))),
-                None => items.push(MenuItem::action(crate::t!("msg.copy_id"), Some(ChatIcon::IdBadge.path()), move |_, _, cx| {
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(id.0.to_string()))
-                })),
-            }
-        }
-        if let Some(fav) = favorite {
-            items.push(MenuItem::Separator);
-            items.push(fav);
-        }
-        if let Some(url) = voice_file {
-            items.push(MenuItem::Separator);
+        let voice = voice_file.map(|url| {
             let ee = e.clone();
-            items.push(MenuItem::action(crate::t!("msg.save_voice_file"), Some(crate::icons::path("download")), move |_, _, cx| {
+            context_menu::MenuItem::action(crate::t!("msg.save_voice_file"), Some(crate::icons::path("download")), move |_, _, cx| {
                 let u = url.clone();
                 ee.update(cx, |a, cx| {
                     a.chat.menu = None;
                     a.save_image(u, cx)
                 })
-            }));
-        }
-        if let Some(url) = MENU_MEDIA.with(|m| m.borrow().1.clone()) {
-            items.push(MenuItem::Separator);
-            items.extend(crate::ui::extra_menus::image_items(&e, url));
-        }
-        if details.is_none() && let Some(url) = MENU_LINK.with(|m| m.borrow().1.clone()) {
-            items.push(MenuItem::Separator);
-            items.extend(crate::ui::extra_menus::native_link_items(&e, url));
-        }
-        items
+            })
+        });
+        phoenix_chat_ui::menu_targets::tail_items(phoenix_chat_ui::menu_targets::TailItems {
+            developer_mode: self.prefs.synced.developer_mode,
+            msg: id,
+            target,
+            favorite,
+            voice,
+            media: |url| crate::ui::extra_menus::image_items(&e, url),
+            link: |url| crate::ui::extra_menus::native_link_items(&e, url),
+        })
     }
 
     fn menu_close(&mut self) {
@@ -500,13 +420,6 @@ fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, width: gpui::Pixel
     Some(forum_post_bar_view(bar, scroll, cx))
 }
 
-fn reaction_token(r: &crate::model::Reaction) -> String {
-    match r.emoji_id {
-        Some(id) if crate::media::emoji::parse_custom(&r.emoji).is_none() => format!("<:{}:{}>", r.emoji, id.0),
-        _ => r.emoji.to_string(),
-    }
-}
-
 fn forum_post_bar_absent(app: &PhoenixApp, id: crate::model::Id) -> bool {
     !app.channels
         .get(&id)
@@ -599,64 +512,43 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
     Some(thread_frame(root, frame, body, cx))
 }
 
-pub fn new_messages_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let crate::ui::chat::state::NewMessages { count: n, since: ts, estimated } = app.chat.new_messages?;
-    let today = chrono::TimeZone::timestamp_opt(&chrono::Local, ts, 0)
-        .single()
-        .is_some_and(|d| d.date_naive() == chrono::Local::now().date_naive());
-    let since: SharedString = if today {
+impl phoenix_chat_ui::bars::BarsHost for PhoenixApp {
+    fn bar_time_short(ts: i64) -> SharedString {
         format_time_short(ts)
-    } else {
-        crate::t!("chat.new_since_date", date = crate::app::format_day(ts), time = format_time_short(ts))
-    };
-    let text = if estimated {
-        crate::t!("chat.new_since_estimated", n = n, since = since)
-    } else if n == 1 {
-        crate::t!("chat.new_since_one", since = since)
-    } else {
-        crate::t!("chat.new_since_many", n = n, since = since)
-    };
-    let (j, r) = (cx.entity().downgrade(), cx.entity().downgrade());
-    Some(
-        phoenix_chat_ui::bars::NewMessagesBar::new(
-            text,
-            move |w, cx| {
-                j.update(cx, |a, cx| a.jump_to_first_unread(w, cx)).ok();
-            },
-            move |_, cx| {
-                r.update(cx, |a, cx| a.mark_channel_read(cx)).ok();
-            },
-        )
-        .into_any_element(),
-    )
+    }
+
+    fn bar_day(ts: i64) -> SharedString {
+        crate::app::format_day(ts)
+    }
+
+    fn bar_jump_to_first_unread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.jump_to_first_unread(window, cx)
+    }
+
+    fn bar_mark_read(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::mark_channel_read(self, cx)
+    }
+
+    fn bar_jump_to_message(&mut self, channel: crate::model::Id, msg: crate::model::Id, cx: &mut Context<Self>) {
+        self.jump_to_message(channel, msg, cx)
+    }
+
+    fn bar_jump_to_present(&mut self, cx: &mut Context<Self>) {
+        self.jump_to_present(cx)
+    }
+}
+
+pub fn new_messages_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+    phoenix_chat_ui::bars::new_messages_bar(app.chat.new_messages, cx)
 }
 
 pub fn jump_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let scrolled_up = app.chat.more_after || crate::history_detached::is_detached(app);
-    if !scrolled_up {
-        return None;
-    }
-    let reply = app.chat.reply_return.filter(|(ch, _)| Some(*ch) == app.sel.channel);
-    let e = cx.entity().downgrade();
-    Some(
-        phoenix_chat_ui::bars::JumpBar::new(reply.is_some(), move |_, cx| {
-            e.update(cx, |a, cx| match reply {
-                Some((ch, msg)) => a.jump_to_message(ch, msg, cx),
-                None => a.jump_to_present(cx),
-            })
-            .ok();
-        })
-        .into_any_element(),
-    )
+    phoenix_chat_ui::bars::jump_bar(scrolled_up, app.chat.reply_return.filter(|(ch, _)| Some(*ch) == app.sel.channel), cx)
 }
 
 pub fn track_drop(el: gpui::Stateful<Div>, zone: super::file_drop::Zone) -> gpui::Stateful<Div> {
-    el.on_drag_move::<gpui::ExternalPaths>(move |ev, window, _| {
-        let inside = ev.bounds.contains(&ev.event.position);
-        if super::file_drop::drag_moved(zone, inside, window.modifiers().shift) {
-            window.refresh();
-        }
-    })
+    phoenix_chat_ui::drop_zone::track_drop(el, move |inside, shift| super::file_drop::drag_moved(zone, inside, shift))
 }
 
 pub fn drop_ended() {
@@ -664,103 +556,10 @@ pub fn drop_ended() {
 }
 
 pub fn drop_overlay(app: &PhoenixApp, zone: super::file_drop::Zone, channel: Option<crate::model::Id>, cx: &gpui::App) -> Option<AnyElement> {
-    use crate::theme::generated::idx;
-    use gpui::AnimationExt;
     let title = super::file_drop::title(app, channel?, zone, cx)?;
     let group = match zone {
         super::file_drop::Zone::Chat => "chat-drop",
         super::file_drop::Zone::Thread => "thread-drop",
     };
-    let modal = div().w(z(310.)).h(z(170.)).rounded(z(10.)).bg(super::tk(idx::BRAND_500)).flex();
-    let modal = match super::file_drop::drag_start(zone) {
-        Some(start) if start.elapsed().as_secs_f32() * 1000. < DROP_ANIM_MS => modal
-            .with_animation(
-                gpui::ElementId::Name(format!("drop-in-{group}-{start:?}").into()),
-                gpui::Animation::new(std::time::Duration::from_millis(DROP_ANIM_MS as u64)),
-                move |d, t| {
-                    let ms = t * DROP_ANIM_MS;
-                    let k = drop_scale(ms, crate::ui::settings::effects::reduced_motion());
-                    d.w(z(310. * k)).h(z(170. * k)).child(phoenix_chat_ui::panels::DropCard::new(title.clone(), Some(ms), crate::ui::settings::effects::reduced_motion()))
-                },
-            )
-            .into_any_element(),
-        _ => modal.child(phoenix_chat_ui::panels::DropCard::new(title, None, crate::ui::settings::effects::reduced_motion())).into_any_element(),
-    };
-    Some(
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .invisible()
-            .drag_over::<gpui::ExternalPaths>(|s, _, _, _| s)
-            .group_drag_over::<gpui::ExternalPaths>(group, |s| s.visible())
-            .bg(super::tk(idx::OPACITY_BLACK_80))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(modal)
-            .into_any_element(),
-    )
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn drop_card_does_not_bounce_with_reduced_motion() {
-        assert_eq!(super::drop_scale(0., true), 1.);
-        assert!((super::drop_scale(0., false) - 0.99).abs() < 1e-4);
-    }
-
-    #[test]
-    fn forum_toolbar_reaction_budget_follows_the_client_width_rule() {
-        assert_eq!(super::forum_bar_max_reactions(100.), 0);
-        assert_eq!(super::forum_bar_max_reactions(338.), 1);
-        assert_eq!(super::forum_bar_max_reactions(400.), 2);
-        assert_eq!(super::forum_bar_max_reactions(860.), 10);
-    }
-
-    #[test]
-    fn message_menu_follows_the_client_message_type_sets() {
-        use super::{TypeRules, type_rules, wire_type};
-        let text = type_rules(0);
-        assert_eq!(text, TypeRules { reply: true, forward: true, thread: true, pin: true, delete: true, report: true, configure: false });
-        let join = type_rules(7);
-        assert!(join.reply && join.configure && join.delete && !join.forward && !join.thread && !join.pin);
-        let pin = type_rules(6);
-        assert!(!pin.reply && !pin.forward && !pin.pin && pin.delete);
-        let added = type_rules(1);
-        assert!(!added.reply && !added.delete);
-        assert!(!type_rules(67).report);
-        let join_msg = crate::model::Message { kind: crate::model::MessageKind::Join, ..Default::default() };
-        assert_eq!(wire_type(&join_msg), 7);
-        let typed = crate::model::Message { kind: crate::model::MessageKind::OtherSystem, type_id: 24, ..Default::default() };
-        assert_eq!(wire_type(&typed), 24);
-        assert!(type_rules(wire_type(&typed)).reply);
-    }
-
-    #[test]
-    fn forum_post_reaction_keeps_custom_token() {
-        let r = |emoji: &str, id: Option<u64>| crate::model::Reaction { emoji: emoji.to_string().into(), count: 1, me: false, emoji_id: id.map(crate::model::Id), ..Default::default() };
-        assert_eq!(super::reaction_token(&r("<:icon_vote_fleche_up:673309754604388380>", Some(673309754604388380))), "<:icon_vote_fleche_up:673309754604388380>");
-        assert_eq!(super::reaction_token(&r("<a:Content:1548639781192208474>", Some(1548639781192208474))), "<a:Content:1548639781192208474>");
-        assert_eq!(super::reaction_token(&r("hihihi", Some(7))), "<:hihihi:7>");
-        assert_eq!(super::reaction_token(&r("👍", None)), "👍");
-        assert!(crate::media::emoji::parse_custom(&super::reaction_token(&r("<a:Content:9>", Some(9)))).unwrap().animated);
-    }
-
-    #[test]
-    fn upload_icon_pose_matches_live_samples() {
-        for (ms, x, y, deg) in [
-            (100., -25.80, -5.84, -19.35),
-            (250., -47.95, -9.95, -35.94),
-            (450., -41.02, -3.02, -28.03),
-            (600., -45., -8., -32.),
-            (800., -44., -6., -30.),
-        ] {
-            let (px, py, _, pr) = super::icon_pose(ms / 800.);
-            assert!((px - x).abs() < 0.6 && (py - y).abs() < 0.6, "{ms}ms: ({px}, {py}) vs ({x}, {y})");
-            assert!((pr - deg).abs() < 0.3, "{ms}ms: {pr}° vs {deg}°");
-        }
-    }
+    Some(phoenix_chat_ui::drop_zone::drop_overlay(title, group, super::file_drop::drag_start(zone), crate::ui::settings::effects::reduced_motion()))
 }

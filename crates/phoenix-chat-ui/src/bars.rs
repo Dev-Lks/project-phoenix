@@ -139,3 +139,65 @@ impl RenderOnce for JumpBar {
         )
     }
 }
+
+pub trait BarsHost: 'static + Sized {
+    fn bar_time_short(ts: i64) -> SharedString;
+    fn bar_day(ts: i64) -> SharedString;
+    fn bar_jump_to_first_unread(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>);
+    fn bar_mark_read(&mut self, cx: &mut gpui::Context<Self>);
+    fn bar_jump_to_message(&mut self, channel: phoenix_model::Id, msg: phoenix_model::Id, cx: &mut gpui::Context<Self>);
+    fn bar_jump_to_present(&mut self, cx: &mut gpui::Context<Self>);
+}
+
+pub fn new_messages_text<H: BarsHost>(nm: crate::state::NewMessages) -> SharedString {
+    let crate::state::NewMessages { count: n, since: ts, estimated } = nm;
+    let today = chrono::TimeZone::timestamp_opt(&chrono::Local, ts, 0)
+        .single()
+        .is_some_and(|d| d.date_naive() == chrono::Local::now().date_naive());
+    let since: SharedString = if today {
+        H::bar_time_short(ts)
+    } else {
+        phoenix_i18n::t!("chat.new_since_date", date = H::bar_day(ts), time = H::bar_time_short(ts))
+    };
+    if estimated {
+        phoenix_i18n::t!("chat.new_since_estimated", n = n, since = since)
+    } else if n == 1 {
+        phoenix_i18n::t!("chat.new_since_one", since = since)
+    } else {
+        phoenix_i18n::t!("chat.new_since_many", n = n, since = since)
+    }
+}
+
+pub fn new_messages_bar<H: BarsHost>(nm: Option<crate::state::NewMessages>, cx: &mut gpui::Context<H>) -> Option<gpui::AnyElement> {
+    let text = new_messages_text::<H>(nm?);
+    let (j, r) = (cx.entity().downgrade(), cx.entity().downgrade());
+    Some(
+        NewMessagesBar::new(
+            text,
+            move |w, cx| {
+                j.update(cx, |a, cx| a.bar_jump_to_first_unread(w, cx)).ok();
+            },
+            move |_, cx| {
+                r.update(cx, |a, cx| a.bar_mark_read(cx)).ok();
+            },
+        )
+        .into_any_element(),
+    )
+}
+
+pub fn jump_bar<H: BarsHost>(scrolled_up: bool, reply: Option<(phoenix_model::Id, phoenix_model::Id)>, cx: &mut gpui::Context<H>) -> Option<gpui::AnyElement> {
+    if !scrolled_up {
+        return None;
+    }
+    let e = cx.entity().downgrade();
+    Some(
+        JumpBar::new(reply.is_some(), move |_, cx| {
+            e.update(cx, |a, cx| match reply {
+                Some((ch, msg)) => a.bar_jump_to_message(ch, msg, cx),
+                None => a.bar_jump_to_present(cx),
+            })
+            .ok();
+        })
+        .into_any_element(),
+    )
+}
