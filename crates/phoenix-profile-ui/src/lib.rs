@@ -8,6 +8,8 @@ pub mod note;
 pub mod parts;
 pub mod widgets;
 pub mod profile_bg;
+pub mod toolbar;
+pub mod voice;
 
 pub fn tk(i: usize) -> gpui::Hsla {
     phoenix_theme::c(phoenix_theme::tok(i))

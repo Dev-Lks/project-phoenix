@@ -4,11 +4,11 @@ Profile popouts, panels and editor pieces: bio, notes, games, profile background
 
 ## Contents
 
-`bio.rs`, `note.rs`, `games.rs`, `profile_bg.rs`, `fx.rs`.
+`bio.rs`, `note.rs`, `games.rs`, `profile_bg.rs`, `fx.rs`, `toolbar.rs` (custom status bubble, react/reply toolbar and toast, generic over `ToolbarHost`), `voice.rs` (voice channel card, generic over `VoiceCardHost`).
 
 ## Dependencies
 
-- Uses: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
+- Uses: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
 - Used by: `phoenix-app`.
 
 ## Testing
