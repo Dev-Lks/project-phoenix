@@ -9,7 +9,7 @@ use crate::{
     theme::{c, generated::idx, tok, z},
     ui::{
         profile_board::Board,
-        profile_games::{Game, Kind},
+        profile_games::Game,
     },
 };
 

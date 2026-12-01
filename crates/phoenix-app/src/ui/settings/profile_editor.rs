@@ -1,7 +1,5 @@
-use std::path::PathBuf;
-
 use gpui::{
-    AnyElement, Context, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled, Window,
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled, Window,
     div, img, prelude::*, px,
 };
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
