@@ -1,7 +1,10 @@
 pub mod bio;
+pub mod board;
+pub mod fade_image;
 pub mod fx;
 pub mod games;
 pub mod note;
+pub mod widgets;
 pub mod profile_bg;
 
 pub fn tk(i: usize) -> gpui::Hsla {
