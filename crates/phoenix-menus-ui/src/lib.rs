@@ -7,4 +7,5 @@ pub mod links;
 pub mod textarea;
 pub mod host;
 pub mod nav;
+pub mod nav_view;
 pub mod simple;

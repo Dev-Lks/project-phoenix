@@ -6813,18 +6813,22 @@ dependencies = [
 name = "phoenix-menus-ui"
 version = "0.1.0-beta.3"
 dependencies = [
+ "chrono",
  "gpui-component",
  "gpui-pre",
  "phoenix-api",
  "phoenix-backend",
+ "phoenix-forum-ui",
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",
+ "phoenix-modals-ui",
  "phoenix-model",
  "phoenix-shop-ui",
  "phoenix-spell",
  "phoenix-theme",
  "phoenix-ui-kit",
+ "serde_json",
 ]
 
 [[package]]

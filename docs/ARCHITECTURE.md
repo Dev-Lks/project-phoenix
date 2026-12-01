@@ -405,7 +405,7 @@ Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `
 
 Context menus generic over `H: MenusHost` (extends `AppHost`). About 850 lines. Main modules: `host.rs`, `builders.rs`, `extra.rs`, `simple.rs`, `nav.rs`, `items.rs`, `links.rs`, `announce.rs`, `textarea.rs`. Host traits: `MenusHost`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shop-ui`, `phoenix-spell`, `gpui-component`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-menus-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shop-ui`, `phoenix-forum-ui`, `phoenix-modals-ui`, `phoenix-spell`, `gpui-component`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-menus-ui/README.md)
 
 ### `phoenix-modals-ui`
 ### `phoenix-server-pages-ui`

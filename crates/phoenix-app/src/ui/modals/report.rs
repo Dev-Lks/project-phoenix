@@ -102,7 +102,7 @@ impl ReportHost for PhoenixApp {
     }
 
     fn mute_dm(&mut self, dm: Id, cx: &mut Context<Self>) {
-        self.set_nav_mute(None, Some(dm), true, None, cx);
+        self.apply_nav_mute(None, Some(dm), true, None, cx);
     }
 
     fn open_privacy_settings(&mut self, cx: &mut Context<Self>) {
