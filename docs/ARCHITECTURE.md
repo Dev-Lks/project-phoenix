@@ -213,7 +213,7 @@ Depends on: `phoenix-api`, `phoenix-base`, `phoenix-model`, `phoenix-text`, `pho
 
 ### `phoenix-home-ui`
 
-Home views (friends, DM home, shop, quests, Nitro, discovery): navigation state and prefs, the friends page and Active Now column, message requests and the topic popout (`FriendsHost`), the Nitro page (`HomeHost`), discovery and app launcher views. About 4700 lines. Main modules: `state.rs`, `host.rs`, `prefs.rs`, `topic.rs`, `friends/`, `requests/`, `nitro/`.
+Home views (friends, DM home, shop, quests, Nitro, discovery): navigation state and prefs, the friends page and Active Now column, message requests and the topic popout (`FriendsHost`), the Nitro page (`HomeHost`), discovery and app launcher views, the Add a Server modal (`AddServerHost`). About 5400 lines. Main modules: `state.rs`, `host.rs`, `prefs.rs`, `topic.rs`, `add_server.rs`, `friends/`, `requests/`, `nitro/`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-discord`. Zone: Home. [README](../crates/phoenix-home-ui/README.md)
 
