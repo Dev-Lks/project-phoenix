@@ -415,14 +415,13 @@ Context menus generic over `H: MenusHost` (extends `AppHost`). About 850 lines. 
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shop-ui`, `phoenix-forum-ui`, `phoenix-modals-ui`, `phoenix-spell`, `gpui-component`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-menus-ui/README.md)
 
-### `phoenix-modals-ui`
 ### `phoenix-server-pages-ui`
 
 Server settings pages (safety, automod, integrations, onboarding, tags, boost, analytics, templates), plus the full screen boost layer (`BoostHost`) and the guild template modal (`TemplateHost`), the Server Guide, Channels & Roles page and server tag popout (`GuideHost`), generic over `Host: ModalsHost`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-nav-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`. Zone: Server pages. [README](../crates/phoenix-server-pages-ui/README.md)
 
-### `phoenix-shell-ui`
+### `phoenix-modals-ui`
 
 Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, group DM and folder modals, account edit flows, the app install modal, and the shared settings form/layout. About 22,296 lines. Main modules: `server_settings/`, `create_event.rs`, `channel_settings.rs`, `app_install.rs`, `account_edit.rs`, `channel_perms.rs`, `channel_overview.rs`, `gdm.rs`. Host traits: `AppInstallHost`, `ReportHost`, `UpdateHost`, `EventHost`, `GdmHost`, `ModalsHost`, `NotifyHost`, `PollHost`.
 Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, group DM and folder modals, account edit flows, the app install modal, and the shared settings form/layout. About 22,296 lines. Main modules: `server_settings/`, `create_event.rs`, `channel_settings.rs`, `app_install.rs`, `account_edit.rs`, `channel_perms.rs`, `channel_overview.rs`, `gdm.rs`. Host traits: `AppInstallHost`, `ReportHost`, `EventHost`, `GdmHost`, `ModalsHost`, `NotifyHost`, `PollHost`.
@@ -492,12 +491,6 @@ Chat view components: message rows, reactions and burst reactions, replies, forw
 Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages with recording, upload and the unsent modal (`VoiceMsgHost`), emoji and sticker popouts (`PopoutHost`), system messages (joins, pins, calls, threads, poll results, `SysHost`), composer pieces, skeletons and the chat state. About 19,820 lines. Main modules: `video_player.rs`, `voice_message.rs`, `burst.rs`, `invite_embed.rs`, `invite_cards.rs`, `system.rs`, `embed.rs`, `voice_msg_view.rs`, `sticker_popout.rs`. Host traits: `BarsHost`, `ChatHost`, `ComponentsHost`, `InviteHost`, `MenuHost`, `PopoutHost`, `SysHost`, `ThreadHost`, `VoiceMsgHost`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-nav-ui`, `phoenix-profile-ui`, `phoenix-spell`. [README](../crates/phoenix-chat-ui/README.md)
-
-### `phoenix-server-pages-ui`
-
-Server settings pages (onboarding, guide editors, expression upload, community, safety, automod, integrations, tags, boost, analytics, templates), the full screen boost layer (`BoostHost`) and the guild template modal (`TemplateHost`), all generic over `Host: ModalsHost`. About 12,694 lines. Main modules: `onboarding.rs`, `guide_editors.rs`, `expr_upload.rs`, `community.rs`, `tag.rs`, `automod.rs`, `boost_layer.rs`, `integrations.rs`. Host traits: `BoostHost`, `Host`, `TemplateHost`.
-
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-profile-ui`. [README](../crates/phoenix-server-pages-ui/README.md)
 
 ### `phoenix-forum-ui`
 
