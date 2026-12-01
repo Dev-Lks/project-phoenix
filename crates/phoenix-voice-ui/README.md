@@ -8,6 +8,10 @@ Voice and call UI components: call view layout, call toasts, activities, Go Live
 
 `go_live_modal.rs` renders the Go Live source picker and its quality menu generically over `H: GoLiveHost` (modal state access and the Nitro upsell), implemented by `PhoenixApp` in `ui/modals/go_live.rs`.
 
+`call_menus_view.rs` renders the call tray menus (More and Manage streams: grid, camera, toasts, region, stream quality), generic over `H: CallMenusHost: ModalsHost` (call region, invite, settings page, stream feedback), implemented in `ui/call_menus.rs`. `activity_view.rs` draws the activity tiles and the playing badge of call tiles, with the application info cache, generic over `H: ActivityHost`. `game_overlay.rs` is the Windows game overlay window (voice members, clip messages), generic over `H: OverlayHost`.
+
+`device_suggest.rs` tracks audio devices plugged in during a call and renders the switch device modal, generic over `H: DeviceSuggestHost` (local prefs, modal state), implemented by `PhoenixApp` in `ui/device_suggest.rs`.
+
 `call_header.rs` holds the call header pieces (stream title, viewers, low FPS warning, LIVE and quality pill), the lobby background and subtitle, and the solo invite tile.
 `call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`, `panel_ui.rs`.
 
