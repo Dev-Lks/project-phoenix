@@ -39,6 +39,7 @@ phoenix-login-ui = { path = "../phoenix-login-ui" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-mock = { path = "../phoenix-mock" }
 phoenix-model = { path = "../phoenix-model" }
+phoenix-menus-ui = { path = "../phoenix-menus-ui" }
 phoenix-nav-ui = { path = "../phoenix-nav-ui" }
 phoenix-pickers-ui = { path = "../phoenix-pickers-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }

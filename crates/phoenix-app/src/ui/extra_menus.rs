@@ -11,6 +11,16 @@ use crate::{
     },
 };
 
+pub use phoenix_menus_ui::{
+    announce::{announce_flags, announcement_items, set_announce, wishlist_public},
+    items::{act, copy, native_link_items},
+    links::{
+        NITRO_SKU, SLASH_SUGGEST, SPELLCHECK, SPELLCHECK_ARTICLE, WISHLIST_ARTICLE, attachment_id, contact_of, file_name, link_keys, quest_link,
+        sized, spellcheck_article_url, wishlist_article_url,
+    },
+    textarea::{SpellMenu, SpellTarget, TextareaEntry, textarea_layout},
+};
+
 type Ent = gpui::Entity<PhoenixApp>;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -44,45 +54,6 @@ pub enum Target {
     SearchResult { channel: Id, msg: Id, author: Id, pinned: bool, kind: u8, link: Option<SharedString> },
 }
 
-pub const NITRO_SKU: &str = "521847234246082599";
-pub const WISHLIST_ARTICLE: &str = "4403147417623#h_01K6DY1CJBBQHBFPETCDTJHE9B";
-
-thread_local! {
-    static ANNOUNCE: RefCell<std::collections::HashMap<Id, (bool, bool)>> = RefCell::new(std::collections::HashMap::new());
-    static WISHLIST_PUBLIC: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
-}
-
-pub fn announce_flags(channel: Id) -> (bool, bool) {
-    ANNOUNCE.with(|a| a.borrow().get(&channel).copied().unwrap_or((true, true)))
-}
-
-fn set_announce(channel: Id, f: impl FnOnce(&mut (bool, bool))) {
-    ANNOUNCE.with(|a| f(a.borrow_mut().entry(channel).or_insert((true, true))));
-}
-
-pub fn wishlist_public() -> bool {
-    WISHLIST_PUBLIC.with(|w| w.get())
-}
-
-pub fn wishlist_article_url() -> String {
-    format!("https://support.discord.com/hc/{}/articles/{WISHLIST_ARTICLE}", crate::i18n::locale().to_lowercase())
-}
-
-pub fn link_keys(url: &str) -> (&'static str, &'static str) {
-    let (host, path) = url.split_once("://").map(|(_, r)| r.split_once('/').map_or((r, ""), |(h, p)| (h, p))).unwrap_or(("", url));
-    let path = path.split(['?', '#']).next().unwrap_or_default().to_ascii_lowercase();
-    let ext = path.rsplit_once('.').map(|(_, e)| e).unwrap_or_default();
-    let image = ["png", "jpg", "jpeg", "webp", "avif", "bmp", "svg"].contains(&ext);
-    let media = image || ["gif", "mp4", "webm", "mov"].contains(&ext);
-    if host == "cdn.discordapp.com" && image {
-        ("msg.copy_image_link", "msg.open_image_link")
-    } else if media {
-        ("viewer.copy_link", "msg.open_media_link")
-    } else {
-        ("menu.copy_link", "msg.open_link")
-    }
-}
-
 pub fn image_items(e: &Ent, url: SharedString) -> Vec<MenuItem> {
     let (ci, si) = (url.clone(), url.clone());
     let (ec, es) = (e.clone(), e.clone());
@@ -100,35 +71,6 @@ pub fn image_items(e: &Ent, url: SharedString) -> Vec<MenuItem> {
     .into_iter()
     .chain(native_link_items(e, url))
     .collect()
-}
-
-pub fn contact_of(url: &str) -> Option<(&str, &str)> {
-    let (scheme, rest) = url.split_once(':')?;
-    let scheme = ["tel", "sms", "mailto"].into_iter().find(|s| s.eq_ignore_ascii_case(scheme))?;
-    let addr = rest.split(['?', ';']).next().filter(|a| !a.is_empty())?;
-    Some((scheme, addr))
-}
-
-pub fn native_link_items(e: &Ent, url: SharedString) -> Vec<MenuItem> {
-    let (copy_key, open_key) = link_keys(&url);
-    let copy_toast = |label: SharedString, icon: Option<SharedString>, text: String| {
-        let e = e.clone();
-        MenuItem::action(label, icon, move |_, _, cx: &mut App| {
-            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-            e.update(cx, |a, cx| a.parity_toast(crate::t!("viewer.link_copied"), cx));
-        })
-    };
-    let mut items = vec![copy_toast(crate::t!(copy_key), Some(crate::icons::path("chat/link")), url.to_string())];
-    if let Some((scheme, addr)) = contact_of(&url) {
-        let key = if scheme == "mailto" { "msg.copy_email" } else { "msg.copy_phone" };
-        items.push(copy_toast(crate::t!(key), None, addr.to_owned()));
-        if scheme == "tel" {
-            let sms = format!("sms:{}", &url[4..]);
-            items.push(MenuItem::action(crate::t!("msg.send_sms"), None, move |_, _, cx: &mut App| cx.open_url(&sms)));
-        }
-    }
-    items.push(MenuItem::action(crate::t!(open_key), Some(crate::icons::path("menu/open-link")), move |_, _, cx: &mut App| cx.open_url(&url)));
-    items
 }
 
 pub fn wishlist_add_items(e: &Ent) -> Vec<MenuItem> {
@@ -151,25 +93,6 @@ pub fn wishlist_more_items(e: &Ent, wishlist: Option<String>) -> Vec<MenuItem> {
     ]
 }
 
-pub fn announcement_items(channel: Id, can_thread: bool) -> Vec<MenuItem> {
-    let (thread, publish) = announce_flags(channel);
-    let thread_item = if can_thread {
-        MenuItem::check(crate::t!("announce.create_thread"), thread && can_thread, move |_, w, _| {
-            set_announce(channel, |f| f.0 = !f.0);
-            w.refresh();
-        })
-    } else {
-        MenuItem::disabled(crate::t!("announce.create_thread"), None)
-    };
-    vec![
-        thread_item,
-        MenuItem::check(crate::t!("announce.publish"), publish, move |_, w, _| {
-            set_announce(channel, |f| f.1 = !f.1);
-            w.refresh();
-        }),
-    ]
-}
-
 thread_local! {
     static OPEN: RefCell<Option<(Target, Point<Pixels>)>> = const { RefCell::new(None) };
 }
@@ -186,15 +109,6 @@ pub fn opened() -> Option<Target> {
 
 pub fn close() {
     OPEN.with(|o| *o.borrow_mut() = None);
-}
-
-fn act(e: &Ent, label: SharedString, f: impl Fn(&mut PhoenixApp, &mut Window, &mut Context<PhoenixApp>) + 'static) -> MenuItem {
-    let e = e.clone();
-    MenuItem::action(label, None, move |_, w, cx: &mut App| e.update(cx, |a, cx| f(a, w, cx)))
-}
-
-pub fn quest_link(quest: u64) -> String {
-    format!("https://discord.com/quests/{quest}")
 }
 
 fn quest_major_items(e: &Ent, q: &crate::ui::quests_page::Quest) -> Vec<MenuItem> {
@@ -259,14 +173,6 @@ fn edit_in(area: &Area, label: SharedString, keys: &str, action: fn() -> Box<dyn
     .with_shortcut(keys)
 }
 
-pub const SLASH_SUGGEST: &str = "slash-suggest";
-pub const SPELLCHECK: &str = "spellcheck";
-pub const SPELLCHECK_ARTICLE: &str = "360000877191";
-
-pub fn spellcheck_article_url() -> String {
-    format!("https://support.discord.com/hc/{}/articles/{SPELLCHECK_ARTICLE}", crate::i18n::locale().to_lowercase())
-}
-
 fn synced_check(app: &PhoenixApp, e: &Ent, label: SharedString, key: &'static str) -> MenuItem {
     let on = app.prefs.synced.flag(key);
     let e = e.clone();
@@ -276,62 +182,6 @@ fn synced_check(app: &PhoenixApp, e: &Ent, label: SharedString, key: &'static st
             crate::ui::settings::save(a, crate::ui::settings::SettingsPatch::Proto(key, w), cx);
         })
     })
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextareaEntry {
-    Suggestions,
-    SendButton,
-    Correction(usize),
-    AddToDictionary,
-    RemoveFromDictionary,
-    Spellcheck,
-    Languages,
-    Cut,
-    Copy,
-    Paste,
-    PastePlain,
-    Separator,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SpellMenu {
-    pub corrections: usize,
-    pub misspelled: bool,
-    pub learned: bool,
-}
-
-pub fn textarea_layout(commands: bool, send_button: bool, spell: SpellMenu, spellcheck_on: bool, selection: bool) -> Vec<TextareaEntry> {
-    use TextareaEntry as T;
-    let mut out = Vec::new();
-    if commands {
-        out.push(T::Suggestions);
-    }
-    if send_button {
-        out.push(T::SendButton);
-    }
-    if spell.corrections > 0 {
-        out.push(T::Separator);
-        out.extend((0..spell.corrections).map(T::Correction));
-    }
-    out.push(T::Separator);
-    if spell.misspelled {
-        out.push(T::AddToDictionary);
-    } else if spell.learned {
-        out.push(T::RemoveFromDictionary);
-    }
-    out.push(T::Spellcheck);
-    if spellcheck_on {
-        out.push(T::Languages);
-    }
-    out.push(T::Separator);
-    if selection {
-        out.push(T::Cut);
-        out.push(T::Copy);
-    }
-    out.push(T::Paste);
-    out.push(T::PastePlain);
-    out
 }
 
 type Area = gpui::Entity<gpui_component::input::TextareaState>;
@@ -351,13 +201,6 @@ pub fn open_textarea(area: &Area, window: &mut Window) {
 
 fn textarea_area(app: &PhoenixApp) -> Area {
     TEXTAREA.with(|t| t.borrow().as_ref().and_then(|w| w.upgrade())).unwrap_or_else(|| app.composer.clone())
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SpellTarget {
-    pub word: Option<(std::ops::Range<usize>, String)>,
-    pub corrections: Vec<String>,
-    pub learned: Option<String>,
 }
 
 pub fn spell_target(text: &str, offset: usize, misspelled: impl Fn(&str) -> bool, corrections: impl Fn(&str) -> Option<Vec<String>>, learned: impl Fn(&str) -> Option<String>) -> SpellTarget {
@@ -424,9 +267,9 @@ pub fn textarea_items(app: &PhoenixApp, e: &Ent, cx: &App) -> Vec<MenuItem> {
             }
             T::Spellcheck => pref_check(app, e, crate::t!("ta.spellcheck"), SPELLCHECK, true),
             T::Languages => MenuItem::action(crate::t!("ta.languages"), None, |_, _, cx: &mut App| cx.open_url(&spellcheck_article_url())),
-            T::Cut => edit_in(&area, crate::t!("ta.cut"), if cfg!(target_os = "macos") { "⌘X" } else { "Ctrl+X" }, || Box::new(gpui_component::input::Cut)),
-            T::Copy => edit_in(&area, crate::t!("ta.copy"), if cfg!(target_os = "macos") { "⌘C" } else { "Ctrl+C" }, || Box::new(gpui_component::input::Copy)),
-            T::Paste => edit_in(&area, crate::t!("ta.paste"), if cfg!(target_os = "macos") { "⌘V" } else { "Ctrl+V" }, || Box::new(gpui_component::input::Paste)),
+            T::Cut => edit_in(&area, crate::t!("ta.cut"), phoenix_menus_ui::textarea::cut_keys(), || Box::new(gpui_component::input::Cut)),
+            T::Copy => edit_in(&area, crate::t!("ta.copy"), phoenix_menus_ui::textarea::copy_keys(), || Box::new(gpui_component::input::Copy)),
+            T::Paste => edit_in(&area, crate::t!("ta.paste"), phoenix_menus_ui::textarea::paste_keys(), || Box::new(gpui_component::input::Paste)),
             T::PastePlain => {
                 let area = area.clone();
                 MenuItem::action(crate::t!("ta.paste_plain"), None, move |_, w, cx: &mut App| {
@@ -448,13 +291,6 @@ pub fn friend_row_items(e: &Ent, user: Id) -> Vec<MenuItem> {
             rm.update(cx, |a, cx| a.confirm_remove_friend(user, cx))
         }),
     ]
-}
-
-pub fn sized(url: &str, size: u32) -> String {
-    let (base, query) = url.split_once('?').unwrap_or((url, ""));
-    let mut parts: Vec<String> = query.split('&').filter(|p| !p.is_empty() && !p.starts_with("size=")).map(str::to_owned).collect();
-    parts.push(format!("size={size}"));
-    format!("{base}?{}", parts.join("&"))
 }
 
 pub fn mod_view_role_items(app: &PhoenixApp, e: &Ent, user: Id, guild: Id) -> Vec<MenuItem> {
@@ -524,10 +360,6 @@ pub fn profile_items(app: &PhoenixApp, e: &Ent, user: Id, guild: Option<Id>) -> 
     items
 }
 
-fn copy(label: SharedString, text: String) -> MenuItem {
-    MenuItem::action(label, None, move |_, _, cx: &mut App| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
-}
-
 pub fn viewer_items(e: &Ent, v: &crate::media::ViewerImage, dev: bool) -> Vec<MenuItem> {
     let mut items = Vec::new();
     let (img, link) = (v.original.clone(), v.original.clone());
@@ -559,10 +391,6 @@ pub fn viewer_items(e: &Ent, v: &crate::media::ViewerImage, dev: bool) -> Vec<Me
 
 fn insert_mention(e: &Ent, raw: String) -> MenuItem {
     act(e, crate::t!("menu.mention"), move |a, w, cx| crate::ui::chat::rich_input::insert_mention(a, raw.clone(), w, cx))
-}
-
-fn copy_text(label: SharedString, text: String) -> MenuItem {
-    MenuItem::action(label, None, move |_, _, cx: &mut App| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
 }
 
 thread_local! {
@@ -644,7 +472,7 @@ pub fn sound_items(app: &PhoenixApp, e: &Ent, sound: Id, guild: Option<Id>) -> V
         items.push(act(e, crate::t!("soundboard.menu_download"), move |a, _, cx| a.save_file_as(url.clone(), name.clone(), cx)));
     }
     if app.prefs.synced.developer_mode {
-        items.push(copy_text(crate::t!("soundboard.menu_copy_id"), sound.0.to_string()));
+        items.push(copy(crate::t!("soundboard.menu_copy_id"), sound.0.to_string()));
     }
     items
 }
@@ -656,9 +484,9 @@ pub fn channel_mention_items(app: &PhoenixApp, e: &Ent, channel: Id) -> Vec<Menu
         items.push(MenuItem::Separator);
     }
     let scope = app.channel_guild(channel).map_or_else(|| "@me".to_owned(), |g| g.0.to_string());
-    items.push(copy_text(crate::t!("menu.copy_link"), format!("https://discord.com/channels/{scope}/{}", channel.0)));
+    items.push(copy(crate::t!("menu.copy_link"), format!("https://discord.com/channels/{scope}/{}", channel.0)));
     if app.prefs.synced.developer_mode {
-        items.push(copy_text(crate::t!("menu.copy_channel_id"), channel.0.to_string()));
+        items.push(copy(crate::t!("menu.copy_channel_id"), channel.0.to_string()));
     }
     items
 }
@@ -672,24 +500,9 @@ pub fn role_mention_items(app: &PhoenixApp, e: &Ent, guild: Id, role: u64) -> Ve
         groups.push(vec![act(e, crate::t!("menu.role_open_settings"), move |a, _, cx| a.open_role_settings(guild, role, cx))]);
     }
     if app.prefs.synced.developer_mode {
-        groups.push(vec![copy_text(crate::t!("gs.role.copy_id"), role.to_string())]);
+        groups.push(vec![copy(crate::t!("gs.role.copy_id"), role.to_string())]);
     }
-    let mut items = Vec::new();
-    for g in groups {
-        if !items.is_empty() {
-            items.push(MenuItem::Separator);
-        }
-        items.extend(g);
-    }
-    items
-}
-
-pub fn attachment_id(url: &str) -> Option<u64> {
-    let path = url.split('?').next()?;
-    let mut it = path.split('/').skip_while(|s| *s != "attachments");
-    it.next()?;
-    it.next()?;
-    it.next()?.parse().ok()
+    phoenix_menus_ui::items::grouped(groups)
 }
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
@@ -744,8 +557,8 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             })
             .collect(),
         Target::AttachmentLink { url, name } => vec![
-            copy_text(crate::t!("viewer.copy_link"), url.to_string()),
-            copy_text(crate::t!("msg.copy_text"), name.to_string()),
+            copy(crate::t!("viewer.copy_link"), url.to_string()),
+            copy(crate::t!("msg.copy_text"), name.to_string()),
         ],
         Target::ChannelMention(ch) => channel_mention_items(app, &e, *ch),
         Target::RoleMention { guild, role } => role_mention_items(app, &e, *guild, *role),
@@ -807,7 +620,7 @@ pub fn search_result_items(
         groups.push(vec![MenuItem::action(crate::t!("ta.copy"), None, |_, _, cx: &mut App| {
             crate::ui::chat::selection::copy(cx);
         })
-        .with_shortcut(if cfg!(target_os = "macos") { "⌘C" } else { "Ctrl+C" })]);
+        .with_shortcut(phoenix_menus_ui::textarea::copy_keys())]);
         let url = crate::ui::chat::selection::google_url(&sel);
         groups.push(vec![MenuItem::action(crate::t!("msg.search_google"), Some(crate::icons::path("search")), move |_, _, cx: &mut App| cx.open_url(&url))]);
     }
@@ -1076,12 +889,6 @@ fn to_png(bytes: &[u8]) -> Option<Vec<u8>> {
     Some(out.into_inner())
 }
 
-pub fn file_name(url: &str) -> String {
-    let path = url.split(['?', '#']).next().unwrap_or(url);
-    let last = path.rsplit('/').next().unwrap_or("");
-    if last.is_empty() { "image.png".into() } else { last.to_owned() }
-}
-
 fn dirs_download() -> std::path::PathBuf {
     crate::paths::downloads_dir()
 }
@@ -1089,51 +896,6 @@ fn dirs_download() -> std::path::PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn quest_share_link_matches_the_client() {
-        assert_eq!(quest_link(1412491570820812933), "https://discord.com/quests/1412491570820812933");
-    }
-
-    #[test]
-    fn textarea_menu_follows_the_client_order() {
-        use TextareaEntry as T;
-        assert_eq!(
-            textarea_layout(true, true, SpellMenu::default(), true, true),
-            vec![T::Suggestions, T::SendButton, T::Separator, T::Spellcheck, T::Languages, T::Separator, T::Cut, T::Copy, T::Paste, T::PastePlain]
-        );
-        assert_eq!(
-            textarea_layout(false, false, SpellMenu::default(), false, false),
-            vec![T::Separator, T::Spellcheck, T::Separator, T::Paste, T::PastePlain]
-        );
-        let typo = SpellMenu { corrections: 2, misspelled: true, learned: false };
-        assert_eq!(
-            textarea_layout(true, false, typo, true, false),
-            vec![
-                T::Suggestions,
-                T::Separator,
-                T::Correction(0),
-                T::Correction(1),
-                T::Separator,
-                T::AddToDictionary,
-                T::Spellcheck,
-                T::Languages,
-                T::Separator,
-                T::Paste,
-                T::PastePlain
-            ]
-        );
-        let learned = SpellMenu { corrections: 0, misspelled: false, learned: true };
-        assert_eq!(
-            textarea_layout(false, false, learned, true, false),
-            vec![T::Separator, T::RemoveFromDictionary, T::Spellcheck, T::Languages, T::Separator, T::Paste, T::PastePlain]
-        );
-        let unsure = SpellMenu { corrections: 0, misspelled: true, learned: true };
-        assert_eq!(
-            textarea_layout(false, false, unsure, false, false),
-            vec![T::Separator, T::AddToDictionary, T::Spellcheck, T::Separator, T::Paste, T::PastePlain]
-        );
-    }
 
     #[test]
     fn spell_target_reads_the_word_under_the_pointer() {
@@ -1158,48 +920,9 @@ mod tests {
     }
 
     #[test]
-    fn avatar_links_are_copied_at_1024() {
-        assert_eq!(sized("https://cdn.discordapp.com/avatars/1/a.webp?size=80", 1024), "https://cdn.discordapp.com/avatars/1/a.webp?size=1024");
-        assert_eq!(sized("https://cdn.discordapp.com/avatars/1/a.png", 1024), "https://cdn.discordapp.com/avatars/1/a.png?size=1024");
-        assert_eq!(
-            sized("https://cdn.discordapp.com/banners/1/b.png?animated=true&size=600", 1024),
-            "https://cdn.discordapp.com/banners/1/b.png?animated=true&size=1024"
-        );
-    }
-
-    #[test]
-    fn image_link_labels_follow_the_client() {
-        assert_eq!(link_keys("https://cdn.discordapp.com/avatars/1/a.webp?size=128"), ("msg.copy_image_link", "msg.open_image_link"));
-        assert_eq!(link_keys("https://cdn.discordapp.com/avatars/1/a_b.gif?size=128"), ("viewer.copy_link", "msg.open_media_link"));
-        assert_eq!(link_keys("https://media.tenor.com/x.png"), ("viewer.copy_link", "msg.open_media_link"));
-        assert_eq!(link_keys("https://discord.com/x"), ("menu.copy_link", "msg.open_link"));
-        assert_eq!(contact_of("mailto:a@b.fr?subject=x"), Some(("mailto", "a@b.fr")));
-        assert_eq!(contact_of("tel:+33123;ext=2"), Some(("tel", "+33123")));
-        assert_eq!(contact_of("https://discord.com"), None);
-    }
-
-    #[test]
-    fn announcement_options_default_on_and_toggle_locally() {
-        let ch = Id(42);
-        assert_eq!(announce_flags(ch), (true, true));
-        set_announce(ch, |f| f.1 = false);
-        assert_eq!(announce_flags(ch), (true, false));
-        assert_eq!(announce_flags(Id(43)), (true, true));
-    }
-
-    #[test]
     fn wishlist_writes_are_guarded() {
         let w = crate::actions::guard::GuardedWrite::wishlist_add_sku(NITRO_SKU);
         assert!(w.refusal().is_write_blocked());
         assert_eq!(w.body, Some(serde_json::json!({ "sku_id": NITRO_SKU })));
-    }
-
-    #[test]
-    fn attachment_ids_and_names_come_from_the_cdn_path() {
-        let u = "https://cdn.discordapp.com/attachments/1403447573389381652/1442000000000000000/shot.png?ex=1&is=2";
-        assert_eq!(attachment_id(u), Some(1442000000000000000));
-        assert_eq!(file_name(u), "shot.png");
-        assert_eq!(attachment_id("https://media.tenor.com/x.gif"), None);
-        assert_eq!(file_name("https://example.com/"), "image.png");
     }
 }
