@@ -1,6 +1,6 @@
 use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, relative};
 
-use phoenix_settings_ui::widgets::{cat_header, links, subtitle, text};
+use phoenix_settings_ui::widgets::{bracket_runs, cat_header, links, subtitle, text};
 use crate::{
     app::PhoenixApp,
     theme::{c, generated::idx, tok, z},
@@ -139,7 +139,7 @@ fn standing(app: &PhoenixApp) -> Div {
 pub fn standing_card(state: Standing, user: Option<&crate::model::User>) -> Div {
     let hook = gpui::HighlightStyle { color: Some(state.color()), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
     let raw = state.title();
-    let (plain, hl) = bracketed(&raw, hook);
+    let (plain, hl) = bracket_runs(&raw, hook);
     let title = div()
         .text_size(z(20.))
         .line_height(z(24.))
@@ -211,24 +211,6 @@ pub fn standing_card(state: Standing, user: Option<&crate::model::User>) -> Div 
                 .child(div().flex().flex_col().gap(z(8.)).child(title).child(links(state.description(), idx::TEXT_DEFAULT, 14., 18.)))
                 .child(health),
         )
-}
-
-fn bracketed(t: &str, style: gpui::HighlightStyle) -> (String, Vec<(std::ops::Range<usize>, gpui::HighlightStyle)>) {
-    let mut plain = String::new();
-    let mut hl = Vec::new();
-    let mut start = None;
-    for ch in t.chars() {
-        match ch {
-            '[' => start = Some(plain.len()),
-            ']' => {
-                if let Some(s) = start.take() {
-                    hl.push((s..plain.len(), style));
-                }
-            }
-            _ => plain.push(ch),
-        }
-    }
-    (plain, hl)
 }
 
 fn mfa(app: &PhoenixApp, cx: &mut Cx) -> Div {
@@ -781,7 +763,7 @@ mod tests {
 
     #[test]
     fn hook_is_highlighted() {
-        let (p, hl) = bracketed("Ton compte est [tout bon]", gpui::HighlightStyle::default());
+        let (p, hl) = bracket_runs("Ton compte est [tout bon]", gpui::HighlightStyle::default());
         assert_eq!(p, "Ton compte est tout bon");
         assert_eq!(hl[0].0, 15..23);
     }

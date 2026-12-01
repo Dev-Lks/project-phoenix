@@ -4,6 +4,7 @@ use gpui::{
 };
 use gpui_component::input::{Input, InputState};
 
+pub use phoenix_modals_ui::fields::field_label;
 use phoenix_theme::{Palette, c, generated::idx, tok, z};
 
 use crate::{
@@ -28,17 +29,6 @@ const FORM_W: f32 = 416.;
 const QR_W: f32 = 240.;
 const QR_BOX: f32 = 176.;
 const QR_SIDE: f32 = 160.;
-
-pub fn field_label(t: SharedString, required: bool) -> gpui::Div {
-    div()
-        .flex()
-        .gap(z(4.))
-        .mb(z(8.))
-        .text_size(z(16.))
-        .line_height(z(20.))
-        .child(div().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(t))
-        .when(required, |d| d.child(div().text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child("*")))
-}
 
 pub fn label(text: SharedString) -> impl IntoElement {
     div()

@@ -1,5 +1,7 @@
-use gpui::{div, prelude::*, Div, Hsla, InteractiveText, SharedString, StyledText, TextRun};
+use gpui::{div, prelude::*, Div, Hsla, InteractiveText, SharedString, StyledText};
 
+pub use phoenix_chat_ui::text_runs::slice_runs;
+use phoenix_chat_ui::text_runs::words;
 use phoenix_text::{
     markdown::{parse_inline, NoResolve},
     richtext::{rich_inline, ClickTarget, RichText},
@@ -28,22 +30,6 @@ pub fn overflow_slot(n: usize) -> Div {
         .line_height(z(18.))
         .text_color(c(tok(idx::TEXT_DEFAULT)))
         .child(format!("+{n}"))
-}
-
-pub fn slice_runs(runs: &[TextRun], range: std::ops::Range<usize>) -> Vec<TextRun> {
-    let mut out = Vec::new();
-    let mut pos = 0;
-    for r in runs {
-        let (s, e) = (pos, pos + r.len);
-        pos = e;
-        let (a, b) = (s.max(range.start), e.min(range.end));
-        if a < b {
-            let mut n = r.clone();
-            n.len = b - a;
-            out.push(n);
-        }
-    }
-    out
 }
 
 fn whole_rich(bio: &str, color: Hsla) -> RichText {
@@ -146,26 +132,6 @@ fn line_el(id: u64, t: &RichText) -> Div {
     let levels = phoenix_ui_kit::bidi::item_levels(&t.text, &ranges, &neutral, rtl);
     let base = || div().flex_wrap().items_end();
     row.children(phoenix_ui_kit::bidi::nest(levels.into_iter().zip(els).collect(), u8::from(rtl), &base))
-}
-
-fn words(text: &str, range: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
-    let mut out = Vec::new();
-    let mut start = range.start;
-    let mut in_space = false;
-    for (i, ch) in text[range.clone()].char_indices() {
-        let i = range.start + i;
-        if ch.is_whitespace() {
-            in_space = true;
-        } else if in_space {
-            out.push(start..i);
-            start = i;
-            in_space = false;
-        }
-    }
-    if start < range.end {
-        out.push(start..range.end);
-    }
-    out
 }
 
 fn plain_el(id: u64, t: &RichText) -> Div {
