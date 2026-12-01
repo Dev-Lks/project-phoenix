@@ -4,13 +4,13 @@ Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search, picker pref
 
 ## Contents
 
-`grid.rs`, `item.rs`, `gif.rs`, `parts.rs`, `prefs.rs`, `state.rs`, `sound.rs`, `soundboard_view.rs` (soundboard popout, call and panel buttons), `frame.rs` (picker frame, tabs, anchors, key navigation), `emoji_view.rs` (emoji grid body and burst toggle), `sticker_view.rs` (sticker body and pack loading), `host.rs`.
+`grid.rs`, `item.rs`, `gif.rs`, `parts.rs`, `prefs.rs`, `state.rs`, `sound.rs`, `soundboard_view.rs` (soundboard popout, call and panel buttons), `frame.rs` (picker frame, tabs, anchors, key navigation), `emoji_view.rs` (emoji grid body and burst toggle), `sticker_view.rs` (sticker body and pack loading), `control.rs` (open, close, toggle, pick, frecency and top emoji loading, GIF body, overlays), `host.rs`.
 
 ## Host
 
-`host::PickersHost` is what the app implements for the pickers (guild list, voice guild, sound playback, favorites, menus). Views are generic over `H: PickersHost`; `host::with_host` runs a closure on the host entity stored in the `Pickers` global. The app keeps the impl and the data loading (`ui/pickers/soundboard.rs`).
+`host::PickersHost` is what the app implements for the pickers (guild list, voice guild, sound playback, favorites, menus). Views are generic over `H: PickersHost`; `host::with_host` runs a closure on the host entity stored in the `Pickers` global. Soundboard loading and the new sounds badge live in `soundboard_view.rs`; the app keeps the impl and the voice flags (`ui/pickers/soundboard.rs`).
 
-`host::PickerHost: AppHost` covers the expression picker frame: close, pick, notify, tab data loading, side panel width, the GIF body and the burst education flag. The frame, emoji and sticker views are generic over `H: PickerHost`; the app keeps open/close/pick routing and frecency loading in `ui/pickers/mod.rs`.
+`host::PickerHost: AppHost + PickersHost` covers what the expression picker needs from the app: whether it may open, autocomplete dismissal, focus restore on close, delivering a picked emoji to its target, quick reactions from frecency, the pending chat target, region cache, popout motion, deferred render, the GIF favorite star, notify, side panel width and the burst education flag. Everything in `control.rs` and the views is generic over `H: PickerHost`; the app keeps only the keystroke routing, the per-target delivery and the trait impl in `ui/pickers/mod.rs`.
 
 ## Dependencies
 

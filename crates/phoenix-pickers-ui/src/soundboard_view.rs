@@ -11,6 +11,7 @@ use phoenix_model::{Guild, Id, ImageRef, SoundboardSound};
 use phoenix_theme::{generated::idx, z};
 use phoenix_ui_kit::{hover as states, hover_icon, tooltip::Tipped as _};
 
+use phoenix_backend::backend::Backend as _;
 use crate::host::{PickersHost, with_host};
 use crate::parts::{empty_state, search_box, tk};
 use crate::sound::*;
@@ -728,5 +729,102 @@ mod tests {
         assert!((left - 771.8).abs() < 0.5, "{left}");
         assert!((top - 239.2).abs() < 0.5, "{top}");
         assert_eq!(h, H);
+    }
+}
+
+thread_local! {
+    static BADGE_EXP: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    static BADGE_FETCHING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static BADGE_REQUESTED: std::cell::RefCell<std::collections::HashSet<Id>> = std::cell::RefCell::new(std::collections::HashSet::new());
+}
+
+pub fn set_badge_experiment(list: &[(u32, i64)]) {
+    let on = phoenix_api::rest::experiments::bucket(list, phoenix_api::rest::experiments::SOUNDBOARD_NEW_SOUNDS_BADGE) == 1;
+    BADGE_EXP.with(|e| e.set(Some(on)));
+}
+
+fn badge_experiment<H: PickersHost + phoenix_host::AppHost>(app: &H, cx: &mut Context<H>) -> bool {
+    if let Some(on) = BADGE_EXP.with(std::cell::Cell::get) {
+        return on;
+    }
+    if !BADGE_FETCHING.with(|f| f.replace(true)) {
+        let fut = app.backend().user_experiments();
+        cx.spawn(async move |this, cx| {
+            let res = fut.await;
+            let _ = this.update(cx, |_, cx| {
+                match res {
+                    Ok(list) => set_badge_experiment(&list),
+                    Err(_) => BADGE_EXP.with(|e| e.set(Some(false))),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+    false
+}
+
+pub fn has_new_sounds<H: PickersHost + phoenix_host::AppHost>(app: &H, cx: &mut Context<H>) -> bool {
+    let Some(g) = app.sb_voice_guild() else { return false };
+    if !badge_experiment(app, cx) {
+        return false;
+    }
+    let Some(seen) = app.sb_sounds_seen(g) else { return false };
+    let me = app.me().id;
+    match cx.global::<Pickers>().soundboard.guild_sounds.get(&g) {
+        Some(sounds) => sounds.iter().any(|s| crate::sound::is_new_sound(s, seen, me)),
+        None => {
+            if BADGE_REQUESTED.with(|r| r.borrow_mut().insert(g)) {
+                app.backend().request_soundboard_sounds(vec![g]);
+            }
+            false
+        }
+    }
+}
+
+pub fn ensure_loaded<H: PickersHost + phoenix_host::AppHost>(app: &H, cx: &mut Context<H>) {
+    let vg = app.sb_voice_guild();
+    let (need_defaults, need_guilds, need_top) = {
+        let st = &mut cx.global_mut::<Pickers>().soundboard;
+        let nd = st.defaults.is_none() && !st.loading;
+        if nd {
+            st.loading = true;
+        }
+        let ng = !st.requested_guilds;
+        st.requested_guilds = true;
+        let nt = vg.filter(|g| st.top_requested.insert(*g));
+        (nd, ng, nt)
+    };
+    if need_defaults {
+        let fut = app.backend().soundboard_default_sounds();
+        cx.spawn(async move |this, cx| {
+            let res = fut.await.unwrap_or_default();
+            let _ = this.update(cx, |app: &mut H, cx| {
+                let st = &mut cx.global_mut::<Pickers>().soundboard;
+                st.defaults = Some(res);
+                st.loading = false;
+                refresh(app, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+    if need_guilds {
+        let guild_ids: Vec<Id> = app.sb_guilds().iter().map(|g| g.id).collect();
+        if !guild_ids.is_empty() {
+            app.backend().request_soundboard_sounds(guild_ids);
+        }
+    }
+    if let Some(g) = need_top {
+        let fut = app.backend().top_soundboard_sounds(g);
+        cx.spawn(async move |this, cx| {
+            let res = fut.await.unwrap_or_default();
+            let _ = this.update(cx, |app: &mut H, cx| {
+                cx.global_mut::<Pickers>().soundboard.top.insert(g, res);
+                refresh(app, cx);
+                cx.notify();
+            });
+        })
+        .detach();
     }
 }

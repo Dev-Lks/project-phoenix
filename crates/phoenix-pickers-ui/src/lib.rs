@@ -10,3 +10,4 @@ pub mod soundboard_view;
 pub mod frame;
 pub mod emoji_view;
 pub mod sticker_view;
+pub mod control;

@@ -27,7 +27,7 @@ fn cell_events<H: PickerHost>() -> CellEvents {
                 }
             });
         }),
-        pick: Rc::new(|item, keep, w, cx| with_host::<H>(cx, w, move |a, w, cx| a.picker_pick(item, keep, w, cx))),
+        pick: Rc::new(|item, keep, w, cx| with_host::<H>(cx, w, move |a, w, cx| crate::control::pick(a, item, keep, w, cx))),
     }
 }
 

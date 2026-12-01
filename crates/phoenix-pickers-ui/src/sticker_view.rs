@@ -38,7 +38,7 @@ pub fn load_packs<H: PickerHost>(app: &mut H, cx: &mut Context<H>) {
 fn send<H: PickerHost>(app: &mut H, id: Id, window: &mut gpui::Window, cx: &mut Context<H>) {
     let Some(ch) = app.selected_channel() else { return };
     crate::frame::detach(app.backend().send_sticker(ch, id), cx);
-    app.picker_close(window, cx);
+    crate::control::close(app, window, cx);
 }
 
 fn cell<H: PickerHost>(s: &StickerData, section: SharedString, inspected: bool, locked: bool) -> AnyElement {

@@ -51,13 +51,13 @@ pub fn switch_tab<H: PickerHost>(app: &mut H, tab: Tab, window: &mut Window, cx:
         s.set_placeholder(placeholder(tab, false, false), window, cx);
         s.focus(window, cx);
     });
-    app.picker_tab_data(tab, cx);
+    crate::control::ensure_tab_data(app, tab, cx);
     cx.notify();
 }
 
 pub fn picker_key<H: PickerHost>(app: &mut H, key: &str, shift: bool, window: &mut Window, cx: &mut Context<H>) -> bool {
     if key == "escape" {
-        app.picker_close(window, cx);
+        crate::control::close(app, window, cx);
         return true;
     }
     let Some(op) = cx.global_mut::<Pickers>().open.as_mut() else { return false };
@@ -94,7 +94,7 @@ pub fn pick_selected<H: PickerHost>(app: &mut H, keep_open: bool, window: &mut W
         return;
     }
     if let Some(item) = op.grid.items.get(op.selected).cloned() {
-        app.picker_pick(item, keep_open, window, cx);
+        crate::control::pick(app, item, keep_open, window, cx);
     }
 }
 
@@ -175,7 +175,7 @@ pub fn render_picker<H: PickerHost>(app: &H, window: &mut Window, cx: &mut Conte
     }
     let body = match tab {
         Tab::Emoji => crate::emoji_view::render_body(cx),
-        Tab::Gif => app.picker_gif_body(cx),
+        Tab::Gif => crate::control::gif_body(cx),
         Tab::Sticker => crate::sticker_view::render_body(app, cx),
     };
     Some(
@@ -184,7 +184,7 @@ pub fn render_picker<H: PickerHost>(app: &H, window: &mut Window, cx: &mut Conte
             .absolute()
             .inset_0()
             .occlude()
-            .on_mouse_down(gpui::MouseButton::Left, cx.listener(|a, _, w, cx| a.picker_close(w, cx)))
+            .on_mouse_down(gpui::MouseButton::Left, cx.listener(|a, _, w, cx| crate::control::close(a, w, cx)))
             .child(
                 div()
                     .id("picker")

@@ -348,7 +348,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-discor
 
 ### `phoenix-pickers-ui`
 
-Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search, picker preferences and the soundboard popout behind `PickersHost`, plus the picker frame, emoji and sticker bodies behind `PickerHost`. About 3,500 lines. Main modules: `grid.rs`, `item.rs`, `gif.rs`, `parts.rs`, `prefs.rs`, `state.rs`, `sound.rs`, `soundboard_view.rs`, `frame.rs`, `emoji_view.rs`, `sticker_view.rs`, `host.rs`.
+Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search, picker preferences and the soundboard popout behind `PickersHost`, plus the picker frame, emoji and sticker bodies, open/close/pick control, frecency and overlays behind `PickerHost`. About 3,800 lines. Main modules: `grid.rs`, `item.rs`, `gif.rs`, `parts.rs`, `prefs.rs`, `state.rs`, `sound.rs`, `soundboard_view.rs`, `frame.rs`, `emoji_view.rs`, `sticker_view.rs`, `control.rs`, `host.rs`.
 
 Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Pickers. [README](../crates/phoenix-pickers-ui/README.md)
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Pickers. [README](../crates/phoenix-pickers-ui/README.md)

@@ -17,6 +17,7 @@ pub trait PickersHost: Sized + 'static {
     fn sb_set_favorite(&mut self, sound: Id, on: bool, cx: &mut Context<Self>);
     fn sb_toast(&mut self, text: SharedString, cx: &mut Context<Self>);
     fn sb_ensure_loaded(&mut self, cx: &mut Context<Self>);
+    fn sb_sounds_seen(&self, guild: Id) -> Option<u64>;
     fn sb_sound_menu(sound: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window);
     fn sb_volume_menu(guild: Option<Id>, pos: Point<Pixels>, window: &mut Window);
 }
@@ -26,12 +27,19 @@ pub fn with_host<H: 'static>(cx: &mut App, window: &mut Window, f: impl FnOnce(&
     host.update(cx, |h, cx| f(h, window, cx));
 }
 
-pub trait PickerHost: phoenix_host::AppHost {
-    fn picker_close(&mut self, window: &mut Window, cx: &mut Context<Self>);
-    fn picker_pick(&mut self, item: crate::item::PickItem, keep_open: bool, window: &mut Window, cx: &mut Context<Self>);
+pub trait PickerHost: phoenix_host::AppHost + PickersHost {
+    fn picker_can_open(&self) -> bool;
+    fn picker_dismiss_autocomplete(&mut self, cx: &mut Context<Self>);
+    fn picker_clear_chat_target(&mut self);
+    fn picker_restore_focus(&mut self, target: crate::state::EmojiTarget, window: &mut Window, cx: &mut Context<Self>);
+    fn picker_deliver(&mut self, target: crate::state::EmojiTarget, item: crate::item::PickItem, tone: u8, keep_open: bool, window: &mut Window, cx: &mut Context<Self>);
+    fn picker_frecency_loaded(&mut self, frecency: &phoenix_backend::types::pickers::Frecency, tone: u8);
+    fn picker_pending_target(&self) -> Option<crate::state::EmojiTarget>;
+    fn picker_region(&self) -> Option<gpui::AnyElement>;
+    fn picker_popout(el: gpui::AnyElement) -> gpui::AnyElement;
+    fn picker_deferred(el: gpui::AnyElement) -> gpui::AnyElement;
+    fn picker_gif_favorite(gif: &phoenix_backend::types::pickers::GifItem, group: SharedString, cx: &App) -> gpui::AnyElement;
     fn picker_notify(&self, cx: &mut Context<Self>);
-    fn picker_tab_data(&mut self, tab: crate::state::Tab, cx: &mut Context<Self>);
     fn picker_side_width(&self) -> f32;
-    fn picker_gif_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement;
     fn picker_mark_burst_education(&mut self);
 }
