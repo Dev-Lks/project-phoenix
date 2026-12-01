@@ -8,7 +8,7 @@ Profile popouts, panels and editor pieces: bio, notes, games, profile background
 
 ## Dependencies
 
-- Uses: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-members-ui`, `phoenix-model`, `phoenix-server-pages-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-settings-ui`.
+- Uses: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-members-ui`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-server-pages-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-settings-ui`.
 - Used by: `phoenix-app`.
 
 ## Testing

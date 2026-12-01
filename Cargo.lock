@@ -7002,6 +7002,7 @@ dependencies = [
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-members-ui",
+ "phoenix-modals-ui",
  "phoenix-model",
  "phoenix-server-pages-ui",
  "phoenix-settings-ui",

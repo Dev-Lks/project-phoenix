@@ -23,6 +23,7 @@ phoenix-host = { path = "../phoenix-host" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-members-ui = { path = "../phoenix-members-ui" }
+phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-settings-ui = { path = "../phoenix-settings-ui" }
 phoenix-server-pages-ui = { path = "../phoenix-server-pages-ui" }

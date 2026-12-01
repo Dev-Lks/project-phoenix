@@ -27,6 +27,7 @@ pub mod spinner;
 pub mod squircle;
 pub mod status_svg;
 pub mod tag;
+pub mod ticker;
 pub mod toast;
 pub mod tooltip;
 pub mod unsaved;
