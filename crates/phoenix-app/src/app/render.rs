@@ -8,7 +8,7 @@ impl Focusable for PhoenixApp {
 
 impl Render for PhoenixApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.frame_sync(window, cx);
+        phoenix_shell_ui::frame::sync(self, window, cx);
         let body = self.root_body(window, cx);
         let body = phoenix_shell_ui::layout::shaken(body, ui::shake::offset(window, crate::ui::settings::effects::reduced_motion()));
         let boot = ui::boot::render(self, window, cx);
