@@ -411,7 +411,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-home-u
 
 Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, group DM and folder modals, account edit flows, the app install modal, and the shared settings form/layout. About 22,296 lines. Main modules: `server_settings/`, `create_event.rs`, `channel_settings.rs`, `app_install.rs`, `account_edit.rs`, `channel_perms.rs`, `channel_overview.rs`, `gdm.rs`. Host traits: `AppInstallHost`, `EventHost`, `GdmHost`, `ModalsHost`, `NotifyHost`, `PollHost`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-members-ui`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-login-ui`, `phoenix-moderation-ui`, `phoenix-pickers-ui`, `phoenix-server-pages-ui`, `phoenix-shop-ui`. [README](../crates/phoenix-modals-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-members-ui`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-login-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-server-pages-ui`, `phoenix-shop-ui`. [README](../crates/phoenix-modals-ui/README.md)
 
 ### `phoenix-voice-ui`
 
@@ -478,9 +478,9 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`,
 
 ### `phoenix-nav-ui`
 
-Navigation: the guild rail (`RailHost`), the channel sidebar and channel list (`SidebarHost`), drag and drop for both, guild badges, and the quick switcher with its ranking (`SwitcherHost`). About 5,444 lines. Main modules: `rail.rs`, `rail_view.rs`, `switcher_rank.rs`, `sidebar_view.rs`, `channel_list.rs`, `channel_row.rs`, `channel_dnd.rs`, `rail_dnd.rs`. Host traits: `RailHost`, `SidebarHost`, `SwitcherHost`.
+Navigation: the guild rail (`RailHost`), the channel sidebar and channel list (`SidebarHost`), drag and drop for both, guild badges, the favorites empty page and thread settings modal (`FavoriteChannelsHost`), and the quick switcher with its ranking (`SwitcherHost`). About 5,444 lines. Main modules: `rail.rs`, `rail_view.rs`, `switcher_rank.rs`, `sidebar_view.rs`, `channel_list.rs`, `channel_row.rs`, `channel_dnd.rs`, `rail_dnd.rs`. Host traits: `RailHost`, `SidebarHost`, `SwitcherHost`, `FavoriteChannelsHost`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-nav-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-nav-ui/README.md)
 
 ### `phoenix-profile-ui`
 

@@ -6,6 +6,8 @@ Navigation pieces: guild rail and channel list drag and drop, guild badges.
 
 `rail_dnd.rs`, `channel_dnd.rs`, `guild_badge.rs`.
 
+`favorites_view.rs`: the favorites empty page and the thread settings modal behind `FavoriteChannelsHost: AppHost`. The app implements it in `ui/favorites.rs`, which keeps the favorites store glue and re-exports `empty_page` and `render_thread_settings`.
+
 `sidebar_view.rs`: channel sidebar pieces behind the `SidebarHost: RailHost` trait (favorites header, server top links with the boost goal, channel drag and drop with the permission sync prompt, user area panels). The app implements `SidebarHost` in `ui/sidebar.rs`; the count `badge` comes from `phoenix_ui_kit::count_badge` and is re-exported by `channel_list.rs`.
 
 `sidebar_list.rs`: the whole channel sidebar behind `SidebarListHost: SidebarHost`. `build_rows` turns the selected guild, the DM list or the favorites into `SidebarRow`s (collapsed and muted categories, threads, voice users sorted with streamers first, stage audience, View As filtering, pins) and keeps the scroll anchor. `render` draws the list with its header, unread bars, guild menu and resize handle. `voice_user_name`, `voice_sort_key` and `thread_unread` are shared helpers. The app implements the trait in `ui/sidebar.rs` and re-exports these functions; `self_audio_controls` and `channel_row_parts` stay in the app.
