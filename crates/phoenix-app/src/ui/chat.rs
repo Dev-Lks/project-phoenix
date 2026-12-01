@@ -491,11 +491,8 @@ pub(crate) fn message(
             bot_tag: ru.as_deref().is_some_and(|u| u.bot).then(|| bot_tag(ru.as_deref()).ml_0().into_any_element()),
             author: {
                 let (reply_color, reply_gradient) = ru.as_deref().map(|u| app.author_role_style(u.id)).unwrap_or((None, None));
-                let reply_text = SharedString::from(format!(
-                    "{}{}",
-                    if msg.reply_mentions_author { "@" } else { "" },
-                    rnick.map(|n| n.to_string()).or_else(|| ru.as_deref().map(|u| u.display_name.to_string())).unwrap_or_else(|| crate::t!("common.unknown").to_string())
-                ));
+                let base: SharedString = rnick.or_else(|| ru.as_deref().map(|u| u.display_name.clone())).unwrap_or_else(|| crate::t!("common.unknown"));
+                let reply_text = if msg.reply_mentions_author { SharedString::from(format!("@{base}")) } else { base };
                 crate::fonts::styled_name(
                     div()
                         .flex_none()
