@@ -4,14 +4,11 @@ use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedSt
 use phoenix_api::rest::guild_server::ServerCall;
 use serde_json::{Value, json};
 
-use super::onboarding::{self as ob, Chan};
+use super::onboarding_data::{self as ob, Chan};
 use super::{fetch, icon, sf, str_of, t, text};
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    theme::{generated::idx, z},
-    ui::controls::{BtnKind, button, radio_indicator},
-};
+use phoenix_model::Id;
+use phoenix_theme::{generated::idx, z};
+use phoenix_ui_kit::controls::{BtnKind, button, radio_indicator};
 
 pub const VIEW: u64 = 0;
 pub const CHAT: u64 = 1;
@@ -305,12 +302,12 @@ fn with_placeholder(field: gpui::Div, empty: bool, placeholder: SharedString) ->
     })
 }
 
-fn input(guild: Id, key: &str, initial: &str, placeholder: SharedString, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+fn input<H: crate::Host>(guild: Id, key: &str, initial: &str, placeholder: SharedString, cx: &mut Context<H>) -> gpui::Div {
     let empty = super::value(guild, key, cx).map_or(initial.is_empty(), |v| v.is_empty());
     with_placeholder(super::field(guild, key, initial, cx), empty, placeholder)
 }
 
-fn area(guild: Id, key: &str, initial: &str, h: f32, placeholder: SharedString, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+fn area<H: crate::Host>(guild: Id, key: &str, initial: &str, h: f32, placeholder: SharedString, cx: &mut Context<H>) -> gpui::Div {
     let empty = super::area_value(guild, key, cx).map_or(initial.is_empty(), |v| v.is_empty());
     super::area_field(guild, key, initial, 4, h, cx).when(empty, |d| {
         d.child(div().absolute().top(z(10.)).left(z(10.)).right(z(10.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_MUTED, placeholder)))
@@ -319,19 +316,19 @@ fn area(guild: Id, key: &str, initial: &str, h: f32, placeholder: SharedString, 
 
 type Pick = Rc<dyn Fn(String)>;
 
-fn select(
+fn select<H: crate::Host>(
     key: &'static str,
     options: Vec<(String, SharedString, Option<&'static str>)>,
     selected: &[String],
     multi: bool,
     placeholder: SharedString,
     pick: Pick,
-    cx: &mut Context<PhoenixApp>,
+    cx: &mut Context<H>,
 ) -> AnyElement {
     let open = select_open(key);
     let shown: Vec<SharedString> = options.iter().filter(|o| selected.contains(&o.0)).map(|o| o.1.clone()).collect();
     let (value, col) = if shown.is_empty() { (placeholder, idx::TEXT_MUTED) } else { (SharedString::from(shown.join(", ")), idx::TEXT_STRONG) };
-    let boxed = crate::ui::modals::settings_form::select_box(SharedString::from(format!("obe-sel-{key}")), "", open)
+    let boxed = phoenix_modals_ui::settings_form::select_box(SharedString::from(format!("obe-sel-{key}")), "", open)
         .relative()
         .child(div().absolute().left(z(12.)).right(z(36.)).top_0().bottom_0().flex().items_center().child(text(16., 20., FontWeight::NORMAL, col, value).truncate()))
         .on_click(cx.listener(move |_, _, _, cx| {
@@ -354,7 +351,7 @@ fn select(
             .flex()
             .flex_col();
         if options.is_empty() {
-            list = list.child(div().h(z(40.)).px(z(8.)).flex().items_center().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("obe.no_options"))));
+            list = list.child(div().h(z(40.)).px(z(8.)).flex().items_center().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_MUTED, phoenix_i18n::t!("obe.no_options"))));
         }
         for (i, (id, label, ic)) in options.into_iter().enumerate() {
             let on = selected.contains(&id);
@@ -405,7 +402,7 @@ fn critical_link(id: &'static str, label: SharedString) -> gpui::Stateful<gpui::
         .child(label)
 }
 
-fn footer(remove: Option<gpui::Stateful<gpui::Div>>, save_ok: bool, save: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn footer<H: crate::Host>(remove: Option<gpui::Stateful<gpui::Div>>, save_ok: bool, save: impl Fn(&mut H, &mut Context<H>) + 'static, cx: &mut Context<H>) -> AnyElement {
     div()
         .w_full()
         .flex()
@@ -416,12 +413,12 @@ fn footer(remove: Option<gpui::Stateful<gpui::Div>>, save_ok: bool, save: impl F
             div()
                 .flex()
                 .gap(z(8.))
-                .child(button("obe-cancel", crate::t!("common.cancel"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
+                .child(button("obe-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
                     close();
                     cx.notify();
                 })))
                 .child(
-                    button("obe-save", crate::t!("common.save"), BtnKind::Primary)
+                    button("obe-save", phoenix_i18n::t!("common.save"), BtnKind::Primary)
                         .when(!save_ok, |d| d.opacity(0.5).cursor(gpui::CursorStyle::OperationNotAllowed))
                         .when(save_ok, |d| {
                             d.on_click(cx.listener(move |a, _, _, cx| {
@@ -434,7 +431,7 @@ fn footer(remove: Option<gpui::Stateful<gpui::Div>>, save_ok: bool, save: impl F
         .into_any_element()
 }
 
-fn close_action(cx: &mut Context<PhoenixApp>) -> crate::ui::modal::Action {
+fn close_action<H: crate::Host>(cx: &mut Context<H>) -> phoenix_ui_kit::modal::Action {
     let e = cx.entity();
     Rc::new(move |_, cx| {
         close();
@@ -449,7 +446,7 @@ struct Data {
     home: Value,
 }
 
-fn data(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> Option<Data> {
+fn data<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> Option<Data> {
     let g = fetch(app, guild, ServerCall::Guild { guild: sf(guild) }, cx)?;
     let ch = fetch(app, guild, ServerCall::Channels { guild: sf(guild) }, cx)?;
     let gid = str_of(&g, "id").to_owned();
@@ -458,7 +455,7 @@ fn data(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> Option<Dat
     Some(Data { guild: g, channels: ch, list, home })
 }
 
-pub fn modal(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn modal<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> Option<AnyElement> {
     let (g, ed) = current()?;
     if g != guild {
         return None;
@@ -514,7 +511,7 @@ pub fn dangerous_role_perms(guild: &Value, role_ids: &[String]) -> Option<Vec<&'
 }
 
 pub fn member_can_author(guild: &Value, user_id: &str, role_ids: &[Id]) -> bool {
-    use crate::actions::{MANAGE_GUILD, MANAGE_ROLES};
+    use phoenix_backend::perms::{MANAGE_GUILD, MANAGE_ROLES};
     if !user_id.is_empty() && str_of(guild, "owner_id") == user_id {
         return true;
     }
@@ -530,7 +527,7 @@ pub fn member_can_author(guild: &Value, user_id: &str, role_ids: &[Id]) -> bool 
     perms & ob::ADMINISTRATOR != 0 || (perms & MANAGE_GUILD != 0 && perms & MANAGE_ROLES != 0)
 }
 
-fn author_options(app: &PhoenixApp, d: &Data) -> Vec<(String, SharedString, Option<&'static str>)> {
+fn author_options<H: crate::Host>(app: &H, d: &Data) -> Vec<(String, SharedString, Option<&'static str>)> {
     let gid = str_of(&d.guild, "id").parse::<u64>().ok().map(Id);
     let mut out: Vec<(String, SharedString, Option<&'static str>)> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -540,7 +537,7 @@ fn author_options(app: &PhoenixApp, d: &Data) -> Vec<(String, SharedString, Opti
         }
     };
     if let Some(g) = gid
-        && let Some(members) = app.members.get(&g)
+        && let Some(members) = app.members(g)
     {
         for m in members {
             let uid = m.user.0.to_string();
@@ -548,7 +545,7 @@ fn author_options(app: &PhoenixApp, d: &Data) -> Vec<(String, SharedString, Opti
                 let label = m
                     .nick
                     .clone()
-                    .or_else(|| if m.user == app.me.id { Some(app.me.display_name.clone()) } else { app.users.get(&m.user).map(|u| u.display_name.clone()) })
+                    .or_else(|| if m.user == app.me().id { Some(app.me().display_name.clone()) } else { app.user(m.user).map(|u| u.display_name.clone()) })
                     .unwrap_or_else(|| SharedString::from(uid.clone()));
                 push(&mut out, &mut seen, uid, label);
             }
@@ -559,18 +556,18 @@ fn author_options(app: &PhoenixApp, d: &Data) -> Vec<(String, SharedString, Opti
         let name = owner
             .parse::<u64>()
             .ok()
-            .and_then(|n| if n == app.me.id.0 { Some(app.me.display_name.clone()) } else { app.users.get(&Id(n)).map(|u| u.display_name.clone()) })
+            .and_then(|n| if n == app.me().id.0 { Some(app.me().display_name.clone()) } else { app.user(Id(n)).map(|u| u.display_name.clone()) })
             .unwrap_or_else(|| SharedString::from(owner.clone()));
         push(&mut out, &mut seen, owner, name);
     }
-    let me = app.me.id.0.to_string();
+    let me = app.me().id.0.to_string();
     if !seen.contains(&me) && ob::can_manage(app, &d.guild) {
-        push(&mut out, &mut seen, me, app.me.display_name.clone());
+        push(&mut out, &mut seen, me, app.me().display_name.clone());
     }
     out
 }
 
-fn welcome(app: &PhoenixApp, guild: Id, d: &Data, author: Option<String>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn welcome<H: crate::Host>(app: &H, guild: Id, d: &Data, author: Option<String>, cx: &mut Context<H>) -> AnyElement {
     let initial = d.home.pointer("/welcome_message/message").and_then(Value::as_str).unwrap_or("").to_owned();
     let message = super::area_value(guild, "obe-welcome", cx).unwrap_or_else(|| initial.clone());
     let error = welcome_error(&message, author.is_some());
@@ -585,34 +582,34 @@ fn welcome(app: &PhoenixApp, guild: Id, d: &Data, author: Option<String>, cx: &m
         .flex_col()
         .child(
             group()
-                .child(heading(crate::t!("obe.author"), true))
-                .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("obe.author_desc")))
-                .child(select("author", author_options(app, d), &picked, false, crate::t!("obe.select"), pick, cx)),
+                .child(heading(phoenix_i18n::t!("obe.author"), true))
+                .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("obe.author_desc")))
+                .child(select("author", author_options(app, d), &picked, false, phoenix_i18n::t!("obe.select"), pick, cx)),
         )
         .child(sep())
         .child(
             group()
                 .pb(z(16.))
-                .child(heading(crate::t!("obe.welcome_message"), false))
+                .child(heading(phoenix_i18n::t!("obe.welcome_message"), false))
                 .child(
                     div()
                         .flex()
                         .flex_wrap()
-                        .child(text(14., 18., FontWeight::BOLD, idx::TEXT_DEFAULT, crate::t!("obe.tip")))
-                        .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("obe.tip_body"))),
+                        .child(text(14., 18., FontWeight::BOLD, idx::TEXT_DEFAULT, phoenix_i18n::t!("obe.tip")))
+                        .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("obe.tip_body"))),
                 )
-                .child(area(guild, "obe-welcome", &initial, 200., crate::t!("obe.welcome_placeholder"), cx))
-                .when_some(error, |dv, k| dv.child(err(crate::t!(k, n = WELCOME_MIN)))),
+                .child(area(guild, "obe-welcome", &initial, 200., phoenix_i18n::t!("obe.welcome_placeholder"), cx))
+                .when_some(error, |dv, k| dv.child(err(phoenix_i18n::t!(k, n = WELCOME_MIN)))),
         );
     let ok = !message.is_empty() && error.is_none();
-    let remove = critical_link("obe-remove", crate::t!("obe.remove")).on_click(cx.listener(move |_, _, _, cx| {
+    let remove = critical_link("obe-remove", phoenix_i18n::t!("obe.remove")).on_click(cx.listener(move |_, _, _, cx| {
         ob::edit_home(guild, |h| {
             h["welcome_message"] = json!({ "author_ids": [], "message": "" });
         });
         close();
         cx.notify();
     }));
-    let save = move |_: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| {
+    let save = move |_: &mut H, cx: &mut Context<H>| {
         let msg = clip(&super::area_value(guild, "obe-welcome", cx).unwrap_or_default(), WELCOME_MAX);
         let a = current().and_then(|(_, e)| if let Editor::Welcome { author } = e { author } else { None });
         ob::edit_home(guild, |h| {
@@ -621,15 +618,15 @@ fn welcome(app: &PhoenixApp, guild: Id, d: &Data, author: Option<String>, cx: &m
         close();
     };
     let footer = footer(Some(remove), ok, save, cx);
-    crate::ui::modals::card_with(480., crate::t!("obe.welcome_title"), None, body.into_any_element(), Some(footer), close_action(cx))
+    phoenix_modals_ui::card::card_with(480., phoenix_i18n::t!("obe.welcome_title"), None, body.into_any_element(), Some(footer), close_action(cx))
 }
 
-fn prompt_thumb_image(is_task: bool, cx: &mut Context<PhoenixApp>) {
+fn prompt_thumb_image<H: crate::Host>(is_task: bool, cx: &mut Context<H>) {
     let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
         files: true,
         directories: false,
         multiple: false,
-        prompt: Some(crate::t!("obe.thumb_upload_image")),
+        prompt: Some(phoenix_i18n::t!("obe.thumb_upload_image")),
     });
     cx.spawn(async move |this, cx| {
         let Ok(Ok(Some(paths))) = rx.await else { return };
@@ -666,7 +663,7 @@ fn prompt_thumb_image(is_task: bool, cx: &mut Context<PhoenixApp>) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn task(
+fn task<H: crate::Host>(
     guild: Id,
     d: &Data,
     index: Option<usize>,
@@ -676,7 +673,7 @@ fn task(
     icon_path: Option<std::path::PathBuf>,
     _icon_data: Option<String>,
     thumb_menu: bool,
-    cx: &mut Context<PhoenixApp>,
+    cx: &mut Context<H>,
 ) -> AnyElement {
     let existing = index.and_then(|i| d.home.get("new_member_actions")?.get(i).cloned());
     let initial = existing.as_ref().map(|a| str_of(a, "title").to_owned()).unwrap_or_default();
@@ -700,12 +697,12 @@ fn task(
         }
     }));
     let chat_label = match ch.map(|c| c.kind) {
-        Some(16) => crate::t!("obe.task_chat_media"),
-        Some(15) => crate::t!("obe.task_chat_forum"),
-        _ => crate::t!("obe.task_chat"),
+        Some(16) => phoenix_i18n::t!("obe.task_chat_media"),
+        Some(15) => phoenix_i18n::t!("obe.task_chat_forum"),
+        _ => phoenix_i18n::t!("obe.task_chat"),
     };
     let mut radios = group();
-    for (value, label) in [(VIEW, crate::t!("obe.task_view")), (CHAT, chat_label)] {
+    for (value, label) in [(VIEW, phoenix_i18n::t!("obe.task_view")), (CHAT, chat_label)] {
         let allowed = ch.is_none_or(|c| action_allowed(value, c));
         let on = action == Some(value);
         radios = radios.child(
@@ -733,7 +730,7 @@ fn task(
         );
     }
     let action_err = match (action, ch) {
-        (Some(a), Some(c)) if !action_allowed(a, c) => Some(if a == VIEW { crate::t!("obe.task_err_view") } else { crate::t!("obe.task_err_chat") }),
+        (Some(a), Some(c)) if !action_allowed(a, c) => Some(if a == VIEW { phoenix_i18n::t!("obe.task_err_view") } else { phoenix_i18n::t!("obe.task_err_chat") }),
         _ => None,
     };
     let title_err = task_title_error(&title);
@@ -809,14 +806,14 @@ fn task(
                     .items_center()
                     .gap(z(8.))
                     .child(icon("emoji", 16., idx::INTERACTIVE_TEXT_DEFAULT))
-                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!("obe.thumb_choose_emoji")))
+                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!("obe.thumb_choose_emoji")))
                     .on_click(cx.listener(|a, _, w, cx| {
                         update(|e| {
                             if let Editor::Task { thumb_menu, .. } = e {
                                 *thumb_menu = false;
                             }
                         });
-                        crate::ui::pickers::open(a, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::GuideTask, w, cx);
+                        a.open_guide_emoji_picker(false, w, cx);
                     })),
             )
             .child(
@@ -831,7 +828,7 @@ fn task(
                     .items_center()
                     .gap(z(8.))
                     .child(icon("chat/upload", 16., idx::INTERACTIVE_TEXT_DEFAULT))
-                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!("obe.thumb_upload_image")))
+                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!("obe.thumb_upload_image")))
                     .on_click(cx.listener(|_, _, _, cx| {
                         prompt_thumb_image(true, cx);
                     })),
@@ -849,7 +846,7 @@ fn task(
                     .items_center()
                     .gap(z(8.))
                     .child(icon("chat/trash", 16., idx::TEXT_FEEDBACK_CRITICAL))
-                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_FEEDBACK_CRITICAL, crate::t!("obe.remove")))
+                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_FEEDBACK_CRITICAL, phoenix_i18n::t!("obe.remove")))
                     .on_click(cx.listener(|_, _, _, cx| {
                         update(|e| {
                             if let Editor::Task { emoji, icon_path, icon_data, thumb_menu, .. } = e {
@@ -869,30 +866,30 @@ fn task(
         .flex()
         .justify_between()
         .items_center()
-        .child(group().gap(z(0.)).child(heading(crate::t!("obe.task_thumb"), false)).child(hint(crate::t!("obe.thumb_hint"))))
+        .child(group().gap(z(0.)).child(heading(phoenix_i18n::t!("obe.task_thumb"), false)).child(hint(phoenix_i18n::t!("obe.thumb_hint"))))
         .child(thumb_wrap);
     let body = div()
         .flex()
         .flex_col()
         .child(
             group()
-                .child(heading(crate::t!("obe.task_what"), true))
-                .child(input(guild, "obe-task-title", &initial, crate::t!("obe.task_placeholder"), cx))
-                .when(title_err, |dv| dv.child(err(crate::t!("obe.task_err_title", n = TASK_TITLE_MIN)))),
+                .child(heading(phoenix_i18n::t!("obe.task_what"), true))
+                .child(input(guild, "obe-task-title", &initial, phoenix_i18n::t!("obe.task_placeholder"), cx))
+                .when(title_err, |dv| dv.child(err(phoenix_i18n::t!("obe.task_err_title", n = TASK_TITLE_MIN)))),
         )
         .child(sep())
         .child(
             group()
-                .child(heading(crate::t!("obe.task_where"), true))
-                .child(select("task-channel", options, &picked, false, crate::t!("obe.select"), pick, cx))
-                .child(hint(crate::t!("obe.task_where_hint"))),
+                .child(heading(phoenix_i18n::t!("obe.task_where"), true))
+                .child(select("task-channel", options, &picked, false, phoenix_i18n::t!("obe.select"), pick, cx))
+                .child(hint(phoenix_i18n::t!("obe.task_where_hint"))),
         )
         .child(sep())
         .child(thumb)
         .child(sep())
-        .child(group().pb(z(16.)).child(heading(crate::t!("obe.task_done"), true)).child(radios).children(action_err.map(err)));
+        .child(group().pb(z(16.)).child(heading(phoenix_i18n::t!("obe.task_done"), true)).child(radios).children(action_err.map(err)));
     let remove = index.map(|i| {
-        critical_link("obe-remove", crate::t!("obe.remove")).on_click(cx.listener(move |_, _, _, cx| {
+        critical_link("obe-remove", phoenix_i18n::t!("obe.remove")).on_click(cx.listener(move |_, _, _, cx| {
             ob::edit_home(guild, |h| {
                 if let Some(a) = h.get_mut("new_member_actions").and_then(Value::as_array_mut)
                     && i < a.len()
@@ -905,7 +902,7 @@ fn task(
         }))
     });
     let prev = existing.clone();
-    let save = move |_: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| {
+    let save = move |_: &mut H, cx: &mut Context<H>| {
         let Some((_, Editor::Task { channel: Some(ch), action: Some(act), emoji, icon_data, .. })) = current() else { return };
         let title = clip(&super::value(guild, "obe-task-title", cx).unwrap_or_default(), TASK_TITLE_MAX);
         let mut entry = json!({ "channel_id": ch, "action_type": act, "title": title, "description": "", "emoji": emoji });
@@ -928,17 +925,17 @@ fn task(
         close();
     };
     let footer = footer(remove, ok, save, cx);
-    crate::ui::modals::card_with(480., crate::t!("obe.task_title"), None, body.into_any_element(), Some(footer), close_action(cx))
+    phoenix_modals_ui::card::card_with(480., phoenix_i18n::t!("obe.task_title"), None, body.into_any_element(), Some(footer), close_action(cx))
 }
 
-fn resource(
+fn resource<H: crate::Host>(
     guild: Id,
     d: &Data,
     index: Option<usize>,
     channel: Option<String>,
     icon_path: Option<std::path::PathBuf>,
     _icon_data: Option<String>,
-    cx: &mut Context<PhoenixApp>,
+    cx: &mut Context<H>,
 ) -> AnyElement {
     let existing = index.and_then(|i| d.home.get("resource_channels")?.get(i).cloned());
     let init_title = existing.as_ref().map(|r| str_of(r, "title").to_owned()).unwrap_or_default();
@@ -999,26 +996,26 @@ fn resource(
     let thumb = div()
         .flex()
         .justify_between()
-        .child(group().gap(z(0.)).child(heading(crate::t!("obe.res_thumb"), false)).child(hint(crate::t!("obe.thumb_hint"))))
+        .child(group().gap(z(0.)).child(heading(phoenix_i18n::t!("obe.res_thumb"), false)).child(hint(phoenix_i18n::t!("obe.thumb_hint"))))
         .child(thumb_box);
     let body = div()
         .flex()
         .flex_col()
         .child(
             group()
-                .child(heading(crate::t!("obe.res_channel"), true))
-                .child(select("res-channel", options, &picked, false, crate::t!("obe.select"), pick, cx))
-                .child(hint(crate::t!("obe.res_channel_hint"))),
+                .child(heading(phoenix_i18n::t!("obe.res_channel"), true))
+                .child(select("res-channel", options, &picked, false, phoenix_i18n::t!("obe.select"), pick, cx))
+                .child(hint(phoenix_i18n::t!("obe.res_channel_hint"))),
         )
         .child(sep())
-        .child(group().child(heading(crate::t!("obe.res_name"), true)).child(input(guild, "obe-res-title", &init_title, crate::t!("obe.res_name_placeholder"), cx)))
+        .child(group().child(heading(phoenix_i18n::t!("obe.res_name"), true)).child(input(guild, "obe-res-title", &init_title, phoenix_i18n::t!("obe.res_name_placeholder"), cx)))
         .child(sep())
-        .child(group().child(heading(crate::t!("obe.res_desc"), false)).child(area(guild, "obe-res-desc", &init_desc, 80., crate::t!("obe.res_desc_placeholder"), cx)))
+        .child(group().child(heading(phoenix_i18n::t!("obe.res_desc"), false)).child(area(guild, "obe-res-desc", &init_desc, 80., phoenix_i18n::t!("obe.res_desc_placeholder"), cx)))
         .child(sep())
         .child(thumb.pb(z(16.)));
     let ok = !title.is_empty() && channel.is_some();
     let remove = index.map(|i| {
-        critical_link("obe-remove", crate::t!("obe.remove")).on_click(cx.listener(move |_, _, _, cx| {
+        critical_link("obe-remove", phoenix_i18n::t!("obe.remove")).on_click(cx.listener(move |_, _, _, cx| {
             ob::edit_home(guild, |h| {
                 if let Some(a) = h.get_mut("resource_channels").and_then(Value::as_array_mut)
                     && i < a.len()
@@ -1031,7 +1028,7 @@ fn resource(
         }))
     });
     let prev = existing.clone();
-    let save = move |_: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| {
+    let save = move |_: &mut H, cx: &mut Context<H>| {
         let Some((_, Editor::Resource { channel: Some(ch), icon_data, .. })) = current() else { return };
         let title = clip(&super::value(guild, "obe-res-title", cx).unwrap_or_default(), RES_TITLE_MAX);
         let desc = clip(&super::area_value(guild, "obe-res-desc", cx).unwrap_or_default(), RES_DESC_MAX);
@@ -1055,11 +1052,11 @@ fn resource(
         close();
     };
     let footer = footer(remove, ok, save, cx);
-    crate::ui::modals::card_with(480., crate::t!("obe.res_title"), None, body.into_any_element(), Some(footer), close_action(cx))
+    phoenix_modals_ui::card::card_with(480., phoenix_i18n::t!("obe.res_title"), None, body.into_any_element(), Some(footer), close_action(cx))
 }
 
 #[allow(clippy::too_many_arguments)]
-fn answer(guild: Id, d: &Data, prompt: &str, index: Option<usize>, channels: Vec<String>, roles: Vec<String>, emoji: Value, title_error: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn answer<H: crate::Host>(guild: Id, d: &Data, prompt: &str, index: Option<usize>, channels: Vec<String>, roles: Vec<String>, emoji: Value, title_error: bool, cx: &mut Context<H>) -> AnyElement {
     let draft = ob::prompts_draft(guild);
     let (n, p) = draft.iter().enumerate().find(|(_, p)| p.id == prompt).map(|(i, p)| (i, p.clone())).unwrap_or_default();
     let existing = index.and_then(|i| p.options.get(i).cloned());
@@ -1094,7 +1091,7 @@ fn answer(guild: Id, d: &Data, prompt: &str, index: Option<usize>, channels: Vec
             }
         }
     }));
-    let subtitle = if p.title.is_empty() { crate::t!("obe.answer_default_q") } else { SharedString::from(p.title.clone()) };
+    let subtitle = if p.title.is_empty() { phoenix_i18n::t!("obe.answer_default_q") } else { SharedString::from(p.title.clone()) };
     let dangerous = dangerous_role_perms(&d.guild, &roles);
     let has_emoji = !emoji.is_null();
     let emoji_box = div()
@@ -1120,7 +1117,7 @@ fn answer(guild: Id, d: &Data, prompt: &str, index: Option<usize>, channels: Vec
                 .justify_center()
                 .child(if !has_emoji { icon("emoji", 20., idx::INTERACTIVE_TEXT_DEFAULT).into_any_element() } else { ob::emoji_el(&emoji) })
                 .on_click(cx.listener(|a, _, w, cx| {
-                    crate::ui::pickers::open(a, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::GuideAnswer, w, cx);
+                    a.open_guide_emoji_picker(true, w, cx);
                 })),
         )
         .when(has_emoji, |dv| {
@@ -1159,19 +1156,19 @@ fn answer(guild: Id, d: &Data, prompt: &str, index: Option<usize>, channels: Vec
         .pb(z(16.))
         .child(
             group()
-                .child(heading(crate::t!("obe.answer_label"), true))
-                .child(input(guild, "obe-ans-title", &init_title, crate::t!("obe.answer_placeholder"), cx))
-                .when(title_error, |dv| dv.child(err(crate::t!("obe.answer_err_title"))))
-                .child(input(guild, "obe-ans-desc", &init_desc, crate::t!("obe.answer_desc_placeholder"), cx)),
+                .child(heading(phoenix_i18n::t!("obe.answer_label"), true))
+                .child(input(guild, "obe-ans-title", &init_title, phoenix_i18n::t!("obe.answer_placeholder"), cx))
+                .when(title_error, |dv| dv.child(err(phoenix_i18n::t!("obe.answer_err_title"))))
+                .child(input(guild, "obe-ans-desc", &init_desc, phoenix_i18n::t!("obe.answer_desc_placeholder"), cx)),
         )
         .child(div().w_full().h(z(1.)).bg(t(idx::BORDER_SUBTLE)))
         .child(
             group()
-                .child(heading(crate::t!("obe.answer_assign"), false))
-                .child(select("ans-channels", channel_opts, &channels, true, crate::t!("obe.answer_channels"), pick_ch, cx))
-                .child(hint(crate::t!("obe.answer_channels_hint")))
-                .child(select("ans-roles", role_opts, &roles, true, crate::t!("obe.answer_roles"), pick_role, cx))
-                .child(hint(crate::t!("obe.answer_roles_hint")))
+                .child(heading(phoenix_i18n::t!("obe.answer_assign"), false))
+                .child(select("ans-channels", channel_opts, &channels, true, phoenix_i18n::t!("obe.answer_channels"), pick_ch, cx))
+                .child(hint(phoenix_i18n::t!("obe.answer_channels_hint")))
+                .child(select("ans-roles", role_opts, &roles, true, phoenix_i18n::t!("obe.answer_roles"), pick_role, cx))
+                .child(hint(phoenix_i18n::t!("obe.answer_roles_hint")))
                 .when_some(dangerous, |dv, perms| {
                     dv.child(
                         div()
@@ -1191,7 +1188,7 @@ fn answer(guild: Id, d: &Data, prompt: &str, index: Option<usize>, channels: Vec
                                     18.,
                                     FontWeight::NORMAL,
                                     idx::TEXT_DEFAULT,
-                                    crate::t!("obe.answer_dangerous_role", permissions = perms.join(", ")),
+                                    phoenix_i18n::t!("obe.answer_dangerous_role", permissions = perms.join(", ")),
                                 )),
                             ),
                     )
@@ -1202,11 +1199,11 @@ fn answer(guild: Id, d: &Data, prompt: &str, index: Option<usize>, channels: Vec
             div()
                 .flex()
                 .justify_between()
-                .child(group().gap(z(4.)).child(heading(crate::t!("obe.answer_emoji"), false)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("obe.answer_emoji_desc"))))
+                .child(group().gap(z(4.)).child(heading(phoenix_i18n::t!("obe.answer_emoji"), false)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("obe.answer_emoji_desc"))))
                 .child(emoji_box),
         );
     let pid = prompt.to_owned();
-    let remove = critical_link("obe-remove", crate::t!("obe.remove")).on_click(cx.listener({
+    let remove = critical_link("obe-remove", phoenix_i18n::t!("obe.remove")).on_click(cx.listener({
         let pid = pid.clone();
         move |_, _, _, cx| {
             if let Some(i) = index {
@@ -1220,7 +1217,7 @@ fn answer(guild: Id, d: &Data, prompt: &str, index: Option<usize>, channels: Vec
             cx.notify();
         }
     }));
-    let save = move |_: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| {
+    let save = move |_: &mut H, cx: &mut Context<H>| {
         let title = clip(&super::value(guild, "obe-ans-title", cx).unwrap_or_default(), ANSWER_TITLE_MAX);
         if title.is_empty() {
             update(|e| {
@@ -1245,7 +1242,7 @@ fn answer(guild: Id, d: &Data, prompt: &str, index: Option<usize>, channels: Vec
         close();
     };
     let footer = footer(Some(remove), true, save, cx);
-    crate::ui::modals::card_with(480., crate::t!("obe.answer_title", n = n + 1), Some(subtitle), body.into_any_element(), Some(footer), close_action(cx))
+    phoenix_modals_ui::card::card_with(480., phoenix_i18n::t!("obe.answer_title", n = n + 1), Some(subtitle), body.into_any_element(), Some(footer), close_action(cx))
 }
 
 fn rich(parts: &[(SharedString, bool)], size: f32, lh: f32, base: usize, strong: usize, strong_weight: FontWeight) -> AnyElement {
@@ -1266,14 +1263,14 @@ fn rich(parts: &[(SharedString, bool)], size: f32, lh: f32, base: usize, strong:
         .into_any_element()
 }
 
-fn unlock(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn unlock<H: crate::Host>(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<H>) -> AnyElement {
     if !review {
         let item = |emoji: &'static str, a: &'static str, em: &'static str, b: &'static str| {
             div()
                 .flex()
                 .gap(z(16.))
                 .child(div().flex_none().size(z(40.)).p(z(8.)).rounded_full().bg(t(idx::BACKGROUND_BASE_LOWEST)).flex().items_center().justify_center().child(text(20., 24., FontWeight::NORMAL, idx::TEXT_DEFAULT, emoji)))
-                .child(div().flex_1().min_w_0().child(rich(&[(crate::t!(a), false), (crate::t!(em), true), (crate::t!(b), false)], 16., 20., idx::TEXT_MUTED, idx::TEXT_STRONG, FontWeight::MEDIUM)))
+                .child(div().flex_1().min_w_0().child(rich(&[(phoenix_i18n::t!(a), false), (phoenix_i18n::t!(em), true), (phoenix_i18n::t!(b), false)], 16., 20., idx::TEXT_MUTED, idx::TEXT_STRONG, FontWeight::MEDIUM)))
         };
         let body = div()
             .flex()
@@ -1288,11 +1285,11 @@ fn unlock(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<Phoeni
             .flex()
             .justify_end()
             .gap(z(8.))
-            .child(button("obe-cancel", crate::t!("common.cancel"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
+            .child(button("obe-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
                 close();
                 cx.notify();
             })))
-            .child(button("obe-review", crate::t!("obe.unlock_review"), BtnKind::Primary).on_click(cx.listener(|_, _, _, cx| {
+            .child(button("obe-review", phoenix_i18n::t!("obe.unlock_review"), BtnKind::Primary).on_click(cx.listener(|_, _, _, cx| {
                 update(|e| {
                     if let Editor::Unlock { review, .. } = e {
                         *review = true;
@@ -1300,7 +1297,7 @@ fn unlock(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<Phoeni
                 });
                 cx.notify();
             })));
-        return crate::ui::modals::card_with(440., crate::t!("obe.unlock_title"), None, body.into_any_element(), Some(footer.into_any_element()), close_action(cx));
+        return phoenix_modals_ui::card::card_with(440., phoenix_i18n::t!("obe.unlock_title"), None, body.into_any_element(), Some(footer.into_any_element()), close_action(cx));
     }
     let private: Vec<&Chan> = d.list.iter().filter(|c| c.kind != 4 && c.private).collect();
     let all = !private.is_empty() && private.iter().all(|c| selected.contains(&c.id));
@@ -1329,7 +1326,7 @@ fn unlock(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<Phoeni
                         .child(div().mr(z(4.)).child(icon(channel_icon(c), 16., idx::TEXT_DEFAULT)))
                         .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT, c.name.clone()).truncate()),
                 )
-                .child(crate::ui::community::checkbox(on))
+                .child(H::checkbox(on))
                 .on_click(cx.listener(move |_, _, _, cx| {
                     update(|e| {
                         if let Editor::Unlock { selected, .. } = e {
@@ -1353,7 +1350,7 @@ fn unlock(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<Phoeni
         .flex()
         .items_center()
         .justify_between()
-        .child(text(14., 16., FontWeight::SEMIBOLD, idx::TEXT_MUTED, crate::t!("obe.unlock_count", n = n)))
+        .child(text(14., 16., FontWeight::SEMIBOLD, idx::TEXT_MUTED, phoenix_i18n::t!("obe.unlock_count", n = n)))
         .child(
             div()
                 .id("obe-unlock-all")
@@ -1361,8 +1358,8 @@ fn unlock(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<Phoeni
                 .items_center()
                 .gap(z(8.))
                 .cursor_pointer()
-                .child(crate::ui::community::checkbox(all))
-                .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED, crate::t!("obe.unlock_all")))
+                .child(H::checkbox(all))
+                .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED, phoenix_i18n::t!("obe.unlock_all")))
                 .on_click(cx.listener(move |_, _, _, cx| {
                     let ids = ids.clone();
                     update(|e| {
@@ -1375,13 +1372,13 @@ fn unlock(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<Phoeni
         );
     let explainer = div().mt(z(8.)).mb(z(24.)).child(rich(
         &[
-            (crate::t!("obe.unlock_ex_a"), false),
+            (phoenix_i18n::t!("obe.unlock_ex_a"), false),
             (SharedString::from("@everyone"), true),
-            (crate::t!("obe.unlock_ex_b"), false),
-            (crate::t!("obe.unlock_ex_view"), false),
-            (crate::t!("obe.unlock_ex_and"), false),
-            (crate::t!("obe.unlock_ex_connect"), false),
-            (crate::t!("obe.unlock_ex_end"), false),
+            (phoenix_i18n::t!("obe.unlock_ex_b"), false),
+            (phoenix_i18n::t!("obe.unlock_ex_view"), false),
+            (phoenix_i18n::t!("obe.unlock_ex_and"), false),
+            (phoenix_i18n::t!("obe.unlock_ex_connect"), false),
+            (phoenix_i18n::t!("obe.unlock_ex_end"), false),
         ],
         12.,
         16.,
@@ -1399,12 +1396,12 @@ fn unlock(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<Phoeni
         .flex()
         .justify_end()
         .gap(z(8.))
-        .child(button("obe-cancel", crate::t!("common.cancel"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
+        .child(button("obe-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
             close();
             cx.notify();
         })))
         .child(
-            button("obe-unlock-save", crate::t!("obe.unlock_save"), BtnKind::Primary)
+            button("obe-unlock-save", phoenix_i18n::t!("obe.unlock_save"), BtnKind::Primary)
                 .when(!ok, |dv| dv.opacity(0.5).cursor(gpui::CursorStyle::OperationNotAllowed))
                 .when(ok, |dv| {
                     dv.on_click(cx.listener(move |a, _, _, cx| {
@@ -1413,7 +1410,7 @@ fn unlock(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<Phoeni
                             let kind = kinds.iter().find(|(k, _)| k == id).map_or(0, |(_, k)| *k);
                             let body = access_overwrite(ch, &gid, kind);
                             if let (Ok(c), Ok(g)) = (id.parse::<u64>(), gid.parse::<u64>()) {
-                                a.blocked_write(crate::actions::guard::GuardedWrite::put_channel_overwrite(c, g, body), cx);
+                                a.blocked_write(phoenix_backend::guard::GuardedWrite::put_channel_overwrite(c, g, body), cx);
                             }
                         }
                         close();
@@ -1421,10 +1418,10 @@ fn unlock(d: &Data, review: bool, selected: Vec<String>, cx: &mut Context<Phoeni
                     }))
                 }),
         );
-    crate::ui::modals::card_with(480., crate::t!("obe.unlock_review_title"), Some(crate::t!("obe.unlock_review_sub")), body.into_any_element(), Some(footer.into_any_element()), close_action(cx))
+    phoenix_modals_ui::card::card_with(480., phoenix_i18n::t!("obe.unlock_review_title"), Some(phoenix_i18n::t!("obe.unlock_review_sub")), body.into_any_element(), Some(footer.into_any_element()), close_action(cx))
 }
 
-fn boost_upsell(cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn boost_upsell<H: crate::Host>(cx: &mut Context<H>) -> AnyElement {
     let body = div()
         .flex()
         .flex_col()
@@ -1441,23 +1438,23 @@ fn boost_upsell(cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .justify_center()
                 .child(icon("boost", 32., idx::GUILD_BOOSTING_PINK)),
         )
-        .child(div().text_center().child(text(14., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("obe.boost_upsell_body"))));
+        .child(div().text_center().child(text(14., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("obe.boost_upsell_body"))));
     let footer = div()
         .w_full()
         .flex()
         .justify_end()
         .gap(z(8.))
-        .child(button("obe-boost-close", crate::t!("common.close"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
+        .child(button("obe-boost-close", phoenix_i18n::t!("common.close"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
             close();
             cx.notify();
         })))
         .child(
-            crate::ui::controls::button_icon("obe-boost-cta", "boost", crate::t!("obe.boost_upsell_cta"), BtnKind::Expressive).on_click(cx.listener(|_, _, _, cx| {
+            phoenix_ui_kit::controls::button_icon("obe-boost-cta", "boost", phoenix_i18n::t!("obe.boost_upsell_cta"), BtnKind::Expressive).on_click(cx.listener(|_, _, _, cx| {
                 close();
                 cx.notify();
             })),
         );
-    crate::ui::modals::card_with(440., crate::t!("obe.boost_upsell_title"), None, body.into_any_element(), Some(footer.into_any_element()), close_action(cx))
+    phoenix_modals_ui::card::card_with(440., phoenix_i18n::t!("obe.boost_upsell_title"), None, body.into_any_element(), Some(footer.into_any_element()), close_action(cx))
 }
 
 #[cfg(test)]

@@ -1,4 +1,3 @@
-pub mod guide_editors;
 pub mod mock;
 pub mod onboarding;
 
@@ -60,6 +59,11 @@ impl Host for PhoenixApp {
 
     fn open_expr_emoji_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::ExprUpload, window, cx);
+    }
+
+    fn open_guide_emoji_picker(&mut self, answer: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let target = if answer { crate::ui::pickers::EmojiTarget::GuideAnswer } else { crate::ui::pickers::EmojiTarget::GuideTask };
+        crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, target, window, cx);
     }
 
     fn volume_slider(id: &'static str, frac: f32, bubble: gpui::SharedString, on: OnSlide<Self>, cx: &mut Context<Self>) -> AnyElement {

@@ -4,7 +4,9 @@ pub mod boost;
 pub mod community;
 pub mod delete;
 pub mod expr_upload;
+pub mod guide_editors;
 pub mod integrations;
+pub mod onboarding_data;
 pub mod presence;
 pub mod safety;
 pub mod tag;
@@ -40,6 +42,7 @@ pub trait Host: phoenix_modals_ui::host::ModalsHost {
     fn field_label(label: SharedString, required: bool) -> gpui::Div;
     fn play_pcm(pcm: std::sync::Arc<phoenix_voice::audio::effects::Pcm>, volume: f32) -> Option<phoenix_voice::audio::effects::Handle>;
     fn open_expr_emoji_picker(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>);
+    fn open_guide_emoji_picker(&mut self, answer: bool, window: &mut gpui::Window, cx: &mut Context<Self>);
     fn volume_slider(id: &'static str, frac: f32, bubble: SharedString, on: OnSlide<Self>, cx: &mut Context<Self>) -> AnyElement;
 }
 

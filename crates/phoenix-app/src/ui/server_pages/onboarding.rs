@@ -1,8 +1,4 @@
-use std::{
-    cell::RefCell,
-    collections::{HashMap, HashSet},
-    rc::Rc,
-};
+use std::{collections::HashSet, rc::Rc};
 
 use gpui::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
@@ -20,71 +16,7 @@ use crate::{
     ui::controls::{BtnKind, button, button_sm, checkbox_option},
 };
 
-pub const VIEW_CHANNEL: u64 = 1 << 10;
-pub const SEND_MESSAGES: u64 = 1 << 11;
-pub const SEND_IN_THREADS: u64 = 1 << 38;
-pub use phoenix_backend::perms::ADMINISTRATOR;
-pub const CONNECT: u64 = 1 << 20;
-pub const MAX_PREJOIN: usize = 4;
-pub const MAX_OPTIONS: usize = 50;
-pub const STEPS: usize = 5;
-pub const PREVIEW_NEW: &str = "https://discord.com/assets/d16043e709602f96.png";
-pub const PREVIEW_EXISTING: &str = "https://discord.com/assets/47c38ca77bf70eb5.png";
-
-#[derive(Clone, Debug, PartialEq, Default)]
-pub struct Opt {
-    pub id: String,
-    pub title: String,
-    pub description: String,
-    pub emoji: Value,
-    pub role_ids: Vec<String>,
-    pub channel_ids: Vec<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Default)]
-pub struct Prompt {
-    pub id: String,
-    pub title: String,
-    pub options: Vec<Opt>,
-    pub single_select: bool,
-    pub required: bool,
-    pub in_onboarding: bool,
-    pub kind: u64,
-}
-
-#[derive(Clone, Debug, PartialEq, Default)]
-pub struct PromptErr {
-    pub title: Option<&'static str>,
-    pub options: Option<&'static str>,
-    pub config: bool,
-    pub option_errs: Vec<Option<&'static str>>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Chan {
-    pub id: String,
-    pub name: String,
-    pub kind: u64,
-    pub parent: Option<String>,
-    pub position: i64,
-    pub public: bool,
-    pub private: bool,
-    pub chattable: bool,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct Draft {
-    pub defaults: Vec<String>,
-    pub prompts: Vec<Prompt>,
-    pub orig_defaults: Vec<String>,
-    pub orig_prompts: Vec<Prompt>,
-    pub edited: bool,
-    pub home: Value,
-    pub orig_home: Value,
-    pub home_loaded: bool,
-}
-
-thread_local!(static DRAFTS: RefCell<HashMap<Id, Draft>> = RefCell::new(HashMap::new()));
+pub use phoenix_server_pages_ui::onboarding_data::*;
 
 fn ids(v: Option<&Value>) -> Vec<String> {
     v.and_then(Value::as_array)
@@ -235,98 +167,6 @@ fn option_error(
         .filter(|c| channels.contains(*c))
         .count();
     (r == 0 && c == 0).then_some("gs2.obw.err_option")
-}
-
-fn perm(v: Option<&Value>) -> u64 {
-    v.and_then(|p| {
-        p.as_str()
-            .and_then(|s| s.parse().ok())
-            .or_else(|| p.as_u64())
-    })
-    .unwrap_or(0)
-}
-
-pub fn everyone_perms(guild: &Value) -> u64 {
-    let gid = str_of(guild, "id");
-    perm(
-        guild
-            .get("roles")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .find(|r| str_of(r, "id") == gid)
-            .and_then(|r| r.get("permissions")),
-    )
-}
-
-pub fn channel_perms(ch: &Value, guild_id: &str, everyone: u64) -> u64 {
-    if everyone & ADMINISTRATOR != 0 {
-        return u64::MAX;
-    }
-    let ow = ch
-        .get("permission_overwrites")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .find(|o| str_of(o, "id") == guild_id);
-    match ow {
-        Some(o) => (everyone & !perm(o.get("deny"))) | perm(o.get("allow")),
-        None => everyone,
-    }
-}
-
-pub fn chans(list: &Value, guild_id: &str, everyone: u64) -> Vec<Chan> {
-    let mut out: Vec<Chan> = list
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|c| !matches!(c.get("type").and_then(Value::as_u64), Some(10..=12)))
-        .map(|c| {
-            let kind = c.get("type").and_then(Value::as_u64).unwrap_or(0);
-            let p = channel_perms(c, guild_id, everyone);
-            let need = if is_voice(kind) { VIEW_CHANNEL | CONNECT } else { VIEW_CHANNEL };
-            let public = p & need == need;
-            let denied = c
-                .get("permission_overwrites")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .find(|o| str_of(o, "id") == guild_id)
-                .is_some_and(|o| perm(o.get("deny")) & VIEW_CHANNEL != 0);
-            let private = (is_voice(kind) && p & CONNECT == 0) || denied;
-            let send = if matches!(kind, 15 | 16) {
-                SEND_IN_THREADS
-            } else {
-                SEND_MESSAGES
-            };
-            Chan {
-                id: str_of(c, "id").to_owned(),
-                name: str_of(c, "name").to_owned(),
-                kind,
-                parent: c
-                    .get("parent_id")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
-                position: c.get("position").and_then(Value::as_i64).unwrap_or(0),
-                public,
-                private,
-                chattable: public && p & send != 0,
-            }
-        })
-        .collect();
-    out.sort_by_key(|c| {
-        (
-            c.kind == 4,
-            is_voice(c.kind),
-            c.position,
-            c.id.parse::<u64>().unwrap_or(0),
-        )
-    });
-    out
-}
-
-pub fn is_voice(kind: u64) -> bool {
-    matches!(kind, 2 | 13)
 }
 
 pub fn groups(list: &[Chan]) -> Vec<(Option<&Chan>, Vec<&Chan>)> {
@@ -517,15 +357,6 @@ fn draft_for(guild: Id, ob: &Value, list: &[Chan]) -> Draft {
     })
 }
 
-fn edit(guild: Id, f: impl FnOnce(&mut Draft)) {
-    DRAFTS.with(|d| {
-        if let Some(x) = d.borrow_mut().get_mut(&guild) {
-            f(x);
-            x.edited = true;
-        }
-    });
-}
-
 pub fn reset(guild: Id) {
     DRAFTS.with(|d| {
         if let Some(x) = d.borrow_mut().get_mut(&guild) {
@@ -536,50 +367,6 @@ pub fn reset(guild: Id) {
         }
     });
     super::forget_prefix(guild, "obw-q:");
-}
-
-pub fn home_draft(guild: Id) -> Option<Value> {
-    DRAFTS.with(|d| d.borrow().get(&guild).filter(|x| x.home_loaded).map(|x| x.home.clone()))
-}
-
-pub fn edit_home(guild: Id, f: impl FnOnce(&mut Value)) {
-    DRAFTS.with(|d| {
-        if let Some(x) = d.borrow_mut().get_mut(&guild) {
-            if !x.home.is_object() {
-                x.home = json!({});
-            }
-            f(&mut x.home);
-        }
-    });
-}
-
-pub fn prompts_draft(guild: Id) -> Vec<Prompt> {
-    DRAFTS.with(|d| d.borrow().get(&guild).map(|x| x.prompts.clone()).unwrap_or_default())
-}
-
-pub fn edit_prompt(guild: Id, id: &str, f: impl FnOnce(&mut Prompt)) {
-    edit(guild, |d| {
-        if let Some(p) = d.prompts.iter_mut().find(|p| p.id == id) {
-            f(p);
-        }
-    });
-}
-
-pub fn now_id() -> String {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0)
-        .to_string()
-}
-
-pub fn can_manage(app: &PhoenixApp, guild: &Value) -> bool {
-    use crate::actions::{MANAGE_GUILD, MANAGE_ROLES};
-    let Some(g) = str_of(guild, "id").parse::<u64>().ok().map(Id) else {
-        return false;
-    };
-    let p = app.backend.guild_permissions(g);
-    crate::ui::inbox::has_perm(p, MANAGE_GUILD) && crate::ui::inbox::has_perm(p, MANAGE_ROLES)
 }
 
 fn load_home(guild: Id, home: &Value) {
@@ -843,19 +630,6 @@ fn h2(s: SharedString) -> gpui::Div {
 
 fn body_sm(s: SharedString) -> gpui::Div {
     text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, s)
-}
-
-pub fn channel_icon(kind: u64, public: bool) -> &'static str {
-    use crate::model::ChannelKind as K;
-    let k = match kind {
-        2 => K::Voice,
-        5 => K::Announcement,
-        13 => K::Stage,
-        15 | 16 => K::Forum,
-        4 => K::Category,
-        _ => K::Text,
-    };
-    crate::ui::modals::channel_settings::channel_icon(k, !public)
 }
 
 fn checkbox(on: bool) -> gpui::Div {
@@ -1283,36 +1057,6 @@ fn prompt_list(c: &Ctx, prejoin: bool, cx: &mut Context<PhoenixApp>) -> gpui::Di
                 crate::t!("gs2.obw.add_question"),
             )),
     )
-}
-
-pub fn emoji_el(e: &Value) -> AnyElement {
-    emoji(e)
-}
-
-fn emoji(e: &Value) -> AnyElement {
-    if let Some(id) = e.get("id").and_then(Value::as_str) {
-        let ext = if e.get("animated").and_then(Value::as_bool).unwrap_or(false) {
-            "gif"
-        } else {
-            "webp"
-        };
-        return gpui::img(SharedString::from(format!(
-            "https://cdn.discordapp.com/emojis/{id}.{ext}?size=48"
-        )))
-        .size(z(24.))
-        .flex_none()
-        .into_any_element();
-    }
-    match e.get("name").and_then(Value::as_str) {
-        Some(n) if !n.is_empty() => div()
-            .size(z(24.))
-            .flex_none()
-            .text_size(z(20.))
-            .line_height(z(24.))
-            .child(n.to_owned())
-            .into_any_element(),
-        _ => div().into_any_element(),
-    }
 }
 
 fn err_line(key: &'static str) -> gpui::Div {
