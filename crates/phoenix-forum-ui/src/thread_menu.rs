@@ -6,7 +6,7 @@ use phoenix_backend::{backend::Backend as _, perms::has_perm, types::commands::F
 use phoenix_model::{Id, ThreadInfo};
 use phoenix_ui_kit::context_menu::{self, MenuItem};
 
-use crate::ForumHost;
+use crate::{ForumHost, forum_kit::toggle_tag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
@@ -83,16 +83,6 @@ fn can_manage<H: ForumHost>(app: &H, t: Id) -> bool {
     guild_of(app, t).is_some_and(|g| has_perm(app.backend().guild_permissions(g), 1 << 34))
 }
 
-pub fn toggle_tag(applied: &[Id], tag: Id) -> Vec<Id> {
-    if applied.contains(&tag) {
-        return applied.iter().copied().filter(|t| *t != tag).collect();
-    }
-    let mut v = applied.to_vec();
-    if v.len() < 5 {
-        v.push(tag);
-    }
-    v
-}
 
 fn push_group(items: &mut Vec<MenuItem>, group: Vec<MenuItem>) {
     if group.is_empty() {

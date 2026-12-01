@@ -1,4 +1,4 @@
-pub mod backdrop;
+pub use phoenix_forum_ui::backdrop;
 pub mod add_server;
 pub use phoenix_ui_kit::bidi;
 pub mod role_picker;
