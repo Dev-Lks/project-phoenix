@@ -33,9 +33,7 @@ pub fn open(channel: Id, channel_name: SharedString, initial: String) {
     open_modal(Modal::VoiceStatus(State { channel, channel_name, initial, input: None, saving: false, error: None, _enter: None }), None);
 }
 
-pub fn utf16_len(s: &str) -> usize {
-    s.encode_utf16().count()
-}
+pub use phoenix_modals_ui::fields::utf16_len;
 
 pub fn remaining(len: usize) -> Option<i64> {
     let left = MAX_LEN as i64 - len as i64;
