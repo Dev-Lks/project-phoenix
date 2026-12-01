@@ -14,6 +14,7 @@ use parking_lot::Mutex;
 
 use crate::app::PhoenixApp as App;
 pub use phoenix_backend::types::events::{GuildEvent};
+pub use phoenix_backend::reducers::parse::{parse_event, parse_onboarding, shows_new_badge};
 pub use phoenix_backend::types::commands::{FolderSync, ForumPost, ForumSettings, ForumTag, InventoryEntry, ModAction, OnboardingOption, OnboardingPrompt, ParityReply, ParityRequest, PollAnswerDraft, PostFile, Resync, SlashCommand};
 
 fn session_slot() -> &'static Mutex<String> {
@@ -302,5 +303,3 @@ mod tests {
             .unwrap();
     }
 }
-
-pub use phoenix_backend::reducers::parse::{parse_event, parse_onboarding, shows_new_badge};
