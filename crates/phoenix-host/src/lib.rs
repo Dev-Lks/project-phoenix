@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use gpui::{Context, SharedString, Window};
-use phoenix_backend::{reducers::channel_order::Dest, types::actions::ActionRequest};
+use phoenix_backend::{
+    reducers::channel_order::Dest,
+    types::{actions::ActionRequest, commands::ParityRequest, synced::SettingsPatch},
+};
 use phoenix_model::{Channel, Guild, Id, Presence, User};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,4 +72,7 @@ pub trait AppHost: Sized + 'static {
     fn voice_channel(&self) -> Option<Id>;
     fn voice(&self) -> &phoenix_backend::types::voice::VoiceUi;
     fn own_stream_pending(&self) -> bool;
+
+    fn save_settings(&mut self, patch: SettingsPatch, cx: &mut Context<Self>);
+    fn parity_toast_request(&mut self, req: ParityRequest, ok: Option<SharedString>, cx: &mut Context<Self>);
 }

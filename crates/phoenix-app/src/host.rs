@@ -6,6 +6,7 @@ pub use phoenix_host::{AppHost, Nav};
 use crate::{
     app::PhoenixApp,
     actions::{ActionRequest, channel::Dest},
+    commands::ParityRequest,
     backend::Backend,
     model::{Channel, Guild, Id, Presence, User},
     ui,
@@ -166,5 +167,20 @@ impl AppHost for PhoenixApp {
 
     fn own_stream_pending(&self) -> bool {
         crate::voice::call::own_stream_pending()
+    }
+
+    fn save_settings(&mut self, patch: ui::settings::SettingsPatch, cx: &mut Context<Self>) {
+        ui::settings::save(self, patch, cx);
+    }
+
+    fn parity_toast_request(&mut self, req: ParityRequest, ok: Option<SharedString>, cx: &mut Context<Self>) {
+        self.parity_request(req, cx, move |a, r, cx| match r {
+            Ok(_) => {
+                if let Some(ok) = ok {
+                    a.parity_toast(ok, cx)
+                }
+            }
+            Err(e) => a.parity_toast(e.0, cx),
+        });
     }
 }

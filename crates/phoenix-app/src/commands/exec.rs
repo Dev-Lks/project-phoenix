@@ -8,12 +8,14 @@ use phoenix_api::{
 };
 use serde_json::{Value, json};
 
-use super::{FolderSync, ForumPost, ModAction, ParityReply, ParityRequest, SlashCommand, session_id, slash};
+use super::{ForumPost, ModAction, ParityReply, ParityRequest, SlashCommand, session_id, slash};
 use crate::{
     backend::{AppEvent, BackendError, EventSink},
     discord_backend::convert::{id, message, message_users, sf},
     model::Id,
 };
+
+pub use phoenix_backend::reducers::parse::folders_json;
 
 fn e(err: phoenix_api::Error) -> BackendError {
     BackendError(err.to_string())
@@ -77,21 +79,6 @@ fn emit_users(emit: &EventSink, msgs: &[&phoenix_api::models::Message]) {
     if !users.is_empty() {
         emit(AppEvent::Users(users));
     }
-}
-
-pub fn folders_json(folders: &[FolderSync]) -> Value {
-    let list: Vec<Value> = folders
-        .iter()
-        .map(|f| {
-            json!({
-                "guild_ids": f.guilds.iter().map(|g| g.0.to_string()).collect::<Vec<_>>(),
-                "id": f.id,
-                "name": f.name,
-                "color": f.color,
-            })
-        })
-        .collect();
-    json!({ "guild_folders": list })
 }
 
 pub async fn request(rest: RestClient, req: ParityRequest, emit: EventSink) -> Result<ParityReply, BackendError> {
