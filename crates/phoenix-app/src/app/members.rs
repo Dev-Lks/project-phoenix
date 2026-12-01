@@ -230,43 +230,6 @@ impl PhoenixApp {
     }
 }
 
-fn local_member_header(role: Option<&Role>, offline: bool, count: usize) -> String {
-    let title = match role {
-        Some(role) => role.name.clone(),
-        None if offline => crate::t!("status.offline"),
-        None => crate::t!("status.online"),
-    };
-    format!("{title} — {count}")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn local_offline_header_uses_the_presence_label() {
-        assert_eq!(
-            local_member_header(None, true, 1),
-            format!("{} — 1", crate::t!("status.offline")),
-        );
-    }
-
-    #[test]
-    fn local_role_header_preserves_the_role_name() {
-        let role = Role {
-            id: Id(1),
-            name: "Demo Moderators".into(),
-            color: None,
-            position: 1,
-            hoist: true,
-            icon: None,
-            managed: false,
-            connection: false,
-        };
-        assert_eq!(local_member_header(Some(&role), false, 2), "Demo Moderators — 2");
-    }
-}
-
 type TopRole = Option<(Id, Option<u32>)>;
 
 static ROLES_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
