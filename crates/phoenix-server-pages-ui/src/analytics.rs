@@ -3,12 +3,9 @@ use phoenix_api::rest::guild_server::{AnalyticsKind, ServerCall};
 use serde_json::Value;
 
 use super::{fetch, page, sf, t, text, title};
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    theme::{generated::idx, z},
-    ui::controls::{BtnKind, button},
-};
+use phoenix_model::Id;
+use phoenix_theme::{generated::idx, z};
+use phoenix_ui_kit::controls::{BtnKind, button};
 
 pub fn weekly(v: &Value, key: &str) -> Option<(f64, Option<f64>)> {
     let a = v.as_array()?;
@@ -53,7 +50,7 @@ fn trend(delta: Option<f64>) -> gpui::Div {
         .items_center()
         .gap(z(5.))
         .children(arrow.map(|(n, c)| super::icon(n, 14., c)))
-        .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.since_last_week", pct = fr_number(d.abs(), if d.abs().fract().abs() < f64::EPSILON { 0 } else { 1 }))))
+        .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.since_last_week", pct = fr_number(d.abs(), if d.abs().fract().abs() < f64::EPSILON { 0 } else { 1 }))))
 }
 
 fn stat(title_key: &str, value: String, delta: Option<f64>, info: bool, left: bool) -> gpui::Div {
@@ -70,7 +67,7 @@ fn stat(title_key: &str, value: String, delta: Option<f64>, info: bool, left: bo
         .border_color(t(idx::BORDER_SUBTLE))
         .flex()
         .flex_col()
-        .child(div().flex().items_center().gap(z(6.)).child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!(title_key))).when(info, |d| d.child(super::icon("info", 16., idx::ICON_DEFAULT))))
+        .child(div().flex().items_center().gap(z(6.)).child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!(title_key))).when(info, |d| d.child(super::icon("info", 16., idx::ICON_DEFAULT))))
         .child(div().mt(z(8.)).child(text(20., 24., FontWeight::SEMIBOLD, idx::TEXT_STRONG, value)))
         .child(trend(delta))
 }
@@ -79,16 +76,16 @@ pub fn portal_url(guild: Id) -> String {
     format!("https://discord.com/developers/servers/{}", guild.0)
 }
 
-pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let (start, end) = window(guild);
     let call = |kind| ServerCall::Analytics { guild: sf(guild), kind, start: start.clone(), end: end.clone() };
     let eng = fetch(app, guild, call(AnalyticsKind::Engagement), cx);
     let growth = fetch(app, guild, call(AnalyticsKind::Growth), cx);
     let ret = fetch(app, guild, call(AnalyticsKind::Retention), cx);
     let mut p = page()
-        .child(title(crate::t!("menu.gs.analytics")))
-        .child(div().mt(z(8.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.analytics_lead"))))
-        .child(div().mt(z(14.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.analytics_lead2"))))
+        .child(title(phoenix_i18n::t!("menu.gs.analytics")))
+        .child(div().mt(z(8.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.analytics_lead"))))
+        .child(div().mt(z(14.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.analytics_lead2"))))
         .child(
             div()
                 .mt(z(56.))
@@ -96,8 +93,8 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
                 .flex_col()
                 .items_center()
                 .gap(z(20.))
-                .child(div().w(z(350.)).text_center().child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.analytics_external"))))
-                .child(button("gs2-analytics-open", crate::t!("gs2.analytics_open"), BtnKind::Primary).on_click(move |_, _, cx| cx.open_url(&portal_url(guild)))),
+                .child(div().w(z(350.)).text_center().child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.analytics_external"))))
+                .child(button("gs2-analytics-open", phoenix_i18n::t!("gs2.analytics_open"), BtnKind::Primary).on_click(move |_, _, cx| cx.open_url(&portal_url(guild)))),
         );
     let (Some(eng), Some(growth), Some(ret)) = (eng, growth, ret) else { return p.child(super::loading()).into_any_element() };
     let v = weekly(&eng, "visitors");

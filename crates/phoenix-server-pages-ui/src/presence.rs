@@ -3,12 +3,9 @@ use phoenix_api::rest::guild_server::ServerCall;
 use serde_json::Value;
 
 use super::{description, divider, fetch, icon, label, link, page, sf, str_of, t, text, title};
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    theme::{generated::idx, z},
-    ui::controls::{BtnKind, button_sm, switch},
-};
+use phoenix_model::Id;
+use phoenix_theme::{generated::idx, z};
+use phoenix_ui_kit::controls::{BtnKind, button_sm, switch};
 
 fn field(v: impl Into<SharedString>, h: f32) -> gpui::Div {
     div()
@@ -32,13 +29,13 @@ pub fn category_name(cats: &Value, id: u64) -> String {
     cats.as_array().into_iter().flatten().find(|c| c.get("id").and_then(Value::as_u64) == Some(id)).map(|c| str_of(c, "name").to_owned()).unwrap_or_default()
 }
 
-pub fn channel_summary(app: &PhoenixApp, list: &[Id]) -> String {
-    let names: Vec<String> = list.iter().take(2).map(|c| app.channels.get(c).map(|c| c.name.to_string()).unwrap_or_default()).collect();
+pub fn channel_summary<H: crate::Host>(app: &H, list: &[Id]) -> String {
+    let names: Vec<String> = list.iter().take(2).map(|c| app.channel(*c).map(|c| c.name.to_string()).unwrap_or_default()).collect();
     let more = list.len().saturating_sub(2);
     if more > 0 { format!("{}, +\u{a0}{more} en plus", names.join(", ")) } else { names.join(", ") }
 }
 
-fn content_row(app: &PhoenixApp, head: SharedString, desc: SharedString, on: bool, ids: &[Id], key: &'static str) -> gpui::Div {
+fn content_row<H: crate::Host>(app: &H, head: SharedString, desc: SharedString, on: bool, ids: &[Id], key: &'static str) -> gpui::Div {
     div()
         .flex()
         .flex_col()
@@ -47,7 +44,7 @@ fn content_row(app: &PhoenixApp, head: SharedString, desc: SharedString, on: boo
                 .flex()
                 .justify_between()
                 .gap(z(24.))
-                .child(div().w(z(453.)).flex().flex_col().gap(z(4.)).child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, head)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE, desc)).child(link(crate::t!("gs2.learn_more"))))
+                .child(div().w(z(453.)).flex().flex_col().gap(z(4.)).child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, head)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE, desc)).child(link(phoenix_i18n::t!("gs2.learn_more"))))
                 .child(switch(key, on)),
         )
         .child(
@@ -59,23 +56,23 @@ fn content_row(app: &PhoenixApp, head: SharedString, desc: SharedString, on: boo
                 .bg(t(idx::BACKGROUND_MOD_SUBTLE))
                 .flex()
                 .gap(z(12.))
-                .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!("gs2.selected_channels")))
+                .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.selected_channels")))
                 .child(div().flex_1().child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT, channel_summary(app, ids))))
                 .child(icon("chevron-right", 16., idx::ICON_DEFAULT)),
         )
 }
 
-pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let meta = fetch(app, guild, ServerCall::DiscoveryMetadata { guild: sf(guild) }, cx);
     let cats = fetch(app, guild, ServerCall::DiscoveryCategories { locale: "fr".into() }, cx);
     let content = fetch(app, guild, ServerCall::DiscoverableContent { guild: sf(guild) }, cx);
     let index = fetch(app, guild, ServerCall::ServerIndex { guild: sf(guild) }, cx);
     let g = fetch(app, guild, ServerCall::Guild { guild: sf(guild) }, cx);
-    let mut p = page().child(title(crate::t!("menu.gs.discovery"))).child(div().mt(z(8.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.presence_lead"))));
+    let mut p = page().child(title(phoenix_i18n::t!("menu.gs.discovery"))).child(div().mt(z(8.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.presence_lead"))));
     let (Some(meta), Some(cats), Some(content), Some(g)) = (meta, cats, content, g) else { return p.child(super::loading()).into_any_element() };
     let url = index.as_ref().and_then(|i| i.get("seo")).map(|s| str_of(s, "canonical_url").to_owned()).unwrap_or_default();
     p = p
-        .child(div().mt(z(24.)).child(label(crate::t!("gs2.page_url"))))
+        .child(div().mt(z(24.)).child(label(phoenix_i18n::t!("gs2.page_url"))))
         .child(
             div()
                 .mt(z(8.))
@@ -89,12 +86,12 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
                 .flex()
                 .items_center()
                 .child(div().flex_1().min_w_0().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, url.clone()).truncate()))
-                .child(button_sm("gs2-copy-url", crate::t!("gs2.copy"), BtnKind::Secondary).on_click({
+                .child(button_sm("gs2-copy-url", phoenix_i18n::t!("gs2.copy"), BtnKind::Secondary).on_click({
                     let url = url.clone();
                     move |_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(url.clone()))
                 })),
         )
-        .child(div().mt(z(16.)).flex().child(button_sm("gs2-open-page", crate::t!("gs2.view_page"), BtnKind::Primary).on_click({
+        .child(div().mt(z(16.)).flex().child(button_sm("gs2-open-page", phoenix_i18n::t!("gs2.view_page"), BtnKind::Primary).on_click({
             let url = url.clone();
             move |_, _, cx| cx.open_url(&url)
         })))
@@ -105,10 +102,10 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
         subs = subs.child(chip(category_name(&cats, c)));
     }
     p = p
-        .child(label(crate::t!("gs2.category")))
-        .child(div().mt(z(4.)).child(description(crate::t!("gs2.category_desc"))))
-        .child(div().mt(z(8.)).child(crate::ui::controls::select_field("gs2-category", category_name(&cats, primary))))
-        .child(div().mt(z(40.)).child(label(crate::t!("gs2.subcategories"))))
+        .child(label(phoenix_i18n::t!("gs2.category")))
+        .child(div().mt(z(4.)).child(description(phoenix_i18n::t!("gs2.category_desc"))))
+        .child(div().mt(z(8.)).child(phoenix_ui_kit::controls::select_field("gs2-category", category_name(&cats, primary))))
+        .child(div().mt(z(40.)).child(label(phoenix_i18n::t!("gs2.subcategories"))))
         .child(div().mt(z(8.)).min_h(z(40.)).p(z(6.)).rounded(z(8.)).border_1().border_color(t(idx::INPUT_BORDER_DEFAULT)).bg(t(idx::INPUT_BACKGROUND_DEFAULT)).child(subs))
         .child(divider(40.));
     let picked = splash_draft(guild);
@@ -122,7 +119,7 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
         div()
             .flex()
             .gap(z(24.))
-            .child(div().w(z(324.)).flex().flex_col().gap(z(4.)).child(label(crate::t!("gs2.discovery_cover"))).child(description(crate::t!("gs2.discovery_cover_desc"))))
+            .child(div().w(z(324.)).flex().flex_col().gap(z(4.)).child(label(phoenix_i18n::t!("gs2.discovery_cover"))).child(description(phoenix_i18n::t!("gs2.discovery_cover_desc"))))
             .child(
                 div()
                     .w(z(279.))
@@ -132,14 +129,14 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
                     .child(div().h(z(157.)).rounded(z(8.)).overflow_hidden().bg(t(idx::BACKGROUND_MOD_STRONG)).children(splash.map(|u| gpui::img(u).size_full().object_fit(gpui::ObjectFit::Cover))))
                     .when(has_splash, |d| {
                         d.child(div().flex().justify_center().child(
-                            div().id("gs2-remove-cover").cursor_pointer().hover(|s| s.underline()).child(text(14., 14., FontWeight::NORMAL, idx::TEXT_LINK, crate::t!("gs2.remove"))).on_click(cx.listener(move |_, _, _, cx| {
+                            div().id("gs2-remove-cover").cursor_pointer().hover(|s| s.underline()).child(text(14., 14., FontWeight::NORMAL, idx::TEXT_LINK, phoenix_i18n::t!("gs2.remove"))).on_click(cx.listener(move |_, _, _, cx| {
                                 set_splash_draft(guild, String::new());
                                 cx.notify();
                             })),
                         ))
                     })
-                    .child(button_sm("gs2-upload-cover", crate::t!("gs2.upload_bg"), BtnKind::Secondary).w_full().on_click(cx.listener(move |_, _, _, cx| {
-                        crate::ui::file_pick::pick(&["png", "jpg", "jpeg", "webp", "gif"], cx, move |_, path, cx| {
+                    .child(button_sm("gs2-upload-cover", phoenix_i18n::t!("gs2.upload_bg"), BtnKind::Secondary).w_full().on_click(cx.listener(move |_, _, _, cx| {
+                        phoenix_modals_ui::file_pick::pick(&["png", "jpg", "jpeg", "webp", "gif"], cx, move |_, path, cx| {
                             set_splash_draft(guild, path.to_string_lossy().into_owned());
                             cx.notify();
                         });
@@ -154,19 +151,19 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     let msgs = sect("channel_messages");
     p = p
         .child(divider(40.))
-        .child(div().flex().items_center().gap(z(16.)).child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!("gs2.web_content"))).child(div().px(z(4.)).rounded(z(4.)).bg(t(idx::BACKGROUND_BRAND)).child(text(12., 16., FontWeight::SEMIBOLD, idx::WHITE, crate::t!("gs2.new")))))
-        .child(div().mt(z(4.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.web_content_desc"))))
-        .child(div().mt(z(32.)).child(content_row(app, crate::t!("gs2.channel_summaries"), crate::t!("gs2.channel_summaries_desc"), sums.get("enabled").and_then(Value::as_bool).unwrap_or(false), &ids(&sums), "gs2-sum-sw")))
-        .child(div().mt(z(32.)).child(content_row(app, crate::t!("gs2.channel_messages"), crate::t!("gs2.channel_messages_desc"), msgs.get("enabled").and_then(Value::as_bool).unwrap_or(false), &ids(&msgs), "gs2-msg-sw")))
+        .child(div().flex().items_center().gap(z(16.)).child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.web_content"))).child(div().px(z(4.)).rounded(z(4.)).bg(t(idx::BACKGROUND_BRAND)).child(text(12., 16., FontWeight::SEMIBOLD, idx::WHITE, phoenix_i18n::t!("gs2.new")))))
+        .child(div().mt(z(4.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.web_content_desc"))))
+        .child(div().mt(z(32.)).child(content_row(app, phoenix_i18n::t!("gs2.channel_summaries"), phoenix_i18n::t!("gs2.channel_summaries_desc"), sums.get("enabled").and_then(Value::as_bool).unwrap_or(false), &ids(&sums), "gs2-sum-sw")))
+        .child(div().mt(z(32.)).child(content_row(app, phoenix_i18n::t!("gs2.channel_messages"), phoenix_i18n::t!("gs2.channel_messages_desc"), msgs.get("enabled").and_then(Value::as_bool).unwrap_or(false), &ids(&msgs), "gs2-msg-sw")))
         .child(divider(40.));
     let desc0 = str_of(&g, "description").to_owned();
     p = p
-        .child(label(crate::t!("gs2.server_description")))
-        .child(div().mt(z(4.)).child(description(crate::t!("gs2.presence_description_desc"))))
+        .child(label(phoenix_i18n::t!("gs2.server_description")))
+        .child(div().mt(z(4.)).child(description(phoenix_i18n::t!("gs2.presence_description_desc"))))
         .child(div().mt(z(8.)).child(super::area_field(guild, "pr-desc", &desc0, 3, 88., cx)))
         .child(divider(40.))
-        .child(label(crate::t!("gs2.reasons")))
-        .child(div().mt(z(4.)).child(description(crate::t!("gs2.reasons_desc"))));
+        .child(label(phoenix_i18n::t!("gs2.reasons")))
+        .child(div().mt(z(4.)).child(description(phoenix_i18n::t!("gs2.reasons_desc"))));
     let reasons: Vec<Value> = meta.get("reasons_to_join").and_then(Value::as_array).cloned().unwrap_or_default();
     for i in 0..4 {
         let r = reasons.get(i);
@@ -194,13 +191,13 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     let n = super::area_value(guild, "pr-about", cx).unwrap_or_else(|| about.clone()).chars().count();
     p = p
         .child(divider(40.))
-        .child(label(crate::t!("gs2.about")))
-        .child(div().mt(z(4.)).child(description(crate::t!("gs2.about_desc"))))
+        .child(label(phoenix_i18n::t!("gs2.about")))
+        .child(div().mt(z(4.)).child(description(phoenix_i18n::t!("gs2.about_desc"))))
         .child(div().mt(z(8.)).child(super::area_field(guild, "pr-about", &about, 10, 232., cx)))
         .child(div().mt(z(4.)).flex().justify_end().child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, format!("{n} / 2400"))))
         .child(divider(40.))
-        .child(label(crate::t!("gs2.social")))
-        .child(div().mt(z(4.)).child(description(crate::t!("gs2.social_desc"))));
+        .child(label(phoenix_i18n::t!("gs2.social")))
+        .child(div().mt(z(4.)).child(description(phoenix_i18n::t!("gs2.social_desc"))));
     let links = social_rows(&meta, social_extra(guild));
     for (i, l) in links.iter().map(String::as_str).enumerate() {
         let (plat, prefix) = social_platform(l);
@@ -210,9 +207,9 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
                 .mt(z(8.))
                 .flex()
                 .gap(z(12.))
-                .child(div().w(z(186.)).child(crate::ui::controls::select_field(("gs2-social-plat", i), plat)))
+                .child(div().w(z(186.)).child(phoenix_ui_kit::controls::select_field(("gs2-social-plat", i), plat)))
                 .child(match super::input(guild, &format!("pr-social-{i}"), &social_display(l, prefix), cx) {
-                    Some(e) => crate::ui::modals::input_box(&e).flex_1().into_any_element(),
+                    Some(e) => phoenix_modals_ui::card::input_box(&e).flex_1().into_any_element(),
                     None => field(social_display(l, prefix), 40.).flex_1().into_any_element(),
                 }),
         );
@@ -220,7 +217,7 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     p = p
         .child(div().mt(z(20.)).flex().child({
             let full = links.len() >= MAX_SOCIAL;
-            button_sm("gs2-social-add", crate::t!("gs2.add_another"), BtnKind::Secondary).when(full, |b| b.opacity(0.5).cursor_not_allowed()).on_click(cx.listener(move |_, _, _, cx| {
+            button_sm("gs2-social-add", phoenix_i18n::t!("gs2.add_another"), BtnKind::Secondary).when(full, |b| b.opacity(0.5).cursor_not_allowed()).on_click(cx.listener(move |_, _, _, cx| {
                 if !full {
                     super::with(|s| {
                         let n = s.text.get(&(guild, "pr-social-extra".to_owned())).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
@@ -230,19 +227,19 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
                 }
             }))
         }))
-        .child(div().mt(z(80.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.presence_remove_hint"))));
+        .child(div().mt(z(80.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.presence_remove_hint"))));
     let draft = Draft::read(guild, &meta, cx);
     let orig = Draft::original(&g, &meta);
     if let Some(d) = draft.filter(|d| *d != orig || picked.is_some()) {
         let key = super::save_key(guild, "presence");
         let reset_key = key.clone();
-        let reset: crate::ui::modals::settings_layout::Act = std::rc::Rc::new(move |_, _, _| {
-            crate::ui::save_batch::clear(&reset_key);
+        let reset: phoenix_modals_ui::settings_layout::Act = std::rc::Rc::new(move |_, _, _| {
+            phoenix_modals_ui::save_batch::clear(&reset_key);
             forget_draft(guild)
         });
         let reasons0: Vec<Value> = meta.get("reasons_to_join").and_then(Value::as_array).cloned().unwrap_or_default();
         let save_key = key.clone();
-        let save: crate::ui::modals::settings_layout::Act = std::rc::Rc::new(move |a, _, cx| {
+        let save: phoenix_modals_ui::settings_layout::Act = std::rc::Rc::new(move |a, _, cx| {
             let (meta_patch, desc) = d.patch(&orig, &reasons0);
             if let Some(w) = splash_draft(guild).map(|p| splash_write(guild, &p)) {
                 a.blocked_write(w, cx);
@@ -255,7 +252,7 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
             if let Some(description) = desc.clone() {
                 calls.push(phoenix_api::rest::guild_manage::AdminCall::EditGuild { guild: sf(guild), edit: phoenix_api::rest::guild_manage::GuildEdit { description: Some(description), ..Default::default() } });
             }
-            crate::ui::save_batch::commit(
+            phoenix_modals_ui::save_batch::commit(
                 a,
                 &save_key,
                 calls,
@@ -284,8 +281,8 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
                 cx,
             );
         });
-        let text = crate::ui::save_batch::bar_text(&key);
-        p = p.child(div().mt(z(16.)).child(crate::ui::modals::settings_layout::unsaved_bar_with(text, reset, Some(save), cx)));
+        let text = phoenix_modals_ui::save_batch::bar_text(&key);
+        p = p.child(div().mt(z(16.)).child(phoenix_modals_ui::settings_layout::unsaved_bar_with(text, reset, Some(save), cx)));
     }
     p.into_any_element()
 }
@@ -318,9 +315,9 @@ fn forget_draft(guild: Id) {
     super::with(|s| s.text.retain(|(g, k), _| !(*g == guild && k.starts_with("pr-"))));
 }
 
-pub fn splash_write(guild: Id, path: &str) -> crate::actions::guard::GuardedWrite {
-    let data = (!path.is_empty()).then(|| crate::ui::file_pick::data_uri(std::path::Path::new(path))).flatten();
-    crate::actions::guard::GuardedWrite::edit_guild(guild.0, serde_json::json!({ "discovery_splash": data }))
+pub fn splash_write(guild: Id, path: &str) -> phoenix_backend::guard::GuardedWrite {
+    let data = (!path.is_empty()).then(|| phoenix_modals_ui::file_pick::data_uri(std::path::Path::new(path))).flatten();
+    phoenix_backend::guard::GuardedWrite::edit_guild(guild.0, serde_json::json!({ "discovery_splash": data }))
 }
 
 fn social_display(l: &str, prefix: &str) -> String {

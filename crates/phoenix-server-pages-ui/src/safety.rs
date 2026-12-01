@@ -5,12 +5,9 @@ use phoenix_api::rest::guild_server::{SafetyEdit, ServerCall};
 use serde_json::Value;
 
 use super::{Sub, back, card, features, fetch, icon, id_of, label, link, page, pill, set_sub, sf, sub, t, text, title, write};
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    theme::{generated::idx, z},
-    ui::controls::{BtnKind, button, button_sm, radio_indicator, switch},
-};
+use phoenix_model::Id;
+use phoenix_theme::{generated::idx, z};
+use phoenix_ui_kit::controls::{BtnKind, button, button_sm, radio_indicator, switch};
 
 pub const SECTION: &str = "menu.gs.safety";
 
@@ -68,7 +65,7 @@ fn badge(url: &'static str) -> AnyElement {
     div().size(z(40.)).flex_none().rounded_full().overflow_hidden().child(gpui::img(SharedString::from(url)).size(z(40.))).into_any_element()
 }
 
-pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     match sub(guild, SECTION) {
         Sub::RaidCaptcha => raid(app, guild, cx),
         Sub::DmSpam => dm_spam(app, guild, cx),
@@ -78,11 +75,11 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     }
 }
 
-fn overview(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn overview<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let g = fetch(app, guild, ServerCall::Guild { guild: sf(guild) }, cx);
     let rules = fetch(app, guild, ServerCall::AutomodRules { guild: sf(guild) }, cx);
     let (Some(g), Some(rules)) = (g, rules) else {
-        return page().child(title(crate::t!("menu.gs.safety"))).child(super::loading()).into_any_element();
+        return page().child(title(phoenix_i18n::t!("menu.gs.safety"))).child(super::loading()).into_any_element();
     };
     let n = counts(&g, &rules);
     let steps: [(&'static str, (usize, usize), Sub, AnyElement); 4] = [
@@ -112,21 +109,21 @@ fn overview(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyEle
                             div()
                                 .flex()
                                 .flex_col()
-                                .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!(key)))
-                                .child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_DEFAULT, crate::t!("gs2.enabled_of", on = on, of = of))),
+                                .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!(key)))
+                                .child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.enabled_of", on = on, of = of))),
                         ),
                 )
-                .child(button_sm(("gs2-safety-edit", i), crate::t!("gs2.edit"), BtnKind::Secondary).on_click(cx.listener(move |_, _, _, cx| {
+                .child(button_sm(("gs2-safety-edit", i), phoenix_i18n::t!("gs2.edit"), BtnKind::Secondary).on_click(cx.listener(move |_, _, _, cx| {
                     set_sub(guild, SECTION, target.clone());
                     cx.notify();
                 }))),
         );
     }
-    page().child(title(crate::t!("menu.gs.safety"))).child(list).into_any_element()
+    page().child(title(phoenix_i18n::t!("menu.gs.safety"))).child(list).into_any_element()
 }
 
-fn subpage(guild: Id, key: &'static str, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    page().child(back(guild, SECTION, cx)).child(title(crate::t!(key)).mb(z(8.)))
+fn subpage<H: crate::Host>(guild: Id, key: &'static str, cx: &mut Context<H>) -> gpui::Div {
+    page().child(back(guild, SECTION, cx)).child(title(phoenix_i18n::t!(key)).mb(z(8.)))
 }
 
 fn item(id: impl Into<gpui::ElementId>) -> gpui::Stateful<gpui::Div> {
@@ -149,7 +146,7 @@ fn locked_on(id: impl Into<gpui::ElementId>) -> gpui::Div {
     div().flex_none().w(z(72.)).flex().justify_end().opacity(0.5).child(switch(id, true))
 }
 
-fn raid(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn raid<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let Some(g) = fetch(app, guild, ServerCall::Guild { guild: sf(guild) }, cx) else { return super::loading() };
     let f = features(&g);
     let alerts = !f.iter().any(|x| x == "RAID_ALERTS_DISABLED");
@@ -174,7 +171,7 @@ fn raid(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement
                 .items_start()
                 .justify_between()
                 .gap(z(16.))
-                .child(item_text(crate::t!("gs2.activity_alerts"), Some(crate::t!("gs2.activity_alerts_desc"))).child(pill(super::channel_label(app, chan))))
+                .child(item_text(phoenix_i18n::t!("gs2.activity_alerts"), Some(phoenix_i18n::t!("gs2.activity_alerts_desc"))).child(pill(super::channel_label(app, chan))))
                 .child(div().w(z(72.)).flex().justify_end().child(switch("gs2-alerts-switch", alerts).on_click(cx.listener(move |a, _, _, cx| {
                     cx.stop_propagation();
                     let mut feats = features_of(&g);
@@ -194,15 +191,15 @@ fn raid(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement
                 .flex()
                 .flex_col()
                 .gap(z(8.))
-                .child(label(crate::t!("gs2.safety_channel")))
-                .child(crate::ui::controls::select_field("gs2-alerts-chan", super::channel_label(app, chan)))
-                .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.safety_channel_hint"))),
+                .child(label(phoenix_i18n::t!("gs2.safety_channel")))
+                .child(phoenix_ui_kit::controls::select_field("gs2-alerts-chan", super::channel_label(app, chan)))
+                .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.safety_channel_hint"))),
         );
     }
     subpage(guild, "gs2.raid_title", cx)
         .child(alerts_card)
-        .child(item("gs2-captcha-sus").child(item_text(crate::t!("gs2.captcha_suspicious"), None)).child(locked_on("gs2-captcha-sus-sw")))
-        .child(item("gs2-captcha-raid").child(item_text(crate::t!("gs2.captcha_raid"), None)).child(locked_on("gs2-captcha-raid-sw")))
+        .child(item("gs2-captcha-sus").child(item_text(phoenix_i18n::t!("gs2.captcha_suspicious"), None)).child(locked_on("gs2-captcha-sus-sw")))
+        .child(item("gs2-captcha-raid").child(item_text(phoenix_i18n::t!("gs2.captcha_raid"), None)).child(locked_on("gs2-captcha-raid-sw")))
         .into_any_element()
 }
 
@@ -210,10 +207,10 @@ fn features_of(g: &Value) -> Vec<String> {
     features(g)
 }
 
-fn dm_spam(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn dm_spam<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let Some(g) = fetch(app, guild, ServerCall::Guild { guild: sf(guild) }, cx) else { return super::loading() };
     let level = g.get("verification_level").and_then(Value::as_u64).unwrap_or(0) as usize;
-    let lv = if level == 0 { crate::t!("gs2.vl_none") } else { crate::t!(LEVELS[(level - 1).min(3)].0) };
+    let lv = if level == 0 { phoenix_i18n::t!("gs2.vl_none") } else { phoenix_i18n::t!(LEVELS[(level - 1).min(3)].0) };
     let mut p = subpage(guild, "gs2.dm_title", cx).child(
         item("gs2-verif")
             .cursor_pointer()
@@ -222,7 +219,7 @@ fn dm_spam(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElem
                 cx.notify();
             }))
             .child(
-                item_text(crate::t!("gs2.verification"), Some(crate::t!("gs2.verification_desc")))
+                item_text(phoenix_i18n::t!("gs2.verification"), Some(phoenix_i18n::t!("gs2.verification_desc")))
                     .child(div().flex().child(pill(lv).child(icon(if level == 4 { "phone-call" } else { "inbox" }, 16., idx::TEXT_SUBTLE)).flex_row_reverse())),
             )
             .child(icon("chevron-right", 24., idx::ICON_DEFAULT)),
@@ -236,12 +233,12 @@ fn dm_spam(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElem
     .into_iter()
     .enumerate()
     {
-        p = p.child(item(("gs2-dm", i)).child(item_text(crate::t!(h), d.map(|d| crate::t!(d)))).child(locked_on(("gs2-dm-sw", i))));
+        p = p.child(item(("gs2-dm", i)).child(item_text(phoenix_i18n::t!(h), d.map(|d| phoenix_i18n::t!(d)))).child(locked_on(("gs2-dm-sw", i))));
     }
     p.into_any_element()
 }
 
-fn permissions(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn permissions<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let Some(g) = fetch(app, guild, ServerCall::Guild { guild: sf(guild) }, cx) else { return super::loading() };
     let mfa = g.get("mfa_level").and_then(Value::as_u64).unwrap_or(0) == 1;
     let discoverable = features(&g).iter().any(|x| x == "DISCOVERABLE");
@@ -261,9 +258,9 @@ fn permissions(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> Any
     };
     let g2 = g.clone();
     subpage(guild, "gs2.perms_title", cx)
-        .child(item("gs2-mfa").child(item_text(crate::t!("gs2.mfa"), Some(crate::t!("gs2.mfa_desc")))).child(mfa_switch))
+        .child(item("gs2-mfa").child(item_text(phoenix_i18n::t!("gs2.mfa"), Some(phoenix_i18n::t!("gs2.mfa_desc")))).child(mfa_switch))
         .child(
-            item("gs2-prune").child(item_text(crate::t!("gs2.prune_admin"), Some(crate::t!("gs2.prune_admin_desc")))).child(
+            item("gs2-prune").child(item_text(phoenix_i18n::t!("gs2.prune_admin"), Some(phoenix_i18n::t!("gs2.prune_admin_desc")))).child(
                 div().w(z(72.)).flex().justify_end().child(switch("gs2-prune-sw", prune).on_click(cx.listener(move |a, _, _, cx| {
                     let mut feats = features(&g2);
                     if prune {
@@ -277,17 +274,17 @@ fn permissions(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> Any
         )
         .child(
             item("gs2-risky")
-                .child(item_text(crate::t!("gs2.risky"), Some(crate::t!("gs2.risky_desc", n = risky))))
+                .child(item_text(phoenix_i18n::t!("gs2.risky"), Some(phoenix_i18n::t!("gs2.risky_desc", n = risky))))
                 .children((risky > 0).then(|| icon("warning", 24., idx::TEXT_FEEDBACK_CRITICAL))),
         )
         .into_any_element()
 }
 
-pub fn verification_modal(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn verification_modal<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let cur = fetch(app, guild, ServerCall::Guild { guild: sf(guild) }, cx).and_then(|g| g.get("verification_level").and_then(Value::as_u64)).unwrap_or(0) as usize;
     let picked = super::with(|s| s.text.get(&(guild, "verification".to_owned())).and_then(|v| v.parse::<usize>().ok())).unwrap_or(cur.max(1));
     let e = cx.entity();
-    let close: crate::ui::modal::Action = Rc::new(move |_, cx| {
+    let close: phoenix_ui_kit::modal::Action = Rc::new(move |_, cx| {
         super::close_modal();
         super::with(|s| {
             s.text.remove(&(guild, "verification".to_owned()));
@@ -303,8 +300,8 @@ pub fn verification_modal(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixA
                 .text_size(z(16.))
                 .line_height(z(20.))
                 .text_color(t(idx::TEXT_DEFAULT))
-                .child(crate::t!("gs2.verification_modal_desc"))
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(crate::t!("gs2.verification_modal_reco"))),
+                .child(phoenix_i18n::t!("gs2.verification_modal_desc"))
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(phoenix_i18n::t!("gs2.verification_modal_reco"))),
         );
     for (i, (h, d)) in LEVELS.iter().enumerate() {
         let lvl = i + 1;
@@ -327,8 +324,8 @@ pub fn verification_modal(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixA
                         .flex()
                         .flex_col()
                         .gap(z(4.))
-                        .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!(h)))
-                        .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE, crate::t!(d))),
+                        .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!(h)))
+                        .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE, phoenix_i18n::t!(d))),
                 ),
         );
     }
@@ -337,16 +334,16 @@ pub fn verification_modal(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixA
         .w_full()
         .flex()
         .gap(z(8.))
-        .child(button("gs2-vl-cancel", crate::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click(move |_, w, cx| close2(w, cx)))
-        .child(button("gs2-vl-save", crate::t!("common.save"), BtnKind::Primary).flex_1().on_click(cx.listener(move |a, _, _, cx| {
+        .child(button("gs2-vl-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click(move |_, w, cx| close2(w, cx)))
+        .child(button("gs2-vl-save", phoenix_i18n::t!("common.save"), BtnKind::Primary).flex_1().on_click(cx.listener(move |a, _, _, cx| {
             super::close_modal();
             write(a, ServerCall::EditSafety { guild: sf(guild), edit: SafetyEdit { verification_level: Some(picked as u8), ..Default::default() } }, None, cx);
             cx.notify();
         })));
-    crate::ui::modals::card_with(480., crate::t!("gs2.verification"), None, body.into_any_element(), Some(footer.into_any_element()), close)
+    phoenix_modals_ui::card::card_with(480., phoenix_i18n::t!("gs2.verification"), None, body.into_any_element(), Some(footer.into_any_element()), close)
 }
 
-pub fn content_filter(guild: Id, g: &Value, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+pub fn content_filter<H: crate::Host>(guild: Id, g: &Value, cx: &mut Context<H>) -> gpui::Div {
     let level = g.get("explicit_content_filter").and_then(Value::as_u64).unwrap_or(0);
     let community = features(g).iter().any(|x| x == "COMMUNITY");
     let open = super::flag(guild, "ecf-open").unwrap_or(false);
@@ -364,29 +361,29 @@ pub fn content_filter(guild: Id, g: &Value, cx: &mut Context<PhoenixApp>) -> gpu
             .border_1()
             .border_color(t(if on { idx::BORDER_NORMAL } else { idx::BORDER_SUBTLE }))
             .when(disabled, |d| d.opacity(0.5))
-            .child(div().flex_1().flex().flex_col().child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!(h))).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE, d)))
+            .child(div().flex_1().flex().flex_col().child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!(h))).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE, d)))
     };
     let mut d = div()
         .mt(z(40.))
         .flex()
         .flex_col()
-        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.ecf_title")))
-        .child(div().mt(z(4.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.ecf_desc"))))
-        .child(link(crate::t!("gs2.learn_more")).mb(z(12.)))
+        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.ecf_title")))
+        .child(div().mt(z(4.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.ecf_desc"))))
+        .child(link(phoenix_i18n::t!("gs2.learn_more")).mb(z(12.)))
         .child(
-            row(("gs2-ecf-head", 0), cur.0, crate::t!(cur.1), false, false)
+            row(("gs2-ecf-head", 0), cur.0, phoenix_i18n::t!(cur.1), false, false)
                 .cursor_pointer()
                 .on_click(cx.listener(move |_, _, _, cx| {
                     super::set_flag(guild, "ecf-open", !open);
                     cx.notify();
                 }))
-                .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_BRAND, crate::t!("gs2.edit"))),
+                .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_BRAND, phoenix_i18n::t!("gs2.edit"))),
         );
     if open {
         let mut group = div().mt(z(12.)).mx(z(12.)).flex().flex_col().gap(z(8.));
         for (i, (h, desc, v)) in opts.into_iter().enumerate() {
             let disabled = community && v != 2;
-            let d = if disabled { crate::t!("gs2.ecf_community_only") } else { crate::t!(desc) };
+            let d = if disabled { phoenix_i18n::t!("gs2.ecf_community_only") } else { phoenix_i18n::t!(desc) };
             group = group.child(row(("gs2-ecf", i), h, d, u64::from(v) == level, disabled).when(!disabled, |r| {
                 r.cursor_pointer().on_click(cx.listener(move |a, _, _, cx| {
                     write(a, ServerCall::EditSafety { guild: sf(guild), edit: SafetyEdit { explicit_content_filter: Some(v), ..Default::default() } }, None, cx);

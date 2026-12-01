@@ -4,12 +4,9 @@ use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedSt
 use phoenix_api::rest::guild_server::{AutomodRule, ServerCall, action, parse_rules, trigger};
 
 use super::{back, fetch, icon, lead, link, page, sf, t, text, title, write};
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    theme::{generated::idx, z},
-    ui::controls::switch,
-};
+use phoenix_model::Id;
+use phoenix_theme::{generated::idx, z};
+use phoenix_ui_kit::controls::switch;
 
 pub fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n}\u{a0}{}", if n <= 1 { one } else { many })
@@ -46,20 +43,20 @@ pub fn trigger_icon(kind: u8) -> &'static str {
     }
 }
 
-fn action_lines(app: &PhoenixApp, r: &AutomodRule) -> Vec<(SharedString, Option<String>)> {
+fn action_lines<H: crate::Host>(app: &H, r: &AutomodRule) -> Vec<(SharedString, Option<String>)> {
     let mut out = Vec::new();
     for a in &r.actions {
         match a.kind {
-            action::BLOCK_MESSAGE => out.push((crate::t!("gs2.am_block"), None)),
+            action::BLOCK_MESSAGE => out.push((phoenix_i18n::t!("gs2.am_block"), None)),
             action::SEND_ALERT => {
                 let ch = a.metadata.get("channel_id").and_then(|v| v.as_str()).and_then(|s| s.parse().ok()).map(Id);
-                out.push((crate::t!("gs2.am_alert"), Some(format!("({})", super::channel_label(app, ch)))));
+                out.push((phoenix_i18n::t!("gs2.am_alert"), Some(format!("({})", super::channel_label(app, ch)))));
             }
             action::TIMEOUT => {
                 let s = a.metadata.get("duration_seconds").and_then(|v| v.as_u64()).unwrap_or(60);
-                out.push((crate::t!("gs2.am_timeout"), Some(format!("({})", duration(s)))));
+                out.push((phoenix_i18n::t!("gs2.am_timeout"), Some(format!("({})", duration(s)))));
             }
-            action::BLOCK_INTERACTION => out.push((crate::t!("gs2.am_block_interaction"), None)),
+            action::BLOCK_INTERACTION => out.push((phoenix_i18n::t!("gs2.am_block_interaction"), None)),
             _ => {}
         }
     }
@@ -75,7 +72,7 @@ fn action_icon(kind: u8) -> &'static str {
     }
 }
 
-fn header(app: &PhoenixApp, guild: Id, r: &AutomodRule, open: bool, cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
+fn header<H: crate::Host>(app: &H, guild: Id, r: &AutomodRule, open: bool, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
     let id = r.id.map(|i| i.0).unwrap_or(0);
     let enabled = r.enabled;
     let rule = r.clone();
@@ -160,11 +157,11 @@ pub fn max_count(kind: u8) -> usize {
 
 pub fn default_name(kind: u8) -> SharedString {
     match kind {
-        trigger::SPAM => crate::t!("gs2.am_name_spam"),
-        trigger::KEYWORD_PRESET => crate::t!("gs2.am_name_preset"),
-        trigger::MENTION_SPAM => crate::t!("gs2.am_name_mentions"),
-        trigger::MEMBER_PROFILE => crate::t!("gs2.am_name_profile"),
-        _ => crate::t!("gs2.am_name_keyword"),
+        trigger::SPAM => phoenix_i18n::t!("gs2.am_name_spam"),
+        trigger::KEYWORD_PRESET => phoenix_i18n::t!("gs2.am_name_preset"),
+        trigger::MENTION_SPAM => phoenix_i18n::t!("gs2.am_name_mentions"),
+        trigger::MEMBER_PROFILE => phoenix_i18n::t!("gs2.am_name_profile"),
+        _ => phoenix_i18n::t!("gs2.am_name_keyword"),
     }
 }
 
@@ -188,7 +185,7 @@ pub fn new_rule(kind: u8, name: &str, existing: usize) -> AutomodRule {
     }
 }
 
-fn start_new(guild: Id, kind: u8, existing: usize) -> impl Fn(&mut PhoenixApp, &gpui::ClickEvent, &mut gpui::Window, &mut Context<PhoenixApp>) + 'static {
+fn start_new<H: crate::Host>(guild: Id, kind: u8, existing: usize) -> impl Fn(&mut H, &gpui::ClickEvent, &mut gpui::Window, &mut Context<H>) + 'static {
     move |_, _, _, cx| {
         let r = new_rule(kind, &default_name(kind), existing);
         super::with(|s| s.rule_draft = Some((guild, r)));
@@ -196,8 +193,8 @@ fn start_new(guild: Id, kind: u8, existing: usize) -> impl Fn(&mut PhoenixApp, &
     }
 }
 
-fn setup_card(app: &PhoenixApp, guild: Id, kind: u8, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let label = if kind == trigger::KEYWORD { crate::t!("gs2.am_create") } else { crate::t!("gs2.am_setup") };
+fn setup_card<H: crate::Host>(app: &H, guild: Id, kind: u8, cx: &mut Context<H>) -> gpui::Div {
+    let label = if kind == trigger::KEYWORD { phoenix_i18n::t!("gs2.am_create") } else { phoenix_i18n::t!("gs2.am_setup") };
     div()
         .mb(z(8.))
         .bg(t(idx::BACKGROUND_SURFACE_HIGH))
@@ -222,23 +219,23 @@ fn setup_card(app: &PhoenixApp, guild: Id, kind: u8, cx: &mut Context<PhoenixApp
                 .flex_col()
                 .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, default_name(kind)))
                 .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, default_desc(kind)).mt(z(4.)))
-                .when(kind == trigger::KEYWORD, |d| d.child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.am_desc_keyword_sub"))))
+                .when(kind == trigger::KEYWORD, |d| d.child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.am_desc_keyword_sub"))))
                 .child(acts)
         })
-        .child(div().ml(z(16.)).flex_none().child(crate::ui::modals::server_settings::kit::btn_sm(SharedString::from(format!("gs2-am-setup-{kind}")), label, crate::ui::controls::BtnKind::Primary).on_click(cx.listener(start_new(guild, kind, 0)))))
+        .child(div().ml(z(16.)).flex_none().child(phoenix_modals_ui::server_settings::kit::btn_sm(SharedString::from(format!("gs2-am-setup-{kind}")), label, phoenix_ui_kit::controls::BtnKind::Primary).on_click(cx.listener(start_new(guild, kind, 0)))))
 }
 
 pub fn default_desc(kind: u8) -> SharedString {
     match kind {
-        trigger::SPAM => crate::t!("gs2.am_desc_spam"),
-        trigger::KEYWORD_PRESET => crate::t!("gs2.am_desc_preset"),
-        trigger::MENTION_SPAM => crate::t!("gs2.am_desc_mentions"),
-        trigger::MEMBER_PROFILE => crate::t!("gs2.am_desc_profile"),
-        _ => crate::t!("gs2.am_desc_keyword"),
+        trigger::SPAM => phoenix_i18n::t!("gs2.am_desc_spam"),
+        trigger::KEYWORD_PRESET => phoenix_i18n::t!("gs2.am_desc_preset"),
+        trigger::MENTION_SPAM => phoenix_i18n::t!("gs2.am_desc_mentions"),
+        trigger::MEMBER_PROFILE => phoenix_i18n::t!("gs2.am_desc_profile"),
+        _ => phoenix_i18n::t!("gs2.am_desc_keyword"),
     }
 }
 
-fn add_row(guild: Id, kind: u8, existing: usize, cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
+fn add_row<H: crate::Host>(guild: Id, kind: u8, existing: usize, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
     div()
         .id(SharedString::from(format!("gs2-am-add-{kind}")))
         .mb(z(8.))
@@ -253,7 +250,7 @@ fn add_row(guild: Id, kind: u8, existing: usize, cx: &mut Context<PhoenixApp>) -
         .cursor_pointer()
         .on_click(cx.listener(start_new(guild, kind, existing)))
         .child(icon("plus-circle", 20., idx::TEXT_LINK))
-        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_LINK, crate::t!("gs2.am_create_named", name = default_name(kind))))
+        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_LINK, phoenix_i18n::t!("gs2.am_create_named", name = default_name(kind))))
 }
 
 fn step(n: usize, head: SharedString, body: AnyElement) -> gpui::Div {
@@ -337,7 +334,7 @@ fn chip(s: &str) -> gpui::Div {
         .child(icon("close-small", 12., idx::ICON_SUBTLE))
 }
 
-fn editor(app: &PhoenixApp, guild: Id, d: &AutomodRule, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+fn editor<H: crate::Host>(app: &H, guild: Id, d: &AutomodRule, cx: &mut Context<H>) -> gpui::Div {
     let m = &d.trigger_metadata;
     let mut out = div().flex().flex_col();
     if d.trigger_type == trigger::KEYWORD || d.trigger_type == trigger::MEMBER_PROFILE {
@@ -366,7 +363,7 @@ fn editor(app: &PhoenixApp, guild: Id, d: &AutomodRule, cx: &mut Context<Phoenix
             .flex_col()
             .gap(z(8.))
             .child(super::area_field(guild, &kw_key, &m.keyword_filter.join(", "), 4, 98., cx).child(div().absolute().right(z(12.)).bottom(z(8.)).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, format!("{} / {KEYWORDS_MAX}", m.keyword_filter.len())))))
-            .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.am_keywords_hint")))
+            .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.am_keywords_hint")))
             .child(
                 div()
                     .mt(z(12.))
@@ -376,7 +373,7 @@ fn editor(app: &PhoenixApp, guild: Id, d: &AutomodRule, cx: &mut Context<Phoenix
                     .flex()
                     .flex_col()
                     .gap(z(8.))
-                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!("gs2.am_regex")))
+                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.am_regex")))
                     .child(
                         div()
                             .relative()
@@ -388,7 +385,7 @@ fn editor(app: &PhoenixApp, guild: Id, d: &AutomodRule, cx: &mut Context<Phoenix
                             .child(chips)
                             .child(div().absolute().right(z(12.)).bottom(z(8.)).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, format!("{} / {REGEX_MAX}", m.regex_patterns.len())))),
                     )
-                    .child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_MUTED, crate::t!("gs2.am_regex_hint"))),
+                    .child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_MUTED, phoenix_i18n::t!("gs2.am_regex_hint"))),
             )
             .child(
                 div()
@@ -396,15 +393,15 @@ fn editor(app: &PhoenixApp, guild: Id, d: &AutomodRule, cx: &mut Context<Phoenix
                     .flex()
                     .flex_col()
                     .gap(z(8.))
-                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!("gs2.am_allow")))
+                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.am_allow")))
                     .child(super::area_field(guild, &format!("am-allow:{}", rule_key(d)), &m.allow_list.join(", "), 3, 78., cx).child(div().absolute().right(z(12.)).bottom(z(8.)).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, format!("{} / {ALLOW_MAX}", m.allow_list.len()))))),
             );
-        out = out.child(step(1, crate::t!("gs2.am_step_keywords"), keywords.into_any_element()));
+        out = out.child(step(1, phoenix_i18n::t!("gs2.am_step_keywords"), keywords.into_any_element()));
     } else if d.trigger_type == trigger::MENTION_SPAM {
         let n = m.mention_total_limit.unwrap_or(20);
-        out = out.child(step(1, crate::t!("gs2.am_step_mentions"), field(n.to_string(), 40., String::new()).into_any_element()));
+        out = out.child(step(1, phoenix_i18n::t!("gs2.am_step_mentions"), field(n.to_string(), 40., String::new()).into_any_element()));
     } else {
-        out = out.child(step(1, crate::t!("gs2.am_step_detect"), lead(crate::t!("gs2.am_detect_desc")).into_any_element()));
+        out = out.child(step(1, phoenix_i18n::t!("gs2.am_step_detect"), lead(phoenix_i18n::t!("gs2.am_detect_desc")).into_any_element()));
     }
     let mut responses = div().flex().flex_col().gap(z(16.));
     let opts: &[(u8, &str, &str)] = if d.event_type == 2 {
@@ -419,8 +416,8 @@ fn editor(app: &PhoenixApp, guild: Id, d: &AutomodRule, cx: &mut Context<Phoenix
     for (i, (kind, h, desc)) in opts.iter().copied().enumerate() {
         let on = d.has_action(kind);
         let extra: Option<SharedString> = match kind {
-            action::SEND_ALERT => Some(format!("{} {}", crate::t!("gs2.am_alert_to"), super::channel_label(app, d.alert_channel().map(|s| Id(s.0)))).into()),
-            action::TIMEOUT => Some(format!("{} {}", crate::t!("gs2.am_timeout_for"), duration(d.timeout_seconds().unwrap_or(60))).into()),
+            action::SEND_ALERT => Some(format!("{} {}", phoenix_i18n::t!("gs2.am_alert_to"), super::channel_label(app, d.alert_channel().map(|s| Id(s.0)))).into()),
+            action::TIMEOUT => Some(format!("{} {}", phoenix_i18n::t!("gs2.am_timeout_for"), duration(d.timeout_seconds().unwrap_or(60))).into()),
             _ => None,
         };
         responses = responses.child(
@@ -444,17 +441,17 @@ fn editor(app: &PhoenixApp, guild: Id, d: &AutomodRule, cx: &mut Context<Phoenix
                         .flex_1()
                         .flex()
                         .flex_col()
-                        .child(text(14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!(h)))
-                        .child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_SUBTLE, crate::t!(desc)))
+                        .child(text(14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!(h)))
+                        .child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_SUBTLE, phoenix_i18n::t!(desc)))
                         .children(extra.map(|e| text(12., 16., FontWeight::MEDIUM, idx::TEXT_MUTED, e))),
                 )
-                .child(crate::ui::community::checkbox(on)),
+                .child(H::checkbox(on)),
         );
     }
-    out = out.child(step(2, crate::t!("gs2.am_step_response"), responses.into_any_element()));
+    out = out.child(step(2, phoenix_i18n::t!("gs2.am_step_response"), responses.into_any_element()));
     let mut exempt = div().flex().flex_wrap().gap(z(8.));
     for r in &d.exempt_roles {
-        let name = app.roles.get(&guild).and_then(|v| v.iter().find(|x| x.id.0 == r.0)).map(|x| x.name.to_string()).unwrap_or_default();
+        let name = app.roles(guild).and_then(|v| v.iter().find(|x| x.id.0 == r.0)).map(|x| x.name.to_string()).unwrap_or_default();
         exempt = exempt.child(chip(&name));
     }
     for ch in &d.exempt_channels {
@@ -462,19 +459,19 @@ fn editor(app: &PhoenixApp, guild: Id, d: &AutomodRule, cx: &mut Context<Phoenix
     }
     out.child(step(
         3,
-        crate::t!("gs2.am_step_exempt"),
+        phoenix_i18n::t!("gs2.am_step_exempt"),
         div()
             .flex()
             .flex_col()
             .gap(z(8.))
             .child(div().min_h(z(38.)).p(z(6.)).rounded(z(8.)).border_1().border_color(t(idx::INPUT_BORDER_DEFAULT)).child(exempt))
-            .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.am_exempt_hint")))
+            .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.am_exempt_hint")))
             .into_any_element(),
     ))
 }
 
-pub fn rule_menu(guild: Id, m: super::AutomodMenu, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    use crate::ui::context_menu::{Dismiss, MenuItem};
+pub fn rule_menu<H: crate::Host>(guild: Id, m: super::AutomodMenu, cx: &mut Context<H>) -> AnyElement {
+    use phoenix_ui_kit::context_menu::{Dismiss, MenuItem};
     let e = cx.entity();
     let dismiss: Dismiss = {
         let e = e.clone();
@@ -487,27 +484,27 @@ pub fn rule_menu(guild: Id, m: super::AutomodMenu, cx: &mut Context<PhoenixApp>)
     let rid = m.rule.id.map(|i| i.0.to_string()).unwrap_or_default();
     let (e1, e2) = (e.clone(), e.clone());
     let items = vec![
-        MenuItem::action(crate::t!("gs2.am_edit_rule"), None, move |_, _, cx| {
+        MenuItem::action(phoenix_i18n::t!("gs2.am_edit_rule"), None, move |_, _, cx| {
             super::with(|s| {
                 s.menu = None;
                 s.rule_draft = Some((guild, edit_rule.clone()));
             });
             e1.update(cx, |_, cx| cx.notify());
         }),
-        MenuItem::danger(crate::t!("gs2.am_delete_rule"), None, move |_, _, cx| {
+        MenuItem::danger(phoenix_i18n::t!("gs2.am_delete_rule"), None, move |_, _, cx| {
             super::with(|s| s.menu = None);
             let rule = del_rule.id.unwrap_or_default();
             e2.update(cx, |a, cx| write(a, ServerCall::DeleteAutomodRule { guild: sf(guild), rule }, None, cx));
         }),
         MenuItem::Separator,
-        MenuItem::action(crate::t!("gs2.am_copy_id"), None, move |_, _, cx| {
+        MenuItem::action(phoenix_i18n::t!("gs2.am_copy_id"), None, move |_, _, cx| {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(rid.clone()));
             super::with(|s| s.menu = None);
             e.update(cx, |_, cx| cx.notify());
         })
         .with_icon("id"),
     ];
-    crate::ui::context_menu::render_anchored_at(m.pos, gpui::Anchor::TopRight, items, dismiss, 30)
+    phoenix_ui_kit::context_menu::render_anchored_at(m.pos, gpui::Anchor::TopRight, items, dismiss, 30)
 }
 
 pub fn toggle_action(r: &mut AutomodRule, kind: u8) {
@@ -522,14 +519,14 @@ pub fn toggle_action(r: &mut AutomodRule, kind: u8) {
     }
 }
 
-pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let rules = fetch(app, guild, ServerCall::AutomodRules { guild: sf(guild) }, cx);
     let g = fetch(app, guild, ServerCall::Guild { guild: sf(guild) }, cx);
     let mut p = page()
         .child(back(guild, super::safety::SECTION, cx))
-        .child(title(crate::t!("gs2.automod_title")))
-        .child(div().mt(z(8.)).child(lead(crate::t!("gs2.automod_lead"))))
-        .child(div().mt(z(4.)).child(link(crate::t!("gs2.learn_more"))));
+        .child(title(phoenix_i18n::t!("gs2.automod_title")))
+        .child(div().mt(z(8.)).child(lead(phoenix_i18n::t!("gs2.automod_lead"))))
+        .child(div().mt(z(4.)).child(link(phoenix_i18n::t!("gs2.learn_more"))));
     let Some(rules) = rules else {
         return p.child(super::loading()).into_any_element();
     };
@@ -542,7 +539,7 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
         if kinds.is_empty() {
             continue;
         }
-        p = p.child(div().mt(z(16.)).mb(z(12.)).child(text(20., 24., FontWeight::NORMAL, idx::TEXT_STRONG, crate::t!(key))));
+        p = p.child(div().mt(z(16.)).mb(z(12.)).child(text(20., 24., FontWeight::NORMAL, idx::TEXT_STRONG, phoenix_i18n::t!(key))));
         for kind in kinds {
             let list: Vec<&AutomodRule> = rules.iter().filter(|r| r.trigger_type == kind).collect();
             let fresh = draft.as_ref().filter(|d| d.id.is_none() && d.trigger_type == kind).cloned();
@@ -579,16 +576,16 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     if let Some(d) = draft.filter(|_| dirty) {
         let key = super::save_key(guild, "automod");
         let reset_key = key.clone();
-        let reset: crate::ui::modals::settings_layout::Act = Rc::new(move |_, _, _| {
-            crate::ui::save_batch::clear(&reset_key);
+        let reset: phoenix_modals_ui::settings_layout::Act = Rc::new(move |_, _, _| {
+            phoenix_modals_ui::save_batch::clear(&reset_key);
             super::with(|s| s.rule_draft = None);
             super::forget_prefix(guild, "am-");
         });
         let save_key = key.clone();
-        let save: crate::ui::modals::settings_layout::Act = Rc::new(move |a, _, cx| {
+        let save: phoenix_modals_ui::settings_layout::Act = Rc::new(move |a, _, cx| {
             let r = d.clone();
             let call = if r.id.is_none() { ServerCall::CreateAutomodRule { guild: sf(guild), rule: r } } else { ServerCall::EditAutomodRule { guild: sf(guild), rule: r } };
-            crate::ui::save_batch::commit(
+            phoenix_modals_ui::save_batch::commit(
                 a,
                 &save_key,
                 vec![phoenix_api::rest::guild_manage::AdminCall::Server(call)],
@@ -602,8 +599,8 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
                 cx,
             );
         });
-        let text = crate::ui::save_batch::bar_text(&key);
-        p = p.child(div().mt(z(16.)).child(crate::ui::modals::settings_layout::unsaved_bar_with(text, reset, Some(save), cx)));
+        let text = phoenix_modals_ui::save_batch::bar_text(&key);
+        p = p.child(div().mt(z(16.)).child(phoenix_modals_ui::settings_layout::unsaved_bar_with(text, reset, Some(save), cx)));
     }
     p.into_any_element()
 }

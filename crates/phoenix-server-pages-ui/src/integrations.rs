@@ -6,12 +6,9 @@ use phoenix_api::{
 use serde_json::Value;
 
 use super::{Sub, divider, fetch, icon, lead, link, page, set_sub, sf, str_of, sub, t, text, title, write};
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    theme::{generated::idx, z},
-    ui::controls::{BtnKind, button_sm},
-};
+use phoenix_model::Id;
+use phoenix_theme::{generated::idx, z};
+use phoenix_ui_kit::controls::{BtnKind, button_sm};
 
 pub const SECTION: &str = "menu.gs.integrations";
 
@@ -49,7 +46,7 @@ pub fn apps(integrations: &Value, webhooks: &Value) -> Vec<App> {
             Some(App {
                 name: str_of(a, "name").to_owned(),
                 icon_url,
-                added: crate::ui::modals::webhooks::snowflake_date(str_of(i, "id").parse().unwrap_or(0)),
+                added: phoenix_modals_ui::webhooks::snowflake_date(str_of(i, "id").parse().unwrap_or(0)),
                 by: user.map(|u| str_of(u, "username").to_owned()).unwrap_or_default(),
                 verified: a.get("is_verified").and_then(Value::as_bool).unwrap_or(false),
                 bot: a.get("bot").is_some() || scopes.contains(&"bot"),
@@ -65,7 +62,7 @@ pub fn apps(integrations: &Value, webhooks: &Value) -> Vec<App> {
 
 fn app_icon(url: Option<&str>, size: f32) -> AnyElement {
     match url {
-        Some(u) => crate::media::avatar_image(SharedString::from(u.to_owned()), size),
+        Some(u) => phoenix_media::avatar_image(SharedString::from(u.to_owned()), size),
         None => div().size(z(size)).rounded_full().bg(t(idx::BACKGROUND_SURFACE_HIGH)).into_any_element(),
     }
 }
@@ -77,7 +74,7 @@ fn icon_tile(name: &str) -> gpui::Div {
 pub const CHANNEL_FOLLOWING_ARTICLE: &str = "360028384531";
 
 pub fn following_article() -> String {
-    format!("https://support.discord.com/hc/{}/articles/{CHANNEL_FOLLOWING_ARTICLE}", crate::i18n::locale().to_lowercase())
+    format!("https://support.discord.com/hc/{}/articles/{CHANNEL_FOLLOWING_ARTICLE}", phoenix_i18n::locale().to_lowercase())
 }
 
 pub fn webhook_name(seed: u64) -> &'static str {
@@ -123,7 +120,7 @@ fn tag(name: &str, label: SharedString) -> gpui::Div {
         .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, label))
 }
 
-pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     match sub(guild, SECTION) {
         Sub::Webhooks => webhooks(app, guild, cx),
         Sub::App(id) => app_page(app, guild, &id, cx),
@@ -131,22 +128,22 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     }
 }
 
-fn overview(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn overview<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let ints = fetch(app, guild, ServerCall::Integrations { guild: sf(guild) }, cx);
     let hooks = fetch(app, guild, ServerCall::Webhooks { guild: sf(guild) }, cx);
     let count = |kind: u64| hooks.as_ref().and_then(Value::as_array).into_iter().flatten().filter(|w| w.get("type").and_then(Value::as_u64) == Some(kind)).count();
     let (incoming, followed) = (count(1), count(2));
     let mut p = page()
-        .child(title(crate::t!("menu.gs.integrations")))
-        .child(div().mt(z(20.)).child(lead(crate::t!("gs2.int_lead"))))
-        .child(link(crate::t!("gs2.int_learn")))
+        .child(title(phoenix_i18n::t!("menu.gs.integrations")))
+        .child(div().mt(z(20.)).child(lead(phoenix_i18n::t!("gs2.int_lead"))))
+        .child(link(phoenix_i18n::t!("gs2.int_learn")))
         .child(divider(32.))
         .child(
             card_row(
                 "gs2-int-webhooks",
                 icon_tile("link").into_any_element(),
-                crate::t!("gs2.webhooks"),
-                text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.n_webhooks", n = incoming)),
+                phoenix_i18n::t!("gs2.webhooks"),
+                text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.n_webhooks", n = incoming)),
                 icon("chevron-right", 16., idx::TEXT_DEFAULT).into_any_element(),
             )
             .cursor_pointer()
@@ -158,24 +155,24 @@ fn overview(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyEle
         .child(card_row(
             "gs2-int-followed",
             icon_tile("megaphone").into_any_element(),
-            crate::t!("gs2.followed"),
-            text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.n_channels", n = followed)),
-            button_sm("gs2-int-followed-more", crate::t!("gs2.learn_more"), BtnKind::Primary).on_click(|_, _, cx| cx.open_url(&following_article())).into_any_element(),
+            phoenix_i18n::t!("gs2.followed"),
+            text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.n_channels", n = followed)),
+            button_sm("gs2-int-followed-more", phoenix_i18n::t!("gs2.learn_more"), BtnKind::Primary).on_click(|_, _, cx| cx.open_url(&following_article())).into_any_element(),
         ));
     for (n, (name, desc, cta, col)) in
         [("Twitch", "gs2.twitch_desc", "gs2.twitch_connect", 0x9146FFu32), ("YouTube", "gs2.youtube_desc", "gs2.youtube_connect", 0xE3302Fu32)].into_iter().enumerate()
     {
         p = p.child(card_row(
             ("gs2-int-platform", n),
-            div().size(z(48.)).rounded_full().bg(crate::theme::c(col)).flex().items_center().justify_center().child(icon(if n == 0 { "tv" } else { "play" }, 28., idx::WHITE)).into_any_element(),
+            div().size(z(48.)).rounded_full().bg(phoenix_theme::c(col)).flex().items_center().justify_center().child(icon(if n == 0 { "tv" } else { "play" }, 28., idx::WHITE)).into_any_element(),
             name.into(),
-            text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!(desc)),
-            button_sm(("gs2-int-connect", n), crate::t!(cta), BtnKind::Primary)
-                .on_click(cx.listener(move |a, _, _, cx| crate::ui::settings::connections::connect(a, if n == 0 { "twitch" } else { "youtube" }, cx)))
+            text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!(desc)),
+            button_sm(("gs2-int-connect", n), phoenix_i18n::t!(cta), BtnKind::Primary)
+                .on_click(cx.listener(move |a, _, _, cx| a.connect_account(if n == 0 { "twitch" } else { "youtube" }, cx)))
                 .into_any_element(),
         ));
     }
-    p = p.child(divider(32.)).child(div().mb(z(16.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.bots_apps"))));
+    p = p.child(divider(32.)).child(div().mb(z(16.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.bots_apps"))));
     p = p.child(
         div()
             .mb(z(16.))
@@ -189,19 +186,19 @@ fn overview(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyEle
             .items_center()
             .gap(z(4.))
             .child(div().size(z(30.)).flex().items_center().justify_center().child(icon("search", 16., idx::ICON_DEFAULT)))
-            .child(text(16., 20., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("gs2.search_apps"))),
+            .child(text(16., 20., FontWeight::NORMAL, idx::TEXT_MUTED, phoenix_i18n::t!("gs2.search_apps"))),
     );
     let (Some(ints), Some(hooks)) = (ints, hooks) else { return p.child(super::loading()).into_any_element() };
     for (n, a) in apps(&ints, &hooks).into_iter().enumerate() {
         let mut tags = div().flex().flex_wrap().gap(z(8.)).mt(z(8.));
         if a.bot {
-            tags = tags.child(tag(if a.verified { "circle-check" } else { "apps" }, crate::t!(if a.verified { "gs2.bot_verified" } else { "gs2.bot" })));
+            tags = tags.child(tag(if a.verified { "circle-check" } else { "apps" }, phoenix_i18n::t!(if a.verified { "gs2.bot_verified" } else { "gs2.bot" })));
         }
         if a.webhooks > 0 {
-            tags = tags.child(tag("link", crate::t!("gs2.n_webhooks", n = a.webhooks)));
+            tags = tags.child(tag("link", phoenix_i18n::t!("gs2.n_webhooks", n = a.webhooks)));
         }
         if a.commands {
-            tags = tags.child(tag("angle-brackets", crate::t!("gs2.commands")));
+            tags = tags.child(tag("angle-brackets", phoenix_i18n::t!("gs2.commands")));
         }
         let sub = div()
             .flex()
@@ -213,7 +210,7 @@ fn overview(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyEle
                     .items_center()
                     .gap(z(4.))
                     .child(icon("calendar", 16., idx::ICON_SUBTLE))
-                    .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.added_by", date = a.added, user = a.by))),
+                    .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.added_by", date = a.added, user = a.by))),
             )
             .child(tags);
         let id = a.id.clone();
@@ -223,7 +220,7 @@ fn overview(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyEle
                 app_icon(a.icon_url.as_deref(), 48.),
                 a.name.clone().into(),
                 sub,
-                div().flex().items_center().gap(z(8.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.manage"))).child(icon("chevron-right", 16., idx::TEXT_DEFAULT)).into_any_element(),
+                div().flex().items_center().gap(z(8.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.manage"))).child(icon("chevron-right", 16., idx::TEXT_DEFAULT)).into_any_element(),
             )
             .cursor_pointer()
             .on_click(cx.listener(move |_, _, _, cx| {
@@ -235,7 +232,7 @@ fn overview(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyEle
     p.into_any_element()
 }
 
-fn breadcrumb(guild: Id, leaf: SharedString, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+fn breadcrumb<H: crate::Host>(guild: Id, leaf: SharedString, cx: &mut Context<H>) -> gpui::Div {
     div()
         .flex()
         .items_center()
@@ -248,21 +245,21 @@ fn breadcrumb(guild: Id, leaf: SharedString, cx: &mut Context<PhoenixApp>) -> gp
                     set_sub(guild, SECTION, Sub::Root);
                     cx.notify();
                 }))
-                .child(text(20., 24., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT, crate::t!("menu.gs.integrations")).hover(|s| s.text_color(t(idx::TEXT_STRONG)))),
+                .child(text(20., 24., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT, phoenix_i18n::t!("menu.gs.integrations")).hover(|s| s.text_color(t(idx::TEXT_STRONG)))),
         )
         .child(icon("chevron-right", 18., idx::TEXT_MUTED))
         .child(title(leaf))
 }
 
-fn webhooks(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn webhooks<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let hooks = fetch(app, guild, ServerCall::Webhooks { guild: sf(guild) }, cx);
     let mut p = page()
-        .child(breadcrumb(guild, crate::t!("gs2.webhooks"), cx))
-        .child(div().mt(z(20.)).child(lead(crate::t!("gs2.webhooks_lead"))))
-        .child(div().mt(z(28.)).mb(z(24.)).flex().child(button_sm("gs2-new-webhook", crate::t!("gs2.new_webhook"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| {
-            let channel = a.guild_channels.get(&guild).and_then(|l| l.iter().copied().find(|c| a.channels.get(c).is_some_and(|c| c.kind == crate::model::ChannelKind::Text)));
+        .child(breadcrumb(guild, phoenix_i18n::t!("gs2.webhooks"), cx))
+        .child(div().mt(z(20.)).child(lead(phoenix_i18n::t!("gs2.webhooks_lead"))))
+        .child(div().mt(z(28.)).mb(z(24.)).flex().child(button_sm("gs2-new-webhook", phoenix_i18n::t!("gs2.new_webhook"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| {
+            let channel = a.guild_channels(guild).and_then(|l| l.iter().copied().find(|c| a.channel(*c).is_some_and(|c| c.kind == phoenix_model::ChannelKind::Text)));
             if let Some(ch) = channel {
-                a.blocked_write(crate::actions::guard::GuardedWrite::create_webhook(ch.0, webhook_name(crate::actions::now_unix())), cx);
+                a.blocked_write(phoenix_backend::guard::GuardedWrite::create_webhook(ch.0, webhook_name(phoenix_backend::reminders::now_unix())), cx);
             }
         }))));
     let Some(hooks) = hooks else { return p.child(super::loading()).into_any_element() };
@@ -273,7 +270,7 @@ fn webhooks(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyEle
                 .flex()
                 .items_center()
                 .gap(z(4.))
-                .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT, crate::t!("gs2.posts_to")))
+                .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.posts_to")))
                 .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, super::channel_label(app, ch))),
         );
         for w in list {
@@ -295,12 +292,12 @@ pub fn group_by_channel(hooks: &Value) -> Vec<(Option<Id>, Vec<Value>)> {
     out
 }
 
-fn webhook_row(guild: Id, w: &Value, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let wid = crate::ui::modals::webhooks::webhook_id(w).unwrap_or(0);
+fn webhook_row<H: crate::Host>(guild: Id, w: &Value, cx: &mut Context<H>) -> AnyElement {
+    let wid = phoenix_modals_ui::webhooks::webhook_id(w).unwrap_or(0);
     let key = format!("webhook:{wid}");
     let open = super::with(|s| s.open.get(&guild) == Some(&key));
     let e = cx.entity();
-    crate::ui::modals::webhooks::webhook_row(
+    phoenix_modals_ui::webhooks::webhook_row(
         w,
         open,
         move |_, _, cx| {
@@ -336,7 +333,7 @@ pub fn everyone_allowed(perms: Option<&Value>, guild: Id) -> (bool, bool) {
     (get(guild.0), get(guild.0.wrapping_sub(1)))
 }
 
-fn allow_deny(id: &'static str, allowed: bool, on_set: impl Fn(&mut PhoenixApp, bool, &mut Context<PhoenixApp>) + 'static + Clone, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+fn allow_deny<H: crate::Host>(id: &'static str, allowed: bool, on_set: impl Fn(&mut H, bool, &mut Context<H>) + 'static + Clone, cx: &mut Context<H>) -> gpui::Div {
     let seg = |n: usize, on: bool, deny: bool, set: bool| {
         let f = on_set.clone();
         div()
@@ -387,7 +384,7 @@ fn perm_block(head: SharedString, add: SharedString, add_id: &'static str, row_l
         )
 }
 
-fn app_page(app: &PhoenixApp, guild: Id, id: &str, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn app_page<H: crate::Host>(app: &H, guild: Id, id: &str, cx: &mut Context<H>) -> AnyElement {
     let ints = fetch(app, guild, ServerCall::Integrations { guild: sf(guild) }, cx);
     let hooks = fetch(app, guild, ServerCall::Webhooks { guild: sf(guild) }, cx);
     let app_id = Snowflake(id.parse().unwrap_or(0));
@@ -415,29 +412,29 @@ fn app_page(app: &PhoenixApp, guild: Id, id: &str, cx: &mut Context<PhoenixApp>)
                             div()
                                 .flex()
                                 .gap(z(16.))
-                                .child(div().flex().gap(z(4.)).child(icon("calendar", 16., idx::ICON_SUBTLE)).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.added_on", date = a.added))))
-                                .child(div().flex().gap(z(4.)).child(icon("user", 16., idx::ICON_SUBTLE)).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.added_by_only", user = a.by)))),
+                                .child(div().flex().gap(z(4.)).child(icon("calendar", 16., idx::ICON_SUBTLE)).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.added_on", date = a.added))))
+                                .child(div().flex().gap(z(4.)).child(icon("user", 16., idx::ICON_SUBTLE)).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.added_by_only", user = a.by)))),
                         ),
                 ),
         )
-        .child(div().mt(z(28.)).child(crate::ui::profile_bio::bio(&a.description, false, crate::theme::c(crate::theme::tok(idx::TEXT_DEFAULT)))));
+        .child(div().mt(z(28.)).child(H::profile_bio(&a.description, false, phoenix_theme::c(phoenix_theme::tok(idx::TEXT_DEFAULT)))));
     if a.commands {
         let (everyone, all_channels) = everyone_allowed(perms.as_ref(), guild);
         let gid = guild;
         let set = move |which: u64| {
-            move |app: &mut PhoenixApp, v: bool, cx: &mut Context<PhoenixApp>| {
+            move |app: &mut H, v: bool, cx: &mut Context<H>| {
                 let target = if which == 1 { gid.0 } else { gid.0.wrapping_sub(1) };
                 let perm = CommandPermission { id: Snowflake(target), kind: if which == 1 { 1 } else { 3 }, permission: v };
                 write(app, ServerCall::SetCommandPermissions { guild: sf(gid), application: app_id, command: app_id, permissions: vec![perm] }, None, cx);
             }
         };
         p = p
-            .child(div().mt(z(24.)).flex().items_center().gap(z(8.)).child(icon("angle-brackets", 24., idx::ICON_DEFAULT)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.cmd_perms"))))
-            .child(div().mt(z(16.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("gs2.cmd_perms_desc"))));
+            .child(div().mt(z(24.)).flex().items_center().gap(z(8.)).child(icon("angle-brackets", 24., idx::ICON_DEFAULT)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.cmd_perms"))))
+            .child(div().mt(z(16.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_MUTED, phoenix_i18n::t!("gs2.cmd_perms_desc"))));
         if perms_done {
             p = p
-                .child(perm_block(crate::t!("gs2.roles_members"), crate::t!("gs2.add_roles_members"), "gs2-add-roles", "@everyone".into(), allow_deny("gs2-perm-everyone", everyone, set(1), cx)))
-                .child(perm_block(crate::t!("gs2.channels"), crate::t!("gs2.add_channels"), "gs2-add-channels", crate::t!("gs2.all_channels"), allow_deny("gs2-perm-channels", all_channels, set(3), cx)));
+                .child(perm_block(phoenix_i18n::t!("gs2.roles_members"), phoenix_i18n::t!("gs2.add_roles_members"), "gs2-add-roles", "@everyone".into(), allow_deny("gs2-perm-everyone", everyone, set(1), cx)))
+                .child(perm_block(phoenix_i18n::t!("gs2.channels"), phoenix_i18n::t!("gs2.add_channels"), "gs2-add-channels", phoenix_i18n::t!("gs2.all_channels"), allow_deny("gs2-perm-channels", all_channels, set(3), cx)));
         }
         let mut list = div().mt(z(16.)).rounded(z(8.)).border_1().border_color(t(idx::BORDER_SUBTLE)).flex().flex_col().child(
             div()
@@ -447,7 +444,7 @@ fn app_page(app: &PhoenixApp, guild: Id, id: &str, cx: &mut Context<PhoenixApp>)
                 .items_center()
                 .justify_between()
                 .bg(t(idx::BACKGROUND_MOD_SUBTLE))
-                .child(text(14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT, crate::t!("gs2.commands")))
+                .child(text(14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.commands")))
                 .child(
                     div()
                         .w(z(174.))
@@ -458,7 +455,7 @@ fn app_page(app: &PhoenixApp, guild: Id, id: &str, cx: &mut Context<PhoenixApp>)
                         .border_color(t(idx::INPUT_BORDER_DEFAULT))
                         .flex()
                         .items_center()
-                        .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("gs2.search_commands"))),
+                        .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_MUTED, phoenix_i18n::t!("gs2.search_commands"))),
                 ),
         );
         for (n, c) in cmds.as_ref().map(commands).unwrap_or_default().into_iter().enumerate() {
@@ -481,7 +478,7 @@ fn app_page(app: &PhoenixApp, guild: Id, id: &str, cx: &mut Context<PhoenixApp>)
         p = p.child(list);
     }
     if a.bot {
-        p = p.child(divider(32.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.bot"))).child(
+        p = p.child(divider(32.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.bot"))).child(
             div()
                 .mt(z(16.))
                 .px(z(16.))
@@ -498,7 +495,7 @@ fn app_page(app: &PhoenixApp, guild: Id, id: &str, cx: &mut Context<PhoenixApp>)
     }
     let integration = a.integration.clone();
     p.child(divider(32.))
-        .child(div().flex().child(button_sm("gs2-kick-app", crate::t!("gs2.remove_app", name = a.name), BtnKind::Critical).on_click(cx.listener(move |app, _, _, cx| {
+        .child(div().flex().child(button_sm("gs2-kick-app", phoenix_i18n::t!("gs2.remove_app", name = a.name), BtnKind::Critical).on_click(cx.listener(move |app, _, _, cx| {
             write(app, ServerCall::DeleteIntegration { guild: sf(guild), integration: Snowflake(integration.parse().unwrap_or(0)) }, None, cx);
         }))))
         .into_any_element()
@@ -511,7 +508,7 @@ mod tests {
         assert_eq!(super::webhook_name(0), "Spidey Bot");
         assert_eq!(super::webhook_name(1), "Captain Hook");
         assert!(super::following_article().ends_with("/articles/360028384531"));
-        let w = crate::actions::guard::GuardedWrite::create_webhook(5, super::webhook_name(3));
+        let w = phoenix_backend::guard::GuardedWrite::create_webhook(5, super::webhook_name(3));
         assert!(w.refusal().is_write_blocked());
     }
 
