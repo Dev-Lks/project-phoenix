@@ -2,14 +2,14 @@
 use crate::ui::tooltip::Tipped as _;
 use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
-    Transformation, div, list, prelude::*, px,
+    div, list, prelude::*, px,
 };
 
 use crate::{
     app::{PhoenixApp, SidebarRow},
     assets::Icon,
     model::{ChannelKind, Id},
-    theme::{Palette, c, generated::idx, m, space, tok, z},
+    theme::{Palette, c, generated::idx, m, tok, z},
     ui::icon,
 };
 pub use crate::discord_backend::sidebar_rules::{keep_hidden_muted_category};
