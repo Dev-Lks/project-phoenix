@@ -105,7 +105,7 @@ fn main() -> anyhow::Result<()> {
                         use phoenix_app::{model::Id, ui::extra_menus::{Target, open}};
                         let g = app.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        if let Some(general) = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "general").map(|c| c.id) {
+                        if let Some(general) = app.channels.values().filter(|c| c.guild == g && c.name.as_ref() == "general").map(|c| c.id).min_by_key(|i| i.0) {
                             app.select_channel(general, cx);
                         }
                         app.prefs.synced.developer_mode = true;
@@ -135,7 +135,7 @@ fn main() -> anyhow::Result<()> {
                         use phoenix_app::model::{Id, Reaction};
                         let g = app.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        if let Some(general) = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "general").map(|c| c.id) {
+                        if let Some(general) = app.channels.values().filter(|c| c.guild == g && c.name.as_ref() == "general").map(|c| c.id).min_by_key(|i| i.0) {
                             app.select_channel(general, cx);
                         }
                         let ch = app.sel.channel.unwrap_or_default();
@@ -203,7 +203,7 @@ fn main() -> anyhow::Result<()> {
                         let g = app.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
                         let ch = app.sel.channel;
-                        let user = app.users.keys().copied().find(|u| *u != app.me.id);
+                        let user = app.users.keys().copied().filter(|u| *u != app.me.id).min_by_key(|u| u.0);
                         match &m["modal-".len()..] {
                             "shortcuts" => phoenix_app::shortcuts::open_help(),
                             "delete" => {
@@ -434,10 +434,10 @@ fn main() -> anyhow::Result<()> {
                         app.prefs.synced.developer_mode = true;
                         let own = scene == "voice-self-menu";
                         let me = app.me.id;
-                        let hit = app.channels.values().find_map(|c| {
-                            let u = c.voice_users.iter().copied().find(|u| (*u == me) == own)?;
-                            Some((c.guild, u))
-                        });
+                        let hit = app.channels.values().filter_map(|c| {
+                            let u = c.voice_users.iter().copied().filter(|u| (*u == me) == own).min_by_key(|u| u.0)?;
+                            Some((c.id.0, c.guild, u))
+                        }).min_by_key(|h| h.0).map(|(_, g, u)| (g, u));
                         if let Some((g, u)) = hit {
                             app.select_guild(g, cx);
                             phoenix_app::ui::user_menu::open(u, g, gpui::point(px(250.), px(90.)), window);
@@ -497,7 +497,12 @@ fn main() -> anyhow::Result<()> {
                                     note: "".into(),
                                     mutual_guilds: 3,
                                     mutual_friends_count: 2,
-                                    mutual_friends: app.users.values().filter(|u| u.id != uid && u.id != app.me.id).take(2).cloned().collect(),
+                                    mutual_friends: {
+                                        let mut f: Vec<_> = app.users.values().filter(|u| u.id != uid && u.id != app.me.id).cloned().collect();
+                                        f.sort_by_key(|u| u.id.0);
+                                        f.truncate(2);
+                                        f
+                                    },
                                     mutual_guild_ids: app.guilds.iter().take(3).map(|g| g.id).collect(),
                                     badges: Vec::new(),
                                     theme: std::env::var("PHX_PROFILE_THEME").ok().and_then(|v| {
@@ -534,13 +539,13 @@ fn main() -> anyhow::Result<()> {
                     "emoji-pop" => {
                         let g = app.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        let id = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "showcase").map(|c| c.id);
+                        let id = app.channels.values().filter(|c| c.guild == g && c.name.as_ref() == "showcase").map(|c| c.id).min_by_key(|i| i.0);
                         if let Some(id) = id {
                             app.select_channel(id, cx);
                         }
                     }
                     "join" => {
-                        let id = app.channels.values().find(|c| c.name.as_ref() == "showcase").map(|c| c.id);
+                        let id = app.channels.values().filter(|c| c.name.as_ref() == "showcase").map(|c| c.id).min_by_key(|i| i.0);
                         if let Some(id) = id {
                             app.select_channel(id, cx);
                         }
@@ -580,7 +585,7 @@ fn main() -> anyhow::Result<()> {
                         }
                     }
                     "forum" | "post" => {
-                        let id = app.channels.values().find(|c| c.kind == phoenix_app::model::ChannelKind::Forum).map(|c| c.id);
+                        let id = app.channels.values().filter(|c| c.kind == phoenix_app::model::ChannelKind::Forum).map(|c| c.id).min_by_key(|i| i.0);
                         if let Some(id) = id {
                             app.select_channel(id, cx);
                         }
