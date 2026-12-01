@@ -98,7 +98,7 @@ pub mod search_query;
 pub mod server_bar;
 pub mod server_pages;
 pub mod sidebar;
-pub mod sidebar_resize;
+pub use phoenix_nav_ui::sidebar_resize;
 pub mod thread_resize;
 pub mod states;
 pub use phoenix_ui_kit::popout_motion;
