@@ -380,3 +380,26 @@ mod tests {
         assert_eq!(m.reactions[0].count, 3);
     }
 }
+
+pub fn unread_since(msgs: &[Message], last: Id) -> Option<NewMessages> {
+    let oldest = msgs.iter().find(|m| m.id > last)?;
+    let count = msgs.iter().filter(|m| m.id > last).count() as u32;
+    let estimated = !msgs.iter().any(|m| m.id <= last);
+    Some(NewMessages { count, since: oldest.timestamp, estimated })
+}
+
+#[cfg(test)]
+mod unread_tests {
+    use super::*;
+
+    #[test]
+    fn new_messages_bar_counts_like_the_read_state() {
+        let mk = |id, author, ts| Message { id: Id(id), author: Id(author), timestamp: ts, ..Default::default() };
+        let msgs = [mk(10, 5, 100), mk(11, 1, 110), mk(12, 5, 120)];
+        let n = unread_since(&msgs, Id(10)).unwrap();
+        assert_eq!((n.count, n.since, n.estimated), (2, 110, false));
+        let n = unread_since(&msgs, Id(3)).unwrap();
+        assert_eq!((n.count, n.since, n.estimated), (3, 100, true));
+        assert!(unread_since(&msgs, Id(12)).is_none());
+    }
+}

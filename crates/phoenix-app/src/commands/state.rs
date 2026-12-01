@@ -1,7 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use gpui::{Context, Entity, SharedString};
-use gpui_component::input::InputState;
+use gpui::{Context, SharedString};
 
 use super::{ForumPost, ParityReply, ParityRequest, store};
 use crate::{
@@ -65,30 +64,7 @@ pub use phoenix_forum_ui::state::{ForumCompose, ForumSort, ForumView};
 
 pub use phoenix_chat_ui::interaction_modal::ModalView;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ModKind {
-    Timeout(u64),
-    Kick,
-    Ban(u32),
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct ModDialog {
-    pub guild: Id,
-    pub user: Id,
-    pub kind: ModKind,
-    pub ban_reason: Option<usize>,
-    pub open_select: Option<u8>,
-}
-
-pub struct GroupDmPicker {
-    pub search: Option<Entity<InputState>>,
-    pub picked: Vec<Id>,
-    pub sending: bool,
-    pub channel: Option<Id>,
-    pub with: Vec<Id>,
-    pub group: bool,
-}
+pub use phoenix_inbox_ui::state::{GroupDmPicker, ModDialog, ModKind};
 
 #[derive(Default)]
 pub struct ParityUi {
@@ -281,13 +257,7 @@ pub fn apply_read_mark(app: &mut App, channel: Id) {
 
 pub use phoenix_backend::reducers::unread::{call_voice_state, first_unread};
 pub use phoenix_backend::gateway_parity::{from_gateway};
-
-pub fn unread_since(msgs: &[Message], last: Id) -> Option<crate::ui::chat::state::NewMessages> {
-    let oldest = msgs.iter().find(|m| m.id > last)?;
-    let count = msgs.iter().filter(|m| m.id > last).count() as u32;
-    let estimated = !msgs.iter().any(|m| m.id <= last);
-    Some(crate::ui::chat::state::NewMessages { count, since: oldest.timestamp, estimated })
-}
+pub use phoenix_chat_ui::state::unread_since;
 
 #[cfg(test)]
 mod tests {
@@ -376,17 +346,6 @@ mod tests {
             from_gateway(&ev),
             Some(ParityEvent::PollVote { message: Id(2), answer: 4, add: false, .. })
         ));
-    }
-
-    #[test]
-    fn new_messages_bar_counts_like_the_read_state() {
-        let mk = |id, author, ts| Message { id: Id(id), author: Id(author), timestamp: ts, ..Default::default() };
-        let msgs = [mk(10, 5, 100), mk(11, 1, 110), mk(12, 5, 120)];
-        let n = unread_since(&msgs, Id(10)).unwrap();
-        assert_eq!((n.count, n.since, n.estimated), (2, 110, false));
-        let n = unread_since(&msgs, Id(3)).unwrap();
-        assert_eq!((n.count, n.since, n.estimated), (3, 100, true));
-        assert!(unread_since(&msgs, Id(12)).is_none());
     }
 
     #[test]
