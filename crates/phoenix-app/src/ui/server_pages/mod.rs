@@ -46,8 +46,8 @@ impl Host for PhoenixApp {
         crate::ui::boost_layer::open(guild);
     }
 
-    fn onboarding_wizard(&self, guild: Id, onboarding: &serde_json::Value, cx: &mut Context<Self>) -> AnyElement {
-        onboarding::wizard(self, guild, onboarding, cx)
+    fn onboarding_wizard(&self, guild: Id, ob: &serde_json::Value, cx: &mut Context<Self>) -> AnyElement {
+        onboarding::wizard(self, guild, ob, cx)
     }
 }
 
