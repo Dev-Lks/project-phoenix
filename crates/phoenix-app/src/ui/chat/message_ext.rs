@@ -1,4 +1,3 @@
-pub(crate) use phoenix_chat_ui::text_runs::words;
 use gpui::{AnyElement, Context, Div, Entity, IntoElement, Pixels, Point, SharedString, Stateful, Window};
 
 use super::state::EmojiTarget;
