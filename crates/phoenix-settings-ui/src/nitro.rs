@@ -3,6 +3,7 @@ use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Sha
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::{self, BtnKind};
 
+use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
