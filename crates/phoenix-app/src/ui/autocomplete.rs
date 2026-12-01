@@ -1,7 +1,6 @@
 pub use phoenix_chat_ui::autocomplete::{COMPOSER_MIN_H, Kind, max_height, token_at, with_stickers};
-use crate::automation::Tag as _;
 use gpui::{
-    AnyElement, App, Context, Entity, Focusable, FontWeight, ParentElement, SharedString, Styled, Window,
+    AnyElement, App, Context, Entity, Focusable, ParentElement, SharedString, Styled, Window,
     div, prelude::*,
 };
 
@@ -325,11 +324,6 @@ pub fn edit_box_probe() -> impl IntoElement {
     gpui::canvas(|b, _, _| EDIT_BOX.with(|c| c.set(Some(b))), |_, _, _, _| {}).absolute().inset_0()
 }
 
-thread_local! {
-    static SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
-    static LAST_SELECTED: std::cell::Cell<Option<(usize, usize)>> = const { std::cell::Cell::new(None) };
-}
-
 pub fn render_for_edit(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let edit = cx.try_global::<Autocomplete>()?.active.as_ref()?.edit;
     let b = EDIT_BOX.with(std::cell::Cell::get).filter(|_| edit && app.chat.edit.is_some())?;
@@ -369,28 +363,10 @@ fn popup(app: &PhoenixApp, max_h: f32, cx: &mut Context<PhoenixApp>) -> Option<A
         Kind::Channel => if a.query.is_empty() { crate::t!("ac.text_channels") } else { crate::t!("ac.channels", q = a.query) },
         Kind::Game => if a.query.trim().is_empty() { crate::t!("ac.games") } else { crate::t!("ac.games_matching", q = a.query) },
     };
-    let mut rows: Vec<AnyElement> = Vec::new();
-    let mut selected_child = 0;
-    let mut stickers_started = false;
+    let mut rows = Vec::with_capacity(a.items.len());
     for (i, item) in a.items.iter().enumerate() {
         let selected = i == a.selected;
         let mut similar: Option<SharedString> = None;
-        if matches!(item, Item::Sticker { .. }) && !stickers_started {
-            stickers_started = true;
-            if i > 0 {
-                rows.push(div().px(z(16.)).py(z(8.)).child(div().h(z(1.)).bg(tk(idx::BORDER_SUBTLE))).into_any_element());
-            }
-            rows.push(
-                div()
-                    .px(z(8.))
-                    .py(z(12.))
-                    .text_size(z(14.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
-                    .child(crate::t!("ac.stickers", q = a.query))
-                    .into_any_element(),
-            );
-        }
         let small = matches!(item, Item::Emoji(_) | Item::Sticker { .. });
         let (lead, main, hint): (AnyElement, SharedString, Option<SharedString>) = match item {
             Item::Sticker { data, source, similar: sim } => {
@@ -438,97 +414,10 @@ fn popup(app: &PhoenixApp, max_h: f32, cx: &mut Context<PhoenixApp>) -> Option<A
                 )
             }
         };
-        if selected {
-            selected_child = rows.len() + 1;
-        }
-        rows.push(
-            div().px(z(8.)).child(
-                div()
-                    .id(("ac", i))
-                    .tag({
-                        let label = main.clone();
-                        move || {
-                            let tag = format!("autocomplete-item-{i}");
-                            crate::automation::note_text(&tag, &label);
-                            tag
-                        }
-                    })
-                    .when(small, |d| d.px(z(8.)).py(z(4.)))
-                    .when(!small, |d| d.p(z(8.)))
-                    .rounded(z(3.))
-                    .flex()
-                    .items_center()
-                    .cursor_pointer()
-                    .when(selected, |d| d.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
-                    .hover(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
-                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(move |a, _, w, cx| accept(a, i, w, cx)))
-                    .text_size(z(14.))
-                    .line_height(z(16.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
-                    .child(div().flex_none().mr(z(8.)).child(lead))
-                    .child(
-                        div()
-                            .flex_shrink(1.)
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .child(main)
-                            .when_some(similar, |d, t| {
-                                d.child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::NORMAL).child(crate::t!("ac.similar", q = t)))
-                            }),
-                    )
-                    .when_some(hint, |d, h| {
-                        d.child(div().flex_1().ml(z(16.)).min_w_0().overflow_hidden().whitespace_nowrap().flex().justify_end().child(h))
-                    }),
-            )
-            .into_any_element(),
-        );
+        rows.push(phoenix_chat_ui::autocomplete_view::Row { lead, main, hint, similar, small, sticker: matches!(item, Item::Sticker { .. }) });
     }
-    let key = (a.items.len(), a.selected);
-    let handle = SCROLL.with(Clone::clone);
-    if LAST_SELECTED.with(|l| l.replace(Some(key))) != Some(key) {
-        handle.scroll_to_item(selected_child);
-    }
-    Some(
-        div()
-            .tag(|| "autocomplete".into())
-            .absolute()
-            .left(z(8.))
-            .right(z(16.))
-            .bottom(gpui::relative(1.))
-            .pb(z(8.))
-            .child(
-                div()
-                    .rounded(z(5.))
-                    .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-                    .shadow(crate::ui::inbox::popout_shadow())
-                    .occlude()
-                    .overflow_hidden()
-                    .child(
-                        div()
-                            .id("ac-scroller")
-                            .max_h(z(max_h.max(0.)))
-                            .overflow_y_scroll()
-                            .track_scroll(&handle)
-                            .flex()
-                            .flex_col()
-                            .pb(z(8.))
-                            .child(
-                                div()
-                                    .px(z(8.))
-                                    .py(z(12.))
-                                    .text_size(z(14.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
-                                    .child(title),
-                            )
-                            .children(rows),
-                    ),
-            )
-            .into_any_element(),
-    )
+    let (query, selected) = (a.query.clone(), a.selected);
+    Some(phoenix_chat_ui::autocomplete_view::popup(title, &query, rows, selected, max_h, accept, cx))
 }
 
 #[cfg(test)]
