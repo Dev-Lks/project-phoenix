@@ -94,9 +94,7 @@ fn mock_unreads() -> bool {
     std::env::var_os("PHX_MOCK_UNREADS").is_some() || std::env::var_os("PHX_AUTOMATION").is_some()
 }
 
-pub fn fixed_now() -> Option<i64> {
-    std::env::var("PHX_FIXED_NOW").ok()?.parse().ok()
-}
+pub use phoenix_i18n::stamps::fixed_now;
 
 pub fn now() -> i64 {
     fixed_now().unwrap_or_else(|| SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0))

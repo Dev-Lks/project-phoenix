@@ -26,7 +26,6 @@ mod events;
 mod init;
 mod members;
 mod resolver;
-mod time_fmt;
 mod frame;
 mod render;
 mod session;
@@ -59,25 +58,7 @@ const MAX_CACHED_CHANNELS: usize = 32;
 const MAX_BG_CHANNEL_MSGS: usize = 200;
 const FULL_HISTORY_CHANNELS: usize = 8;
 
-#[derive(Default)]
-pub struct ChannelMessages {
-    pub msgs: Vec<Message>,
-    pub rendered: Vec<RenderedMessage>,
-    pub loading: bool,
-    pub loaded_once: bool,
-    pub reached_start: bool,
-    pub detached: bool,
-    pub last_used: u64,
-}
-
-impl ChannelMessages {
-    pub fn index_of(&self, id: Id) -> Option<usize> {
-        match self.msgs.binary_search_by_key(&id.0, |m| m.id.0) {
-            Ok(i) if self.msgs[i].id == id => Some(i),
-            _ => self.msgs.iter().rposition(|m| m.id == id),
-        }
-    }
-}
+pub use phoenix_chat_ui::history::ChannelMessages;
 
 pub use crate::ui::switcher::Switcher;
 
@@ -129,8 +110,8 @@ pub struct PhoenixApp {
 }
 
 pub(crate) use resolver::Resolver;
-pub use time_fmt::format_time_full;
-pub(crate) use time_fmt::{format_day, format_time_short};
+pub use phoenix_i18n::stamps::format_time_full;
+pub(crate) use phoenix_i18n::stamps::{format_day, format_time_short};
 
 impl PhoenixApp {
     pub fn new(backend: Arc<dyn Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {

@@ -2,6 +2,7 @@ pub mod intl;
 pub mod languages;
 pub mod messages;
 pub mod remote;
+pub mod stamps;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

@@ -1,17 +1,55 @@
-use std::{cell::RefCell, collections::VecDeque};
-
-use gpui::{AsyncApp, Context, ListOffset, WeakEntity};
-
-use crate::{
-    app::PhoenixApp,
-    model::{ChannelKind, Id, Message},
+use std::{
+    cell::RefCell,
+    collections::HashSet,
 };
 
-const PRELOAD_CAP: usize = 24;
+use gpui::{AsyncApp, Context, ListOffset, WeakEntity};
+pub use phoenix_chat_ui::history::{PageResolver, hover_channel, hover_guild, preload, render_page, warm_recent};
+use phoenix_chat_ui::history::{HistoryHost, link_ids, mention_ids};
+use phoenix_text::markdown::MentionResolver;
+
+use crate::{
+    app::{ChannelMessages, PhoenixApp},
+    grouping,
+    model::{ChannelKind, Id, Message},
+    richtext::RenderedMessage,
+};
 
 thread_local! {
-    static PRELOADED: RefCell<VecDeque<Id>> = const { RefCell::new(VecDeque::new()) };
     static ASKED_CHANNELS: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
+}
+
+impl HistoryHost for PhoenixApp {
+    fn history_backend(&self) -> &std::sync::Arc<dyn crate::backend::Backend> {
+        &self.backend
+    }
+    fn selected_channel(&self) -> Option<Id> {
+        self.sel.channel
+    }
+    fn selected_guild(&self) -> Option<Id> {
+        self.sel.guild
+    }
+    fn is_last_channel(&self, id: Id) -> bool {
+        self.sel.last_channel.values().any(|c| *c == id)
+    }
+    fn channel_kind(&self, id: Id) -> Option<ChannelKind> {
+        self.channels.get(&id).map(|c| c.kind)
+    }
+    fn guild_target(&self, guild: Option<Id>) -> Option<Id> {
+        PhoenixApp::guild_target(self, guild)
+    }
+    fn history(&self, id: Id) -> Option<&ChannelMessages> {
+        self.messages.get(&id)
+    }
+    fn history_entry(&mut self, id: Id) -> &mut ChannelMessages {
+        self.messages.entry(id).or_default()
+    }
+    fn drop_history(&mut self, id: Id) {
+        self.messages.remove(&id);
+    }
+    fn load_first_page(&mut self, id: Id, cx: &mut Context<Self>) {
+        load_first_page(self, id, cx);
+    }
 }
 
 pub(crate) fn unknown_channel_mentions(app: &PhoenixApp, msgs: &[Message]) -> Vec<u64> {
@@ -84,80 +122,6 @@ fn replace_page(app: &mut PhoenixApp, channel: Id, msgs: Vec<Message>, rendered:
     }
 }
 
-fn preload_off() -> bool {
-    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *OFF.get_or_init(|| std::env::var_os("PHX_NO_PRELOAD").is_some())
-}
-
-fn preloadable(app: &PhoenixApp, id: Id) -> bool {
-    !preload_off()
-        && app.sel.channel != Some(id)
-        && app.channels.get(&id).is_some_and(|c| matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement))
-        && !app.messages.get(&id).is_some_and(|e| e.loaded_once || e.loading)
-}
-
-pub fn preload(app: &mut PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
-    if !preloadable(app, id) {
-        return;
-    }
-    app.messages.entry(id).or_default().loading = true;
-    load_first_page(app, id, cx);
-    let evicted = PRELOADED.with_borrow_mut(|q| {
-        q.retain(|c| *c != id);
-        q.push_back(id);
-        if q.len() > PRELOAD_CAP { q.pop_front() } else { None }
-    });
-    if let Some(old) = evicted
-        && app.sel.channel != Some(old)
-        && !app.sel.last_channel.values().any(|c| *c == old)
-        && app.messages.get(&old).is_some_and(|e| !e.loading && !e.detached && e.msgs.len() <= 50)
-    {
-        app.messages.remove(&old);
-    }
-}
-
-pub fn hover_channel(app: &mut PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
-    if preload_off() {
-        app.backend.prefetch_messages(id);
-        return;
-    }
-    if !preloadable(app, id) {
-        return;
-    }
-    if app.backend.has_cached_messages(id) {
-        preload(app, id, cx);
-    } else {
-        app.backend.prefetch_messages(id);
-    }
-}
-
-pub fn hover_guild(app: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
-    if preload_off() || app.sel.guild == Some(guild) {
-        return;
-    }
-    if let Some(id) = app.guild_target(Some(guild)) {
-        hover_channel(app, id, cx);
-    }
-}
-
-pub fn warm_recent(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    if preload_off() {
-        return;
-    }
-    let backend = app.backend.clone();
-    cx.spawn(async move |this, cx| {
-        cx.background_executor().timer(std::time::Duration::from_millis(1500)).await;
-        let ids = cx.background_executor().spawn(async move { backend.recent_cached_channels(8) }).await;
-        for id in ids {
-            if this.update(cx, |a, cx| preload(a, id, cx)).is_err() {
-                return;
-            }
-            cx.background_executor().timer(std::time::Duration::from_millis(150)).await;
-        }
-    })
-    .detach();
-}
-
 async fn layout(this: &WeakEntity<PhoenixApp>, cx: &mut AsyncApp, msgs: Vec<Message>) -> Option<(Vec<Message>, Vec<RenderedMessage>)> {
     let (resolver, me, off, revealed) = this
         .update(cx, |a, _| {
@@ -179,91 +143,6 @@ async fn layout(this: &WeakEntity<PhoenixApp>, cx: &mut AsyncApp, msgs: Vec<Mess
     let out = rx.await.ok()?;
     crate::perf::span("page_layout_bg", t0);
     Some(out)
-}
-
-use std::collections::{HashMap, HashSet};
-
-use crate::{grouping, markdown::{MentionResolver, SoundboardMention}, richtext::{self, RenderedMessage}};
-
-#[derive(Default)]
-pub struct PageResolver {
-    users: HashMap<u64, String>,
-    channels: HashMap<u64, String>,
-    mention_channels: HashMap<u64, crate::markdown::MentionChannel>,
-    roles: HashMap<u64, (String, Option<u32>, bool)>,
-    sounds: HashMap<(u64, u64), SoundboardMention>,
-    current_guild: Option<u64>,
-    link_channels: HashMap<u64, crate::markdown::LinkChannel>,
-    link_guilds: HashMap<u64, crate::markdown::LinkGuild>,
-}
-
-impl MentionResolver for PageResolver {
-    fn user(&self, id: u64) -> Option<String> {
-        self.users.get(&id).cloned()
-    }
-    fn channel(&self, id: u64) -> Option<String> {
-        self.channels.get(&id).cloned()
-    }
-    fn mention_channel(&self, id: u64) -> Option<crate::markdown::MentionChannel> {
-        self.mention_channels.get(&id).copied()
-    }
-    fn role(&self, id: u64) -> Option<String> {
-        self.roles.get(&id).map(|r| r.0.clone())
-    }
-    fn role_color(&self, id: u64) -> Option<u32> {
-        self.roles.get(&id).and_then(|r| r.1)
-    }
-    fn has_role(&self, id: u64) -> bool {
-        self.roles.get(&id).is_some_and(|r| r.2)
-    }
-    fn current_guild(&self) -> Option<u64> {
-        self.current_guild
-    }
-    fn link_channel(&self, id: u64) -> Option<crate::markdown::LinkChannel> {
-        self.link_channels.get(&id).cloned()
-    }
-    fn link_guild(&self, id: u64) -> Option<crate::markdown::LinkGuild> {
-        self.link_guilds.get(&id).cloned()
-    }
-    fn soundboard(&self, guild_id: u64, sound_id: u64) -> Option<SoundboardMention> {
-        self.sounds.get(&(guild_id, sound_id)).or_else(|| self.sounds.get(&(0, sound_id))).cloned()
-    }
-}
-
-fn link_ids(text: &str, guilds: &mut HashSet<u64>, channels: &mut HashSet<u64>) {
-    for (i, _) in text.match_indices("https://") {
-        if let Some(m) = crate::markdown::channel_link::match_url(&text[i..]) {
-            if let Some(g) = m.guild {
-                guilds.insert(g);
-            }
-            if let Some(c) = m.channel {
-                channels.insert(c);
-            }
-        }
-    }
-}
-
-fn mention_ids(text: &str, users: &mut HashSet<u64>, roles: &mut HashSet<u64>, channels: &mut HashSet<u64>) {
-    for (i, _) in text.match_indices('<') {
-        let rest = &text[i + 1..];
-        let (set, body) = if let Some(b) = rest.strip_prefix("@&") {
-            (&mut *roles, b)
-        } else if let Some(b) = rest.strip_prefix("@!") {
-            (&mut *users, b)
-        } else if let Some(b) = rest.strip_prefix('@') {
-            (&mut *users, b)
-        } else if let Some(b) = rest.strip_prefix('#') {
-            (&mut *channels, b)
-        } else {
-            continue;
-        };
-        let digits: &str = &body[..body.find(|c: char| !c.is_ascii_digit()).unwrap_or(body.len())];
-        if body[digits.len()..].starts_with('>')
-            && let Ok(id) = digits.parse()
-        {
-            set.insert(id);
-        }
-    }
 }
 
 pub fn page_resolver(app: &PhoenixApp, msgs: &[Message]) -> PageResolver {
@@ -319,83 +198,6 @@ pub fn page_resolver(app: &PhoenixApp, msgs: &[Message]) -> PageResolver {
         }
     }
     out
-}
-
-struct MessagePageResolver<'a> {
-    base: &'a PageResolver,
-    sounds: &'a [crate::model::SoundboardSound],
-}
-
-impl MentionResolver for MessagePageResolver<'_> {
-    fn user(&self, id: u64) -> Option<String> {
-        self.base.user(id)
-    }
-    fn channel(&self, id: u64) -> Option<String> {
-        self.base.channel(id)
-    }
-    fn mention_channel(&self, id: u64) -> Option<crate::markdown::MentionChannel> {
-        self.base.mention_channel(id)
-    }
-    fn role(&self, id: u64) -> Option<String> {
-        self.base.role(id)
-    }
-    fn role_color(&self, id: u64) -> Option<u32> {
-        self.base.role_color(id)
-    }
-    fn has_role(&self, id: u64) -> bool {
-        self.base.has_role(id)
-    }
-    fn current_guild(&self) -> Option<u64> {
-        self.base.current_guild()
-    }
-    fn link_channel(&self, id: u64) -> Option<crate::markdown::LinkChannel> {
-        self.base.link_channel(id)
-    }
-    fn link_guild(&self, id: u64) -> Option<crate::markdown::LinkGuild> {
-        self.base.link_guild(id)
-    }
-    fn soundboard(&self, guild_id: u64, sound_id: u64) -> Option<SoundboardMention> {
-        self.sounds
-            .iter()
-            .find(|s| s.id.0 == sound_id && (guild_id == 0 || s.guild.is_none_or(|g| g.0 == guild_id)))
-            .map(|sound| SoundboardMention {
-                name: sound.name.as_ref().map(ToString::to_string).filter(|n| !n.is_empty()).unwrap_or_else(|| "Unknown".into()),
-                emoji_name: sound.emoji_name.as_ref().map(ToString::to_string),
-            })
-            .or_else(|| self.base.soundboard(guild_id, sound_id))
-    }
-}
-
-pub fn render_page(
-    msgs: &[Message],
-    resolver: &PageResolver,
-    me: Id,
-    utc_offset: i64,
-    revealed: &HashSet<(Id, usize)>,
-) -> Vec<RenderedMessage> {
-    (0..msgs.len())
-        .map(|i| {
-            let (m, prev) = (&msgs[i], i.checked_sub(1).map(|p| &msgs[p]));
-            let message_resolver = MessagePageResolver {
-                base: resolver,
-                sounds: &m.soundboard_sounds,
-            };
-            let rev = |s: usize| revealed.contains(&(m.id, s));
-            let (parsed, blocks, mentions_me, preview, preview_mentions) = richtext::build(&m.content, &message_resolver, me, &rev);
-            RenderedMessage {
-                group_start: grouping::starts_group(prev, m, utc_offset),
-                day_divider: (prev.is_none() || grouping::day_divider(prev, m, utc_offset))
-                    .then(|| crate::app::format_day(m.timestamp)),
-                time_full: crate::app::format_time_full(m.timestamp),
-                time_short: crate::app::format_time_short(m.timestamp),
-                blocks,
-                mentions_me,
-                preview,
-                preview_mentions,
-                parsed,
-            }
-        })
-        .collect()
 }
 
 pub fn load_first_page(app: &PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
