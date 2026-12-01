@@ -1,5 +1,6 @@
 pub use phoenix_home_ui::add_friend;
 pub mod data;
+mod home_host;
 pub mod friends;
 pub mod nitro;
 pub mod requests;
