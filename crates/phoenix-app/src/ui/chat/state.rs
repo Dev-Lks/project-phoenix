@@ -1092,7 +1092,6 @@ impl<T: Send + 'static> DetachChat for crate::backend::BoxFuture<T> {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
 
