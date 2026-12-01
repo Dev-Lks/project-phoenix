@@ -3,5 +3,7 @@ pub mod prefs;
 pub mod parts;
 pub mod gif;
 pub mod grid;
+pub mod host;
 pub mod state;
 pub mod sound;
+pub mod soundboard_view;

@@ -1,16 +1,19 @@
 # phoenix-pickers-ui
 
-Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search and picker preferences.
+Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search, picker preferences and the soundboard popout.
 
 ## Contents
 
-`grid.rs`, `item.rs`, `gif.rs`, `parts.rs`, `prefs.rs`, `state.rs`.
+`grid.rs`, `item.rs`, `gif.rs`, `parts.rs`, `prefs.rs`, `state.rs`, `sound.rs`, `soundboard_view.rs` (soundboard popout, call and panel buttons), `host.rs`.
+
+## Host
+
+`host::PickersHost` is what the app implements for the pickers (guild list, voice guild, sound playback, favorites, menus). Views are generic over `H: PickersHost`; `host::with_host` runs a closure on the host entity stored in the `Pickers` global. The app keeps the impl and the data loading (`ui/pickers/soundboard.rs`).
 
 ## Dependencies
 
-- Uses: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
+- Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
 - Used by: `phoenix-app`.
-- Dev-only: `phoenix-api`.
 
 ## Testing
 

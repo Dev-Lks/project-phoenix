@@ -14,13 +14,9 @@ use gpui::{
     AnyElement, App, Context, Entity, FontWeight, Keystroke, ListState, ParentElement, Pixels,
     SharedString, Styled, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::input::{InputEvent, InputState};
 
-use crate::{
-    app::PhoenixApp,
-    assets::Icon,
-    ui::{self, icon},
-};
+use crate::{app::PhoenixApp, ui};
 
 pub use grid::{Grid, PickItem};
 pub use prefs::Prefs;
@@ -484,8 +480,7 @@ pub(crate) fn detach<T: Send + 'static>(fut: crate::backend::BoxFuture<T>, cx: &
 }
 
 pub(crate) fn with_app(cx: &mut App, window: &mut Window, f: impl FnOnce(&mut PhoenixApp, &mut Window, &mut Context<PhoenixApp>)) {
-    let Some(app) = cx.try_global::<Pickers>().and_then(|p| p.app.upgrade()).and_then(|a| a.downcast::<PhoenixApp>().ok()) else { return };
-    app.update(cx, |a, cx| f(a, window, cx));
+    phoenix_pickers_ui::host::with_host(cx, window, f);
 }
 
 fn cacheable(t: EmojiTarget) -> bool {
@@ -588,7 +583,7 @@ pub const PICKER_H: f32 = 486.;
 pub const PICKER_H_NO_TABS: f32 = 440.;
 
 pub(crate) use crate::theme::generated::idx;
-pub(crate) use phoenix_pickers_ui::parts::{empty_state, section_header, svg_asset, tk};
+pub(crate) use phoenix_pickers_ui::parts::{empty_state, search_box, section_header, svg_asset, tk};
 
 fn render_picker(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let op = cx.global::<Pickers>().open.as_ref()?;
@@ -714,26 +709,6 @@ fn render_picker(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoenix
             )
             .into_any_element(),
     )
-}
-
-pub(crate) fn search_box(input: &Entity<InputState>) -> gpui::Div {
-    div()
-        .flex_1()
-        .min_w_0()
-        .h(px(40.))
-        .pl(px(4.))
-        .pr(px(12.))
-        .gap(px(4.))
-        .rounded(px(8.))
-        .bg(tk(idx::INPUT_BACKGROUND_DEFAULT))
-        .border_2()
-        .border_color(tk(idx::INPUT_BORDER_ACTIVE))
-        .flex()
-        .items_center()
-        .text_size(px(16.))
-        .text_color(tk(idx::TEXT_DEFAULT))
-        .child(div().size(px(30.)).flex_none().flex().items_center().justify_center().child(icon(Icon::Search, 16., tk(idx::TEXT_DEFAULT))))
-        .child(div().flex_1().min_w_0().child(Input::new(input).appearance(false).bordered(false).px(px(0.)).text_size(px(16.)).line_height(px(20.))))
 }
 
 fn add_emoji_button() -> impl IntoElement {

@@ -96,3 +96,23 @@ fn lottie_name(name: SharedString, size: f32) -> AnyElement {
         .child(name)
         .into_any_element()
 }
+
+pub fn search_box(input: &gpui::Entity<gpui_component::input::InputState>) -> gpui::Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .h(px(40.))
+        .pl(px(4.))
+        .pr(px(12.))
+        .gap(px(4.))
+        .rounded(px(8.))
+        .bg(tk(idx::INPUT_BACKGROUND_DEFAULT))
+        .border_2()
+        .border_color(tk(idx::INPUT_BORDER_ACTIVE))
+        .flex()
+        .items_center()
+        .text_size(px(16.))
+        .text_color(tk(idx::TEXT_DEFAULT))
+        .child(div().size(px(30.)).flex_none().flex().items_center().justify_center().child(icon(Icon::Search, 16., tk(idx::TEXT_DEFAULT))))
+        .child(div().flex_1().min_w_0().child(gpui_component::input::Input::new(input).appearance(false).bordered(false).px(px(0.)).text_size(px(16.)).line_height(px(20.))))
+}
