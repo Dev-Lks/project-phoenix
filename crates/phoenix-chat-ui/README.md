@@ -18,3 +18,8 @@ Has unit tests next to the code. Builds and tests go through the integrator (`ph
 ## Owner zone
 
 Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+
+## Host traits
+
+- `system_view::SysHost: AppHost` renders system message lines (author chip, links, bot tag).
+- `message_menu::MenuHost: SysHost` builds the message context menu. The app supplies data it alone owns (emoji grid, app commands, interaction info, developer/media/link tail) and the action callbacks; the item order and visibility rules live in `message_menu.rs`.

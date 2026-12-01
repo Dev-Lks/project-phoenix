@@ -14,6 +14,7 @@ pub mod game_mention;
 pub mod icons;
 pub mod message_components;
 pub mod page_scroll;
+pub mod message_menu;
 pub mod panels;
 pub mod reactions;
 pub mod reply;

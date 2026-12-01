@@ -14,7 +14,6 @@ use super::{
 };
 use crate::{
     app::{PhoenixApp, format_time_full, format_time_short},
-    assets::Icon,
     model::Message,
     theme::{c, z},
     ui::{avatar, context_menu},
@@ -23,7 +22,7 @@ use crate::{
 pub fn overlays(app: &PhoenixApp, _window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
     let mut out = Vec::new();
     if let Some(m) = app.chat.menu {
-        out.push(message_menu(app, m, cx));
+        out.push(phoenix_chat_ui::message_menu::message_menu(app, m, cx));
     }
     if let Some((ch, id)) = app.chat.confirm_delete {
         out.push(delete_modal(app, ch, id, cx));
@@ -187,220 +186,58 @@ pub fn details_items(t: &MenuItemTarget, msg: crate::model::Id) -> Vec<context_m
     out
 }
 
-fn message_menu(app: &PhoenixApp, m: super::state::MenuState, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    use context_menu::MenuItem;
-    let e = cx.entity();
-    let (ch, id) = (m.channel, m.msg);
-    let msg = app.messages.get(&ch).and_then(|x| x.msgs.iter().find(|x| x.id == id));
-    let own = msg.is_some_and(|x| x.author == app.me.id);
-    let pinned = msg.is_some_and(|x| x.pinned);
-    let has_text = msg.is_some_and(|x| !x.content.is_empty());
-    let ic = |i: ChatIcon| Some(i.path());
-    if let Some(local) = msg.filter(|x| super::pending::is_local(x)) {
-        let mut items = Vec::new();
-        if has_text {
-            let ee = e.clone();
-            items.push(MenuItem::action(crate::t!("msg.copy_text"), ic(ChatIcon::Copy), move |_, _, cx| {
-                ee.update(cx, |a, cx| a.copy_message_text(ch, id, cx))
-            }));
-        }
-        if local.send_state == crate::model::SendState::Failed {
-            let ee = e.clone();
-            items.push(MenuItem::action(crate::t!("msg.resend"), ic(ChatIcon::Retry), move |_, _, cx| {
-                ee.update(cx, |a, cx| {
-                    a.chat.menu = None;
-                    a.retry_send(ch, id, cx)
-                })
-            }));
-        }
-        if local.send_state != crate::model::SendState::Sending {
-            items.push(MenuItem::Separator);
-            let ee = e.clone();
-            items.push(MenuItem::danger(crate::t!("msg.delete"), ic(ChatIcon::Trash), move |_, _, cx| {
-                ee.update(cx, |a, cx| {
-                    a.chat.menu = None;
-                    a.discard_local(ch, id, cx)
-                })
-            }));
-        }
-        let ed = e.clone();
-        let dismiss: context_menu::Dismiss = Rc::new(move |_, cx| {
-            ed.update(cx, |a, cx| {
-                a.chat.menu = None;
-                cx.notify();
-            })
-        });
-        return context_menu::render(m.pos, items, dismiss);
+impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
+    fn menu_message(&self, channel: crate::model::Id, msg: crate::model::Id) -> Option<&Message> {
+        self.messages.get(&channel).and_then(|x| x.msgs.iter().find(|x| x.id == msg))
     }
 
-    let has_reactions = msg.is_some_and(|x| !x.reactions.is_empty());
-    let in_guild = app.channels.get(&ch).is_some_and(|c| c.guild.is_some());
-    let mut strip = div().flex().items_center().gap(z(4.)).p(z(8.));
-    let guild = app.channels.get(&ch).and_then(|c| c.guild);
-    for (i, q) in app.chat.quick_reactions_for(guild, app.backend.has_premium(), 4).into_iter().enumerate() {
-        let e = e.clone();
-        strip = strip.child(div().flex_1().min_w_0().flex().justify_center().child(
-            div()
-                .id(("menu-quick", i))
-                .flex_none()
-                .size(z(44.))
-                .rounded(z(8.))
-                .bg(crate::ui::chat::tk(crate::theme::generated::idx::BACKGROUND_MOD_SUBTLE))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .hover(|s| s.bg(crate::ui::chat::tk(crate::theme::generated::idx::BACKGROUND_MOD_NORMAL)))
-                .child(crate::media::emoji::emoji_element(&q.emoji, 20.))
-                .on_click(move |_, _, cx| {
-                    e.update(cx, |a, cx| {
+    fn menu_is_local(msg: &Message) -> bool {
+        super::pending::is_local(msg)
+    }
+
+    fn menu_can_edit(&self, msg: &Message) -> bool {
+        self.can_edit(msg)
+    }
+
+    fn menu_quick_reactions(&self, guild: Option<crate::model::Id>) -> Vec<phoenix_chat_ui::state::QuickReaction> {
+        self.chat.quick_reactions_for(guild, self.backend.has_premium(), 4)
+    }
+
+    fn menu_reaction_items(&self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) -> Vec<context_menu::MenuItem> {
+        use context_menu::MenuItem;
+        let e = cx.entity();
+        crate::ui::pickers::grid::build(self, "", true, cx)
+            .items
+            .into_iter()
+            .take(12)
+            .map(|it| {
+                use crate::ui::pickers::grid::PickItem;
+                let (token, eid): (gpui::SharedString, _) = match &it {
+                    PickItem::Unicode(ix) => (crate::ui::pickers::emoji::glyph(*ix).into(), None),
+                    PickItem::Custom(em) => (em.token().into(), Some(em.id)),
+                };
+                let label: gpui::SharedString = format!(":{}:", it.name()).into();
+                let icon: gpui::SharedString = format!("{}{token}", context_menu::EMOJI_ICON).into();
+                let ee = e.clone();
+                MenuItem::action(label, Some(icon), move |_, _, cx| {
+                    let token = token.clone();
+                    ee.update(cx, |a, cx| {
                         a.chat.menu = None;
-                        a.react_with(ch, id, q.emoji.clone(), q.id, cx);
+                        a.react_with(ch, id, token, eid, cx)
                     })
-                }),
-        ));
-    }
-    let mut items = Vec::new();
-    if let Some(sel) = super::selection::selected_text() {
-        items.push(MenuItem::action(crate::t!("ta.copy"), None, |_, _, cx| {
-            super::selection::copy(cx);
-        }).with_shortcut("Ctrl+C"));
-        items.push(MenuItem::Separator);
-        let url = super::selection::google_url(&sel);
-        items.push(MenuItem::action(crate::t!("msg.search_google"), Some(crate::icons::path("search")), move |_, _, cx| cx.open_url(&url)));
-        items.push(MenuItem::Separator);
-    } else {
-        items.push(MenuItem::Custom(strip.into_any_element()));
-    }
-    let mut frequent: Vec<MenuItem> = crate::ui::pickers::grid::build(app, "", true, cx)
-        .items
-        .into_iter()
-        .take(12)
-        .map(|it| {
-            use crate::ui::pickers::grid::PickItem;
-            let (token, eid): (gpui::SharedString, _) = match &it {
-                PickItem::Unicode(ix) => (crate::ui::pickers::emoji::glyph(*ix).into(), None),
-                PickItem::Custom(em) => (em.token().into(), Some(em.id)),
-            };
-            let label: gpui::SharedString = format!(":{}:", it.name()).into();
-            let icon: gpui::SharedString = format!("{}{token}", context_menu::EMOJI_ICON).into();
-            let ee = e.clone();
-            MenuItem::action(label, Some(icon), move |_, _, cx| {
-                let token = token.clone();
-                ee.update(cx, |a, cx| {
-                    a.chat.menu = None;
-                    a.react_with(ch, id, token, eid, cx)
                 })
             })
-        })
-        .collect();
-    if !frequent.is_empty() {
-        frequent.push(MenuItem::Separator);
+            .collect()
     }
-    let ee = e.clone();
-    frequent.push(MenuItem::action(crate::t!("msg.view_more"), ic(ChatIcon::AddReaction), move |_, _, cx| {
-        ee.update(cx, |a, cx| a.open_emoji_picker(EmojiTarget::Reaction { channel: ch, msg: id }, cx))
-    }));
-    items.push(MenuItem::Submenu { label: crate::t!("msg.add_reaction"), items: frequent, icon: ic(ChatIcon::AddReaction), subtext: None, danger: false, on_click: None });
-    if has_reactions {
-        let ee = e.clone();
-        items.push(MenuItem::action(crate::t!("msg.view_reactions"), Some(crate::icons::path("menu/view-reactions")), move |_, _, cx| {
-            ee.update(cx, |a, cx| {
-                a.chat.menu = None;
-                a.open_reactions(ch, id, 0, cx)
-            })
-        }));
-    }
-    let rules = type_rules(msg.map_or(0, wire_type));
-    let voice_file = msg
-        .filter(|m| m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0)
-        .and_then(|m| m.attachments.first())
-        .map(|a| a.url.clone());
-    let editable = msg.is_some_and(|m| app.can_edit(m));
-    let threadable = rules.thread && in_guild && msg.is_some_and(|m| m.thread.is_none());
-    let forwardable = rules.forward && voice_file.is_none();
-    if editable || rules.reply || forwardable || threadable {
-        items.push(MenuItem::Separator);
-        if editable {
-            let ee = e.clone();
-            items.push(MenuItem::action(crate::t!("msg.edit"), ic(ChatIcon::Edit), move |_, w, cx| {
-                ee.update(cx, |a, cx| a.start_edit(id, w, cx))
-            }));
+
+    fn menu_app_items(&self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) -> Vec<context_menu::MenuItem> {
+        if self.sel.channel != Some(ch) {
+            return Vec::new();
         }
-        if rules.reply {
-            let ee = e.clone();
-            items.push(MenuItem::action(crate::t!("msg.reply"), Some(Icon::Reply.path()), move |_, w, cx| {
-                ee.update(cx, |a, cx| a.start_reply(id, w, cx))
-            }));
-        }
-        if forwardable {
-            let ee = e.clone();
-            items.push(MenuItem::action(crate::t!("msg.forward"), Some(crate::icons::path("chat/forwarded")), move |_, _, cx| {
-                ee.update(cx, |a, cx| a.open_forward(ch, id, cx))
-            }));
-        }
-        if threadable {
-            let ee = e.clone();
-            items.push(MenuItem::action(crate::t!("msg.create_thread"), Some(crate::icons::path("chat/thread")), move |_, w, cx| {
-                ee.update(cx, |a, cx| a.open_create_thread_from(ch, id, w, cx))
-            }));
-        }
-    }
-    items.push(MenuItem::Separator);
-    if has_text {
-        let ee = e.clone();
-        items.push(MenuItem::action(crate::t!("msg.copy_text"), ic(ChatIcon::Copy), move |_, _, cx| {
-            ee.update(cx, |a, cx| a.copy_message_text(ch, id, cx))
-        }));
-    }
-    let guild = app.channels.get(&ch).and_then(|c| c.guild);
-    let manage = crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES);
-    if rules.pin && (guild.is_none() || crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES | (1 << 51))) {
-        let ee = e.clone();
-        items.push(MenuItem::action(
-            if pinned { crate::t!("msg.unpin") } else { crate::t!("msg.pin") },
-            Some(Icon::Pin.path()),
-            move |ev, _, cx| {
-                let skip = ev.modifiers().shift;
-                ee.update(cx, |a, cx| a.request_pin(ch, id, skip, cx))
-            },
-        ));
-    }
-    let ee = e.clone();
-    items.push(MenuItem::action(crate::t!("msg.bookmark"), Some(crate::icons::path("menu/bookmark")), move |_, _, cx| {
-        ee.update(cx, |a, cx| {
-            a.chat.menu = None;
-            a.save_message(ch, id, cx)
-        })
-    }));
-    let mut reminders: Vec<MenuItem> = crate::actions::message::REMINDERS
-        .iter()
-        .map(|&(k, secs)| {
-            let ee = e.clone();
-            MenuItem::action(crate::t!(k), None, move |_, _, cx| {
-                ee.update(cx, |a, cx| a.remind_message(ch, id, crate::actions::message::due_for(secs), cx))
-            })
-        })
-        .collect();
-    if let Some(due) = crate::actions::message::next_monday_9am(chrono::Local::now()) {
-        let ee = e.clone();
-        reminders.push(MenuItem::action(crate::t!("msg.remind.monday"), None, move |_, _, cx| {
-            ee.update(cx, |a, cx| a.remind_message(ch, id, due, cx))
-        }));
-    }
-    let ee = e.clone();
-    reminders.push(MenuItem::action(crate::t!("msg.remind.custom"), None, move |_, _, cx| {
-        ee.update(cx, |a, cx| a.open_custom_reminder(ch, id, cx))
-    }));
-    items.push(MenuItem::submenu_with_icon(crate::t!("msg.remind"), "inbox/clock", reminders));
-    if app.sel.channel == Some(ch) {
-        super::slash::ensure_loaded(app, cx);
-    }
-    let cmds = if app.sel.channel == Some(ch) { super::slash::message_commands(app, cx) } else { Vec::new() };
-    let apps: Vec<MenuItem> = if cmds.is_empty() {
-        vec![MenuItem::disabled(crate::t!("menu.apps_none"), None)]
-    } else {
-        cmds.into_iter()
+        super::slash::ensure_loaded(self, cx);
+        let e = cx.entity();
+        super::slash::message_commands(self, cx)
+            .into_iter()
             .map(|c| {
                 let ee = e.clone();
                 let icon = super::slash::app_icon(&c, 20.);
@@ -412,131 +249,142 @@ fn message_menu(app: &PhoenixApp, m: super::state::MenuState, cx: &mut Context<P
                         super::slash::run_message_command(a, c, ch, id, cx)
                     })
                 });
-                MenuItem::leading(label, icon, None, Some(run))
+                context_menu::MenuItem::leading(label, icon, None, Some(run))
             })
             .collect()
-    };
-    items.push(MenuItem::submenu_with_icon(crate::t!("menu.apps"), "apps", apps));
-    let ee = e.clone();
-    items.push(MenuItem::action(crate::t!("msg.mark_unread"), ic(ChatIcon::Unread), move |_, _, cx| {
-        ee.update(cx, |a, cx| a.mark_unread_from(ch, id, cx))
-    }));
-    if let Some(g) = guild.filter(|_| rules.configure && crate::actions::has(app, guild, crate::actions::MANAGE_GUILD)) {
-        let ee = e.clone();
-        items.push(MenuItem::action(crate::t!("tb.configure"), Some(crate::icons::path("help")), move |_, _, cx| {
-            ee.update(cx, |a, cx| {
-                a.chat.menu = None;
-                a.open_server_settings(g, crate::ui::modals::server_settings::section_index("menu.gs.engagement"), cx)
-            })
-        }));
     }
-    let ee = e.clone();
-    items.push(MenuItem::action(crate::t!("msg.copy_link"), ic(ChatIcon::Link), move |_, _, cx| {
-        ee.update(cx, |a, cx| a.copy_message_link(ch, id, cx))
-    }));
-    if msg.is_some_and(|m| !m.content.is_empty()) {
-        let ee = e.clone();
-        let label = if crate::tts::speaking(ch, id) { crate::t!("tts.stop") } else { crate::t!("msg.speak") };
-        items.push(MenuItem::action(label, Some(crate::icons::path("menu/speak")), move |_, _, cx| {
-            ee.update(cx, |a, cx| {
-                a.chat.menu = None;
-                crate::tts::toggle_message(a, ch, id, cx)
-            })
-        }));
-    }
-    items.push(MenuItem::Separator);
-    if has_reactions && manage {
-        let emojis: Vec<MenuItem> = msg
-            .map(|m| m.reactions.clone())
-            .unwrap_or_default()
-            .into_iter()
-            .map(|r| {
-                let ee = e.clone();
-                let label: gpui::SharedString = format!("{} {}", r.emoji, r.count).into();
-                MenuItem::action(label, None, move |_, _, cx| ee.update(cx, |a, cx| a.remove_reactions(ch, id, Some(r.clone()), cx)))
-            })
-            .collect();
-        items.push(MenuItem::submenu_with_icon(crate::t!("msg.remove_emoji_reactions"), "menu/remove-reactions", emojis).as_danger());
-        let ee = e.clone();
-        items.push(MenuItem::danger(crate::t!("msg.remove_all_reactions"), Some(crate::icons::path("menu/remove-all-reactions")), move |_, _, cx| {
-            ee.update(cx, |a, cx| a.remove_reactions(ch, id, None, cx))
-        }));
-    }
-    if (own || manage) && rules.delete {
-        let ee = e.clone();
-        items.push(MenuItem::danger(crate::t!("msg.delete"), ic(ChatIcon::Trash), move |ev, _, cx| {
-            let skip = ev.modifiers().shift;
-            ee.update(cx, |a, cx| a.request_delete(ch, id, skip, cx))
-        }));
-    }
-    if !own && rules.report {
-        let ee = e.clone();
-        items.push(MenuItem::danger(crate::t!("msg.report"), Some(crate::icons::path("flag")), move |_, _, cx| {
-            ee.update(cx, |a, cx| a.report_message(ch, id, cx))
-        }));
-    }
-    if let Some(info) = crate::commands::store::interaction_info(id) {
+
+    fn menu_interaction_item(&self, id: crate::model::Id, e: &Entity<Self>) -> Option<context_menu::MenuItem> {
+        use context_menu::MenuItem;
+        let info = crate::commands::store::interaction_info(id)?;
         let installed = crate::t!("msg.interaction_installed", app = info.app_name.clone());
-        let profile = |u: crate::model::Id| -> crate::ui::context_menu::Handler {
+        let profile = |u: crate::model::Id| -> context_menu::Handler {
             let ee = e.clone();
             Rc::new(move |_, _, cx| ee.update(cx, |a, cx| a.open_profile_modal(u, cx)))
         };
         let mut sub = Vec::new();
-        if let Some(g) = info.guild_owner.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
+        if let Some(g) = info.guild_owner.and_then(|g| self.guilds.iter().find(|x| x.id == g)) {
             let icon = crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 18.);
             sub.push(MenuItem::leading(g.name.clone(), icon, Some(installed), None));
-        } else if let Some(u) = info.user_owner.and_then(|u| app.users.get(&u)) {
+        } else if let Some(u) = info.user_owner.and_then(|u| self.users.get(&u)) {
             sub.push(MenuItem::leading(u.name.clone(), crate::ui::avatar(Some(u), 18.), Some(installed), Some(profile(u.id))));
         }
         if let Some(u) = info.user.as_ref() {
-            let known = app.users.get(&u.id).unwrap_or(u);
+            let known = self.users.get(&u.id).unwrap_or(u);
             sub.push(MenuItem::leading(known.name.clone(), crate::ui::avatar(Some(known), 18.), Some(crate::t!("msg.interaction_triggered")), Some(profile(u.id))));
         }
-        items.push(MenuItem::submenu_with_icon(crate::t!("msg.view_interaction_info"), "info", sub));
+        Some(MenuItem::submenu_with_icon(crate::t!("msg.view_interaction_info"), "info", sub))
     }
-    let target = MENU_ITEM.with(|m| m.borrow().1.clone());
-    let favorite = target.as_ref().and_then(|t| favorite_item(&e, t, cx));
-    let details = target.filter(|t| t.id != 0 && app.prefs.synced.developer_mode);
-    if app.prefs.synced.developer_mode {
-        items.push(MenuItem::Separator);
-        match &details {
-            Some(t) => items.push(MenuItem::submenu_with_icon(crate::t!("msg.details"), "info", details_items(t, id))),
-            None => items.push(MenuItem::action(crate::t!("msg.copy_id"), ic(ChatIcon::IdBadge), move |_, _, cx| {
-                cx.write_to_clipboard(gpui::ClipboardItem::new_string(id.0.to_string()))
-            })),
+
+    fn menu_tail_items(&self, id: crate::model::Id, voice_file: Option<SharedString>, cx: &mut Context<Self>) -> Vec<context_menu::MenuItem> {
+        use context_menu::MenuItem;
+        let e = cx.entity();
+        let mut items = Vec::new();
+        let target = MENU_ITEM.with(|m| m.borrow().1.clone());
+        let favorite = target.as_ref().and_then(|t| favorite_item(&e, t, cx));
+        let details = target.filter(|t| t.id != 0 && self.prefs.synced.developer_mode);
+        if self.prefs.synced.developer_mode {
+            items.push(MenuItem::Separator);
+            match &details {
+                Some(t) => items.push(MenuItem::submenu_with_icon(crate::t!("msg.details"), "info", details_items(t, id))),
+                None => items.push(MenuItem::action(crate::t!("msg.copy_id"), Some(ChatIcon::IdBadge.path()), move |_, _, cx| {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(id.0.to_string()))
+                })),
+            }
         }
+        if let Some(fav) = favorite {
+            items.push(MenuItem::Separator);
+            items.push(fav);
+        }
+        if let Some(url) = voice_file {
+            items.push(MenuItem::Separator);
+            let ee = e.clone();
+            items.push(MenuItem::action(crate::t!("msg.save_voice_file"), Some(crate::icons::path("download")), move |_, _, cx| {
+                let u = url.clone();
+                ee.update(cx, |a, cx| {
+                    a.chat.menu = None;
+                    a.save_image(u, cx)
+                })
+            }));
+        }
+        if let Some(url) = MENU_MEDIA.with(|m| m.borrow().1.clone()) {
+            items.push(MenuItem::Separator);
+            items.extend(crate::ui::extra_menus::image_items(&e, url));
+        }
+        if details.is_none() && let Some(url) = MENU_LINK.with(|m| m.borrow().1.clone()) {
+            items.push(MenuItem::Separator);
+            items.extend(crate::ui::extra_menus::native_link_items(&e, url));
+        }
+        items
     }
-    if let Some(fav) = favorite {
-        items.push(MenuItem::Separator);
-        items.push(fav);
+
+    fn menu_close(&mut self) {
+        self.chat.menu = None;
     }
-    if let Some(url) = voice_file {
-        items.push(MenuItem::Separator);
-        let ee = e.clone();
-        items.push(MenuItem::action(crate::t!("msg.save_voice_file"), Some(crate::icons::path("download")), move |_, _, cx| {
-            let u = url.clone();
-            ee.update(cx, |a, cx| {
-                a.chat.menu = None;
-                a.save_image(u, cx)
-            })
-        }));
+
+    fn menu_retry_send(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+        self.retry_send(ch, id, cx)
     }
-    if let Some(url) = MENU_MEDIA.with(|m| m.borrow().1.clone()) {
-        items.push(MenuItem::Separator);
-        items.extend(crate::ui::extra_menus::image_items(&e, url));
+
+    fn menu_discard_local(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+        self.discard_local(ch, id, cx)
     }
-    if details.is_none() && let Some(url) = MENU_LINK.with(|m| m.borrow().1.clone()) {
-        items.push(MenuItem::Separator);
-        items.extend(crate::ui::extra_menus::native_link_items(&e, url));
+
+    fn menu_react(&mut self, ch: crate::model::Id, id: crate::model::Id, emoji: SharedString, emoji_id: Option<crate::model::Id>, cx: &mut Context<Self>) {
+        self.react_with(ch, id, emoji, emoji_id, cx)
     }
-    let ed = e.clone();
-    let dismiss: context_menu::Dismiss = Rc::new(move |_, cx| {
-        ed.update(cx, |a, cx| {
-            a.chat.menu = None;
-            cx.notify();
-        })
-    });
-    context_menu::render(m.pos, items, dismiss)
+
+    fn menu_reaction_picker(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+        self.open_emoji_picker(EmojiTarget::Reaction { channel: ch, msg: id }, cx)
+    }
+
+    fn menu_view_reactions(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+        self.open_reactions(ch, id, 0, cx)
+    }
+
+    fn menu_reply(&mut self, id: crate::model::Id, window: &mut Window, cx: &mut Context<Self>) {
+        self.start_reply(id, window, cx)
+    }
+
+    fn menu_create_thread(&mut self, ch: crate::model::Id, id: crate::model::Id, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_create_thread_from(ch, id, window, cx)
+    }
+
+    fn menu_pin(&mut self, ch: crate::model::Id, id: crate::model::Id, skip_confirm: bool, cx: &mut Context<Self>) {
+        self.request_pin(ch, id, skip_confirm, cx)
+    }
+
+    fn menu_bookmark(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+        self.save_message(ch, id, cx)
+    }
+
+    fn menu_custom_reminder(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+        self.open_custom_reminder(ch, id, cx)
+    }
+
+    fn menu_mark_unread(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+        self.mark_unread_from(ch, id, cx)
+    }
+
+    fn menu_configure(&mut self, guild: crate::model::Id, cx: &mut Context<Self>) {
+        self.open_server_settings(guild, crate::ui::modals::server_settings::section_index("menu.gs.engagement"), cx)
+    }
+
+    fn menu_speaking(ch: crate::model::Id, id: crate::model::Id) -> bool {
+        crate::tts::speaking(ch, id)
+    }
+
+    fn menu_toggle_speak(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+        crate::tts::toggle_message(self, ch, id, cx)
+    }
+
+    fn menu_remove_reactions(&mut self, ch: crate::model::Id, id: crate::model::Id, emoji: Option<crate::model::Reaction>, cx: &mut Context<Self>) {
+        self.remove_reactions(ch, id, emoji, cx)
+    }
+
+    fn menu_delete(&mut self, ch: crate::model::Id, id: crate::model::Id, skip_confirm: bool, cx: &mut Context<Self>) {
+        self.request_delete(ch, id, skip_confirm, cx)
+    }
 }
 
 fn message_card(app: &PhoenixApp, m: &Message, cx: &mut Context<PhoenixApp>) -> gpui::Div {
