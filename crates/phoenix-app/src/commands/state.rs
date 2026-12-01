@@ -10,15 +10,7 @@ use crate::{
 };
 pub use phoenix_backend::types::commands_state::{CallRegion, ModalSpec, ParityEvent, TextInputSpec};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum InboxTab {
-    Mentions,
-    #[default]
-    Unreads,
-    Saved,
-    Reminders,
-    Scheduled,
-}
+pub use phoenix_inbox_ui::state::InboxTab;
 
 pub struct UnreadCard {
     pub entry: crate::ui::inbox_unreads::Entry,
