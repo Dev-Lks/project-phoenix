@@ -1044,12 +1044,13 @@ fn now_friends(app: &PhoenixApp) -> Vec<NowFriend> {
     let voice_of = |u: Id| {
         app.channels
             .values()
-            .find(|c| {
+            .filter(|c| {
                 matches!(c.kind, crate::model::ChannelKind::Voice | crate::model::ChannelKind::Stage)
                     && c.voice_users.contains(&u)
                     && c.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.afk_channel != Some(c.id))
             })
             .map(|c| c.id)
+            .min_by_key(|i| i.0)
     };
     let friends: Vec<Id> = app.nav.relationships.iter().filter(|r| r.kind == RelationshipKind::Friend).map(|r| r.user).collect();
     let ids = AFFINITIES.with(|a| now_playing_ids(&a.borrow().list, &friends));

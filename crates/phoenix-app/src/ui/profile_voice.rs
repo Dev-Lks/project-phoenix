@@ -33,7 +33,8 @@ impl VoiceCardHost for PhoenixApp {
 pub fn voice_channel_of(app: &PhoenixApp, user: Id) -> Option<&crate::model::Channel> {
     app.channels
         .values()
-        .find(|c| c.guild.is_some() && c.voice_users.contains(&user))
+        .filter(|c| c.guild.is_some() && c.voice_users.contains(&user))
+        .min_by_key(|c| c.id.0)
         .or_else(|| app.vc.voice_channel.and_then(|v| app.channels.get(&v)).filter(|c| c.guild.is_none() && c.voice_users.contains(&user)))
 }
 

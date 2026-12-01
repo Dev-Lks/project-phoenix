@@ -21,7 +21,7 @@ pub const WAVE_DM_PEER: usize = 8;
 pub fn wave_dm() -> Id {
     static ID: std::sync::OnceLock<Id> = std::sync::OnceLock::new();
     *ID.get_or_init(|| {
-        let ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+        let ms = fixed_now().map(|t| t as u64 * 1000).unwrap_or_else(|| SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0));
         Id(ms.saturating_sub(1_420_070_400_000 + 3_600_000) << 22)
     })
 }

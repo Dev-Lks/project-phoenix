@@ -5,6 +5,9 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend, ui::settings::AppTheme};
 
 fn main() -> anyhow::Result<()> {
+    if std::env::var_os("PHX_FIXED_NOW").is_none() {
+        unsafe { std::env::set_var("PHX_FIXED_NOW", "1764590400") };
+    }
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
     let theme = match args.next().as_deref() {

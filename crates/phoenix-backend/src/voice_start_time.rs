@@ -126,6 +126,9 @@ pub fn format(elapsed_s: i64) -> String {
 }
 
 pub fn now_s() -> i64 {
+    if let Some(t) = std::env::var("PHX_FIXED_NOW").ok().and_then(|v| v.parse().ok()) {
+        return t;
+    }
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
