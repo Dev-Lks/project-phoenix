@@ -24,4 +24,5 @@ phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 
 [dev-dependencies]
+serde_json = "1"
 gpui = { package = "gpui-pre", version = "=0.3.12", features = ["test-support"] }
