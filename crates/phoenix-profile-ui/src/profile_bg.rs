@@ -2,7 +2,6 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use futures::AsyncReadExt;
 use gpui::{App, RenderImage};
 
 const BAKE_W: u32 = 128;
@@ -36,11 +35,7 @@ pub fn get(banner: &str, w: f32, cx: &mut App) -> Option<(Arc<RenderImage>, f32)
     CACHE.with(|c| c.borrow_mut().insert(key.clone(), None));
     let http = cx.http_client();
     cx.spawn(async move |cx| {
-        let Ok(mut resp) = http.get(&url, Default::default(), true).await else { return };
-        let mut bytes = Vec::new();
-        if resp.body_mut().read_to_end(&mut bytes).await.is_err() {
-            return;
-        }
+        let Some(bytes) = crate::fetch_bytes(http, &url).await else { return };
         let w = key.1 as f32;
         let Some(img) = cx.background_executor().spawn(async move { bake(&bytes, w) }).await else { return };
         cx.update(|cx| {

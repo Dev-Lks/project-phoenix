@@ -110,7 +110,7 @@ impl PhoenixApp {
         let sub = cx.subscribe_in(&note, window, move |this, input, ev: &InputEvent, _, cx| {
             if matches!(ev, InputEvent::Blur | InputEvent::PressEnter { .. }) {
                 let text = input.read(cx).value().to_string();
-                this.save_note(user, text, cx);
+                crate::ui::profile_note::save_note(this, user, text, cx);
             }
         });
         self.people.status_picker = false;

@@ -6776,9 +6776,23 @@ dependencies = [
 name = "phoenix-profile-ui"
 version = "0.1.0-beta.3"
 dependencies = [
+ "anyhow",
  "futures",
+ "gpui-component",
  "gpui-pre",
  "image",
+ "phoenix-backend",
+ "phoenix-base",
+ "phoenix-host",
+ "phoenix-i18n",
+ "phoenix-media",
+ "phoenix-model",
+ "phoenix-text",
+ "phoenix-theme",
+ "phoenix-ui-kit",
+ "png 0.18.1",
+ "reqwest",
+ "serde_json",
 ]
 
 [[package]]

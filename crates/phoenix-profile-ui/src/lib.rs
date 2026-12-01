@@ -1,1 +1,17 @@
+pub mod bio;
+pub mod fx;
+pub mod games;
+pub mod note;
 pub mod profile_bg;
+
+pub fn tk(i: usize) -> gpui::Hsla {
+    phoenix_theme::c(phoenix_theme::tok(i))
+}
+
+pub async fn fetch_bytes(http: std::sync::Arc<dyn gpui::http_client::HttpClient>, url: &str) -> Option<Vec<u8>> {
+    use futures::AsyncReadExt;
+    let mut resp = http.get(url, Default::default(), true).await.ok()?;
+    let mut bytes = Vec::new();
+    resp.body_mut().read_to_end(&mut bytes).await.ok()?;
+    Some(bytes)
+}
