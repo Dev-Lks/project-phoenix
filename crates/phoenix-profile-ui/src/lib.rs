@@ -4,6 +4,7 @@ pub mod fade_image;
 pub mod fx;
 pub mod games;
 pub mod note;
+pub mod parts;
 pub mod widgets;
 pub mod profile_bg;
 

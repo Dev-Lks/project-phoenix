@@ -6,6 +6,8 @@ use gpui::{
 };
 use gpui_component::input::{InputEvent, InputState};
 
+pub use phoenix_profile_ui::parts::*;
+
 use crate::{
     app::PhoenixApp,
     model::{Id, ImageRef},
@@ -13,82 +15,6 @@ use crate::{
     theme::{DEFAULT_AVATAR, Palette, c, role_color},
     ui::{members::bot_tag_px, status_picker},
 };
-
-const POPOUT_W: f32 = 300.;
-const POPOUT_EDGE: f32 = 12.;
-const POPOUT_SPACING: f32 = 16.;
-const PROFILE_ATTEMPTS: u32 = 3;
-
-fn profile_attempt_guild(guild: Option<Id>, attempt: u32) -> Option<Id> {
-    if attempt + 1 == PROFILE_ATTEMPTS { None } else { guild }
-}
-
-thread_local! {
-    static ROW_ANCHORS: std::cell::RefCell<std::collections::HashMap<u64, gpui::Bounds<Pixels>>> = std::cell::RefCell::new(std::collections::HashMap::new());
-}
-
-pub(crate) fn note_row_anchor(user: Id, b: gpui::Bounds<Pixels>) {
-    ROW_ANCHORS.with(|m| {
-        let mut m = m.borrow_mut();
-        if m.len() > 512 {
-            m.clear();
-        }
-        m.insert(user.0, b);
-    });
-}
-
-fn row_anchor(user: Id) -> Option<gpui::Bounds<Pixels>> {
-    ROW_ANCHORS.with(|m| m.borrow().get(&user.0).copied())
-}
-
-pub(crate) fn popout_origin(at: Point<Pixels>, anchor: Option<gpui::Bounds<Pixels>>) -> (Pixels, Pixels) {
-    match anchor {
-        Some(b) => ((b.left() - px(POPOUT_W + POPOUT_SPACING)).max(px(POPOUT_EDGE)), b.top().max(px(0.))),
-        None => ((at.x - px(POPOUT_W + POPOUT_SPACING)).max(z(8.)), (at.y - z(50.)).max(z(8.))),
-    }
-}
-const MODAL_W: f32 = 962.;
-const MODAL_H: f32 = 800.;
-pub(crate) const EDIT_PANEL_INNER: f32 = 240.;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct ModalBox {
-    pub w: f32,
-    pub h: f32,
-    pub radius: f32,
-    pub border_block: bool,
-    pub border_inline: bool,
-    pub system_bar: f32,
-    pub panel: f32,
-}
-
-pub(crate) fn modal_box(vw: f32, vh: f32, editing: bool) -> ModalBox {
-    let tall = vh >= 785.;
-    let wide = vw >= 929.;
-    let editing = editing && vw > 928.;
-    let (w, panel) = match (editing, vw >= 1169.) {
-        (true, true) => ((MODAL_W + EDIT_PANEL_INNER).min(vw - 96.), EDIT_PANEL_INNER + 2.),
-        (true, false) => (vw, EDIT_PANEL_INNER + 1.),
-        (false, _) if wide => (MODAL_W.min(vw - 96.), 0.),
-        (false, _) => (vw, 0.),
-    };
-    let h = if tall { MODAL_H.min(vh - 96.) } else { vh }.max(550.);
-    let rounded = tall && if editing { vw >= 1169. } else { wide };
-    ModalBox { w, h, radius: if rounded { 16. } else { 0. }, border_block: tall, border_inline: wide, system_bar: if tall { 0. } else { 32. }, panel }
-}
-
-pub(crate) fn modal_profile_w(vw: f32, editing: bool) -> f32 {
-    let off = if editing && vw >= 1169. {
-        (EDIT_PANEL_INNER + 2. + 96.) * 0.455
-    } else if editing && vw > 928. {
-        (EDIT_PANEL_INNER + 1.) * 0.455
-    } else if vw >= 929. {
-        48. * 0.91
-    } else {
-        0.
-    };
-    (vw * 0.455 - off).clamp(300., 400.)
-}
 
 impl PhoenixApp {
     pub fn open_profile(
@@ -272,106 +198,6 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
     out
 }
 
-pub(crate) fn section_title(t: SharedString) -> Div {
-    div()
-        .text_size(z(12.))
-        .line_height(z(16.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(c(tok(idx::TEXT_STRONG)))
-        .mb(z(4.))
-        .child(t)
-}
-
-pub(crate) fn activity_header(a: &Activity) -> Option<SharedString> {
-    Some(match a.kind {
-        ActivityKind::Custom => return None,
-        ActivityKind::Playing => crate::t!("activity.playing"),
-        ActivityKind::Streaming if ["twitch", "youtube"].contains(&a.name.to_lowercase().as_str()) => crate::t!("activity.streaming_platform", name = a.name),
-        ActivityKind::Streaming => crate::t!("activity.live"),
-        ActivityKind::Listening => crate::t!("activity.listening", name = a.name),
-        ActivityKind::Watching => crate::t!("activity.watching", name = a.name),
-        ActivityKind::Competing => crate::t!("activity.competing"),
-    })
-}
-
-pub(crate) fn activity_block(a: &Activity, big: bool, bot: bool) -> Option<AnyElement> {
-    let title = activity_header(a)?;
-    let spotify = a.is_spotify();
-    let line1 = if spotify { a.details.clone() } else if a.kind == ActivityKind::Streaming { a.details.clone().or_else(|| Some(a.name.clone())) } else { Some(a.name.clone()) };
-    let mut lines: Vec<SharedString> = Vec::new();
-    if spotify {
-        if let Some(s) = &a.state {
-            lines.push(crate::t!("activity.by", s = s));
-        }
-    } else {
-        lines.extend(a.details.clone().filter(|_| a.kind != ActivityKind::Streaming));
-        lines.extend(a.state.clone());
-    }
-    if let Some(start) = a.start.filter(|_| !bot) {
-        let mins = (chrono::Utc::now().timestamp_millis() - start).max(0) / 60_000;
-        lines.push(if mins >= 60 { format!("{}:{:02}:00", mins / 60, mins % 60) } else { format!("{mins}:00") }.into());
-    }
-    let s = if big { 60. } else { 48. };
-    let art: Option<AnyElement> = (!bot).then(|| match &a.image {
-        Some(u) => img(u.clone()).size(z(s)).rounded(z(8.)).flex_none().into_any_element(),
-        None => div().size(z(s)).rounded(z(8.)).flex_none().bg(c(tok(idx::BACKGROUND_MOD_NORMAL))).into_any_element(),
-    });
-    Some(
-        div()
-            .flex()
-            .flex_col()
-            .gap(z(8.))
-            .p(z(if big { 12. } else { 8. }))
-            .rounded(z(if big { 12. } else { 8. }))
-            .bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND_HOVER)))
-            .border_1()
-            .border_color(c(tok(idx::BORDER_SUBTLE)))
-            .child(
-                div()
-                    .text_size(z(12.))
-                    .line_height(z(16.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(c(tok(idx::TEXT_DEFAULT)))
-                    .text_ellipsis()
-                    .child(title),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap(z(if big { 12. } else { 8. }))
-                    .items_center()
-                    .children(art)
-                    .child(
-                        div()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .gap(z(4.))
-                            .when_some(line1, |d, l| {
-                                d.child(
-                                    div()
-                                        .text_size(z(14.))
-                                        .line_height(z(18.))
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(c(tok(idx::TEXT_STRONG)))
-                                        .text_ellipsis()
-                                        .child(l),
-                                )
-                            })
-                            .children(lines.into_iter().map(|l| {
-                                div()
-                                    .text_size(z(12.))
-                                    .line_height(z(16.))
-                                    .text_color(c(tok(idx::TEXT_DEFAULT)))
-                                    .text_ellipsis()
-                                    .child(l)
-                            })),
-                    ),
-            )
-            .into_any_element(),
-    )
-}
-
 pub(crate) fn member_since_row(app: &PhoenixApp, p: &Profile, guild: Option<Id>) -> Div {
     use crate::ui::tooltip::Tipped as _;
     div()
@@ -479,27 +305,6 @@ pub(crate) fn roles_section(app: &PhoenixApp, guild: Option<Id>, uid: Id, cx: &m
     })
 }
 
-fn section_heading(t: SharedString) -> Div {
-    div()
-        .text_size(z(12.))
-        .line_height(z(16.))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(c(tok(idx::TEXT_SUBTLE)))
-        .child(crate::ui::bidi::label(t))
-}
-
-pub(crate) struct Info<'a> {
-    pub(crate) user: Option<std::borrow::Cow<'a, crate::model::User>>,
-    pub(crate) prof: Option<&'a Profile>,
-    pub(crate) presence: crate::model::Presence,
-    pub(crate) acts: &'a [Activity],
-    pub(crate) custom: Option<SharedString>,
-    pub(crate) display: SharedString,
-    pub(crate) username: SharedString,
-    pub(crate) accent: u32,
-    pub(crate) roles: Vec<crate::model::Role>,
-}
-
 pub(crate) fn info<'a>(app: &'a PhoenixApp, uid: Id, guild: Option<Id>) -> Info<'a> {
     let user_cow = app.member_user(guild, uid);
     let user = user_cow.as_deref();
@@ -536,10 +341,6 @@ pub(crate) fn info<'a>(app: &'a PhoenixApp, uid: Id, guild: Option<Id>) -> Info<
     }
     let roles = role_ids.iter().filter_map(|r| guild_roles?.iter().find(|x| x.id == *r).cloned()).collect();
     Info { user: user_cow, prof, presence, acts, custom, display, username, accent, roles }
-}
-
-pub(crate) fn banner_animates(only_hover: bool, gif_autoplay: bool, hovered: bool, focused: bool) -> bool {
-    if only_hover || !gif_autoplay { hovered } else { focused }
 }
 
 pub(crate) fn banner(i: &Info, h: f32, radius: f32) -> gpui::Stateful<Div> {
@@ -597,62 +398,6 @@ pub(crate) fn avatar_block(i: &Info, size: f32, ring: f32, ring_color: u32) -> D
             i.prof.and_then(|p| p.decoration.clone()).map(|deco| crate::ui::avatar_deco::src(&deco, crate::ui::avatar_deco::ambient())),
             crate::ui::avatar_deco::ambient(),
         ))
-}
-
-fn badges(i: &Info) -> Option<Div> {
-    let b = i.prof.map(|p| p.badges.as_slice()).unwrap_or_default();
-    let managed = !i.user.as_deref().is_some_and(|u| u.bot);
-    (!b.is_empty()).then(|| {
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap(z(2.))
-            .my(z(1.))
-            .when(managed, |d| d.px(z(2.)).rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))).border_1().border_color(c(tok(idx::BORDER_MUTED))))
-            .children({
-                let (shown, hidden) = crate::ui::profile_bio::split_badges(b, i.user.as_deref().is_some_and(|u| u.bot));
-                shown
-                    .iter()
-                    .enumerate()
-                    .map(|(n, b)| badge_icon(b, n).into_any_element())
-                    .chain((hidden > 0).then(|| crate::ui::profile_bio::overflow_slot(hidden).into_any_element()))
-                    .collect::<Vec<_>>()
-            })
-    })
-}
-
-pub(crate) fn badge_tip(b: &crate::presence::Badge) -> crate::ui::tooltip::BadgeTip {
-    let Some(t) = &b.tip else {
-        return crate::ui::tooltip::BadgeTip { icon: b.icon.clone(), eyebrow: None, title: b.description.clone(), body: None, animated: false, nitro: false };
-    };
-    let animated = t.animated_icon.clone().filter(|_| !crate::ui::settings::effects::reduced_motion());
-    crate::ui::tooltip::BadgeTip {
-        icon: animated.clone().or_else(|| t.static_icon.clone()).unwrap_or_else(|| b.icon.clone()),
-        eyebrow: t.eyebrow.clone(),
-        title: t.title.clone(),
-        body: t.body.clone(),
-        animated: animated.is_some(),
-        nitro: t.nitro,
-    }
-}
-
-pub(crate) fn badge_icon(b: &crate::presence::Badge, n: usize) -> gpui::Stateful<Div> {
-    use crate::ui::tooltip::Tipped as _;
-    let link = b.link.clone();
-    div()
-        .id(("profile-badge", n as u64))
-        .flex_none()
-        .size(z(20.))
-        .when(link.is_some(), |d| d.cursor_pointer())
-        .child(img(b.icon.clone()).size_full())
-        .tip_badge(badge_tip(b))
-        .on_click(move |_, _, cx| {
-            if let Some(l) = &link {
-                cx.stop_propagation();
-                cx.open_url(l);
-            }
-        })
 }
 
 pub(crate) fn name_block(i: &Info, big: bool, trailing: Option<AnyElement>) -> Div {
@@ -752,17 +497,15 @@ fn guild_tag_pill(
         .child(t)
 }
 
-const ROLE_ROW_W: f32 = 268.;
-const FULL_ROLE_ROW_W: f32 = 336.;
+fn role_circle(r: &crate::model::Role) -> Div {
+    role_dot(r).mx(z(4.))
+}
+
 
 fn role_text_w(cx: &gpui::App, s: &str) -> f32 {
     let ts = cx.text_system();
     let id = ts.resolve_font(&gpui::font(crate::theme::FONT_UI()));
     s.chars().map(|ch| ts.advance(id, px(12.), ch).map(|a| f32::from(a.width)).unwrap_or(0.)).sum()
-}
-
-fn role_circle(r: &crate::model::Role) -> Div {
-    role_dot(r).mx(z(4.))
 }
 
 pub(crate) fn role_dot(r: &crate::model::Role) -> Div {
@@ -777,31 +520,6 @@ pub(crate) fn role_dot(r: &crate::model::Role) -> Div {
     dot.flex()
         .child(div().w(z(6.)).h_full().overflow_hidden().child(disc(a, b, 0., 0.5)))
         .child(div().w(z(6.)).h_full().overflow_hidden().child(div().ml(z(-6.)).child(disc(b, t, 0.5, 1.))))
-}
-
-fn role_pill_w(text: f32, r: &crate::model::Role, removable: bool) -> f32 {
-    2. + 2. + 12. + 8. + (if r.connection { 16. } else { 0. }) + text + (if r.icon.is_some() { 16. } else { 0. }) + (if removable { 23. } else { 8. })
-}
-
-fn roles_fit(widths: &[f32], second_row: f32) -> (usize, usize) {
-    let mut shown = 0;
-    let mut row2 = 0;
-    for row in 0..2 {
-        if row == 1 {
-            row2 = shown;
-        }
-        let cap = if row == 1 { second_row } else { ROLE_ROW_W };
-        let mut used = 0.;
-        while shown < widths.len() {
-            let w = widths[shown].min(cap);
-            if used + w > cap {
-                break;
-            }
-            used += w + 4.;
-            shown += 1;
-        }
-    }
-    (shown, row2)
 }
 
 fn roles_block(app: &PhoenixApp, guild: Option<Id>, uid: Id, roles: Vec<crate::model::Role>, all: bool, cx: &mut Context<PhoenixApp>) -> Div {
@@ -981,16 +699,6 @@ pub(crate) fn member_role_ids(app: &PhoenixApp, guild: Id, user: Id) -> Vec<Id> 
         .unwrap_or_default()
 }
 
-pub(crate) fn sorts_before(guild: Id, a: &crate::model::Role, b: &crate::model::Role) -> bool {
-    let everyone = |r: &crate::model::Role| r.id == guild;
-    match (everyone(a), everyone(b)) {
-        (true, _) => false,
-        (false, true) => true,
-        _ if a.position != b.position => a.position > b.position,
-        _ => a.id < b.id,
-    }
-}
-
 pub(crate) fn role_removable(app: &PhoenixApp, guild: Id, target: Id, role: &crate::model::Role) -> bool {
     use crate::actions::{ADMINISTRATOR, MANAGE_ROLES};
     let me = app.me.id;
@@ -1038,34 +746,6 @@ pub(crate) fn bio_block(bio: SharedString, clamp: bool, full: Option<(Id, gpui::
                     .child(crate::t!("profile.view_full_bio")),
             )
         })
-}
-
-fn mutual_guild_icon(g: &crate::model::Guild, notched: bool) -> gpui::AnyElement {
-    const SIZE: f32 = 16.;
-    match &g.icon {
-        ImageRef::Url(u) if notched => crate::ui::squircle::notched_image(u.clone(), SIZE).size(z(SIZE)).into_any_element(),
-        ImageRef::Url(u) => crate::ui::squircle::image(u.clone(), SIZE).size(z(SIZE)).into_any_element(),
-        _ => div()
-            .relative()
-            .size(z(SIZE))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(crate::ui::squircle::shape().absolute().top_0().left_0().size_full().text_color(c(tok(idx::BACKGROUND_SURFACE_HIGH))))
-            .child(div().text_size(z(6.)).line_height(z(8.)).font_weight(gpui::FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(g.acronym.clone()))
-            .into_any_element(),
-    }
-}
-
-pub(crate) fn mutual_guild_stack(guilds: &[&crate::model::Guild]) -> Option<Div> {
-    if guilds.is_empty() {
-        return None;
-    }
-    let shown = guilds.len().min(3);
-    Some(div().flex().flex_none().items_center().children(guilds.iter().take(shown).enumerate().map(|(n, g)| {
-        let last = n + 1 == shown;
-        div().flex_none().when(!last, |d| d.mr(z(-3.))).child(mutual_guild_icon(g, !last))
-    })))
 }
 
 pub(crate) fn mutual_guilds_in_rail_order<'a>(p: &Profile, app: &'a PhoenixApp) -> Vec<&'a crate::model::Guild> {
@@ -1118,50 +798,6 @@ pub(crate) fn mutuals_row(p: &Profile, uid: Id, app: &PhoenixApp, e: &gpui::Enti
     )
 }
 
-pub fn mana_button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>, primary: bool, md: bool) -> gpui::Stateful<Div> {
-    mana_button_icon(id, label, None, primary, md)
-}
-
-pub fn mana_button_icon(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>, icon: Option<&str>, primary: bool, md: bool) -> gpui::Stateful<Div> {
-    let (bg, hover, fg, border) = if primary {
-        (
-            idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT,
-            idx::CONTROL_PRIMARY_BACKGROUND_HOVER,
-            idx::CONTROL_PRIMARY_TEXT_DEFAULT,
-            idx::CONTROL_PRIMARY_BORDER_DEFAULT,
-        )
-    } else {
-        (
-            idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT,
-            idx::CONTROL_SECONDARY_BACKGROUND_HOVER,
-            idx::CONTROL_SECONDARY_TEXT_DEFAULT,
-            idx::CONTROL_SECONDARY_BORDER_DEFAULT,
-        )
-    };
-    div()
-        .id(id)
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .h(z(if md { 40. } else { 32. }))
-        .min_w(z(if md { 100. } else { 60. }))
-        .px(z(if md { 16. } else { 12. }))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(tok(border)))
-        .bg(c(tok(bg)))
-        .hover(move |s| s.bg(c(tok(hover))))
-        .cursor_pointer()
-        .text_size(z(14.))
-        .line_height(z(16.))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(c(tok(fg)))
-        .whitespace_nowrap()
-        .when_some(icon, |d, i| d.gap(z(8.)).child(gpui::svg().path(crate::icons::path(i)).size(z(16.)).flex_none().text_color(c(tok(fg)))))
-        .child(label.into())
-}
-
 fn wishlist_controls(owner: bool, cx: &mut Context<PhoenixApp>) -> Div {
     use crate::ui::extra_menus::{Target, open, opened};
     let row = div().flex().items_center().gap(z(8.));
@@ -1186,46 +822,6 @@ fn wishlist_controls(owner: bool, cx: &mut Context<PhoenixApp>) -> Div {
         .child(gpui::svg().path(crate::icons::path("more-horizontal")).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
         .on_click(|ev, w, _| open(Target::WishlistMore(None), ev.position(), w));
     row.child(add).child(more)
-}
-
-pub(crate) fn banner_button(id: impl Into<gpui::ElementId>, icon: &str) -> gpui::Stateful<Div> {
-    div()
-        .id(id)
-        .size(z(32.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_full()
-        .cursor_pointer()
-        .bg(c(tok(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT)))
-        .hover(|s| s.bg(c(tok(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_ACTIVE))))
-        .border_1()
-        .border_color(c(tok(idx::OPACITY_WHITE_8)))
-        .child(gpui::svg().path(crate::icons::path(icon)).size(z(16.)).text_color(c(tok(idx::WHITE))))
-}
-
-pub(crate) fn theme_backdrop(t: (u32, u32), footer: f32) -> [Div; 3] {
-    theme_backdrop_at(t, 105., footer, 8., 8.)
-}
-
-pub(crate) fn theme_backdrop_at((primary, secondary): (u32, u32), banner: f32, footer: f32, top_r: f32, bottom_r: f32) -> [Div; 3] {
-    [
-        div().absolute().top_0().left_0().right_0().h(z(banner)).rounded_t(z(top_r)).bg(c(primary)),
-        div()
-            .absolute()
-            .top(z(banner))
-            .left_0()
-            .right_0()
-            .bottom(z(footer))
-            .when(banner <= 0., |d| d.rounded_t(z(top_r)))
-            .when(footer <= 0., |d| d.rounded_b(z(bottom_r)))
-            .bg(gpui::linear_gradient(
-                180.,
-                gpui::linear_color_stop(c(primary), 0.),
-                gpui::linear_color_stop(c(secondary), 1.),
-            )),
-        div().absolute().left_0().right_0().bottom_0().h(z(footer)).rounded_b(z(bottom_r)).bg(c(secondary)),
-    ]
 }
 
 pub(crate) fn ensure_avatar_colour(app: &PhoenixApp, uid: Id, cx: &mut gpui::App) {
@@ -1492,42 +1088,6 @@ fn popout_card_inner(
     }
 }
 
-pub(crate) fn popout_shadow() -> Vec<gpui::BoxShadow> {
-    vec![
-        gpui::BoxShadow {
-            color: gpui::hsla(0., 0., 1., 0.08),
-            offset: gpui::point(z(0.), z(0.)),
-            blur_radius: z(0.),
-            spread_radius: z(1.),
-            inset: false,
-        },
-        gpui::BoxShadow {
-            color: gpui::hsla(0., 0., 0., 0.24),
-            offset: gpui::point(z(0.), z(12.)),
-            blur_radius: z(24.),
-            spread_radius: z(0.),
-            inset: false,
-        },
-    ]
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ModalActions {
-    Own,
-    Hidden,
-    Others,
-}
-
-pub(crate) fn modal_actions(me: bool, rel: crate::ui::home::data::RelationshipKind) -> ModalActions {
-    if rel == crate::ui::home::data::RelationshipKind::Blocked {
-        ModalActions::Hidden
-    } else if me {
-        ModalActions::Own
-    } else {
-        ModalActions::Others
-    }
-}
-
 thread_local! {
     static RECENT: std::cell::RefCell<std::collections::HashMap<Id, Vec<crate::ui::settings::profile_activity::RecentGame>>> = Default::default();
     static RECENT_REQUESTS: std::cell::RefCell<std::collections::HashSet<Id>> = Default::default();
@@ -1579,10 +1139,6 @@ pub(crate) fn wishlist_panel(app: &PhoenixApp, uid: Id, items: &[crate::ui::prof
             })));
     }
     panel
-}
-
-fn mutual_tab_label<N: PartialEq + Default + std::fmt::Display>(n: N, none: &str, some: &str) -> SharedString {
-    if n == N::default() { crate::t!(none) } else { crate::t!(some, n = n) }
 }
 
 pub const TAB_FRIENDS: u8 = 1;
