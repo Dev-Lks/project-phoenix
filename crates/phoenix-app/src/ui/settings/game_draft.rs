@@ -301,7 +301,7 @@ pub fn render(drafts: &[GameDraft], col: &Colors, cx: &mut Context<PhoenixApp>) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::profile_games::GameWidget;
+    use crate::ui::profile_games::{GameWidget, Kind};
     use crate::ui::settings::profile_widgets::AppWidget;
 
     fn g(id: u64, name: &str) -> Game {
