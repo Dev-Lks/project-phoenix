@@ -167,7 +167,7 @@ impl PhoenixApp {
                 account: None,
                 busy: logging_in,
             },
-            boot: Default::default(),
+            boot: crate::ui::boot::new(),
             me: User {
                 id: Id(0),
                 name: "".into(),

@@ -267,9 +267,9 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-model`, `
 
 ### `phoenix-shell-ui`
 
-Main window shell: title bar pieces, window chrome and resize handles, screen shake, and the main window layout (title, rail, sidebar, notice, user panels, pane) behind the `ShellHost: AppHost` trait.
+Main window shell: title bar pieces, window chrome and resize handles, screen shake, and the main window layout (title, rail, sidebar, notice, user panels, pane) behind the `ShellHost: AppHost` trait, and the boot screen behind `BootHost`.
 
-Depends on: `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Integrator / shell. [README](../crates/phoenix-shell-ui/README.md)
+Depends on: `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Integrator / shell. [README](../crates/phoenix-shell-ui/README.md)
 
 ### `phoenix-profile-ui`
 
