@@ -51,9 +51,9 @@ pub fn resize_handles(window: &Window) -> Option<impl IntoElement> {
     let (t, b, l, r) = (!tiling.top, !tiling.bottom, !tiling.left, !tiling.right);
     let e = px(EDGE);
     let k = px(CORNER);
-    let z = crate::theme::zoom();
+    let z = phoenix_theme::zoom();
     let buttons_w = px(WIN_BUTTONS_W * z);
-    let bar_h = px(crate::theme::m::TITLE_BAR_H * z);
+    let bar_h = px(phoenix_theme::m::TITLE_BAR_H * z);
     Some(
         div()
             .absolute()

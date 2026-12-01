@@ -1,0 +1,16 @@
+[package]
+name = "phoenix-shell-ui"
+version.workspace = true
+edition.workspace = true
+description = "Discord Phoenix - window shell: title bar pieces, window chrome, screen shake, small shared widgets"
+
+[lib]
+name = "phoenix_shell_ui"
+path = "src/lib.rs"
+
+[dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.12" }
+phoenix-i18n = { path = "../phoenix-i18n" }
+phoenix-media = { path = "../phoenix-media" }
+phoenix-theme = { path = "../phoenix-theme" }
+phoenix-ui-kit = { path = "../phoenix-ui-kit" }
