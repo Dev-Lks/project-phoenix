@@ -1,4 +1,6 @@
-use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+
+use phoenix_settings_ui::system_view::slider_row;
 
 use super::{AppTheme, LocalPrefs, Page, SettingsPatch, SyncedSettings, save, update_local};
 use crate::{
@@ -287,24 +289,12 @@ static APPEARANCE: &[B] = &[
     B::Switch("st-notifs", "sp.ap.no_notifs", "", Bind::Pref(true)),
 ];
 
-fn slider_row(title: &'static str, desc: &'static str, s: Div) -> AnyElement {
-    div()
-        .flex()
-        .flex_col()
-        .py(z(12.))
-        .gap(z(4.))
-        .child(title_text(tr(title)))
-        .child(desc_text(tr(desc)))
-        .child(div().pt(z(8.)).child(s))
-        .into_any_element()
-}
-
 fn density_idx(p: &SyncedSettings) -> usize {
     crate::theme::Density::ALL.iter().position(|d| *d == p.density).unwrap_or(0)
 }
 
 static A11Y: &[B] = &[
-    B::Custom("sp.ac.preview", a11y_preview),
+    B::Custom("sp.ac.preview", phoenix_settings_ui::system_view::a11y_preview::<PhoenixApp>),
     B::Title("sp.ac.t1"),
     B::Custom("sp.ac.font", |app, cx| {
         let fs = app.prefs.local.font_size;
@@ -403,13 +393,13 @@ static SYSTEM: &[B] = &[
     B::Switch("startup", "sp.sy.startup", "", Bind::Os(crate::autostart::is_installed, crate::autostart::set)),
     B::Switch("tray", "sp.sy.tray", "sp.sy.tray_d", Bind::Local(|p| p.minimize_to_tray, |p, v| p.minimize_to_tray = v)),
     B::Switch("hwaccel", "sp.sy.hwaccel", "sp.sy.hwaccel_d", Bind::Pref(true)),
-    B::Custom("sp.sy.hwaccel", hwaccel_banner),
+    B::Custom("sp.sy.hwaccel", phoenix_settings_ui::system_view::hwaccel_banner::<PhoenixApp>),
     B::Divider,
     B::Title("sp.sy.updates"),
     B::Switch("beta-channel", "sp.sy.beta_channel", "sp.sy.beta_channel_d", Bind::Local(|p| p.beta_channel, |p, v| p.beta_channel = v)),
     B::Custom("sp.sy.updates", updates_section),
     B::Divider,
-    B::Custom("sp.sy.t2", custom_keybinds),
+    B::Custom("sp.sy.t2", phoenix_settings_ui::keybinds_view::custom_keybinds::<PhoenixApp>),
     B::Divider,
     B::Title("sp.sy.t3"),
     B::KeyGroup("", "", &[("sp.kb.show", &["ctrl", "/"])]),
@@ -481,67 +471,8 @@ static SYSTEM: &[B] = &[
     B::Action("sp.sy.perf", "sp.sy.perf_d", "sp.sy.capture", false),
 ];
 
-fn language_row(app: &PhoenixApp, cx: &mut Context<'_, PhoenixApp>) -> AnyElement {
-    let local = crate::i18n::local_locale();
-    let cur = crate::i18n::languages::normalize(local.as_deref().unwrap_or(&app.prefs.synced.locale));
-    let langs = crate::i18n::languages::LANGUAGES;
-    let ix = crate::i18n::languages::index_of(cur);
-    let opts: Vec<SharedString> = langs.iter().map(|l| SharedString::from(l.native)).collect();
-    let active = &langs[ix];
-    let field = div()
-        .id(eid("sel-language"))
-        .h(z(40.))
-        .pl(z(12.))
-        .flex()
-        .items_center()
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(tok(idx::INPUT_BORDER_DEFAULT)))
-        .hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER))))
-        .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
-        .cursor_pointer()
-        .child(div().flex_1().min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).child(active.native))
-        .child(div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_DEFAULT))).whitespace_nowrap().child(active.english))
-        .child(
-            div().w(z(36.)).h_full().flex().items_center().justify_center().pr(z(4.))
-                .child(gpui::svg().path("icons/chevron.svg").size(z(20.)).text_color(c(tok(idx::TEXT_STRONG)))),
-        );
-    let dd = dropdown_with(
-        app,
-        "language",
-        field,
-        opts,
-        ix,
-        z(696.).into(),
-        false,
-        |a, i, cx| {
-            if let Some(s) = a.settings.as_mut() {
-                s.open_select = None;
-            }
-            let code = crate::i18n::languages::LANGUAGES[i].code;
-            if crate::i18n::languages::is_local_only(code) {
-                crate::i18n::set_local_locale(Some(code));
-                cx.notify();
-                return;
-            }
-            crate::i18n::set_local_locale(None);
-            save(a, SettingsPatch::Locale(code.into()), cx)
-        },
-        cx,
-    );
-    div()
-        .flex()
-        .flex_col()
-        .py(z(12.))
-        .gap(z(4.))
-        .child(title_text(tr("sp.la.select")))
-        .child(desc_text(tr("sp.la.select_d")))
-        .child(div().pt(z(8.)).child(dd))
-        .into_any_element()
-}
-
 static LANGUAGE: &[B] = &[
-    B::Custom("sp.la.select", language_row),
+    B::Custom("sp.la.select", phoenix_settings_ui::system_view::language_row::<PhoenixApp>),
     B::Radios("time-format", "sp.la.time", "", &[("sp.la.auto", ""), ("sp.la.h12", ""), ("sp.la.h24", "")], Pick::Proto),
 ];
 
@@ -562,36 +493,10 @@ static ACTIVITY: &[B] = &[
     B::Switch("act-voice", "sp.at.voice", "sp.at.voice_d", Bind::Proto),
 ];
 
-fn connection_tiles(_: &PhoenixApp, cx: &mut Context<'_, PhoenixApp>) -> AnyElement {
-    let tile = |(name, url, app): (&'static str, String, bool)| {
-        let logo = if app { 28. } else { 32. };
-        div()
-            .id(eid(format!("conn-{name}")))
-            .size(z(44.))
-            .rounded(z(8.))
-            .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-            .flex()
-            .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .hover(|d| d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-            .on_click(cx.listener(move |a, _, _, cx| super::connections::connect(a, super::connections::platform_kind(name), cx)))
-            .child(gpui::img(SharedString::from(url)).size(z(logo)).when(app, |i| i.rounded_full()).object_fit(gpui::ObjectFit::Contain))
-    };
-    div()
-        .flex()
-        .flex_col()
-        .pt(z(10.))
-        .gap(z(16.))
-        .child(title_text(tr("sp.cn.add")))
-        .child(div().flex().flex_wrap().gap_x(z(8.)).gap_y(z(9.)).children(super::art::connections().into_iter().map(tile)))
-        .into_any_element()
-}
-
 static CONNECTIONS: &[B] = &[
     B::Title("sp.cn.t1"),
     B::Lead("sp.cn.t1_d"),
-    B::Custom("sp.cn.add", connection_tiles),
+    B::Custom("sp.cn.add", phoenix_settings_ui::system_view::connection_tiles::<PhoenixApp>),
     B::Custom("sp.cn.empty", super::connections::render),
     B::Divider,
     B::Title("sp.cn.t2"),
@@ -619,54 +524,6 @@ static DEVELOPER: &[B] = &[
 ];
 
 static PROFILES: &[B] = &[B::Custom("sp.pf.main", |app, _| super::view::profiles(app).into_any_element())];
-
-fn info_notice(text: SharedString, action: Option<gpui::Stateful<Div>>) -> Div {
-    div()
-        .flex()
-        .items_start()
-        .gap(z(16.))
-        .p(z(12.))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(tok(idx::INLINENOTICE_BORDER_INFO)))
-        .bg(c(tok(idx::BACKGROUND_FEEDBACK_MOD_INFO)))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .gap(z(8.))
-                .child(gpui::svg().path(crate::icons::path("info")).flex_none().size(z(16.)).mt(z(1.)).text_color(c(tok(idx::ICON_FEEDBACK_INFO))))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .items_start()
-                        .justify_between()
-                        .gap(z(12.))
-                        .child(div().flex_1().min_w_0().max_w(z(410.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_STRONG))).child(text))
-                        .children(action),
-                ),
-        )
-}
-
-fn hwaccel_banner(app: &PhoenixApp, _: &mut Cx) -> AnyElement {
-    if get_bool(app, "hwaccel", Bind::Pref(true)) {
-        return div().into_any_element();
-    }
-    div()
-        .flex()
-        .items_center()
-        .p(z(8.))
-        .rounded(z(crate::theme::generated::global::RADIUS_XS))
-        .border_1()
-        .border_color(c(tok(idx::ICON_FEEDBACK_WARNING)))
-        .bg(c(tok(idx::BACKGROUND_FEEDBACK_MOD_WARNING)))
-        .child(gpui::svg().path(crate::icons::path("warning")).flex_none().size(z(20.)).mr(z(10.)).text_color(c(tok(idx::ICON_FEEDBACK_WARNING))))
-        .child(div().flex_1().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(tr("sp.sy.hwaccel_off")))
-        .into_any_element()
-}
 
 fn updates_section(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
     use crate::updater::{self, UpdateStatus};
@@ -707,358 +564,6 @@ fn updates_section(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
         );
     }
     row.into_any_element()
-}
-
-fn static_id(s: String) -> &'static str {
-    thread_local! {
-        static IDS: std::cell::RefCell<std::collections::HashMap<String, &'static str>> = Default::default();
-    }
-    IDS.with(|m| *m.borrow_mut().entry(s.clone()).or_insert_with(|| Box::leak(s.into_boxed_str())))
-}
-
-fn kb_label(t: SharedString) -> Div {
-    div().pb(z(8.)).text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(t)
-}
-
-fn kb_field(id: &'static str, text: SharedString, strong: bool) -> gpui::Stateful<Div> {
-    div()
-        .id(eid(id))
-        .h(z(40.))
-        .pl(z(12.))
-        .flex()
-        .items_center()
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(tok(idx::INPUT_BORDER_DEFAULT)))
-        .hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER))))
-        .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
-        .cursor_pointer()
-        .child(div().flex_1().min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(if strong { idx::TEXT_STRONG } else { idx::TEXT_MUTED }))).child(text))
-        .child(div().w(z(36.)).h_full().flex().items_center().justify_center().pr(z(4.)).child(gpui::svg().path("icons/chevron.svg").size(z(20.)).text_color(c(tok(idx::TEXT_STRONG)))))
-}
-
-fn kb_recorder(k: &crate::keybinds::Keybind, cx: &mut Cx) -> Div {
-    let recording = crate::keybinds::recording() == Some(k.id);
-    let id = k.id;
-    let has = !k.shortcut.is_empty();
-    let label: SharedString = if recording {
-        crate::t!("voice.press_key")
-    } else if has {
-        crate::voice::ptt::label(&k.shortcut).into()
-    } else {
-        crate::t!("kb.none")
-    };
-    div()
-        .h(z(40.))
-        .pl(z(12.))
-        .pr(z(4.))
-        .rounded(z(8.))
-        .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
-        .border_1()
-        .border_color(c(tok(if recording { idx::BORDER_FEEDBACK_CRITICAL } else { idx::INPUT_BORDER_DEFAULT })))
-        .flex()
-        .items_center()
-        .gap(z(8.))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_size(z(14.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(c(tok(if recording { idx::TEXT_FEEDBACK_CRITICAL } else if has { idx::TEXT_STRONG } else { idx::TEXT_MUTED })))
-                .child(label),
-        )
-        .child(
-            controls::button_sm(
-                eid(format!("kb-rec-{id}")),
-                if recording { crate::t!("voice.stop_recording") } else if has { crate::t!("voice.edit_keybind") } else { crate::t!("voice.record_keybind") },
-                if recording { BtnKind::CriticalSecondary } else { BtnKind::Secondary },
-            )
-            .max_w(z(120.))
-            .on_click(cx.listener(move |_, _, _, cx| {
-                crate::voice::ptt::set_recording(false);
-                crate::keybinds::set_recording(if recording { None } else { Some(id) });
-                cx.notify();
-            })),
-        )
-}
-
-fn kb_entry(app: &PhoenixApp, k: &crate::keybinds::Keybind, cx: &mut Cx) -> Div {
-    use crate::keybinds::{ACTIONS, Action};
-    use crate::ui::tooltip::Tipped;
-    let id = k.id;
-    let cur = ACTIONS.iter().position(|a| *a == k.action).unwrap_or(0);
-    let action = dropdown_with(
-        app,
-        static_id(format!("kb-act-{id}")),
-        kb_field(static_id(format!("kb-act-field-{id}")), k.action.label(), true),
-        ACTIONS.iter().map(|a| a.label()).collect(),
-        cur,
-        z(280.).into(),
-        false,
-        move |a, i, cx| {
-            if let Some(s) = a.settings.as_mut() {
-                s.open_select = None;
-            }
-            crate::keybinds::edit(a, id, |b| b.action = ACTIONS[i], cx)
-        },
-        cx,
-    );
-    let enabled = k.enabled;
-    let controls_col = div()
-        .flex()
-        .items_center()
-        .justify_end()
-        .gap(z(8.))
-        .ml(z(24.))
-        .pt(z(28.))
-        .child(
-            div()
-                .id(eid(format!("kb-rm-{id}")))
-                .size(z(32.))
-                .rounded(z(8.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
-                .child(gpui::svg().path(crate::icons::path("chat/trash")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))))
-                .on_click(cx.listener(move |a, _, _, cx| {
-                    if crate::keybinds::recording() == Some(id) {
-                        crate::keybinds::set_recording(None);
-                    }
-                    update_local(a, |p| p.keybinds.retain(|k| k.id != id), cx)
-                })),
-        )
-        .child(
-            div()
-                .relative()
-                .tip(if enabled { crate::t!("kb.disable") } else { crate::t!("kb.enable") })
-                .child(controls::switch(eid(format!("kb-on-{id}")), enabled).on_click(cx.listener(move |a, _, _, cx| crate::keybinds::edit(a, id, |b| b.enabled = !enabled, cx)))),
-        );
-    let channel = (k.action == Action::SwitchToVoiceChannel).then(|| {
-        let sel = k.channel.map(crate::model::Id).and_then(|cid| app.channels.get(&cid).map(|ch| (cid, ch)));
-        let shown: AnyElement = match sel {
-            Some((cid, ch)) => {
-                let guild = ch.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone()).unwrap_or_default();
-                crate::ui::modals::voice_pick::channel_row(app, cid, ch.name.clone(), guild).into_any_element()
-            }
-            None => div().px(z(16.)).text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("kb.no_voice_selected")).into_any_element(),
-        };
-        div().mt(z(12.)).flex().flex_col().child(kb_label(crate::t!("kb.channel"))).child(
-            div()
-                .flex()
-                .items_stretch()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .mr(z(8.))
-                        .min_h(z(40.))
-                        .flex()
-                        .flex_col()
-                        .justify_center()
-                        .rounded(z(4.))
-                        .border_1()
-                        .border_color(c(tok(idx::BORDER_SUBTLE)))
-                        .child(shown),
-                )
-                .child(controls::button(eid(format!("kb-pick-{id}")), crate::t!("kb.pick_channel"), BtnKind::Primary).on_click(cx.listener(move |_, _, _, cx| {
-                    crate::actions::open_modal(crate::ui::modals::Modal::VoicePick(crate::ui::modals::voice_pick::VoicePick { keybind: id, search: None }), None);
-                    cx.notify();
-                }))),
-        )
-    });
-    let portal = (!k.shortcut.is_empty() && k.enabled).then(|| crate::keybinds::portal_trigger(id)).flatten().map(|t| {
-        if !shortcut_eligible(&k.shortcut) {
-            row_notice(crate::t!("kb.portal_ineligible"), true)
-        } else {
-            match t {
-                Some(d) if !d.is_empty() => row_notice(crate::t!("kb.portal_bound", trigger = d), false),
-                Some(_) => div(),
-                None => row_notice(crate::t!("kb.portal_pending"), true),
-            }
-        }
-    });
-    div()
-        .flex()
-        .flex_col()
-        .children(portal)
-        .child(
-            div()
-                .flex()
-                .gap(z(16.))
-                .child(div().w(z(280.)).flex_none().flex().flex_col().child(kb_label(crate::t!("kb.action"))).child(action))
-                .child(div().w(z(280.)).flex_none().flex().flex_col().child(kb_label(crate::t!("sp.sy.kb_keybind"))).child(kb_recorder(k, cx)))
-                .child(controls_col),
-        )
-        .children(k.action.description().map(|d| div().w(z(280.)).mt(z(2.)).text_size(z(12.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(d)))
-        .children(channel)
-}
-
-fn shortcut_eligible(keystroke: &str) -> bool {
-    let mut keys = keystroke.split('-').filter(|p| !p.is_empty() && !matches!(*p, "ctrl" | "alt" | "shift" | "cmd" | "super" | "platform"));
-    keys.next().is_some() && keys.next().is_none()
-}
-
-fn row_notice(text: SharedString, warning: bool) -> Div {
-    let (border, bg, icon, glyph) = if warning {
-        (idx::INLINENOTICE_BORDER_WARNING, idx::BACKGROUND_FEEDBACK_MOD_WARNING, idx::ICON_FEEDBACK_WARNING, "warning")
-    } else {
-        (idx::INLINENOTICE_BORDER_INFO, idx::BACKGROUND_FEEDBACK_MOD_INFO, idx::ICON_FEEDBACK_INFO, "info")
-    };
-    div()
-        .mb(z(12.))
-        .flex()
-        .gap(z(8.))
-        .p(z(12.))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(tok(border)))
-        .bg(c(tok(bg)))
-        .child(gpui::svg().path(crate::icons::path(glyph)).flex_none().size(z(16.)).mt(z(1.)).text_color(c(tok(icon))))
-        .child(div().flex_1().min_w_0().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_STRONG))).child({
-            let (t, ranges) = crate::ui::modals::strong_ranges(&text);
-            gpui::StyledText::new(t).with_highlights(ranges.into_iter().map(|r| (r, gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() })))
-        }))
-}
-
-fn custom_keybinds(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
-    let add = controls::button_icon(eid("kb-add"), "plus", tr("sp.sy.add_kb"), BtnKind::Secondary)
-        .on_click(cx.listener(|a, _, _, cx| update_local(a, |p| {
-            crate::keybinds::add(&mut p.keybinds);
-        }, cx)));
-    let mut col = div()
-        .flex()
-        .flex_col()
-        .gap(z(16.))
-        .child(
-            div()
-                .flex()
-                .items_start()
-                .gap(z(16.))
-                .child(div().flex_1().min_w_0().flex().flex_col().gap(z(4.)).child(controls::section_title(tr("sp.sy.t2"))).child(desc_text(tr("sp.sy.t2_d")).max_w(z(427.))))
-                .child(add),
-        )
-        .child(info_notice(tr("sp.sy.kb_disabled"), None))
-        .when(crate::keybinds::portal_active(), |d| {
-            d.child(info_notice(
-                tr("sp.sy.kb_saved"),
-                Some(controls::button_sm(eid("kb-os"), tr("sp.sy.kb_os"), BtnKind::Secondary).on_click(|_, _, _| {
-                    crate::voice::call::configure_portal();
-                })),
-            ))
-        });
-    let mut list: Vec<&crate::keybinds::Keybind> = app.prefs.local.keybinds.iter().collect();
-    list.sort_by_key(|k| k.id);
-    if list.is_empty() {
-        col = col.child(desc_text(tr("sp.sy.no_kb")));
-    }
-    let n = list.len();
-    for (i, k) in list.into_iter().enumerate() {
-        col = col.child(kb_entry(app, k, cx));
-        if i + 1 < n {
-            col = col.child(div().my(z(8.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))));
-        }
-    }
-    col.into_any_element()
-}
-
-fn a11y_preview(app: &PhoenixApp, _: &mut Cx) -> AnyElement {
-    let me = &app.me;
-    let name: SharedString = if me.display_name.is_empty() { me.name.clone() } else { me.display_name.clone() };
-    let msg = |body: AnyElement, extra: Option<Div>| {
-        div()
-            .relative()
-            .pl(z(80.))
-            .pr(z(30.))
-            .py(z(2.))
-            .child(div().absolute().left(z(20.)).top(z(4.)).child(crate::ui::avatar(Some(me), 40.)))
-            .child(
-                div()
-                    .flex()
-                    .gap(z(8.))
-                    .items_baseline()
-                    .child(div().text_size(z(16.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(name.clone()))
-                    .child(div().text_size(z(12.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_MUTED))).child("11:11")),
-            )
-            .child(div().text_size(z(16.)).line_height(z(22.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(body))
-            .children(extra)
-    };
-    let reaction = |emoji: &'static str, n: &'static str, me_: bool| {
-        div()
-            .flex()
-            .items_center()
-            .gap(z(6.))
-            .px(z(6.))
-            .py(z(2.))
-            .rounded(z(8.))
-            .border_1()
-            .when(me_, |d| {
-                d.bg(c(tok(idx::REACTION_BACKGROUND_REACTED_DEFAULT))).border_color(c(tok(idx::REACTION_BORDER_REACTED_DEFAULT)))
-            })
-            .when(!me_, |d| d.bg(c(tok(idx::REACTION_BACKGROUND_DEFAULT))).border_color(gpui::transparent_black()))
-            .child(div().text_size(z(16.)).line_height(z(20.)).child(emoji))
-            .child(div().text_size(z(16.)).line_height(z(16.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_DEFAULT))).child(n))
-    };
-    let link_body = div()
-        .flex()
-        .gap(z(4.))
-        .child(tr("sp.ac.sample2"))
-        .child(div().text_color(c(tok(idx::TEXT_LINK))).child("https://discord.com/accessibility"))
-        .into_any_element();
-    let left = div()
-        .flex_1()
-        .min_w_0()
-        .ml(z(-19.))
-        .flex()
-        .flex_col()
-        .gap(z(16.))
-        .child(msg(
-            div().child(tr("sp.ac.sample1")).into_any_element(),
-            Some(div().flex().gap(z(4.)).py(z(4.)).child(reaction("👍", "3", true)).child(reaction("🎉", "1", false))),
-        ))
-        .child(msg(link_body, None));
-    let ring = c(tok(idx::BACKGROUND_BASE_LOW));
-    let right = div()
-        .flex_none()
-        .flex()
-        .flex_col()
-        .items_end()
-        .justify_between()
-        .gap(z(20.))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(z(6.))
-                .children([crate::model::Presence::Idle, crate::model::Presence::Dnd, crate::model::Presence::Online].map(|p| crate::ui::avatar_with_status(Some(me), 32., p, ring))),
-        )
-        .child(controls::button_sm(eid("a11y-sample"), tr("sp.ac.sample_btn"), BtnKind::Primary));
-    div()
-        .flex()
-        .flex_col()
-        .gap(z(8.))
-        .child(title_text(tr("sp.ac.preview")).text_color(c(tok(idx::TEXT_MUTED))))
-        .child(
-            div()
-                .flex()
-                .gap(z(8.))
-                .p(z(24.))
-                .max_h(z({
-                    let vh = crate::ui::title_bar::viewport_h_css();
-                    0.25 * if vh > 0. { vh } else { 700. }
-                }))
-                .overflow_hidden()
-                .rounded(z(8.))
-                .border_1()
-                .border_color(c(tok(idx::BORDER_NORMAL)))
-                .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
-                .child(left)
-                .child(right),
-        )
-        .into_any_element()
 }
 
 #[cfg(test)]

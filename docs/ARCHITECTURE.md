@@ -263,7 +263,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-model`, `
 
 Main window shell: title bar pieces, window chrome and resize handles, screen shake, and the main window layout (title, rail, sidebar, notice, user panels, pane) behind the `ShellHost: AppHost` trait.
 
-Depends on: `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Integrator / shell. [README](../crates/phoenix-shell-ui/README.md)
+Depends on: `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-settings-ui`. Zone: Integrator / shell. [README](../crates/phoenix-shell-ui/README.md)
 
 ### `phoenix-profile-ui`
 
@@ -281,7 +281,7 @@ Depends on: `phoenix-api`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `pho
 
 User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 2,200 lines. Main modules: `state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, `voice_video.rs`, one file per page, including `billing_view.rs` (billing page) and `appearance.rs` (client theme resolution, Nitro and limited themes, app icons).
 
-Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-discord`, `phoenix-mock`, `phoenix-modals-ui`. Zone: Settings. [README](../crates/phoenix-settings-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-discord`, `phoenix-mock`, `phoenix-modals-ui`. Zone: Settings. [README](../crates/phoenix-settings-ui/README.md)
 
 ### `phoenix-voice-ui`
 

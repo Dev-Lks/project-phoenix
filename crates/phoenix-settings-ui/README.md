@@ -4,11 +4,11 @@ User settings pages built on `AppHost`: devices, sessions, billing, boosts, subs
 
 ## Contents
 
-`state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, `voice_video.rs` (noise suppression modes, camera list, video backgrounds), one file per page. `billing_view.rs` renders the billing page (`Billing::<H>::PAGE`); `appearance.rs` holds the client theme resolution (`client_source`, `client_preset`, `effective_theme`), the theme banner, the limited theme with its countdown, the Nitro color themes and the Nitro app icon picker.
+`state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, `voice_video.rs` (noise suppression modes, camera list, video backgrounds), one file per page. `billing_view.rs` renders the billing page (`Billing::<H>::PAGE`); `appearance.rs` holds the client theme resolution (`client_source`, `client_preset`, `effective_theme`), the theme banner, the limited theme with its countdown, the Nitro color themes and the Nitro app icon picker. `keybinds_view.rs` renders the custom keybinds editor behind the `KeybindsHost` trait (recording, push-to-talk labels, the portal notices and the voice channel picker); `system_view.rs` holds the hardware acceleration banner, the language picker, the connection tiles, the accessibility preview and `slider_row`. `platforms.rs` maps connection tiles to their connect flow (`platform_kind`, `authorize_path`).
 
 ## Dependencies
 
-- Uses: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`.
+- Uses: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`.
 - Used by: `phoenix-app`, `phoenix-discord`, `phoenix-mock`, `phoenix-modals-ui`.
 
 ## Testing

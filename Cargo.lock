@@ -7000,6 +7000,7 @@ dependencies = [
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-model",
+ "phoenix-shell-ui",
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",

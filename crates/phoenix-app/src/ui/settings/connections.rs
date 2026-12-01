@@ -8,6 +8,7 @@ use crate::{
 };
 pub use phoenix_backend::types::connections::{LinkedAccount};
 pub use phoenix_backend::types::connections::{parse};
+pub use phoenix_settings_ui::platforms::{authorize_path, own_flow, platform_kind};
 
 static LIST: RwLock<Option<Vec<LinkedAccount>>> = RwLock::new(None);
 
@@ -32,43 +33,6 @@ pub fn fetch(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
         }
     })
     .detach();
-}
-
-pub fn platform_kind(label: &str) -> &'static str {
-    match label {
-        "Riot Games" | "League of Legends" => "riotgames",
-        "Battle.net" => "battlenet",
-        "Bluesky" => "bluesky",
-        "Letterboxd" => "letterboxd",
-        "PayPal" => "paypal",
-        "Reddit" => "reddit",
-        "Steam" => "steam",
-        "X" => "twitter",
-        "eBay" => "ebay",
-        "Crunchyroll" => "crunchyroll",
-        "PlayStation Network" => "playstation",
-        "Spotify" => "spotify",
-        "Xbox" => "xbox",
-        "Amazon Music" => "amazon-music",
-        "Bungie.net" => "bungie",
-        "Domain" => "domain",
-        "Epic Games" => "epicgames",
-        "Facebook" => "facebook",
-        "GitHub" => "github",
-        "Roblox" => "roblox",
-        "Twitch" => "twitch",
-        "YouTube" => "youtube",
-        _ => "",
-    }
-}
-
-pub fn own_flow(kind: &str) -> bool {
-    matches!(kind, "crunchyroll" | "xbox" | "playstation" | "playstation-stg" | "domain" | "bluesky" | "mastodon")
-}
-
-pub fn authorize_path(kind: &str) -> Option<String> {
-    let kind = if kind == "leagueoflegends" { "riotgames" } else { kind };
-    (!kind.is_empty() && !own_flow(kind)).then(|| format!("/connections/{kind}/authorize?"))
 }
 
 pub fn connect(app: &mut PhoenixApp, kind: &str, cx: &mut Context<PhoenixApp>) {
@@ -232,19 +196,6 @@ fn linked_list(_: &PhoenixApp, _: &mut Context<PhoenixApp>) -> AnyElement {
 mod tests {
     use super::*;
 
-    #[test]
-    fn tiles_map_to_the_client_connect_flow() {
-        assert_eq!(authorize_path(platform_kind("Steam")).as_deref(), Some("/connections/steam/authorize?"));
-        assert_eq!(authorize_path(platform_kind("X")).as_deref(), Some("/connections/twitter/authorize?"));
-        assert_eq!(authorize_path("leagueoflegends").as_deref(), Some("/connections/riotgames/authorize?"));
-        assert_eq!(authorize_path(platform_kind("Xbox")), None);
-        assert_eq!(authorize_path(platform_kind("Bluesky")), None);
-        assert_eq!(authorize_path(platform_kind("Domain")), None);
-        assert_eq!(authorize_path(""), None);
-        for (name, _, _) in crate::ui::settings::art::connections() {
-            assert!(!platform_kind(name).is_empty(), "{name}");
-        }
-    }
     use serde_json::json;
 
     #[test]
