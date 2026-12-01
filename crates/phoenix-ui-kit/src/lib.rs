@@ -1,7 +1,9 @@
 pub mod a11y;
 pub mod avatar;
+pub mod backdrop;
 pub mod bidi;
 pub mod blob_mask;
+pub mod code_copy;
 pub mod context_menu;
 pub mod controls;
 pub mod deco;
@@ -13,6 +15,7 @@ pub mod icon;
 pub mod icon_fallback;
 pub mod modal;
 pub mod popout_motion;
+pub mod role_dot;
 pub mod scrollbar;
 pub mod shadow;
 pub mod spinner;
