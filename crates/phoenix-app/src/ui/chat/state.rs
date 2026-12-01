@@ -1092,7 +1092,6 @@ impl<T: Send + 'static> DetachChat for crate::backend::BoxFuture<T> {
     }
 }
 
-pub const STORE_LIMIT: usize = 120;
 
 #[cfg(test)]
 mod tests {

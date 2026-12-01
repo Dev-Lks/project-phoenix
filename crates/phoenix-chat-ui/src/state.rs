@@ -332,3 +332,5 @@ pub struct CreateThread {
     pub source: Option<(Id, String)>,
     pub _subs: Vec<Subscription>,
 }
+
+pub const STORE_LIMIT: usize = 120;
