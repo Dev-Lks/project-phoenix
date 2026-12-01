@@ -12,9 +12,9 @@ use crate::{
     },
     model::{Id, Message},
     theme::{
-        Palette, c,
+        c,
         generated::idx,
-        m, space, tok,
+        m, space,
     },
     ui::{avatar, context_menu::MenuItem, home::data::RelationshipKind},
 };
@@ -30,29 +30,6 @@ pub use phoenix_inbox_ui::pins::{note_pin_button, pins_popout};
 use phoenix_inbox_ui::pins::{PinsHost, close_on_press_outside};
 use phoenix_ui_kit::tokens::{named, tk};
 pub use phoenix_backend::perms::{ADMINISTRATOR, BAN_MEMBERS, KICK_MEMBERS, MODERATE_MEMBERS, has_perm};
-
-thread_local! {
-    static TICK_WANTED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
-    static TICKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-fn keep_ticking(cx: &mut Context<PhoenixApp>) {
-    TICK_WANTED.with(|w| w.set(Some(std::time::Instant::now())));
-    if TICKING.with(|t| t.replace(true)) {
-        return;
-    }
-    cx.spawn(async move |this, cx| {
-        loop {
-            cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
-            let fresh = TICK_WANTED.with(|w| w.get().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(2500)));
-            if !fresh || this.update(cx, |_, cx| cx.notify()).is_err() {
-                TICKING.with(|t| t.set(false));
-                break;
-            }
-        }
-    })
-    .detach();
-}
 
 const UNREADS_RETRIES: u32 = 10;
 
@@ -1253,229 +1230,6 @@ pub fn prepare(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoen
     }
 }
 
-fn mod_heading(s: impl Into<SharedString>, required: bool) -> gpui::Div {
-    div()
-        .flex()
-        .gap(z(4.))
-        .text_size(z(12.))
-        .line_height(z(16.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(c(tok(idx::TEXT_STRONG)))
-        .child(s.into())
-        .when(required, |d| d.child(div().text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child("*")))
-}
-
-fn mod_reason_area(guild: Id, kind: ModKind, rows: usize, placeholder: Option<SharedString>, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let key = reason_area_key(kind);
-    let empty = crate::ui::server_pages::area_value(guild, key, cx).is_none_or(|v| v.is_empty());
-    let h = rows as f32 * 20. + 22.;
-    let field = crate::ui::server_pages::area_field(guild, key, "", rows, h, cx);
-    match placeholder.filter(|_| empty) {
-        Some(p) => div()
-            .relative()
-            .child(field)
-            .child(div().absolute().top(z(11.)).left(z(11.)).right(z(11.)).text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_MUTED))).child(p))
-            .into_any_element(),
-        None => field.into_any_element(),
-    }
-}
-
-fn mod_dropdown(
-    id: &'static str,
-    slot: u8,
-    d: ModDialog,
-    options: Vec<SharedString>,
-    selected: usize,
-    pick: impl Fn(&mut ModDialog, usize) + 'static,
-    cx: &mut Context<PhoenixApp>,
-) -> AnyElement {
-    let (e1, e2) = (cx.entity(), cx.entity());
-    let toggle: std::rc::Rc<dyn Fn(&mut App)> = std::rc::Rc::new(move |cx: &mut App| {
-        e1.update(cx, |a, cx| {
-            if let Some(m) = a.parity.moderation.as_mut() {
-                m.open_select = if m.open_select == Some(slot) { None } else { Some(slot) };
-            }
-            cx.notify();
-        })
-    });
-    let pick: crate::ui::modals::settings_form::OnPick = std::rc::Rc::new(move |i: usize, _: &mut Window, cx: &mut App| {
-        e2.update(cx, |a, cx| {
-            if let Some(m) = a.parity.moderation.as_mut() {
-                pick(m, i);
-                m.open_select = None;
-            }
-            cx.notify();
-        })
-    });
-    crate::ui::modals::settings_form::dropdown(id, options, selected, d.open_select == Some(slot), toggle, pick, cx)
-}
-
-fn duration_buttons(d: ModDialog, secs: u64, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let mut row = div().flex().w_full();
-    let last = TIMEOUTS.len() - 1;
-    for (i, (label, s)) in TIMEOUTS.iter().enumerate() {
-        let on = secs == *s;
-        let value = *s;
-        row = row.child(
-            div()
-                .id(("timeout-opt", i as u64))
-                .flex_auto()
-                .min_w(z(36.))
-                .py(z(6.))
-                .border_t_1()
-                .border_b_1()
-                .border_r_1()
-                .when(i == 0, |b| b.border_l_1().rounded_l(z(8.)))
-                .when(i == last, |b| b.rounded_r(z(8.)))
-                .border_color(c(tok(idx::BORDER_SUBTLE)))
-                .flex()
-                .items_center()
-                .justify_center()
-                .overflow_hidden()
-                .cursor_pointer()
-                .when(on, |b| b.bg(c(tok(idx::BRAND_500))))
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(c(tok(if on { idx::WHITE } else { idx::TEXT_DEFAULT })))
-                .child(div().truncate().child(crate::t!(label)))
-                .on_click(cx.listener(move |a, _, _, cx| {
-                    if let Some(m) = a.parity.moderation.as_mut()
-                        && m.guild == d.guild
-                    {
-                        m.kind = ModKind::Timeout(value);
-                    }
-                    cx.notify();
-                })),
-        );
-    }
-    row
-}
-
-fn moderation_dialog(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let d = app.parity.moderation?;
-    let user = app.users.get(&d.user);
-    let username = user.map(|u| u.name.to_string()).unwrap_or_else(|| crate::t!("common.this_user").to_string());
-    let shown = user.map(|u| if u.display_name.is_empty() { u.name.to_string() } else { u.display_name.to_string() }).unwrap_or_else(|| username.clone());
-    let text_el = |s: String| div().text_color(c(tok(idx::TEXT_DEFAULT))).child(s).into_any_element();
-    let (title, confirm, danger, body): (String, SharedString, bool, Vec<AnyElement>) = match d.kind {
-        ModKind::Timeout(0) => {
-            let units = [crate::t!("mod2.unit_d"), crate::t!("mod2.unit_h"), crate::t!("mod2.unit_m"), crate::t!("mod2.unit_s")];
-            let left = app
-                .backend
-                .member_timeout_until(d.guild, d.user)
-                .and_then(|u| chrono::DateTime::parse_from_rfc3339(&u).ok())
-                .map(|u| countdown_label(u.timestamp() - chrono::Utc::now().timestamp(), units.each_ref().map(|u| u.as_ref())))
-                .unwrap_or_default();
-            keep_ticking(cx);
-            let marker = "\u{1}";
-            let full = crate::t!("mod2.remove_left", name = username, left = marker).to_string();
-            let at = full.find(marker).unwrap_or(full.len());
-            let full = full.replacen(marker, &left, 1);
-            let hl = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_STRONG))), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
-            let line = div().text_color(c(tok(idx::TEXT_DEFAULT))).child(gpui::StyledText::new(full).with_highlights([(at..at + left.len(), hl)])).into_any_element();
-            (
-                crate::t!("mod2.remove_title").to_string(),
-                crate::t!("mod2.remove_confirm"),
-                true,
-                vec![
-                    line,
-                    text_el(crate::t!("mod2.remove_body").to_string()),
-                ],
-            )
-        }
-        ModKind::Timeout(secs) => (
-            crate::t!("mod.timeout_user", name = shown).to_string(),
-            crate::t!("mod2.timeout"),
-            false,
-            vec![
-                text_el(crate::t!("mod2.timeout_sub").to_string()),
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(z(16.))
-                    .child(div().flex().flex_col().gap(z(8.)).child(mod_heading(crate::t!("mod2.duration"), false)).child(duration_buttons(d, secs, cx)))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(z(8.))
-                            .child(mod_heading(crate::t!("mod2.reason"), false))
-                            .child(mod_reason_area(d.guild, d.kind, 4, Some(crate::t!("mod2.reason_ph")), cx)),
-                    )
-                    .into_any_element(),
-            ],
-        ),
-        ModKind::Kick => (
-            crate::t!("mod2.kick_title", name = username).to_string(),
-            crate::t!("mod2.kick"),
-            true,
-            vec![
-                text_el(crate::t!("mod2.kick_sub", name = format!("@{shown}")).to_string()),
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(z(8.))
-                    .child(mod_heading(crate::t!("mod2.kick_reason"), false))
-                    .child(mod_reason_area(d.guild, d.kind, 2, None, cx))
-                    .into_any_element(),
-            ],
-        ),
-        ModKind::Ban(del) => {
-            let reasons: Vec<SharedString> = BAN_REASONS.iter().map(|k| crate::t!(k)).collect();
-            let history: Vec<SharedString> = BAN_HISTORY.iter().map(|(k, _)| crate::t!(k)).collect();
-            let at = BAN_HISTORY.iter().position(|(_, s)| *s == del).unwrap_or(1);
-            let mut reason = div()
-                .flex()
-                .flex_col()
-                .gap(z(8.))
-                .child(mod_heading(crate::t!("mod2.ban_reason"), true))
-                .child(mod_dropdown("mod-ban-reason", 0, d, reasons, d.ban_reason.unwrap_or(usize::MAX), |m, i| m.ban_reason = Some(i), cx));
-            if d.ban_reason == Some(3) {
-                reason = reason.child(mod_reason_area(d.guild, d.kind, 5, None, cx));
-            }
-            (
-                crate::t!("mod2.ban_title", name = format!("@{shown}")).to_string(),
-                crate::t!("mod2.ban"),
-                true,
-                vec![
-                    div().into_any_element(),
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(z(24.))
-                        .child(reason)
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(z(8.))
-                                .child(mod_heading(crate::t!("mod2.delete_history"), false))
-                                .child(mod_dropdown("mod-ban-history", 1, d, history, at, |m, i| m.kind = ModKind::Ban(BAN_HISTORY[i.min(BAN_HISTORY.len() - 1)].1), cx)),
-                        )
-                        .into_any_element(),
-                ],
-            )
-        }
-    };
-    let (e1, e2) = (cx.entity(), cx.entity());
-    Some(crate::ui::modal::confirm_labeled(
-        crate::ui::modal::Confirm {
-            title: title.into(),
-            body,
-            confirm_label: confirm,
-            danger,
-            on_confirm: std::rc::Rc::new(move |_, cx| e1.update(cx, |a, cx| a.confirm_moderation(cx))),
-            on_cancel: std::rc::Rc::new(move |_, cx| e2.update(cx, |a, cx| a.close_moderation(cx))),
-        },
-        crate::t!("mod2.cancel"),
-        {
-            let e3 = cx.entity();
-            std::rc::Rc::new(move |_, cx| e3.update(cx, |a, cx| a.close_moderation(cx)))
-        },
-    ))
-}
-
 pub fn dm_recipients(app: &PhoenixApp, channel: Id) -> Vec<Id> {
     let me = app.me.id;
     let members = app.nav.extras.get(&channel).map(|e| e.members.clone()).unwrap_or_default();
@@ -1483,163 +1237,13 @@ pub fn dm_recipients(app: &PhoenixApp, channel: Id) -> Vec<Id> {
     list.into_iter().filter(|u| *u != me).collect()
 }
 
-fn group_dm(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let p = app.parity.group_dm.as_ref()?;
-    let q = p.search.as_ref().map(|s| s.read(cx).value().to_lowercase()).unwrap_or_default();
-    let friends: Vec<Id> = app
-        .nav
-        .relationships
-        .iter()
-        .filter(|r| r.kind == RelationshipKind::Friend)
-        .map(|r| r.user)
-        .filter(|u| !p.with.contains(u))
-        .filter(|u| {
-            q.is_empty()
-                || app.users.get(u).is_some_and(|u| u.name.to_lowercase().contains(&q) || u.display_name.to_lowercase().contains(&q))
-        })
-        .collect();
-    let left = picker_room(p.picked.len(), p.with.len());
-    let mut list = div().id("gdm-list").size_full().pr(z(16.)).overflow_y_scroll().track_scroll(&crate::ui::chat::scrollbar::handle("gdm-list")).flex().flex_col();
-    if friends.is_empty() {
-        list = list.child(div().p(z(16.)).text_color(tk(idx::TEXT_MUTED)).child(crate::t!("groupdm.none")));
-    }
-    for u in friends {
-        let on = p.picked.contains(&u);
-        let user = app.users.get(&u);
-        list = list.child(
-            crate::ui::states::track(div().id(("gdm-friend", u.0)), crate::ui::states::key(("gdm-friend", u.0)))
-                .relative()
-                .child(crate::ui::states::fade_layer(
-                    crate::ui::states::key(("gdm-friend", u.0)),
-                    gpui::transparent_black(),
-                    tk(idx::BACKGROUND_MOD_SUBTLE),
-                    200,
-                    crate::ui::states::EASE,
-                    8.,
-                ))
-                .h(z(48.))
-                .p(z(8.))
-                .rounded(z(8.))
-                .cursor_pointer()
-                .text_color(tk(idx::TEXT_MUTED))
-                .hover(|s| s.text_color(tk(idx::TEXT_STRONG)))
-                .flex()
-                .items_center()
-                .gap(z(8.))
-                .on_click(cx.listener(move |a, _, _, cx| {
-                    if let Some(p) = a.parity.group_dm.as_mut() {
-                        if let Some(i) = p.picked.iter().position(|x| *x == u) {
-                            p.picked.remove(i);
-                        } else if picker_room(p.picked.len(), p.with.len()) > 0 {
-                            p.picked.push(u);
-                        }
-                    }
-                    cx.notify();
-                }))
-                .child(avatar(user, 32.))
-                .child(
-                    div()
-                        .flex_1()
-                        .flex()
-                        .gap(z(6.))
-                        .items_baseline()
-                        .child(div().text_size(z(16.)).child(user.map(|u| u.display_name.clone()).unwrap_or_default()))
-                        .child(div().text_size(z(14.)).text_color(tk(idx::TEXT_MUTED)).child(user.map(|u| u.name.clone()).unwrap_or_default())),
-                )
-                .child(
-                    div()
-                        .size(z(22.))
-                        .rounded(z(4.))
-                        .border_1()
-                        .border_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
-                        .when(on, |d| d.bg(tk(idx::CONTROL_BRAND_FOREGROUND)).border_color(tk(idx::CONTROL_BRAND_FOREGROUND)))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_color(gpui::white())
-                        .when(on, |d| d.child("✓")),
-                ),
-        );
-    }
-    let (title, label) = picker_texts(p.channel.is_some(), p.group, p.picked.len());
-    let can = !p.picked.is_empty() && !p.sending;
-    let new = p.channel.is_none();
-    let e = cx.entity();
-    let close: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| {
-        e.update(cx, |a, cx| {
-            a.parity.group_dm = None;
-            cx.notify();
-        })
-    });
-    let card = div()
-        .w(z(440.))
-        .rounded(z(8.))
-        .overflow_hidden()
-        .bg(c(Palette::BG_PRIMARY))
-        .shadow_lg()
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .p(z(16.))
-                .flex()
-                .flex_col()
-                .gap(z(4.))
-                .child(div().text_size(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(c(Palette::TEXT_HEADER)).child(title))
-                .child(div().text_size(z(12.)).text_color(c(Palette::TEXT_MUTED)).child(if left == 1 { crate::t!("groupdm.left_one") } else { crate::t!("groupdm.left_many", left = left) }))
-                .child(
-                    div()
-                        .mt(z(12.))
-                        .h(z(40.))
-                        .px(z(8.))
-                        .rounded(z(4.))
-                        .bg(c(Palette::INPUT_BG))
-                        .flex()
-                        .items_center()
-                        .text_size(z(16.))
-                        .when_some(p.search.clone(), |d, s| d.child(Input::new(&s).appearance(false).bordered(false))),
-                ),
-        )
-        .child(
-            div().px(z(8.)).child(
-                crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::AutoFade)
-                    .h(z(240.))
-                    .child(list)
-                    .children(crate::ui::chat::scrollbar::bar_for("gdm-list", crate::ui::chat::scrollbar::Bar::AutoFade)),
-            ),
-        )
-        .child({
-            let cancel = close.clone();
-            div()
-                .p(z(16.))
-                .border_t_1()
-                .border_color(c(Palette::DIVIDER))
-                .flex()
-                .gap(z(8.))
-                .when(new, |d| {
-                    d.child(
-                        crate::ui::controls::button("gdm-cancel", crate::t!("common.cancel"), crate::ui::controls::BtnKind::Secondary)
-                            .flex_1()
-                            .on_click(move |_, w, cx| cancel(w, cx)),
-                    )
-                })
-                .child(
-                    crate::ui::controls::button("gdm-create", label, crate::ui::controls::BtnKind::Primary)
-                        .flex_1()
-                        .when(can, |d| d.on_click(cx.listener(|a, _, _, cx| a.create_group_dm(cx))))
-                        .when(!can, |d| d.opacity(0.5).cursor_not_allowed()),
-                )
-        });
-    Some(crate::ui::modal::frame("group-dm-modal", close, card))
-}
-
 pub fn dialogs(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
     let mut out = Vec::new();
-    out.extend(moderation_dialog(app, cx));
+    out.extend(phoenix_inbox_ui::mod_dialog::moderation_dialog(app, cx));
     out.extend(crate::ui::sidebar::sync_prompt(app, cx));
     out.extend(crate::ui::events::modal(app, cx));
     out.extend(crate::ui::events::menu_layer(app, cx));
-    out.extend(group_dm(app, cx));
+    out.extend(phoenix_inbox_ui::group_dm::group_dm(app, cx));
     out.extend(crate::ui::chat::voice_message::draft_modal(app, cx));
     out.extend(crate::ui::chat::video_player::fullscreen_layer(cx));
     out.extend(crate::ui::forum::guidelines_modal(app, cx));
@@ -1852,5 +1456,59 @@ impl PinsHost for PhoenixApp {
 
     fn inbox_bell_open() -> bool {
         crate::ui::nav_menus::any_inbox_bell_open()
+    }
+}
+
+impl phoenix_inbox_ui::host::InboxHost for PhoenixApp {
+    fn moderation(&self) -> Option<ModDialog> {
+        self.parity.moderation
+    }
+
+    fn moderation_mut(&mut self) -> Option<&mut ModDialog> {
+        self.parity.moderation.as_mut()
+    }
+
+    fn confirm_moderation(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::confirm_moderation(self, cx);
+    }
+
+    fn close_moderation(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::close_moderation(self, cx);
+    }
+
+    fn reason_area_value(guild: Id, key: &str, cx: &App) -> Option<String> {
+        crate::ui::server_pages::area_value(guild, key, cx)
+    }
+
+    fn reason_area_field(guild: Id, key: &str, rows: usize, h: f32, cx: &mut Context<Self>) -> gpui::Div {
+        crate::ui::server_pages::area_field(guild, key, "", rows, h, cx)
+    }
+
+    fn dropdown(
+        id: &'static str,
+        options: Vec<SharedString>,
+        selected: usize,
+        open: bool,
+        toggle: std::rc::Rc<dyn Fn(&mut App)>,
+        pick: phoenix_inbox_ui::host::OnPick,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        crate::ui::modals::settings_form::dropdown(id, options, selected, open, toggle, pick, cx)
+    }
+
+    fn group_dm(&self) -> Option<&GroupDmPicker> {
+        self.parity.group_dm.as_ref()
+    }
+
+    fn group_dm_slot(&mut self) -> &mut Option<GroupDmPicker> {
+        &mut self.parity.group_dm
+    }
+
+    fn create_group_dm(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::create_group_dm(self, cx);
+    }
+
+    fn friend_ids(&self) -> Vec<Id> {
+        self.nav.relationships.iter().filter(|r| r.kind == RelationshipKind::Friend).map(|r| r.user).collect()
     }
 }

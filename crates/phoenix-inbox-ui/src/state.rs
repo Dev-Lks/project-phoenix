@@ -4,13 +4,6 @@ use phoenix_model::{Id, Message};
 
 use crate::inbox_unreads::Entry;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ModKind {
-    Timeout(u64),
-    Kick,
-    Ban(u32),
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum InboxTab {
     Mentions,

@@ -1,6 +1,6 @@
 # phoenix-inbox-ui
 
-Inbox: unreads, mentions and "for you". It holds the inbox state, the unreads tab logic, the message cards, the pinned messages popout and the pure moderation, group DM and thread helpers.
+Inbox: unreads, mentions and "for you". It holds the inbox state, the unreads tab logic, the message cards, the pinned messages popout, the moderation dialog, the group DM picker and the thread helpers.
 
 ## Contents
 
@@ -8,6 +8,9 @@ Inbox: unreads, mentions and "for you". It holds the inbox state, the unreads ta
 - `inbox_unreads.rs`: unreads tab logic.
 - `parts.rs`, `cards.rs`: buttons, sticky channel heads and message cards, generic over `AppHost`.
 - `pins.rs`: pinned messages popout, generic over the `PinsHost` trait (implemented by the app in `ui/inbox.rs`).
+- `host.rs`: the `InboxHost` trait (implemented by the app in `ui/inbox.rs`).
+- `mod_dialog.rs`: timeout, kick and ban dialog, generic over `InboxHost`.
+- `group_dm.rs`: group DM and add to DM picker, generic over `InboxHost`.
 - `moderation.rs`: timeout and ban tables, reason and countdown helpers.
 - `helpers.rs`: group DM picker texts, thread search, facepile pill.
 - `icons.rs`: inline inbox SVG icons.

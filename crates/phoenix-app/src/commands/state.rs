@@ -9,13 +9,11 @@ use crate::{
 };
 pub use phoenix_backend::types::commands_state::{CallRegion, ModalSpec, ParityEvent, TextInputSpec};
 
-pub use phoenix_inbox_ui::state::{InboxState, InboxTab, UnreadCard};
+pub use phoenix_inbox_ui::state::{GroupDmPicker, InboxState, InboxTab, ModDialog, ModKind, UnreadCard};
 
 pub use phoenix_forum_ui::state::{ForumCompose, ForumSort, ForumView};
 
 pub use phoenix_chat_ui::interaction_modal::ModalView;
-
-pub use phoenix_inbox_ui::state::{GroupDmPicker, ModDialog, ModKind};
 
 #[derive(Default)]
 pub struct ParityUi {
