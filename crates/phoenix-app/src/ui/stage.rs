@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, Context, FontWeight, Hsla, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, Window, div, prelude::*};
 use phoenix_api::rest::stage::{PRIVACY_GUILD_ONLY, StageCall};
 
-use crate::actions::{ADMINISTRATOR, ActionRequest, MANAGE_CHANNELS, MANAGE_ROLES, MUTE_MEMBERS};
+use crate::actions::{ActionRequest, MUTE_MEMBERS};
 use crate::app::PhoenixApp;
 use crate::discord_backend::convert::sf;
 use crate::model::{Channel, ChannelKind, Id, VoiceFlags};
@@ -864,6 +864,7 @@ pub fn user_items(app: &PhoenixApp, ch: Id, user: Id, e: &gpui::Entity<PhoenixAp
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actions::{ADMINISTRATOR, MANAGE_CHANNELS, MANAGE_ROLES};
 
     #[test]
     fn everyone_request_toggle_follows_the_client_overwrite_math() {
