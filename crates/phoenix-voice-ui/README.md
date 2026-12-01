@@ -20,6 +20,8 @@ Voice and call UI components: call view layout, call toasts, activities, Go Live
 
 `stage.rs` holds the Stage permission math. `stage_view.rs` renders the Stage channel (audience sidebar, start screen, header pieces, bottom tray, leave menu) generically over `H: StageHost`, a trait defined there and implemented by `PhoenixApp` in `ui/stage.rs`.
 
+`call_popout.rs`: the popped out call window (tiles, title bar, mic, deafen, hang up and fullscreen controls) behind `CallPopoutHost`, a marker trait implemented for every `PipHost + VoicePanelHost`. The app re-exports `open`, `close`, `is_open` and `clear_handle` from `ui/call_popout.rs`.
+
 ## Dependencies
 
 - Uses: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui` (fuzzy match), `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session` (stream quality and viewers), `gpui-component` (audience search input).
