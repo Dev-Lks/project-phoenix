@@ -1218,33 +1218,13 @@ pub(crate) fn message(
         let (reply_key, reply_trailing) = reply_placeholder(app, found.map(|p| &entry.msgs[p]).or(msg.reply_ref.as_deref()), msg.reply_voice, preview.is_empty());
         let reply_edited = found.map(|p| &entry.msgs[p]).filter(|m| m.edited && !m.content.trim().is_empty()).map(|m| m.edited_at);
         let found = found.or_else(|| msg.reply_preview.as_ref().map(|_| usize::MAX));
-        div()
-            .relative()
-            .h(fz(if compact { 20. } else { 18. }))
-            .when(!compact, |d| d.mb(z(4.)))
-            .when(compact, |d| d.ml(z(-24.)).pl(z(10.)))
-            .flex()
-            .items_center()
-            .gap(z(4.))
-            .text_size(fz(14.))
-            .line_height(fz(18.))
-            .text_color(tk(idx::TEXT_DEFAULT))
-            .child(
-                div()
-                    .absolute()
-                    .left(z(if compact { -23. } else { -41. }))
-                    .top(z(9.))
-                    .w(z(if compact { 29. } else { 37. }))
-                    .h(z(if compact { 11. } else { 13. }))
-                    .border_l_2()
-                    .border_t_2()
-                    .rounded_tl(z(6.))
-                    .border_color(tk(idx::SPINE_DEFAULT))
-                    .hover(|s| s.border_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))),
-            )
-            .when(!compact, |d| d.child(avatar(ru.as_deref(), 16.)))
-            .when(ru.as_deref().is_some_and(|u| u.bot), |d| d.child(bot_tag(ru.as_deref()).ml_0()))
-            .child({
+        let (e, ch, from) = (entity.clone(), msg.channel, msg.id);
+        phoenix_chat_ui::reply::ReplyLine {
+            msg: msg.id.0,
+            compact,
+            avatar: (!compact).then(|| avatar(ru.as_deref(), 16.).into_any_element()),
+            bot_tag: ru.as_deref().is_some_and(|u| u.bot).then(|| bot_tag(ru.as_deref()).ml_0().into_any_element()),
+            author: {
                 let (reply_color, reply_gradient) = ru.as_deref().map(|u| app.author_role_style(u.id)).unwrap_or((None, None));
                 let reply_text = SharedString::from(format!(
                     "{}{}",
@@ -1272,72 +1252,22 @@ pub(crate) fn message(
                     let motion = if hovered { crate::fonts::Motion::Loop } else { crate::fonts::Motion::Still };
                     crate::fonts::role_name_text_moving(reply_text, ru.as_deref(), 14., app.selected_guild.is_some(), reply_gradient, hovered, motion)
                 })
-            })
-            .when_some(ru.and_then(|u| u.tag.clone()), |d, tg| d.child(server_tag_chip(&tg, true).opacity(0.64)))
-            .child(
-                div()
-                    .flex_initial()
-                    .min_w_0()
-                    .text_color(tk(idx::TEXT_DEFAULT))
-                    .hover(|s| s.text_color(tk(idx::TEXT_STRONG)))
-                    .id(("reply-jump", msg.id.0))
-                    .cursor_pointer()
-                    .on_click({
-                        let (e, ch, from) = (entity.clone(), msg.channel, msg.id);
-                        move |_, _, cx| e.update(cx, |a, cx| a.jump_to_reply(ch, rid, from, cx))
-                    })
-                    .whitespace_nowrap()
-                    .overflow_hidden()
-                    .text_ellipsis()
-                    .when(found.is_none() || reply_key.is_some(), |d| d.italic().pr(z(2.)))
-                    .map(|d| {
-                        let text = match reply_key {
-                            Some(k) if found.is_some() => crate::t!(k),
-                            _ => preview,
-                        };
-                        let seg = |a: usize, b: usize| -> gpui::AnyElement {
-                            let hl: Vec<_> = mranges
-                                .iter()
-                                .filter(|r| r.start < b && r.end > a)
-                                .map(|r| {
-                                    (
-                                        r.start.max(a) - a..r.end.min(b) - a,
-                                        gpui::HighlightStyle {
-                                            color: Some(c(Palette::MENTION_FG)),
-                                            background_color: Some(crate::theme::ca(Palette::MENTION_BG)),
-                                            font_weight: Some(FontWeight::MEDIUM),
-                                            ..Default::default()
-                                        },
-                                    )
-                                })
-                                .collect();
-                            let t = SharedString::from(text[a..b].to_string());
-                            if hl.is_empty() { t.into_any_element() } else { gpui::StyledText::new(t).with_highlights(hl).into_any_element() }
-                        };
-                        let tokens = crate::media::emoji::find_custom(&text);
-                        if tokens.is_empty() {
-                            return d.child(seg(0, text.len()));
-                        }
-                        let mut row = d.flex().items_center();
-                        let mut at = 0;
-                        for (r, _) in &tokens {
-                            if r.start > at {
-                                row = row.child(div().flex_none().child(seg(at, r.start)));
-                            }
-                            row = row.child(div().flex_none().size(z(18.)).child(crate::media::emoji::emoji_element(&text[r.clone()], 18. * crate::theme::zoom())));
-                            at = r.end;
-                        }
-                        if at < text.len() {
-                            row = row.child(div().flex_none().child(seg(at, text.len())));
-                        }
-                        row
-                    }),
-            )
-            .when_some(reply_trailing.filter(|_| found.is_some()), |d, t| d.child(crate::ui::call_toasts::themed_trailing_icon(t)))
-            .when_some(reply_edited, |d, ts| d.child(div().flex_none().ml(z(-2.)).child(edited_marker(ts))))
+            }.into_any_element(),
+            server_tag: ru.and_then(|u| u.tag.clone()).map(|tg| server_tag_chip(&tg, true).opacity(0.64).into_any_element()),
+            text: match reply_key {
+                Some(k) if found.is_some() => crate::t!(k),
+                _ => preview,
+            },
+            mentions: mranges,
+            italic: found.is_none() || reply_key.is_some(),
+            trailing: reply_trailing.filter(|_| found.is_some()).map(|t| crate::ui::call_toasts::themed_trailing_icon(t).into_any_element()),
+            edited: reply_edited.map(|ts| div().flex_none().ml(z(-2.)).child(edited_marker(ts)).into_any_element()),
+            on_jump: Box::new(move |_, cx| e.update(cx, |a, cx| a.jump_to_reply(ch, rid, from, cx))),
+        }
+        .into_any_element()
     });
 
-    let reply = reply.or_else(|| msg.interaction.as_ref().filter(|_| msg.reply_to.is_none()).map(|cu| command_msg::header(app, entity, msg, cu, compact, cx)));
+    let reply = reply.or_else(|| msg.interaction.as_ref().filter(|_| msg.reply_to.is_none()).map(|cu| command_msg::header(app, entity, msg, cu, compact, cx).into_any_element()));
 
     let a11y_name = name.clone();
     let author_name = (compact || r.group_start).then(|| {

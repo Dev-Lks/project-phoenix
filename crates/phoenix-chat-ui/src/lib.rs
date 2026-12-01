@@ -6,6 +6,7 @@ pub mod files;
 pub mod icons;
 pub mod page_scroll;
 pub mod reactions;
+pub mod reply;
 pub mod row;
 pub mod safety_notice;
 pub mod selection;
