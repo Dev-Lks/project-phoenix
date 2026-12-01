@@ -6538,7 +6538,6 @@ dependencies = [
  "sha2 0.10.9",
  "symphonia",
  "sys-locale",
- "tauri-winrt-notification",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -6547,7 +6546,6 @@ dependencies = [
  "unicode-segmentation",
  "wayland-client",
  "wayland-protocols",
- "windows 0.62.2",
  "wuff",
  "zbus 5.19.0",
 ]
@@ -6647,10 +6645,12 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "symphonia",
+ "tauri-winrt-notification",
  "tokio",
  "tracing",
  "wayland-client",
  "wayland-protocols",
+ "windows 0.62.2",
  "zbus 5.19.0",
 ]
 
