@@ -10,6 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.12" }
+phoenix-api = { path = "../phoenix-api" }
 phoenix-backend = { path = "../phoenix-backend" }
 phoenix-host = { path = "../phoenix-host" }
 phoenix-i18n = { path = "../phoenix-i18n" }

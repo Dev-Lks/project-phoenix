@@ -550,6 +550,75 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
         crate::updater::spawn_changelog(cx);
         cx.notify();
     }
+
+    fn open_shop(&mut self, cx: &mut Context<Self>) {
+        self.open_home_view(ui::home::data::HomeView::Shop, cx);
+    }
+
+    fn wishlist_add_nitro(&mut self, cx: &mut Context<Self>) {
+        self.blocked_write(crate::actions::guard::GuardedWrite::wishlist_add_sku(ui::extra_menus::NITRO_SKU), cx);
+    }
+
+    fn set_wishlist_public(&mut self, wishlist: &str, public: bool, cx: &mut Context<Self>) {
+        self.blocked_write(crate::actions::guard::GuardedWrite::wishlist_visibility(wishlist, public), cx);
+    }
+
+    fn cached_user(&self, id: Id) -> Option<&User> {
+        self.users.get(&id)
+    }
+
+    fn member_roles(&self, guild: Id, user: Id) -> Vec<Id> {
+        self.members.get(&guild).and_then(|m| m.iter().find(|m| m.user == user)).map(|m| m.roles.clone()).unwrap_or_default()
+    }
+
+    fn guild_roles(&self, guild: Id) -> &[crate::model::Role] {
+        self.roles.get(&guild).map(Vec::as_slice).unwrap_or_default()
+    }
+
+    fn set_member_role(&mut self, guild: Id, user: Id, role: Id, add: bool, cx: &mut Context<Self>) {
+        PhoenixApp::set_member_role(self, guild, user, role, add, cx);
+    }
+
+    fn open_full_profile(&mut self, user: Id, cx: &mut Context<Self>) {
+        self.open_profile_modal(user, cx);
+    }
+
+    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_invite_people(self, guild, cx);
+    }
+
+    fn shop_look_item(&self, e: &gpui::Entity<Self>, user: Id) -> Option<ui::context_menu::MenuItem> {
+        ui::shop_look::menu_item(self, e, user)
+    }
+
+    fn user_ignored(&self, user: Id) -> bool {
+        crate::actions::user::is_ignored(user)
+    }
+
+    fn request_ignore(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::request_ignore(self, user, cx);
+    }
+
+    fn user_blocked(&self, user: Id) -> bool {
+        self.nav.relationship(user).is_some_and(|r| r.kind == ui::home::data::RelationshipKind::Blocked)
+    }
+
+    fn unblock_user(&mut self, user: Id, cx: &mut Context<Self>) {
+        self.relationship_action(user, ui::home::data::RelAction::Remove, cx);
+    }
+
+    fn soundboard_settings_section(&self) -> usize {
+        ui::modals::server_settings::section_index("menu.gs.soundboard")
+    }
+
+    fn sound_url(&self, sound: Id) -> String {
+        crate::voice::soundboard::sound_url(sound)
+    }
+
+    fn set_boost_bar(&mut self, guild: Id, on: bool, cx: &mut Context<Self>) {
+        let edit = phoenix_api::rest::guild_server::SafetyEdit { premium_progress_bar_enabled: Some(on), ..Default::default() };
+        ui::server_pages::write(self, phoenix_api::rest::guild_server::ServerCall::EditSafety { guild: ui::server_pages::sf(guild), edit }, None, cx);
+    }
 }
 
 fn tray_menu(more: bool) -> ui::call_menus::TrayMenu {

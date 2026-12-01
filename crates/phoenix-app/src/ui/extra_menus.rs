@@ -4,14 +4,15 @@ use gpui::{AnyElement, App, ClipboardEntry, ClipboardItem, Context, Image, Pixel
 
 use crate::{
     app::PhoenixApp,
-    model::{Id, ImageRef},
+    model::Id,
     ui::{
         context_menu::{self, MenuItem},
-        home::data::{RelAction, RelationshipKind},
+        home::data::RelAction,
     },
 };
 
 pub use phoenix_menus_ui::{
+    extra::{boost_bar_items, mod_view_role_items, profile_items, sound_items, wishlist_add_items, wishlist_more_items},
     simple::{ACKNOWLEDGEMENTS_URL, PRIVACY_URL, SUPPORT_URL, TERMS_URL, attachment_link_items, dm_more_items, profile_role_items, settings_more_items, viewer_items},
     builders::{channel_mention_items, friend_row_items, image_items, insert_mention, role_mention_items},
     announce::{announce_flags, announcement_items, set_announce, wishlist_public},
@@ -54,26 +55,6 @@ pub enum Target {
     RoleMention { guild: Id, role: u64 },
     ProfileRole(Id),
     SearchResult { channel: Id, msg: Id, author: Id, pinned: bool, kind: u8, link: Option<SharedString> },
-}
-
-pub fn wishlist_add_items(e: &Ent) -> Vec<MenuItem> {
-    vec![
-        act(e, crate::t!("wishlist.discord_shop"), |a, _, cx| a.open_home_view(crate::ui::home::data::HomeView::Shop, cx)).with_icon("shop"),
-        act(e, crate::t!("wishlist.nitro"), |a, _, cx| a.blocked_write(crate::actions::guard::GuardedWrite::wishlist_add_sku(NITRO_SKU), cx)).with_icon("nitro"),
-    ]
-}
-
-pub fn wishlist_more_items(e: &Ent, wishlist: Option<String>) -> Vec<MenuItem> {
-    let ev = e.clone();
-    vec![
-        MenuItem::check(crate::t!("wishlist.public"), wishlist_public(), move |_, _, cx: &mut App| {
-            let w = crate::actions::guard::GuardedWrite::wishlist_visibility(wishlist.as_deref().unwrap_or_default(), !wishlist_public());
-            ev.update(cx, |a, cx| a.blocked_write(w, cx))
-        })
-        .with_subtext(crate::t!("wishlist.public_sub")),
-        MenuItem::Separator,
-        MenuItem::action(crate::t!("wishlist.learn_more"), Some(crate::icons::path("menu/open-link")), |_, _, cx: &mut App| cx.open_url(&wishlist_article_url())),
-    ]
 }
 
 thread_local! {
@@ -265,73 +246,6 @@ pub fn textarea_items(app: &PhoenixApp, e: &Ent, cx: &App) -> Vec<MenuItem> {
         .collect()
 }
 
-pub fn mod_view_role_items(app: &PhoenixApp, e: &Ent, user: Id, guild: Id) -> Vec<MenuItem> {
-    let has: Vec<Id> = app.members.get(&guild).and_then(|m| m.iter().find(|m| m.user == user)).map(|m| m.roles.clone()).unwrap_or_default();
-    let mut roles: Vec<&crate::model::Role> = app.roles.get(&guild).into_iter().flatten().filter(|r| r.id != guild && !r.managed).collect();
-    roles.sort_by_key(|r| -r.position);
-    roles
-        .into_iter()
-        .map(|r| {
-            let e = e.clone();
-            let (role, on) = (r.id, has.contains(&r.id));
-            MenuItem::check(r.name.clone(), on, move |_, _, cx: &mut gpui::App| e.update(cx, |a, cx| a.set_member_role(guild, user, role, !on, cx)))
-        })
-        .collect()
-}
-
-pub fn profile_items(app: &PhoenixApp, e: &Ent, user: Id, guild: Option<Id>) -> Vec<MenuItem> {
-    let me = user == app.me.id;
-    let mut items = Vec::new();
-    items.push(act(e, crate::t!("profile.view_full"), move |a, _, cx| a.open_profile_modal(user, cx)));
-    let bot = app.users.get(&user).is_some_and(|u| u.bot);
-    if !me && !bot {
-        let invites: Vec<MenuItem> = app
-            .guilds
-            .iter()
-            .filter(|x| Some(x.id) != guild)
-            .map(|x| {
-                let gid = x.id;
-                act(e, x.name.clone(), move |a, _, cx| a.open_invite_people(gid, cx))
-            })
-            .collect();
-        if !invites.is_empty() {
-            items.push(MenuItem::submenu(crate::t!("menu.invite_to_server"), invites));
-        }
-    }
-    items.extend(crate::ui::shop_look::menu_item(app, e, user));
-    if !me {
-        items.push(MenuItem::Separator);
-        let ign = if crate::actions::user::is_ignored(user) { "menu.unignore" } else { "menu.ignore" };
-        items.push(act(e, crate::t!(ign), move |a, _, cx| a.request_ignore(user, cx)));
-        let blocked = app.nav.relationship(user).is_some_and(|r| r.kind == RelationshipKind::Blocked);
-        if blocked {
-            items.push(act(e, crate::t!("friends.unblock"), move |a, _, cx| a.relationship_action(user, RelAction::Remove, cx)));
-        } else {
-            let eb = e.clone();
-            items.push(MenuItem::danger(crate::t!("menu.block"), None, move |_, _, cx: &mut App| {
-                eb.update(cx, |a, cx| a.confirm_block(user, cx))
-            }));
-        }
-        let er = e.clone();
-        items.push(MenuItem::danger(crate::t!("profile.report_user"), None, move |_, _, cx: &mut App| {
-            er.update(cx, |a, cx| a.report_user(user, guild, cx))
-        }));
-    }
-    if app.prefs.synced.developer_mode {
-        items.push(MenuItem::Separator);
-        let mut copies = vec![copy(crate::t!("common.copy_user_id"), user.0.to_string())];
-        copies.push(copy(crate::t!("profile.copy_profile_link"), format!("https://discord.com/users/{}", user.0)));
-        if let Some(ImageRef::Url(u)) = app.users.get(&user).map(|u| &u.avatar) {
-            copies.push(copy(crate::t!("profile.copy_avatar_link"), sized(u, 1024)));
-        }
-        if let Some(b) = app.people.profiles.get(&user).and_then(|p| p.banner.clone()) {
-            copies.push(copy(crate::t!("profile.copy_banner_link"), sized(&b, 1024)));
-        }
-        items.push(MenuItem::submenu(crate::t!("profile.copy_user_info"), copies));
-    }
-    items
-}
-
 thread_local! {
     static SB_VOLUME_DRAG: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
 }
@@ -380,38 +294,6 @@ pub fn soundboard_volume_items(app: &PhoenixApp, e: &Ent, guild: Option<Id>, cx:
             crate::ui::pickers::soundboard::close(cx);
             a.open_server_settings(g, section, cx)
         }));
-    }
-    items
-}
-
-pub fn sound_items(app: &PhoenixApp, e: &Ent, sound: Id, guild: Option<Id>) -> Vec<MenuItem> {
-    use phoenix_api::rest::settings::JoinSound;
-    let mut items = Vec::new();
-    if let Some(g) = guild.filter(|g| g.0 != 0)
-        && crate::ui::inbox::has_perm(app.backend.guild_permissions(g), crate::ui::modals::server_settings::MANAGE_GUILD_EXPRESSIONS)
-    {
-        let section = crate::ui::modals::server_settings::section_index("menu.gs.soundboard");
-        items.push(act(e, crate::t!("soundboard.menu_edit"), move |a, _, cx| a.open_server_settings(g, section, cx)));
-    }
-    if app.backend.premium_tier2() {
-        let source_guild = guild.map_or(0, |g| g.0);
-        let js = JoinSound { sound: sound.0, source_guild };
-        if let Some(here) = app.sel.guild {
-            items.push(act(e, crate::t!("soundboard.menu_entrance_server"), move |a, _, cx| {
-                crate::ui::settings::save(a, crate::ui::settings::SettingsPatch::JoinSound(here.0, Some(js)), cx)
-            }));
-        }
-        items.push(act(e, crate::t!("soundboard.menu_entrance_global"), move |a, _, cx| {
-            crate::ui::settings::save(a, crate::ui::settings::SettingsPatch::JoinSound(0, Some(js)), cx)
-        }));
-    }
-    if guild.is_some_and(|g| g.0 != 0) {
-        let url: SharedString = crate::voice::soundboard::sound_url(sound).into();
-        let name = format!("{}.mp3", sound.0);
-        items.push(act(e, crate::t!("soundboard.menu_download"), move |a, _, cx| a.save_file_as(url.clone(), name.clone(), cx)));
-    }
-    if app.prefs.synced.developer_mode {
-        items.push(copy(crate::t!("soundboard.menu_copy_id"), sound.0.to_string()));
     }
     items
 }
@@ -645,21 +527,6 @@ pub fn security_key_items(e: &Ent, id: String, name: SharedString, last: bool) -
             })
         },
     ]
-}
-
-pub fn boost_bar_items(app: &PhoenixApp, e: &Ent, guild: Id) -> Vec<MenuItem> {
-    let on = app.backend.guild_boosts(guild).is_some_and(|(_, on)| on);
-    let manage = crate::actions::has(app, Some(guild), crate::actions::MANAGE_GUILD);
-    let e = e.clone();
-    vec![MenuItem::check(crate::t!("guild.boost_goal.enable"), on, move |_, _, cx: &mut App| {
-        if !manage {
-            return;
-        }
-        e.update(cx, |a, cx| {
-            let edit = phoenix_api::rest::guild_server::SafetyEdit { premium_progress_bar_enabled: Some(!on), ..Default::default() };
-            crate::ui::server_pages::write(a, phoenix_api::rest::guild_server::ServerCall::EditSafety { guild: crate::ui::server_pages::sf(guild), edit }, None, cx);
-        })
-    })]
 }
 
 impl PhoenixApp {
