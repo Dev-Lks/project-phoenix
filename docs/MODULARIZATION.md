@@ -219,6 +219,8 @@ trait in `crates/phoenix-app/src/host.rs`, the only place that maps it onto `Pho
 | Store reads | `me`, `user`, `guilds`, `guild`, `channel`, `presence_of`, `selected_guild`, `selected_channel` | read-only; add a method here rather than exposing a field |
 | Navigation | `navigate(Nav, cx)` | `Home`, `Guild`, `Channel`, `DirectMessage`, `Profile`, `ProfileSettings`; new targets are new `Nav` variants |
 | Feedback | `toast(msg, cx)` | same toast as `parity_toast` |
+| Actions | `action_toast(req, ok, cx)`, `close_modal`, `start_edit`, `delete_message`, `copy_message_text`/`_link`, `open_forward`, `open_thread_form`, `remind_message`, `report_message` | thin glue in `host.rs` over the existing `PhoenixApp` methods |
+| Permissions | `has_permission(guild, bit)` (default method) | bits and `has_perm` in `phoenix_backend::perms`; reminder times in `phoenix_backend::reminders` |
 | Page state | `prefs`/`prefs_mut`, `settings`/`settings_mut` (associated types) | the types move into the UI crate together with the page, phoenix-app keeps only the field |
 | Theme, effective prefs | `phoenix_theme`, `phoenix_base::prefs` directly | globals, no trait needed |
 | i18n | `phoenix_i18n::t!` directly | no trait needed |

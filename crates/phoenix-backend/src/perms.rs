@@ -1,0 +1,29 @@
+pub const KICK_MEMBERS: u64 = 1 << 1;
+pub const BAN_MEMBERS: u64 = 1 << 2;
+pub const ADMINISTRATOR: u64 = 1 << 3;
+pub const MANAGE_CHANNELS: u64 = 1 << 4;
+pub const MANAGE_GUILD: u64 = 1 << 5;
+pub const MANAGE_MESSAGES: u64 = 1 << 13;
+pub const MUTE_MEMBERS: u64 = 1 << 22;
+pub const DEAFEN_MEMBERS: u64 = 1 << 23;
+pub const MOVE_MEMBERS: u64 = 1 << 24;
+pub const MANAGE_NICKNAMES: u64 = 1 << 27;
+pub const MANAGE_ROLES: u64 = 1 << 28;
+pub const CREATE_PUBLIC_THREADS: u64 = 1 << 35;
+pub const MODERATE_MEMBERS: u64 = 1 << 40;
+
+pub fn has_perm(perms: u64, bit: u64) -> bool {
+    perms & ADMINISTRATOR != 0 || perms & bit != 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn administrator_grants_everything() {
+        assert!(has_perm(ADMINISTRATOR, MANAGE_ROLES));
+        assert!(has_perm(MANAGE_ROLES, MANAGE_ROLES));
+        assert!(!has_perm(MANAGE_MESSAGES, MANAGE_ROLES));
+    }
+}

@@ -79,22 +79,12 @@ impl PhoenixApp {
     }
 }
 
-pub fn now_unix() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
-}
-
-pub const ADMINISTRATOR: u64 = 1 << 3;
-pub const MANAGE_CHANNELS: u64 = 1 << 4;
-pub const MANAGE_GUILD: u64 = 1 << 5;
-pub const MANAGE_MESSAGES: u64 = 1 << 13;
-pub const MUTE_MEMBERS: u64 = 1 << 22;
-pub const DEAFEN_MEMBERS: u64 = 1 << 23;
-pub const MOVE_MEMBERS: u64 = 1 << 24;
-pub const MANAGE_NICKNAMES: u64 = 1 << 27;
-pub const MANAGE_ROLES: u64 = 1 << 28;
-pub const CREATE_PUBLIC_THREADS: u64 = 1 << 35;
-pub const MODERATE_MEMBERS: u64 = 1 << 40;
+pub use phoenix_backend::perms::{
+    ADMINISTRATOR, CREATE_PUBLIC_THREADS, DEAFEN_MEMBERS, MANAGE_CHANNELS, MANAGE_GUILD, MANAGE_MESSAGES, MANAGE_NICKNAMES, MANAGE_ROLES,
+    MODERATE_MEMBERS, MOVE_MEMBERS, MUTE_MEMBERS,
+};
+pub use phoenix_backend::reminders::now_unix;
 
 pub fn has(app: &PhoenixApp, guild: Option<Id>, bit: u64) -> bool {
-    guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), bit))
+    guild.is_some_and(|g| phoenix_backend::perms::has_perm(app.backend.guild_permissions(g), bit))
 }

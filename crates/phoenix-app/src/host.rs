@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
-use gpui::{Context, SharedString};
+use gpui::{Context, SharedString, Window};
 pub use phoenix_host::{AppHost, Nav};
 
 use crate::{
     app::PhoenixApp,
+    actions::ActionRequest,
     backend::Backend,
     model::{Channel, Guild, Id, Presence, User},
     ui,
@@ -76,5 +77,46 @@ impl AppHost for PhoenixApp {
 
     fn toast(&mut self, msg: SharedString, cx: &mut Context<Self>) {
         self.parity_toast(msg, cx);
+    }
+
+    fn action_toast(&mut self, req: ActionRequest, ok: Option<SharedString>, cx: &mut Context<Self>) {
+        PhoenixApp::action_toast(self, req, ok, cx);
+    }
+
+    fn close_modal(&mut self, cx: &mut Context<Self>) {
+        crate::actions::close_modal();
+        cx.notify();
+    }
+
+    fn start_edit(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>) {
+        PhoenixApp::start_edit(self, msg, window, cx);
+    }
+
+    fn delete_message(&mut self, msg: Id, cx: &mut Context<Self>) {
+        PhoenixApp::delete_message(self, msg, cx);
+    }
+
+    fn copy_message_text(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        PhoenixApp::copy_message_text(self, channel, msg, cx);
+    }
+
+    fn copy_message_link(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        PhoenixApp::copy_message_link(self, channel, msg, cx);
+    }
+
+    fn open_forward(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_forward(self, channel, msg, cx);
+    }
+
+    fn open_thread_form(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_thread_form(self, channel, msg, cx);
+    }
+
+    fn remind_message(&mut self, channel: Id, msg: Id, due_unix: u64, cx: &mut Context<Self>) {
+        PhoenixApp::remind_message(self, channel, msg, due_unix, cx);
+    }
+
+    fn report_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        PhoenixApp::report_message(self, channel, msg, cx);
     }
 }

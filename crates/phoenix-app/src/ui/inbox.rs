@@ -19,10 +19,7 @@ use crate::{
     ui::{avatar, context_menu::MenuItem, home::data::RelationshipKind},
 };
 
-pub const KICK_MEMBERS: u64 = 1 << 1;
-pub const BAN_MEMBERS: u64 = 1 << 2;
-pub const ADMINISTRATOR: u64 = 1 << 3;
-pub const MODERATE_MEMBERS: u64 = 1 << 40;
+pub use phoenix_backend::perms::{ADMINISTRATOR, BAN_MEMBERS, KICK_MEMBERS, MODERATE_MEMBERS, has_perm};
 
 pub const TIMEOUTS: [(&str, u64); 6] =
     [("mod.timeout.60s", 60), ("mod.timeout.5m", 300), ("mod.timeout.10m", 600), ("mod.timeout.1h", 3600), ("mod.timeout.1d", 86_400), ("mod.timeout.1w", 604_800)];
@@ -93,10 +90,6 @@ fn keep_ticking(cx: &mut Context<PhoenixApp>) {
         }
     })
     .detach();
-}
-
-pub fn has_perm(perms: u64, bit: u64) -> bool {
-    perms & ADMINISTRATOR != 0 || perms & bit != 0
 }
 
 const UNREADS_RETRIES: u32 = 10;

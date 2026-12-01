@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use gpui::{Context, SharedString};
+use gpui::{Context, SharedString, Window};
+use phoenix_backend::types::actions::ActionRequest;
 use phoenix_model::{Channel, Guild, Id, Presence, User};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,4 +39,21 @@ pub trait AppHost: Sized + 'static {
 
     fn navigate(&mut self, to: Nav, cx: &mut Context<Self>);
     fn toast(&mut self, msg: SharedString, cx: &mut Context<Self>);
+
+    fn has_permission(&self, guild: Option<Id>, bit: u64) -> bool {
+        use phoenix_backend::{backend::Backend, perms::has_perm};
+        guild.is_some_and(|g| has_perm(<Self::Backend as Backend>::guild_permissions(&**self.backend(), g), bit))
+    }
+
+    fn action_toast(&mut self, req: ActionRequest, ok: Option<SharedString>, cx: &mut Context<Self>);
+    fn close_modal(&mut self, cx: &mut Context<Self>);
+
+    fn start_edit(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>);
+    fn delete_message(&mut self, msg: Id, cx: &mut Context<Self>);
+    fn copy_message_text(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+    fn copy_message_link(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+    fn open_forward(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+    fn open_thread_form(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+    fn remind_message(&mut self, channel: Id, msg: Id, due_unix: u64, cx: &mut Context<Self>);
+    fn report_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
 }

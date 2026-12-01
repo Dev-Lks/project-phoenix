@@ -1,4 +1,6 @@
 pub mod backend;
+pub mod perms;
+pub mod reminders;
 pub mod voice_flags;
 
 pub mod types {
