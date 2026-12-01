@@ -7025,13 +7025,19 @@ name = "phoenix-shop-ui"
 version = "0.1.0-beta.3"
 dependencies = [
  "chrono",
+ "gpui-component",
  "gpui-pre",
  "phoenix-api",
  "phoenix-backend",
+ "phoenix-base",
+ "phoenix-host",
  "phoenix-i18n",
  "phoenix-model",
+ "phoenix-text",
+ "phoenix-theme",
  "phoenix-ui-kit",
  "serde_json",
+ "tracing",
 ]
 
 [[package]]

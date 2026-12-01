@@ -217,6 +217,12 @@ Home views (friends, DM home, shop, quests, Nitro, discovery). For now it holds 
 
 Depends on: `phoenix-backend`, `phoenix-i18n`, `phoenix-model`. Used by: `phoenix-app`, `phoenix-discord`. Zone: Home. [README](../crates/phoenix-home-ui/README.md)
 
+### `phoenix-shop-ui`
+
+The collectibles shop: storefront data and pricing, the shop page generic over `ShopHost: AppHost`, and quest video sizing. Catalog, collection, product and checkout views are still rendered in phoenix-app. About 2,600 lines. Main modules: `page.rs`, `host.rs`, `model.rs`, `catalog.rs`, `collection.rs`, `buy.rs`, `pdp.rs`, `look.rs`, `quest.rs`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Shop. [README](../crates/phoenix-shop-ui/README.md)
+
 ### `phoenix-host`
 
 The `AppHost` trait and `Nav` enum. UI crates are written against this trait instead of `PhoenixApp`; phoenix-app implements it in `src/host.rs`. About 100 lines. Main modules: `lib.rs` only.
