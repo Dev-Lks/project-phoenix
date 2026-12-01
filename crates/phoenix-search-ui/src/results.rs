@@ -2,6 +2,7 @@ use chrono::NaiveDate;
 use gpui::{AnyElement, App, Context, Entity, FontWeight, ParentElement, SharedString, Styled, Subscription, Window, div, prelude::*};
 use gpui_component::input::{Input, InputState};
 use phoenix_backend::{
+    backend::Backend as _,
     rest::search::PAGE,
     types::search::{SearchPage, SearchRequest, SortOrder},
 };
