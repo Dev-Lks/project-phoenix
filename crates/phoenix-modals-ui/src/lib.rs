@@ -21,6 +21,7 @@ pub mod nickname;
 pub mod poll_create;
 pub mod privacy;
 pub mod report;
+pub mod report_view;
 pub mod report_raid;
 pub mod role_links;
 pub mod save_batch;

@@ -409,7 +409,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-home-u
 
 ### `phoenix-shell-ui`
 
-Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, group DM and folder modals, account edit flows, the app install modal, and the shared settings form/layout. About 22,296 lines. Main modules: `server_settings/`, `create_event.rs`, `channel_settings.rs`, `app_install.rs`, `account_edit.rs`, `channel_perms.rs`, `channel_overview.rs`, `gdm.rs`. Host traits: `AppInstallHost`, `EventHost`, `GdmHost`, `ModalsHost`, `NotifyHost`, `PollHost`.
+Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, group DM and folder modals, account edit flows, the app install modal, and the shared settings form/layout. About 22,296 lines. Main modules: `server_settings/`, `create_event.rs`, `channel_settings.rs`, `app_install.rs`, `account_edit.rs`, `channel_perms.rs`, `channel_overview.rs`, `gdm.rs`. Host traits: `AppInstallHost`, `ReportHost`, `EventHost`, `GdmHost`, `ModalsHost`, `NotifyHost`, `PollHost`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-members-ui`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-login-ui`, `phoenix-moderation-ui`, `phoenix-pickers-ui`, `phoenix-server-pages-ui`, `phoenix-shop-ui`. [README](../crates/phoenix-modals-ui/README.md)
 
