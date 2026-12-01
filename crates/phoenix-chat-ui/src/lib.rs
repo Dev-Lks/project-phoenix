@@ -27,6 +27,7 @@ pub mod host;
 pub mod icons;
 pub mod message_bits;
 pub mod message_components;
+pub mod message_ext;
 pub mod page_scroll;
 pub mod menu_targets;
 pub mod message_menu;
