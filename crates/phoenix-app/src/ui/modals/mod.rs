@@ -207,6 +207,9 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
         Some(Modal::ReportRaid(s)) => {
             f(s);
         }
+        Some(Modal::VoiceSwitch(s)) => {
+            f(s);
+        }
         Some(Modal::ChannelSettings(cs)) => {
             if let Some(s) = cs.security.as_mut()
                 && f(s)
@@ -651,7 +654,7 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         PhoenixApp::enter_voice_channel(self, channel, cx);
     }
 
-    fn channel_kind_icon(kind: crate::model::ChannelKind) -> crate::ui::Icon {
+    fn channel_kind_icon(kind: crate::model::ChannelKind) -> phoenix_ui_kit::icon::Icon {
         crate::ui::sidebar::channel_icon(kind)
     }
 
