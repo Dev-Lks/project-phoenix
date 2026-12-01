@@ -38,7 +38,7 @@ pub mod rich_input;
 pub mod rows;
 pub mod scheduled;
 pub use phoenix_chat_ui::selection;
-pub use phoenix_chat_ui::scrollbar;
+pub use phoenix_ui_kit::scrollbar;
 pub mod alt_text;
 pub mod emoji_popout;
 pub mod sticker_popout;

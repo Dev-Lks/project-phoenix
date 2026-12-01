@@ -1,13 +1,13 @@
-use crate::theme::z;
+use phoenix_theme::z;
 use std::rc::Rc;
 
-use crate::automation::Tag as _;
+use crate::tag::Tag as _;
 use gpui::{
     AnyElement, App, ClickEvent, FontWeight, IntoElement, MouseButton, ParentElement, Pixels, Point,
     SharedString, Styled, Window, anchored, div, prelude::*, svg,
 };
 
-use crate::theme::{c, generated::idx, tok};
+use phoenix_theme::{c, generated::idx, tok};
 
 pub type Handler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 pub type Dismiss = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -43,7 +43,7 @@ thread_local! {
 }
 
 pub fn begin_frame() {
-    if !ACTIVE_VIEW.get().is_some_and(crate::ui::region::kept) {
+    if !ACTIVE_VIEW.get().is_some_and(crate::hover::view_kept) {
         ACTIVE.with(|a| a.borrow_mut().take());
     }
 }
@@ -112,7 +112,7 @@ fn hover_item(depth: u8, index: usize, submenu: bool, w: &mut Window, cx: &App) 
     }
 }
 
-pub(crate) fn reset_state() {
+pub fn reset_state() {
     cancel_hover_switch();
     OPEN_SUB.with(|c| c.set(None));
     HL_ROOT.with(|c| c.set(None));
@@ -339,7 +339,7 @@ impl MenuItem {
 
     pub fn with_icon(mut self, name: &str) -> Self {
         if let Self::Action { icon, .. } | Self::Submenu { icon, .. } | Self::Check { icon, .. } = &mut self {
-            *icon = Some(crate::icons::path(name));
+            *icon = Some(phoenix_theme::icons::path(name));
         }
         self
     }
@@ -365,7 +365,7 @@ impl MenuItem {
     }
 
     pub fn submenu_with_icon(label: impl Into<SharedString>, icon: &str, items: Vec<MenuItem>) -> Self {
-        Self::Submenu { label: label.into(), items, icon: Some(crate::icons::path(icon)), subtext: None, danger: false, on_click: None }
+        Self::Submenu { label: label.into(), items, icon: Some(phoenix_theme::icons::path(icon)), subtext: None, danger: false, on_click: None }
     }
 }
 
@@ -474,7 +474,7 @@ fn row(id: (&'static str, usize), label: Option<SharedString>, lit: bool, danger
         .tag(move || {
             let tag = format!("menu-item-{}-{}", id.0, id.1);
             if let Some(l) = label {
-                crate::automation::note_text(&tag, &l);
+                crate::tag::note_text(&tag, &l);
             }
             tag
         })
@@ -504,7 +504,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
     let hl = if depth == 0 { HL_ROOT.with(|c| c.get()) } else { HL_SUB.with(|c| c.get()) };
     let open_sub = if depth == 0 { OPEN_SUB.with(|c| c.get()) } else { None };
     let max_h = VIEW_H.with(|v| v.get()) - VIEWPORT_PAD * 2.;
-    let scroll = crate::ui::chat::scrollbar::handle(id);
+    let scroll = crate::scrollbar::handle(id);
     let mut list = div()
         .id(SharedString::from(format!("{id}-scroller")))
         .flex()
@@ -580,7 +580,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                     }))
                     .child(
                         svg()
-                            .path(crate::icons::path(CHEVRON))
+                            .path(phoenix_theme::icons::path(CHEVRON))
                             .ml(z(8.))
                             .size(z(20.))
                             .flex_none()
@@ -597,7 +597,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
             MenuItem::Check { label, checked, radio, subtext, icon, danger, disabled, dot, on_click } => {
                 let dismiss = dismiss.clone();
                 let mark = if radio {
-                    crate::ui::controls::radio_indicator(checked)
+                    crate::controls::radio_indicator(checked)
                 } else {
                     let (bg, border) = if checked {
                         (idx::CHECKBOX_BACKGROUND_SELECTED_DEFAULT, idx::CHECKBOX_BORDER_SELECTED_DEFAULT)
@@ -615,7 +615,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                         .items_center()
                         .justify_center()
                         .when(checked, |d| {
-                            d.child(svg().path(crate::icons::path(CHECK)).size(z(18.)).text_color(gpui::white()))
+                            d.child(svg().path(phoenix_theme::icons::path(CHECK)).size(z(18.)).text_color(gpui::white()))
                         })
                 };
                 let lit = lit && !disabled;
@@ -686,7 +686,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(c(tok(idx::TEXT_STRONG)))
                 .when_some(icon, |d, name| {
-                    let path: SharedString = if name.ends_with(".svg") { name } else { crate::icons::path(&name) };
+                    let path: SharedString = if name.ends_with(".svg") { name } else { phoenix_theme::icons::path(&name) };
                     d.child(svg().path(path).mr(z(8.)).size(z(20.)).flex_none().text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
                 })
                 .child(label_box(label))
@@ -747,10 +747,10 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                     })
                     .when_some(icon, |d, name| {
                         if let Some(token) = name.strip_prefix(EMOJI_ICON) {
-                            return d.child(div().mr(z(8.)).size(z(20.)).flex_none().child(crate::media::emoji::emoji_element(token, 20.)));
+                            return d.child(div().mr(z(8.)).size(z(20.)).flex_none().child(phoenix_media::emoji::emoji_element(token, 20.)));
                         }
                         let path: SharedString =
-                            if name.ends_with(".svg") { name } else { crate::icons::path(&name) };
+                            if name.ends_with(".svg") { name } else { phoenix_theme::icons::path(&name) };
                         d.child(svg().path(path).mr(z(8.)).size(z(20.)).flex_none().text_color(icon_fg))
                     })
                     .child(
@@ -801,9 +801,9 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
         .child(
-            crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::Thin)
+            crate::scrollbar::host(crate::scrollbar::Bar::Thin)
                 .child(list)
-                .children(crate::ui::chat::scrollbar::bar_for(id, crate::ui::chat::scrollbar::Bar::Thin)),
+                .children(crate::scrollbar::bar_for(id, crate::scrollbar::Bar::Thin)),
         )
         .child(measure(root_id, depth))
         .child(div().absolute().top_0().left_0().size_full().rounded(z(8.)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))))
@@ -840,7 +840,7 @@ pub fn render_anchored_at(pos: Point<Pixels>, corner: gpui::Anchor, items: Vec<M
     .size_0();
     let d1 = dismiss.clone();
     let d2 = dismiss.clone();
-    crate::media::lru::deferred_full(
+    phoenix_media::lru::deferred_full(
         div()
             .id("context-menu-backdrop")
             .absolute()

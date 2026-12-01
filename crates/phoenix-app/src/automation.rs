@@ -12,19 +12,7 @@ pub fn enabled() -> bool {
     phoenix_api::rest::guard::automation_session()
 }
 
-thread_local! {
-    static TEXTS: std::cell::RefCell<std::collections::HashMap<String, String>> = std::cell::RefCell::new(std::collections::HashMap::new());
-}
-
-pub use phoenix_ui_kit::tag::{Tag, tags};
-
-pub fn note_text(id: &str, text: &str) {
-    TEXTS.with(|t| t.borrow_mut().insert(id.to_owned(), text.to_owned()));
-}
-
-pub fn text_of(id: &str) -> Option<String> {
-    TEXTS.with(|t| t.borrow().get(id).cloned())
-}
+pub use phoenix_ui_kit::tag::{Tag, note_text, tags, text_of};
 
 const FRAMES_KEPT: usize = 120;
 
@@ -35,7 +23,6 @@ pub fn frame() {
         return;
     }
     phoenix_ui_kit::tag::clear();
-    TEXTS.with(|t| t.borrow_mut().clear());
     let mut f = FRAMES.lock().unwrap_or_else(|e| e.into_inner());
     if f.len() >= FRAMES_KEPT {
         f.remove(0);

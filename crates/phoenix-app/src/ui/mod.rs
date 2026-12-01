@@ -51,7 +51,7 @@ mod input_qa_tests;
 mod chat_list_tests;
 #[cfg(test)]
 mod settings_fx_tests;
-pub mod context_menu;
+pub use phoenix_ui_kit::context_menu;
 pub use phoenix_ui_kit::controls;
 pub mod guild_menu;
 pub mod home;
