@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use phoenix_modals_ui::settings_form::text;
 use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, TimeZone, Timelike, Utc};
 use gpui::{AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 use gpui_component::input::{InputState, Textarea, TextareaState};
@@ -288,9 +289,6 @@ fn set_state(f: impl FnOnce(&mut State)) {
     });
 }
 
-fn text(t: impl Into<SharedString>, size: f32, line: f32, color: usize) -> gpui::Div {
-    div().text_size(z(size)).line_height(z(line)).text_color(c(tok(color))).child(t.into())
-}
 
 fn heading(title: SharedString, sub: SharedString) -> gpui::Div {
     div()

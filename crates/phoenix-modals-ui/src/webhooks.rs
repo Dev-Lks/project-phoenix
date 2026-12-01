@@ -17,9 +17,7 @@ use crate::{
 
 pub const DEFAULT_NAMES: [&str; 2] = ["Captain Hook", "Spidey Bot"];
 
-fn icon(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
-    gpui::svg().path(phoenix_theme::icons::path(name)).flex_none().size(z(size)).text_color(color)
-}
+use crate::channel_perms::icon;
 
 fn link_text(before: SharedString, link: SharedString, after: SharedString) -> gpui::Div {
     div()

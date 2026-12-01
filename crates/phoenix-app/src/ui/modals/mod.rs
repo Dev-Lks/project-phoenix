@@ -9,7 +9,7 @@ pub use phoenix_modals_ui::channel_overview;
 pub use phoenix_modals_ui::channel_perms;
 pub use phoenix_modals_ui::channel_perms_data;
 pub mod channel_settings;
-pub mod create_channel;
+pub use phoenix_modals_ui::create_channel;
 pub mod create_event;
 pub use phoenix_modals_ui::countries;
 pub mod custom_status;
@@ -194,6 +194,9 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
             f(s);
         }
         Some(Modal::StreamFeedback(s)) => {
+            f(s);
+        }
+        Some(Modal::CreateChannel(s)) => {
             f(s);
         }
         Some(Modal::ChannelSettings(cs)) => {
@@ -640,6 +643,21 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
 
     fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
         PhoenixApp::open_invite_people(self, guild, cx);
+    }
+
+    fn take_create_channel(&mut self) -> Option<create_channel::State> {
+        with_modal(|m| match m.take() {
+            Some(Modal::CreateChannel(s)) => Some(s),
+            other => {
+                *m = other;
+                None
+            }
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn create_channel(&mut self, guild: Id, parent: Option<Id>, kind: crate::model::ChannelKind, name: String, private: bool, members: Vec<(Id, u8)>, cx: &mut Context<Self>) {
+        PhoenixApp::create_channel(self, guild, parent, kind, name, private, members, cx);
     }
 
     fn open_emoji_field(&mut self, field: phoenix_modals_ui::host::Field, window: &mut Window, cx: &mut Context<Self>) {

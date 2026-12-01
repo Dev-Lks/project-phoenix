@@ -41,7 +41,7 @@ pub fn matches(query: &str, label: &str, desc: &str) -> bool {
     q.is_empty() || label.to_lowercase().contains(&q) || desc.to_lowercase().contains(&q)
 }
 
-fn icon(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
+pub fn icon(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
     gpui::svg().path(phoenix_theme::icons::path(name)).flex_none().size(z(size)).text_color(color)
 }
 

@@ -4,6 +4,7 @@ pub mod channel_perms;
 pub mod channel_perms_data;
 pub mod channel_settings;
 pub mod countries;
+pub mod create_channel;
 pub mod file_pick;
 pub mod host;
 pub mod privacy;

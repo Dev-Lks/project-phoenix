@@ -4,13 +4,15 @@ use gpui::{AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, 
 use gpui_component::input::{Input, InputState};
 use serde_json::Value;
 
-use super::{Modal, card, close_action};
+use phoenix_model::{ChannelKind, Id};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::{BtnKind, button, radio_indicator, switch};
+
 use crate::{
-    actions::{admin::sf, with_modal},
-    app::PhoenixApp,
-    model::{ChannelKind, Id},
-    theme::{c, generated::idx, tok, z},
-    ui::controls::{BtnKind, button, radio_indicator, switch},
+    card::{card, close_action},
+    host::{ModalsHost, sf},
+    settings_form::text,
+    slot,
 };
 
 pub struct State {
@@ -44,30 +46,20 @@ pub fn icon_for(k: ChannelKind) -> &'static str {
 }
 
 fn with_state(f: impl FnOnce(&mut State)) {
-    with_modal(|m| {
-        if let Some(Modal::CreateChannel(s)) = m {
-            f(s)
-        }
-    });
+    slot::with(f);
 }
 
 pub fn prepare(s: &mut State, mk: &mut dyn FnMut(SharedString, &str, bool) -> Entity<InputState>) {
     if s.name.is_none() {
-        let ph = if s.kind == ChannelKind::Category { crate::t!("admin.category_name_ph") } else { crate::t!("admin.channel_name_ph") };
+        let ph = if s.kind == ChannelKind::Category { phoenix_i18n::t!("admin.category_name_ph") } else { phoenix_i18n::t!("admin.channel_name_ph") };
         s.name = Some(mk(ph, "", true));
     }
     if s.step == 1 && s.search.is_none() {
-        s.search = Some(mk(crate::t!("cs.add_members_ph"), "", true));
+        s.search = Some(mk(phoenix_i18n::t!("cs.add_members_ph"), "", true));
     }
 }
 
-fn icon(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
-    gpui::svg().path(crate::icons::path(name)).flex_none().size(z(size)).text_color(color)
-}
-
-fn text(t: impl Into<SharedString>, size: f32, line: f32, color: usize) -> gpui::Div {
-    div().text_size(z(size)).line_height(z(line)).text_color(c(tok(color))).child(t.into())
-}
+use crate::channel_perms::icon;
 
 fn field_label(t: SharedString) -> gpui::Div {
     text(t, 16., 20., idx::TEXT_STRONG).font_weight(FontWeight::MEDIUM)
@@ -77,17 +69,11 @@ fn private_icon(kind: ChannelKind, private: bool) -> &'static str {
     if kind == ChannelKind::Category {
         return "folder";
     }
-    crate::ui::modals::channel_settings::channel_icon(kind, private)
+    crate::channel_settings::channel_icon(kind, private)
 }
 
-fn submit(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let taken = with_modal(|m| match m.take() {
-        Some(Modal::CreateChannel(s)) => Some(s),
-        other => {
-            *m = other;
-            None
-        }
-    });
+fn submit<H: ModalsHost>(a: &mut H, cx: &mut Context<H>) {
+    let taken = a.take_create_channel();
     if let Some(s) = taken {
         let name = s.name.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_default();
         a.create_channel(s.guild, s.parent, s.kind, name, s.private, s.picked, cx);
@@ -95,9 +81,9 @@ fn submit(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     cx.notify();
 }
 
-fn members_step(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn members_step<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElement {
     let e = cx.entity();
-    let toggle: crate::ui::modals::channel_perms::Toggle = {
+    let toggle: crate::channel_perms::Toggle = {
         let e = e.clone();
         Rc::new(move |id, kind, cx| {
             with_state(|s| {
@@ -118,9 +104,9 @@ fn members_step(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> An
         .mt(z(-24.))
         .mb(z(24.))
         .child(icon(private_icon(s.kind, true), 20., c(tok(idx::TEXT_SUBTLE))))
-        .child(text(crate::actions::admin::channel_name(s.kind, &name), 16., 20., idx::TEXT_SUBTLE))
+        .child(text(crate::channel_settings::channel_name(s.kind, &name), 16., 20., idx::TEXT_SUBTLE))
         .into_any_element();
-    let body = crate::ui::modals::channel_perms::picker_body(app, Some(s.guild), s.roles.as_deref(), &[], &s.picked, s.search.as_ref(), header, toggle, cx);
+    let body = crate::channel_perms::picker_body(app, Some(s.guild), s.roles.as_deref(), &[], &s.picked, s.search.as_ref(), header, toggle, cx);
     let back = cx.listener(|_, _, _, cx| {
         with_state(|s| {
             s.step = 0;
@@ -133,12 +119,12 @@ fn members_step(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> An
         .w_full()
         .flex()
         .gap(z(8.))
-        .child(button("cc-back", crate::t!("cc.back"), BtnKind::Secondary).flex_1().on_click(back))
-        .child(button("cc-skip", if s.picked.is_empty() { crate::t!("cc.skip") } else { crate::t!("admin.create_channel") }, BtnKind::Primary).flex_1().on_click(done));
-    card(480., crate::t!("cs.add_members"), None, body, Some(footer.into_any_element()), cx)
+        .child(button("cc-back", phoenix_i18n::t!("cc.back"), BtnKind::Secondary).flex_1().on_click(back))
+        .child(button("cc-skip", if s.picked.is_empty() { phoenix_i18n::t!("cc.skip") } else { phoenix_i18n::t!("admin.create_channel") }, BtnKind::Primary).flex_1().on_click(done));
+    card(480., phoenix_i18n::t!("cs.add_members"), None, body, Some(footer.into_any_element()), cx)
 }
 
-pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElement {
     if s.step == 1 {
         return members_step(app, s, cx);
     }
@@ -161,15 +147,15 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
                     }))
                     .child(div().absolute().top_0().left_0().child(radio_indicator(on)))
                     .child(div().absolute().top_0().left(z(32.)).child(icon(ic, 20., c(tok(idx::TEXT_DEFAULT)))))
-                    .child(text(crate::t!(title), 16., 20., idx::TEXT_DEFAULT))
-                    .child(text(crate::t!(desc), 14., 18., idx::TEXT_SUBTLE).mt(z(4.)).ml(z(-24.))),
+                    .child(text(phoenix_i18n::t!(title), 16., 20., idx::TEXT_DEFAULT))
+                    .child(text(phoenix_i18n::t!(desc), 14., 18., idx::TEXT_SUBTLE).mt(z(4.)).ml(z(-24.))),
             );
         }
-        body = body.child(div().flex().flex_col().child(field_label(crate::t!("admin.channel_type")).mb(z(8.))).child(list));
+        body = body.child(div().flex().flex_col().child(field_label(phoenix_i18n::t!("admin.channel_type")).mb(z(8.))).child(list));
     }
     if let Some(i) = &s.name {
         body = body.child(
-            div().flex().flex_col().child(field_label(crate::t!(if cat { "admin.category_name" } else { "admin.channel_name" })).mb(z(8.))).child(
+            div().flex().flex_col().child(field_label(phoenix_i18n::t!(if cat { "admin.category_name" } else { "admin.channel_name" })).mb(z(8.))).child(
                 div()
                     .h(z(40.))
                     .px(z(4.))
@@ -194,7 +180,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
             .items_start()
             .gap(z(24.))
             .cursor_pointer()
-            .group(crate::ui::controls::SWITCH_ROW)
+            .group(phoenix_ui_kit::controls::SWITCH_ROW)
             .on_click(cx.listener(|_, _, _, cx| {
                 with_state(|s| s.private = !s.private);
                 cx.notify();
@@ -206,8 +192,8 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
                     .flex()
                     .flex_col()
                     .gap(z(4.))
-                    .child(div().flex().items_center().gap(z(4.)).child(icon("lock", 16., c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))).child(field_label(crate::t!(if cat { "admin.private_category" } else { "admin.private_channel" }))))
-                    .child(text(crate::t!(if cat { "admin.private_category_desc" } else { "admin.private_channel_desc" }), 14., 18., idx::TEXT_SUBTLE)),
+                    .child(div().flex().items_center().gap(z(4.)).child(icon("lock", 16., c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))).child(field_label(phoenix_i18n::t!(if cat { "admin.private_category" } else { "admin.private_channel" }))))
+                    .child(text(phoenix_i18n::t!(if cat { "admin.private_category_desc" } else { "admin.private_channel_desc" }), 14., 18., idx::TEXT_SUBTLE)),
             )
             .child(switch("private-switch", private)),
     );
@@ -224,10 +210,10 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
                         .flex()
                         .flex_col()
                         .gap(z(4.))
-                        .child(div().flex().items_center().gap(z(4.)).child(icon("settings/globe", 16., c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))).child(field_label(crate::t!("cc.discoverable"))))
-                        .child(text(crate::t!("cc.discoverable_desc"), 14., 18., idx::TEXT_SUBTLE)),
+                        .child(div().flex().items_center().gap(z(4.)).child(icon("settings/globe", 16., c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))).child(field_label(phoenix_i18n::t!("cc.discoverable"))))
+                        .child(text(phoenix_i18n::t!("cc.discoverable_desc"), 14., 18., idx::TEXT_SUBTLE)),
                 )
-                .child(text(crate::t!("cc.none"), 16., 20., idx::TEXT_MUTED)),
+                .child(text(phoenix_i18n::t!("cc.none"), 16., 20., idx::TEXT_MUTED)),
         );
     }
     let named = s.name.as_ref().is_some_and(|i| !i.read(cx).value().trim().is_empty());
@@ -253,21 +239,21 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
         }
     });
     let label = if next {
-        crate::t!("cc.next")
+        phoenix_i18n::t!("cc.next")
     } else {
-        crate::t!(if cat { "admin.create_category" } else { "admin.create_channel" })
+        phoenix_i18n::t!(if cat { "admin.create_category" } else { "admin.create_channel" })
     };
     let footer = div()
         .w_full()
         .flex()
         .gap(z(8.))
-        .child(button("cc-cancel", crate::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click({
+        .child(button("cc-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click({
             let close = close_action(cx);
             move |_, w, cx| close(w, cx)
         }))
         .child(button("cc-create", label, BtnKind::Primary).flex_1().when(!named, |b| b.opacity(0.5)).when(named, |b| b.on_click(go)));
-    let sub = s.parent.and_then(|p| app.channels.get(&p)).filter(|_| !cat).map(|p| crate::t!("admin.in_category", name = p.name.to_string()));
-    card(480., crate::t!(if cat { "admin.create_category" } else { "admin.create_channel" }), sub, body.into_any_element(), Some(footer.into_any_element()), cx)
+    let sub = s.parent.and_then(|p| app.channel(p)).filter(|_| !cat).map(|p| phoenix_i18n::t!("admin.in_category", name = p.name.to_string()));
+    card(480., phoenix_i18n::t!(if cat { "admin.create_category" } else { "admin.create_channel" }), sub, body.into_any_element(), Some(footer.into_any_element()), cx)
 }
 
 #[cfg(test)]

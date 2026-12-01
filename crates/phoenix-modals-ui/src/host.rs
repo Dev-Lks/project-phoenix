@@ -38,6 +38,9 @@ pub trait ModalsHost: AppHost {
     fn open_role_icon_picker(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn blocked_write(&mut self, write: phoenix_backend::guard::GuardedWrite, cx: &mut Context<Self>);
     fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>);
+    fn take_create_channel(&mut self) -> Option<crate::create_channel::State>;
+    #[allow(clippy::too_many_arguments)]
+    fn create_channel(&mut self, guild: Id, parent: Option<Id>, kind: phoenix_model::ChannelKind, name: String, private: bool, members: Vec<(Id, u8)>, cx: &mut Context<Self>);
     fn open_emoji_field(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>);
     fn viewport_w_css() -> f32;
     fn admin(&mut self, call: AdminCall, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<Value, String>, &mut Context<Self>) + 'static);
