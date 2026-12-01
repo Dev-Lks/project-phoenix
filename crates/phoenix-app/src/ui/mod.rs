@@ -37,7 +37,7 @@ pub mod code_copy;
 pub mod components;
 pub mod community;
 pub mod guide;
-pub mod events;
+pub use phoenix_forum_ui::events;
 pub use phoenix_ui_kit::focus_ring;
 pub mod favorites;
 pub mod forum;
