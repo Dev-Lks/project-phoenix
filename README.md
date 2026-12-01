@@ -132,7 +132,7 @@ tables in [`docs/parity/`](docs/parity) track about 1,950 checked items.
 > [!WARNING]
 > <strong><ins>WORK IN PROGRESS. THESE SCREENSHOTS SHOW A DEVELOPMENT PREVIEW.</ins></strong>
 
-Discord Phoenix rendered these views offscreen with demo data, in a 1440x900 window, on 2026-12-01.
+Discord Phoenix rendered these views offscreen with demo data, in a 1920x1080 window, on 2026-12-01.
 
 <p align="center">
   <img src="docs/screenshots/2026-12-01/server-chat.png" alt="A server with channels, chat and the member list" width="900"><br>
@@ -155,8 +155,8 @@ Discord Phoenix rendered these views offscreen with demo data, in a 1440x900 win
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/2026-12-01/incoming-call.png" alt="Incoming call on the home screen" width="900"><br>
-  <sub>Incoming call on the home screen</sub>
+  <img src="docs/screenshots/2026-12-01/voice-call.png" alt="A demo voice call with the participant grid" width="900"><br>
+  <sub>A voice channel call (demo)</sub>
 </p>
 
 ## Benchmarks
