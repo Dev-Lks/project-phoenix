@@ -1,5 +1,59 @@
 # Benchmarks
 
+## Protocol (2026-12-02)
+
+Official Discord (Electron) against Discord Phoenix, on the same machine, in the same session,
+several passes, median reported. `scripts/bench/series.sh [passes]` runs the whole series and
+writes `raw.txt` and `summary.md` to `docs/bench-results/<timestamp>/`.
+
+Rules:
+- Neither client is started, stopped, moved or focused. The official client is the one already
+  running with CDP; Phoenix is the user's running release build plus an offscreen headless run.
+  No window is ever opened on the desktop.
+- Machine load is recorded before every pass (`scripts/bench/load.sh`: load average, CPU busy %
+  over 5 s, swap, number of `rustc` processes). A series taken with `cpu_busy_pct` above ~30 %
+  or with `rustc` running is marked **loaded** and must be redone on an idle machine.
+- Medians over at least 3 passes; min and max are kept in `summary.md`.
+
+| Metric | Official Discord | Discord Phoenix |
+|---|---|---|
+| RAM idle | RSS and PSS summed over every process of the tree, `/proc/<pid>/smaps_rollup` (`procstat.sh`) | same, on the running real-account process |
+| RAM after loading a server / after 500 messages | CDP pass `official_scroll.mjs`: memory before and after scrolling up until 500 distinct messages were rendered | headless `examples/bench.rs 500` (mock backend): `rss_main_view_kib`, `rss_after_scroll_kib` |
+| CPU idle | `utime+stime` delta over 30 s, % of one core, whole tree | same |
+| CPU while scrolling | same sampler over the CDP scroll pass | not comparable headless (the run also captures frames); not reported |
+| Startup to first useful frame | not measurable without restarting the user's client | `headless_first_frame_ms` and `headless_login_to_messages_ms` |
+| Frame time while scrolling | `requestAnimationFrame` deltas while `scrollTop` drops by 400 px per frame | `scroll_frame_us_p50/p95` (includes a GPU readback of about 10 ms per frame) |
+| Install size | `du` of the `app-<version>` directory | size of the release binary (single file) |
+| Binary size | main `Discord` executable | `discord-phoenix` |
+
+The CDP scroll pass is off by default (`PHX_OFFICIAL_SCROLL=1` turns it on). It aborts as soon as
+the route changes or any non-GET request to `/channels`, `/settings` or `/users` is seen, and
+restores the scroll position. Only run it when the user is away: in the first trial the user
+changed channel during the pass and the client sent a read ack, so no scroll figure for the
+official client is reported yet.
+
+## First series, 2026-12-01T2354 (loaded machine, to redo)
+
+Raw data: `docs/bench-results/2026-12-01T2354/`. The integrator was compiling during the whole series
+(CPU 90 % busy median, 11 to 17 `rustc`, 9.9 GiB swap in use), and the headless run was capped
+by `phoenix-nice`. Timings are therefore pessimistic, memory figures are usable. The headless
+`bench` binary dates from 2026-11-25; Phoenix live is release `4306b5670`, official is desktop
+1.0.172. 3 passes, medians:
+
+| Metric | Official Discord | Discord Phoenix |
+|---|---|---|
+| Processes | 9 | 1 (38 threads) |
+| Idle RSS, real account | 1290 MiB (926 to 1299) | 589 MiB (509 to 589) |
+| Idle PSS, real account | 828 MiB (702 to 834) | 539 MiB (460 to 539) |
+| Idle CPU, 30 s | 2.56 % of one core | 0.73 % |
+| RSS main view / after 500 messages (mock, headless) | n/a | 330 MiB / 342 MiB |
+| Startup to first frame / login to messages (headless) | not measured | 5.8 s / 0.46 s (loaded machine) |
+| Scroll frame p50 / p95 | not measured yet | 28.6 ms / 53 ms (with readback, loaded machine) |
+| Install size | 565 MiB | 85 MiB |
+| Main binary | 208 MiB | 85 MiB |
+
+## Earlier measurements (2026-11-23)
+
 Measured on 2026-11-23 with `scripts/bench/run.sh`. Every number below can be reproduced
 with that script.
 

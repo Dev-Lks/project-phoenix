@@ -1,0 +1,23 @@
+== machine
+cpu=Intel(R) Core(TM) i7-6700K CPU @ 4.00GHz threads=8 ram_gib=31 kernel=7.3.4+deb14-amd64 session=wayland
+gpu=NVIDIA Corporation GP107 [GeForce GTX 1050 Ti] (rev a1)
+load_start loadavg=17.25,13.58,12.95 cpu_busy_pct=89 swap_used_mib=9901 cargo_running=11
+== sizes
+official_version=app-1.0.172 official_install_mib=565 official_main_binary_mib=208
+phoenix_rev=4306b5670 phoenix_binary_mib=85
+== pass 1
+load loadavg=17.73,13.81,13.03 cpu_busy_pct=95 swap_used_mib=9900 cargo_running=11
+official_idle procs=9 rss_mib=1289.5 pss_mib=828.1 cpu_pct=2.06
+phoenix_live_idle procs=1 rss_mib=589.1 pss_mib=539.1 cpu_pct=1.53 threads=38
+phoenix_headless markdown_ns_per_msg=66989 markdown_allocs_per_msg=16.8 markdown_bytes_per_msg=2120 headless_first_frame_ms=5836 headless_login_to_messages_ms=462 rss_main_view_kib=358000 channel_messages=500 channel_load_ms=2137 scroll_frame_us_p50=27653 scroll_frame_us_p95=53047 scroll_allocs_per_frame=7341 scroll_bytes_per_frame=19953802 idle_frame_us=24885 idle_allocs_per_frame=6580 rss_after_scroll_kib=399200 idle_nocapture_us=10840 idle_nocapture_allocs=6061 bytes=2548110 
+== pass 2
+load loadavg=23.18,17.13,14.36 cpu_busy_pct=90 swap_used_mib=9892 cargo_running=17
+official_idle procs=9 rss_mib=1298.6 pss_mib=834.3 cpu_pct=2.56
+phoenix_live_idle procs=1 rss_mib=589.3 pss_mib=539.3 cpu_pct=0.67 threads=38
+phoenix_headless markdown_ns_per_msg=58318 markdown_allocs_per_msg=16.8 markdown_bytes_per_msg=2120 headless_first_frame_ms=6518 headless_login_to_messages_ms=534 rss_main_view_kib=329688 channel_messages=500 channel_load_ms=2884 scroll_frame_us_p50=49160 scroll_frame_us_p95=124361 scroll_allocs_per_frame=7381 scroll_bytes_per_frame=20195316 idle_frame_us=24358 idle_allocs_per_frame=6592 rss_after_scroll_kib=337700 idle_nocapture_us=16355 idle_nocapture_allocs=6073 bytes=2551422 
+== pass 3
+load loadavg=21.48,18.87,15.44 cpu_busy_pct=44 swap_used_mib=9965 cargo_running=17
+official_idle procs=9 rss_mib=926.2 pss_mib=701.6 cpu_pct=2.93
+phoenix_live_idle procs=1 rss_mib=509.3 pss_mib=459.6 cpu_pct=0.73 threads=38
+phoenix_headless markdown_ns_per_msg=34970 markdown_allocs_per_msg=16.8 markdown_bytes_per_msg=2120 headless_first_frame_ms=4589 headless_login_to_messages_ms=450 rss_main_view_kib=324400 channel_messages=500 channel_load_ms=1694 scroll_frame_us_p50=28570 scroll_frame_us_p95=40209 scroll_allocs_per_frame=7115 scroll_bytes_per_frame=19219596 idle_frame_us=21956 idle_allocs_per_frame=6572 rss_after_scroll_kib=341976 idle_nocapture_us=10911 idle_nocapture_allocs=6053 bytes=2545894 
+load_end loadavg=23.75,20.87,16.75 cpu_busy_pct=89 swap_used_mib=10569 cargo_running=17
