@@ -428,10 +428,10 @@ pub fn link_btn(id: impl Into<gpui::ElementId>, t: SharedString, danger: bool) -
 mod tests {
     #[test]
     fn the_split_layout_starts_below_780_css_px() {
-        assert!(is_narrow(779.));
-        assert!(is_narrow(640.));
-        assert!(!is_narrow(780.));
-        assert!(!is_narrow(1280.));
-        assert!(!is_narrow(0.));
+        assert!(super::is_narrow(779.));
+        assert!(super::is_narrow(640.));
+        assert!(!super::is_narrow(780.));
+        assert!(!super::is_narrow(1280.));
+        assert!(!super::is_narrow(0.));
     }
 }
