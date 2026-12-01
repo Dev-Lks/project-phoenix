@@ -4,6 +4,13 @@ use phoenix_model::{Id, Message};
 
 use crate::inbox_unreads::Entry;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModKind {
+    Timeout(u64),
+    Kick,
+    Ban(u32),
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum InboxTab {
     Mentions,
@@ -92,5 +99,23 @@ impl Default for InboxState {
             unreads_loading: false,
             unreads_gen: 0,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{InboxState, InboxTab};
+
+    #[test]
+    fn mention_filters_default_on() {
+        let i = InboxState::default();
+        assert!(i.everyone && i.roles && !i.this_server);
+    }
+
+    #[test]
+    fn opens_on_the_unreads_tab() {
+        let i = InboxState::default();
+        assert_eq!(i.tab, InboxTab::Unreads);
+        assert_eq!(crate::parts::TABS[0].0, InboxTab::Unreads);
     }
 }
