@@ -36,6 +36,8 @@ pub mod report_raid;
 pub use phoenix_modals_ui::server_settings;
 #[cfg(test)]
 mod server_settings_tests;
+#[cfg(test)]
+mod channel_settings_tests;
 pub use phoenix_modals_ui::settings_form;
 pub mod settings_layout {
     pub use phoenix_modals_ui::settings_layout::*;
@@ -237,7 +239,7 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
             {
                 return;
             }
-            f(cs);
+            f(cs.as_mut());
         }
         Some(Modal::ServerSettings(ss)) => {
             if let Some(s) = ss.security.as_mut()
