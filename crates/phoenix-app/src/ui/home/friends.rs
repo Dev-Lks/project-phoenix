@@ -194,20 +194,7 @@ fn open_failure_dialog(d: crate::ui::home::add_friend::Dialog) {
     );
 }
 
-pub fn pending_badge(rels: &[Relationship]) -> usize {
-    rels.iter().filter(|r| r.kind == RelationshipKind::Incoming && !r.spam && !r.ignored).count()
-}
-
-pub fn initial_tab(rels: &[Relationship]) -> FriendsTab {
-    let n = |k| rels.iter().filter(|r| r.kind == k).count();
-    if n(RelationshipKind::Friend) > 0 {
-        FriendsTab::Online
-    } else if n(RelationshipKind::Incoming) > 0 {
-        FriendsTab::Pending
-    } else {
-        FriendsTab::AddFriend
-    }
-}
+pub use phoenix_home_ui::state::{initial_tab, pending_badge};
 
 fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     let pending = app.nav.pending_requests();
