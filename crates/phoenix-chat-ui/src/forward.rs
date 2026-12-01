@@ -1,19 +1,18 @@
 use gpui::{AnyElement, FontWeight, IntoElement, ParentElement, Styled, div, prelude::*};
 
-use super::tk;
-use crate::{
-    app::PhoenixApp,
-    model::Forward,
-    theme::{generated::idx, z},
-};
+use phoenix_host::AppHost;
+use phoenix_model::Forward;
+use phoenix_theme::{generated::idx, z};
 
-pub fn wrap(app: &PhoenixApp, f: &Forward, body: gpui::Div) -> AnyElement {
-    let guild = f.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g));
+use crate::tk;
+
+pub fn wrap<H: AppHost>(app: &H, f: &Forward, body: gpui::Div) -> AnyElement {
+    let guild = f.guild.and_then(|g| app.guilds().iter().find(|x| x.id == g));
     let channel = match guild {
-        Some(g) if app.selected_guild != Some(g.id) => Some(g.name.clone()),
-        _ => app.channels.get(&f.channel).map(|c| c.name.clone()),
+        Some(g) if app.selected_guild() != Some(g.id) => Some(g.name.clone()),
+        _ => app.channel(f.channel).map(|c| c.name.clone()),
     };
-    let when = chrono::DateTime::from_timestamp(f.timestamp, 0).map(|t| crate::i18n::clock(t.with_timezone(&chrono::Local)));
+    let when = chrono::DateTime::from_timestamp(f.timestamp, 0).map(|t| phoenix_i18n::clock(t.with_timezone(&chrono::Local)));
     let footer_text = match (channel, when) {
         (Some(ch), Some(t)) => format!("{ch} \u{2022} {t}"),
         (Some(ch), None) => ch.to_string(),
@@ -43,8 +42,8 @@ pub fn wrap(app: &PhoenixApp, f: &Forward, body: gpui::Div) -> AnyElement {
                         .text_size(z(14.))
                         .line_height(z(18.))
                         .text_color(tk(idx::TEXT_MUTED))
-                        .child(gpui::svg().path(crate::icons::path("chat/forwarded")).size(z(16.)).flex_none().text_color(tk(idx::TEXT_MUTED)))
-                        .child(div().font_weight(FontWeight::SEMIBOLD).italic().child(crate::t!("chat.forwarded"))),
+                        .child(gpui::svg().path(phoenix_theme::icons::path("chat/forwarded")).size(z(16.)).flex_none().text_color(tk(idx::TEXT_MUTED)))
+                        .child(div().font_weight(FontWeight::SEMIBOLD).italic().child(phoenix_i18n::t!("chat.forwarded"))),
                 )
                 .child(body)
                 .when(!footer_text.is_empty(), |d| {
@@ -60,7 +59,7 @@ pub fn wrap(app: &PhoenixApp, f: &Forward, body: gpui::Div) -> AnyElement {
                             .line_height(z(18.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(tk(idx::TEXT_MUTED))
-                            .when_some(guild, |d, g| d.child(crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 16. * crate::theme::zoom())))
+                            .when_some(guild, |d, g| d.child(phoenix_ui_kit::guild_icon::guild_icon(Some(&g.icon), &g.name, 16. * phoenix_theme::zoom())))
                             .child(div().min_w_0().text_ellipsis().child(format!("{footer_text} \u{203A}"))),
                     )
                 }),

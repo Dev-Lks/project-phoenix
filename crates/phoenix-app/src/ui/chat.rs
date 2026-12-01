@@ -26,7 +26,7 @@ pub use phoenix_chat_ui::icons;
 pub mod invite_cards;
 pub mod invite_embed;
 pub mod mention;
-pub mod forward;
+pub use phoenix_chat_ui::forward;
 pub mod list_message;
 pub mod message_ext;
 pub mod media_actions;
