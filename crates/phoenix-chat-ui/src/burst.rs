@@ -7,9 +7,8 @@ use base64::Engine as _;
 use gpui::{AnyElement, Context, RenderImage, Rgba, Styled, div, prelude::*};
 use serde_json::Value;
 
-use crate::app::PhoenixApp;
-use crate::model::Id;
-use crate::theme::z;
+use phoenix_model::Id;
+use phoenix_theme::z;
 
 pub const EFFECT_CHUNKS: [u32; 18] = [
     277339, 517087, 4289, 366414, 331165, 158541, 910169, 276601, 623997, 91770, 109302, 196515,
@@ -307,7 +306,7 @@ pub fn extract_effect(js: &str) -> Option<String> {
     while j < b.len() && !(b[j] == b'\'' && b[j - 1] != b'\\') {
         j += 1;
     }
-    let raw = crate::ui::voice_effects::unescape_js(js.get(start..j)?);
+    let raw = phoenix_base::discord_cache::unescape_js(js.get(start..j)?);
     raw.contains("\"nm\":\"BurstReaction_").then_some(raw)
 }
 
@@ -335,13 +334,13 @@ pub(crate) fn http_get(url: &str) -> Option<Vec<u8>> {
 fn web_map() -> Option<&'static str> {
     static WEB: OnceLock<Option<String>> = OnceLock::new();
     WEB.get_or_init(|| {
-        for cache in crate::icons::discord_caches() {
-            for (_, entry) in crate::icons::cache::js_entries(&cache)
+        for cache in phoenix_base::discord_cache::discord_caches() {
+            for (_, entry) in phoenix_base::discord_cache::js_entries(&cache)
                 .into_iter()
                 .filter(|(n, _)| n.starts_with("web."))
                 .take(4)
             {
-                if let Some(js) = crate::icons::cache::read_body(&entry)
+                if let Some(js) = phoenix_base::discord_cache::read_body(&entry)
                     && chunk_hash(&js, EFFECT_CHUNKS[0]).is_some()
                 {
                     return Some(js);
@@ -361,13 +360,13 @@ fn effect_source(index: usize) -> Option<Arc<String>> {
     }
     let hash = chunk_hash(web_map()?, *EFFECT_CHUNKS.get(index)?)?;
     let name = format!("{hash}.js");
-    let cached = crate::icons::discord_caches()
+    let cached = phoenix_base::discord_cache::discord_caches()
         .into_iter()
         .find_map(|cache| {
-            crate::icons::cache::js_entries(&cache)
+            phoenix_base::discord_cache::js_entries(&cache)
                 .into_iter()
                 .find(|(n, _)| *n == name)
-                .and_then(|(_, p)| crate::icons::cache::read_body(&p))
+                .and_then(|(_, p)| phoenix_base::discord_cache::read_body(&p))
         });
     let js = cached.or_else(|| {
         http_get(&format!("https://discord.com/assets/{name}"))
@@ -384,7 +383,7 @@ fn emoji_image(token: &str, emoji_id: Option<Id>) -> Option<Vec<u8>> {
     static IMAGES: OnceLock<Mutex<HashMap<String, Vec<u8>>>> = OnceLock::new();
     let url = match emoji_id {
         Some(id) => format!("https://cdn.discordapp.com/emojis/{}.png?size=64", id.0),
-        None => crate::media::emoji::twemoji_url(token)?.to_string(),
+        None => phoenix_media::emoji::twemoji_url(token)?.to_string(),
     };
     let store = IMAGES.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some(b) = store.lock().ok()?.get(&url) {
@@ -455,7 +454,7 @@ pub fn admit(map: &HashMap<Key, Kind>, key: &Key, kind: Kind) -> bool {
 }
 
 pub fn allowed(cx: &gpui::App) -> bool {
-    !cx.reduce_motion() && crate::media::emoji::animate_emoji()
+    !cx.reduce_motion() && phoenix_media::emoji::animate_emoji()
 }
 
 pub struct Play<'a> {
@@ -467,7 +466,7 @@ pub struct Play<'a> {
     pub kind: Kind,
 }
 
-pub fn play(p: Play<'_>, cx: &mut Context<PhoenixApp>) {
+pub fn play<T: 'static>(p: Play<'_>, cx: &mut Context<T>) {
     if !allowed(cx) {
         return;
     }
@@ -498,7 +497,7 @@ pub fn play(p: Play<'_>, cx: &mut Context<PhoenixApp>) {
             },
         )
     });
-    let name = crate::ui::chat::state::reaction_name(p.token);
+    let name = phoenix_backend::rest::messages::reaction_name(p.token);
     let index = effect_index(p.channel, p.msg, &name);
     let (token, emoji_id, accent) = (p.token.to_owned(), p.emoji_id, p.accent);
     let renderer = cx.svg_renderer();
@@ -518,9 +517,9 @@ pub fn play(p: Play<'_>, cx: &mut Context<PhoenixApp>) {
                     base64::engine::general_purpose::STANDARD.encode(&bytes)
                 );
                 let v: Value = serde_json::from_str(&tint_json(&src, accent)).ok()?;
-                let v = crate::ui::voice_effects::with_image(&v, &uri);
-                let dur = crate::media::lottie::duration(&v);
-                let img = crate::media::lottie::rasterize_speed(&v, &renderer, RENDER_PX, 1.)?;
+                let v = phoenix_voice_ui::effects::with_image(&v, &uri);
+                let dur = phoenix_media::lottie::duration(&v);
+                let img = phoenix_media::lottie::rasterize_speed(&v, &renderer, RENDER_PX, 1.)?;
                 Some((Arc::new(img), dur))
             })
             .await;
@@ -630,14 +629,13 @@ pub fn seen(key: &Key, token: &str, emoji_id: Option<Id>, accent: (u8, u8, u8), 
     });
 }
 
-pub fn tick(cx: &mut Context<PhoenixApp>) {
-    crate::ui::modals::burst_upsell::release_art();
+pub fn tick<T: 'static>(cx: &mut Context<T>) {
     let probed = GEN.with(|g| g.get());
     let now = Instant::now();
     let ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
-    let on = crate::media::emoji::animate_emoji();
+    let on = phoenix_media::emoji::animate_emoji();
     let mut fire = Vec::new();
     let mut wake = false;
     SEEN.with(|s| {
@@ -646,7 +644,7 @@ pub fn tick(cx: &mut Context<PhoenixApp>) {
         for (k, e) in s.iter_mut().filter(|(_, e)| !e.done && on) {
             if e.next <= now {
                 e.next = now + RANDOM_EVERY;
-                let name = crate::ui::chat::state::reaction_name(&e.token);
+                let name = phoenix_backend::rest::messages::reaction_name(&e.token);
                 if random_roll(ms, k.channel, k.msg, &name, e.count) {
                     e.done = true;
                     fire.push((k.clone(), e.token.clone(), e.emoji_id, e.accent));
@@ -686,7 +684,7 @@ pub fn dominant(bytes: &[u8]) -> Option<(u8, u8, u8)> {
     if px.is_empty() {
         return None;
     }
-    let [r, g, b] = *crate::ui::avatar_color::palette(&px, 5).first()?;
+    let [r, g, b] = *crate::avatar_color::palette(&px, 5).first()?;
     Some((r, g, b))
 }
 
@@ -696,7 +694,7 @@ pub fn emoji_color(token: &str, emoji_id: Option<Id>) -> Option<Rgb> {
     static COLORS: OnceLock<Mutex<HashMap<String, Option<Rgb>>>> = OnceLock::new();
     let url = match emoji_id {
         Some(id) => format!("https://cdn.discordapp.com/emojis/{}.png?size=32", id.0),
-        None => crate::media::emoji::twemoji_url(token)?.to_string(),
+        None => phoenix_media::emoji::twemoji_url(token)?.to_string(),
     };
     let store = COLORS.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some(c) = store.lock().ok()?.get(&url) {
@@ -906,7 +904,7 @@ pub const SHAKE: [(f32, f32, f32); 11] = [
 pub fn shake_at(t: f32) -> (f32, f32, f32) {
     let t = t.clamp(0., 1.) * 10.;
     let i = (t.floor() as usize).min(9);
-    let f = crate::ui::states::cubic_bezier(0.25, 0.1, 0.25, 1.)(t - i as f32);
+    let f = phoenix_ui_kit::hover::cubic_bezier(0.25, 0.1, 0.25, 1.)(t - i as f32);
     let (a, b) = (SHAKE[i], SHAKE[i + 1]);
     let l = |x: f32, y: f32| x + (y - x) * f;
     (l(a.0, b.0), l(a.1, b.1), l(a.2, b.2))

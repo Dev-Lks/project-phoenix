@@ -29,7 +29,7 @@ pub fn kind(name: &str) -> Kind {
         "png" | "jpg" | "jpeg" | "webp" | "avif" => Kind::Image,
         "gif" => Kind::Gif,
         "mp4" | "mov" => Kind::Video,
-        _ => Kind::Icon(super::attach::file_class(name)),
+        _ => Kind::Icon(crate::files::file_class(name)),
     }
 }
 
@@ -73,7 +73,7 @@ fn shrink(src: &RgbaImage, max: (u32, u32)) -> RgbaImage {
 
 fn blurred(thumb: &RgbaImage) -> RgbaImage {
     let small = shrink(thumb, (64, 64));
-    let sigma = super::spoiler::BLUR_RADIUS * 64. / 200. / 2.;
+    let sigma = crate::spoiler::BLUR_RADIUS * 64. / 200. / 2.;
     image::imageops::fast_blur(&small, sigma)
 }
 
@@ -178,10 +178,10 @@ pub fn decode_video(name: &str, bytes: &[u8], spoiler: bool) -> Option<Decoded> 
 }
 
 fn ffmpeg_still(ext: &str, bytes: &[u8], spoiler: bool) -> Option<Decoded> {
-    if !crate::media::video_file::available() {
+    if !phoenix_media::video_file::available() {
         return None;
     }
-    let dir = crate::media::video_file::temp_dir();
+    let dir = phoenix_media::video_file::temp_dir();
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join(format!("upload-{:x}.{ext}", bytes.as_ptr() as usize));
     std::fs::write(&path, bytes).ok()?;

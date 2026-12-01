@@ -53,7 +53,7 @@ pub mod reaction_emoji;
 pub mod command_msg;
 pub mod slash;
 pub use phoenix_chat_ui::spoiler;
-pub mod upload_preview;
+pub use phoenix_chat_ui::upload_preview;
 pub mod system;
 pub use phoenix_chat_ui::embed_rules;
 pub use phoenix_chat_ui::files;

@@ -6596,6 +6596,10 @@ dependencies = [
  "phoenix-theme",
  "phoenix-ui-kit",
  "phoenix-voice",
+ "phoenix-voice-ui",
+ "reqwest",
+ "serde_json",
+ "tokio",
  "url",
 ]
 
