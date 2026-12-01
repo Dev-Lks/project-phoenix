@@ -40,6 +40,7 @@ phoenix-media = { path = "../phoenix-media" }
 phoenix-mock = { path = "../phoenix-mock" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-nav-ui = { path = "../phoenix-nav-ui" }
+phoenix-members-ui = { path = "../phoenix-members-ui" }
 phoenix-pickers-ui = { path = "../phoenix-pickers-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-moderation-ui = { path = "../phoenix-moderation-ui" }

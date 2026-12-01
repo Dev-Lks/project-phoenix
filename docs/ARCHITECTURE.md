@@ -16,7 +16,7 @@ Layers go from bottom (no Phoenix dependency) to top. A crate only depends on cr
 | 3 | [`phoenix-model`](../crates/phoenix-model), [`phoenix-theme`](../crates/phoenix-theme) |
 | 4 | [`phoenix-text`](../crates/phoenix-text) |
 | 5 | [`phoenix-backend`](../crates/phoenix-backend), [`phoenix-media`](../crates/phoenix-media) |
-| 6 | [`phoenix-home-ui`](../crates/phoenix-home-ui), [`phoenix-host`](../crates/phoenix-host), [`phoenix-inbox-ui`](../crates/phoenix-inbox-ui), [`phoenix-login-ui`](../crates/phoenix-login-ui), [`phoenix-nav-ui`](../crates/phoenix-nav-ui), [`phoenix-ui-kit`](../crates/phoenix-ui-kit), [`phoenix-voice-session`](../crates/phoenix-voice-session) |
+| 6 | [`phoenix-home-ui`](../crates/phoenix-home-ui), [`phoenix-host`](../crates/phoenix-host), [`phoenix-inbox-ui`](../crates/phoenix-inbox-ui), [`phoenix-login-ui`](../crates/phoenix-login-ui), [`phoenix-members-ui`](../crates/phoenix-members-ui), [`phoenix-nav-ui`](../crates/phoenix-nav-ui), [`phoenix-ui-kit`](../crates/phoenix-ui-kit), [`phoenix-voice-session`](../crates/phoenix-voice-session) |
 | 7 | [`phoenix-profile-ui`](../crates/phoenix-profile-ui), [`phoenix-search-ui`](../crates/phoenix-search-ui), [`phoenix-settings-ui`](../crates/phoenix-settings-ui), [`phoenix-voice-ui`](../crates/phoenix-voice-ui) |
 | 8 | [`phoenix-chat-ui`](../crates/phoenix-chat-ui), [`phoenix-discord`](../crates/phoenix-discord), [`phoenix-modals-ui`](../crates/phoenix-modals-ui) |
 | 9 | [`phoenix-mock`](../crates/phoenix-mock), [`phoenix-pickers-ui`](../crates/phoenix-pickers-ui) |
@@ -235,6 +235,12 @@ Login, MFA, suspension and appeal screens. For now it holds the login texts; the
 
 Depends on: `phoenix-backend`, `phoenix-i18n`. Used by: `phoenix-app`. Zone: Login. [README](../crates/phoenix-login-ui/README.md)
 
+### `phoenix-members-ui`
+
+Member list building blocks: time labels, server tag, bot tag, mobile avatar, activity sub-text and its counter rules. Main modules: `parts.rs`, `host.rs` (`MembersHost`).
+
+Depends on: `phoenix-backend`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Members. [README](../crates/phoenix-members-ui/README.md)
+
 ### `phoenix-nav-ui`
 
 Navigation pieces: guild rail and channel list drag and drop, guild badges. About 600 lines. Main modules: `rail_dnd.rs`, `channel_dnd.rs`, `guild_badge.rs`.
@@ -317,7 +323,7 @@ Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `
 
 The desktop application and the only binary: `PhoenixApp`, the window, `AppHost` implementation, event handling and render root, plus every UI module not yet moved to a feature crate (see docs/MODULARIZATION.md). About 145,600 lines. Main modules: `app.rs` (`PhoenixApp`, `handle_event`), `app/render.rs`, `host.rs` (`impl AppHost`), `ui/` (remaining views), `actions/`, `commands/`, `automation/` (MCP server), `voice/`, `notifications/`, `tray/`, `deeplink/`, `updater.rs`, `examples/`, `tools/`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-media`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`, `phoenix-voice-ui`. Used by: nothing (top of the graph). Zone: Integrator / shell. [README](../crates/phoenix-app/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-media`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`, `phoenix-voice-ui`. Used by: nothing (top of the graph). Zone: Integrator / shell. [README](../crates/phoenix-app/README.md)
 
 ## Component pattern
 
