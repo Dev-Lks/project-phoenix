@@ -1,56 +1,15 @@
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ObjectFit, ParentElement, SharedString, Styled, div, img, prelude::*};
 use phoenix_api::rest::collectibles::LookSku;
-use serde_json::json;
 
 use crate::{
     app::PhoenixApp,
     theme::{c, generated::idx, tok, z},
     ui::settings::collectibles::Kind,
 };
-
-pub const MODAL_W: f32 = 960.;
-pub const MODAL_H: f32 = 650.;
-pub const RAIL_W: f32 = 330.;
-pub const PREVIEW_AVATAR: f32 = 152.;
+pub use phoenix_shop_ui::pdp::*;
 
 fn tk(i: usize) -> gpui::Hsla {
     c(tok(i))
-}
-
-fn kind(k: u64) -> Option<Kind> {
-    match k {
-        0 => Some(Kind::Decoration),
-        1 => Some(Kind::Effect),
-        2 => Some(Kind::Nameplate),
-        3 => Some(Kind::Frame),
-        _ => None,
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Price {
-    pub shown: (i64, u32, String),
-    pub former: Option<(i64, u32, String)>,
-    pub nitro: bool,
-}
-
-pub fn price(l: &LookSku, premium: bool) -> Option<Price> {
-    let card = crate::ui::shop_page::card_of(&json!({ "sku_id": l.sku.to_string(), "name": l.name, "prices": l.prices }))?;
-    let base = card.base.clone();
-    match (premium, card.nitro.clone(), base) {
-        (true, Some(n), Some(b)) if n.0 < b.0 => Some(Price { shown: n, former: Some(b), nitro: true }),
-        (true, Some(n), None) => Some(Price { shown: n, former: None, nitro: true }),
-        (_, _, Some(b)) => Some(Price { shown: b, former: None, nitro: false }),
-        _ => None,
-    }
-}
-
-pub fn modal_width(viewport_w: f32) -> f32 {
-    if viewport_w > 0. { MODAL_W.min(viewport_w - 32.) } else { MODAL_W }
-}
-
-fn fmt(p: &(i64, u32, String)) -> String {
-    crate::ui::shop_page::format_price(p.0, p.1, &p.2)
 }
 
 fn avatar_with_deco(app: &PhoenixApp, l: &LookSku, size: f32) -> AnyElement {
@@ -226,6 +185,7 @@ impl PhoenixApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn look(prices: serde_json::Value) -> LookSku {
         LookSku { sku: 5, kind: 0, name: "Bunny".into(), shoppable: true, item: json!({"asset": "a"}), summary: String::new(), background: None, prices }

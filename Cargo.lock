@@ -6514,6 +6514,7 @@ dependencies = [
  "phoenix-profile-ui",
  "phoenix-search-ui",
  "phoenix-settings-ui",
+ "phoenix-shop-ui",
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
@@ -6811,6 +6812,20 @@ dependencies = [
  "phoenix-i18n",
  "phoenix-model",
  "phoenix-theme",
+ "phoenix-ui-kit",
+ "serde_json",
+]
+
+[[package]]
+name = "phoenix-shop-ui"
+version = "0.1.0-beta.3"
+dependencies = [
+ "chrono",
+ "gpui-pre",
+ "phoenix-api",
+ "phoenix-backend",
+ "phoenix-i18n",
+ "phoenix-model",
  "phoenix-ui-kit",
  "serde_json",
 ]
