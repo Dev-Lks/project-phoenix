@@ -12,6 +12,7 @@ use crate::{
 };
 
 pub use phoenix_menus_ui::{
+    builders::{channel_mention_items, friend_row_items, image_items, insert_mention, role_mention_items},
     announce::{announce_flags, announcement_items, set_announce, wishlist_public},
     items::{act, copy, native_link_items},
     links::{
@@ -52,25 +53,6 @@ pub enum Target {
     RoleMention { guild: Id, role: u64 },
     ProfileRole(Id),
     SearchResult { channel: Id, msg: Id, author: Id, pinned: bool, kind: u8, link: Option<SharedString> },
-}
-
-pub fn image_items(e: &Ent, url: SharedString) -> Vec<MenuItem> {
-    let (ci, si) = (url.clone(), url.clone());
-    let (ec, es) = (e.clone(), e.clone());
-    vec![
-        MenuItem::action(crate::t!("msg.copy_image"), Some(crate::icons::path("image")), move |_, _, cx: &mut App| {
-            let u = ci.clone();
-            ec.update(cx, |a, cx| a.copy_image(u, cx))
-        }),
-        MenuItem::action(crate::t!("msg.save_image"), Some(crate::icons::path("image")), move |_, _, cx: &mut App| {
-            let u = si.clone();
-            es.update(cx, |a, cx| a.save_image(u, cx))
-        }),
-        MenuItem::Separator,
-    ]
-    .into_iter()
-    .chain(native_link_items(e, url))
-    .collect()
 }
 
 pub fn wishlist_add_items(e: &Ent) -> Vec<MenuItem> {
@@ -282,17 +264,6 @@ pub fn textarea_items(app: &PhoenixApp, e: &Ent, cx: &App) -> Vec<MenuItem> {
         .collect()
 }
 
-pub fn friend_row_items(e: &Ent, user: Id) -> Vec<MenuItem> {
-    let rm = e.clone();
-    vec![
-        act(e, crate::t!("friends.start_video_call"), move |a, _, cx| a.open_call_ui(user, cx)),
-        act(e, crate::t!("friends.start_voice_call"), move |a, _, cx| a.open_call_ui(user, cx)),
-        MenuItem::danger(crate::t!("menu.remove_friend"), None, move |_, _, cx: &mut App| {
-            rm.update(cx, |a, cx| a.confirm_remove_friend(user, cx))
-        }),
-    ]
-}
-
 pub fn mod_view_role_items(app: &PhoenixApp, e: &Ent, user: Id, guild: Id) -> Vec<MenuItem> {
     let has: Vec<Id> = app.members.get(&guild).and_then(|m| m.iter().find(|m| m.user == user)).map(|m| m.roles.clone()).unwrap_or_default();
     let mut roles: Vec<&crate::model::Role> = app.roles.get(&guild).into_iter().flatten().filter(|r| r.id != guild && !r.managed).collect();
@@ -389,10 +360,6 @@ pub fn viewer_items(e: &Ent, v: &crate::media::ViewerImage, dev: bool) -> Vec<Me
     items
 }
 
-fn insert_mention(e: &Ent, raw: String) -> MenuItem {
-    act(e, crate::t!("menu.mention"), move |a, w, cx| crate::ui::chat::rich_input::insert_mention(a, raw.clone(), w, cx))
-}
-
 thread_local! {
     static SB_VOLUME_DRAG: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
 }
@@ -475,34 +442,6 @@ pub fn sound_items(app: &PhoenixApp, e: &Ent, sound: Id, guild: Option<Id>) -> V
         items.push(copy(crate::t!("soundboard.menu_copy_id"), sound.0.to_string()));
     }
     items
-}
-
-pub fn channel_mention_items(app: &PhoenixApp, e: &Ent, channel: Id) -> Vec<MenuItem> {
-    let mut items = Vec::new();
-    if app.sel.channel.is_some() {
-        items.push(insert_mention(e, format!("<#{}>", channel.0)));
-        items.push(MenuItem::Separator);
-    }
-    let scope = app.channel_guild(channel).map_or_else(|| "@me".to_owned(), |g| g.0.to_string());
-    items.push(copy(crate::t!("menu.copy_link"), format!("https://discord.com/channels/{scope}/{}", channel.0)));
-    if app.prefs.synced.developer_mode {
-        items.push(copy(crate::t!("menu.copy_channel_id"), channel.0.to_string()));
-    }
-    items
-}
-
-pub fn role_mention_items(app: &PhoenixApp, e: &Ent, guild: Id, role: u64) -> Vec<MenuItem> {
-    let mut groups: Vec<Vec<MenuItem>> = Vec::new();
-    if app.sel.channel.is_some() {
-        groups.push(vec![insert_mention(e, format!("<@&{role}>"))]);
-    }
-    if crate::ui::inbox::has_perm(app.backend.guild_permissions(guild), 1 << 28) {
-        groups.push(vec![act(e, crate::t!("menu.role_open_settings"), move |a, _, cx| a.open_role_settings(guild, role, cx))]);
-    }
-    if app.prefs.synced.developer_mode {
-        groups.push(vec![copy(crate::t!("gs.role.copy_id"), role.to_string())]);
-    }
-    phoenix_menus_ui::items::grouped(groups)
 }
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
