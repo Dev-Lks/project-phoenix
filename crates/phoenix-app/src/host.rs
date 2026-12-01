@@ -648,10 +648,6 @@ impl AppHost for PhoenixApp {
 }
 
 impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
-    fn channel_guild(&self, channel: Id) -> Option<Id> {
-        PhoenixApp::channel_guild(self, channel)
-    }
-
     fn copy_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
         PhoenixApp::copy_image(self, url, cx);
     }

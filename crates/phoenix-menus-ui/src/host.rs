@@ -4,7 +4,6 @@ use phoenix_model::Id;
 use phoenix_ui_kit::context_menu::MenuItem;
 
 pub trait MenusHost: AppHost + phoenix_host::SharedHost {
-    fn channel_guild(&self, channel: Id) -> Option<Id>;
     fn copy_image(&mut self, url: SharedString, cx: &mut Context<Self>);
     fn save_image(&mut self, url: SharedString, cx: &mut Context<Self>);
     fn save_file_as(&mut self, url: SharedString, name: String, cx: &mut Context<Self>);
