@@ -11,7 +11,16 @@ const MAX_LINE: u64 = 8192;
 
 const MAX_SOCKET_PATH: usize = 100;
 
+#[cfg(test)]
+thread_local! {
+    static TEST_ENDPOINT: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
 pub fn endpoint() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(p) = TEST_ENDPOINT.with(|e| e.borrow().clone()) {
+        return Some(p);
+    }
     let dir = phoenix_base::paths::config_dir()?;
     let path = dir.join(if cfg!(unix) { "instance.sock" } else { "instance.port" });
     if !cfg!(unix) || path.as_os_str().len() < MAX_SOCKET_PATH {
@@ -126,6 +135,9 @@ mod tests {
 
     #[test]
     fn a_second_launch_reaches_the_listening_instance() {
+        let dir = std::env::temp_dir().join(format!("phoenix-ipc-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        TEST_ENDPOINT.with(|e| *e.borrow_mut() = Some(dir.join("instance.sock")));
         let (tx, rx) = super::super::channel();
         assert!(!forward(&Message::default()));
         assert!(listen(tx));
@@ -133,5 +145,6 @@ mod tests {
         assert!(forward(&msg));
         let got = futures::executor::block_on(futures::StreamExt::into_future(rx)).0;
         assert_eq!(got, Some(msg));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
