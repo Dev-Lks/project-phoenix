@@ -84,6 +84,8 @@ pub mod tray {
 pub mod ui;
 pub mod updater;
 pub mod voice;
+#[cfg(windows)]
+pub mod win_identity;
 
 use std::sync::Arc;
 

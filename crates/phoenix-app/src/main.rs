@@ -23,6 +23,8 @@ fn main() {
     limit_malloc_arenas();
     phoenix_app::logging::init();
     phoenix_app::hwaccel::apply_at_startup();
+    #[cfg(windows)]
+    phoenix_app::win_identity::apply_at_startup();
     phoenix_app::actions::guard::set_writes_enabled(phoenix_app::ui::settings::LocalPrefs::load().protected_writes());
     phoenix_app::perf::start();
     phoenix_app::autostart::refresh();
