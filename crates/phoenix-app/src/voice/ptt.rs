@@ -6,6 +6,8 @@ use super::VoiceControl;
 use super::prefs::{InputMode, prefs, update};
 use crate::app::PhoenixApp;
 
+pub use phoenix_voice_session::ptt::{base_key, label};
+
 thread_local! {
     static RECORDING: Cell<bool> = const { Cell::new(false) };
     static HELD: RefCell<Option<String>> = const { RefCell::new(None) };
@@ -17,19 +19,6 @@ pub fn is_recording() -> bool {
 
 pub fn set_recording(on: bool) {
     RECORDING.with(|r| r.set(on));
-}
-
-pub fn label(keystroke: &str) -> String {
-    keystroke
-        .split('-')
-        .filter(|p| !p.is_empty())
-        .map(|p| match p {
-            "cmd" | "super" | "platform" => "META".to_string(),
-            "grave" => "`".to_string(),
-            k => k.to_uppercase(),
-        })
-        .collect::<Vec<_>>()
-        .join(" + ")
 }
 
 pub(crate) fn stroke_string(k: &Keystroke) -> String {
@@ -48,10 +37,6 @@ pub(crate) fn stroke_string(k: &Keystroke) -> String {
     }
     parts.push(k.key.as_str());
     parts.join("-")
-}
-
-pub(crate) fn base_key(binding: &str) -> &str {
-    binding.rsplit('-').next().unwrap_or(binding)
 }
 
 pub fn on_key_down(app: &mut PhoenixApp, ev: &KeyDownEvent, cx: &mut Context<PhoenixApp>) {
@@ -102,10 +87,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn labels_and_matching() {
-        assert_eq!(label("ctrl-shift-a"), "CTRL + SHIFT + A");
-        assert_eq!(label("grave"), "`");
-        assert_eq!(base_key("ctrl-shift-a"), "a");
+    fn keystrokes_become_bindings() {
         let k = Keystroke::parse("ctrl-a").unwrap();
         assert_eq!(stroke_string(&k), "ctrl-a");
     }

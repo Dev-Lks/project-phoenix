@@ -1,20 +1,9 @@
-use std::cell::RefCell;
-use std::collections::HashSet;
+pub use phoenix_voice_session::roster::{forget, is_net};
+
+use phoenix_voice_session::roster;
 
 use crate::app::PhoenixApp;
 use crate::model::Id;
-
-thread_local! {
-    static NET: RefCell<HashSet<Id>> = RefCell::default();
-}
-
-pub fn is_net(user: Id) -> bool {
-    NET.with(|n| n.borrow().contains(&user))
-}
-
-pub fn forget(user: Id) {
-    NET.with(|n| n.borrow_mut().remove(&user));
-}
 
 fn call_guild(app: &PhoenixApp) -> Option<(Id, Id)> {
     let ch = app.vc.voice_channel?;
@@ -38,12 +27,12 @@ pub fn on_clients(app: &mut PhoenixApp, users: &[Id], connected: bool) -> bool {
                 c.voice_users.push(u);
             }
             app.vc.pending_voice.remove(&u);
-            NET.with(|n| n.borrow_mut().insert(u));
+            roster::insert(u);
             if !app.users.contains_key(&u) {
                 fetch.push(u);
             }
             changed = true;
-        } else if NET.with(|n| n.borrow_mut().remove(&u)) {
+        } else if roster::remove(u) {
             if let Some(c) = app.channels.get_mut(&ch) {
                 c.voice_users.retain(|x| *x != u);
             }
@@ -58,7 +47,7 @@ pub fn on_clients(app: &mut PhoenixApp, users: &[Id], connected: bool) -> bool {
 
 pub fn reapply(app: &mut PhoenixApp) {
     let Some(ch) = app.vc.voice_channel else { return };
-    let net: Vec<Id> = NET.with(|n| n.borrow().iter().copied().collect());
+    let net = roster::all();
     if let Some(c) = app.channels.get_mut(&ch) {
         for u in net {
             if !c.voice_users.contains(&u) {
@@ -69,7 +58,7 @@ pub fn reapply(app: &mut PhoenixApp) {
 }
 
 pub fn reset(app: &mut PhoenixApp) {
-    let net: Vec<Id> = NET.with(|n| n.borrow_mut().drain().collect());
+    let net = roster::drain();
     if let Some(c) = app.vc.voice_channel.and_then(|ch| app.channels.get_mut(&ch)) {
         c.voice_users.retain(|u| !net.contains(u));
     }

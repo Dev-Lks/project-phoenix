@@ -4,38 +4,18 @@ use std::time::Duration;
 
 use gpui::Context;
 use parking_lot::Mutex;
-use phoenix_voice::audio::effects::{self, Handle, Pcm};
+use phoenix_voice::audio::effects::{self, Pcm};
 
 use crate::app::PhoenixApp;
 use crate::model::{Id, SoundboardSound};
 pub use phoenix_backend::types::soundboard::{Effect};
 
-pub fn sound_url(id: Id) -> String {
-    format!("https://cdn.discordapp.com/soundboard-sounds/{}", id.0)
-}
-
-pub use phoenix_voice_session::prefs::perceptual;
-
-pub fn playback_volume(sound_volume: f32, setting: f32, output_volume: u32) -> f32 {
-    (sound_volume * (perceptual(setting) / 100.) * crate::voice::prefs::amplitude(output_volume as f32).min(1.)).clamp(0., 1.)
-}
+pub use phoenix_voice_session::soundboard::{is_sound_playing, is_user_playing, perceptual, playback_volume, sound_url};
+use phoenix_voice_session::soundboard::{generation, mark, start_if_current, stop_playing};
 
 pub fn setting_volume(app: &PhoenixApp) -> f32 {
     app.prefs.synced.proto.get("sb-volume").map(|v| f32::from_bits(*v as u32))
         .filter(|v| v.is_finite()).map_or(100., |v| v.clamp(0., 100.))
-}
-
-#[derive(Default)]
-struct Playing {
-    users: HashMap<Id, u32>,
-    sounds: HashMap<Id, u32>,
-    handles: Vec<Handle>,
-    generation: u64,
-}
-
-fn playing() -> &'static Mutex<Playing> {
-    static P: OnceLock<Mutex<Playing>> = OnceLock::new();
-    P.get_or_init(Default::default)
 }
 
 fn decoded() -> &'static Mutex<HashMap<Id, Arc<Pcm>>> {
@@ -43,36 +23,9 @@ fn decoded() -> &'static Mutex<HashMap<Id, Arc<Pcm>>> {
     C.get_or_init(Default::default)
 }
 
-pub fn is_user_playing(user: Id) -> bool {
-    playing().lock().users.get(&user).is_some_and(|n| *n > 0)
-}
-
-pub fn is_sound_playing(sound: Id) -> bool {
-    playing().lock().sounds.get(&sound).is_some_and(|n| *n > 0)
-}
-
 pub fn stop_all() {
     crate::ui::voice_effects::clear();
-    let mut p = playing().lock();
-    for h in p.handles.drain(..) {
-        h.stop();
-    }
-    p.users.clear();
-    p.sounds.clear();
-    p.generation += 1;
-}
-
-fn mark(user: Id, sound: Id, delta: i32) {
-    let mut g = playing().lock();
-    let p = &mut *g;
-    for (map, key) in [(&mut p.users, user), (&mut p.sounds, sound)] {
-        let n = map.get(&key).copied().unwrap_or(0) as i32 + delta;
-        if n <= 0 {
-            map.remove(&key);
-        } else {
-            map.insert(key, n as u32);
-        }
-    }
+    stop_playing();
 }
 
 pub fn decode(bytes: &[u8]) -> Option<Pcm> {
@@ -134,7 +87,7 @@ fn play_locally(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &m
         return;
     }
     let volume = playback_volume(sound_volume, setting_volume(app), crate::voice::prefs::prefs().lock().output_volume);
-    let generation = playing().lock().generation;
+    let generation = generation();
     log("load", sound, user, volume);
     cx.spawn(async move |this, cx| {
         let Some(pcm) = cx.background_executor().spawn(async move { load(sound) }).await else {
@@ -142,14 +95,8 @@ fn play_locally(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &m
             return;
         };
         let dur = pcm.duration();
-        {
-            let mut p = playing().lock();
-            if p.generation != generation {
-                return;
-            }
-            let h = effects::play(pcm, volume, false);
-            p.handles.retain(|h| !h.is_stopped());
-            p.handles.push(h);
+        if !start_if_current(generation, || effects::play(pcm, volume, false)) {
+            return;
         }
         mark(user, sound, 1);
         log("start", sound, user, volume);
@@ -160,7 +107,7 @@ fn play_locally(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &m
             let _ = tx.send(());
         });
         let _ = rx.await;
-        if playing().lock().generation == generation {
+        if self::generation() == generation {
             mark(user, sound, -1);
         }
         log("end", sound, user, volume);
@@ -209,32 +156,4 @@ pub fn on_effect(app: &mut PhoenixApp, e: Effect, cx: &mut Context<PhoenixApp>) 
         play(app, sound, e.sound_volume, e.user, cx);
     }
     cx.notify();
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn volume_matches_client_formula() {
-        assert!((playback_volume(1., 100., 100) - 1.).abs() < 1e-6);
-        assert!((perceptual(50.) - 0.5f32.powf(1. / 2.8) * 100.).abs() < 1e-4);
-        assert!((playback_volume(0.5, 100., 200) - 0.5).abs() < 1e-6);
-        assert_eq!(playback_volume(1., 0., 100), 0.);
-        assert!((playback_volume(1., 100., 50) - 0.5f32.powf(2.8)).abs() < 1e-6);
-    }
-
-    #[test]
-    fn playing_counts() {
-        stop_all();
-        mark(Id(1), Id(2), 1);
-        mark(Id(1), Id(3), 1);
-        assert!(is_user_playing(Id(1)));
-        assert!(is_sound_playing(Id(2)));
-        mark(Id(1), Id(2), -1);
-        assert!(is_user_playing(Id(1)));
-        assert!(!is_sound_playing(Id(2)));
-        stop_all();
-        assert!(!is_user_playing(Id(1)));
-    }
 }
