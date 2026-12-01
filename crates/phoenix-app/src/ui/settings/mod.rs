@@ -1,5 +1,5 @@
 pub mod account;
-pub mod nested;
+pub use phoenix_settings_ui::nested;
 pub use phoenix_settings_ui::sessions;
 pub use phoenix_settings_ui::art;
 pub mod authorized_apps;

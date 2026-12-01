@@ -397,11 +397,7 @@ Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, 
 
 ### `phoenix-settings-ui`
 
-<<<<<<< HEAD
-User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 5,398 lines. Main modules: `blocks.rs`, `nitro.rs`, `appearance.rs`, `rewards.rs`, `boost.rs`, `keybinds_view.rs`, `billing_view.rs`, `widget_add.rs`, `voice_page.rs`. Host traits: `KeybindsHost`, `SettingsHost`, `VoicePageHost`.
-=======
-User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 5,876 lines. Main modules: `blocks.rs`, `nitro.rs`, `appearance.rs`, `rewards.rs`, `boost.rs`, `keybinds_view.rs`, `billing_view.rs`, `widget_add.rs`, `gift.rs`. Host traits: `KeybindsHost`, `SettingsHost`.
->>>>>>> bbbdca662 (Move the gift inventory and collectibles picker out of phoenix-app)
+User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 6,660 lines. Main modules: `blocks.rs`, `nitro.rs`, `appearance.rs`, `rewards.rs`, `boost.rs`, `keybinds_view.rs`, `billing_view.rs`, `widget_add.rs`, `voice_page.rs`, `gift.rs`, `nested.rs`. Host traits: `KeybindsHost`, `NestedHost`, `SettingsHost`, `VoicePageHost`.
 
 Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-profile-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-settings-ui/README.md)
 

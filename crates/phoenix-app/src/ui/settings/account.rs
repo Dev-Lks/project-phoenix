@@ -1,5 +1,4 @@
 use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
-use parking_lot::RwLock;
 
 use crate::{
     app::PhoenixApp,
@@ -11,22 +10,28 @@ pub use phoenix_backend::types::account::{AccountInfo, set_from_user, info, set_
 
 type Cx<'a> = Context<'a, PhoenixApp>;
 
-static STANDING: RwLock<Option<u64>> = RwLock::new(None);
+pub use phoenix_settings_ui::nested::{account_standing as standing, fetch_sessions};
 
-pub fn standing() -> super::nested::Standing {
-    super::nested::Standing::from_state(STANDING.read().unwrap_or(100))
-}
-
-pub fn fetch_sessions(app: &PhoenixApp, cx: &mut Cx) {
-    super::sessions::fetch(app, cx);
-    let fut = app.backend.account_standing();
-    cx.spawn(async move |this, cx| {
-        if let Ok(Some(n)) = fut.await {
-            *STANDING.write() = Some(n);
-            let _ = this.update(cx, |_, cx| cx.notify());
-        }
-    })
-    .detach();
+impl phoenix_settings_ui::nested::NestedHost for PhoenixApp {
+    fn nested_toast(&mut self, msg: SharedString, cx: &mut Cx) {
+        self.parity_toast(msg, cx);
+    }
+    fn open_mfa_flow(&mut self, flow: phoenix_settings_ui::nested::MfaFlow, window: &mut gpui::Window, cx: &mut Cx) {
+        use crate::ui::modals::account_edit::{Confirm, Flow};
+        use phoenix_settings_ui::nested::MfaFlow;
+        let flow = match flow {
+            MfaFlow::RemoveTotp => Flow::RemoveTotp,
+            MfaFlow::DisableSms => Flow::Confirm(Confirm::DisableSms),
+            MfaFlow::BackupCodes => Flow::Confirm(Confirm::BackupCodes),
+        };
+        self.open_account_edit(flow, window, cx);
+    }
+    fn security_key_menu_opened(id: &str) -> bool {
+        matches!(crate::ui::extra_menus::opened(), Some(crate::ui::extra_menus::Target::SecurityKey { id: open, .. }) if open == id)
+    }
+    fn open_security_key_menu(id: String, name: SharedString, last: bool, at: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
+        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::SecurityKey { id, name, last }, at, window)
+    }
 }
 
 pub fn mask_email(e: &str) -> String {
