@@ -514,6 +514,26 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
             A::AppealBack => gate::appeal_back(self, cx),
             A::SelectSignal(signal) => gate::select_signal(self, signal, window, cx),
             A::ToggleNote => gate::toggle_note(self, cx),
+            A::AddAccount => self.add_account(cx),
+            A::AddAccountBack => ui::modals::add_account::back(self, cx),
+            A::AddAccountClose => ui::modals::add_account::close(self, cx),
+            A::SwitchTo(id) => {
+                crate::actions::close_modal();
+                self.switch_account(id, cx);
+            }
+            A::LeaveDemo => {
+                crate::actions::close_modal();
+                self.leave_demo(cx);
+            }
+            A::LogOut => {
+                let fut = self.backend.forget_account(self.me.id.0);
+                cx.spawn(async move |_, _| {
+                    let _ = fut.await;
+                })
+                .detach();
+                crate::actions::close_modal();
+                self.logout(cx);
+            }
         }
     }
 
@@ -530,5 +550,23 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
 
     fn time_ago(&self, secs: i64) -> String {
         ui::settings::sessions::from_now(secs)
+    }
+
+    fn accounts(&self) -> phoenix_login_ui::accounts::AccountsProps {
+        phoenix_login_ui::accounts::AccountsProps {
+            me: self.users.get(&self.me.id).cloned(),
+            name: SharedString::from(self.me.name.to_string()),
+            demo_id: crate::demo_account::ID,
+            demo_shown: crate::demo_account::shown(),
+            demo_active: crate::demo_account::active(),
+            demo_parked: crate::demo_account::parked_id().is_some(),
+            targets: crate::demo_account::targets(self.me.id.0),
+            saved: crate::saved_accounts::load().len(),
+        }
+    }
+
+    fn demo_badge(&self) -> gpui::AnyElement {
+        use gpui::IntoElement as _;
+        crate::demo_account::badge().into_any_element()
     }
 }

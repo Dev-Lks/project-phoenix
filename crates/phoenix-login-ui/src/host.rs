@@ -2,7 +2,10 @@ use gpui::{AnyElement, Context, Window};
 use phoenix_backend::types::auth::MfaSlide;
 use phoenix_host::AppHost;
 
-use crate::state::{LoginForm, LoginUi};
+use crate::{
+    accounts::AccountsProps,
+    state::{LoginForm, LoginUi},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoginAction {
@@ -29,6 +32,12 @@ pub enum LoginAction {
     AppealBack,
     SelectSignal(u8),
     ToggleNote,
+    AddAccount,
+    AddAccountBack,
+    AddAccountClose,
+    SwitchTo(u64),
+    LeaveDemo,
+    LogOut,
 }
 
 pub trait LoginHost: AppHost {
@@ -40,4 +49,6 @@ pub trait LoginHost: AppHost {
     fn standing_card(&self, state: u64) -> AnyElement;
     fn scanned_avatar(&self, url: &str, size: f32) -> AnyElement;
     fn time_ago(&self, secs: i64) -> String;
+    fn accounts(&self) -> AccountsProps;
+    fn demo_badge(&self) -> AnyElement;
 }

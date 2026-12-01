@@ -1,36 +1,20 @@
-use std::rc::Rc;
+use gpui::{Context, Window};
 
-use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+pub use phoenix_login_ui::add_account::{WIDTH, render};
 
-use crate::{
-    app::PhoenixApp,
-    backend::{AccountStatus, BackendError},
-    theme::z,
-    ui::{
-        controls::{BtnKind, button},
-        login,
-        modals::Modal,
-    },
-};
-
-pub const WIDTH: f32 = 800.;
+use crate::{app::PhoenixApp, ui::modals::Modal};
 
 pub fn is_open() -> bool {
     crate::actions::with_modal(|m| matches!(m, Some(Modal::AddAccount)))
 }
 
-fn close_action(cx: &mut Context<PhoenixApp>) -> crate::ui::modal::Action {
-    let e = cx.entity();
-    Rc::new(move |_, cx| {
-        crate::actions::close_modal();
-        e.update(cx, |a, cx| {
-            end(a);
-            cx.notify();
-        });
-    })
+pub fn close(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+    crate::actions::close_modal();
+    end(a);
+    cx.notify();
 }
 
-fn back(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+pub fn back(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     crate::actions::close_modal();
     end(a);
     a.open_switch_accounts(cx);
@@ -67,62 +51,12 @@ pub fn sync(a: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     a.login.password.update(cx, |s, cx| s.set_masked(true, window, cx));
 }
 
-fn form(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let err: Option<&str> = app.login.error.as_ref().map(AsRef::<str>::as_ref);
-    let (err_login, err_password) = match err.and_then(BackendError::field_errors) {
-        Some(fields) => fields,
-        None => (err, err),
-    };
-    let reveal = login::reveal_button(app.login_ui.reveal_password, cx);
-    div()
-        .flex_1()
-        .min_w_0()
-        .flex()
-        .flex_col()
-        .gap(z(20.))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(login::label(crate::t!("login.email")))
-                .child(login::field(&app.login.email, 44., 10., err_login.is_some(), None, window, cx))
-                .children(login::error_line(err_login)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(login::label(crate::t!("login.password")))
-                .child(login::field(&app.login.password, 40., 12., err_password.is_some(), Some(reveal), window, cx))
-                .children(login::error_line(err_password))
-                .child(div().mt(z(4.)).flex().child(login::text_link("addacct-forgot", crate::t!("login.forgot")))),
-        )
-}
-
-pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let close = close_action(cx);
-    if app.login.mfa_step {
-        return crate::ui::modal::frame("addacct-mfa", close, crate::ui::login_mfa::render(app, window, cx));
-    }
-    match app.login.account {
-        Some(AccountStatus::PhoneAuthorization) => return crate::ui::modal::frame("addacct-gate", close, crate::ui::login_gate::phone_form(app, window, cx)),
-        Some(s @ (AccountStatus::Disabled | AccountStatus::ScheduledForDeletion)) => return crate::ui::modal::frame("addacct-gate", close, login::account_status(app, s, cx)),
-        _ => {}
-    }
-    let body = div().pb(z(8.)).flex().items_center().gap(z(32.)).child(form(app, window, cx)).child(login::qr_panel(app, cx));
-    let back_btn = button("addacct-back", crate::t!("addacct.back"), BtnKind::Secondary).on_click(cx.listener(|a, _, _, cx| back(a, cx)));
-    let label: SharedString = if app.login.busy { "…".into() } else { crate::t!("addacct.continue") };
-    let go = button("addacct-continue", label, BtnKind::Primary).on_click(cx.listener(|a, _, w, cx| a.submit_login(w, cx)));
-    let footer = div().w_full().flex().items_center().justify_between().child(back_btn).child(go);
-    crate::ui::modals::card_with(WIDTH, crate::t!("addacct.title"), Some(crate::t!("addacct.subtitle")), body.into_any_element(), Some(footer.into_any_element()), close)
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::{app::Screen, mock::MockBackend};
+    use crate::{app::Screen, backend::AccountStatus, mock::MockBackend};
 
     fn type_login(app: &mut PhoenixApp, who: &str, window: &mut Window, cx: &mut Context<PhoenixApp>) {
         app.login.email.update(cx, |s, cx| s.set_value(who, window, cx));
@@ -243,16 +177,16 @@ mod tests {
         use crate::ui::modals::accounts::{MAX_ACCOUNTS, limit_shown, request_add};
         let window = signed_in(cx);
         window
-            .update(cx, |app, _, cx| {
+            .update(cx, |app, window, cx| {
                 app.open_switch_accounts(cx);
                 assert!(!limit_shown());
-                request_add(app, MAX_ACCOUNTS, cx);
+                request_add(app, MAX_ACCOUNTS, window, cx);
                 assert!(limit_shown());
                 assert!(!is_open());
                 assert!(!app.login_ui.adding);
                 app.open_switch_accounts(cx);
                 assert!(!limit_shown());
-                request_add(app, MAX_ACCOUNTS - 1, cx);
+                request_add(app, MAX_ACCOUNTS - 1, window, cx);
                 assert!(!limit_shown());
                 assert!(is_open());
                 assert!(app.login_ui.adding);
