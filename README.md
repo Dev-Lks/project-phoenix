@@ -42,7 +42,7 @@ as a native application with the goals of:
 
 ## Status
 
-Beta, under active development. Every screen is compared side by side with the official 2026 client
+Public beta. The latest preview is [v0.1.0-beta.3.1](https://github.com/RoxasYTB/project-phoenix/releases); beta 4 will follow once 1:1 parity is complete. The code is being split into feature crates; the split changes nothing visible. Every screen is compared side by side with the official 2026 client
 (same size, same zoom, same account) and measured values come from the client's own CSS. The parity
 tables in [`docs/parity/`](docs/parity) track about 1,950 checked items.
 
@@ -199,11 +199,32 @@ sudo apt install pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
 
 **macOS** needs the Xcode command line tools. **Windows** needs the MSVC build tools.
 
+### Fast dev loop
+
+A release build is slow. For day to day work, `scripts/dev-run.sh` builds only the binary (or one example with `--example NAME`) with the `dev-fast` profile, and uses Cranelift when the nightly component is installed:
+
+```sh
+rustup toolchain install nightly --profile minimal -c rustc-codegen-cranelift-preview
+scripts/dev-run.sh          # build and run
+scripts/dev-run.sh --hot    # theme and size changes without a rebuild
+```
+
+Keep the target directory on a fast local filesystem, and edit code in the smallest crate that owns it: an edit in a feature crate rebuilds much faster than one in phoenix-app. Measurements and the other levers are in [docs/DEV_LOOP.md](docs/DEV_LOOP.md).
+
 ## Project layout
 
-The code is a Cargo workspace split into about 25 crates under [`crates/`](crates), each with its own README. [`phoenix-app`](crates/phoenix-app) is the desktop binary; the others hold the Discord client ([`phoenix-api`](crates/phoenix-api), [`phoenix-voice`](crates/phoenix-voice)), the backend, shared types, theme, text and the feature UI crates.
+The code is a Cargo workspace of 34 crates under [`crates/`](crates), each with its own README. From the bottom up:
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): crate graph, what each crate does, and how a gateway event reaches the screen.
+- Discord protocol: [`phoenix-api`](crates/phoenix-api) (REST, gateway, models) and [`phoenix-voice`](crates/phoenix-voice) (voice and video transport, DAVE). Neither knows about the UI.
+- Foundations: `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`, `phoenix-text`, `phoenix-media`.
+- Contracts: [`phoenix-backend`](crates/phoenix-backend) (the `Backend` trait and `AppEvent`) and [`phoenix-host`](crates/phoenix-host) (the `AppHost` trait that UI crates use instead of the app type).
+- Backends: [`phoenix-discord`](crates/phoenix-discord) talks to Discord, [`phoenix-mock`](crates/phoenix-mock) serves the demo data.
+- UI: [`phoenix-ui-kit`](crates/phoenix-ui-kit) for primitives, then one crate per area (`phoenix-chat-ui`, `phoenix-settings-ui`, `phoenix-voice-ui`, `phoenix-nav-ui` and so on). Each area declares its own host trait, such as `RailHost` or `BotHost`.
+- [`phoenix-app`](crates/phoenix-app): the binary. It owns the app state, implements the host traits and wires everything together.
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the layered crate graph, one entry per crate, and how a gateway event reaches the screen.
+- [docs/COMPONENTS.md](docs/COMPONENTS.md): how UI components and host traits are written.
+- [docs/REFACTOR_PLAN.md](docs/REFACTOR_PLAN.md): what is still being moved out of phoenix-app.
 - [docs/README.md](docs/README.md): index of all the documentation.
 
 ## Privacy and security
@@ -217,7 +238,7 @@ Questions, help and news are on the [project Discord server](https://discord.gg/
 
 Found a bug? Read [how to report it](docs/REPORTING_BUGS.md) ([en français](docs/SIGNALER_UN_BUG.md)): version, debug info, logs and screenshots, and what never to post.
 
-Contributions are welcome, from a one-pixel fix to a whole feature. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first; the parity tables in [docs/parity/](docs/parity/) show what is missing and how each value was measured. In short: everything is
+Contributions are welcome, from a one-pixel fix to a whole feature. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, then find the crate that owns the code you want to change in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the parity tables in [docs/parity/](docs/parity/) show what is missing and how each value was measured. In short: everything is
 aimed at 1:1 parity with the official client. The real client's CSS, behaviour and assets are the reference.
 Binary assets are loaded from your local Discord install and are not shipped in this repository.
 

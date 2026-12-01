@@ -11,16 +11,53 @@ voice, modals, home, profile) are made of components; `phoenix-ui-kit` holds the
 |---|---|---|---|
 | `RenderOnce` struct | stateless piece, rebuilt every frame (row, card, toggle) | props struct, built by the parent | callbacks `Box<dyn Fn(&E, &mut Window, &mut App)>` |
 | `Entity<T>` + `Render` | owns state across frames (page, editor, list with scroll) | props at `new`, `set_props` on change | `EventEmitter<Event>`, parent `cx.subscribe` |
-| generic function over `H: AppHost` | glue at the feature root only: reads the store, builds props, routes events to the host | `&H`, `&mut Context<H>` | host calls (`navigate`, `toast`, `backend()`) |
+| generic function over `H: ZoneHost` | glue at the feature root only: reads the store, builds props, routes events to the host | `&H`, `&mut Context<H>` | host calls (`navigate`, `toast`, `backend()`) |
 
 Rules:
 - Props are plain owned data (`SharedString`, `Id`, small structs, `Arc` for big lists). Never a
   reference into the app state, never `&PhoenixApp`.
 - Events are an enum per component, named after what happened (`Toggled(bool)`, `Saved`,
   `Closed`), not after what the parent should do.
-- Only the feature root touches `AppHost` (see docs/MODULARIZATION.md section 6). Leaves get
+- Only the feature root touches `AppHost` (see the AppHost contract in ARCHITECTURE.md). Leaves get
   props and emit events, so they can move into `phoenix-ui-kit` without change.
 - Theme and i18n are read directly (`phoenix_theme`, `phoenix_i18n::t!`), they are not props.
+
+## Host traits per zone
+
+The feature root is generic over a trait that belongs to its zone, not over `AppHost` directly. The zone trait extends `AppHost` (or another zone trait) and lists only what that zone needs from the app. It lives in the zone crate, phoenix-app implements it, and `AppHost` itself does not grow. A simplified version of the navigation traits:
+
+```rust
+pub trait RailHost: AppHost {
+    fn rail_folders(&self) -> &[GuildFolder];
+    fn toggle_folder(&mut self, id: Id, cx: &mut Context<Self>);
+}
+
+pub trait SidebarHost: RailHost {
+    fn boost_goal(&self, guild: Id) -> Option<BoostGoal>;
+}
+
+pub fn render_sidebar<H: SidebarHost>(host: &H, cx: &mut Context<H>) -> impl IntoElement {
+    let folders = host.rail_folders().len();
+    div().child(format!("{folders}"))
+}
+```
+
+```rust
+impl phoenix_nav_ui::sidebar_view::SidebarHost for PhoenixApp {
+    fn boost_goal(&self, guild: Id) -> Option<BoostGoal> {
+        self.boost_goals.get(&guild).cloned()
+    }
+}
+```
+
+Rules:
+- One trait per zone, named after it (`RailHost`, `BotHost`, `SysHost`, `PollHost`). A sub-area that needs more gets a sub-trait (`SidebarHost: RailHost`, `MenuHost: SysHost`) instead of widening the parent.
+- Methods are narrow: one read or one action each. Return owned data or a borrow of plain data, never `&PhoenixApp` fields of app-only types.
+- Prefer a default method when the body can be written from other trait methods.
+- The impl sits next to the zone glue in phoenix-app (`ui/sidebar.rs` for `SidebarHost`, `ui/server_pages/mod.rs` for the server pages `Host`). `src/host.rs` only holds `impl AppHost`.
+- When two zones need the same method, move it down to the lowest common trait, and to `AppHost` only if most zones use it.
+
+The traits that exist today are listed per crate in [ARCHITECTURE.md](ARCHITECTURE.md#crates).
 
 ## Template
 
@@ -113,6 +150,6 @@ The host keeps the returned `Entity` (one field), renders it as a child, and cal
 1. Collect what the page reads from `PhoenixApp` into a props struct; collect what it writes into
    an event enum.
 2. Turn the page into an `Entity` with `set_props`; leaves become `RenderOnce` with callbacks.
-3. Write `mount<H: AppHost>` that builds props and routes events. Add an `AppHost` method only
-   when a need is not covered.
+3. Write `mount<H: ZoneHost>` that builds props and routes events. Add the missing methods to
+   the zone trait, not to `AppHost`.
 4. Move the files into the feature crate, `pub use` them back in phoenix-app.

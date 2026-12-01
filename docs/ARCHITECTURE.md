@@ -1,12 +1,12 @@
 # Architecture
 
-Discord Phoenix is a Cargo workspace. Every crate lives under `crates/`; `phoenix-app` is the only binary. This page covers the crate graph, what each crate does, how UI code reaches app state, and how a gateway event becomes pixels. How the split is progressing is in [MODULARIZATION.md](MODULARIZATION.md) and [REFACTOR_PLAN.md](REFACTOR_PLAN.md).
+Discord Phoenix is a Cargo workspace. Every crate lives under `crates/` and `phoenix-app` is the only binary. This page covers the crate graph, what each crate does, how UI code reaches app state through host traits, and how a gateway event becomes pixels. The state of the split is in [REFACTOR_PLAN.md](REFACTOR_PLAN.md), the component rules in [COMPONENTS.md](COMPONENTS.md).
 
-Crate list and edges are read from each `crates/*/Cargo.toml` (normal dependencies only). Run `scripts/docs/check_crate_docs.sh` to find crates missing a README or an entry here.
+Run `scripts/docs/check_crate_docs.sh` to list crates missing a README or an entry here. To refresh the graph, read `cargo metadata --no-deps --format-version 1` and keep normal dependencies only.
 
 ## Crate graph
 
-Layers go from bottom (no Phoenix dependency) to top. A crate only depends on crates in lower layers.
+Computed from `cargo metadata --no-deps` (normal dependencies only). A crate sits one layer above its highest dependency, so it only depends on lower layers.
 
 | Layer | Crates |
 |---|---|
@@ -16,11 +16,14 @@ Layers go from bottom (no Phoenix dependency) to top. A crate only depends on cr
 | 3 | [`phoenix-model`](../crates/phoenix-model), [`phoenix-theme`](../crates/phoenix-theme) |
 | 4 | [`phoenix-text`](../crates/phoenix-text) |
 | 5 | [`phoenix-backend`](../crates/phoenix-backend), [`phoenix-media`](../crates/phoenix-media) |
-| 6 | [`phoenix-home-ui`](../crates/phoenix-home-ui), [`phoenix-host`](../crates/phoenix-host), [`phoenix-inbox-ui`](../crates/phoenix-inbox-ui), [`phoenix-login-ui`](../crates/phoenix-login-ui), [`phoenix-members-ui`](../crates/phoenix-members-ui), [`phoenix-nav-ui`](../crates/phoenix-nav-ui), [`phoenix-ui-kit`](../crates/phoenix-ui-kit), [`phoenix-voice-session`](../crates/phoenix-voice-session) |
-| 7 | [`phoenix-profile-ui`](../crates/phoenix-profile-ui), [`phoenix-search-ui`](../crates/phoenix-search-ui), [`phoenix-settings-ui`](../crates/phoenix-settings-ui), [`phoenix-voice-ui`](../crates/phoenix-voice-ui) |
-| 8 | [`phoenix-chat-ui`](../crates/phoenix-chat-ui), [`phoenix-discord`](../crates/phoenix-discord), [`phoenix-modals-ui`](../crates/phoenix-modals-ui) |
-| 9 | [`phoenix-mock`](../crates/phoenix-mock), [`phoenix-pickers-ui`](../crates/phoenix-pickers-ui) |
-| 10 | [`phoenix-app`](../crates/phoenix-app) |
+| 6 | [`phoenix-discord`](../crates/phoenix-discord), [`phoenix-host`](../crates/phoenix-host), [`phoenix-ui-kit`](../crates/phoenix-ui-kit), [`phoenix-voice-session`](../crates/phoenix-voice-session) |
+| 7 | [`phoenix-desktop`](../crates/phoenix-desktop), [`phoenix-inbox-ui`](../crates/phoenix-inbox-ui), [`phoenix-mock`](../crates/phoenix-mock), [`phoenix-search-ui`](../crates/phoenix-search-ui), [`phoenix-shell-ui`](../crates/phoenix-shell-ui) |
+| 8 | [`phoenix-members-ui`](../crates/phoenix-members-ui), [`phoenix-settings-ui`](../crates/phoenix-settings-ui) |
+| 9 | [`phoenix-modals-ui`](../crates/phoenix-modals-ui), [`phoenix-voice-ui`](../crates/phoenix-voice-ui) |
+| 10 | [`phoenix-home-ui`](../crates/phoenix-home-ui), [`phoenix-login-ui`](../crates/phoenix-login-ui), [`phoenix-moderation-ui`](../crates/phoenix-moderation-ui), [`phoenix-pickers-ui`](../crates/phoenix-pickers-ui), [`phoenix-shop-ui`](../crates/phoenix-shop-ui) |
+| 11 | [`phoenix-chat-ui`](../crates/phoenix-chat-ui), [`phoenix-server-pages-ui`](../crates/phoenix-server-pages-ui) |
+| 12 | [`phoenix-forum-ui`](../crates/phoenix-forum-ui), [`phoenix-nav-ui`](../crates/phoenix-nav-ui), [`phoenix-profile-ui`](../crates/phoenix-profile-ui), [`phoenix-spell`](../crates/phoenix-spell) |
+| 13 | [`phoenix-app`](../crates/phoenix-app) |
 
 ```mermaid
 graph BT
@@ -35,57 +38,102 @@ graph BT
   phoenix_chat_ui --> phoenix_api
   phoenix_chat_ui --> phoenix_backend
   phoenix_chat_ui --> phoenix_base
+  phoenix_chat_ui --> phoenix_home_ui
   phoenix_chat_ui --> phoenix_host
   phoenix_chat_ui --> phoenix_i18n
   phoenix_chat_ui --> phoenix_media
   phoenix_chat_ui --> phoenix_model
+  phoenix_chat_ui --> phoenix_pickers_ui
   phoenix_chat_ui --> phoenix_text
   phoenix_chat_ui --> phoenix_theme
   phoenix_chat_ui --> phoenix_ui_kit
   phoenix_chat_ui --> phoenix_voice
   phoenix_chat_ui --> phoenix_voice_ui
+  phoenix_desktop --> phoenix_api
+  phoenix_desktop --> phoenix_backend
+  phoenix_desktop --> phoenix_base
+  phoenix_desktop --> phoenix_i18n
+  phoenix_desktop --> phoenix_model
+  phoenix_desktop --> phoenix_text
+  phoenix_desktop --> phoenix_theme
+  phoenix_desktop --> phoenix_voice
+  phoenix_desktop --> phoenix_voice_session
   phoenix_discord --> phoenix_api
   phoenix_discord --> phoenix_backend
   phoenix_discord --> phoenix_base
-  phoenix_discord --> phoenix_home_ui
   phoenix_discord --> phoenix_i18n
-  phoenix_discord --> phoenix_inbox_ui
   phoenix_discord --> phoenix_media
   phoenix_discord --> phoenix_model
-  phoenix_discord --> phoenix_settings_ui
   phoenix_discord --> phoenix_theme
-  phoenix_discord --> phoenix_ui_kit
   phoenix_discord --> phoenix_voice
+  phoenix_forum_ui --> phoenix_api
+  phoenix_forum_ui --> phoenix_backend
+  phoenix_forum_ui --> phoenix_base
+  phoenix_forum_ui --> phoenix_chat_ui
+  phoenix_forum_ui --> phoenix_host
+  phoenix_forum_ui --> phoenix_i18n
+  phoenix_forum_ui --> phoenix_media
+  phoenix_forum_ui --> phoenix_modals_ui
+  phoenix_forum_ui --> phoenix_model
+  phoenix_forum_ui --> phoenix_shell_ui
+  phoenix_forum_ui --> phoenix_text
+  phoenix_forum_ui --> phoenix_theme
+  phoenix_forum_ui --> phoenix_ui_kit
+  phoenix_home_ui --> phoenix_api
   phoenix_home_ui --> phoenix_backend
+  phoenix_home_ui --> phoenix_base
+  phoenix_home_ui --> phoenix_host
   phoenix_home_ui --> phoenix_i18n
+  phoenix_home_ui --> phoenix_modals_ui
   phoenix_home_ui --> phoenix_model
+  phoenix_home_ui --> phoenix_shell_ui
+  phoenix_home_ui --> phoenix_text
+  phoenix_home_ui --> phoenix_theme
+  phoenix_home_ui --> phoenix_ui_kit
   phoenix_host --> phoenix_backend
   phoenix_host --> phoenix_model
   phoenix_i18n --> phoenix_base
   phoenix_inbox_ui --> phoenix_backend
+  phoenix_inbox_ui --> phoenix_host
+  phoenix_inbox_ui --> phoenix_i18n
   phoenix_inbox_ui --> phoenix_model
+  phoenix_inbox_ui --> phoenix_theme
+  phoenix_inbox_ui --> phoenix_ui_kit
   phoenix_login_ui --> phoenix_backend
+  phoenix_login_ui --> phoenix_host
   phoenix_login_ui --> phoenix_i18n
+  phoenix_login_ui --> phoenix_modals_ui
+  phoenix_login_ui --> phoenix_model
+  phoenix_login_ui --> phoenix_theme
+  phoenix_login_ui --> phoenix_ui_kit
   phoenix_media --> phoenix_api
   phoenix_media --> phoenix_base
   phoenix_media --> phoenix_model
   phoenix_media --> phoenix_text
   phoenix_media --> phoenix_voice
+  phoenix_members_ui --> phoenix_backend
+  phoenix_members_ui --> phoenix_host
+  phoenix_members_ui --> phoenix_i18n
+  phoenix_members_ui --> phoenix_media
+  phoenix_members_ui --> phoenix_model
+  phoenix_members_ui --> phoenix_shell_ui
+  phoenix_members_ui --> phoenix_text
+  phoenix_members_ui --> phoenix_theme
+  phoenix_members_ui --> phoenix_ui_kit
   phoenix_mock --> phoenix_api
   phoenix_mock --> phoenix_backend
-  phoenix_mock --> phoenix_chat_ui
   phoenix_mock --> phoenix_discord
   phoenix_mock --> phoenix_i18n
-  phoenix_mock --> phoenix_inbox_ui
   phoenix_mock --> phoenix_media
   phoenix_mock --> phoenix_model
-  phoenix_mock --> phoenix_settings_ui
   phoenix_mock --> phoenix_voice
   phoenix_modals_ui --> phoenix_api
   phoenix_modals_ui --> phoenix_backend
+  phoenix_modals_ui --> phoenix_base
   phoenix_modals_ui --> phoenix_host
   phoenix_modals_ui --> phoenix_i18n
   phoenix_modals_ui --> phoenix_media
+  phoenix_modals_ui --> phoenix_members_ui
   phoenix_modals_ui --> phoenix_model
   phoenix_modals_ui --> phoenix_settings_ui
   phoenix_modals_ui --> phoenix_text
@@ -93,9 +141,28 @@ graph BT
   phoenix_modals_ui --> phoenix_ui_kit
   phoenix_model --> phoenix_base
   phoenix_model --> phoenix_i18n
+  phoenix_moderation_ui --> phoenix_backend
+  phoenix_moderation_ui --> phoenix_base
+  phoenix_moderation_ui --> phoenix_i18n
+  phoenix_moderation_ui --> phoenix_media
+  phoenix_moderation_ui --> phoenix_modals_ui
+  phoenix_moderation_ui --> phoenix_model
+  phoenix_moderation_ui --> phoenix_search_ui
+  phoenix_moderation_ui --> phoenix_settings_ui
+  phoenix_moderation_ui --> phoenix_theme
+  phoenix_moderation_ui --> phoenix_ui_kit
+  phoenix_nav_ui --> phoenix_api
   phoenix_nav_ui --> phoenix_backend
+  phoenix_nav_ui --> phoenix_base
+  phoenix_nav_ui --> phoenix_chat_ui
+  phoenix_nav_ui --> phoenix_home_ui
+  phoenix_nav_ui --> phoenix_host
+  phoenix_nav_ui --> phoenix_i18n
+  phoenix_nav_ui --> phoenix_media
   phoenix_nav_ui --> phoenix_model
+  phoenix_nav_ui --> phoenix_text
   phoenix_nav_ui --> phoenix_theme
+  phoenix_nav_ui --> phoenix_ui_kit
   phoenix_pickers_ui --> phoenix_api
   phoenix_pickers_ui --> phoenix_backend
   phoenix_pickers_ui --> phoenix_base
@@ -109,25 +176,67 @@ graph BT
   phoenix_pickers_ui --> phoenix_ui_kit
   phoenix_profile_ui --> phoenix_backend
   phoenix_profile_ui --> phoenix_base
+  phoenix_profile_ui --> phoenix_chat_ui
   phoenix_profile_ui --> phoenix_host
   phoenix_profile_ui --> phoenix_i18n
   phoenix_profile_ui --> phoenix_media
   phoenix_profile_ui --> phoenix_model
+  phoenix_profile_ui --> phoenix_server_pages_ui
+  phoenix_profile_ui --> phoenix_settings_ui
   phoenix_profile_ui --> phoenix_text
   phoenix_profile_ui --> phoenix_theme
   phoenix_profile_ui --> phoenix_ui_kit
   phoenix_search_ui --> phoenix_api
+  phoenix_search_ui --> phoenix_backend
   phoenix_search_ui --> phoenix_host
   phoenix_search_ui --> phoenix_i18n
+  phoenix_search_ui --> phoenix_media
   phoenix_search_ui --> phoenix_model
+  phoenix_search_ui --> phoenix_text
   phoenix_search_ui --> phoenix_theme
   phoenix_search_ui --> phoenix_ui_kit
+  phoenix_server_pages_ui --> phoenix_api
+  phoenix_server_pages_ui --> phoenix_backend
+  phoenix_server_pages_ui --> phoenix_home_ui
+  phoenix_server_pages_ui --> phoenix_i18n
+  phoenix_server_pages_ui --> phoenix_media
+  phoenix_server_pages_ui --> phoenix_modals_ui
+  phoenix_server_pages_ui --> phoenix_model
+  phoenix_server_pages_ui --> phoenix_text
+  phoenix_server_pages_ui --> phoenix_theme
+  phoenix_server_pages_ui --> phoenix_ui_kit
+  phoenix_server_pages_ui --> phoenix_voice
   phoenix_settings_ui --> phoenix_backend
   phoenix_settings_ui --> phoenix_host
   phoenix_settings_ui --> phoenix_i18n
   phoenix_settings_ui --> phoenix_model
+  phoenix_settings_ui --> phoenix_shell_ui
+  phoenix_settings_ui --> phoenix_text
   phoenix_settings_ui --> phoenix_theme
   phoenix_settings_ui --> phoenix_ui_kit
+  phoenix_settings_ui --> phoenix_voice
+  phoenix_settings_ui --> phoenix_voice_session
+  phoenix_shell_ui --> phoenix_base
+  phoenix_shell_ui --> phoenix_host
+  phoenix_shell_ui --> phoenix_i18n
+  phoenix_shell_ui --> phoenix_media
+  phoenix_shell_ui --> phoenix_theme
+  phoenix_shell_ui --> phoenix_ui_kit
+  phoenix_shop_ui --> phoenix_api
+  phoenix_shop_ui --> phoenix_backend
+  phoenix_shop_ui --> phoenix_base
+  phoenix_shop_ui --> phoenix_host
+  phoenix_shop_ui --> phoenix_i18n
+  phoenix_shop_ui --> phoenix_media
+  phoenix_shop_ui --> phoenix_modals_ui
+  phoenix_shop_ui --> phoenix_model
+  phoenix_shop_ui --> phoenix_text
+  phoenix_shop_ui --> phoenix_theme
+  phoenix_shop_ui --> phoenix_ui_kit
+  phoenix_spell --> phoenix_base
+  phoenix_spell --> phoenix_chat_ui
+  phoenix_spell --> phoenix_i18n
+  phoenix_spell --> phoenix_text
   phoenix_text --> phoenix_api
   phoenix_text --> phoenix_base
   phoenix_text --> phoenix_i18n
@@ -146,267 +255,272 @@ graph BT
   phoenix_voice_session --> phoenix_base
   phoenix_voice_session --> phoenix_model
   phoenix_voice_session --> phoenix_voice
+  phoenix_voice_ui --> phoenix_api
   phoenix_voice_ui --> phoenix_backend
   phoenix_voice_ui --> phoenix_base
   phoenix_voice_ui --> phoenix_host
   phoenix_voice_ui --> phoenix_i18n
+  phoenix_voice_ui --> phoenix_media
   phoenix_voice_ui --> phoenix_model
+  phoenix_voice_ui --> phoenix_search_ui
+  phoenix_voice_ui --> phoenix_settings_ui
+  phoenix_voice_ui --> phoenix_text
+  phoenix_voice_ui --> phoenix_theme
+  phoenix_voice_ui --> phoenix_ui_kit
+  phoenix_voice_ui --> phoenix_voice
+  phoenix_voice_ui --> phoenix_voice_session
   phoenix_app --> everything["every other crate"]
 ```
 
-`phoenix-app` depends on every crate, so its edges are left out of the diagram.
+`phoenix-app` depends on every other crate, so its edges are left out of the diagram.
 
 ## Crates
 
+Line counts are lines of Rust under `src/`, measured on 2026-12-01.
+
 ### `phoenix-api`
 
-Talks to Discord as a user account: REST client with per-route rate limiting and backoff, the main gateway (zlib/zstd transport, events, commands), the wire models and an in-memory cache. Knows nothing about GPUI. About 18,600 lines. Main modules: `rest/` (one file per API area: auth, messages, guilds, members, search, uploads, settings…), `gateway/` (connection, `events.rs`, compression), `models/` (channel, guild, member, message, role, user, snowflake, permissions), `cache.rs`, `remote_auth.rs` (QR login), `captcha.rs`, `props.rs` (client properties).
+Talks to Discord as a user account: REST client with per-route rate limiting and backoff, the main gateway (zlib/zstd transport, events, commands), the wire models and an in-memory cache. Knows nothing about GPUI. About 18,665 lines. Main modules: `rest/`, `models/`, `gateway/`, `cache.rs`, `props.rs`, `build_info.rs`, `remote_auth.rs`, `captcha.rs`.
 
-Depends on: no Phoenix crate. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-media`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-search-ui`, `phoenix-text`, `phoenix-voice-session`. Zone: API / gateway. [README](../crates/phoenix-api/README.md)
+Depends on: no Phoenix crate. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-media`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-shop-ui`, `phoenix-text`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-api/README.md)
 
 ### `phoenix-voice`
 
-Voice and video transport: voice gateway v8, UDP and RTP, transport encryption, codec negotiation, DAVE end-to-end encryption, screen capture and the push-to-talk hotkey. No UI and no app types. About 14,000 lines. Main modules: `gateway/`, `udp.rs`, `rtp/`, `crypto.rs`, `dave/`, `codec.rs`, `audio/`, `media/`, `screencast.rs`, `session.rs`, `hotkey.rs` / `win_hotkey.rs`.
+Voice and video transport: voice gateway v8, UDP and RTP, transport encryption, codec negotiation, DAVE end-to-end encryption, screen capture and the push-to-talk hotkey. No UI and no app types. About 14,020 lines. Main modules: `audio/`, `media/`, `dave/`, `connection.rs`, `rtp/`, `gateway/`, `video_rx.rs`, `sink_wants.rs`.
 
-Depends on: no Phoenix crate. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-media`, `phoenix-mock`, `phoenix-voice-session`. Zone: Voice. [README](../crates/phoenix-voice/README.md)
+Depends on: no Phoenix crate. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-media`, `phoenix-mock`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-voice/README.md)
 
 ### `phoenix-base`
 
-Low-level services shared by every other crate: data paths, logging, perf probes, memory and idle tracking, and the effective preferences (`prefs`) read across the UI. About 1,100 lines. Main modules: `paths.rs`, `logging.rs`, `perf.rs`, `memory.rs`, `idle.rs`, `prefs.rs`, `discord_cache.rs` (finds the local Discord install and cache).
+Low-level services shared by every other crate: data paths, logging, perf probes, memory and idle tracking, and the effective preferences (`prefs`) read across the UI. About 1,111 lines. Main modules: `logging.rs`, `idle.rs`, `discord_cache.rs`, `prefs.rs`, `perf.rs`, `memory.rs`, `paths.rs`.
 
-Depends on: `phoenix-api`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-session`, `phoenix-voice-ui`. Zone: Core. [README](../crates/phoenix-base/README.md)
+Depends on: `phoenix-api`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-base/README.md)
 
 ### `phoenix-i18n`
 
-Translations and formatting: the `t!()` macro, message catalogs, language list, remote catalog refresh and date/number formatting. About 1,300 lines. Main modules: `messages.rs`, `languages.rs`, `intl.rs`, `remote.rs`.
+Translations and formatting: the `t!()` macro, message catalogs, language list, remote catalog refresh and date/number formatting. About 1,363 lines. Main modules: `remote.rs`, `intl.rs`, `messages.rs`, `languages.rs`.
 
-Depends on: `phoenix-base`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-home-ui`, `phoenix-login-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-ui`. Zone: i18n. [README](../crates/phoenix-i18n/README.md)
+Depends on: `phoenix-base`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-ui`. [README](../crates/phoenix-i18n/README.md)
 
 ### `phoenix-model`
 
-App-side data types for messages, guilds, channels and users (the shapes the UI renders, not the wire models), plus message grouping and member indexes. About 1,100 lines. Main modules: `lib.rs` (core types, `Id`), `grouping.rs`, `member_index.rs`, `guild_live.rs`, `thread_recent.rs`, `saved_accounts.rs`.
+App-side data types for messages, guilds, channels and users (the shapes the UI renders, not the wire models), plus message grouping and member indexes. About 1,200 lines. Main modules: `guild_live.rs`, `grouping.rs`, `saved_accounts.rs`, `member_index.rs`, `thread_recent.rs`, `deco.rs`.
 
-Depends on: `phoenix-base`, `phoenix-i18n`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-home-ui`, `phoenix-host`, `phoenix-inbox-ui`, `phoenix-media`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-ui-kit`, `phoenix-voice-session`, `phoenix-voice-ui`. Zone: Core. [README](../crates/phoenix-model/README.md)
+Depends on: `phoenix-base`, `phoenix-i18n`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-media`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shop-ui`, `phoenix-text`, `phoenix-ui-kit`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-model/README.md)
 
 ### `phoenix-theme`
 
-Colour tokens and theme state: generated tokens from the official client CSS, client theme mixing, profile themes, the icon set and theme hot reload. About 28,500 lines. Main modules: `generated.rs` (token table), `client_theme.rs`, `client_mix.rs`, `profile_theme.rs`, `icons/`, `hot.rs`, `space` (spacing constants).
+Colour tokens and theme state: generated tokens from the official client CSS, client theme mixing, profile themes, the icon set and theme hot reload. About 28,534 lines. Main modules: `generated.rs`, `icons/`, `client_mix.rs`, `client_theme.rs`, `profile_theme.rs`, `hot.rs`.
 
-Depends on: `phoenix-base`, `phoenix-i18n`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-modals-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-ui-kit`. Zone: Visual. [README](../crates/phoenix-theme/README.md)
+Depends on: `phoenix-base`, `phoenix-i18n`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-members-ui`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-text`, `phoenix-ui-kit`, `phoenix-voice-ui`. [README](../crates/phoenix-theme/README.md)
 
 ### `phoenix-text`
 
-Text pipeline: Discord markdown parsing, rich text layout, emoji tables and sequences, fonts, and search highlighting. About 8,900 lines. Main modules: `markdown/`, `richtext/`, `emoji*.rs` (data, tables, sequences), `fonts/`, `search_highlight.rs`, `plaintext.rs`.
+Text pipeline: Discord markdown parsing, rich text layout, emoji tables and sequences, fonts, and search highlighting. About 9,486 lines. Main modules: `fonts/`, `emoji_data.rs`, `markdown.rs`, `markdown/`, `richtext.rs`, `plaintext.rs`, `search_highlight.rs`, `emoji_seqs.rs`.
 
-Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-ui-kit`. Zone: Text / chat. [README](../crates/phoenix-text/README.md)
+Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-media`, `phoenix-members-ui`, `phoenix-modals-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-ui-kit`, `phoenix-voice-ui`. [README](../crates/phoenix-text/README.md)
 
 ### `phoenix-backend`
 
-The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum, state slices kept by the app, pure reducers, and the shared data types used as component props. About 7,000 lines. Main modules: `backend.rs` (`Backend`, `AppEvent`, `EventSink`), `state/` (compose, side, lists, selection, voice slices), `reducers/` (channel order, pins, unread, parse), `types/` (settings, sessions, billing, profile editor, voice…), `perms.rs`, `reminders.rs`, `slash.rs`, `guard.rs`.
+The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum, state slices kept by the app, pure reducers, and the shared data types used as component props. About 8,127 lines. Main modules: `types/`, `backend.rs`, `rest/`, `slash.rs`, `reducers/`, `guard.rs`, `voice_start_time.rs`, `role_gradient.rs`.
 
-Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-home-ui`, `phoenix-host`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-settings-ui`, `phoenix-voice-session`, `phoenix-voice-ui`. Zone: Backend. [README](../crates/phoenix-backend/README.md)
+Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shop-ui`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-backend/README.md)
 
 ### `phoenix-media`
 
-Loading and caching media: images, animated GIF and Lottie stickers, emoji images, video and audio files, frame timing and an LRU cache. Also the yt-dlp bridge for embeds. About 2,900 lines. Main modules: `cache.rs`, `lru.rs`, `emoji.rs`, `lottie.rs`, `frame_delay.rs`, `video_file.rs`, `audio_file.rs`, `ytdlp.rs`.
+Loading and caching media: images, animated GIF and Lottie stickers, emoji images, video and audio files, frame timing and an LRU cache. Also the yt-dlp bridge for embeds. About 2,911 lines. Main modules: `lottie.rs`, `video_file.rs`, `lru.rs`, `cache.rs`, `audio_file.rs`, `frame_delay.rs`, `emoji.rs`, `ytdlp.rs`.
 
-Depends on: `phoenix-api`, `phoenix-base`, `phoenix-model`, `phoenix-text`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-ui-kit`. Zone: Media. [README](../crates/phoenix-media/README.md)
-
-### `phoenix-home-ui`
-
-Home views (friends, DM home, shop, quests, Nitro, discovery): navigation state and prefs, the friends page and Active Now column, message requests and the topic popout (`FriendsHost`), the Nitro page (`HomeHost`), discovery and app launcher views, the Add a Server modal (`AddServerHost`). About 5400 lines. Main modules: `state.rs`, `host.rs`, `prefs.rs`, `topic.rs`, `add_server.rs`, `friends/`, `requests/`, `nitro/`.
-
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-discord`. Zone: Home. [README](../crates/phoenix-home-ui/README.md)
-
-### `phoenix-shop-ui`
-
-The collectibles shop: storefront data and pricing, the shop page generic over `ShopHost: AppHost`, and the Quests page, quest bar and quest modals generic over `QuestHost: ShopHost`. Catalog, collection, product and checkout views are still rendered in phoenix-app. About 4,800 lines. Main modules: `page.rs`, `quests.rs`, `quest_bar.rs`, `quest_modals.rs`, `host.rs`, `model.rs`, `catalog.rs`, `collection.rs`, `buy.rs`, `pdp.rs`, `look.rs`, `quest.rs`.
-
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Shop. [README](../crates/phoenix-shop-ui/README.md)
-
-### `phoenix-host`
-
-The `AppHost` trait and `Nav` enum. UI crates are written against this trait instead of `PhoenixApp`; phoenix-app implements it in `src/host.rs`. About 100 lines. Main modules: `lib.rs` only.
-
-Depends on: `phoenix-backend`, `phoenix-model`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-modals-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-voice-ui`. Zone: Architecture. [README](../crates/phoenix-host/README.md)
-
-### `phoenix-inbox-ui`
-
-Inbox: unreads, mentions and "for you". For now it holds the unreads tab logic. About 200 lines. Main modules: `inbox_unreads.rs`.
-
-Depends on: `phoenix-backend`, `phoenix-model`. Used by: `phoenix-app`, `phoenix-discord`, `phoenix-mock`. Zone: Inbox. [README](../crates/phoenix-inbox-ui/README.md)
-
-### `phoenix-login-ui`
-
-Login, MFA, suspension and appeal screens. For now it holds the login texts; the screens are still in phoenix-app. About 0 lines. Main modules: `text.rs`.
-
-Depends on: `phoenix-backend`, `phoenix-i18n`. Used by: `phoenix-app`. Zone: Login. [README](../crates/phoenix-login-ui/README.md)
-
-### `phoenix-forum-ui`
-
-Forums, media channels, threads, pins and scheduled events, generic over `ForumHost`. Main modules: `view.rs` (`ForumViewHost`), `state.rs`, `events.rs`, `forum_kit.rs`, `cards.rs`, `thread_menu.rs`, `thread_resize.rs`.
-
-Depends on: `phoenix-backend`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Forums and threads. [README](../crates/phoenix-forum-ui/README.md)
-
-### `phoenix-members-ui`
-
-Member list building blocks: time labels, server tag, bot tag, mobile avatar, activity sub-text and its counter rules. Main modules: `parts.rs`, `host.rs` (`MembersHost`).
-
-Depends on: `phoenix-backend`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-modals-ui`. Zone: Members. [README](../crates/phoenix-members-ui/README.md)
-Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Members. [README](../crates/phoenix-members-ui/README.md)
-
-### `phoenix-nav-ui`
-
-Navigation pieces: guild rail and channel list drag and drop, guild badges. Quick switcher query model (`switcher.rs`) and ranking (`switcher_rank.rs`, trait `SwitcherSource`). About 600 lines. Main modules: `rail_dnd.rs`, `channel_dnd.rs`, `guild_badge.rs`.
-Navigation pieces: guild rail and channel list drag and drop, guild badges. Quick switcher query model (`switcher.rs`). About 600 lines. Main modules: `rail_dnd.rs`, `channel_dnd.rs`, `guild_badge.rs`, `sidebar_view.rs` (SidebarHost).
-
-Depends on: `phoenix-backend`, `phoenix-model`, `phoenix-theme`. Used by: `phoenix-app`. Zone: Navigation. [README](../crates/phoenix-nav-ui/README.md)
-
-### `phoenix-ui-kit`
-
-Reusable GPUI primitives with no app dependency: avatars, controls, context menus, tooltips, modal frame, scrollbars, focus rings, hover helpers, popout motion, shadows, squircles, backdrop, code copy button, role dot, emoji labels, nameplates, message component controls (checkbox, radio, poll checks, pill button). About 6,400 lines. Main modules: `controls.rs`, `context_menu.rs`, `tooltip.rs`, `modal.rs`, `scrollbar.rs`, `avatar.rs`, `guild_icon.rs`, `focus_ring.rs`, `popout_motion.rs`, `a11y.rs`, `bidi.rs`, `unsaved.rs`, `backdrop.rs`, `code_copy.rs`, `role_dot.rs`, `emoji_text.rs`, `nameplate.rs`, `message_controls.rs`.
-
-Depends on: `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-modals-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`. Zone: Visual / components. [README](../crates/phoenix-ui-kit/README.md)
-
-### `phoenix-voice-session`
-
-A call as the app sees it: joins phoenix-voice to the backend, runs the audio/video pipelines and screen share, and stores voice preferences. About 2,600 lines. Main modules: `call.rs`, `stream.rs`, `hooks.rs`, `prefs.rs`.
-
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-model`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-voice-ui`. Zone: Voice. [README](../crates/phoenix-voice-session/README.md)
-
-### `phoenix-server-pages-ui`
-
-Server settings pages (safety, automod, integrations, onboarding, tags, boost, analytics, templates), plus the full screen boost layer (`BoostHost`) and the guild template modal (`TemplateHost`), generic over `Host: ModalsHost`.
-
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`. Zone: Server pages. [README](../crates/phoenix-server-pages-ui/README.md)
-
-### `phoenix-shell-ui`
-
-Main window shell: title bar pieces, window chrome and resize handles, screen shake, and the main window layout (title, rail, sidebar, notice, user panels, pane) behind the `ShellHost: AppHost` trait, and the boot screen behind `BootHost`.
-
-Depends on: `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-home-ui`. Zone: Integrator / shell. [README](../crates/phoenix-shell-ui/README.md)
-Depends on: `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-settings-ui`. Zone: Integrator / shell. [README](../crates/phoenix-shell-ui/README.md)
-Depends on: `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Integrator / shell. [README](../crates/phoenix-shell-ui/README.md)
-
-### `phoenix-profile-ui`
-
-Profile popouts, panels and editor pieces: bio, notes, games, cards, roles, sections, toolbar, voice card, profile backgrounds, effects and the profile editor. About 5800 lines. Main modules: `card.rs`, `sections.rs`, `roles.rs`, `editor.rs`, `editor_view.rs`, `parts.rs`.
-
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-server-pages-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Profile. [README](../crates/phoenix-profile-ui/README.md)
-
-### `phoenix-search-ui`
-
-Message search: query parsing, filters and the result list. About 1,300 lines. Main modules: `query.rs`, `filters.rs`.
-
-Depends on: `phoenix-api`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Search. [README](../crates/phoenix-search-ui/README.md)
-
-### `phoenix-settings-ui`
-
-User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 2,200 lines. Main modules: `state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, one file per page, including `billing_view.rs` (billing page) and `appearance.rs` (limited theme countdown, app icons).
-User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 2,200 lines. Main modules: `state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, `voice_video.rs`, one file per page.
-User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 2,200 lines. Main modules: `state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, one file per page, including `billing_view.rs` (billing page) and `appearance.rs` (client theme resolution, Nitro and limited themes, app icons).
-User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 2,200 lines. Main modules: `state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, `voice_video.rs`, one file per page, including `billing_view.rs` (billing page) and `appearance.rs` (client theme resolution, Nitro and limited themes, app icons).
-
-Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-discord`, `phoenix-mock`, `phoenix-modals-ui`. Zone: Settings. [README](../crates/phoenix-settings-ui/README.md)
-
-### `phoenix-voice-ui`
-
-Voice and call UI components: call view layout, call toasts, activities, Go Live and its source picker modal, voice effects and voice panel pieces. Main modules: `call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `go_live_modal.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`.
-
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Voice UI. [README](../crates/phoenix-voice-ui/README.md)
-Voice and call UI components: call view layout, call toasts, activities, Go Live, voice effects and voice panel pieces. Main modules: `call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`, `panel_host.rs`, `panel_ui.rs`.
-
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Voice UI. Voice panel widgets sit behind `VoicePanelHost`. [README](../crates/phoenix-voice-ui/README.md)
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-search-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Voice UI. [README](../crates/phoenix-voice-ui/README.md)
-
-### `phoenix-chat-ui`
-
-Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages with recording, upload and the unsent modal (`VoiceMsgHost`), emoji and sticker popouts (`PopoutHost`), composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`, `plaintext.rs`, `invite_kit.rs`, `thread_panel.rs`, `drop_zone.rs`, `menu_targets.rs`.
-Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages with recording, upload and the unsent modal (`VoiceMsgHost`), emoji and sticker popouts (`PopoutHost`), composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `embed.rs` (attachments and embeds behind the `ChatHost` trait in `host.rs`), `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
-Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages with recording, upload and the unsent modal (`VoiceMsgHost`), emoji and sticker popouts (`PopoutHost`), composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`, `plaintext.rs`, `invite_kit.rs`, `invite_embed.rs` (`InviteHost`), `poll_view.rs` (polls behind `ComponentsHost`).
-
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`. Used by: `phoenix-app`, `phoenix-mock`. Zone: Chat. [README](../crates/phoenix-chat-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-base`, `phoenix-model`, `phoenix-text`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-ui-kit`, `phoenix-voice-ui`. [README](../crates/phoenix-media/README.md)
 
 ### `phoenix-discord`
 
-The real Discord implementation of `Backend`: drives phoenix-api and phoenix-voice, keeps the message store and caches, converts gateway events into `AppEvent`s and executes UI actions and commands. About 10,700 lines. Main modules: `lib.rs` (`DiscordBackend`, `impl Backend`), `convert/`, `message_store.rs`, `msg_cache.rs`, `store.rs`, `subscriptions.rs`, `actions_exec.rs`, `commands_exec.rs`, `presence_parse.rs`, `inbox.rs`, `pins.rs`, `profile_*.rs`, `snapshot.rs`.
+The real Discord implementation of `Backend`: drives phoenix-api and phoenix-voice, keeps the message store and caches, converts gateway events into `AppEvent`s and executes UI actions and commands. About 10,694 lines. Main modules: `convert.rs`, `nav.rs`, `account.rs`, `convert/`, `self_presence.rs`, `snapshot.rs`, `commands_exec.rs`, `presence_parse.rs`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-inbox-ui`, `phoenix-media`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-mock`. Zone: Backend. [README](../crates/phoenix-discord/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-theme`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-mock`. [README](../crates/phoenix-discord/README.md)
 
-### `phoenix-modals-ui`
+### `phoenix-host`
 
-Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, server notification settings, poll creation, and the shared settings form/layout. About 17,700 lines. Main modules: `server_settings/`, `channel_settings.rs`, `channel_perms*.rs`, `create_channel.rs`, `create_event.rs`, `report.rs`, `guild_notify.rs`, `poll_create.rs`, `settings_form.rs`, `settings_layout.rs`, `save_batch.rs`, `webhooks.rs`, `host.rs`.
-Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, group DM and folder modals, account edit flows, the app install modal, and the shared settings form/layout. About 16,800 lines. Main modules: `server_settings/`, `channel_settings.rs`, `channel_perms*.rs`, `create_channel.rs`, `create_event.rs`, `report.rs`, `gdm.rs`, `account_edit.rs`, `app_install.rs`, `settings_form.rs`, `settings_layout.rs`, `save_batch.rs`, `webhooks.rs`, `host.rs`.
+The `AppHost` trait and the `Nav` enum. UI crates are written against this trait instead of `PhoenixApp`; phoenix-app implements it in `src/host.rs`. Zone traits extend it from their own crates. About 164 lines. Main modules: `lib.rs` only. Host traits: `AppHost`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-members-ui`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-home-ui`, `phoenix-pickers-ui`. Zone: Modals. [README](../crates/phoenix-modals-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-model`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-members-ui`, `phoenix-modals-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-host/README.md)
 
-### `phoenix-mock`
+### `phoenix-ui-kit`
 
-Offline demo backend and demo data (the "Phoenix Démo" account): a `Backend` that answers from local fixtures, used for screenshots, tests and the shared MCP instance. About 2,800 lines. Main modules: `server_mock.rs`, `actions_mock.rs`, `admin_mock.rs`, `demo_media.rs`, `showcase.rs`, `stage.rs`.
+Reusable GPUI primitives with no app dependency: avatars, controls, context menus, tooltips, modal frame, scrollbars, focus rings, hover helpers, popout motion, shadows, squircles, backdrop, code copy button, role dot, emoji labels, nameplates, message component controls (checkbox, radio, poll checks, pill button). About 7,747 lines. Main modules: `context_menu.rs`, `hover_icon.rs`, `controls.rs`, `scrollbar.rs`, `tooltip.rs`, `nameplate.rs`, `squircle.rs`, `bidi.rs`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-i18n`, `phoenix-inbox-ui`, `phoenix-media`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-voice`. Used by: `phoenix-app`. Zone: Demo / QA. [README](../crates/phoenix-mock/README.md)
+Depends on: `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-members-ui`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-ui-kit/README.md)
 
-### `phoenix-pickers-ui`
+### `phoenix-voice-session`
 
-Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search, picker preferences and the soundboard popout behind `PickersHost`. About 2,800 lines. Main modules: `grid.rs`, `item.rs`, `gif.rs`, `parts.rs`, `prefs.rs`, `state.rs`, `sound.rs`, `soundboard_view.rs`, `host.rs`.
+A call as the app sees it: joins phoenix-voice to the backend, runs the audio/video pipelines and screen share, and stores voice preferences. About 2,884 lines. Main modules: `call.rs`, `prefs.rs`, `soundboard.rs`, `hooks.rs`, `roster.rs`, `ptt.rs`, `stream.rs`, `priority.rs`.
 
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Pickers. [README](../crates/phoenix-pickers-ui/README.md)
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Pickers. [README](../crates/phoenix-pickers-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-model`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-desktop`, `phoenix-settings-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-voice-session/README.md)
 
 ### `phoenix-desktop`
 
-Desktop platform glue behind the `DesktopHost` trait: notification rules and toasts, sounds and voice cues, text to speech, the shortcut table and help card, deep links, autostart, window activation, the tray and the updater. Main modules: `host.rs`, `notify/`, `sounds/`, `tts.rs`, `shortcuts.rs`, `deeplink/`, `tray.rs`, `updater.rs`, `local_update.rs`, `autostart.rs`, `activation.rs`, `sound_assets.rs`.
+Desktop platform glue behind the `DesktopHost` trait: notification rules and toasts, sounds and voice cues, text to speech, the shortcut table and help card, deep links, autostart, window activation, the tray and the updater. About 6,426 lines. Main modules: `notify/`, `updater.rs`, `tray.rs`, `sounds/`, `shortcuts.rs`, `sound_assets.rs`, `deeplink/`, `tts.rs`. Host traits: `DesktopHost`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`. Host trait: `DesktopHost`. Zone: Desktop. [README](../crates/phoenix-desktop/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`. [README](../crates/phoenix-desktop/README.md)
+
+### `phoenix-inbox-ui`
+
+Inbox: the unreads tab logic, inbox state and the small row parts shared by its tabs. About 416 lines. Main modules: `parts.rs`, `state.rs`, `inbox_unreads.rs`.
+
+Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-inbox-ui/README.md)
+
+### `phoenix-mock`
+
+Offline demo backend and demo data (the "Phoenix Démo" account): a `Backend` that answers from local fixtures, used for screenshots, tests and the shared MCP instance. About 2,812 lines. Main modules: `showcase.rs`, `demo_media.rs`, `stage.rs`, `server_mock.rs`, `actions_mock.rs`, `admin_mock.rs`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-discord`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-voice`. Used by: `phoenix-app`. [README](../crates/phoenix-mock/README.md)
+
+### `phoenix-search-ui`
+
+Message search: query parsing, filters and the result list. About 1,842 lines. Main modules: `filters.rs`, `parts.rs`, `query.rs`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-moderation-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-search-ui/README.md)
+
+### `phoenix-shell-ui`
+
+Main window shell: title bar pieces, window chrome and resize handles, screen shake, and the main window layout (title, rail, sidebar, notice, user panels, pane) behind the `ShellHost: AppHost` trait, and the boot screen behind `BootHost`. About 1,137 lines. Main modules: `boot.rs`, `title_bar.rs`, `widgets.rs`, `window_chrome.rs`, `main_window.rs`, `shake.rs`, `frame.rs`, `layout.rs`. Host traits: `BootHost`, `FrameHost`, `ShellHost`.
+
+Depends on: `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-members-ui`, `phoenix-settings-ui`. [README](../crates/phoenix-shell-ui/README.md)
+
+### `phoenix-members-ui`
+
+The member list: the list view behind `MembersHost`, plus time labels, server tag, bot tag, mobile avatar and activity sub-text. About 992 lines. Main modules: `view.rs`, `parts.rs`, `host.rs`. Host traits: `MembersHost`.
+
+Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-modals-ui`. [README](../crates/phoenix-members-ui/README.md)
+
+### `phoenix-settings-ui`
+
+User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 5,398 lines. Main modules: `blocks.rs`, `nitro.rs`, `appearance.rs`, `rewards.rs`, `boost.rs`, `keybinds_view.rs`, `billing_view.rs`, `widget_add.rs`. Host traits: `KeybindsHost`, `SettingsHost`.
+
+Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-profile-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-settings-ui/README.md)
+
+### `phoenix-modals-ui`
+
+Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, group DM and folder modals, account edit flows, the app install modal, and the shared settings form/layout. About 22,296 lines. Main modules: `server_settings/`, `create_event.rs`, `channel_settings.rs`, `app_install.rs`, `account_edit.rs`, `channel_perms.rs`, `channel_overview.rs`, `gdm.rs`. Host traits: `AppInstallHost`, `EventHost`, `GdmHost`, `ModalsHost`, `NotifyHost`, `PollHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-members-ui`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-login-ui`, `phoenix-moderation-ui`, `phoenix-pickers-ui`, `phoenix-server-pages-ui`, `phoenix-shop-ui`. [README](../crates/phoenix-modals-ui/README.md)
+
+### `phoenix-voice-ui`
+
+Voice and call UI components: call view layout, call toasts, activities, Go Live, voice effects and voice panel pieces. About 8,288 lines. Main modules: `panel_ui.rs`, `stage_view.rs`, `voice_row.rs`, `pip_view.rs`, `go_live_modal.rs`, `call_tile.rs`, `call.rs`, `pip.rs`. Host traits: `GoLiveHost`, `PipHost`, `StageHost`, `VoicePanelHost`, `VoiceRowHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-chat-ui`. [README](../crates/phoenix-voice-ui/README.md)
+
+### `phoenix-home-ui`
+
+Home views (friends, DM home, shop, quests, Nitro, discovery): navigation state and prefs, the friends page and Active Now column, message requests and the topic popout (`FriendsHost`), the Nitro page (`HomeHost`), discovery and app launcher views, the Add a Server modal (`AddServerHost`). About 5,448 lines. Main modules: `friends/`, `add_server.rs`, `discovery.rs`, `nitro/`, `requests/`, `app_launcher.rs`, `state.rs`, `discovery_view.rs`. Host traits: `AddServerHost`, `FriendsHost`, `HomeHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-nav-ui`, `phoenix-server-pages-ui`. [README](../crates/phoenix-home-ui/README.md)
+
+### `phoenix-login-ui`
+
+Login, MFA, phone gate, suspended account and appeal screens, the saved accounts list and the add account flow, generic over `LoginHost`. About 2,179 lines. Main modules: `login.rs`, `appeal.rs`, `gate.rs`, `mfa.rs`, `state.rs`, `accounts.rs`, `add_account.rs`, `host.rs`. Host traits: `LoginHost`.
+
+Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-login-ui/README.md)
+
+### `phoenix-moderation-ui`
+
+Moderation views: join flow models and screens (generic over `JoinHost`), member applications, NSFW gate and verification banners, and the whole mod view side panel (generic over `ModViewHost`). About 3,434 lines. Main modules: `view.rs`, `flow.rs`, `join.rs`, `mod_view.rs`, `gates.rs`, `application.rs`. Host traits: `JoinHost`, `ModViewHost`.
+
+Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-moderation-ui/README.md)
+
+### `phoenix-pickers-ui`
+
+Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search, picker preferences and the soundboard popout behind `PickersHost`. About 2,602 lines. Main modules: `grid.rs`, `soundboard_view.rs`, `gif.rs`, `prefs.rs`, `state.rs`, `parts.rs`, `sound.rs`, `host.rs`. Host traits: `PickersHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-chat-ui`. [README](../crates/phoenix-pickers-ui/README.md)
+
+### `phoenix-shop-ui`
+
+The collectibles shop: storefront data and pricing, the shop page generic over `ShopHost`, and the Quests page, quest bar and quest modals generic over `QuestHost: ShopHost`. About 4,875 lines. Main modules: `page.rs`, `quests.rs`, `model.rs`, `quest_bar.rs`, `quest_modals.rs`, `catalog.rs`, `collection.rs`, `buy.rs`. Host traits: `QuestHost`, `ShopHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-shop-ui/README.md)
+
+### `phoenix-chat-ui`
+
+Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages with recording, upload and the unsent modal (`VoiceMsgHost`), emoji and sticker popouts (`PopoutHost`), composer pieces, skeletons and the chat state. About 19,820 lines. Main modules: `video_player.rs`, `voice_message.rs`, `burst.rs`, `invite_embed.rs`, `system.rs`, `embed.rs`, `voice_msg_view.rs`, `sticker_popout.rs`. Host traits: `BarsHost`, `ChatHost`, `ComponentsHost`, `InviteHost`, `MenuHost`, `PopoutHost`, `SysHost`, `ThreadHost`, `VoiceMsgHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-nav-ui`, `phoenix-profile-ui`, `phoenix-spell`. [README](../crates/phoenix-chat-ui/README.md)
+
+### `phoenix-server-pages-ui`
+
+Server settings pages (onboarding, guide editors, expression upload, community, safety, automod, integrations, tags, boost, analytics, templates), the full screen boost layer (`BoostHost`) and the guild template modal (`TemplateHost`), all generic over `Host: ModalsHost`. About 12,694 lines. Main modules: `onboarding.rs`, `guide_editors.rs`, `expr_upload.rs`, `community.rs`, `tag.rs`, `automod.rs`, `boost_layer.rs`, `integrations.rs`. Host traits: `BoostHost`, `Host`, `TemplateHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-profile-ui`. [README](../crates/phoenix-server-pages-ui/README.md)
+
+### `phoenix-forum-ui`
+
+Forums, media channels, threads, pins and scheduled events, generic over `ForumHost`. About 3,715 lines. Main modules: `view.rs`, `events.rs`, `cards.rs`, `forum_kit.rs`, `thread_menu.rs`, `thread_resize.rs`, `state.rs`, `host.rs`. Host traits: `ForumHost`, `ForumViewHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-forum-ui/README.md)
+
+### `phoenix-nav-ui`
+
+Navigation: the guild rail (`RailHost`), the channel sidebar and channel list (`SidebarHost`), drag and drop for both, guild badges, and the quick switcher with its ranking (`SwitcherHost`). About 5,444 lines. Main modules: `rail.rs`, `rail_view.rs`, `switcher_rank.rs`, `sidebar_view.rs`, `channel_list.rs`, `channel_row.rs`, `channel_dnd.rs`, `rail_dnd.rs`. Host traits: `RailHost`, `SidebarHost`, `SwitcherHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-nav-ui/README.md)
+
+### `phoenix-profile-ui`
+
+Profile popouts, panels and editor pieces: bio, notes, games, cards, roles, sections, toolbar, voice card, profile backgrounds, effects and the profile editor. About 6,834 lines. Main modules: `editor_view.rs`, `toolbar.rs`, `app_directory.rs`, `parts.rs`, `fx.rs`, `voice.rs`, `card.rs`, `bot.rs`. Host traits: `AppProfileHost`, `BotHost`, `CardHost`, `EditorHost`, `RolesHost`, `SectionsHost`, `ToolbarHost`, `VoiceCardHost`.
+
+Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-profile-ui/README.md)
 
 ### `phoenix-spell`
 
-Composer spell checking: Hunspell dictionary discovery, the shared engine with its cache and suggestions, learned words, and the ranges of a draft that get checked. About 770 lines. Main modules: `lib.rs`, `dicts.rs`, `words.rs`.
+Composer spell checking: Hunspell dictionary discovery, the shared engine with its cache and suggestions, learned words, and the ranges of a draft that get checked. About 765 lines. Main modules: `dicts.rs`, `words.rs`, `tests.rs`.
 
-Depends on: `phoenix-base`, `phoenix-chat-ui`, `phoenix-i18n`, `phoenix-text`. Used by: `phoenix-app`. Zone: Desktop. [README](../crates/phoenix-spell/README.md)
-### `phoenix-moderation-ui`
-
-Moderation views: join flow models and screens (generic over `JoinHost`), member applications, NSFW gate and verification banners, and the whole mod view side panel (generic over `ModViewHost`). Main modules: `join.rs`, `flow.rs`, `application.rs`, `gates.rs`, `mod_view.rs`, `view.rs`.
-
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Moderation. [README](../crates/phoenix-moderation-ui/README.md)
+Depends on: `phoenix-base`, `phoenix-chat-ui`, `phoenix-i18n`, `phoenix-text`. Used by: `phoenix-app`. [README](../crates/phoenix-spell/README.md)
 
 ### `phoenix-app`
 
-The desktop application and the only binary: `PhoenixApp`, the window, `AppHost` implementation, event handling and render root, plus every UI module not yet moved to a feature crate (see docs/MODULARIZATION.md). About 145,600 lines. Main modules: `app.rs` (`PhoenixApp`, `handle_event`), `app/render.rs`, `host.rs` (`impl AppHost`), `ui/` (remaining views), `actions/`, `commands/`, `automation/` (MCP server), `voice/`, `notifications/`, `tray/`, `deeplink/`, `updater.rs`, `examples/`, `tools/`.
+The desktop application and the only binary: `PhoenixApp`, the window, the `AppHost` implementation and every zone trait impl, event handling, the render root, the MCP automation server, and the UI modules not yet moved to a feature crate. About 71,104 lines. Main modules: `ui/`, `actions/`, `app/`, `host.rs`, `app.rs`, `commands/`, `automation/`, `auth/`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-media`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`, `phoenix-voice-ui`. Used by: nothing (top of the graph). Zone: Integrator / shell. [README](../crates/phoenix-app/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-media`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`, `phoenix-voice-ui`. Used by: nothing (top of the graph). [README](../crates/phoenix-app/README.md)
 
-## Component pattern
+## Host traits
 
-UI code is split into components with props in and events out. Stateless pieces are `RenderOnce` structs, stateful ones are `Entity<T>` with an event enum, and only the root of a feature is a function generic over `H: AppHost`. No component names `PhoenixApp`. Primitives go to `phoenix-ui-kit`, feature components to their feature crate. Rules and a template are in [COMPONENTS.md](COMPONENTS.md).
+UI crates never name `PhoenixApp`. A view is a function or component generic over a host type `H`, and the host is reached through traits:
 
-## AppHost
+- `phoenix_host::AppHost` is the base contract shared by every zone (store reads, navigation, toasts, modals, settings writes, `backend()`). It is kept small and only grows when several zones need the same thing.
+- Each zone declares its own trait in its crate, on top of `AppHost` or of another zone trait: `RailHost` and `SidebarHost: RailHost` in phoenix-nav-ui, `ModalsHost` and `PollHost: ModalsHost` in phoenix-modals-ui, `BotHost` in phoenix-profile-ui, `SysHost` and `MenuHost: SysHost` in phoenix-chat-ui, and so on. The full list is in each crate entry above.
+- phoenix-app implements every trait for `PhoenixApp`, `AppHost` in `src/host.rs` and zone traits next to the glue of that zone (`ui/sidebar.rs`, `ui/server_pages/mod.rs`, ...).
 
-`phoenix-host` defines `trait AppHost`, the narrow interface a UI crate gets instead of `PhoenixApp`. phoenix-app implements it in `crates/phoenix-app/src/host.rs`, the only file that maps the trait onto `PhoenixApp` fields. Its methods fall into a few groups:
+New host methods go in the zone trait, never at the end of `AppHost`. The pattern and a template are in [COMPONENTS.md](COMPONENTS.md).
 
-- store reads: `me`, `user`, `guilds`, `guild`, `channel`, `presence_of`, `selected_guild`, `selected_channel`, `profile`;
-- chat reads: `chat()` (associated type `Chat`), `member_user`, `member_nick`, `author_role_style`, `synced()`, `local_prefs()`;
-- navigation and feedback: `navigate(Nav, cx)`, `toast`, `action_toast`, `open_modal` / `close_modal`, `open_settings`;
-- message, channel and user actions: `start_edit`, `delete_message`, `open_forward`, `move_channel`, `toggle_ignore`, `report_user` and so on, each a thin wrapper over an existing `PhoenixApp` method;
-- writes: `save_settings(SettingsPatch)`, `parity_toast_request`;
-- backend access: `backend()` returns the `Arc<dyn Backend>`.
+### AppHost contract
 
-The trait only grows, one method per need, and has no escape hatch to `&mut PhoenixApp`. The full table is in [MODULARIZATION.md, section 6](MODULARIZATION.md#6-apphost-contract-step-6).
+| Need | Through |
+|---|---|
+| Store reads | `me`, `user`, `guilds`, `guild`, `channel`, `presence_of`, `selected_guild`, `selected_channel`, `profile` / `profile_mut` |
+| Chat reads | `chat()` (associated type `Chat`), `member_user` (returns `Cow`), `member_nick`, `author_role_style`, `synced()`, `local_prefs()` |
+| Navigation and feedback | `navigate(Nav, cx)`, `toast`, `action_toast`, `open_modal` / `close_modal`, `open_settings` |
+| Actions | `start_edit`, `delete_message`, `open_forward`, `move_channel`, `toggle_ignore`, `report_user`, each a thin wrapper over a `PhoenixApp` method |
+| Writes | `save_settings(SettingsPatch, cx)`, `parity_toast_request` |
+| Backend | `backend()` returns the `Arc<dyn Backend>` from phoenix-backend |
+| Permissions | `has_permission(guild, bit)`, a default method over `phoenix_backend::perms` |
+| Page state | `prefs` / `prefs_mut`, `settings` / `settings_mut` (associated types from phoenix-settings-ui) |
+
+Theme tokens (`phoenix-theme`), effective prefs (`phoenix_base::prefs`) and translations (`phoenix_i18n::t!`) are globals, read directly without the host. The contract has no escape hatch to `&mut PhoenixApp`.
 
 ### Slices
 
-`PhoenixApp` keeps its state in slices, one field per slice. The slice types live in `phoenix_backend::state` (or in the owning UI crate), so UI crates can use them without depending on phoenix-app:
+`PhoenixApp` keeps its state in slices, one field per slice. The slice types live in `phoenix_backend::state` or in the owning UI crate:
 
-| Field | Type | Holds | Reached through |
-|---|---|---|---|
-| `composing` | `ComposeState` | reply target, edit, typing | `compose()` / `compose_mut()` |
-| `side` | `SideState` | collapsed categories, favorites view | `side()` / `side_mut()` |
-| `lists` | `ListsSlice` | list rows and scroll states | phoenix-app only for now |
-| `nav` | `NavState` (`ui::home::data`, moving to `phoenix_home_ui::state`) | current page and history | `navigate` |
-| `sel` | `Selection` | guild, channel, last channel per guild | `selected_guild()` / `selected_channel()` |
-| `vc` | `VoiceSlice` | voice channel and call UI state | `voice_channel()`, `voice()` |
-| `login` | `auth::LoginForm` | login form inputs | phoenix-app only |
-| `settings`, `prefs` | `SettingsState`, `Prefs` (`ui::settings`, moving to `phoenix_settings_ui::state`) | open settings page and its drafts | `settings()`, `prefs()` |
+| Field | Type | Holds |
+|---|---|---|
+| `composing` | `ComposeState` | reply target, edit, typing |
+| `side` | `SideState` | collapsed categories, favorites view |
+| `lists` | `ListsSlice` | list rows and scroll states |
+| `nav` | `phoenix_home_ui::state::NavState` | current page and history |
+| `sel` | `Selection` | guild, channel, last channel per guild |
+| `vc` | `VoiceSlice` | voice channel and call UI state |
+| `login` | `LoginForm` | login form inputs |
+| `settings`, `prefs` | `phoenix_settings_ui::state::{SettingsState, Prefs}` | open settings page and its drafts |
 
 ## Where state lives
 
@@ -429,3 +543,9 @@ Taking a new message as the example:
 The reverse path (a click to a REST call) goes from a component event to the feature root, then to an `AppHost` method or `host.backend()`, then to `phoenix-discord`, which calls `phoenix_api::rest`. The result comes back as another `AppEvent`, so the UI never updates from a REST response directly.
 
 Perf probes (`phoenix_base::perf`) stamp each event when it enters the sink and when `handle_event` finishes, which is how the event latency in [BENCHMARKS.md](BENCHMARKS.md) and [perf.md](perf.md) is measured.
+
+## How the split went
+
+On 2026-11-30 the whole client was one 246,590-line crate, and every edit re-checked all of it. All 46 top-level modules formed one dependency cycle, mostly because low-level modules (theme, fonts, notifications) reached back into `ui`. The split cut those back-edges first, then moved leaves upward: base, i18n, theme, model, text and media, then the `Backend` trait and its data types into phoenix-backend, the `AppHost` contract, the ui-kit primitives, and finally one feature crate per zone. phoenix-app keeps `pub use` re-exports so call sites did not change during the moves, and no move changed a pixel or a behaviour.
+
+Integrator clippy time went from a median of 1 min 26 s to 1 min 07 s after the first four leaf crates. Edit loop numbers are in [DEV_LOOP.md](DEV_LOOP.md).

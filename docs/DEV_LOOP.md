@@ -44,24 +44,24 @@ scripts/dev-run.sh --hot
 
 Measured rate: about 1 s of rebuild per 10k lines in the edited crate (Cranelift), plus the final link. So an edit in a feature crate of 80k lines or less should rebuild in under 10 s, as long as that crate is not depended on by many others (its dependents are re-checked too; `phoenix-app` is always relinked).
 
-Crate sizes on 1 December 2026 after the split (`.rs` lines, origin/main):
+Crate sizes on 1 December 2026, evening (`.rs` lines under `src/`):
 
 | Crate | Lines | Edit under 10 s expected |
 |---|---|---|
-| phoenix-app | 154,760 | no (about 15 to 20 s) |
+| phoenix-app | 71,104 | yes on the estimate, not measured yet |
 | phoenix-theme | 28,534 | yes, but everything depends on it |
-| phoenix-api | 19,640 | yes |
-| phoenix-modals-ui | 16,817 | yes |
-| phoenix-voice | 14,442 | yes |
-| phoenix-discord | 10,789 | yes |
-| phoenix-chat-ui | 10,470 | yes |
-| phoenix-text | 8,978 | yes |
-| phoenix-backend | 7,037 | yes |
-| phoenix-ui-kit | 6,467 | yes |
-| other 17 crates | under 3,000 each | yes |
+| phoenix-modals-ui | 22,296 | yes |
+| phoenix-chat-ui | 19,820 | yes |
+| phoenix-api | 18,665 | yes |
+| phoenix-voice | 14,020 | yes |
+| phoenix-server-pages-ui | 12,694 | yes |
+| phoenix-discord | 10,694 | yes |
+| phoenix-text | 9,486 | yes |
+| phoenix-voice-ui | 8,288 | yes |
+| other 24 crates | under 8,127 each | yes |
 
 Measured edits in phoenix-chat-ui and phoenix-settings-ui: pending (evening run).
 
 ## 6. Remaining limit: size of phoenix-app
 
-The edit loop is dominated by re-type-checking and codegen of `phoenix-app` itself (214k lines), not by linking: about 1.2 s per 10k lines with stable (26 to 32 s) and 0.9 to 1.1 s per 10k lines with Cranelift (19 to 23 s). Getting under 10 s means the edited code must live in a crate of roughly 80k lines or less, which is what the split in `MODULARIZATION.md` is doing; for theme and size tweaks, `--hot` avoids the rebuild entirely.
+The edit loop is dominated by re-type-checking and codegen of `phoenix-app` itself (214k lines when measured, 71k now), not by linking: about 1.2 s per 10k lines with stable (26 to 32 s) and 0.9 to 1.1 s per 10k lines with Cranelift (19 to 23 s). Getting under 10 s means the edited code must live in a crate of roughly 80k lines or less, which is what the split described in `REFACTOR_PLAN.md` is doing; for theme and size tweaks, `--hot` avoids the rebuild entirely.

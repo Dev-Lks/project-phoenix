@@ -4,15 +4,15 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) for the crate graph and how data r
 
 ## Architecture and code layout
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): crate graph, one entry per crate, AppHost and its slices, where state lives, gateway event to pixels.
+- [ARCHITECTURE.md](ARCHITECTURE.md): crate graph, one entry per crate, host traits and slices, where state lives, gateway event to pixels.
 - [COMPONENTS.md](COMPONENTS.md): the component pattern for UI crates (props in, events out, no `PhoenixApp`), with a template.
-- [MODULARIZATION.md](MODULARIZATION.md): measurements and plan for splitting phoenix-app into crates, the AppHost contract, build-time results.
 - [modularization-notes.md](modularization-notes.md): loose notes gathered during the split.
-- [REFACTOR_PLAN.md](REFACTOR_PLAN.md): the feature-crate refactor plan for phoenix-app.
+- [REFACTOR_PLAN.md](REFACTOR_PLAN.md): what moved out of phoenix-app, what is left, and the next steps.
 - [gpui-patches.md](gpui-patches.md): the patches applied to GPUI (`gpui-pre`).
 
 ## Building, running and testing
 
+- [DEV_LOOP.md](DEV_LOOP.md): fast edit, compile and run loop, with measurements.
 - [BUILD.md](BUILD.md): building without freezing the machine (French).
 - [PLATFORMS.md](PLATFORMS.md): supported platforms and their status.
 - [AUTOMATION.md](AUTOMATION.md): driving Phoenix through the MCP server, and comparing with the official client.
