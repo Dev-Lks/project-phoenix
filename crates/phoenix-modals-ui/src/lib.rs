@@ -14,6 +14,7 @@ pub mod ignore;
 pub mod member;
 pub mod nickname;
 pub mod privacy;
+pub mod report_raid;
 pub mod role_links;
 pub mod save_batch;
 pub mod server_settings;

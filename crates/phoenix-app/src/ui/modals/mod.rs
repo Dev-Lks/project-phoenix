@@ -204,6 +204,9 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
         Some(Modal::GiftNitro(s)) => {
             f(s);
         }
+        Some(Modal::ReportRaid(s)) => {
+            f(s);
+        }
         Some(Modal::ChannelSettings(cs)) => {
             if let Some(s) = cs.security.as_mut()
                 && f(s)
