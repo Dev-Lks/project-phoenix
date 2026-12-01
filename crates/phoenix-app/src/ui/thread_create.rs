@@ -1,4 +1,4 @@
-use gpui::{AnyElement, ClickEvent, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Subscription, Window, div, prelude::*};
+use gpui::{AnyElement, ClickEvent, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 use gpui_component::input::{Input, InputEvent, InputState};
 
 use crate::{
@@ -8,14 +8,7 @@ use crate::{
     theme::{c, generated::idx, tok, z},
 };
 
-pub(crate) struct CreateThread {
-    pub channel: Id,
-    pub name: Entity<InputState>,
-    pub starter: Entity<InputState>,
-    pub private: bool,
-    pub source: Option<(Id, String)>,
-    _subs: Vec<Subscription>,
-}
+pub use phoenix_chat_ui::state::CreateThread;
 
 pub fn default_thread_name(content: &str, embed_title: Option<&str>, poll_question: Option<&str>) -> String {
     fn cut(s: &str, n: usize) -> String {
