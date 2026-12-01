@@ -4,7 +4,7 @@ The real Discord implementation of `Backend`: drives phoenix-api and phoenix-voi
 
 ## Contents
 
-`lib.rs` (`DiscordBackend`, `impl Backend`), `convert/`, `message_store.rs`, `msg_cache.rs`, `store.rs`, `subscriptions.rs`, `actions_exec.rs`, `commands_exec.rs`, `presence_parse.rs`, `inbox.rs`, `pins.rs`, `profile_*.rs`, `snapshot.rs`.
+`lib.rs` (`DiscordBackend`, `impl Backend`), `convert/`, `message_store.rs`, `msg_cache.rs`, `store.rs`, `subscriptions.rs`, `actions_exec.rs`, `commands_exec.rs`, `presence_parse.rs` (activities, badges, profiles, member list rows and ranges, with their tests), `inbox.rs`, `pins.rs`, `profile_*.rs`, `snapshot.rs`.
 
 ## Dependencies
 

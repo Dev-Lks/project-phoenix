@@ -25,6 +25,7 @@ pub mod reminders;
 pub mod saved_reminders;
 pub mod session;
 pub mod stage;
+pub mod builtin_commands;
 pub mod slash;
 pub mod voice_flags;
 pub mod voice_start_time;

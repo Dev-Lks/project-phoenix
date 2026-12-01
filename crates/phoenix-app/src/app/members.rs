@@ -126,31 +126,7 @@ impl PhoenixApp {
             self.lists.member_list.reset(0);
             return;
         };
-        let mut hoisted: Vec<&Role> = roles.iter().filter(|r| r.hoist).collect();
-        hoisted.sort_by_key(|r| -r.position);
-        let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); hoisted.len() + 2];
-        for (i, m) in members.iter().enumerate() {
-            let b = if m.presence == Presence::Offline {
-                hoisted.len() + 1
-            } else {
-                hoisted
-                    .iter()
-                    .position(|r| m.roles.contains(&r.id))
-                    .unwrap_or(hoisted.len())
-            };
-            buckets[b].push(i);
-        }
-        let users = &self.users;
-        for (bi, mut b) in buckets.into_iter().enumerate() {
-            if b.is_empty() {
-                continue;
-            }
-            b.sort_by_cached_key(|x| users.get(&members[*x].user).map(|u| u.display_name.to_lowercase()));
-            let role = hoisted.get(bi).copied();
-            let header = local_member_header(role, bi > hoisted.len(), b.len());
-            self.lists.member_rows.push(MemberRow::Header(header.into()));
-            self.lists.member_rows.extend(b.into_iter().map(MemberRow::Member));
-        }
+        self.lists.member_rows = phoenix_members_ui::local::local_rows(&roles, members, &self.users);
         self.lists.member_list.reset(self.lists.member_rows.len() + 1);
     }
 
@@ -234,13 +210,10 @@ impl PhoenixApp {
     }
 
     pub fn is_new_member(&self, user: Id) -> bool {
-        const WEEK_MS: i64 = 7 * 86_400_000;
         let Some(g) = self.sel.guild else { return false };
         let Some(m) = self.members.get(&g).and_then(|ms| crate::member_index::find(ms, g, user)) else { return false };
-        let now = chrono::Utc::now().timestamp_millis();
-        let guild_ms = (g.0 >> 22) as i64 + 1_420_070_400_000;
         let bot = self.users.get(&user).is_some_and(|u| u.bot);
-        !m.rejoined && !bot && now - guild_ms >= WEEK_MS && m.joined_at.is_some_and(|j| (0..=WEEK_MS).contains(&(now - j * 1000)))
+        phoenix_members_ui::local::is_new_member(g, m, bot, chrono::Utc::now().timestamp_millis())
     }
 
     pub fn presence_of(&self, user: Id) -> Presence {

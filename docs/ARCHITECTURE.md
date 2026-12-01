@@ -324,7 +324,7 @@ Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `pho
 
 ### `phoenix-backend`
 
-The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum, state slices kept by the app, pure reducers, and the shared data types used as component props. About 8,127 lines. Main modules: `types/`, `backend.rs`, `rest/`, `slash.rs`, `reducers/`, `guard.rs`, `voice_start_time.rs`, `role_gradient.rs`.
+The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum, state slices kept by the app, pure reducers, and the shared data types used as component props. About 8,127 lines. Main modules: `types/`, `backend.rs`, `rest/`, `slash.rs`, `builtin_commands.rs`, `reducers/`, `guard.rs`, `voice_start_time.rs`, `role_gradient.rs`.
 
 Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shop-ui`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-backend/README.md)
 
@@ -391,7 +391,7 @@ Depends on: `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `ph
 
 ### `phoenix-members-ui`
 
-The member list: the list view behind `MembersHost`, plus time labels, server tag, bot tag, mobile avatar and activity sub-text. About 992 lines. Main modules: `view.rs`, `parts.rs`, `host.rs`. Host traits: `MembersHost`.
+The member list: the list view behind `MembersHost`, plus time labels, server tag, bot tag, mobile avatar and activity sub-text. About 992 lines. Main modules: `view.rs`, `parts.rs`, `local.rs`, `host.rs`. Host traits: `MembersHost`.
 
 Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-modals-ui`. [README](../crates/phoenix-members-ui/README.md)
 

@@ -126,7 +126,7 @@ pub fn prepare_submit(
         return false;
     }
     let (thread, publish) = crate::ui::extra_menus::announce_flags(ch);
-    let can_thread = crate::commands::builtin::Context::of(app, ch).thread;
+    let can_thread = crate::commands::builtin::context(app, ch).thread;
     let opts = SendOptions {
         create_thread: can_thread && thread,
         thread_name: thread_name(&title, &body, &crate::t!("announce.thread_fallback")),
@@ -324,7 +324,7 @@ fn send_button(
     cx: &mut Context<PhoenixApp>,
 ) -> AnyElement {
     let (thread, _) = crate::ui::extra_menus::announce_flags(channel);
-    let can_thread = crate::commands::builtin::Context::of(app, channel).thread;
+    let can_thread = crate::commands::builtin::context(app, channel).thread;
     let sub = can_thread && thread;
     let label = crate::t!("announce.send");
     let button = div()

@@ -4,7 +4,7 @@ The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum
 
 ## Contents
 
-`backend.rs` (`Backend`, `AppEvent`, `EventSink`), `state/` (compose, side, lists, selection, voice slices), `reducers/` (channel order, pins, unread, parse), `types/` (settings, sessions, billing, profile editor, voice, polls…), `perms.rs`, `reminders.rs`, `slash.rs`, `guard.rs`, `sidebar_rules.rs` (hide muted channels: which category headers stay, moved from phoenix-discord and re-exported there).
+`backend.rs` (`Backend`, `AppEvent`, `EventSink`), `state/` (compose, side, lists, selection, voice slices), `reducers/` (channel order, pins, unread, parse), `types/` (settings, sessions, billing, profile editor, voice, polls…), `perms.rs`, `reminders.rs`, `slash.rs`, `builtin_commands.rs` (built-in slash commands: list, option readers, text rewrites; the permission context is built by the app), `guard.rs`, `sidebar_rules.rs` (hide muted channels: which category headers stay, moved from phoenix-discord and re-exported there).
 
 ## Dependencies
 

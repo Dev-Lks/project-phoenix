@@ -131,7 +131,7 @@ pub fn run_message_command(app: &mut PhoenixApp, cmd: SlashCommand, ch: Id, targ
 
 pub fn builtins(app: &PhoenixApp) -> Vec<SlashCommand> {
     let Some(ch) = app.sel.channel else { return vec![] };
-    builtin::list(&builtin::Context::of(app, ch))
+    builtin::list(&builtin::context(app, ch))
 }
 
 fn all_slash(app: &PhoenixApp, cx: &App) -> Vec<SlashCommand> {
