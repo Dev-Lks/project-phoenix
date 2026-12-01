@@ -173,7 +173,7 @@ Depends on: no Phoenix crate. Used by: `phoenix-app`, `phoenix-backend`, `phoeni
 
 Low-level services shared by every other crate: data paths, logging, perf probes, memory and idle tracking, and the effective preferences (`prefs`) read across the UI. About 1,100 lines. Main modules: `paths.rs`, `logging.rs`, `perf.rs`, `memory.rs`, `idle.rs`, `prefs.rs`, `discord_cache.rs` (finds the local Discord install and cache).
 
-Depends on: `phoenix-api`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-session`, `phoenix-voice-ui`. Zone: Core. [README](../crates/phoenix-base/README.md)
+Depends on: `phoenix-api`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-session`, `phoenix-voice-ui`. Zone: Core. [README](../crates/phoenix-base/README.md)
 
 ### `phoenix-i18n`
 
@@ -297,9 +297,9 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`,
 
 ### `phoenix-modals-ui`
 
-Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, and the shared settings form/layout. About 16,800 lines. Main modules: `server_settings/`, `channel_settings.rs`, `channel_perms*.rs`, `create_channel.rs`, `settings_form.rs`, `settings_layout.rs`, `save_batch.rs`, `webhooks.rs`, `host.rs`.
+Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, and the shared settings form/layout. About 16,800 lines. Main modules: `server_settings/`, `channel_settings.rs`, `channel_perms*.rs`, `create_channel.rs`, `create_event.rs`, `report.rs`, `settings_form.rs`, `settings_layout.rs`, `save_batch.rs`, `webhooks.rs`, `host.rs`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-pickers-ui`. Zone: Modals. [README](../crates/phoenix-modals-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-pickers-ui`. Zone: Modals. [README](../crates/phoenix-modals-ui/README.md)
 
 ### `phoenix-mock`
 

@@ -4,6 +4,8 @@ use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, TimeZone, Timelike}
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use phoenix_api::{models::Snowflake, rest::guild_manage::AdminCall};
 
+pub use phoenix_modals_ui::create_event::{CalPick, local, slots};
+
 use crate::{
     actions::{ActionRequest, open_modal, with_modal},
     app::PhoenixApp,
@@ -18,7 +20,6 @@ use crate::{
 
 pub const MIN_AHEAD: i64 = 600;
 pub const MAX_AHEAD: i64 = 691_200;
-const SLOT: i64 = 15 * 60;
 
 thread_local! {
     static DRAFTS: RefCell<HashMap<Id, i64>> = RefCell::new(HashMap::new());
@@ -82,10 +83,6 @@ pub fn iso(at: i64) -> String {
 pub fn day_month(d: NaiveDate) -> String {
     let month = crate::t!(&format!("month.{}", d.month()));
     if crate::i18n::locale() == "en" { format!("{month} {}", d.day()) } else { format!("{} {month}", d.day()) }
-}
-
-pub fn local(at: i64) -> DateTime<Local> {
-    Local.timestamp_opt(at, 0).single().unwrap_or_else(Local::now)
 }
 
 pub fn bar_text(at: i64) -> SharedString {
@@ -242,11 +239,6 @@ pub fn days(now: i64) -> Vec<NaiveDate> {
     first.iter_days().take_while(|d| *d <= last).collect()
 }
 
-pub fn slots(day: NaiveDate) -> Vec<i64> {
-    let Some(start) = Local.from_local_datetime(&day.and_hms_opt(0, 0, 0).unwrap_or_default()).earliest() else { return Vec::new() };
-    (0..96).map(|i| start.timestamp() + i * SLOT).collect()
-}
-
 pub fn with_day(at: i64, day: NaiveDate) -> i64 {
     let t = local(at).time();
     Local.from_local_datetime(&day.and_time(t)).earliest().map(|d| d.timestamp()).unwrap_or(at)
@@ -360,11 +352,6 @@ fn alpha(token: usize, a: f32) -> gpui::Hsla {
     let mut h = c(tok(token));
     h.a *= a;
     h
-}
-
-pub enum CalPick {
-    Day(NaiveDate),
-    Month(NaiveDate),
 }
 
 fn nav_button(id: &'static str, next: bool, by: i32, month: NaiveDate, pick: Rc<dyn Fn(CalPick)>, cx: &mut Context<PhoenixApp>) -> AnyElement {

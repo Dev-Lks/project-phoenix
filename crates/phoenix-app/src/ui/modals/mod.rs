@@ -201,6 +201,9 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
         Some(Modal::CreateChannel(s)) => {
             f(s);
         }
+        Some(Modal::CreateEvent(s)) => {
+            f(s.as_mut());
+        }
         Some(Modal::GiftNitro(s)) => {
             f(s);
         }
