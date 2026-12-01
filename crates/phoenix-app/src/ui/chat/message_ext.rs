@@ -8,8 +8,10 @@ use gpui_component::{Sizable as _, input::Input};
 use super::state::EmojiTarget;
 use crate::{
     app::PhoenixApp,
+    assets::Icon,
     model::{Message, ThreadRef},
     theme::{Palette, c, generated::idx, z},
+    ui,
 };
 
 use super::tk;
