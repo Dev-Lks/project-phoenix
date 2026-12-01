@@ -400,6 +400,12 @@ User settings pages built on `AppHost`: devices, sessions, billing, boosts, subs
 
 Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-profile-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-settings-ui/README.md)
 
+### `phoenix-menus-ui`
+
+Context menus generic over `H: MenusHost` (extends `AppHost`). About 850 lines. Main modules: `host.rs`, `builders.rs`, `extra.rs`, `simple.rs`, `nav.rs`, `items.rs`, `links.rs`, `announce.rs`, `textarea.rs`. Host traits: `MenusHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-menus-ui/README.md)
+
 ### `phoenix-modals-ui`
 ### `phoenix-server-pages-ui`
 

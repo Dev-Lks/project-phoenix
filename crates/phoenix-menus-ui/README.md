@@ -8,6 +8,7 @@ Context menus and member list pieces that do not need `PhoenixApp`.
 - `builders.rs`, `simple.rs`: menus generic over `H: MenusHost` (image, friend row, channel and role mentions, image viewer, settings "more", DM "more", attachment links, profile role).
 - `nav.rs`: mute durations, permission bits and CDN links used by the server and channel menus.
 - `items.rs`, `links.rs`, `textarea.rs`, `announce.rs`: menu item helpers, link parsing, textarea menu layout, announcement options.
+- `extra.rs`: profile overflow, mod view roles, soundboard sound, boost goal and wishlist menus, generic over `MenusHost`.
 - `member_list.rs`: member list group titles and row dimming. Tags and activity summaries live in `phoenix-members-ui`.
 
 ## Dependencies
