@@ -26,7 +26,7 @@ fn install_roots() -> Vec<PathBuf> {
         v.sort();
         out.extend(v.into_iter().rev().map(|p| p.join("resources")));
     };
-    if let Some(h) = crate::paths::home() {
+    if let Some(h) = phoenix_base::paths::home() {
         for flavor in ["discord", "discordcanary", "discordptb"] {
             versioned(h.join(".config").join(flavor));
             versioned(h.join(".var/app/com.discordapp.Discord/config").join(flavor));
@@ -35,7 +35,7 @@ fn install_roots() -> Vec<PathBuf> {
         out.push(h.join(".local/share/flatpak/app/com.discordapp.Discord/current/active/files/discord/resources"));
         out.push(h.join("Applications/Discord.app/Contents/Resources"));
     }
-    if let Some(local) = crate::paths::env_dir("LOCALAPPDATA") {
+    if let Some(local) = phoenix_base::paths::env_dir("LOCALAPPDATA") {
         let local = PathBuf::from(local);
         for flavor in ["Discord", "DiscordCanary", "DiscordPTB"] {
             let root = local.join(flavor);
@@ -144,7 +144,7 @@ impl Render for Splash {
             .justify_center()
             .items_center()
             .pb(px(10.))
-            .font_family(crate::fonts::ui_family())
+            .font_family(phoenix_text::fonts::ui_family())
             .child(
                 div().flex().flex_col().items_center().child(logo).child(
                     div()
@@ -178,7 +178,7 @@ pub fn window_options(cx: &App) -> WindowOptions {
         is_resizable: false,
         is_minimizable: false,
         window_decorations: Some(WindowDecorations::Client),
-        app_id: Some(crate::APP_ID.into()),
+        app_id: Some(phoenix_base::APP_ID.into()),
         window_background: gpui::WindowBackgroundAppearance::Opaque,
         ..Default::default()
     }

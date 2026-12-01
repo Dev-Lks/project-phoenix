@@ -1,4 +1,4 @@
-use gpui::{AnyElement, Bounds, Context, Pixels, Point, Size, Window};
+use gpui::{Context, Pixels, Point, Window};
 use phoenix_profile_ui::roles::RolesHost;
 
 use crate::{app::PhoenixApp, model::Id};
@@ -16,16 +16,16 @@ impl RolesHost for PhoenixApp {
         crate::ui::profile::can_manage_roles(self, guild)
     }
 
-    fn open_role_picker(&mut self, guild: Id, user: Id, window: &mut Window, cx: &mut Context<Self>) {
-        crate::ui::role_picker::open(guild, user, window, cx)
+    fn member_role_ids(&self, guild: Id, user: Id) -> Vec<Id> {
+        crate::ui::profile::member_role_ids(self, guild, user)
     }
 
-    fn role_picker_anchor(b: Bounds<Pixels>, viewport: Size<Pixels>) {
-        crate::ui::role_picker::note_anchor(b, viewport)
+    fn guild_roles(&self, guild: Id) -> Option<&[crate::model::Role]> {
+        self.roles.get(&guild).map(Vec::as_slice)
     }
 
-    fn role_picker(&self, user: Id, cx: &mut Context<Self>) -> Option<AnyElement> {
-        crate::ui::role_picker::render(self, user, cx)
+    fn add_profile_role(&mut self, guild: Id, user: Id, role: &crate::model::Role, cx: &mut Context<Self>) {
+        PhoenixApp::add_profile_role(self, guild, user, role, cx)
     }
 
     fn remove_profile_role(&mut self, guild: Id, user: Id, role: &crate::model::Role, cx: &mut Context<Self>) {

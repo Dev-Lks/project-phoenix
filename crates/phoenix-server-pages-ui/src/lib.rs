@@ -18,6 +18,7 @@ pub mod tag;
 pub mod tag_colors;
 pub mod tag_popout;
 pub mod template;
+pub mod view_as;
 
 use std::{cell::RefCell, collections::HashMap};
 

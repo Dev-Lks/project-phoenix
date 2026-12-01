@@ -19,3 +19,4 @@ Has unit tests next to the code. Builds and tests go through the integrator (`ph
 ## Owner zone
 
 Visual / components. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+- `hover_buttons`: composer, header and roll buttons shared by the chat and headers.

@@ -31,7 +31,7 @@ impl PhoenixApp {
         cx: &mut Context<Self>,
     ) {
         crate::ui::profile_toolbar::reset();
-        crate::ui::role_picker::close();
+        phoenix_profile_ui::role_picker::close();
         if self.people.popout.as_ref().is_some_and(|p| p.user == user) {
             self.people.popout = None;
             cx.notify();

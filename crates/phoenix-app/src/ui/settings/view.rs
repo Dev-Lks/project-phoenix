@@ -487,7 +487,7 @@ static DEBUG_COPIED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 
 fn copy_debug_info(app: &mut PhoenixApp, window: &mut Window, cx: &mut Cx) {
     let gpu = window.gpu_specs().map(crate::diagnostics::Gpu::from);
-    let text = crate::diagnostics::Report::collect(gpu, &app.prefs.local).render();
+    let text = crate::diagnostics::collect(gpu, &app.prefs.local).render();
     cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
     DEBUG_COPIED.store(true, std::sync::atomic::Ordering::Relaxed);
     cx.notify();

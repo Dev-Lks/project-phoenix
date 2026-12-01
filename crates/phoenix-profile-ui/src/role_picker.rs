@@ -3,11 +3,10 @@ use std::cell::{Cell, RefCell};
 use gpui::{AnyElement, Bounds, Context, Entity, IntoElement, ParentElement, Pixels, Size, Styled, Subscription, Window, div, prelude::*, px};
 use gpui_component::input::{Input, InputEvent, InputState};
 
-use crate::{
-    app::PhoenixApp,
-    model::{Id, Role},
-    theme::{c, generated::idx, tok, z},
-};
+use phoenix_model::{Id, Role};
+use phoenix_theme::{c, generated::idx, tok, z};
+
+use crate::roles::{RolesHost, role_dot};
 
 pub const PICKER_W: f32 = 268.;
 pub const ROW_H: f32 = 40.;
@@ -44,30 +43,28 @@ pub fn fuzzy(needle: &str, hay: &str) -> bool {
     needle.chars().all(|n| it.by_ref().any(|h| h == n))
 }
 
-pub fn assignable(app: &PhoenixApp, guild: Id, user: Id) -> Vec<Role> {
-    let have = crate::ui::profile::member_role_ids(app, guild, user);
+pub fn assignable<H: RolesHost>(app: &H, guild: Id, user: Id) -> Vec<Role> {
+    let have = app.member_role_ids(guild, user);
     let mut roles: Vec<Role> = app
-        .roles
-        .get(&guild)
+        .guild_roles(guild)
         .map(|rs| rs.iter().filter(|r| r.id != guild && !have.contains(&r.id) && !r.connection && grantable(app, guild, r)).cloned().collect())
         .unwrap_or_default();
-    roles.sort_by(|a, b| if crate::ui::profile::sorts_before(guild, a, b) { std::cmp::Ordering::Less } else { std::cmp::Ordering::Greater });
+    roles.sort_by(|a, b| if crate::parts::sorts_before(guild, a, b) { std::cmp::Ordering::Less } else { std::cmp::Ordering::Greater });
     roles
 }
 
-fn grantable(app: &PhoenixApp, guild: Id, role: &Role) -> bool {
-    use crate::actions::{ADMINISTRATOR, MANAGE_ROLES};
-    if role.managed || app.backend.guild_permissions(guild) & (ADMINISTRATOR | MANAGE_ROLES) == 0 {
+fn grantable<H: RolesHost>(app: &H, guild: Id, role: &Role) -> bool {
+    if role.managed || !app.can_manage_roles(guild) {
         return false;
     }
-    let me = app.me.id;
-    if app.guilds.iter().any(|g| g.id == guild && g.owner == Some(me)) {
+    let me = app.me().id;
+    if app.guilds().iter().any(|g| g.id == guild && g.owner == Some(me)) {
         return true;
     }
-    let mine = crate::ui::profile::member_role_ids(app, guild, me);
-    let guild_roles = app.roles.get(&guild).map(Vec::as_slice).unwrap_or_default();
-    let top = guild_roles.iter().filter(|r| mine.contains(&r.id)).reduce(|b, r| if crate::ui::profile::sorts_before(guild, r, b) { r } else { b });
-    top.is_some_and(|t| crate::ui::profile::sorts_before(guild, t, role))
+    let mine = app.member_role_ids(guild, me);
+    let guild_roles = app.guild_roles(guild).unwrap_or_default();
+    let top = guild_roles.iter().filter(|r| mine.contains(&r.id)).reduce(|b, r| if crate::parts::sorts_before(guild, r, b) { r } else { b });
+    top.is_some_and(|t| crate::parts::sorts_before(guild, t, role))
 }
 
 pub fn matches(roles: Vec<Role>, query: &str) -> Vec<Role> {
@@ -78,15 +75,15 @@ pub fn matches(roles: Vec<Role>, query: &str) -> Vec<Role> {
     roles.into_iter().filter(|r| fuzzy(&q, &r.name.to_lowercase())).collect()
 }
 
-pub fn open(guild: Id, user: Id, window: &mut Window, cx: &mut Context<PhoenixApp>) {
+pub fn open<H: RolesHost>(guild: Id, user: Id, window: &mut Window, cx: &mut Context<H>) {
     if is_open_for(user) {
         close();
         cx.notify();
         return;
     }
-    let input = cx.new(|cx| InputState::new(window, cx).placeholder(crate::t!("profile.role_search")));
+    let input = cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("profile.role_search")));
     let observe = cx.observe(&input, |_, _, cx| cx.notify());
-    let enter = cx.subscribe_in(&input, window, move |a: &mut PhoenixApp, input, ev: &InputEvent, _, cx| {
+    let enter = cx.subscribe_in(&input, window, move |a: &mut H, input, ev: &InputEvent, _, cx| {
         if matches!(ev, InputEvent::PressEnter { .. }) {
             let q = input.read(cx).value().to_string();
             if let Some(r) = matches(assignable(a, guild, user), &q).into_iter().next() {
@@ -116,7 +113,7 @@ pub fn place(button: Bounds<Pixels>, viewport: Size<Pixels>, h: f32) -> (f32, f3
     (x, y)
 }
 
-pub fn render(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn render<H: RolesHost>(app: &H, user: Id, cx: &mut Context<H>) -> Option<AnyElement> {
     let (guild, input) = PICKER.with_borrow(|p| p.as_ref().filter(|p| p.user == user).map(|p| (p.guild, p.input.clone())))?;
     let (button, viewport) = ANCHOR.with(Cell::get)?;
     let query = input.read(cx).value().to_string();
@@ -144,7 +141,7 @@ pub fn render(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> Optio
                 close();
                 a.add_profile_role(guild, user, &role, cx);
             }))
-            .child(div().w(z(28.)).h(z(32.)).flex_none().flex().items_center().child(crate::ui::profile::role_dot(&r)))
+            .child(div().w(z(28.)).h(z(32.)).flex_none().flex().items_center().child(role_dot(&r)))
             .child(div().flex_1().min_w_0().truncate().child(r.name.clone()))
             .child(div().w(z(24.)).flex_none())
             .into_any_element()
@@ -186,7 +183,7 @@ pub fn render(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> Optio
                 .child(Input::new(&input).appearance(false).bordered(false).px_0().text_size(z(16.))),
         )
         .child(div().id("role-picker-list").flex().flex_col().p(z(4.)).max_h(z(ROW_H * VISIBLE_ROWS as f32 + 8.)).overflow_y_scroll().children(rows));
-    Some(crate::media::lru::deferred(gpui::anchored().position(gpui::point(px(x), px(y))).child(pop)).with_priority(3).into_any_element())
+    Some(phoenix_media::lru::deferred(gpui::anchored().position(gpui::point(px(x), px(y))).child(pop)).with_priority(3).into_any_element())
 }
 
 #[cfg(test)]

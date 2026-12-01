@@ -7007,6 +7007,7 @@ dependencies = [
  "phoenix-backend",
  "phoenix-chat-ui",
  "phoenix-home-ui",
+ "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-modals-ui",

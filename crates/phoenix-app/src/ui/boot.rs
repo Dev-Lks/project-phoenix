@@ -53,7 +53,7 @@ impl BootHost for PhoenixApp {
     }
 
     fn boot_spinner() -> Option<std::sync::Arc<gpui::Image>> {
-        crate::splash::spinner()
+        phoenix_desktop::splash::spinner()
     }
 
     fn boot_key_combo(keys: &'static str) -> gpui::Div {

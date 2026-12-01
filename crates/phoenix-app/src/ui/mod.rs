@@ -1,7 +1,6 @@
 pub use phoenix_forum_ui::backdrop;
 pub mod add_server;
 pub use phoenix_ui_kit::bidi;
-pub mod role_picker;
 pub mod guild_template;
 pub mod a11y;
 pub mod region;

@@ -37,7 +37,7 @@ fn main() {
     if link.url.is_some() {
         let _ = links.unbounded_send(phoenix_app::deeplink::Message { token: None, url: link.url });
     }
-    phoenix_app::splash::preload();
+    phoenix_desktop::splash::preload();
     let app = gpui_platform::application().with_assets(Assets);
     app.on_open_urls(move |urls| {
         for url in urls {
@@ -50,7 +50,7 @@ fn main() {
         phoenix_app::ui::boot::enable();
         phoenix_app::sounds::init();
         phoenix_app::notifications::go_live();
-        let splash = phoenix_app::splash::open(cx);
+        let splash = phoenix_desktop::splash::open(cx);
         phoenix_app::perf::mark("splash_opened");
         let backend: Arc<dyn Backend> = if mock {
             phoenix_app::demo_account::start_offline();
@@ -68,7 +68,7 @@ fn main() {
             }
             cx.update(|cx| {
                 if let Some(s) = splash {
-                    phoenix_app::splash::set_status(s, phoenix_app::splash::Status::Starting, cx);
+                    phoenix_desktop::splash::set_status(s, phoenix_desktop::splash::Status::Starting, cx);
                 }
                 let main = phoenix_app::open_main_window(backend, cx);
                 phoenix_app::perf::mark("main_window_opened");
@@ -79,7 +79,7 @@ fn main() {
                     phoenix_app::automation::serve_window(win, cx);
                 }
                 if let Some(s) = splash {
-                    phoenix_app::splash::close(s, cx);
+                    phoenix_desktop::splash::close(s, cx);
                 }
                 cx.activate(true);
             });

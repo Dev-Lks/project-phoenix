@@ -13,6 +13,7 @@ pub mod note;
 pub mod parts;
 pub mod widgets;
 pub mod profile_bg;
+pub mod role_picker;
 pub mod roles;
 pub mod sections;
 pub mod status_picker;

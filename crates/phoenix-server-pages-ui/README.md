@@ -11,3 +11,4 @@ Contents:
 Depends on phoenix-api, phoenix-backend, phoenix-chat-ui, phoenix-home-ui, phoenix-i18n, phoenix-media, phoenix-model, phoenix-modals-ui, phoenix-nav-ui, phoenix-text, phoenix-theme, phoenix-ui-kit, phoenix-voice. Used by phoenix-app, which implements the host traits.
 
 Test: `cargo test -p phoenix-server-pages-ui`.
+- `view_as`: the View as role banner and its role list, behind `ViewAsHost`.

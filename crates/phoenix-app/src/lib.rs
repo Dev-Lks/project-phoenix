@@ -67,7 +67,6 @@ pub use phoenix_text::search_highlight;
 pub mod shortcuts;
 pub mod sounds;
 pub use phoenix_spell as spell;
-pub mod splash;
 pub mod streamer;
 pub mod theme;
 pub use phoenix_model::thread_recent;

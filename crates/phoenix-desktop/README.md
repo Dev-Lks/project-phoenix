@@ -15,3 +15,4 @@ Desktop platform glue. App state is reached only through the `DesktopHost` trait
 Depends on phoenix-api, phoenix-backend, phoenix-base, phoenix-i18n, phoenix-model, phoenix-text, phoenix-theme, phoenix-voice and phoenix-voice-session. Used by phoenix-app.
 
 Test: `cargo test -p phoenix-desktop`.
+- `splash` and `diagnostics`: the startup splash window and the debug info report.

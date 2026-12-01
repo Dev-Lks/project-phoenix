@@ -1,4 +1,4 @@
-use gpui::{AnyElement, Bounds, Context, Div, ParentElement, Pixels, Point, SharedString, Size, Styled, Window, div, img, prelude::*, px};
+use gpui::{Context, Div, ParentElement, Pixels, Point, SharedString, Styled, Window, div, img, prelude::*, px};
 
 use phoenix_host::AppHost;
 use phoenix_model::Id;
@@ -10,9 +10,9 @@ pub trait RolesHost: AppHost {
     fn ui_font() -> &'static str;
     fn role_removable(&self, guild: Id, target: Id, role: &phoenix_model::Role) -> bool;
     fn can_manage_roles(&self, guild: Id) -> bool;
-    fn open_role_picker(&mut self, guild: Id, user: Id, window: &mut Window, cx: &mut Context<Self>);
-    fn role_picker_anchor(b: Bounds<Pixels>, viewport: Size<Pixels>);
-    fn role_picker(&self, user: Id, cx: &mut Context<Self>) -> Option<AnyElement>;
+    fn member_role_ids(&self, guild: Id, user: Id) -> Vec<Id>;
+    fn guild_roles(&self, guild: Id) -> Option<&[phoenix_model::Role]>;
+    fn add_profile_role(&mut self, guild: Id, user: Id, role: &phoenix_model::Role, cx: &mut Context<Self>);
     fn remove_profile_role(&mut self, guild: Id, user: Id, role: &phoenix_model::Role, cx: &mut Context<Self>);
     fn open_role_menu(role: Id, pos: Point<Pixels>, window: &mut Window);
 }
@@ -122,11 +122,11 @@ pub fn roles_block<H: RolesHost>(app: &H, guild: Option<Id>, uid: Id, roles: Vec
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 if let Some(g) = guild {
-                    e.update(cx, |a, cx| a.open_role_picker(g, uid, window, cx));
+                    e.update(cx, |_, cx| crate::role_picker::open(g, uid, window, cx));
                 }
             })
             .child(
-                gpui::canvas(|b, w, _| H::role_picker_anchor(b, w.viewport_size()), |_, _, _, _| {})
+                gpui::canvas(|b, w, _| crate::role_picker::note_anchor(b, w.viewport_size()), |_, _, _, _| {})
                     .absolute()
                     .size_full(),
             )
@@ -206,5 +206,5 @@ pub fn roles_block<H: RolesHost>(app: &H, guild: Option<Id>, uid: Id, roles: Vec
                 use phoenix_ui_kit::tooltip::Tipped as _;
                 d.relative().tip(r.name.clone())
             })
-    })).children(toggle).children(add_btn).children(can_add.then(|| app.role_picker(uid, cx)).flatten())
+    })).children(toggle).children(add_btn).children(can_add.then(|| crate::role_picker::render(app, uid, cx)).flatten())
 }

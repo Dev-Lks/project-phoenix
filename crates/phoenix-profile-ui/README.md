@@ -18,3 +18,4 @@ Has unit tests next to the code. Builds and tests go through the integrator (`ph
 ## Owner zone
 
 Profile. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+- `role_picker`: the add-role popover on profiles, generic over `RolesHost`.
