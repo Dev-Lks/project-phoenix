@@ -243,7 +243,7 @@ Depends on: `phoenix-backend`, `phoenix-model`, `phoenix-theme`. Used by: `phoen
 
 ### `phoenix-ui-kit`
 
-Reusable GPUI primitives with no app dependency: avatars, controls, context menus, tooltips, modal frame, scrollbars, focus rings, hover helpers, popout motion, shadows, squircles. About 6,400 lines. Main modules: `controls.rs`, `context_menu.rs`, `tooltip.rs`, `modal.rs`, `scrollbar.rs`, `avatar.rs`, `guild_icon.rs`, `focus_ring.rs`, `popout_motion.rs`, `a11y.rs`, `bidi.rs`, `unsaved.rs`.
+Reusable GPUI primitives with no app dependency: avatars, controls, context menus, tooltips, modal frame, scrollbars, focus rings, hover helpers, popout motion, shadows, squircles, backdrop, code copy button, role dot, emoji labels, nameplates, message component controls (checkbox, radio, poll checks, pill button). About 6,400 lines. Main modules: `controls.rs`, `context_menu.rs`, `tooltip.rs`, `modal.rs`, `scrollbar.rs`, `avatar.rs`, `guild_icon.rs`, `focus_ring.rs`, `popout_motion.rs`, `a11y.rs`, `bidi.rs`, `unsaved.rs`, `backdrop.rs`, `code_copy.rs`, `role_dot.rs`, `emoji_text.rs`, `nameplate.rs`, `message_controls.rs`.
 
 Depends on: `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-modals-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`. Zone: Visual / components. [README](../crates/phoenix-ui-kit/README.md)
 

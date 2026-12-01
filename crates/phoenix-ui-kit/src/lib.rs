@@ -14,6 +14,7 @@ pub mod hover;
 pub mod hover_icon;
 pub mod icon;
 pub mod icon_fallback;
+pub mod message_controls;
 pub mod modal;
 pub mod nameplate;
 pub mod popout_motion;
