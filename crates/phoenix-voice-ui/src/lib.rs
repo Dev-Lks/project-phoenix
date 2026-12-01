@@ -8,6 +8,7 @@ pub mod call_menus;
 pub mod call_room;
 pub mod call_screen;
 pub mod call_tile;
+pub mod clips;
 pub mod call_toasts;
 pub mod effects;
 pub mod go_live;

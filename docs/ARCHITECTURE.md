@@ -385,9 +385,9 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `p
 
 ### `phoenix-shell-ui`
 
-Main window shell: title bar pieces, window chrome and resize handles, screen shake, and the main window layout (title, rail, sidebar, notice, user panels, pane) behind the `ShellHost: AppHost` trait, and the boot screen behind `BootHost`. About 1,137 lines. Main modules: `boot.rs`, `title_bar.rs`, `widgets.rs`, `window_chrome.rs`, `main_window.rs`, `shake.rs`, `frame.rs`, `layout.rs`. Host traits: `BootHost`, `FrameHost`, `ShellHost`.
+Main window shell: title bar pieces, window chrome and resize handles, screen shake, and the main window layout (title, rail, sidebar, notice, user panels, pane) behind the `ShellHost: AppHost` trait, the boot screen behind `BootHost`, and the shortcuts easter eggs behind `EasterHost`. About 1,520 lines. Main modules: `boot.rs`, `easter.rs`, `title_bar.rs`, `widgets.rs`, `window_chrome.rs`, `main_window.rs`, `shake.rs`, `frame.rs`, `layout.rs`. Host traits: `BootHost`, `EasterHost`, `FrameHost`, `ShellHost`.
 
-Depends on: `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-members-ui`, `phoenix-settings-ui`. [README](../crates/phoenix-shell-ui/README.md)
+Depends on: `phoenix-base`, `phoenix-desktop`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-members-ui`, `phoenix-settings-ui`. [README](../crates/phoenix-shell-ui/README.md)
 
 ### `phoenix-members-ui`
 
@@ -422,14 +422,14 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `p
 
 ### `phoenix-voice-ui`
 
-Voice and call UI components: call view layout, call toasts, activities, Go Live, voice effects and voice panel pieces. About 8,288 lines. Main modules: `panel_ui.rs`, `stage_view.rs`, `voice_row.rs`, `pip_view.rs`, `go_live_modal.rs`, `call_tile.rs`, `call.rs`, `pip.rs`. Host traits: `GoLiveHost`, `PipHost`, `StageHost`, `VoicePanelHost`, `VoiceRowHost`.
+Voice and call UI components: call view layout, call toasts, activities, Go Live, game clips, voice effects and voice panel pieces. About 8,288 lines. Main modules: `panel_ui.rs`, `stage_view.rs`, `voice_row.rs`, `pip_view.rs`, `go_live_modal.rs`, `call_tile.rs`, `call.rs`, `pip.rs`. Host traits: `ClipsHost`, `GoLiveHost`, `PipHost`, `StageHost`, `VoicePanelHost`, `VoiceRowHost`.
 Profile popouts, panels and editor pieces: bio, notes, games, cards, roles, sections, toolbar, voice card, profile backgrounds, effects, the profile editor and the account popout menus (`StatusHost`). About 6200 lines. Main modules: `card.rs`, `sections.rs`, `roles.rs`, `editor.rs`, `editor_view.rs`, `parts.rs`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-chat-ui`. [README](../crates/phoenix-voice-ui/README.md)
 
 ### `phoenix-home-ui`
 
-Home views (friends, DM home, shop, quests, Nitro, discovery): navigation state and prefs, the friends page and Active Now column, message requests and the topic popout (`FriendsHost`), the Nitro page (`HomeHost`), discovery and app launcher views, the Add a Server modal (`AddServerHost`). About 5,448 lines. Main modules: `friends/`, `add_server.rs`, `discovery.rs`, `nitro/`, `requests/`, `app_launcher.rs`, `state.rs`, `discovery_view.rs`. Host traits: `AddServerHost`, `FriendsHost`, `HomeHost`.
+Home views (friends, DM home, shop, quests, Nitro, discovery): navigation state and prefs, the friends page and Active Now column, message requests and the topic popout (`FriendsHost`), the Nitro page (`HomeHost`), discovery and app launcher views, the Add a Server modal (`AddServerHost`), the invite dialogs and leave server overlay (`InviteHost`). About 5,448 lines. Main modules: `friends/`, `add_server.rs`, `discovery.rs`, `nitro/`, `requests/`, `app_launcher.rs`, `state.rs`, `discovery_view.rs`. Host traits: `AddServerHost`, `FriendsHost`, `HomeHost`, `InviteHost`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-nav-ui`, `phoenix-server-pages-ui`. [README](../crates/phoenix-home-ui/README.md)
 

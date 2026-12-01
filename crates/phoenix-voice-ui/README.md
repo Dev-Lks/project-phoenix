@@ -18,6 +18,8 @@ Voice and call UI components: call view layout, call toasts, activities, Go Live
 
 `call_screen.rs` renders the whole call screen: the guild call view with its grid or focused tiles, stage layers, overlays and chat column, and the split private call view. It builds the tile list, the stream and user tile bodies and the tile backgrounds, and reports drawn video sizes to the voice session. Everything app specific (lobby, chat, toasts, call menus, activities, header status, profile themes, avatar colors, voice effects) comes through `CallRoomHost`, which now also requires `VoicePanelHost`.
 
+`clips.rs` is the game clips recorder: the rolling H.264 buffer of the captured window (Windows only), saving the last 30, 60 or 120 seconds to an MP4, and the sidebar activity row. `start`, `save`, `stop` and `activity` are generic over `H: ClipsHost` (access to the `Clips` state), implemented by `PhoenixApp` in `clips.rs`.
+
 `stage.rs` holds the Stage permission math. `stage_view.rs` renders the Stage channel (audience sidebar, start screen, header pieces, bottom tray, leave menu) generically over `H: StageHost`, a trait defined there and implemented by `PhoenixApp` in `ui/stage.rs`.
 
 ## Dependencies
@@ -25,6 +27,7 @@ Voice and call UI components: call view layout, call toasts, activities, Go Live
 - Uses: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui` (fuzzy match), `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session` (stream quality and viewers), `gpui-component` (audience search input).
 - Uses: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui` (fuzzy match), `phoenix-settings-ui` (sliders, noise modes), `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`, `gpui-component` (audience search input, tooltips).
 - Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media` (deferred overlay), `phoenix-model`, `phoenix-search-ui` (fuzzy match), `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `gpui-component` (audience search input).
+- Also `futures` (clip completion channels) and `chrono` (clip file names).
 - Used by: `phoenix-app`, `phoenix-chat-ui`.
 
 ## Testing
