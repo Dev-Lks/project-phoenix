@@ -102,7 +102,7 @@ pub mod sidebar_resize;
 pub mod thread_resize;
 pub mod states;
 pub use phoenix_ui_kit::popout_motion;
-pub mod hover_icon;
+pub use phoenix_ui_kit::hover_icon;
 pub mod status_picker;
 pub use phoenix_ui_kit::status_svg;
 pub mod blob_mask;

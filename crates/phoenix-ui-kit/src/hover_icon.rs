@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{AnyElement, App, Corners, DevicePixels, Hsla, ImageCacheError, IntoElement, ParentElement, PresentTransitionExt, RenderImage, Styled, SvgRenderer, SvgSize, Window, img, px, size};
 
-use crate::icons::lottie_icons::{self, Anim, Lottie};
+use phoenix_theme::icons::lottie_icons::{self, Anim, Lottie};
 
 pub fn action(kind: Lottie, on: bool) -> Option<&'static str> {
     Some(match kind {
@@ -195,7 +195,7 @@ fn now_for(p: &Player) -> Instant {
 }
 
 fn reduced() -> bool {
-    crate::ui::settings::effects::reduced_motion()
+    phoenix_base::prefs::reduced_motion()
 }
 
 pub fn clicked(key: u64) {
@@ -218,7 +218,7 @@ pub fn frame_of(key: u64) -> Option<f64> {
 }
 
 fn step(key: u64, kind: Lottie, anim: &Anim, on: bool) -> (f64, bool, Option<Segment>) {
-    let (over, at) = crate::ui::states::state(key).unwrap_or((false, Instant::now()));
+    let (over, at) = crate::hover::state(key).unwrap_or((false, Instant::now()));
     let red = reduced();
     PLAYERS.with(|p| {
         let mut p = p.borrow_mut();
@@ -262,7 +262,7 @@ pub fn render_frame(anim: &Anim, frame: f64, px_size: u32, color: Hsla, cx: &App
 
 fn render_frame_with(r: &SvgRenderer, anim: &Anim, frame: f64, px_size: u32, color: Hsla) -> Option<Arc<RenderImage>> {
     let (rgb, alpha) = hex(color);
-    let svg = crate::media::lottie::frame_svg_tinted(&anim.root, frame, px_size.max(1), Some((&rgb, alpha)));
+    let svg = phoenix_media::lottie::frame_svg_tinted(&anim.root, frame, px_size.max(1), Some((&rgb, alpha)));
     let parsed = r.parse_svg(svg.as_bytes()).ok()?;
     let d = DevicePixels(px_size.max(1) as i32);
     r.render_parsed(&parsed, SvgSize::ExactSize(size(d, d))).ok()
@@ -446,7 +446,7 @@ fn warm(kind: Lottie, anim: &Arc<Anim>, on: bool, px_size: u32, hover: Hsla, cx:
 pub fn icon(key: u64, kind: Lottie, on: bool, logical: f32, colors: (Hsla, Hsla), fallback: impl FnOnce() -> AnyElement) -> AnyElement {
     let Some(anim) = lottie_icons::get(kind) else { return fallback() };
     let (frame, playing, segment) = step(key, kind, &anim, on);
-    let color = if crate::ui::states::hovered(key) { colors.1 } else { colors.0 };
+    let color = if crate::hover::hovered(key) { colors.1 } else { colors.0 };
     if per_frame() {
         return img(move |window: &mut Window, cx: &mut App| -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
             if playing {
@@ -546,7 +546,7 @@ pub struct EmojiFace {
 
 impl EmojiFace {
     pub fn new(at: Instant) -> Self {
-        EmojiFace { face: crate::icons::emoji_sprite::REST_FACE, hovered: false, spring: Spring::new(at) }
+        EmojiFace { face: phoenix_theme::icons::emoji_sprite::REST_FACE, hovered: false, spring: Spring::new(at) }
     }
 
     pub fn hover(&mut self, over: bool, active: bool, at: Instant, pick: impl FnOnce() -> u32, reduced: bool) {
@@ -554,7 +554,7 @@ impl EmojiFace {
         self.hovered = over;
         let lit = over || active;
         if lit && !was {
-            self.face = pick() % crate::icons::emoji_sprite::FACES;
+            self.face = pick() % phoenix_theme::icons::emoji_sprite::FACES;
         }
         self.spring.retarget(if lit { 1. } else { 0. }, at, reduced);
     }
@@ -573,7 +573,7 @@ fn random_face() -> u32 {
     use std::hash::{BuildHasher, Hasher};
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();
     h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
-    (h.finish() % u64::from(crate::icons::emoji_sprite::FACES)) as u32
+    (h.finish() % u64::from(phoenix_theme::icons::emoji_sprite::FACES)) as u32
 }
 
 fn cell_image(face: u32, colored: bool, tint: Hsla) -> Option<Arc<RenderImage>> {
@@ -581,8 +581,8 @@ fn cell_image(face: u32, colored: bool, tint: Hsla) -> Option<Arc<RenderImage>> 
     if let Some(i) = CELLS.with(|c| c.borrow().get(&key).cloned()) {
         return Some(i);
     }
-    let sprite = crate::icons::emoji_sprite::get()?;
-    let mut cell = crate::icons::emoji_sprite::cell(if colored { &sprite.colored } else { &sprite.mask }, face);
+    let sprite = phoenix_theme::icons::emoji_sprite::get()?;
+    let mut cell = phoenix_theme::icons::emoji_sprite::cell(if colored { &sprite.colored } else { &sprite.mask }, face);
     let t: gpui::Rgba = tint.into();
     let b = |x: f32| (x * 255.).round().clamp(0., 255.) as u8;
     for p in cell.pixels_mut() {
@@ -605,10 +605,10 @@ fn cell_image(face: u32, colored: bool, tint: Hsla) -> Option<Arc<RenderImage>> 
 }
 
 pub fn emoji_button(key: u64, active: bool, logical: f32, tint: Hsla, fallback: impl FnOnce() -> AnyElement) -> AnyElement {
-    if crate::icons::emoji_sprite::get().is_none() {
+    if phoenix_theme::icons::emoji_sprite::get().is_none() {
         return fallback();
     }
-    let (over, at) = crate::ui::states::state(key).unwrap_or((false, Instant::now()));
+    let (over, at) = crate::hover::state(key).unwrap_or((false, Instant::now()));
     let red = reduced();
     let st = FACES.with(|f| {
         let mut f = f.borrow_mut();

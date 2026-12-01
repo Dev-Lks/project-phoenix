@@ -6,6 +6,7 @@ pub mod controls;
 pub mod deco;
 pub mod focus_ring;
 pub mod hover;
+pub mod hover_icon;
 pub mod icon;
 pub mod modal;
 pub mod popout_motion;
