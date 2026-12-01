@@ -147,46 +147,15 @@ use gpui::{
 
 use crate::{
     assets::Icon,
-    model::{ImageRef, Presence, User},
-    theme::{DEFAULT_AVATAR, Palette, c, presence_color},
+    model::{Presence, User},
+    theme::{Palette, c, presence_color},
 };
 
 pub fn icon(i: Icon, size: f32, color: Hsla) -> gpui::Svg {
     svg().path(i.path()).size(px(size)).flex_none().text_color(color)
 }
 
-pub fn avatar(user: Option<&User>, size: f32) -> AnyElement {
-    avatar_ref(user.map(|u| u.avatar.clone()).unwrap_or(ImageRef::Default(0)), size)
-}
-
-pub fn avatar_cdn(user: Option<&User>, size: f32, cdn: u32) -> AnyElement {
-    match user.map(|u| &u.avatar) {
-        Some(ImageRef::Url(url)) => crate::media::avatar_image(crate::media::with_cdn_size(url, cdn), size),
-        _ => avatar(user, size),
-    }
-}
-
-pub fn avatar_hover(user: Option<&User>, size: f32, play: bool) -> AnyElement {
-    match user.map(|u| &u.avatar) {
-        Some(ImageRef::Url(url)) if play && crate::media::emoji::window_focused() && crate::media::is_animated(url) => {
-            gpui::img(url.clone()).id(crate::media::anim_id(url)).size(px(size)).rounded_full().flex_none().into_any_element()
-        }
-        _ => avatar(user, size),
-    }
-}
-
-pub fn avatar_ref(img_ref: ImageRef, size: f32) -> AnyElement {
-    match img_ref {
-        ImageRef::Url(url) => crate::media::avatar_image(url, size),
-        ImageRef::Default(ix) => div()
-            .size(px(size))
-            .flex_none()
-            .rounded_full()
-            .bg(c(DEFAULT_AVATAR[ix as usize % DEFAULT_AVATAR.len()]))
-            .child(crate::media::avatar_image(format!("https://cdn.discordapp.com/embed/avatars/{ix}.png").into(), size))
-            .into_any_element(),
-    }
-}
+pub use phoenix_ui_kit::avatar::{avatar, avatar_cdn, avatar_hover, avatar_ref};
 
 pub fn avatar_with_status(user: Option<&User>, size: f32, p: Presence, ring: Hsla) -> Div {
     avatar_with_status_overlay(user, size, p, ring, |d| d)
