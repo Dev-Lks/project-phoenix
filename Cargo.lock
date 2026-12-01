@@ -6941,6 +6941,7 @@ dependencies = [
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-model",
+ "phoenix-server-pages-ui",
  "phoenix-settings-ui",
  "phoenix-text",
  "phoenix-theme",

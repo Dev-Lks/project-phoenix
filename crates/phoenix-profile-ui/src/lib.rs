@@ -1,3 +1,4 @@
+pub mod app_directory;
 pub mod bio;
 pub mod board;
 pub mod bot;
