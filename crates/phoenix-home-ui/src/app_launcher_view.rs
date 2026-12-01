@@ -1,4 +1,4 @@
-use gpui::{AnyElement, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::*, px};
+use gpui::{AnyElement, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, px};
 use phoenix_theme::generated::idx;
 
 use crate::app_launcher::LauncherApp;
