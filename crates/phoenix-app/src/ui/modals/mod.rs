@@ -27,14 +27,20 @@ pub mod leave_link;
 pub mod member;
 pub mod nickname;
 pub mod poll_create;
-pub mod privacy;
+pub use phoenix_modals_ui::privacy;
 pub mod reactions;
 pub mod report;
 pub mod report_raid;
 pub mod server_settings;
 pub use phoenix_modals_ui::settings_form;
 pub mod settings_layout;
-pub mod stream_feedback;
+pub mod stream_feedback {
+    pub use phoenix_modals_ui::stream_feedback::*;
+
+    pub fn open() {
+        crate::actions::open_modal(super::Modal::StreamFeedback(State::default()), None);
+    }
+}
 pub mod update;
 pub mod voice_pick;
 pub mod voice_status;
@@ -44,6 +50,8 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
+
+pub use phoenix_modals_ui::card::{card, card_bare, card_max, card_rich, card_with, close_action, strong_ranges};
 
 use crate::{
     actions::{close_modal, with_modal},
@@ -170,7 +178,33 @@ pub enum Modal {
     AppInstall(Box<app_install::State>),
 }
 
+fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
+    with_modal(|m| match m {
+        Some(Modal::Privacy(p)) => {
+            f(p);
+        }
+        Some(Modal::Security(s)) => {
+            f(s);
+        }
+        Some(Modal::StreamFeedback(s)) => {
+            f(s);
+        }
+        Some(Modal::ChannelSettings(cs)) => {
+            if let Some(s) = cs.security.as_mut() {
+                f(s);
+            }
+        }
+        Some(Modal::ServerSettings(ss)) => {
+            if let Some(s) = ss.security.as_mut() {
+                f(s);
+            }
+        }
+        _ => {}
+    });
+}
+
 pub fn prepare(window: &mut Window, cx: &mut Context<PhoenixApp>) {
+    phoenix_modals_ui::slot::install(visit_state);
     crate::ui::server_pages::prepare(window, cx);
     with_modal(|m| {
         if let Some(Modal::ChannelSettings(s)) = m {
@@ -332,138 +366,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             Modal::VoiceSwitch(s) => voice_pick::render_switch(app, s, cx),
         })
     })
-}
-
-pub fn close_action(cx: &mut Context<PhoenixApp>) -> crate::ui::modal::Action {
-    let e = cx.entity();
-    Rc::new(move |_, cx| {
-        close_modal();
-        e.update(cx, |_, cx| cx.notify());
-    })
-}
-
-pub fn strong_ranges(s: &str) -> (String, Vec<std::ops::Range<usize>>) {
-    if s.matches("**").count() % 2 == 1 {
-        return (s.to_owned(), Vec::new());
-    }
-    let mut out = String::new();
-    let mut ranges = Vec::new();
-    for (i, part) in s.split("**").enumerate() {
-        let start = out.len();
-        out.push_str(part);
-        if i % 2 == 1 {
-            ranges.push(start..out.len());
-        }
-    }
-    (out, ranges)
-}
-
-fn strong_marked(s: &str) -> gpui::StyledText {
-    let (text, ranges) = strong_ranges(s);
-    gpui::StyledText::new(text).with_highlights(
-        ranges.into_iter().map(|r| (r, gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() })),
-    )
-}
-
-pub fn card(width: f32, title: SharedString, subtitle: Option<SharedString>, body: AnyElement, footer: Option<AnyElement>, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    card_with(width, title, subtitle, body, footer, close_action(cx))
-}
-
-pub fn card_with(width: f32, title: SharedString, subtitle: Option<SharedString>, body: AnyElement, footer: Option<AnyElement>, close: crate::ui::modal::Action) -> AnyElement {
-    card_rich(width, title, subtitle.map(|s| strong_marked(&s).into_any_element()), body, footer, close)
-}
-
-pub fn card_max(width: f32, max_h: f32, title: SharedString, body: AnyElement, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    card_sized(width, max_h, title, None, body, None, close_action(cx))
-}
-
-pub fn card_rich(width: f32, title: SharedString, subtitle: Option<AnyElement>, body: AnyElement, footer: Option<AnyElement>, close: crate::ui::modal::Action) -> AnyElement {
-    card_sized(width, 720., title, subtitle, body, footer, close)
-}
-
-pub fn card_bare(width: f32, backdrop: AnyElement, body: AnyElement, footer: Option<AnyElement>, close: crate::ui::modal::Action) -> AnyElement {
-    card_inner(width, 720., Err(backdrop), body, footer, close)
-}
-
-fn card_sized(
-    width: f32,
-    max_h: f32,
-    title: SharedString,
-    subtitle: Option<AnyElement>,
-    body: AnyElement,
-    footer: Option<AnyElement>,
-    close: crate::ui::modal::Action,
-) -> AnyElement {
-    card_inner(width, max_h, Ok((title, subtitle)), body, footer, close)
-}
-
-fn card_inner(
-    width: f32,
-    max_h: f32,
-    head: Result<(SharedString, Option<AnyElement>), AnyElement>,
-    body: AnyElement,
-    footer: Option<AnyElement>,
-    close: crate::ui::modal::Action,
-) -> AnyElement {
-    let close2 = close.clone();
-    let (head, backdrop) = match head {
-        Ok(h) => (Some(h), None),
-        Err(b) => (None, Some(b)),
-    };
-    let bare = backdrop.is_some();
-    let el = div()
-        .relative()
-        .when(bare, |d| d.overflow_hidden())
-        .children(backdrop)
-        .w(z(width))
-        .max_h(z(max_h))
-        .min_h_0()
-        .rounded(z(12.))
-        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .shadow(vec![gpui::BoxShadow {
-            color: gpui::hsla(0., 0., 0., 0.24),
-            offset: gpui::point(z(0.), z(12.)),
-            blur_radius: z(24.),
-            spread_radius: z(0.),
-            inset: false,
-        }])
-        .pt(z(8.))
-        .pb(z(16.))
-        .flex()
-        .flex_col()
-        .children(head.map(|(title, subtitle)| {
-            div()
-                .flex_none()
-                .pt(z(16.))
-                .px(z(24.))
-                .pb(z(8.))
-                .flex()
-                .flex_col()
-                .gap(z(8.))
-                .child(div().pr(z(36.)).text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(title))
-                .children(subtitle.map(|s| div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(s)))
-        }))
-        .child(div().id("amodal-body").px(z(24.)).pt(z(8.)).flex().flex_col().flex_shrink_1().min_h_0().overflow_y_scroll().text_size(z(16.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(body))
-        .children(footer.map(|f| div().flex_none().pt(z(16.)).px(z(24.)).pb(z(8.)).flex().gap(z(8.)).justify_end().child(f)))
-        .child(
-            div()
-                .id("amodal-close")
-                .absolute()
-                .top(z(8.))
-                .right(z(8.))
-                .size(z(40.))
-                .rounded(z(8.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
-                .on_click(move |_, w, cx| close(w, cx))
-                .child(gpui::svg().path(crate::icons::path("close")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
-        );
-    crate::ui::modal::frame("amodal-backdrop", close2, el)
 }
 
 fn utf16_len(s: &str) -> usize {
@@ -629,16 +531,18 @@ fn form(f: &Form, cx: &mut Context<PhoenixApp>) -> AnyElement {
     card(f.width, f.title.clone(), f.subtitle.clone(), body.into_any_element(), Some(footer.into_any_element()), cx)
 }
 
+impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
+    fn admin_toast(&mut self, call: phoenix_api::rest::guild_manage::AdminCall, ok: Option<SharedString>, cx: &mut Context<Self>) {
+        PhoenixApp::admin_toast(self, call, ok, cx);
+    }
+
+    fn set_guild_privacy(&mut self, guild: Id, key: &'static str, restricted: bool, current: serde_json::Value, cx: &mut Context<Self>) {
+        PhoenixApp::set_guild_privacy(self, guild, key, restricted, current, cx);
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn strong_markers_in_subtitles() {
-        let (t, r) = super::strong_ranges("Ce lien essaie d'ouvrir **une application sur ton appareil**");
-        assert_eq!(t, "Ce lien essaie d'ouvrir une application sur ton appareil");
-        assert_eq!(r, vec![24..t.len()]);
-        assert_eq!(super::strong_ranges("a ** b"), ("a ** b".to_owned(), vec![]));
-        assert_eq!(super::strong_ranges("plain"), ("plain".to_owned(), vec![]));
-    }
 
     use super::clamp_insert;
 

@@ -1,4 +1,9 @@
+pub mod card;
 pub mod channel_perms_data;
 pub mod countries;
+pub mod host;
+pub mod privacy;
 pub mod role_links;
 pub mod settings_form;
+pub mod slot;
+pub mod stream_feedback;

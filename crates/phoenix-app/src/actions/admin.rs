@@ -11,9 +11,7 @@ use crate::{
     ui::modals::{Form, Modal, channel_settings, create_channel, privacy},
 };
 
-pub fn sf(id: Id) -> Snowflake {
-    Snowflake(id.0)
-}
+pub use phoenix_modals_ui::host::sf;
 
 pub fn new_kind(k: ChannelKind) -> NewChannelKind {
     match k {

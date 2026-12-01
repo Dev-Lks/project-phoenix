@@ -5,6 +5,8 @@ use gpui_component::input::{Input, InputState};
 use phoenix_api::rest::guild_manage::{AdminCall, VIEW_CHANNEL};
 use serde_json::{Value, json};
 
+pub use phoenix_modals_ui::card::sub_frame;
+
 use super::{
     channel_perms_data::{self as data, PermSection},
     channel_settings::{Overwrite, State, with_state},
@@ -479,55 +481,6 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
         .children(sync_card(app, s, cx))
         .child(private_card(app, s, cx))
         .child(advanced(app, s, cx))
-        .into_any_element()
-}
-
-pub(super) fn sub_frame(id: &'static str, width: f32, title: SharedString, body: AnyElement, footer: AnyElement, close: crate::ui::modal::Action) -> AnyElement {
-    let c2 = close.clone();
-    let card = div()
-        .relative()
-        .w(z(width))
-        .max_h(z(720.))
-        .rounded(z(12.))
-        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .pt(z(8.))
-        .pb(z(16.))
-        .flex()
-        .flex_col()
-        .child(div().pt(z(16.)).px(z(24.)).pb(z(8.)).pr(z(60.)).child(text(title, 20., 24., idx::TEXT_STRONG).font_weight(FontWeight::SEMIBOLD)))
-        .child(body)
-        .child(div().pt(z(16.)).px(z(24.)).pb(z(8.)).flex().gap(z(8.)).child(footer))
-        .child(
-            div()
-                .id(SharedString::from(format!("{id}-x")))
-                .absolute()
-                .top(z(8.))
-                .right(z(8.))
-                .size(z(40.))
-                .rounded(z(8.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
-                .on_click(move |_, w, cx| close(w, cx))
-                .child(icon("close", 20., c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
-        );
-    div()
-        .id(SharedString::from(format!("{id}-scrim")))
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .bg(c(tok(idx::BACKGROUND_SCRIM)))
-        .occlude()
-        .flex()
-        .items_center()
-        .justify_center()
-        .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| c2(w, cx))
-        .child(div().id(SharedString::from(format!("{id}-card"))).occlude().on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(card))
         .into_any_element()
 }
 

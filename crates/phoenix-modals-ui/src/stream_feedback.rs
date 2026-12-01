@@ -1,11 +1,12 @@
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, deferred, div, prelude::*};
 
-use super::{Modal, card, close_action, settings_form};
+use phoenix_host::AppHost;
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::{BtnKind, button};
+
 use crate::{
-    actions::{open_modal, with_modal},
-    app::PhoenixApp,
-    theme::{c, generated::idx, tok, z},
-    ui::controls::{BtnKind, button},
+    card::{card, close_action},
+    settings_form, slot,
 };
 
 pub const PROBLEMS: [&str; 9] = ["black-screen", "blurry", "lagging", "out-of-sync", "audio-missing", "audio-poor", "stream-stopped", "vibes-off", "other"];
@@ -18,21 +19,17 @@ pub struct State {
     pub submitted: bool,
 }
 
-pub fn open() {
-    open_modal(Modal::StreamFeedback(State::default()), None);
-}
-
 pub fn label(id: &str) -> SharedString {
     match id {
-        "black-screen" => crate::t!("stream_fb.black_screen"),
-        "blurry" => crate::t!("stream_fb.blurry"),
-        "lagging" => crate::t!("stream_fb.lagging"),
-        "out-of-sync" => crate::t!("stream_fb.out_of_sync"),
-        "audio-missing" => crate::t!("stream_fb.audio_missing"),
-        "audio-poor" => crate::t!("stream_fb.audio_poor"),
-        "stream-stopped" => crate::t!("stream_fb.stream_stopped"),
-        "vibes-off" => crate::t!("stream_fb.vibes_off"),
-        _ => crate::t!("stream_fb.other"),
+        "black-screen" => phoenix_i18n::t!("stream_fb.black_screen"),
+        "blurry" => phoenix_i18n::t!("stream_fb.blurry"),
+        "lagging" => phoenix_i18n::t!("stream_fb.lagging"),
+        "out-of-sync" => phoenix_i18n::t!("stream_fb.out_of_sync"),
+        "audio-missing" => phoenix_i18n::t!("stream_fb.audio_missing"),
+        "audio-poor" => phoenix_i18n::t!("stream_fb.audio_poor"),
+        "stream-stopped" => phoenix_i18n::t!("stream_fb.stream_stopped"),
+        "vibes-off" => phoenix_i18n::t!("stream_fb.vibes_off"),
+        _ => phoenix_i18n::t!("stream_fb.other"),
     }
 }
 
@@ -41,17 +38,13 @@ pub fn can_submit(s: &State) -> bool {
 }
 
 fn update(f: impl FnOnce(&mut State)) {
-    with_modal(|m| {
-        if let Some(Modal::StreamFeedback(s)) = m {
-            f(s);
-        }
-    });
+    slot::with(f);
 }
 
-fn select(s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn select<H: AppHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
     let (value, color) = match s.problem {
         Some(i) => (label(PROBLEMS[i]), idx::TEXT_STRONG),
-        None => (crate::t!("stream_fb.placeholder"), idx::TEXT_MUTED),
+        None => (phoenix_i18n::t!("stream_fb.placeholder"), idx::TEXT_MUTED),
     };
     let open = s.open;
     let boxed = settings_form::select_box("stream-fb-select", "", open)
@@ -95,7 +88,7 @@ fn select(s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
                     .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
                     .cursor_pointer()
                     .child(div().truncate().child(label(id)))
-                    .when(on, |d| d.child(gpui::svg().path(crate::icons::path("check")).size(z(20.)).text_color(c(tok(idx::TEXT_BRAND)))))
+                    .when(on, |d| d.child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(20.)).text_color(c(tok(idx::TEXT_BRAND)))))
                     .on_click(cx.listener(move |_, _, _, cx| {
                         update(|s| {
                             s.problem = Some(k);
@@ -107,29 +100,29 @@ fn select(s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
         }
         wrap = wrap.child(deferred(div().absolute().top(z(44.)).left_0().w_full().child(list)).with_priority(30));
     }
-    settings_form::field(crate::t!("stream_fb.label"), None, wrap, None).pb(z(16.)).into_any_element()
+    settings_form::field(phoenix_i18n::t!("stream_fb.label"), None, wrap, None).pb(z(16.)).into_any_element()
 }
 
-pub fn render(s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render<H: AppHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
     if s.submitted {
-        let footer = div().flex_1().flex().child(button("stream-fb-done", crate::t!("stream_fb.done"), BtnKind::Primary).flex_1().on_click({
+        let footer = div().flex_1().flex().child(button("stream-fb-done", phoenix_i18n::t!("stream_fb.done"), BtnKind::Primary).flex_1().on_click({
             let close = close_action(cx);
             move |_, w, cx| close(w, cx)
         }));
-        let body = settings_form::text(crate::t!("stream_fb.thanks"), 16., 20., idx::TEXT_DEFAULT).pb(z(16.));
-        return card(480., crate::t!("stream_fb.submitted"), None, body.into_any_element(), Some(footer.into_any_element()), cx);
+        let body = settings_form::text(phoenix_i18n::t!("stream_fb.thanks"), 16., 20., idx::TEXT_DEFAULT).pb(z(16.));
+        return card(480., phoenix_i18n::t!("stream_fb.submitted"), None, body.into_any_element(), Some(footer.into_any_element()), cx);
     }
     let ready = can_submit(s);
     let footer = div()
         .flex_1()
         .flex()
         .gap(z(8.))
-        .child(button("stream-fb-cancel", crate::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click({
+        .child(button("stream-fb-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click({
             let close = close_action(cx);
             move |_, w, cx| close(w, cx)
         }))
         .child(
-            button("stream-fb-submit", crate::t!("stream_fb.submit"), BtnKind::Primary)
+            button("stream-fb-submit", phoenix_i18n::t!("stream_fb.submit"), BtnKind::Primary)
                 .flex_1()
                 .when(!ready, |d| d.opacity(0.5).cursor(gpui::CursorStyle::OperationNotAllowed))
                 .when(ready, |d| {
@@ -142,7 +135,7 @@ pub fn render(s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
                     }))
                 }),
         );
-    card(480., crate::t!("stream_fb.title"), Some(crate::t!("stream_fb.subtitle")), select(s, cx), Some(footer.into_any_element()), cx)
+    card(480., phoenix_i18n::t!("stream_fb.title"), Some(phoenix_i18n::t!("stream_fb.subtitle")), select(s, cx), Some(footer.into_any_element()), cx)
 }
 
 #[cfg(test)]
