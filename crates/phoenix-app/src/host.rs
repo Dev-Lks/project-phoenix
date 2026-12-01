@@ -16,6 +16,7 @@ impl AppHost for PhoenixApp {
     type Backend = dyn Backend;
     type Prefs = ui::settings::Prefs;
     type Settings = ui::settings::SettingsState;
+    type Modal = crate::actions::Modal;
 
     fn backend(&self) -> &Arc<dyn Backend> {
         &self.backend
@@ -103,6 +104,19 @@ impl AppHost for PhoenixApp {
     fn close_modal(&mut self, cx: &mut Context<Self>) {
         crate::actions::close_modal();
         cx.notify();
+    }
+
+    fn open_modal(&mut self, modal: crate::actions::Modal, window: Option<&mut Window>, cx: &mut Context<Self>) {
+        crate::actions::open_modal(modal, window);
+        cx.notify();
+    }
+
+    fn modal_open(&self) -> bool {
+        crate::actions::with_modal(|m| m.is_some())
+    }
+
+    fn open_settings(&mut self, cx: &mut Context<Self>) {
+        ui::settings::open(self, cx);
     }
 
     fn start_edit(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>) {

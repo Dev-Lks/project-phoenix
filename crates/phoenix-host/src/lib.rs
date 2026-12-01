@@ -21,6 +21,7 @@ pub trait AppHost: Sized + 'static {
     type Backend: ?Sized + phoenix_backend::backend::Backend + Send + Sync + 'static;
     type Prefs: 'static;
     type Settings: 'static;
+    type Modal: 'static;
 
     fn backend(&self) -> &Arc<Self::Backend>;
 
@@ -56,6 +57,9 @@ pub trait AppHost: Sized + 'static {
 
     fn action_toast(&mut self, req: ActionRequest, ok: Option<SharedString>, cx: &mut Context<Self>);
     fn close_modal(&mut self, cx: &mut Context<Self>);
+    fn open_modal(&mut self, modal: Self::Modal, window: Option<&mut Window>, cx: &mut Context<Self>);
+    fn modal_open(&self) -> bool;
+    fn open_settings(&mut self, cx: &mut Context<Self>);
 
     fn start_edit(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>);
     fn delete_message(&mut self, msg: Id, cx: &mut Context<Self>);
