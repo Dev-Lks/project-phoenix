@@ -6,7 +6,6 @@ use phoenix_backend::{
     role_gradient::RoleGradient,
     types::{
         actions::ActionRequest,
-        commands::ParityRequest,
         presence::{Activity, Profile},
         local_prefs::LocalPrefs,
         synced::{SettingsPatch, SyncedSettings},
@@ -45,13 +44,10 @@ pub trait AppHost: Sized + 'static {
     fn selected_channel(&self) -> Option<Id>;
 
     fn compose(&self) -> &phoenix_backend::state::compose::ComposeState;
-    fn compose_mut(&mut self) -> &mut phoenix_backend::state::compose::ComposeState;
 
     fn side(&self) -> &phoenix_backend::state::side::SideState;
-    fn side_mut(&mut self) -> &mut phoenix_backend::state::side::SideState;
 
     fn chat(&self) -> &Self::Chat;
-    fn chat_mut(&mut self) -> &mut Self::Chat;
     fn synced(&self) -> &SyncedSettings;
     fn local_prefs(&self) -> &LocalPrefs;
     fn member_user(&self, guild: Option<Id>, user: Id) -> Option<Cow<'_, User>>;
@@ -75,8 +71,6 @@ pub trait AppHost: Sized + 'static {
     fn action_toast(&mut self, req: ActionRequest, ok: Option<SharedString>, cx: &mut Context<Self>);
     fn close_modal(&mut self, cx: &mut Context<Self>);
     fn open_modal(&mut self, modal: Self::Modal, window: Option<&mut Window>, cx: &mut Context<Self>);
-    fn modal_open(&self) -> bool;
-    fn open_settings(&mut self, cx: &mut Context<Self>);
 
     fn start_edit(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>);
     fn delete_message(&mut self, msg: Id, cx: &mut Context<Self>);
@@ -111,7 +105,6 @@ pub trait AppHost: Sized + 'static {
     fn inline_markdown(&self, src: &str, base: gpui::Hsla, weight: gpui::FontWeight, font_px: f32, custom: bool) -> gpui::AnyElement;
 
     fn save_settings(&mut self, patch: SettingsPatch, cx: &mut Context<Self>);
-    fn parity_toast_request(&mut self, req: ParityRequest, ok: Option<SharedString>, cx: &mut Context<Self>);
 
     fn profile(&self, user: Id) -> Option<&Profile>;
     fn profile_mut(&mut self, user: Id) -> Option<&mut Profile>;

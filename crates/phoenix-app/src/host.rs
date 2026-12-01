@@ -6,7 +6,6 @@ pub use phoenix_host::{AppHost, Nav};
 use crate::{
     app::PhoenixApp,
     actions::{ActionRequest, channel::Dest},
-    commands::ParityRequest,
     backend::Backend,
     model::{Channel, Guild, Id, Presence, User},
     ui,
@@ -60,10 +59,6 @@ impl AppHost for PhoenixApp {
         &self.chat
     }
 
-    fn chat_mut(&mut self) -> &mut ui::chat::ChatState {
-        &mut self.chat
-    }
-
     fn synced(&self) -> &phoenix_backend::types::synced::SyncedSettings {
         &self.prefs.synced
     }
@@ -92,16 +87,8 @@ impl AppHost for PhoenixApp {
         &self.composing
     }
 
-    fn compose_mut(&mut self) -> &mut phoenix_backend::state::compose::ComposeState {
-        &mut self.composing
-    }
-
     fn side(&self) -> &phoenix_backend::state::side::SideState {
         &self.side
-    }
-
-    fn side_mut(&mut self) -> &mut phoenix_backend::state::side::SideState {
-        &mut self.side
     }
 
     fn prefs(&self) -> &ui::settings::Prefs {
@@ -278,14 +265,6 @@ impl AppHost for PhoenixApp {
         cx.notify();
     }
 
-    fn modal_open(&self) -> bool {
-        crate::actions::with_modal(|m| m.is_some())
-    }
-
-    fn open_settings(&mut self, cx: &mut Context<Self>) {
-        ui::settings::open(self, cx);
-    }
-
     fn start_edit(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>) {
         PhoenixApp::start_edit(self, msg, window, cx);
     }
@@ -409,17 +388,6 @@ impl AppHost for PhoenixApp {
 
     fn save_settings(&mut self, patch: ui::settings::SettingsPatch, cx: &mut Context<Self>) {
         ui::settings::save(self, patch, cx);
-    }
-
-    fn parity_toast_request(&mut self, req: ParityRequest, ok: Option<SharedString>, cx: &mut Context<Self>) {
-        self.parity_request(req, cx, move |a, r, cx| match r {
-            Ok(_) => {
-                if let Some(ok) = ok {
-                    a.parity_toast(ok, cx)
-                }
-            }
-            Err(e) => a.parity_toast(e.0, cx),
-        });
     }
 
     fn self_presence(&self) -> Presence {
