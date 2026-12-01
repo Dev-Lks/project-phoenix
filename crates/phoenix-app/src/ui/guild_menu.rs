@@ -29,6 +29,7 @@ fn render_items(items: Vec<crate::ui::context_menu::MenuItem>, top: f32, cx: &mu
             a.nav.guild_menu = false;
             cx.notify();
         }))
+        .child(outside_click_watch(cx))
         .child(
             div().absolute().top(px(top)).left_0().right_0().flex().justify_center().child(
                 div()
@@ -38,4 +39,29 @@ fn render_items(items: Vec<crate::ui::context_menu::MenuItem>, top: f32, cx: &mu
             ),
         )
         .into_any_element()
+}
+
+fn outside_click_watch(cx: &mut Context<PhoenixApp>) -> impl IntoElement {
+    let weak = cx.entity().downgrade();
+    gpui::canvas(
+        |b: gpui::Bounds<gpui::Pixels>, _, _| b,
+        move |sidebar, _, window, _| {
+            let weak = weak.clone();
+            window.on_mouse_event(move |ev: &gpui::MouseDownEvent, phase, _, cx| {
+                if phase != gpui::DispatchPhase::Bubble {
+                    return;
+                }
+                let _ = weak.update(cx, |a, cx| {
+                    if phoenix_nav_ui::header_menu::closes_on_mouse_down(a.nav.guild_menu, sidebar, ev.position) {
+                        a.nav.guild_menu = false;
+                        cx.notify();
+                    }
+                });
+            });
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
 }

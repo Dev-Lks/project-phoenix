@@ -86,6 +86,11 @@ fn close_popouts(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
     if ui::user_menu::close() || ui::voice_panel::close_popout() {
         return true;
     }
+    if phoenix_nav_ui::header_menu::closes_on_escape(app.nav.guild_menu) {
+        app.nav.guild_menu = false;
+        cx.notify();
+        return true;
+    }
     app.escape_header_popouts(cx)
 }
 
