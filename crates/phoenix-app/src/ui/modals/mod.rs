@@ -207,6 +207,12 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
         Some(Modal::GiftNitro(s)) => {
             f(s);
         }
+        Some(Modal::GuildNotify(s)) => {
+            f(s);
+        }
+        Some(Modal::CreatePoll(s)) => {
+            f(s);
+        }
         Some(Modal::ReportRaid(s)) => {
             f(s);
         }
@@ -358,7 +364,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             Modal::Privacy(p) => privacy::render_privacy(app, p, cx),
             Modal::Security(s) => privacy::render_security(s, cx),
             Modal::GuildNotify(s) => guild_notify::render(app, s, cx),
-            Modal::CreatePoll(s) => poll_create::render(app, s, cx),
+            Modal::CreatePoll(s) => poll_create::render(s, cx),
             Modal::GoLive(s) => go_live::render(app, s, cx),
             Modal::LeaveLink(s) => leave_link::render(s, cx),
             Modal::AcceptInvite(s) => accept_invite::render(app, s, cx),
