@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, Context, FontWeight, Hsla, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, Window, div, prelude::*};
 use phoenix_api::rest::stage::{PRIVACY_GUILD_ONLY, StageCall};
 
-use crate::actions::{ActionRequest, MUTE_MEMBERS};
+use crate::actions::ActionRequest;
 use crate::app::PhoenixApp;
 use crate::discord_backend::convert::sf;
 use crate::model::{Channel, ChannelKind, Id, VoiceFlags};
@@ -56,30 +56,6 @@ fn flags(u: Id) -> VoiceFlags {
     crate::ui::voice_panel::flags(u)
 }
 
-pub fn stage_channel(app: &PhoenixApp, ch: Id) -> Option<&Channel> {
-    app.channels.get(&ch).filter(|c| c.kind == ChannelKind::Stage)
-}
-
-fn perms(app: &PhoenixApp, ch: &Channel) -> u64 {
-    app.backend.channel_permissions(ch.id).unwrap_or_else(|| ch.guild.map_or(0, |g| app.backend.guild_permissions(g)))
-}
-
-pub fn can_mute(app: &PhoenixApp, ch: &Channel) -> bool {
-    has_all(perms(app, ch), MUTE_MEMBERS)
-}
-
-pub fn is_moderator(app: &PhoenixApp, ch: &Channel) -> bool {
-    has_all(perms(app, ch), STAGE_MODERATOR)
-}
-
-fn can_request(app: &PhoenixApp, ch: &Channel) -> bool {
-    has_all(perms(app, ch), REQUEST_TO_SPEAK)
-}
-
-pub fn speakers(ch: &Channel) -> Vec<Id> {
-    ch.voice_users.iter().copied().filter(|u| rts(flags(*u)) == Rts::OnStage).collect()
-}
-
 pub fn audience(app: &PhoenixApp, ch: &Channel) -> Vec<Id> {
     let mut v: Vec<(String, u64)> = ch
         .voice_users
@@ -90,15 +66,6 @@ pub fn audience(app: &PhoenixApp, ch: &Channel) -> Vec<Id> {
         .collect();
     v.sort();
     v.into_iter().map(|(_, u)| Id(u)).collect()
-}
-
-pub fn requests(ch: &Channel) -> Vec<Id> {
-    let users: Vec<(Id, VoiceFlags)> = ch.voice_users.iter().map(|u| (*u, flags(*u))).collect();
-    request_order(&users)
-}
-
-pub fn pending(ch: &Channel) -> usize {
-    ch.voice_users.iter().filter(|u| rts(flags(**u)) == Rts::Requested).count()
 }
 
 pub fn live(ch: &Channel) -> bool {
@@ -864,7 +831,7 @@ pub fn user_items(app: &PhoenixApp, ch: Id, user: Id, e: &gpui::Entity<PhoenixAp
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::actions::{ADMINISTRATOR, MANAGE_CHANNELS, MANAGE_ROLES};
+    use crate::actions::{ADMINISTRATOR, MANAGE_CHANNELS, MANAGE_ROLES, MUTE_MEMBERS};
 
     #[test]
     fn everyone_request_toggle_follows_the_client_overwrite_math() {
