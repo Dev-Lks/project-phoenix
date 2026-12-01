@@ -451,6 +451,55 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::open_invite_people(self, guild, cx)
     }
 
+    fn home_view(&self) -> phoenix_home_ui::state::HomeView {
+        self.nav.home
+    }
+
+    fn message_request_count(&self) -> u32 {
+        self.nav.message_requests.len() as u32
+    }
+
+    fn pending_friend_requests(&self) -> u32 {
+        self.nav.pending_requests()
+    }
+
+    fn premium_tier2(&self) -> bool {
+        self.backend.premium_tier2()
+    }
+
+    fn quest_row(&self) -> phoenix_nav_ui::dm_list::QuestRow {
+        let e = ui::quests_page::sidebar_entry(self.nav.quest_onboarding_dismissed);
+        phoenix_nav_ui::dm_list::QuestRow {
+            onboarding: e.onboarding,
+            hero_badge: e.hero_badge,
+            hero: e.hero.map(|h| phoenix_nav_ui::dm_list::QuestHero { image: h.image, tooltip: h.tooltip }),
+        }
+    }
+
+    fn mark_quest_hero_seen() {
+        ui::quests_page::mark_hero_seen()
+    }
+
+    fn open_home_view(&mut self, view: phoenix_home_ui::state::HomeView, cx: &mut Context<Self>) {
+        PhoenixApp::open_home_view(self, view, cx)
+    }
+
+    fn stub(&mut self, what: &str, cx: &mut Context<Self>) {
+        PhoenixApp::stub(self, what, cx)
+    }
+
+    fn dm_more_open() -> bool {
+        ui::extra_menus::opened() == Some(ui::extra_menus::Target::DmMore)
+    }
+
+    fn open_dm_more(pos: gpui::Point<gpui::Pixels>, window: &mut Window) {
+        ui::extra_menus::open(ui::extra_menus::Target::DmMore, pos, window)
+    }
+
+    fn open_group_dm_picker(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::open_group_dm_picker(self, cx)
+    }
+
     fn open_rail_menu(target: phoenix_nav_ui::rail_host::RailMenu, pos: gpui::Point<gpui::Pixels>, window: &mut Window) {
         use phoenix_nav_ui::rail_host::RailMenu;
         let t = match target {

@@ -48,5 +48,16 @@ pub trait RailHost: AppHost {
     fn toggle_guild_menu(&mut self, cx: &mut Context<Self>);
     fn open_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>);
+    fn home_view(&self) -> phoenix_home_ui::state::HomeView;
+    fn message_request_count(&self) -> u32;
+    fn pending_friend_requests(&self) -> u32;
+    fn premium_tier2(&self) -> bool;
+    fn quest_row(&self) -> crate::dm_list::QuestRow;
+    fn mark_quest_hero_seen();
+    fn open_home_view(&mut self, view: phoenix_home_ui::state::HomeView, cx: &mut Context<Self>);
+    fn stub(&mut self, what: &str, cx: &mut Context<Self>);
+    fn dm_more_open() -> bool;
+    fn open_dm_more(pos: Point<Pixels>, window: &mut Window);
+    fn open_group_dm_picker(&mut self, cx: &mut Context<Self>);
     fn open_rail_menu(target: RailMenu, pos: Point<Pixels>, window: &mut Window);
 }
