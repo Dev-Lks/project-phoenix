@@ -291,9 +291,9 @@ Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, 
 
 ### `phoenix-voice-ui`
 
-Voice and call UI components: call view layout, call toasts, activities, Go Live, voice effects and voice panel pieces. Main modules: `call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`.
+Voice and call UI components: call view layout, call toasts, activities, Go Live, voice effects and voice panel pieces. Main modules: `call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`, `panel_host.rs`, `panel_ui.rs`.
 
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Voice UI. [README](../crates/phoenix-voice-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Voice UI. Voice panel widgets sit behind `VoicePanelHost`. [README](../crates/phoenix-voice-ui/README.md)
 
 ### `phoenix-chat-ui`
 

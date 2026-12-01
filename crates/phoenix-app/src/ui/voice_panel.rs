@@ -1,43 +1,20 @@
-use crate::ui::tooltip::Tipped as _;
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, FontWeight, Hsla, IntoElement, MouseButton, ParentElement, Pixels, Point,
-    SharedString, Styled, Window, div, prelude::*, px, svg,
+    AnyElement, App, Bounds, Context, Div, Entity, Pixels, Point, SharedString, Window, div,
+    prelude::*, px,
 };
 
 use crate::app::PhoenixApp;
-use crate::assets::Icon;
-use crate::theme::{Palette, c, generated::idx, tok, z};
+use crate::model::{Channel, Id, User};
 
-fn t(i: usize) -> Hsla {
-    c(tok(i))
-}
-use crate::model::Id;
-use crate::icons::lottie_icons::Lottie;
-use crate::ui::context_menu::{self, MenuItem};
-use crate::ui::icon;
-use crate::ui::settings::voice::{NoiseMode, quick_mic_test, stop_quick_mic_test};
-use crate::voice::prefs::{prefs, update};
-use crate::voice::{Quality, VoiceStatus};
-
-thread_local! {
-    static USER_MENU: Cell<Option<(Id, Point<Pixels>)>> = const { Cell::new(None) };
-    static POPOUT: Cell<Option<Tab>> = const { Cell::new(None) };
-    static NOISE_POPOUT: Cell<Option<Id>> = const { Cell::new(None) };
-    static NOISE_ANCHOR: Cell<Option<gpui::Bounds<Pixels>>> = const { Cell::new(None) };
-    static AUDIO_MENU: RefCell<Option<AudioMenu>> = const { RefCell::new(None) };
-    static AUDIO_FULL: Cell<bool> = const { Cell::new(false) };
-    static AUDIO_GROUP: Cell<[Option<gpui::Bounds<Pixels>>; 2]> = const { Cell::new([None; 2]) };
-    static CAMERA_MENU: RefCell<Option<(Point<Pixels>, Vec<String>)>> = const { RefCell::new(None) };
-}
-
+pub use crate::voice::prefs::PROFILE_STUDIO;
 pub use phoenix_backend::voice_flags::{channel_has_video, flags, set_flags};
 pub use phoenix_voice_ui::panel::*;
+pub use phoenix_voice_ui::panel_host::VoicePanelHost;
+pub use phoenix_voice_ui::panel_ui::*;
 pub use phoenix_voice_ui::panel_view::*;
-
-type AudioMenu = (Audio, Point<Pixels>, Vec<String>);
 
 thread_local! {
     static ENLARGE: Cell<Option<bool>> = const { Cell::new(None) };
@@ -45,7 +22,10 @@ thread_local! {
 }
 
 pub fn set_target_size_experiment(list: &[(u32, i64)]) {
-    let on = phoenix_api::rest::experiments::bucket(list, phoenix_api::rest::experiments::A11Y_TARGET_SIZE) >= 1;
+    let on = phoenix_api::rest::experiments::bucket(
+        list,
+        phoenix_api::rest::experiments::A11Y_TARGET_SIZE,
+    ) >= 1;
     ENLARGE.with(|e| e.set(Some(on)));
 }
 
@@ -70,256 +50,21 @@ pub fn enlarge_targets(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
     false
 }
 
-pub fn panel_button(id: impl Into<gpui::ElementId>, glyph: AnyElement, red: bool) -> gpui::Stateful<gpui::Div> {
-    let id: gpui::ElementId = id.into();
-    let key = crate::ui::states::key(("panel-btn", id.to_string(), red));
-    let (rest, hover) = if red {
-        (t(idx::OPACITY_RED_12), t(idx::OPACITY_RED_24))
-    } else {
-        (gpui::transparent_black(), t(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))
-    };
-    crate::ui::states::track(div().id(id), key)
-        .relative()
-        .child(crate::ui::states::fade_layer(key, rest, hover, 200, crate::ui::states::EASE, 8.))
-        .size(z(32.))
-        .flex_none()
-        .rounded(z(8.))
-        .when(crate::theme::high_contrast(), |d| {
-            d.border_1().border_color(if red { t(idx::OPACITY_RED_52) } else { gpui::transparent_black() })
-        })
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .group("panel-btn")
-        .child(div().relative().child(glyph))
-        .map(|d| crate::ui::focus_ring::ring_inset_edges(d, key, 8., -1., -1., 1., 1.))
-}
-
-pub fn panel_key(id: &str, red: bool) -> u64 {
-    crate::ui::states::key(("panel-btn", gpui::ElementId::from(SharedString::from(id.to_owned())).to_string(), red))
-}
-
-pub fn lottie_glyph(key: u64, kind: Lottie, on: bool, red: bool, fallback: impl FnOnce() -> AnyElement) -> AnyElement {
-    let rest = t(if red { idx::ICON_FEEDBACK_CRITICAL } else { idx::ICON_SUBTLE });
-    let hover = if red { rest } else { t(idx::INTERACTIVE_TEXT_HOVER) };
-    crate::ui::hover_icon::icon(key, kind, on, 20. * crate::theme::zoom(), (rest, hover), fallback)
-}
-
-pub fn panel_glyph(i: Icon, red: bool) -> AnyElement {
-    let g = icon(i, 20. * crate::theme::zoom(), t(if red { idx::ICON_FEEDBACK_CRITICAL } else { idx::ICON_SUBTLE }));
-    if red { g.into_any_element() } else { g.group_hover("panel-btn", |s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER))).into_any_element() }
-}
-
-pub fn audio_button(
-    kind: Audio,
-    i: Icon,
-    red: bool,
-    tip: SharedString,
-    on_click: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static,
-    cx: &mut Context<PhoenixApp>,
-) -> AnyElement {
-    let group: SharedString = format!("audio-{kind:?}").into();
-    let base = |d: gpui::Stateful<gpui::Div>| {
-        d.h(z(32.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .when(red, |d| d.bg(t(idx::OPACITY_RED_12)).hover(|s| s.bg(t(idx::OPACITY_RED_24))))
-            .when(!red, |d| {
-                d.group_hover(group.clone(), |s| s.bg(t(idx::BACKGROUND_MOD_MUTED)))
-                    .hover(|s| s.bg(t(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
-            })
-    };
-    let open = AUDIO_MENU.with(|m| m.borrow().as_ref().is_some_and(|(k, _, _)| *k == kind));
-    let hk = crate::ui::states::key(("audio-btn", format!("{kind:?}")));
-    let lottie = match kind {
-        Audio::Mic => Lottie::Mute,
-        Audio::Deafen => Lottie::Deafen,
-    };
-    div()
-        .group(group.clone())
-        .relative()
-        .flex()
-        .flex_none()
-        .gap(z(1.))
-        .child(
-            gpui::canvas(
-                move |b, _, _| {
-                    AUDIO_GROUP.with(|g| {
-                        let mut all = g.get();
-                        all[kind as usize] = Some(b);
-                        g.set(all);
-                    })
-                },
-                |_, _, _, _| {},
-            )
-            .absolute()
-            .size_full(),
-        )
-        .child(
-            base(crate::ui::states::track(div().id(SharedString::from(format!("audio-btn-{kind:?}"))), hk))
-                .when(crate::ui::a11y::on(), |d| {
-                    d.role(gpui::Role::Switch)
-                        .aria_label(match kind {
-                            Audio::Mic => crate::t!("a11y.mute"),
-                            Audio::Deafen => crate::t!("a11y.deafen"),
-                        })
-                        .aria_toggled(if red { gpui::Toggled::True } else { gpui::Toggled::False })
-                })
-                .w(z(32.))
-                .rounded_l(z(8.))
-                .child(lottie_glyph(hk, lottie, red, red, || panel_glyph(i, red)))
-                .tip(tip)
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |_, ev: &gpui::MouseDownEvent, _, cx| {
-                        let at = AUDIO_GROUP.with(|g| g.get()[kind as usize]).map_or(ev.position, |b| gpui::point(b.origin.x, b.origin.y - z(4.)));
-                        toggle_audio_menu(kind, at);
-                        cx.notify();
-                    }),
-                )
-                .on_click(cx.listener(move |a, _, _, cx| on_click(a, cx))),
-        )
-        .child(
-            base(div().id(SharedString::from(format!("audio-chev-{kind:?}"))))
-                .when(crate::ui::a11y::on(), |d| {
-                    d.role(gpui::Role::Button).aria_label(match kind {
-                        Audio::Mic => crate::t!("voice.input_options"),
-                        Audio::Deafen => crate::t!("voice.output_options"),
-                    })
-                })
-                .w(z(16.))
-                .rounded_r(z(8.))
-                .when(open && !red, |d| d.bg(t(idx::BACKGROUND_MOD_MUTED)))
-                .child(
-                    gpui::svg()
-                        .path(crate::icons::path(if open { "chevron-up" } else { "chevron" }))
-                        .size(z(16.))
-                        .flex_none()
-                        .text_color(t(if red { idx::ICON_FEEDBACK_CRITICAL } else { idx::ICON_SUBTLE })),
-                )
-                .tip(match kind {
-                    Audio::Mic => crate::t!("voice.input_options"),
-                    Audio::Deafen => crate::t!("voice.output_options"),
-                })
-                .on_click(cx.listener(move |_, ev: &gpui::ClickEvent, _, cx| {
-                    let at = AUDIO_GROUP.with(|g| g.get()[kind as usize]).map_or(ev.position(), |b| gpui::point(b.origin.x, b.origin.y - z(4.)));
-                    toggle_audio_menu(kind, at);
-                    cx.notify();
-                })),
-        )
-        .into_any_element()
-}
-
-pub fn toggle_audio_menu(kind: Audio, pos: Point<Pixels>) {
-    let now = AUDIO_MENU.with(|m| m.borrow().as_ref().map(|(k, _, _)| *k));
-    let next = (now != Some(kind)).then(|| {
-        let (inputs, outputs) = crate::voice::call::devices();
-        (kind, pos, if kind == Audio::Mic { inputs } else { outputs })
-    });
-    AUDIO_MENU.with(|m| *m.borrow_mut() = next);
-    AUDIO_FULL.with(|f| f.set(false));
-}
-
-pub fn toggle_call_audio_menu(pos: Point<Pixels>) {
-    toggle_audio_menu(Audio::Mic, pos);
-    AUDIO_FULL.with(|f| f.set(true));
-}
-
-pub use crate::voice::prefs::PROFILE_STUDIO;
-
-fn device_submenu(kind: Audio, devices: Vec<String>) -> MenuItem {
-    let current = {
-        let p = prefs().lock();
-        if kind == Audio::Mic { p.input_device.clone() } else { p.output_device.clone() }
-    };
-    let mut list = vec![MenuItem::radio(crate::t!("voice.default"), current.is_none(), move |_, _, _| {
-        update(move |p| if kind == Audio::Mic { p.input_device = None } else { p.output_device = None }, true)
-    })];
-    for d in devices {
-        let on = current.as_deref() == Some(d.as_str());
-        let name = d.clone();
-        list.push(MenuItem::radio(d, on, move |_, _, _| {
-            let name = name.clone();
-            update(move |p| if kind == Audio::Mic { p.input_device = Some(name) } else { p.output_device = Some(name) }, true)
-        }));
-    }
-    MenuItem::Submenu {
-        label: if kind == Audio::Mic { crate::t!("voice.input_device_menu") } else { crate::t!("voice.output_device_menu") },
-        items: list,
-        icon: None,
-        subtext: Some(current.map(Into::into).unwrap_or_else(|| crate::t!("voice.default"))),
-        danger: false,
-        on_click: None,
-    }
-}
-
-fn profile_submenu() -> MenuItem {
-    let now = prefs().lock().audio_profile.min(2);
-    let items = PROFILES
-        .iter()
-        .enumerate()
-        .map(|(i, k)| {
-            MenuItem::radio(crate::t!(*k), now == i as u32, move |_, _, _| {
-                update(move |p| p.audio_profile = i as u32, true)
-            })
-        })
-        .collect();
-    MenuItem::Submenu { label: crate::t!("voice.input_profile_menu"), items, icon: None, subtext: Some(crate::t!(PROFILES[now as usize])), danger: false, on_click: None }
-}
-
-fn volume_row(kind: Audio, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let vol_now = {
-        let p = prefs().lock();
-        if kind == Audio::Mic { p.input_volume } else { p.output_volume }
-    };
-    let max = if kind == Audio::Mic { 100 } else { 200 };
-    let frac = (vol_now as f32 / max as f32).clamp(0., 1.);
-    div()
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .p(z(8.))
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .font_weight(gpui::FontWeight::MEDIUM)
-                .text_color(t(idx::TEXT_STRONG))
-                .child(if kind == Audio::Mic { crate::t!("voice.input_volume_menu") } else { crate::t!("voice.output_volume_menu") }),
-        )
-        .child(div().px(z(8.)).mt(z(-4.)).child(crate::ui::settings::voice::slider(
-            if kind == Audio::Mic { "menu-input-volume" } else { "menu-output-volume" },
-            frac,
-            format!("{vol_now}%").into(),
-            Some((tok(idx::SLIDER_INDICATOR_BACKGROUND), tok(idx::SLIDER_TRACK_BACKGROUND))),
-            Rc::new(move |_, f, done, _| {
-                let v = (f * max as f32).round() as u32;
-                update(move |p| if kind == Audio::Mic { p.input_volume = v } else { p.output_volume = v }, done);
-            }),
-            cx,
-        )))
-        .pb(z(4.))
-        .into_any_element()
-}
-
-fn meter_row() -> AnyElement {
-    let level = crate::ui::settings::voice::live_level();
-    div()
-        .flex()
-        .flex_col()
-        .child(div().p(z(8.)).text_size(z(14.)).line_height(z(18.)).font_weight(gpui::FontWeight::MEDIUM).text_color(t(idx::TEXT_STRONG)).child(crate::t!("voice.input_level_menu")))
-        .child(div().mt(z(-4.)).mx(z(6.)).mb(z(16.)).flex().child(crate::ui::settings::voice::meter_bar(level.map_or(crate::ui::settings::voice::DB_MIN, |(db, _)| db), level.is_some(), 28., idx::BACKGROUND_SURFACE_HIGHER)))
-        .when(level.is_some(), |d| d.child(gpui::canvas(|_, _, _| {}, |_, _, w, _| w.request_animation_frame()).size_0()))
-        .into_any_element()
+pub fn close_popout() -> bool {
+    phoenix_voice_ui::panel_ui::close_popout::<PhoenixApp>()
 }
 
 pub fn media_failure_modal(failure: &crate::voice::MediaFailure, screen: bool) {
-    let title = if screen { crate::t!("golive.unavailable") } else { crate::t!("voice.camera_start_failed") };
+    let title = if screen {
+        crate::t!("golive.unavailable")
+    } else {
+        crate::t!("voice.camera_start_failed")
+    };
     let (title, body) = match failure {
-        crate::voice::MediaFailure::NoDevice => (crate::t!("voice.camera_unavailable"), crate::t!("voice.no_camera_detected")),
+        crate::voice::MediaFailure::NoDevice => (
+            crate::t!("voice.camera_unavailable"),
+            crate::t!("voice.no_camera_detected"),
+        ),
         crate::voice::MediaFailure::NoFfmpeg => (title, crate::t!("voice.ffmpeg_missing")),
         crate::voice::MediaFailure::Other(e) => (title, SharedString::from(e.clone())),
     };
@@ -341,973 +86,176 @@ pub fn media_failure_modal(failure: &crate::voice::MediaFailure, screen: bool) {
     );
 }
 
-pub fn toggle_camera_menu(pos: Point<Pixels>) {
-    let open = CAMERA_MENU.with(|m| m.borrow().is_some());
-    let next = (!open).then(|| (pos, crate::ui::settings::voice::cameras()));
-    CAMERA_MENU.with(|m| *m.borrow_mut() = next);
-}
-
-pub fn camera_menu_open() -> bool {
-    CAMERA_MENU.with(|m| m.borrow().is_some())
-}
-
-fn camera_menu(pos: Point<Pixels>, cams: Vec<String>, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let e = cx.entity();
-    let dismiss: context_menu::Dismiss = Rc::new(move |_: &mut Window, cx: &mut App| {
-        CAMERA_MENU.with(|m| *m.borrow_mut() = None);
-        e.update(cx, |_, cx| cx.notify());
-    });
-    let current = prefs().lock().camera_device.clone();
-    let on = picked_camera(&cams, current.as_deref());
-    let mut items: Vec<MenuItem> = Vec::new();
-    if cams.is_empty() {
-        items.push(MenuItem::disabled(crate::t!("voice.no_video"), None));
+impl VoicePanelHost for PhoenixApp {
+    fn self_mic_muted(&self) -> bool {
+        self.vc.mic_muted
     }
-    for (i, name) in cams.into_iter().enumerate() {
-        let e = cx.entity();
-        let pick = name.clone();
-        items.push(MenuItem::radio(name, on == Some(i), move |_, _, cx: &mut App| {
-            CAMERA_MENU.with(|m| *m.borrow_mut() = None);
-            let pick = pick.clone();
-            update(|p| p.camera_device = Some(pick.clone()), true);
-            e.update(cx, |a, cx| {
-                drop(a.backend.voice_control(crate::voice::VoiceControl::SetCameraDevice(Some(pick))));
-                cx.notify();
-            });
-        }));
+
+    fn self_deafened(&self) -> bool {
+        self.vc.deafened
     }
-    items.push(MenuItem::Separator);
-    let e = cx.entity();
-    items.push(MenuItem::action(crate::t!("voice.video_settings"), Some(crate::icons::path("gear")), move |_, _, cx| {
-        CAMERA_MENU.with(|m| *m.borrow_mut() = None);
-        e.update(cx, |a, cx| {
-            crate::ui::settings::open(a, cx);
-            if let Some(s) = a.settings.as_mut() {
-                s.page = crate::ui::settings::Page::VoiceVideo;
-            }
-        });
-    }));
-    context_menu::render_anchored(pos - gpui::point(px(0.), px(12.)), gpui::Anchor::BottomLeft, items, dismiss)
-}
 
-pub fn audio_menu_open(kind: Audio) -> bool {
-    AUDIO_MENU.with(|m| m.borrow().as_ref().is_some_and(|(k, _, _)| *k == kind))
-}
-
-fn audio_menu(kind: Audio, pos: Point<Pixels>, devices: Vec<String>, deafened: bool, in_voice: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let e = cx.entity();
-    let dismiss: context_menu::Dismiss = Rc::new(move |_: &mut Window, cx: &mut App| {
-        AUDIO_MENU.with(|m| *m.borrow_mut() = None);
-        e.update(cx, |_, cx| cx.notify());
-    });
-    let full = kind == Audio::Mic && AUDIO_FULL.with(Cell::get);
-    let e = cx.entity();
-    let ptt = (kind == Audio::Mic).then(|| {
-        let p = prefs().lock();
-        p.ptt_key.as_ref().map(|_| (p.input_mode == crate::voice::prefs::InputMode::PushToTalk, p.audio_profile == PROFILE_STUDIO))
-    });
-    let mut items = vec![device_submenu(kind, devices)];
-    if kind == Audio::Mic {
-        items.push(profile_submenu());
+    fn toggle_self_mute(&mut self) {
+        self.vc.mic_muted = !self.vc.mic_muted;
+        crate::voice::sync_self_state(self);
     }
-    if full {
-        items.push(device_submenu(Audio::Deafen, crate::voice::call::devices().1));
+
+    fn toggle_self_deafen(&mut self) {
+        self.vc.deafened = !self.vc.deafened;
+        crate::voice::sync_self_state(self);
     }
-    items.push(MenuItem::Separator);
-    items.push(MenuItem::Custom(volume_row(kind, cx)));
-    if full || (kind == Audio::Mic && in_voice) {
-        items.push(MenuItem::Custom(meter_row()));
+
+    fn call_members<'a>(&'a self, channel: &'a Channel) -> &'a [Id] {
+        crate::ui::call_view::members(self, channel)
     }
-    if full {
-        items.push(MenuItem::Custom(volume_row(Audio::Deafen, cx)));
+
+    fn channel_label(&self, channel: &Channel) -> SharedString {
+        crate::ui::dm_profile_panel::channel_name(self, channel)
+            .to_string()
+            .into()
     }
-    items.push(MenuItem::Separator);
-    if let Some(Some((on, studio))) = ptt {
-        if studio {
-            items.push(MenuItem::Disabled { label: crate::t!("voice.ptt_menu"), icon: None });
-        } else {
-            items.push(MenuItem::check(crate::t!("voice.ptt_menu"), on, move |_, _, _| {
-                update(move |p| p.input_mode = ptt_toggled(on), true)
-            }));
-        }
+
+    fn profile_popout_user(&self) -> Option<Id> {
+        self.people.popout.as_ref().map(|p| p.user)
     }
-    if full {
-        let d = cx.entity();
-        items.push(MenuItem::check(crate::t!("voice.deafen"), deafened, move |_, _, cx: &mut App| {
-            d.update(cx, |a, cx| {
-                a.vc.deafened = !a.vc.deafened;
-                crate::voice::sync_self_state(a);
-                cx.notify();
-            })
-        }));
+
+    fn voice_user_label(&self, user: Id) -> AnyElement {
+        crate::ui::emoji_text::label(crate::ui::sidebar::voice_user_name(self, user), 14.)
     }
-    items.push(MenuItem::action(crate::t!("voice.voice_settings"), Some(crate::icons::path("gear")), move |_, _, cx| {
-        AUDIO_MENU.with(|m| *m.borrow_mut() = None);
-        e.update(cx, |a, cx| {
-            crate::ui::settings::open(a, cx);
-            if let Some(s) = a.settings.as_mut() {
-                s.page = crate::ui::settings::Page::VoiceVideo;
-            }
-        });
-    }));
-    if full {
-        return context_menu::render_anchored(pos - gpui::point(px(0.), px(8.)), gpui::Anchor::BottomCenter, items, dismiss);
+
+    fn enlarge_targets(&self, cx: &mut Context<Self>) -> bool {
+        enlarge_targets(self, cx)
     }
-    context_menu::render_anchored(pos, gpui::Anchor::BottomLeft, items, dismiss)
-}
 
-fn toggle_advanced_noise_suppression(p: &mut crate::voice::prefs::VoicePrefs) {
-    if p.audio_profile == crate::voice::prefs::PROFILE_CUSTOM {
-        let next = if NoiseMode::effective(p) == NoiseMode::Rnnoise { NoiseMode::Standard } else { NoiseMode::Rnnoise };
-        next.apply(p);
+    fn soundboard_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        crate::ui::pickers::soundboard::panel_button(self, cx)
     }
-}
 
-pub fn ptt_toggled(on: bool) -> crate::voice::prefs::InputMode {
-    use crate::voice::prefs::InputMode;
-    if on { InputMode::VoiceActivity } else { InputMode::PushToTalk }
-}
-
-fn action_button(id: &'static str, path: &'static str, label: SharedString, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let hk = crate::ui::states::key(id);
-    let fg = t(idx::CONTROL_SECONDARY_TEXT_DEFAULT);
-    crate::ui::states::track(div().id(id), hk)
-        .flex_1()
-        .min_w_0()
-        .h(z(32.))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(Palette::BORDER_MUTED))
-        .bg(t(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
-        .hover(|s| s.bg(t(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
-        .cursor_pointer()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(crate::ui::hover_icon::icon(hk, Lottie::Activities, false, 20. * crate::theme::zoom(), (fg, fg), || {
-            asset_icon(path, 20. * crate::theme::zoom(), fg).into_any_element()
-        }))
-        .tip(label)
-        .on_click(cx.listener(move |a, _, _, cx| {
-            crate::ui::hover_icon::clicked(hk);
-            crate::ui::chat::app_launcher::open_activities(a, cx)
-        }))
-}
-
-fn camera_button(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let on = flags(app.me.id).video;
-    let (bg, hover, fg) = if on {
-        (t(idx::OPACITY_GREEN_12), t(idx::OPACITY_GREEN_24), t(idx::GREEN_300))
-    } else {
-        (t(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT), t(idx::CONTROL_SECONDARY_BACKGROUND_HOVER), t(idx::CONTROL_SECONDARY_TEXT_DEFAULT))
-    };
-    let hk = crate::ui::states::key("voice-camera");
-    crate::ui::states::track(div().id("voice-camera"), hk)
-        .flex_1()
-        .min_w_0()
-        .h(z(32.))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(Palette::BORDER_MUTED))
-        .bg(bg)
-        .hover(move |s| s.bg(hover))
-        .cursor_pointer()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(crate::ui::hover_icon::icon(hk, Lottie::Camera, on, 20. * crate::theme::zoom(), (fg, fg), || {
-            asset_icon(if on { CAMERA } else { "icons/call/camera-off.svg" }, 20. * crate::theme::zoom(), fg).into_any_element()
-        }))
-        .tip(if on { crate::t!("voice.camera_off") } else { crate::t!("voice.camera_on") })
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(|_, ev: &gpui::MouseDownEvent, _, cx| {
-                toggle_camera_menu(ev.position);
-                cx.notify();
-            }),
-        )
-        .on_click(cx.listener(move |a, _, _, cx| {
-            crate::ui::camera_preview::set_camera(a, !on, cx);
-        }))
-}
-
-fn screen_button(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let on = crate::ui::go_live::live(app);
-    let (bg, hover, fg) = if on {
-        (t(idx::OPACITY_GREEN_12), t(idx::OPACITY_GREEN_24), t(idx::GREEN_300))
-    } else {
-        (t(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT), t(idx::CONTROL_SECONDARY_BACKGROUND_HOVER), t(idx::CONTROL_SECONDARY_TEXT_DEFAULT))
-    };
-    let hk = crate::ui::states::key("voice-screen");
-    crate::ui::states::track(div().id("voice-screen"), hk)
-        .flex_1()
-        .min_w_0()
-        .h(z(32.))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(Palette::BORDER_MUTED))
-        .bg(bg)
-        .hover(move |s| s.bg(hover))
-        .cursor_pointer()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(crate::ui::hover_icon::icon(hk, Lottie::Stream, on, 20. * crate::theme::zoom(), (fg, fg), || {
-            asset_icon(SCREEN, 20. * crate::theme::zoom(), fg).into_any_element()
-        }))
-        .tip(crate::ui::go_live::label(app))
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(move |_, _, _, cx| {
-                if on {
-                    crate::ui::call_menus::toggle(crate::ui::call_menus::TrayMenu::Streams);
-                    cx.notify();
-                }
-            }),
-        )
-        .on_click(cx.listener(|a, _, _, cx| crate::ui::go_live::toggle(a, cx)))
-}
-
-pub fn self_speaking_ring(app: &PhoenixApp) -> Option<AnyElement> {
-    app.vc.voice_channel?;
-    let me = app.me.id;
-    let soundboard = crate::voice::soundboard::is_user_playing(me);
-    self_ring_inset(app.voice.is_speaking(me), soundboard).map(|inset| self_speaking_overlay(inset, soundboard))
-}
-
-pub fn voice_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let ch = app.vc.voice_channel.and_then(|v| app.channels.get(&v));
-    let guild = ch
-        .and_then(|c| c.guild)
-        .and_then(|g| app.guilds.iter().find(|x| x.id == g))
-        .map(|g| g.name.clone())
-        .unwrap_or_default();
-    let name = ch.map(|c| crate::ui::dm_profile_panel::channel_name(app, c).to_string()).unwrap_or_default();
-    let label: SharedString = if guild.is_empty() { name.into() } else { format!("{name} / {guild}").into() };
-    let v = &app.voice;
-    const OK: (usize, usize) = (idx::TEXT_FEEDBACK_POSITIVE, idx::BACKGROUND_FEEDBACK_MOD_POSITIVE);
-    const WARN: (usize, usize) = (idx::TEXT_FEEDBACK_WARNING, idx::BACKGROUND_FEEDBACK_MOD_WARNING);
-    const BAD: (usize, usize) = (idx::TEXT_FEEDBACK_CRITICAL, idx::BACKGROUND_FEEDBACK_MOD_CRITICAL);
-    let (key, kind) = v.status.label(channel_has_video(ch.map_or(&[][..], |c| crate::ui::call_view::members(app, c))));
-    let title = crate::t!(key);
-    let (fg, bg) = match kind {
-        crate::voice::StatusKind::Connected => match v.quality() {
-            Quality::Fair => WARN,
-            Quality::Bad => BAD,
-            _ => OK,
-        },
-        crate::voice::StatusKind::Connecting => WARN,
-        crate::voice::StatusKind::Error => BAD,
-    };
-    let color = t(fg);
-    let ping: SharedString = match (v.ping_ms, &v.last_error) {
-        (_, Some(e)) if matches!(v.status, VoiceStatus::Failed | VoiceStatus::NoRoute) => e.clone().into(),
-        (Some(p), _) => crate::t!("voice.ping", p = p),
-        (None, _) => crate::t!("voice.waiting_server"),
-    };
-    let noise = NoiseMode::effective(&prefs().lock()) == NoiseMode::Rnnoise;
-    let noise_available = voice_status_has_noise_popout(app);
-    let noise_open = noise_popout_open(app);
-    let enlarge = enlarge_targets(app, cx);
-    let bx = panel_box(enlarge);
-    let rtc_channel = app.vc.voice_channel;
-    let entity = cx.entity();
-    let states: Vec<AnyElement> = if app.prefs.local.flag(SHOW_VOICE_STATES, false) {
-        ch.map(|c| c.voice_users.clone()).unwrap_or_default().into_iter().map(|u| voice_user_row(app, &entity, u)).collect()
-    } else {
-        Vec::new()
-    };
-    div()
-        .id("rtc-panel")
-        .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
-            if let Some(id) = rtc_channel {
-                cx.stop_propagation();
-                crate::ui::nav_menus::open(crate::ui::nav_menus::Target::RtcChannel(id), ev.position, w);
-            }
-        })
-        .flex_none()
-        .border_b_1()
-        .border_color(c(Palette::BORDER_MUTED))
-        .px(z(12.))
-        .pt(z(bx.pad_top))
-        .pb(z(bx.pad_bottom))
-        .flex()
-        .flex_col()
-        .gap(z(bx.gap))
-        .child(
-            div()
-                .when(!enlarge, |d| d.h(z(32.)).items_center())
-                .when(enlarge, |d| d.items_start())
-                .flex()
-                .gap(z(4.))
-                .child(
-                    div()
-                        .id("voice-status")
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .when(!enlarge, |d| d.items_center())
-                        .when(enlarge, |d| d.items_start())
-                        .gap(z(8.))
-                        .cursor_pointer()
-                        .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(ping.clone()).build(window, cx))
-                        .on_click(cx.listener(|_, _, _, cx| {
-                            POPOUT.with(|p| p.set(if p.get().is_some() { None } else { Some(Tab::Connection) }));
-                            cx.notify();
-                        }))
-                        .child(div().flex_none().mt(z(bx.ping_top)).child(large_ping(v.quality(), t(bg))))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .mt(z(bx.label_top))
-                                .when(enlarge, |d| d.pb(z(1.)))
-                                .flex()
-                                .flex_col()
-                                .child(
-                                    div()
-                                        .h(z(bx.label_h))
-                                        .pt(z(bx.label_h - 20.))
-                                        .flex()
-                                        .items_center()
-                                        .gap(z(4.))
-                                        .child(
-                                            div()
-                                                .text_size(z(16.))
-                                                .line_height(z(20.))
-                                                .font_weight(FontWeight::MEDIUM)
-                                                .text_color(color)
-                                                .text_ellipsis()
-                                                .child(title),
-                                        )
-                                )
-                                .child(
-                                    div()
-                                        .id("voice-channel-link")
-                                        .debug_selector(|| "voice-channel-link".to_owned())
-                                        .text_size(z(12.))
-                                        .line_height(z(16.))
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(c(Palette::TEXT_MUTED))
-                                        .text_ellipsis()
-                                        .hover(|s| s.underline())
-                                        .on_click(cx.listener(|a, _, _, cx| {
-                                            cx.stop_propagation();
-                                            a.open_voice_channel(cx);
-                                        }))
-                                        .child(label),
-                                ),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .mt(z(bx.buttons_top))
-                        .gap(z(4.))
-                        .child(
-                            panel_button(
-                                "voice-noise",
-                                lottie_glyph(panel_key("voice-noise", false), Lottie::Krisp, noise, false, || {
-                                    asset_icon(if noise { NOISE } else { NOISE_OFF }, 20. * crate::theme::zoom(), t(idx::ICON_SUBTLE)).into_any_element()
-                                }),
-                                false,
-                            )
-                            .when(noise_available, |button| {
-                                button
-                                    .role(gpui::Role::Button)
-                                    .aria_label(crate::t!("voice.noise"))
-                                    .aria_expanded(noise_open)
-                                    .child(
-                                        gpui::canvas(
-                                            |bounds, window, _| {
-                                                let previous = NOISE_ANCHOR.with(|anchor| anchor.replace(Some(bounds)));
-                                                if previous != Some(bounds) && NOISE_POPOUT.with(Cell::get).is_some() {
-                                                    window.on_next_frame(|window, _| window.refresh());
-                                                }
-                                            },
-                                            |_, _, _, _| {},
-                                        )
-                                        .absolute()
-                                        .size_full(),
-                                    )
-                                    .tip(crate::t!("voice.noise"))
-                                    .on_click(cx.listener(|app, _, _, cx| {
-                                        if !close_noise_popout() && voice_status_has_noise_popout(app) {
-                                            POPOUT.with(|open| open.set(None));
-                                            NOISE_POPOUT.with(|open| open.set(app.vc.voice_channel));
-                                        }
-                                        cx.notify();
-                                    }))
-                            })
-                            .when(!noise_available, |button| button.cursor(gpui::CursorStyle::OperationNotAllowed)),
-                        )
-                        .child(
-                            panel_button(
-                                "hangup",
-                                lottie_glyph(panel_key("hangup", false), Lottie::Disconnect, false, false, || panel_glyph(Icon::PhoneHangup, false)),
-                                false,
-                            )
-                                .tip(crate::t!("voice.disconnect"))
-                                .on_click(cx.listener(|a, _, _, cx| a.join_voice(None, cx))),
-                        ),
-                ),
-        )
-        .child(
-            div()
-                .flex()
-                .gap(z(8.))
-                .child(camera_button(app, cx))
-                .child(screen_button(app, cx))
-                .child(action_button("voice-activity", ACTIVITY, crate::t!("voice.start_activity"), cx))
-                .child(crate::ui::pickers::soundboard::panel_button(app, cx)),
-        )
-        .when(!states.is_empty(), |d| d.child(div().flex().flex_col().children(states)))
-}
-
-pub fn voice_user_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, user: Id) -> AnyElement {
-    let u = app.users.get(&user);
-    let me = user == app.me.id;
-    let in_call = app.vc.voice_channel.is_some_and(|ch| app.channels.get(&ch).is_some_and(|c| crate::ui::call_view::members(app, c).contains(&user)));
-    let local_muted = !me && prefs().lock().user(user).muted;
-    let speaking = app.voice.is_speaking(user) && !local_muted;
-    let mut f = flags(user);
-    if me && app.voice.status != crate::voice::VoiceStatus::Idle {
-        f.self_mute = app.vc.mic_muted;
-        f.self_deaf = app.vc.deafened;
+    fn voice_row_stream_preview(&self, user: Id, entity: Entity<Self>) -> Option<AnyElement> {
+        crate::ui::voice_row::stream_preview(self, user, entity)
     }
-    let state = t(idx::CHANNELS_DEFAULT);
-    let red = t(idx::ICON_FEEDBACK_CRITICAL);
-    let tag = u.and_then(|u| u.tag.clone());
-    let e2 = entity.clone();
-    let selected = app.people.popout.as_ref().is_some_and(|p| p.user == user);
-    let guild = app.sel.guild;
-    let name_color = if speaking || selected { t(idx::INTERACTIVE_TEXT_ACTIVE) } else { state };
-    div()
-        .id(("voice-user-row", user.0))
-        .group("voice-user-row")
-        .cursor_pointer()
-        .child(
-            gpui::canvas(move |b, _, _| crate::ui::voice_row::record(user, b), |_, _, _, _| {})
-                .absolute()
-                .size_full(),
-        )
-        .ml(z(38.))
-        .mr(z(8.))
-        .h(z(32.))
-        .px(z(10.))
-        .rounded(z(8.))
-        .flex()
-        .items_center()
-        .gap(z(8.))
-        .relative()
-        .when(selected, |d| d.bg(t(idx::INTERACTIVE_BACKGROUND_SELECTED)))
-        .when(!selected, |d| d.hover(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER))))
-        .active(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
-        .on_click(move |ev, window, cx| {
-            let at = crate::ui::voice_row::popout_anchor(user, ev.position());
-            e2.update(cx, |a, cx| a.open_profile(user, guild, at, window, cx));
-        })
-        .on_hover({
-            let e = entity.clone();
-            move |h: &bool, _, cx| {
-                if crate::ui::voice_row::set_stream_hover(user, *h) {
-                    let hovered = *h;
-                    e.update(cx, |a, cx| {
-                        if hovered
-                            && flags(user).stream
-                            && let Some(k) = crate::ui::call_view::stream_key_in(a, user)
-                        {
-                            crate::ui::voice_row::fetch_preview(a, k, cx);
-                        }
-                        cx.notify()
-                    });
-                }
-            }
-        })
-        .children(crate::ui::voice_row::stream_preview(app, user, entity.clone()))
-        .child(speaking_ring_alpha(
-            speaking_avatar(u, 24., Some(32), speaking_plays(speaking)),
-            24.,
-            speaking_alpha(speaking || crate::voice::soundboard::is_user_playing(user)),
-            crate::voice::soundboard::is_user_playing(user),
-        ))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .items_center()
-                .child(
-                    crate::fonts::styled_name(
-                        div()
-                            .min_w_0()
-                            .text_size(z(14.))
-                            .line_height(z(18.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(name_color)
-                            .group_hover("voice-user-row", |s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER)))
-                            .text_ellipsis(),
-                        u,
-                        false,
-                    )
-                    .child(crate::ui::emoji_text::label(crate::ui::sidebar::voice_user_name(app, user), 14.)),
-                )
-                .when_some(tag, |d, t| d.child(server_tag(&t, 12.))),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(z(4.))
-                .when(f.video, |d| d.child(asset_icon(VIDEO, 16., state)))
-                .when(local_muted, |d| d.child(svg().path(crate::icons::path("mic-deny")).size(z(16.)).flex_none().text_color(red)))
-                .when(f.server_mute && !local_muted, |d| d.child(svg().path(crate::icons::path("mic-deny")).size(z(16.)).flex_none().text_color(red)))
-                .when((f.self_mute || f.self_deaf) && !f.server_mute && !local_muted, |d| {
-                    d.child(icon(Icon::MicOff, 16., state))
-                })
-                .when(f.server_deaf, |d| d.child(svg().path(crate::icons::path("headphones-deny")).size(z(16.)).flex_none().text_color(red)))
-                .when(f.self_deaf && !f.server_deaf, |d| d.child(icon(Icon::HeadphonesOff, 16., state)))
-                .when(f.stream, |d| {
-                    d.child(
-                        div()
-                            .h(z(16.))
-                            .px(z(8.))
-                            .rounded_full()
-                            .bg(t(idx::BACKGROUND_FEEDBACK_NOTIFICATION))
-                            .flex()
-                            .items_center()
-                            .text_size(z(12.))
-                            .line_height(z(16.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(gpui::white())
-                            .child(crate::t!("voice.live")),
-                    )
-                }),
-        )
-        .child(
-            div()
-                .hidden()
-                .group_hover("voice-user-row", |s| s.flex())
-                .child(crate::ui::voice_row::options_button(user, guild, in_call)),
-        )
-        .on_mouse_down(MouseButton::Right, move |ev, window, cx| {
-            cx.stop_propagation();
-            crate::ui::user_menu::open(user, guild, ev.position, window);
-        })
-        .into_any_element()
-}
 
-fn check_row(label: SharedString, on: bool, f: impl Fn(&mut PhoenixApp) + 'static, cx: &mut Context<PhoenixApp>) -> MenuItem {
-    let e = cx.entity();
-    MenuItem::check(label, on, move |_, _, cx: &mut App| {
-        e.update(cx, |a, cx| {
-            f(a);
-            cx.notify();
-        })
-    })
-}
-
-pub fn user_menu_items(app: &PhoenixApp, user: Id, tile: bool, cx: &mut Context<PhoenixApp>) -> Vec<MenuItem> {
-    let mut items = Vec::new();
-    if user == app.me.id {
-        items.push(check_row(
-            crate::t!("voice.mute"),
-            app.vc.mic_muted,
-            |a| {
-                a.vc.mic_muted = !a.vc.mic_muted;
-                crate::voice::sync_self_state(a);
-            },
-            cx,
-        ));
-        items.push(check_row(
-            crate::t!("voice.deafen"),
-            app.vc.deafened,
-            |a| {
-                a.vc.deafened = !a.vc.deafened;
-                crate::voice::sync_self_state(a);
-            },
-            cx,
-        ));
-        let e = cx.entity();
-        items.push(MenuItem::Separator);
-        items.push(MenuItem::action(crate::t!("voice.voice_settings"), None, move |_, _, cx| {
-            e.update(cx, |a, cx| {
-                crate::ui::settings::open(a, cx);
-                if let Some(s) = a.settings.as_mut() {
-                    s.page = crate::ui::settings::Page::VoiceVideo;
-                }
-            });
-        }));
-        return items;
+    fn open_voice_channel(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::open_voice_channel(self, cx);
     }
-    let ua = prefs().lock().user(user);
-    let vol = ua.volume;
-    items.push(MenuItem::Custom(
-        div()
-            .px(z(8.))
-            .py(z(6.))
-            .flex()
-            .flex_col()
-            .gap(z(8.))
-            .child(div().text_size(z(14.)).font_weight(FontWeight::MEDIUM).text_color(t(idx::TEXT_DEFAULT)).child(crate::t!("voice.user_volume")))
-            .child(crate::ui::settings::voice::slider(
-                "user-volume",
-                vol as f32 / 200.,
-                format!("{vol}%").into(),
-                None,
-                Rc::new(move |_, f, done, _| {
-                    let v = (f * 200.).round() as u32;
-                    update(move |p| p.users.entry(user.0).or_default().volume = v, done);
-                }),
-                cx,
-            ))
-            .into_any_element(),
-    ));
-    items.push(MenuItem::Separator);
-    items.push(check_row(
-        crate::t!("voice.mute"),
-        ua.muted,
-        move |_| {
-            update(
-                |p| {
-                    let u = p.users.entry(user.0).or_default();
-                    u.muted = !u.muted;
-                },
-                true,
-            );
-        },
-        cx,
-    ));
-    items.push(check_row(
-        crate::t!("voice.mute_soundboard"),
-        ua.soundboard_muted,
-        move |_| {
-            update(
-                |p| {
-                    let u = p.users.entry(user.0).or_default();
-                    u.soundboard_muted = !u.soundboard_muted;
-                },
-                true,
-            );
-        },
-        cx,
-    ));
-    items.push(check_row(
-        crate::t!("voice.disable_video"),
-        ua.video_disabled,
-        move |_| {
-            update(
-                |p| {
-                    let u = p.users.entry(user.0).or_default();
-                    u.video_disabled = !u.video_disabled;
-                },
-                true,
-            );
-            crate::voice::call::refresh_video_preferences();
-        },
-        cx,
-    ));
-    if let Some(channel) = app.vc.voice_channel
-        && app.channels.get(&channel).is_some_and(|ch| ch.voice_users.contains(&user))
-    {
-        if app.voice.e2ee && app.voice.privacy_code.is_some() {
-            let entity = cx.entity();
-            items.push(MenuItem::action(crate::t!("voice.show_call_code"), None, move |_, _, cx| {
-                POPOUT.with(|p| p.set(Some(Tab::Privacy)));
-                entity.update(cx, |_, cx| cx.notify());
-            }));
-        }
-        if tile {
-            let entity = cx.entity();
-            items.push(MenuItem::action(crate::t!("voice.focus_participant"), None, move |_, _, cx| {
-                entity.update(cx, |app, cx| {
-                    if app.vc.voice_channel == Some(channel) {
-                        app.select_channel(channel, cx);
-                        crate::ui::call_view::show(channel);
-                        crate::ui::call_view::set_focus(crate::ui::call_view::Focus::Tile(user, false));
-                    }
-                });
-            }));
-        }
+
+    fn leave_voice(&mut self, cx: &mut Context<Self>) {
+        self.join_voice(None, cx);
     }
-    items
-}
 
-fn user_menu(app: &PhoenixApp, user: Id, pos: Point<Pixels>, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let e = cx.entity();
-    let dismiss: context_menu::Dismiss = Rc::new(move |_: &mut Window, cx: &mut App| {
-        USER_MENU.with(|m| m.set(None));
-        e.update(cx, |_, cx| cx.notify());
-    });
-    context_menu::render(pos, user_menu_items(app, user, false, cx), dismiss)
-}
-
-fn voice_status_has_noise_popout(app: &PhoenixApp) -> bool {
-    app.vc.voice_channel.is_some() && app.voice.status == VoiceStatus::Connected && app.settings.is_none()
-}
-
-pub(crate) fn noise_popout_open(app: &PhoenixApp) -> bool {
-    voice_status_has_noise_popout(app) && NOISE_POPOUT.with(Cell::get) == app.vc.voice_channel
-}
-
-fn close_noise_popout() -> bool {
-    let was_open = NOISE_POPOUT.with(|open| open.take().is_some());
-    if was_open {
-        stop_quick_mic_test();
+    fn set_camera(&mut self, on: bool, cx: &mut Context<Self>) {
+        crate::ui::camera_preview::set_camera(self, on, cx);
     }
-    was_open
-}
 
-fn noise_popout(anchor: gpui::Bounds<Pixels>, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    use crate::voice::prefs::{PROFILE_CUSTOM, PROFILE_ISOLATION};
-
-    let (mode, profile) = {
-        let p = prefs().lock();
-        (NoiseMode::effective(&p), p.audio_profile)
-    };
-    let on = mode == NoiseMode::Rnnoise;
-    let editable = profile == PROFILE_CUSTOM;
-    let switch_description = match profile {
-        PROFILE_ISOLATION => crate::t!("voice.noise_by_iso"),
-        PROFILE_STUDIO => crate::t!("voice.noise_by_studio"),
-        _ => crate::t!("voice.noise_quick_switch_note"),
-    };
-    let chrome = div()
-        .id("voice-noise-popout")
-        .w(z(276.))
-        .p(z(16.))
-        .rounded(z(8.))
-        .bg(c(Palette::BG_FLOATING))
-        .shadow_lg()
-        .occlude()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-        .flex()
-        .flex_col()
-        .gap(z(8.))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(z(8.))
-                .child(
-                    div()
-                        .flex_1()
-                        .text_size(z(14.))
-                        .line_height(z(20.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(t(idx::TEXT_STRONG))
-                        .when(!editable, |d| d.opacity(0.5))
-                        .child(crate::t!("voice.noise")),
-                )
-                .child(
-                    crate::ui::controls::switch("voice-noise-switch", on)
-                        .role(gpui::Role::Switch)
-                        .aria_label(crate::t!("voice.noise_krisp"))
-                        .aria_description(switch_description.clone())
-                        .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
-                        .tip(switch_description)
-                        .when(!editable, |switch| switch.opacity(0.5).cursor(gpui::CursorStyle::OperationNotAllowed))
-                        .when(editable, |switch| {
-                            crate::ui::focus_ring::ring(switch, crate::ui::states::key("voice-noise-switch"), 16.)
-                                .on_click(cx.listener(|_, _, _, cx| {
-                                    update(toggle_advanced_noise_suppression, true);
-                                    cx.notify();
-                                }))
-                        }),
-                ),
-        )
-        .child(
-            div()
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .child(crate::t!("voice.noise_quick_intro")),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(z(12.))
-                .child(div().text_size(z(14.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).child(crate::t!("voice.quick_mic_title")))
-                .child(quick_mic_test(cx)),
-        )
-        .child(
-            div()
-                .pt(z(4.))
-                .flex()
-                .flex_col()
-                .gap(z(4.))
-                .child(div().text_size(z(14.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).child(crate::t!("voice.noise_quick_mode")))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .id("voice-noise-wordmark")
-                                .flex()
-                                .items_center()
-                                .h(z(24.))
-                                .aria_label(crate::t!("voice.noise_krisp"))
-                                .aria_description(crate::t!("voice.noise_krisp_engine"))
-                                .child(svg().path(KRISP_WORDMARK).w(z(42.)).h(z(20.)).text_color(t(idx::TEXT_STRONG)))
-                                .tip(crate::t!("voice.noise_krisp_engine")),
-                        )
-                        .child(
-                            crate::ui::focus_ring::ring(div().id("voice-noise-learn-more"), crate::ui::states::key("voice-noise-learn-more"), 4.)
-                                .role(gpui::Role::Link)
-                                .text_size(z(13.))
-                                .line_height(z(18.))
-                                .text_color(t(idx::TEXT_LINK))
-                                .cursor_pointer()
-                                .hover(|d| d.underline())
-                                .child(crate::t!("voice.noise_quick_learn"))
-                                .on_click(|_, _, cx| cx.open_url("https://krisp.ai/discord/")),
-                        ),
-                ),
+    fn set_camera_device(&self, name: String) {
+        drop(
+            self.backend
+                .voice_control(crate::voice::VoiceControl::SetCameraDevice(Some(name))),
         );
-    let close = cx.listener(|_, _, _, cx| {
-        close_noise_popout();
-        cx.notify();
-    });
-    gpui::deferred(
-        div()
-            .id("voice-noise-backdrop")
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .occlude()
-            .on_mouse_down(MouseButton::Left, close)
-            .on_mouse_down(MouseButton::Right, cx.listener(|_, _, _, cx| {
-                close_noise_popout();
-                cx.notify();
-            }))
-            .child(
-                gpui::anchored()
-                    .attach(anchor, gpui::Anchor::TopCenter)
-                    .anchor(gpui::Anchor::BottomCenter)
-                    .offset(gpui::point(px(0.), z(-8.)))
-                    .snap_to_window_with_margin(z(8.))
-                    .child(chrome),
-            ),
-    )
-    .with_priority(4)
-    .into_any_element()
-}
-
-fn popout(app: &PhoenixApp, tab: Tab, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let tab_button = |id: &'static str, label: SharedString, t: Tab, cx: &mut Context<PhoenixApp>| {
-        let sel = t == tab;
-        div()
-            .id(id)
-            .pb(z(6.))
-            .border_b_2()
-            .border_color(if sel { c(Palette::BLURPLE) } else { gpui::transparent_black() })
-            .cursor_pointer()
-            .text_size(z(14.))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(c(if sel { Palette::TEXT_HEADER } else { Palette::TEXT_MUTED }))
-            .hover(|s| s.text_color(c(Palette::TEXT_NORMAL)))
-            .child(label)
-            .on_click(cx.listener(move |_, _, _, cx| {
-                POPOUT.with(|p| p.set(Some(t)));
-                cx.notify();
-            }))
-    };
-    let body = match tab {
-        Tab::Connection => connection_body(&app.voice),
-        Tab::Privacy => privacy_body(&app.voice, crate::theme::FONT_MONO()),
-    };
-    let close = cx.listener(|_, _, _, cx| {
-        POPOUT.with(|p| p.set(None));
-        cx.notify();
-    });
-    gpui::deferred(
-        div()
-            .id("voice-popout-backdrop")
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .on_click(close)
-            .child(
-                div()
-                    .id("voice-popout")
-                    .absolute()
-                    .left(z(80.))
-                    .bottom(z(150.))
-                    .w(z(320.))
-                    .p(z(16.))
-                    .rounded(z(8.))
-                    .bg(c(Palette::BG_FLOATING))
-                    .border_1()
-                    .border_color(c(Palette::DIVIDER))
-                    .shadow_lg()
-                    .occlude()
-                    .on_click(|_, _, cx| cx.stop_propagation())
-                    .flex()
-                    .flex_col()
-                    .gap(z(12.))
-                    .child(
-                        div()
-                            .flex()
-                            .gap(z(16.))
-                            .border_b_1()
-                            .border_color(c(Palette::DIVIDER))
-                            .child(tab_button("vp-tab-conn", crate::t!("voice.connection"), Tab::Connection, cx))
-                            .child(tab_button("vp-tab-privacy", crate::t!("voice.privacy"), Tab::Privacy, cx)),
-                    )
-                    .child(body),
-            ),
-    )
-    .with_priority(3)
-    .into_any_element()
-}
-
-pub fn overlays(app: &PhoenixApp, _window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
-    let mut out = Vec::new();
-    if let Some((kind, pos, devices)) = AUDIO_MENU.with(|m| m.borrow().clone()) {
-        out.push(audio_menu(kind, pos, devices, app.vc.deafened, app.vc.voice_channel.is_some(), cx));
     }
-    if let Some((pos, cams)) = CAMERA_MENU.with(|m| m.borrow().clone()) {
-        out.push(camera_menu(pos, cams, cx));
+
+    fn open_activities(&mut self, cx: &mut Context<Self>) {
+        crate::ui::chat::app_launcher::open_activities(self, cx);
     }
-    if noise_popout_open(app) {
-        if let Some(anchor) = NOISE_ANCHOR.with(Cell::get) {
-            out.push(noise_popout(anchor, cx));
+
+    fn open_voice_settings(&mut self, cx: &mut Context<Self>) {
+        crate::ui::settings::open(self, cx);
+        if let Some(s) = self.settings.as_mut() {
+            s.page = crate::ui::settings::Page::VoiceVideo;
         }
-    } else {
-        close_noise_popout();
     }
-    if app.vc.voice_channel.is_none() {
-        USER_MENU.with(|m| m.set(None));
-        POPOUT.with(|p| p.set(None));
-        return out;
-    }
-    if let Some(tab) = POPOUT.with(Cell::get) {
-        out.push(popout(app, tab, cx));
-    }
-    if let Some((user, pos)) = USER_MENU.with(Cell::get) {
-        out.push(user_menu(app, user, pos, cx));
-    }
-    out
-}
 
-pub fn close_popout() -> bool {
-    close_noise_popout() || POPOUT.with(|p| p.take().is_some()) || USER_MENU.with(|m| m.take().is_some())
-}
+    fn open_profile_at(
+        &mut self,
+        user: Id,
+        guild: Option<Id>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_profile(user, guild, at, window, cx);
+    }
 
-pub fn open_user_menu(user: Id, pos: Point<Pixels>, cx: &mut App) {
-    USER_MENU.with(|m| m.set(Some((user, pos))));
-    cx.refresh_windows();
+    fn focus_call_tile(&mut self, channel: Id, user: Id, cx: &mut Context<Self>) {
+        self.select_channel(channel, cx);
+        crate::ui::call_view::show(channel);
+        crate::ui::call_view::set_focus(crate::ui::call_view::Focus::Tile(user, false));
+    }
+
+    fn open_rtc_channel_menu(channel: Id, pos: Point<Pixels>, window: &mut Window) {
+        crate::ui::nav_menus::open(
+            crate::ui::nav_menus::Target::RtcChannel(channel),
+            pos,
+            window,
+        );
+    }
+
+    fn open_user_context_menu(
+        user: Id,
+        guild: Option<Id>,
+        pos: Point<Pixels>,
+        window: &mut Window,
+    ) {
+        crate::ui::user_menu::open(user, guild, pos, window);
+    }
+
+    fn voice_row_record(user: Id, bounds: Bounds<Pixels>) {
+        crate::ui::voice_row::record(user, bounds);
+    }
+
+    fn voice_row_anchor(user: Id, fallback: Point<Pixels>) -> Point<Pixels> {
+        crate::ui::voice_row::popout_anchor(user, fallback)
+    }
+
+    fn voice_row_hovered(entity: &Entity<Self>, user: Id, hovered: bool, cx: &mut App) {
+        if crate::ui::voice_row::set_stream_hover(user, hovered) {
+            entity.update(cx, |a, cx| {
+                if hovered
+                    && flags(user).stream
+                    && let Some(k) = crate::ui::call_view::stream_key_in(a, user)
+                {
+                    crate::ui::voice_row::fetch_preview(a, k, cx);
+                }
+                cx.notify()
+            });
+        }
+    }
+
+    fn voice_row_options(user: Id, guild: Option<Id>, in_call: bool) -> AnyElement {
+        crate::ui::voice_row::options_button(user, guild, in_call)
+    }
+
+    fn speaking_avatar(
+        user: Option<&User>,
+        size: f32,
+        cdn: Option<u32>,
+        speaking: bool,
+    ) -> AnyElement {
+        speaking_avatar(user, size, cdn, speaking_plays(speaking))
+    }
+
+    fn quick_mic_test(cx: &mut Context<Self>) -> Div {
+        crate::ui::settings::voice::quick_mic_test(cx)
+    }
+
+    fn stop_quick_mic_test() {
+        crate::ui::settings::voice::stop_quick_mic_test();
+    }
+
+    fn live_level() -> Option<(f32, bool)> {
+        crate::ui::settings::voice::live_level()
+    }
+
+    fn mono_font() -> &'static str {
+        crate::theme::FONT_MONO()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::theme::generated::idx;
+    use crate::voice::Quality;
 
     #[test]
     fn speaking_ring_is_all_or_nothing() {
@@ -1320,10 +268,22 @@ mod tests {
 
     #[test]
     fn connection_icon_follows_the_client_quality_map() {
-        assert_eq!(connection_icon(Quality::Good), ("connection-fine", idx::ICON_FEEDBACK_POSITIVE));
-        assert_eq!(connection_icon(Quality::Fair), ("connection-average", idx::ICON_FEEDBACK_WARNING));
-        assert_eq!(connection_icon(Quality::Bad), ("connection-bad", idx::ICON_FEEDBACK_CRITICAL));
-        assert_eq!(connection_icon(Quality::Unknown), ("connection-unknown", idx::INTERACTIVE_ICON_DEFAULT));
+        assert_eq!(
+            connection_icon(Quality::Good),
+            ("connection-fine", idx::ICON_FEEDBACK_POSITIVE)
+        );
+        assert_eq!(
+            connection_icon(Quality::Fair),
+            ("connection-average", idx::ICON_FEEDBACK_WARNING)
+        );
+        assert_eq!(
+            connection_icon(Quality::Bad),
+            ("connection-bad", idx::ICON_FEEDBACK_CRITICAL)
+        );
+        assert_eq!(
+            connection_icon(Quality::Unknown),
+            ("connection-unknown", idx::INTERACTIVE_ICON_DEFAULT)
+        );
     }
 
     #[test]
@@ -1339,7 +299,9 @@ mod tests {
 
     #[test]
     fn target_size_experiment_turns_on_for_both_enabled_buckets() {
-        let h = phoenix_api::rest::experiments::murmur3(phoenix_api::rest::experiments::A11Y_TARGET_SIZE);
+        let h = phoenix_api::rest::experiments::murmur3(
+            phoenix_api::rest::experiments::A11Y_TARGET_SIZE,
+        );
         for (bucket, on) in [(0, false), (1, true), (2, true)] {
             set_target_size_experiment(&[(h, bucket)]);
             assert_eq!(ENLARGE.with(Cell::get), Some(on));
@@ -1353,7 +315,13 @@ mod tests {
         use crate::model::{Id, VoiceFlags};
         let (me, other) = (Id(1), Id(2));
         assert!(!super::channel_has_video(&[me, other]));
-        super::set_flags(other, VoiceFlags { video: true, ..Default::default() });
+        super::set_flags(
+            other,
+            VoiceFlags {
+                video: true,
+                ..Default::default()
+            },
+        );
         assert!(super::channel_has_video(&[me, other]));
         assert!(!super::channel_has_video(&[me]));
         assert!(!super::channel_has_video(&[]));
@@ -1367,42 +335,6 @@ mod tests {
         assert_eq!(picked_camera(&cams, Some("gone")), Some(0));
         assert_eq!(picked_camera(&[], None), None);
     }
-
-    #[test]
-    fn call_mic_menu_lists_the_client_input_profiles() {
-        use crate::i18n::t_in;
-        assert_eq!(PROFILES.map(|k| t_in("en-US", k, &[]).to_string()), ["Voice Isolation", "Studio", "Custom"]);
-        assert_eq!(t_in("fr", "voice.input_profile_menu", &[]).as_ref(), "Profil d'entrée audio");
-        assert_eq!(PROFILE_STUDIO, 1);
-    }
-
-    #[test]
-    fn push_to_talk_check_flips_the_input_mode() {
-        use crate::voice::prefs::InputMode;
-        assert_eq!(ptt_toggled(true), InputMode::VoiceActivity);
-        assert_eq!(ptt_toggled(false), InputMode::PushToTalk);
-    }
-
-    #[test]
-    fn noise_switch_toggles_the_advanced_filter_only_in_custom() {
-        use crate::voice::prefs::{PROFILE_CUSTOM, PROFILE_ISOLATION, VoicePrefs};
-        for mode in [NoiseMode::Standard, NoiseMode::Off] {
-            let mut p = VoicePrefs { audio_profile: PROFILE_CUSTOM, ..Default::default() };
-            mode.apply(&mut p);
-            toggle_advanced_noise_suppression(&mut p);
-            assert_eq!(NoiseMode::effective(&p), NoiseMode::Rnnoise);
-            toggle_advanced_noise_suppression(&mut p);
-            assert_eq!(NoiseMode::effective(&p), NoiseMode::Standard);
-        }
-        for (profile, expected) in [(PROFILE_ISOLATION, NoiseMode::Rnnoise), (PROFILE_STUDIO, NoiseMode::Off)] {
-            let mut p = VoicePrefs { audio_profile: profile, ..Default::default() };
-            NoiseMode::Standard.apply(&mut p);
-            let before = p.clone();
-            toggle_advanced_noise_suppression(&mut p);
-            assert_eq!(NoiseMode::effective(&p), expected);
-            assert!(p == before);
-        }
-    }
 }
 
 pub fn speaking_animates(speaking: bool, focused: bool, reduced: bool) -> bool {
@@ -1414,22 +346,45 @@ pub fn speaking_plays(speaking: bool) -> bool {
 }
 
 pub fn speaking_avatar_src(url: &str, play: bool) -> SharedString {
-    if play { url.to_owned().into() } else { crate::media::static_variant(url) }
+    if play {
+        url.to_owned().into()
+    } else {
+        crate::media::static_variant(url)
+    }
 }
 
-pub fn speaking_avatar(user: Option<&crate::model::User>, size: f32, cdn: Option<u32>, play: bool) -> AnyElement {
+pub fn speaking_avatar(
+    user: Option<&crate::model::User>,
+    size: f32,
+    cdn: Option<u32>,
+    play: bool,
+) -> AnyElement {
     match user.map(|u| &u.avatar) {
         Some(crate::model::ImageRef::Url(url)) if crate::media::is_animated(url) => {
             let url = cdn.map_or_else(|| url.clone(), |s| crate::media::with_cdn_size(url, s));
-            let first = crate::media::lru::cached(gpui::img(speaking_avatar_src(&url, false))).size(px(size)).rounded_full();
+            let first = crate::media::lru::cached(gpui::img(speaking_avatar_src(&url, false)))
+                .size(px(size))
+                .rounded_full();
             let moving = play.then(|| {
                 let mut im = gpui::img(url.clone());
                 if let Some(cache) = crate::media::lru::chat() {
                     im = im.image_cache(&cache);
                 }
-                im.id(crate::media::anim_id(&url)).absolute().inset_0().size(px(size)).rounded_full()
+                im.id(crate::media::anim_id(&url))
+                    .absolute()
+                    .inset_0()
+                    .size(px(size))
+                    .rounded_full()
             });
-            div().relative().size(px(size)).flex_none().rounded_full().overflow_hidden().child(first).children(moving).into_any_element()
+            div()
+                .relative()
+                .size(px(size))
+                .flex_none()
+                .rounded_full()
+                .overflow_hidden()
+                .child(first)
+                .children(moving)
+                .into_any_element()
         }
         _ => match cdn {
             Some(s) => crate::ui::avatar_cdn(user, size, s),
@@ -1438,7 +393,11 @@ pub fn speaking_avatar(user: Option<&crate::model::User>, size: f32, cdn: Option
     }
 }
 
-pub fn speaking_deco_avatar(user: Option<&crate::model::User>, size: f32, play: bool) -> AnyElement {
+pub fn speaking_deco_avatar(
+    user: Option<&crate::model::User>,
+    size: f32,
+    play: bool,
+) -> AnyElement {
     let face = speaking_avatar(user, size, None, play);
     match user.and_then(|u| u.decoration.clone()) {
         Some(deco) => div()
@@ -1446,7 +405,10 @@ pub fn speaking_deco_avatar(user: Option<&crate::model::User>, size: f32, play: 
             .flex_none()
             .size(px(size))
             .child(face)
-            .child(crate::ui::avatar_deco::layer(crate::ui::avatar_deco::src(&deco, play), size))
+            .child(crate::ui::avatar_deco::layer(
+                crate::ui::avatar_deco::src(&deco, play),
+                size,
+            ))
             .into_any_element(),
         None => face,
     }
@@ -1468,6 +430,9 @@ mod speaking_avatar_tests {
     fn silent_avatar_uses_the_first_frame() {
         let gif = "https://cdn.discordapp.com/avatars/1/a_ab.gif?size=80";
         assert_eq!(speaking_avatar_src(gif, true).as_ref(), gif);
-        assert_eq!(speaking_avatar_src(gif, false).as_ref(), "https://cdn.discordapp.com/avatars/1/a_ab.png?size=80");
+        assert_eq!(
+            speaking_avatar_src(gif, false).as_ref(),
+            "https://cdn.discordapp.com/avatars/1/a_ab.png?size=80"
+        );
     }
 }
