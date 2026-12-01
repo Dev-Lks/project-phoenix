@@ -10,6 +10,7 @@ pub use phoenix_profile_ui::parts::*;
 pub use phoenix_profile_ui::roles::role_dot;
 use phoenix_profile_ui::roles::{RolesHost as _, roles_block};
 pub(crate) use phoenix_profile_ui::sections::{member_since_row, member_since_section, wishlist_panel};
+use phoenix_profile_ui::card::{self, CardHost};
 use phoenix_profile_ui::sections::{SectionsHost, connections_section, mutual_row};
 
 use crate::{
@@ -594,7 +595,6 @@ fn popout_card_inner(
     let theme = i.prof.and_then(|p| p.theme);
     let bg = theme.map(|t| crate::ui::profile_theme::composite(t, t.0)).unwrap_or(tok(idx::BACKGROUND_SURFACE_HIGH));
     let e = cx.entity();
-    let e_full = e.clone();
     let header = div()
         .relative()
         .flex_none()
@@ -607,7 +607,7 @@ fn popout_card_inner(
                 .left(z(10.))
                 .top(z(55.))
                 .cursor_pointer()
-                .on_click(move |_, _, cx| e_full.update(cx, |a, cx| a.open_profile_modal(uid, cx)))
+                .on_click(card::open_profile_click(e.clone(), uid))
                 .child(avatar_block(&i, 80., 6., bg)),
         )
         .children(
@@ -615,7 +615,6 @@ fn popout_card_inner(
                 .map(|s| div().absolute().left(z(105.)).top(z(98.)).child(s)),
         );
 
-    let e_name = e.clone();
     let mut body = div()
         .id(("profile-body", uid.0))
         .flex()
@@ -632,7 +631,7 @@ fn popout_card_inner(
             div()
                 .id(("profile-name", uid.0))
                 .cursor_pointer()
-                .on_click(move |_, _, cx| e_name.update(cx, |a, cx| a.open_profile_modal(uid, cx)))
+                .on_click(card::open_profile_click(e.clone(), uid))
                 .child(name_block_clickable(
                     &i,
                     false,
@@ -642,14 +641,14 @@ fn popout_card_inner(
                 )),
         );
     if uid == app.me.id {
-        body = body.child(div().text_size(z(12.)).text_color(c(tok(idx::TEXT_MUTED))).child(status_label(i.presence)));
+        body = body.child(card::muted_note(status_label(i.presence)));
     }
     if crate::ui::profile_note::shown(crate::ui::profile_note::Surface::Popout, uid == app.me.id, crate::ui::profile_note::editing(uid).is_some(), app.prefs.local.streamer_hides_info()) {
         body = body.children(crate::ui::profile_note::note_section(i.prof.map(|p| p.note.clone()), uid, cx));
     }
     match i.prof {
         None => {
-            body = body.child(div().text_size(z(12.)).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("profile.loading")));
+            body = body.child(card::muted_note(crate::t!("profile.loading")));
         }
         Some(p) => {
             if uid != app.me.id {
@@ -705,91 +704,22 @@ fn popout_card_inner(
         body = body.child(roles_block(app, guild, uid, i.roles.clone(), false, cx));
     }
 
-    let footer = if uid == app.me.id {
-        Some(div().flex().flex_col().px(z(16.)).pb(z(12.)).child(crate::ui::profile_toolbar::edit_profile_button(uid, guild, cx)))
-    } else {
-        None
-    };
-    let footer = footer.or_else(|| crate::ui::profile_toolbar::can_dm(app, uid, guild).then(|| {
-        div().flex().flex_col().px(z(16.)).pb(z(12.)).child(
-            div()
-                .id(("profile-message", uid.0))
-                .h(z(44.))
-                .pl(z(15.))
-                .pr(z(12.))
-                .rounded(z(8.))
-                .flex()
-                .items_center()
-                .cursor_text()
-                .bg(c(crate::ui::profile_theme::scoped(None, || tok(idx::INPUT_BACKGROUND_DEFAULT))))
-                .border_1()
-                .border_color(c(crate::ui::profile_theme::scoped(None, || tok(idx::INPUT_BORDER_DEFAULT))))
-                .on_click(move |_, _, cx| e.update(cx, |a, cx| a.message_user(uid, cx)))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .mr(z(11.))
-                        .whitespace_nowrap()
-                        .overflow_hidden()
-                        .text_size(z(14.))
-                        .line_height(z(22.))
-                        .text_ellipsis()
-                        .text_color(c(tok(idx::INPUT_PLACEHOLDER_TEXT_DEFAULT)))
-                        .child(crate::t!("profile.message_user", name = i.display)),
-                )
-                .child(
-                    div()
-                        .size(z(32.))
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .child(gpui::svg().path(crate::icons::path("emoji")).size(z(18.)).text_color(c(tok(idx::ICON_SUBTLE)))),
-                ),
-        )
-    }));
+    let footer = if uid == app.me.id { Some(card::popout_footer_column(crate::ui::profile_toolbar::edit_profile_button(uid, guild, cx))) } else { None };
+    let footer = footer.or_else(|| crate::ui::profile_toolbar::can_dm(app, uid, guild).then(|| card::popout_message_bar(uid, i.display.clone(), e.clone())));
 
     let (fx_sku, frame_sku) = i.prof.map(|p| (p.effect_sku, p.frame_sku)).unwrap_or_default();
     let effect = fx_sku.and_then(|s| crate::ui::profile_fx::product(app, s, cx)).and_then(|c| crate::ui::profile_fx::effect(app, &c, 300., cx));
     let frame = frame_sku.and_then(|s| crate::ui::profile_fx::product(app, s, cx)).and_then(|c| c.frame);
     let body = crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::ThinFade).min_h_0().child(body).children(crate::ui::chat::scrollbar::bar_for("profile-popout-body", crate::ui::chat::scrollbar::Bar::ThinFade));
     let inner = div().flex().flex_col().gap(z(8.)).pb(z(4.)).min_h_0().child(header).child(body).children(footer);
-    let card = div()
-        .group(crate::ui::profile_note::CARD_GROUP)
-        .relative()
-        .w_full()
-        .max_h_full()
-        .flex()
-        .flex_col()
-        .rounded(z(8.))
-        .shadow(popout_shadow())
-        .overflow_hidden();
-    let card = match theme {
-        None => card.bg(c(bg)).child(inner),
-        Some(t) => card.p(z(2.)).children(theme_backdrop(t, 0.)).child(
-            inner.relative().rounded(z(6.)).overflow_hidden().bg(crate::ui::profile_theme::overlay(t)),
-        ),
-    }
-    .children(effect.map(|e| {
-        let pad = if theme.is_some() { 2. } else { 0. };
-        div().absolute().top(z(pad)).left(z(pad)).right(z(pad)).bottom(z(pad)).child(e)
-    }))
-    .children((uid != app.me.id).then(|| banner_buttons(app, uid, guild, 12., cx)))
-    .children(crate::ui::profile_toolbar::scrim(uid, crate::ui::profile_toolbar::Layout::Popout))
-    .children(crate::ui::profile_toolbar::toast(uid, 105.));
+    let card = card::popout_shell(theme, bg, inner, effect)
+        .children((uid != app.me.id).then(|| banner_buttons(app, uid, guild, 12., cx)))
+        .children(crate::ui::profile_toolbar::scrim(uid, crate::ui::profile_toolbar::Layout::Popout))
+        .children(crate::ui::profile_toolbar::toast(uid, 105.));
     let frame_w = if theme.is_some() { 304. } else { 300. };
     match frame {
         None => card,
-        Some(f) => div()
-            .relative()
-            .w_full()
-            .max_h_full()
-            .flex()
-            .flex_col()
-            .children(crate::ui::profile_fx::frame(&f, frame_w, false, cx))
-            .child(card)
-            .children(crate::ui::profile_fx::frame(&f, frame_w, true, cx)),
+        Some(f) => card::popout_framed(card, crate::ui::profile_fx::frame(&f, frame_w, false, cx), crate::ui::profile_fx::frame(&f, frame_w, true, cx)),
     }
 }
 
@@ -818,21 +748,7 @@ fn panel_is_empty_activity(i: &Info, offline: bool, app: &PhoenixApp, uid: Id) -
     (offline || i.acts.is_empty()) && crate::ui::profile_voice::voice_channel_of(app, uid).is_none()
 }
 
-pub const TAB_FRIENDS: u8 = 1;
-pub const TAB_SERVERS: u8 = 2;
-pub const TAB_BOARD: u8 = 3;
-pub const TAB_WISHLIST: u8 = 4;
-
-thread_local! {
-    static PANEL_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
-    static TABS_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
-    static MODAL_TAB: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
-}
-
-pub fn set_modal_tab(t: u8) {
-    MODAL_TAB.with(|c| c.set(t));
-    PANEL_SCROLL.with(|h| h.set_offset(gpui::Point::default()));
-}
+pub use phoenix_profile_ui::card::{TAB_BOARD, TAB_FRIENDS, TAB_SERVERS, TAB_WISHLIST, set_modal_tab};
 
 fn modal_card(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixels>, cx: &mut Context<PhoenixApp>) -> Div {
     let theme = app.people.profiles.get(&uid).and_then(|p| p.theme);
@@ -849,28 +765,10 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
     let pw = modal_profile_w(f32::from(vw), false);
     let pad = if f32::from(vw) >= 1025. { 48. } else { 32. };
     let system_bar = mb.system_bar;
-    const GUTTER: f32 = 32.;
-    const CARD_PAD: f32 = 32.;
-    const BANNER: f32 = 140.;
-    const AV: f32 = 120.;
-    const RING: f32 = 7.;
+    use card::BANNER;
 
     let e2 = e.clone();
-    let icon_btn = |id: (&'static str, u64), icon: &str| {
-        div()
-            .id(id)
-            .size(z(32.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(z(8.))
-            .border_1()
-            .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
-            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-            .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-            .cursor_pointer()
-            .child(gpui::svg().path(crate::icons::path(icon)).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-    };
+    let icon_btn = card::icon_button;
     let rel = app.nav.relationship(uid).map(|r| r.kind).unwrap_or(crate::ui::home::data::RelationshipKind::None);
     let bot = app.users.get(&uid).is_some_and(|u| u.bot);
     let me = uid == app.me.id;
@@ -894,14 +792,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
             mana_button(("profile-modal-message", uid.0), "", primary, false)
                 .when(me, |d| d.opacity(0.5).cursor_default())
                 .when(!me, |d| d.on_click(move |_, _, cx| e2.update(cx, |a, cx| a.message_user(uid, cx))))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(z(4.))
-                        .child(gpui::svg().path(crate::icons::path("chat")).size(z(16.)).text_color(c(tok(fg))))
-                        .child(crate::t!("pe.send_message")),
-                )
+                .child(card::icon_label("chat", fg, crate::t!("pe.send_message")))
         };
         let e_more = e.clone();
         let more = icon_btn(("profile-modal-more", uid.0), "chat/more").tooltip(crate::ui::tooltip::tip(crate::t!("profile.more"))).on_click(
@@ -934,14 +825,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
                     a.nav_request(crate::ui::home::data::NavRequest::Relationship { user: uid, action: crate::ui::home::data::RelAction::Accept }, cx, |_, _, _| {})
                 })
             })
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(z(4.))
-                    .child(gpui::svg().path(crate::icons::path("invite")).size(z(16.)).text_color(c(tok(idx::CONTROL_PRIMARY_TEXT_DEFAULT))))
-                    .child(crate::t!("ptb.add_friend")),
-            );
+            .child(card::icon_label("invite", idx::CONTROL_PRIMARY_TEXT_DEFAULT, crate::t!("ptb.add_friend")));
         let e3 = e2.clone();
         let msg_icon = icon_btn(("profile-modal-message-icon", uid.0), "chat")
             .tooltip(crate::ui::tooltip::tip(crate::t!("ptb.message")))
@@ -949,36 +833,21 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
         row.child(add).child(msg_icon).children(shop_look).child(more)
     });
 
-    let mut pbody = div()
-        .flex()
-        .flex_col()
-        .gap(z(24.))
-        .mt(z(-4.))
-        .pt(z(4.))
-        .pl(z(CARD_PAD))
-        .pr(z(CARD_PAD - 8.))
-        .pb(z(CARD_PAD))
+    let mut pbody = card::modal_body()
         .child(name_block_clickable(&i, true, None, false, Some(cx.entity())))
         .children(buttons);
     match i.prof {
         None => {
-            pbody = pbody.child(div().text_size(z(12.)).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("profile.loading")));
+            pbody = pbody.child(card::muted_note(crate::t!("profile.loading")));
         }
         Some(p) => {
             if !p.bio.is_empty() {
                 pbody = pbody.child(bio_block(p.bio.clone(), false, None));
             }
             let since = member_since_row(app, p, guild);
-            pbody = pbody.child(div().flex().flex_col().gap(z(8.)).child(section_heading(crate::t!("profile.member_since"))).child(since));
+            pbody = pbody.child(card::heading_group(section_heading(crate::t!("profile.member_since")), since));
             if let Some(t) = app.nav.relationship(uid).filter(|r| r.kind == crate::ui::home::data::RelationshipKind::Friend).and_then(|r| r.since) {
-                pbody = pbody.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(z(8.))
-                        .child(section_heading(crate::t!("profile.friends_since")))
-                        .child(div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(format_date(t))),
-                );
+                pbody = pbody.child(card::heading_group(section_heading(crate::t!("profile.friends_since")), card::date_text(format_date(t))));
             }
         }
     }
@@ -990,55 +859,29 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
         }
     }
 
-    let profile = div()
-        .id("profile-modal-card")
-        .relative()
-        .w(z(pw))
-        .flex_none()
-        .flex()
-        .flex_col()
-        .overflow_y_scroll()
-        .when(theme.is_none(), |d| d.bg(c(card_bg)))
-        .when_some(theme, |d, t| {
-            d.children(theme_backdrop_at(t, BANNER, 0., 16., 0.))
-                .child(div().absolute().top_0().left_0().right_0().bottom_0().rounded_t(z(16.)).bg(crate::ui::profile_theme::overlay(t)))
-        })
-        .rounded_t(z(16.))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_MUTED)))
-        .shadow_md()
+    let profile = card::modal_profile_shell(pw, theme, card_bg)
         .child(banner(&i, BANNER, 16.))
-        .child(div().absolute().left(z(CARD_PAD - RING)).top(z(BANNER - AV / 2. - RING)).child(avatar_block(&i, AV, RING, card_bg)))
+        .child(card::modal_avatar_slot(avatar_block(&i, card::AV, card::RING, card_bg)))
         .children(
             crate::ui::profile_toolbar::status(app, uid, guild, crate::ui::profile_toolbar::Layout::Modal, theme.is_some(), i.custom.clone(), cx)
-                .map(|s| div().absolute().left(z(CARD_PAD + AV + 20.)).top(z(BANNER - 8.)).child(s)),
+                .map(card::modal_status_slot),
         )
         .children(crate::ui::profile_toolbar::toast(uid, BANNER))
-        .child(div().h(z(220. - BANNER)).flex_none())
+        .child(card::modal_banner_spacer())
         .child(pbody);
     let effect = i
         .prof
         .and_then(|p| p.effect_sku)
         .and_then(|s| crate::ui::profile_fx::product(app, s, cx))
         .and_then(|c| crate::ui::profile_fx::effect(app, &c, pw, cx));
-    let profile = match effect {
-        None => profile.into_any_element(),
-        Some(e) => div()
-            .relative()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .child(profile.flex_1().min_h_0())
-            .child(div().absolute().top_0().left_0().w(z(pw)).bottom_0().rounded_t(z(16.)).overflow_hidden().child(e))
-            .into_any_element(),
-    };
+    let profile = card::modal_with_effect(profile, effect, pw);
 
     let mutual_f = i.prof.map(|p| p.mutual_friends_count).unwrap_or(0);
     let shared_servers = i.prof.map(|p| mutual_guilds_in_rail_order(p, app)).unwrap_or_default();
     let mutual_s = shared_servers.len();
     let board = crate::ui::profile_board::get(app, uid, cx);
     let has_board = !board.is_empty();
-    let sel = MODAL_TAB.with(|c| c.get());
+    let sel = card::modal_tab();
     let has_wishlist = me || !board.wishlist.is_empty();
     let new_wish = if me { 0 } else { board.new_wishlist_items() };
     let sel = match sel {
@@ -1048,43 +891,9 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
         s => s,
     };
     let first = if has_board { TAB_BOARD } else { 0 };
-    let tab = |n: u8, t: SharedString| {
-        let on = sel == n;
-        div()
-            .id(("profile-modal-tab", n as u64))
-            .group(SharedString::from(format!("profile-modal-tab-{n}")))
-            .relative()
-            .flex_none()
-            .whitespace_nowrap()
-            .when(n != first, |d| d.ml(z(30.)))
-            .pb(z(16.))
-            .mb(z(-1.))
-            .cursor_pointer()
-            .text_size(z(14.))
-            .line_height(z(14.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(c(if on { tok(idx::TEXT_STRONG) } else { tok(idx::TEXT_SUBTLE) }))
-            .hover(|s| s.text_color(c(tok(idx::TEXT_STRONG))))
-            .on_click(move |_, window, _| {
-                set_modal_tab(n);
-                window.refresh();
-            })
-            .child(t)
-            .when(n == TAB_WISHLIST && new_wish > 0, |d| d.flex().items_center().child(crate::ui::profile_board::new_content_dot().ml(z(4.))))
-            .child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
-                    .h(z(2.))
-                    .rounded_t(z(2.))
-                    .when(on, |d| d.bg(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))))
-                    .when(!on, |d| d.group_hover(SharedString::from(format!("profile-modal-tab-{n}")), |s| s.bg(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))))),
-            )
-    };
-    let mut panel = div().flex().flex_col().pt(z(20.)).pr(z(8.)).pb(z(16.));
-    let empty = |t: SharedString| div().ml(z(12.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_MUTED))).child(t);
+    let tab = |n: u8, t: SharedString| card::tab_button(n, t, sel, first, (n == TAB_WISHLIST && new_wish > 0).then(crate::ui::profile_board::new_content_dot));
+    let mut panel = card::tab_panel();
+    let empty = card::empty_text;
     let mutual_status = |cx: &mut Context<PhoenixApp>| {
         if matches!(app.people.profile_requests.borrow().get(&uid), Some(crate::presence::ProfileRequestState::Failed(_))) {
             div().flex().flex_col().items_center().gap(z(8.))
@@ -1181,14 +990,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
             }
             let recent = recent_games(app, uid, cx);
             if !cards.is_empty() {
-                panel = panel.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(z(8.))
-                        .child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(crate::t!("profile.current_activity")))
-                        .children(cards),
-                );
+                panel = panel.child(card::activity_section(cards));
             }
             if !recent.is_empty() {
                 let col = crate::ui::settings::profile_activity::Colors {
@@ -1203,151 +1005,23 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
             }
         }
     }
-    let right = div()
-        .id("profile-modal-tabs")
-        .flex_1()
-        .min_w_0()
-        .flex()
-        .flex_col()
-        .pt(z(20.))
-        .child({
-            let th = TABS_SCROLL.with(|h| h.clone());
-            let vw = f32::from(th.bounds().size.width);
-            let max = f32::from(th.max_offset().x);
-            let thumb = (vw > 0. && max > 0.).then(|| {
-                let off = (-f32::from(th.offset().x)).clamp(0., max);
-                let len = (vw * vw / (vw + max)).max(f32::from(z(40.))).min(vw);
-                let left = (vw - len) * off / max;
-                div()
-                    .absolute()
-                    .bottom(z(2.))
-                    .h(z(4.))
-                    .left(gpui::px(left) + z(2.))
-                    .w(gpui::px(len) - z(4.))
-                    .rounded(z(4.))
-                    .group_hover("profile-modal-tabbar", |s| s.bg(c(tok(idx::SCROLLBAR_THIN_THUMB))))
-            });
-            div()
-                .group("profile-modal-tabbar")
-                .relative()
-                .flex_none()
-                .ml(z(GUTTER - 4.))
-                .mr(z(-4.))
-                .mt(z(-4.))
-                .mb(z(-14.))
-                .child(
-                    div()
-                        .id("profile-modal-tabbar")
-                        .overflow_x_scroll()
-                        .track_scroll(&th)
-                        .pt(z(4.))
-                        .pl(z(4.))
-                        .pr(z(20.))
-                        .pb(z(12.))
-                        .child(
-                            div()
-                                .flex()
-                                .min_w_full()
-                                .border_b_1()
-                                .border_color(c(tok(idx::BORDER_SUBTLE)))
-                                .children(has_board.then(|| tab(TAB_BOARD, crate::t!("pe.tab.board"))))
-                                .child(tab(0, crate::t!("profile.activity")))
-                                .children(has_wishlist.then(|| tab(TAB_WISHLIST, crate::t!("pe.tab.wishlist"))))
-                                .children((!me).then(|| tab(TAB_FRIENDS, if i.prof.is_some() { mutual_tab_label(mutual_f, "profile.tab_no_mutual_friends", "profile.mutual_friends") } else { crate::t!("profile.shared_friends") })))
-                                .children((!me).then(|| tab(TAB_SERVERS, if i.prof.is_some() { mutual_tab_label(mutual_s, "profile.tab_no_mutual_servers", "profile.mutual_servers") } else { crate::t!("profile.shared_servers") }))),
-                        ),
-                )
-                .children(thumb)
-        })
-        .child({
-            let h = PANEL_SCROLL.with(|h| h.clone());
-            let vh = f32::from(h.bounds().size.height);
-            let max = f32::from(h.max_offset().y);
-            let thumb = (vh > 0. && max > 0.).then(|| {
-                let off = (-f32::from(h.offset().y)).clamp(0., max);
-                let len = (vh * vh / (vh + max)).max(f32::from(z(40.))).min(vh);
-                let top = (vh - len) * off / max;
-                div()
-                    .absolute()
-                    .top(gpui::px(top) + z(2.))
-                    .h(gpui::px(len) - z(4.))
-                    .right(z(2.))
-                    .w(z(4.))
-                    .rounded(z(4.))
-                    .group_hover("profile-modal-panel", |s| s.bg(c(tok(idx::SCROLLBAR_THIN_THUMB))))
-            });
-            div()
-                .group("profile-modal-panel")
-                .relative()
-                .flex_1()
-                .min_h_0()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .id("profile-modal-panel")
-                        .flex_1()
-                        .min_h_0()
-                        .pl(z(if matches!(sel, 1 | 2) { GUTTER - 12. } else { GUTTER }))
-                        .pr(z(8.))
-                        .overflow_y_scroll()
-                        .track_scroll(&h)
-                        .child(panel),
-                )
-                .children(thumb)
-        });
+    let tabs: Vec<AnyElement> = [
+        has_board.then(|| tab(TAB_BOARD, crate::t!("pe.tab.board"))),
+        Some(tab(0, crate::t!("profile.activity"))),
+        has_wishlist.then(|| tab(TAB_WISHLIST, crate::t!("pe.tab.wishlist"))),
+        (!me).then(|| tab(TAB_FRIENDS, if i.prof.is_some() { mutual_tab_label(mutual_f, "profile.tab_no_mutual_friends", "profile.mutual_friends") } else { crate::t!("profile.shared_friends") })),
+        (!me).then(|| tab(TAB_SERVERS, if i.prof.is_some() { mutual_tab_label(mutual_s, "profile.tab_no_mutual_servers", "profile.mutual_servers") } else { crate::t!("profile.shared_servers") })),
+    ]
+    .into_iter()
+    .flatten()
+    .map(IntoElement::into_any_element)
+    .collect();
+    let right = card::tabs_column(card::tab_bar(tabs), card::tab_scroller(sel, panel));
 
-    let mw = mb.w;
-    let backdrop = i.prof.and_then(|p| p.banner.clone()).and_then(|b| crate::ui::profile_bg::get(&b, mw, cx));
-    let e3 = e.clone();
-    let close = div()
-        .id("profile-modal-close")
-        .absolute()
-        .top(z(8. + system_bar))
-        .right(z(8.))
-        .size(z(32.))
-        .rounded(z(8.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .border_1()
-        .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
-        .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-        .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-        .on_click(move |_, _, cx| {
-            e3.update(cx, |a, cx| {
-                a.people.close_overlays();
-                cx.notify();
-            })
-        })
-        .child(gpui::svg().path(crate::icons::path("close")).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))));
+    let backdrop = i.prof.and_then(|p| p.banner.clone()).and_then(|b| crate::ui::profile_bg::get(&b, mb.w, cx));
+    let close = card::close_button(system_bar, e.clone());
 
-    div()
-        .relative()
-        .size_full()
-        .flex()
-        .overflow_hidden()
-        .rounded(z(mb.radius))
-        .when(mb.border_block, |d| d.border_t_1().border_b_1())
-        .when(mb.border_inline, |d| d.border_l_1().border_r_1())
-        .border_color(c(tok(idx::BORDER_NORMAL)))
-        .when(theme.is_none(), |d| d.bg(c(tok(idx::BACKGROUND_BASE_LOWER))))
-        .when_some(theme, |d, t| {
-            use crate::ui::profile_theme::{modal_background, modal_inner};
-            d.bg(modal_background(t))
-                .child(div().absolute().top_0().left_0().right_0().h(z(300.)).rounded_t(z((mb.radius - 1.).max(0.))).bg(gpui::linear_gradient(
-                    180.,
-                    gpui::linear_color_stop(modal_inner(t, 0.8), 0.),
-                    gpui::linear_color_stop(modal_inner(t, 0.2), 1.),
-                )))
-                .child(div().absolute().top(z(300.)).left_0().right_0().bottom_0().rounded_b(z((mb.radius - 1.).max(0.))).bg(modal_inner(t, 0.2)))
-        })
-        .children(backdrop.map(|(a, h)| img(gpui::ImageSource::Render(a)).absolute().top_0().left_0().w(z(mw)).h(z(h)).rounded_t(z((mb.radius - 1.).max(0.)))))
-        .shadow_lg()
-        .pt(z(pad + system_bar))
-        .pl(z(pad))
-        .pr(z(32.))
+    card::modal_frame(&mb, pad, theme, backdrop)
         .child({
             let frame = i
                 .prof
@@ -1355,20 +1029,25 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
                 .and_then(|s| crate::ui::profile_fx::product(app, s, cx))
                 .and_then(|c| c.frame);
             match frame {
-                None => profile.into_any_element(),
-                Some(f) => div()
-                    .relative()
-                    .flex_none()
-                    .flex()
-                    .flex_col()
-                    .children(crate::ui::profile_fx::frame(&f, pw, false, cx))
-                    .child(profile)
-                    .children(crate::ui::profile_fx::frame(&f, pw, true, cx))
-                    .into_any_element(),
+                None => profile,
+                Some(f) => card::modal_framed(profile, crate::ui::profile_fx::frame(&f, pw, false, cx), crate::ui::profile_fx::frame(&f, pw, true, cx)),
             }
         })
         .child(right)
         .child(close)
+}
+
+impl CardHost for PhoenixApp {
+    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_profile_modal(self, user, cx)
+    }
+    fn message_user(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::message_user(self, user, cx)
+    }
+    fn close_profile_overlays(&mut self, cx: &mut Context<Self>) {
+        self.people.close_overlays();
+        cx.notify();
+    }
 }
 
 impl SectionsHost for PhoenixApp {
