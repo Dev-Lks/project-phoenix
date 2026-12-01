@@ -38,6 +38,9 @@ pub trait AppHost: Sized + 'static {
     fn compose(&self) -> &phoenix_backend::state::compose::ComposeState;
     fn compose_mut(&mut self) -> &mut phoenix_backend::state::compose::ComposeState;
 
+    fn side(&self) -> &phoenix_backend::state::side::SideState;
+    fn side_mut(&mut self) -> &mut phoenix_backend::state::side::SideState;
+
     fn prefs(&self) -> &Self::Prefs;
     fn prefs_mut(&mut self) -> &mut Self::Prefs;
     fn settings(&self) -> Option<&Self::Settings>;

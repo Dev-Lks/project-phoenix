@@ -122,12 +122,7 @@ pub struct PhoenixApp {
     pub selected_guild: Option<Id>,
     pub selected_channel: Option<Id>,
     pub last_channel: HashMap<Option<Id>, Id>,
-    pub collapsed: HashSet<Id>,
-    pub collapse_synced: HashSet<u64>,
-    pub collapse_gen: u64,
-    pub favorites_view: bool,
-    pub favorites_last: Option<Id>,
-    pub favorites_seeded: HashSet<Id>,
+    pub side: phoenix_backend::state::side::SideState,
     pub nav: crate::ui::home::data::NavState,
 
     pub sidebar_rows: Vec<SidebarRow>,
@@ -499,12 +494,7 @@ impl PhoenixApp {
             selected_guild: None,
             selected_channel: None,
             last_channel: HashMap::new(),
-            collapsed: HashSet::new(),
-            collapse_synced: HashSet::new(),
-            collapse_gen: 0,
-            favorites_view: false,
-            favorites_last: None,
-            favorites_seeded: HashSet::new(),
+            side: Default::default(),
             nav: Default::default(),
             sidebar_rows: Vec::new(),
             sidebar_rows_guild: None,
@@ -619,7 +609,7 @@ impl PhoenixApp {
         crate::ui::discovery::close();
         crate::memory::release_soon();
         self.selected_guild = guild;
-        self.favorites_view = false;
+        self.side.favorites_view = false;
         self.rebuild_sidebar();
         self.rebuild_members();
         self.backend.select_guild(guild).detach_ok();

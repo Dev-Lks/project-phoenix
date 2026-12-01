@@ -960,7 +960,7 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
         x.community = !legacy;
     }
     app.select_guild(Some(g), cx);
-    app.collapsed.clear();
+    app.side.collapsed.clear();
     let ids = app.guild_channels.get(&g).cloned().unwrap_or_default();
     let mut text = Vec::new();
     let mut voice = Vec::new();

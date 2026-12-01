@@ -578,9 +578,9 @@ fn ctrl_shift_a_collapses_then_expands_every_category(cx: &mut TestAppContext) {
     });
     assert!(!cats.is_empty());
     h.keys("ctrl-shift-a");
-    assert!(h.read(|a| cats.iter().all(|c| a.collapsed.contains(c))), "Ctrl+Shift+A did not collapse every category");
+    assert!(h.read(|a| cats.iter().all(|c| a.side.collapsed.contains(c))), "Ctrl+Shift+A did not collapse every category");
     h.keys("ctrl-shift-a");
-    assert!(h.read(|a| cats.iter().all(|c| !a.collapsed.contains(c))), "Ctrl+Shift+A did not expand them back");
+    assert!(h.read(|a| cats.iter().all(|c| !a.side.collapsed.contains(c))), "Ctrl+Shift+A did not expand them back");
 }
 
 #[gpui::test]

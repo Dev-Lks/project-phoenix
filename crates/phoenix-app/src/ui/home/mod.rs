@@ -62,7 +62,7 @@ fn page_content(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
     if app.selected_guild.is_none() && app.nav.home == HomeView::Nitro {
         return nitro::render(app, window, cx);
     }
-    if app.favorites_view && app.selected_channel.is_none() {
+    if app.side.favorites_view && app.selected_channel.is_none() {
         return crate::ui::favorites::empty_page(cx);
     }
     if app.selected_guild.is_none() && app.nav.home != HomeView::Dm {
@@ -133,7 +133,7 @@ impl PhoenixApp {
             self.last_channel.insert(g.map(Id), Id(c));
         }
         self.nav.scroll_positions.extend(p.scroll_positions);
-        self.collapsed.extend(p.collapsed.into_iter().map(Id));
+        self.side.collapsed.extend(p.collapsed.into_iter().map(Id));
         self.nav.expanded_folders.extend(p.folders);
         self.nav.hide_muted.extend(p.hide_muted.into_iter().map(Id));
         self.nav.switcher_history = p.history.into_iter().map(Id).take(crate::ui::switcher::HISTORY).collect();
@@ -161,7 +161,7 @@ impl PhoenixApp {
             .map(|(g, c)| (g.map(|g| g.0), c.0))
             .collect();
         last.sort();
-        let mut collapsed: Vec<u64> = self.collapsed.iter().map(|i| i.0).collect();
+        let mut collapsed: Vec<u64> = self.side.collapsed.iter().map(|i| i.0).collect();
         collapsed.sort();
         let mut folders: Vec<u64> = self.nav.expanded_folders.iter().copied().collect();
         folders.sort();
@@ -175,7 +175,7 @@ impl PhoenixApp {
 
     pub fn toggle_category_saved(&mut self, id: Id, cx: &mut Context<Self>) {
         self.toggle_category(id, cx);
-        if self.favorites_view {
+        if self.side.favorites_view {
             crate::ui::favorites::sync_collapsed(self, id, cx);
         }
         self.save_nav_prefs();

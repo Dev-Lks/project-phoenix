@@ -65,8 +65,8 @@ impl PhoenixApp {
     }
 
     pub fn toggle_category(&mut self, id: Id, cx: &mut Context<Self>) {
-        if !self.collapsed.remove(&id) {
-            self.collapsed.insert(id);
+        if !self.side.collapsed.remove(&id) {
+            self.side.collapsed.insert(id);
         }
         self.rebuild_sidebar();
         self.schedule_collapse_sync(cx);
@@ -74,12 +74,12 @@ impl PhoenixApp {
     }
 
     pub(crate) fn schedule_collapse_sync(&mut self, cx: &mut Context<Self>) {
-        self.collapse_gen += 1;
-        let generation = self.collapse_gen;
+        self.side.collapse_gen += 1;
+        let generation = self.side.collapse_gen;
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(15)).await;
             let _ = this.update(cx, |app, cx| {
-                if app.collapse_gen == generation {
+                if app.side.collapse_gen == generation {
                     app.flush_collapse_sync(cx);
                 }
             });
@@ -88,12 +88,12 @@ impl PhoenixApp {
     }
 
     pub(crate) fn flush_collapse_sync(&mut self, cx: &mut Context<Self>) {
-        let local: HashSet<u64> = self.collapsed.iter().map(|i| i.0).collect();
+        let local: HashSet<u64> = self.side.collapsed.iter().map(|i| i.0).collect();
         let changed: Vec<(u64, u64, bool)> = local
-            .symmetric_difference(&self.collapse_synced)
+            .symmetric_difference(&self.side.collapse_synced)
             .filter_map(|c| Some((self.channels.get(&Id(*c))?.guild?.0, *c, local.contains(c))))
             .collect();
-        self.collapse_synced = local;
+        self.side.collapse_synced = local;
         if let Some(body) = crate::notifications::collapse_sync_body(changed) {
             self.nav_request(crate::ui::home::data::NavRequest::GuildSettingsBulk(body), cx, |_, _, _| {});
         }
@@ -101,9 +101,9 @@ impl PhoenixApp {
 
     pub(crate) fn pull_server_collapse(&mut self) {
         let Some(server) = self.backend.notify_prefs().map(|p| p.collapsed_categories()) else { return };
-        let mut local: HashSet<u64> = self.collapsed.iter().map(|i| i.0).collect();
-        if crate::notifications::apply_server_collapse(&mut local, &mut self.collapse_synced, &server) {
-            self.collapsed = local.into_iter().map(Id).collect();
+        let mut local: HashSet<u64> = self.side.collapsed.iter().map(|i| i.0).collect();
+        if crate::notifications::apply_server_collapse(&mut local, &mut self.side.collapse_synced, &server) {
+            self.side.collapsed = local.into_iter().map(Id).collect();
             self.rebuild_sidebar();
         }
     }

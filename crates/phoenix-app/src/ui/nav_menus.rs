@@ -497,7 +497,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                 let forum = ch.kind == ChannelKind::Forum;
                 let manage = perms(app, g, MANAGE_CHANNELS);
                 if cat {
-                    let collapsed = app.collapsed.contains(&id);
+                    let collapsed = app.side.collapsed.contains(&id);
                     let ec = e.clone();
                     items.push(MenuItem::check(crate::t!("menu.collapse_category"), collapsed, move |_, _, cx: &mut App| {
                         ec.update(cx, |a, cx| a.toggle_category_saved(id, cx))
@@ -508,7 +508,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                         .into_iter()
                         .flatten()
                         .filter(|c| app.channels.get(c).is_some_and(|c| c.kind == ChannelKind::Category))
-                        .any(|c| !app.collapsed.contains(c));
+                        .any(|c| !app.side.collapsed.contains(c));
                     if any_expanded {
                         items.push(act(&e, crate::t!("menu.collapse_all"), move |a, _, cx| {
                             let cats: Vec<Id> = a
@@ -520,7 +520,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                                 .copied()
                                 .collect();
                             for c in cats {
-                                if !a.collapsed.contains(&c) {
+                                if !a.side.collapsed.contains(&c) {
                                     a.toggle_category_saved(c, cx);
                                 }
                             }
@@ -938,7 +938,7 @@ impl PhoenixApp {
                     ch.muted = muted;
                     category = ch.kind == ChannelKind::Category;
                 }
-                if muted && category && self.collapsed.insert(id) {
+                if muted && category && self.side.collapsed.insert(id) {
                     self.save_nav_prefs();
                 }
             }

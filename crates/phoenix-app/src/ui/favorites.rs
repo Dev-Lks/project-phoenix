@@ -101,7 +101,7 @@ pub fn is_favorite(app: &PhoenixApp, channel: Id) -> bool {
 }
 
 pub fn nickname(app: &PhoenixApp, channel: Id) -> Option<SharedString> {
-    if !app.favorites_view {
+    if !app.side.favorites_view {
         return None;
     }
     app.channels.get(&channel)?.guild?;
@@ -183,10 +183,10 @@ pub fn rows(app: &mut PhoenixApp) -> Vec<SidebarRow> {
         let cid = Id(id);
         let entry = app.channels.entry(cid).or_insert_with(|| category(cid));
         entry.name = SharedString::from(name.to_owned());
-        if fav.get(id).is_some_and(|f| f.collapsed) && !app.favorites_seeded.contains(&cid) {
-            app.collapsed.insert(cid);
+        if fav.get(id).is_some_and(|f| f.collapsed) && !app.side.favorites_seeded.contains(&cid) {
+            app.side.collapsed.insert(cid);
         }
-        app.favorites_seeded.insert(cid);
+        app.side.favorites_seeded.insert(cid);
     }
     let order = fav.rows(|id| channel_type(app, Id(id)));
     let mut out = Vec::with_capacity(order.len());
@@ -194,7 +194,7 @@ pub fn rows(app: &mut PhoenixApp) -> Vec<SidebarRow> {
     for r in order {
         match r {
             Row::Category(id) => {
-                collapsed = app.collapsed.contains(&Id(id));
+                collapsed = app.side.collapsed.contains(&Id(id));
                 out.push(SidebarRow::Category(Id(id)));
             }
             Row::Channel(id) => {
@@ -212,13 +212,13 @@ pub fn rows(app: &mut PhoenixApp) -> Vec<SidebarRow> {
 }
 
 pub fn open(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    app.favorites_view = true;
+    app.side.favorites_view = true;
     let fav = data(app).clone();
     let first = fav.rows(|id| channel_type(app, Id(id))).into_iter().find_map(|r| match r {
         Row::Channel(id) => app.channels.get(&Id(id)).filter(|c| !matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage)).map(|c| c.id),
         Row::Category(_) => None,
     });
-    let target = app.favorites_last.filter(|c| fav.is_favorite(c.0)).or(first);
+    let target = app.side.favorites_last.filter(|c| fav.is_favorite(c.0)).or(first);
     app.rebuild_sidebar();
     match target {
         Some(t) => app.open_channel_chat(t, cx),
@@ -234,19 +234,19 @@ pub fn open(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 pub fn on_channel_opened(app: &mut PhoenixApp, channel: Id) {
-    if !app.favorites_view {
+    if !app.side.favorites_view {
         return;
     }
     let parent = app.nav.thread_parent(channel);
     if is_favorite(app, channel) || parent.is_some_and(|p| is_favorite(app, p)) {
-        app.favorites_last = Some(channel);
+        app.side.favorites_last = Some(channel);
     } else {
-        app.favorites_view = false;
+        app.side.favorites_view = false;
     }
 }
 
 pub fn sync_collapsed(app: &mut PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
-    let collapsed = app.collapsed.contains(&id);
+    let collapsed = app.side.collapsed.contains(&id);
     let mut fav = data(app).clone();
     match fav.favorite_channels.get_mut(&id.0) {
         Some(f) if f.is_category() && f.collapsed != collapsed => f.collapsed = collapsed,
@@ -312,7 +312,7 @@ pub fn hide(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let mut fav = data(app).clone();
     fav.set_guild_visible(false);
     save(app, fav, cx);
-    if app.favorites_view {
+    if app.side.favorites_view {
         app.select_guild(None, cx);
     }
 }
@@ -359,8 +359,8 @@ pub fn remove(app: &mut PhoenixApp, channel: Id, cx: &mut Context<PhoenixApp>) {
         return;
     }
     fav.prune(|id| known(app, id));
-    if app.favorites_view && app.selected_channel == Some(channel) {
-        app.favorites_last = None;
+    if app.side.favorites_view && app.selected_channel == Some(channel) {
+        app.side.favorites_last = None;
     }
     save(app, fav, cx);
 }

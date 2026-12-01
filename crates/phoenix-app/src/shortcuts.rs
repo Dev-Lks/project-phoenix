@@ -488,11 +488,11 @@ impl PhoenixApp {
             .copied()
             .filter(|c| self.channels.get(c).is_some_and(|c| c.kind == ChannelKind::Category))
             .collect();
-        if collapse_all_target(&cats, &self.collapsed) {
-            self.collapsed.extend(cats);
+        if collapse_all_target(&cats, &self.side.collapsed) {
+            self.side.collapsed.extend(cats);
         } else {
             for c in &cats {
-                self.collapsed.remove(c);
+                self.side.collapsed.remove(c);
             }
         }
         self.rebuild_sidebar();
@@ -503,7 +503,7 @@ impl PhoenixApp {
     fn jump_to_voice_guild(&mut self, cx: &mut Context<Self>) {
         let Some(v) = self.voice_channel else { return };
         let guild = self.channels.get(&v).and_then(|c| c.guild);
-        if self.selected_guild != guild || self.favorites_view {
+        if self.selected_guild != guild || self.side.favorites_view {
             self.select_guild(guild, cx);
         }
         if let Some(ix) = self.sidebar_rows.iter().position(|r| matches!(r, crate::app::SidebarRow::Channel(id) if *id == v)) {

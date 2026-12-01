@@ -49,10 +49,10 @@ pub fn build_rows(app: &mut PhoenixApp) {
     let anchor = app.sidebar_list.logical_scroll_top();
     let anchor_row = anchor.item_ix.checked_sub(1).and_then(|i| app.sidebar_rows.get(i).copied());
     let old_guild = app.sidebar_rows_guild;
-    app.sidebar_rows_guild = if app.favorites_view { Some(crate::ui::favorites::GUILD) } else { app.selected_guild };
+    app.sidebar_rows_guild = if app.side.favorites_view { Some(crate::ui::favorites::GUILD) } else { app.selected_guild };
     app.sidebar_rows.clear();
     match app.selected_guild {
-        _ if app.favorites_view => {
+        _ if app.side.favorites_view => {
             app.sidebar_rows = crate::ui::favorites::rows(app);
         }
         None => {
@@ -84,7 +84,7 @@ pub fn build_rows(app: &mut PhoenixApp) {
                 if !crate::ui::view_as::visible(app, g, id) {
                     continue;
                 }
-                let collapsed = current_cat.is_some_and(|c| app.collapsed.contains(&c));
+                let collapsed = current_cat.is_some_and(|c| app.side.collapsed.contains(&c));
                 let all_threads = selected || (!collapsed && !ch.muted);
                 let threads: Vec<Id> = app
                     .nav
@@ -133,7 +133,7 @@ pub fn build_rows(app: &mut PhoenixApp) {
                                 .collect();
                             keep_hidden_muted_category(
                                 matches!(rows.get(i + 1), Some(SidebarRow::Channel(_))),
-                                app.collapsed.contains(cat),
+                                app.side.collapsed.contains(cat),
                                 &kids,
                             )
                         }
@@ -144,7 +144,7 @@ pub fn build_rows(app: &mut PhoenixApp) {
                 rows = keep;
             }
             if crate::ui::view_as::roles_for(g).is_some() {
-                rows = drop_empty_categories(&rows, &app.collapsed);
+                rows = drop_empty_categories(&rows, &app.side.collapsed);
             }
             crate::actions::pins::apply(&mut rows);
             app.sidebar_rows = rows;
@@ -186,7 +186,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
             .child(crate::ui::sidebar_resize::handle(cx))
             .into_any_element();
     }
-    if app.selected_guild.is_none() && !app.favorites_view {
+    if app.selected_guild.is_none() && !app.side.favorites_view {
         crate::ui::quests_page::ensure_loaded(app, cx);
         crate::ui::quests_page::ensure_hero(app, cx);
     }
@@ -217,12 +217,12 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .min_h_0()
                 .relative()
                 .group(crate::ui::chat::scrollbar::THIN_FADE_GROUP)
-                .when(app.favorites_view, |d| {
+                .when(app.side.favorites_view, |d| {
                     d.on_mouse_down(gpui::MouseButton::Right, |ev, w, _| {
                         crate::ui::nav_menus::open(crate::ui::nav_menus::Target::FavoritesAdd, ev.position, w)
                     })
                 })
-                .when_some(app.selected_guild.filter(|_| !app.favorites_view), |d, g| {
+                .when_some(app.selected_guild.filter(|_| !app.side.favorites_view), |d, g| {
                     d.on_mouse_down(gpui::MouseButton::Right, move |ev, w, _| {
                         crate::ui::nav_menus::open(crate::ui::nav_menus::Target::SidebarBlank(g), ev.position, w)
                     })
@@ -231,8 +231,8 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .children(crate::ui::chat::scrollbar::thin_fade_scrollbar("sidebar", &app.sidebar_list))
                 .children(crate::ui::channel_unread_bar::render(app, cx)),
         )
-        .when(app.favorites_view && app.nav.guild_menu, |d| d.child(crate::ui::guild_menu::render_favorites(m::HEADER_H + 4., cx)))
-        .when_some(app.selected_guild.filter(|_| app.nav.guild_menu && !app.favorites_view), |d, g| {
+        .when(app.side.favorites_view && app.nav.guild_menu, |d| d.child(crate::ui::guild_menu::render_favorites(m::HEADER_H + 4., cx)))
+        .when_some(app.selected_guild.filter(|_| app.nav.guild_menu && !app.side.favorites_view), |d, g| {
             d.child(crate::ui::guild_menu::render(app, g, m::HEADER_H + 4., cx))
         })
         .child(
@@ -315,7 +315,7 @@ fn favorites_header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
 }
 
 fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    if app.favorites_view {
+    if app.side.favorites_view {
         return favorites_header(app, cx);
     }
     match app.selected_guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
@@ -518,7 +518,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
 fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
     let app = entity.read(cx);
     if ix == 0 {
-        return if app.favorites_view {
+        return if app.side.favorites_view {
             div().w_full().pt(z(12.)).into_any_element()
         } else if app.selected_guild.is_none() {
             dm_top(entity, cx).into_any_element()
@@ -541,7 +541,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
 
 fn category_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElement {
     let ch = &app.channels[&id];
-    let collapsed = app.collapsed.contains(&id);
+    let collapsed = app.side.collapsed.contains(&id);
     let fav_cat = ch.guild == Some(crate::ui::favorites::GUILD);
     let cat_guild = ch.guild;
     let manage = cat_guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 4));

@@ -57,6 +57,14 @@ impl AppHost for PhoenixApp {
         &mut self.composing
     }
 
+    fn side(&self) -> &phoenix_backend::state::side::SideState {
+        &self.side
+    }
+
+    fn side_mut(&mut self) -> &mut phoenix_backend::state::side::SideState {
+        &mut self.side
+    }
+
     fn prefs(&self) -> &ui::settings::Prefs {
         &self.prefs
     }

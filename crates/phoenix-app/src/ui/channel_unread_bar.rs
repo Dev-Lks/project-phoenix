@@ -202,7 +202,7 @@ fn rows(app: &PhoenixApp, hide_muted: bool) -> Vec<Row> {
         };
         let category_hidden = !thread
             && category.is_some_and(|cat| {
-                app.collapsed.contains(&cat) && app.channels.get(&cat).is_some_and(|c| c.muted)
+                app.side.collapsed.contains(&cat) && app.channels.get(&cat).is_some_and(|c| c.muted)
             });
         out.push(Row {
             ix,

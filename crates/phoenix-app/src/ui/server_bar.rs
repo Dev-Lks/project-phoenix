@@ -1058,7 +1058,7 @@ fn home_label(app: &PhoenixApp) -> SharedString {
 }
 
 fn home(app: &PhoenixApp, entity: &Entity<PhoenixApp>) -> AnyElement {
-    let selected = app.selected_guild.is_none() && !app.favorites_view && crate::ui::discovery::current().is_none();
+    let selected = app.selected_guild.is_none() && !app.side.favorites_view && crate::ui::discovery::current().is_none();
     let hover = hovered(HOME_KEY);
     let pending = app.nav.pending_requests() + app.nav.message_requests.len() as u32;
     let e = entity.clone();
@@ -1099,7 +1099,7 @@ fn favorites(app: &PhoenixApp, entity: &Entity<PhoenixApp>) -> Option<AnyElement
     if !crate::ui::favorites::enabled(app) {
         return None;
     }
-    let selected = app.favorites_view;
+    let selected = app.side.favorites_view;
     let hover = hovered(FAVORITES_KEY);
     let (unread, mentions) = crate::ui::favorites::badge(app);
     let e = entity.clone();
@@ -1317,7 +1317,7 @@ fn drop_target(el: gpui::Stateful<gpui::Div>, node: RailNode, folder: Option<u64
 
 fn guild(app: &PhoenixApp, entity: &Entity<PhoenixApp>, g: &Guild, folder: Option<u64>, last: bool) -> AnyElement {
     let id = g.id;
-    let selected = app.selected_guild == Some(id) && !app.favorites_view;
+    let selected = app.selected_guild == Some(id) && !app.side.favorites_view;
     let hover = hovered(id.0);
     let has_icon = matches!(g.icon, ImageRef::Url(_));
     let active = selected || hover;
@@ -1366,7 +1366,7 @@ fn folder(
     let hover = hovered(key);
     let unread = guilds.iter().any(|g| g.unread);
     let mentions: u32 = guilds.iter().map(|g| g.mentions).sum();
-    let has_selected = !app.favorites_view && guilds.iter().any(|g| Some(g.id) == app.selected_guild);
+    let has_selected = !app.side.favorites_view && guilds.iter().any(|g| Some(g.id) == app.selected_guild);
     let e = entity.clone();
     let head_inner: AnyElement = if open {
         div()

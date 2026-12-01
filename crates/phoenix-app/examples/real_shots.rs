@@ -1216,7 +1216,7 @@ fn main() -> anyhow::Result<()> {
                 && let Some(f) = env_favorites()
             {
                 app.prefs.synced.favorites = f;
-                app.favorites_last = channel;
+                app.side.favorites_last = channel;
                 phoenix_app::ui::favorites::open(app, cx);
             }
             if view == "inbox" {
@@ -1242,7 +1242,7 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |app, cx| {
                 app.prefs.synced.favorites = f;
-                app.favorites_last = channel;
+                app.side.favorites_last = channel;
                 phoenix_app::ui::favorites::open(app, cx);
                 cx.notify();
             })
