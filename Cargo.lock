@@ -6582,6 +6582,7 @@ dependencies = [
  "futures",
  "gpui-pre",
  "image",
+ "phoenix-backend",
  "phoenix-base",
  "phoenix-i18n",
  "phoenix-media",

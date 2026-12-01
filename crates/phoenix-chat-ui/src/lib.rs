@@ -1,3 +1,4 @@
+pub mod composer;
 pub mod embed_rules;
 pub mod files;
 pub mod icons;
