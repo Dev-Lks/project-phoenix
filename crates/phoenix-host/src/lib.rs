@@ -106,6 +106,9 @@ pub trait AppHost: Sized + 'static {
     fn voice_channel(&self) -> Option<Id>;
     fn voice(&self) -> &phoenix_backend::types::voice::VoiceUi;
     fn own_stream_pending(&self) -> bool;
+    fn join_voice(&mut self, channel: Option<Id>, cx: &mut Context<Self>);
+    fn open_create_event(&mut self, guild: Id, cx: &mut Context<Self>);
+    fn inline_markdown(&self, src: &str, base: gpui::Hsla, weight: gpui::FontWeight, font_px: f32, custom: bool) -> gpui::AnyElement;
 
     fn save_settings(&mut self, patch: SettingsPatch, cx: &mut Context<Self>);
     fn parity_toast_request(&mut self, req: ParityRequest, ok: Option<SharedString>, cx: &mut Context<Self>);
