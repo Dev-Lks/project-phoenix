@@ -7005,6 +7005,7 @@ dependencies = [
  "phoenix-i18n",
  "phoenix-model",
  "phoenix-theme",
+ "regex",
  "reqwest",
  "serde_json",
  "tokio",

@@ -4,7 +4,7 @@ Text pipeline: Discord markdown parsing, rich text layout, emoji tables and sequ
 
 ## Contents
 
-`markdown/`, `richtext/`, `emoji*.rs` (data, tables, sequences), `fonts/`, `search_highlight.rs`.
+`markdown/`, `richtext/`, `emoji*.rs` (data, tables, sequences), `fonts/`, `search_highlight.rs`, `plaintext.rs` (previewable languages, line limits and sanitizing of text attachments).
 
 ## Dependencies
 

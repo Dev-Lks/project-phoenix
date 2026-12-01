@@ -97,18 +97,7 @@ fn load_preview(app: &PhoenixApp, guild: Id, channel: Id, cx: &mut Context<Phoen
     .detach();
 }
 
-fn grouped(n: u64) -> String {
-    let sep = if crate::i18n::locale().starts_with("fr") { "\u{202f}" } else { "," };
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, ch) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push_str(sep);
-        }
-        out.push(ch);
-    }
-    out
-}
+use phoenix_chat_ui::invite_kit::grouped;
 
 pub(crate) fn established(guild: Id) -> SharedString {
     use chrono::Datelike;

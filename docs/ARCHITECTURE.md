@@ -195,7 +195,7 @@ Depends on: `phoenix-base`, `phoenix-i18n`. Used by: `phoenix-app`, `phoenix-bac
 
 ### `phoenix-text`
 
-Text pipeline: Discord markdown parsing, rich text layout, emoji tables and sequences, fonts, and search highlighting. About 8,900 lines. Main modules: `markdown/`, `richtext/`, `emoji*.rs` (data, tables, sequences), `fonts/`, `search_highlight.rs`.
+Text pipeline: Discord markdown parsing, rich text layout, emoji tables and sequences, fonts, and search highlighting. About 8,900 lines. Main modules: `markdown/`, `richtext/`, `emoji*.rs` (data, tables, sequences), `fonts/`, `search_highlight.rs`, `plaintext.rs`.
 
 Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-ui-kit`. Zone: Text / chat. [README](../crates/phoenix-text/README.md)
 
@@ -285,7 +285,7 @@ Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `
 
 ### `phoenix-chat-ui`
 
-Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
+Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`, `plaintext.rs`, `invite_kit.rs`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`. Used by: `phoenix-app`, `phoenix-mock`. Zone: Chat. [README](../crates/phoenix-chat-ui/README.md)
 

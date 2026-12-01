@@ -11,11 +11,13 @@ pub mod embed_rules;
 pub mod files;
 pub mod forward;
 pub mod game_mention;
+pub mod invite_kit;
 pub mod icons;
 pub mod message_components;
 pub mod page_scroll;
 pub mod message_menu;
 pub mod panels;
+pub mod plaintext;
 pub mod reactions;
 pub mod reply;
 pub mod rich_input;
@@ -42,3 +44,14 @@ pub fn tk(i: usize) -> gpui::Hsla {
 pub fn frac_in(b: gpui::Bounds<gpui::Pixels>, x: gpui::Pixels) -> f32 {
     (f32::from(x - b.origin.x) / f32::from(b.size.width).max(1.)).clamp(0., 1.)
 }
+
+#[cfg(all(test, target_os = "linux"))]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static ARM_BEFORE_MAIN: extern "C" fn() = {
+    extern "C" fn arm_before_main() {
+        phoenix_api::paths::sandbox();
+        phoenix_i18n::use_test_defaults();
+    }
+    arm_before_main
+};

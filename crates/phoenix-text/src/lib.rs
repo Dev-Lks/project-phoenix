@@ -5,6 +5,7 @@ pub mod emoji_seqs;
 pub mod emoji_table;
 pub mod fonts;
 pub mod markdown;
+pub mod plaintext;
 pub mod richtext;
 pub mod search_highlight;
 
