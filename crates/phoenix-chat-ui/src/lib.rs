@@ -57,6 +57,7 @@ pub mod upload_preview;
 pub mod video_player;
 pub mod voice_message;
 pub mod voice_msg_view;
+pub mod welcome;
 
 pub fn tk(i: usize) -> gpui::Hsla {
     phoenix_theme::c(phoenix_theme::tok(i))
