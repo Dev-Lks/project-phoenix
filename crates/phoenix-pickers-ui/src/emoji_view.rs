@@ -1,39 +1,37 @@
-use crate::ui::tooltip::Tipped as _;
-use gpui::{
-    AnyElement, Context, ListOffset, ParentElement, SharedString, Styled, div,
-    list, prelude::*, px, Window,
-};
-
-use super::{Pickers, emoji, pick, with_app};
 use std::rc::Rc;
 
-use crate::{app::PhoenixApp, media::emoji::emoji_element};
+use gpui::{AnyElement, Context, ListOffset, ParentElement, SharedString, Styled, Window, div, list, prelude::*, px};
+use phoenix_backend::backend::Backend;
+use phoenix_media::emoji::emoji_element;
+use phoenix_text::emoji_table as emoji;
+use phoenix_theme::generated::idx;
+use phoenix_ui_kit::{icon::{Icon, icon}, scrollbar, tooltip::Tipped as _};
 
+use crate::{
+    grid::{BURST_EDU_DELAY, BURST_EDU_KEY, CellEvents, PickItem, Row, SectionIcon, begin_burst_education, burst_education_started, inspector, item_element, newly_badge, popular_badge, rail, rail_guild_icon, rail_item, rail_lock, rail_shell, render_row},
+    host::{PickerHost, with_host},
+    parts::{empty_state, tk},
+    state::Pickers,
+};
 
-pub use phoenix_pickers_ui::grid::*;
-
-
-use super::{idx, tk};
-
-
-fn cell_events() -> CellEvents {
+fn cell_events<H: PickerHost>() -> CellEvents {
     CellEvents {
         hover: Rc::new(|i, w, cx| {
-            with_app(cx, w, move |a, _, cx| {
+            with_host::<H>(cx, w, move |a, _, cx| {
                 if let Some(op) = cx.global_mut::<Pickers>().open.as_mut()
                     && (op.hovered != Some(i) || op.selected != i)
                 {
                     op.hovered = Some(i);
                     op.selected = i;
-                    super::notify_picker(a, cx);
+                    a.picker_notify(cx);
                 }
             });
         }),
-        pick: Rc::new(|item, keep, w, cx| with_app(cx, w, move |a, w, cx| pick(a, item, keep, w, cx))),
+        pick: Rc::new(|item, keep, w, cx| with_host::<H>(cx, w, move |a, w, cx| a.picker_pick(item, keep, w, cx))),
     }
 }
 
-pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render_body<H: PickerHost>(cx: &mut Context<H>) -> AnyElement {
     let p = cx.global::<Pickers>();
     let Some(op) = p.open.as_ref() else { return div().into_any_element() };
     let tone = p.prefs.tone;
@@ -58,11 +56,11 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
                 rail_item(("emoji-nitro", 0), false, false, 0.)
                     .child(
                         gpui::svg()
-                            .path(crate::icons::path("picker/nitro"))
+                            .path(phoenix_theme::icons::path("picker/nitro"))
                             .size(px(24.))
                             .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)),
                     )
-                    .tip(crate::t!("picker.see_nitro_emoji")),
+                    .tip(phoenix_i18n::t!("picker.see_nitro_emoji")),
             ),
         );
     }
@@ -76,7 +74,7 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
                 SectionIcon::Top => (
                     false,
                     gpui::svg()
-                        .path(crate::icons::path("picker/trophy"))
+                        .path(phoenix_theme::icons::path("picker/trophy"))
                         .size(px(24.))
                         .text_color(tk(if is_active { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::INTERACTIVE_TEXT_DEFAULT }))
                         .into_any_element(),
@@ -84,7 +82,7 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
                 SectionIcon::Frequent => (
                     false,
                     gpui::svg()
-                        .path(crate::icons::path("picker/clock"))
+                        .path(phoenix_theme::icons::path("picker/clock"))
                         .size(px(24.))
                         .text_color(tk(if is_active { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::INTERACTIVE_TEXT_DEFAULT }))
                         .into_any_element(),
@@ -105,7 +103,7 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
                 rail_item(("emoji-section", si), guild, is_active, mb)
                     .on_click(move |_, w, cx| {
                         ls.scroll_to(ListOffset { item_ix: first, offset_in_item: px(0.) });
-                        with_app(cx, w, |_, _, cx| cx.notify());
+                        with_host::<H>(cx, w, |_, _, cx| cx.notify());
                     })
                     .child(content)
                     .when(locked, |d| d.child(rail_lock())),
@@ -122,23 +120,23 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
         .on_click(move |_, w, cx| {
             if let Some(f) = first_unicode {
                 ls.scroll_to(ListOffset { item_ix: f, offset_in_item: px(0.) });
-                with_app(cx, w, |_, _, cx| cx.notify());
+                with_host::<H>(cx, w, |_, _, cx| cx.notify());
             }
         })
-        .child(crate::ui::icon(crate::assets::Icon::Emoji, 24., tk(idx::INTERACTIVE_TEXT_DEFAULT)));
+        .child(icon(Icon::Emoji, 24., tk(idx::INTERACTIVE_TEXT_DEFAULT)));
     let sidebar = rail_shell(list_el, shortcut);
 
     let grid_el = if empty {
-        super::empty_state(crate::t!("picker.no_emoji"))
+        empty_state(phoenix_i18n::t!("picker.no_emoji"))
     } else {
         div()
             .relative()
             .size_full()
             .child({
-                let ev = cell_events();
+                let ev = cell_events::<H>();
                 list(list_state.clone(), move |ix, _w, cx| render_row(ix, &ev, cx)).size_full()
             })
-            .children(crate::ui::chat::scrollbar::thin_list_scrollbar("picker-grid", &list_state))
+            .children(scrollbar::thin_list_scrollbar("picker-grid", &list_state))
             .into_any_element()
     };
 
@@ -175,27 +173,22 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
         .into_any_element()
 }
 
-
-fn start_burst_education(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    if !app.backend.has_premium() || app.prefs.local.flag(BURST_EDU_KEY, false) || burst_education_started() {
+fn start_burst_education<H: PickerHost>(app: &H, cx: &mut Context<H>) {
+    if !app.backend().has_premium() || app.local_prefs().flag(BURST_EDU_KEY, false) || burst_education_started() {
         return;
     }
     begin_burst_education();
     cx.spawn(async move |this, cx| {
-        let _ = this.update(cx, |a, _| {
-            a.prefs.local.ui.insert(BURST_EDU_KEY.into(), 1);
-            a.prefs.local.save();
-        });
+        let _ = this.update(cx, |a, _| a.picker_mark_burst_education());
         cx.background_executor().timer(BURST_EDU_DELAY).await;
         let _ = this.update(cx, |_, cx| cx.notify());
     })
     .detach();
 }
 
-
-pub fn burst_toggle(app: &PhoenixApp, on: bool, room_above: bool, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn burst_toggle<H: PickerHost>(app: &H, on: bool, room_above: bool, window: &mut Window, cx: &mut Context<H>) -> AnyElement {
     start_burst_education(app, cx);
-    let premium = app.backend.has_premium();
-    let reduced = crate::ui::settings::effects::reduced_motion();
-    phoenix_pickers_ui::grid::burst_toggle(premium, on, room_above, reduced, window, cx)
+    let premium = app.backend().has_premium();
+    let reduced = phoenix_base::prefs::reduced_motion();
+    crate::grid::burst_toggle(premium, on, room_above, reduced, window, cx)
 }

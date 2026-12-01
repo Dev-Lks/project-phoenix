@@ -25,3 +25,13 @@ pub fn with_host<H: 'static>(cx: &mut App, window: &mut Window, f: impl FnOnce(&
     let Some(host) = cx.try_global::<Pickers>().and_then(|p| p.app.upgrade()).and_then(|a| a.downcast::<H>().ok()) else { return };
     host.update(cx, |h, cx| f(h, window, cx));
 }
+
+pub trait PickerHost: phoenix_host::AppHost {
+    fn picker_close(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    fn picker_pick(&mut self, item: crate::item::PickItem, keep_open: bool, window: &mut Window, cx: &mut Context<Self>);
+    fn picker_notify(&self, cx: &mut Context<Self>);
+    fn picker_tab_data(&mut self, tab: crate::state::Tab, cx: &mut Context<Self>);
+    fn picker_side_width(&self) -> f32;
+    fn picker_gif_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement;
+    fn picker_mark_burst_education(&mut self);
+}
