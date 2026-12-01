@@ -13,7 +13,7 @@ use crate::header::ChatHeaderHost;
 use crate::invite_embed::InviteHost;
 use crate::history::ChannelMessages;
 use crate::message_bits::{edited_marker, time_tooltip};
-use crate::row::{compact_header_measured, compact_header_overflow, compact_header_probe, dated_divider, day_divider, flash_overlay, indent_rich, msg_avatar, msg_left, new_member_badge, role_icon, row_wrapper, server_tag_chip};
+use crate::row::{compact_header_measured, compact_header_overflow, compact_header_probe, dated_divider, day_divider, flash_overlay, indent_rich_cached, msg_avatar, msg_left, new_member_badge, role_icon, row_wrapper, server_tag_chip};
 use crate::state::ChatState;
 use crate::{safety_notice, selection, tk};
 
@@ -181,7 +181,7 @@ pub fn message<H: ChatViewHost>(
         let edited_here = (msg.edited && last_text == Some(bi) && bi + 1 == n_blocks).then_some(edited_at);
         match b {
             RBlock::Text(t) if compact && bi == 0 => {
-                text = text.child(crate::rich_body::rich(entity, id, bi, &indent_rich(t, overflow, cx), edited_here));
+                text = text.child(crate::rich_body::rich(entity, id, bi, &indent_rich_cached(id, bi, t, overflow, cx), edited_here));
             }
             _ => text = text.child(crate::rich_body::block(entity, id, bi, b, edited_here)),
         }
