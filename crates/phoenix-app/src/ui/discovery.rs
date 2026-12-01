@@ -5,9 +5,10 @@ use serde_json::Value;
 
 use crate::{
     app::PhoenixApp,
-    theme::{c, generated::idx, tok, z},
+    theme::{generated::idx, z},
 };
 pub use phoenix_home_ui::discovery::*;
+pub use phoenix_home_ui::discovery_view::*;
 
 #[derive(Default)]
 struct Search {
@@ -196,28 +197,6 @@ pub fn lurk(app: &mut PhoenixApp, id: u64, cx: &mut Context<PhoenixApp>) {
     .detach();
 }
 
-fn tk(i: usize) -> Hsla {
-    c(tok(i))
-}
-
-fn text(size: f32, line: f32, weight: FontWeight, color: Hsla, s: impl Into<SharedString>) -> gpui::Div {
-    div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(color).child(s.into())
-}
-
-fn tab_label(t: Tab) -> SharedString {
-    match t {
-        Tab::Apps => crate::t!("discovery.apps"),
-        Tab::Servers => crate::t!("discovery.servers"),
-    }
-}
-
-fn tab_icon(t: Tab) -> &'static str {
-    match t {
-        Tab::Apps => "apps",
-        Tab::Servers => "server/server",
-    }
-}
-
 pub fn sidebar(cx: &mut Context<PhoenixApp>) -> AnyElement {
     let sel = current();
     let mut nav = div().p(z(8.)).flex_1().flex().flex_col().gap(z(2.));
@@ -262,30 +241,6 @@ pub fn sidebar(cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .child(text(18., 22., FontWeight::SEMIBOLD, tk(idx::TEXT_STRONG), crate::t!("discovery.title"))),
         )
         .child(nav)
-        .into_any_element()
-}
-
-pub fn verified_check_badge() -> AnyElement {
-    verified_badge(false)
-}
-
-fn verified_badge(partner: bool) -> AnyElement {
-    div()
-        .size(z(16.))
-        .flex_none()
-        .relative()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(
-            gpui::svg()
-                .path(crate::icons::path("guild/flower-star"))
-                .absolute()
-                .inset_0()
-                .size(z(16.))
-                .text_color(tk(if partner { idx::BRAND_500 } else { idx::GREEN_360 })),
-        )
-        .child(gpui::svg().path(crate::icons::path(if partner { "guild/partner" } else { "check-small" })).size(z(10.)).text_color(gpui::white()))
         .into_any_element()
 }
 
@@ -389,76 +344,6 @@ fn card(g: &DiscoverableGuild, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .into_any_element()
 }
 
-pub fn static_card(card: &StaticCard, w: f32, h: f32) -> gpui::Div {
-    let g = &card.guild;
-    let light = crate::theme::is_light();
-    let splash = match (&card.local_splash, &g.banner) {
-        (Some(p), _) => img(p.clone()),
-        (None, Some(u)) => img(u.clone()),
-        _ => img(SharedString::new_static(if light { STATIC_SPLASH_LIGHT } else { STATIC_SPLASH_DARK })),
-    };
-    let acronym = crate::model::acronym(&g.name);
-    let inner = match g.icon.clone() {
-        Some(u) => crate::ui::squircle::image(u, 40.).size_full().into_any_element(),
-        None => div()
-            .relative()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(crate::ui::squircle::shape().absolute().top_0().left_0().size_full().text_color(tk(idx::BRAND_500)))
-            .child(text(acronym_size(&acronym), 18., FontWeight::NORMAL, gpui::white(), acronym))
-            .into_any_element(),
-    };
-    let icon = div()
-        .absolute()
-        .left(z(12.))
-        .bottom(z(-21.))
-        .size(z(48.))
-        .p(z(4.))
-        .child(crate::ui::squircle::shape().absolute().top_0().left_0().size_full().text_color(tk(if light { idx::BACKGROUND_SURFACE_HIGH } else { idx::BACKGROUND_MOD_NORMAL })))
-        .child(div().relative().size_full().child(inner));
-    let count = |dot: Hsla, label: SharedString, last: bool| div().flex().items_center().when(!last, |d| d.mr(z(16.))).child(div().size(z(8.)).mr(z(4.)).flex_none().rounded_full().bg(dot)).child(text(12., 16., FontWeight::NORMAL, tk(idx::TEXT_DEFAULT), label));
-    let mut counts = div().flex().flex_none();
-    if let Some(n) = card.online {
-        counts = counts.child(count(tk(idx::GREEN_360), crate::t!("discovery.card_online", membersOnline = group_digits(n)), card.members.is_none()));
-    }
-    if let Some(n) = card.members {
-        counts = counts.child(count(tk(idx::TEXT_MUTED), crate::t!("discovery.card_members", count = group_digits(n)), true));
-    }
-    div()
-        .relative()
-        .w(z(w.max(STATIC_CARD_W)))
-        .h(z(h.max(STATIC_CARD_H)))
-        .flex_none()
-        .flex()
-        .flex_col()
-        .rounded(z(crate::theme::generated::global::RADIUS_SM))
-        .overflow_hidden()
-        .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-        .shadow(crate::ui::inbox::popout_shadow())
-        .child(div().relative().flex_none().h(z(112.)).mb(z(28.)).child(div().absolute().top_0().left_0().size_full().overflow_hidden().child(splash.size_full().object_fit(gpui::ObjectFit::Cover))).child(icon))
-        .child(
-            div()
-                .flex_1()
-                .min_h_0()
-                .flex()
-                .flex_col()
-                .px(z(12.))
-                .pb(z(12.))
-                .child(
-                    div()
-                        .w_full()
-                        .flex()
-                        .items_center()
-                        .when(g.verified || g.partnered, |d| d.child(div().ml(z(-2.)).mr(z(4.)).child(verified_badge(g.partnered && !g.verified))))
-                        .child(text(16., 20., FontWeight::SEMIBOLD, tk(idx::TEXT_DEFAULT), g.name.clone()).min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap()),
-                )
-                .child(div().flex_1().min_h_0().child(text(14., 18., FontWeight::NORMAL, tk(idx::TEXT_DEFAULT), g.description.clone()).my(z(8.)).line_clamp(3)))
-                .child(counts),
-        )
-}
-
 fn tab_strip(items: Vec<TabItem>, cx: &mut Context<PhoenixApp>) -> gpui::Div {
     let mut tabs = div().h_full().flex().items_center().gap(z(30.));
     for (id, label, on, target) in items {
@@ -485,26 +370,6 @@ fn tab_strip(items: Vec<TabItem>, cx: &mut Context<PhoenixApp>) -> gpui::Div {
         tabs = tabs.child(t);
     }
     tabs
-}
-
-fn static_search() -> gpui::Div {
-    search_shell().child(text(14., 18., FontWeight::NORMAL, tk(idx::TEXT_MUTED), crate::t!("discovery.search")))
-}
-
-fn search_shell() -> gpui::Div {
-    div()
-        .flex_none()
-        .w(z(240.))
-        .h(z(32.))
-        .px(z(4.))
-        .rounded(z(8.))
-        .bg(gpui::hsla(0., 0., 0., 0.12))
-        .border_1()
-        .border_color(tk(idx::INPUT_BORDER_DEFAULT))
-        .flex()
-        .items_center()
-        .gap(z(4.))
-        .child(div().flex_none().size(z(22.)).flex().items_center().justify_center().child(gpui::svg().path(crate::icons::path("search")).size(z(16.)).text_color(tk(idx::TEXT_DEFAULT))))
 }
 
 fn search_field(cx: &mut Context<PhoenixApp>) -> gpui::Div {
@@ -539,25 +404,6 @@ fn clear_search(window: &mut Window, cx: &mut Context<PhoenixApp>) {
     cx.notify();
 }
 
-fn bar(left: gpui::AnyElement, right: Option<gpui::Div>, opaque: bool) -> AnyElement {
-    div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .right_0()
-        .h(z(HEADER_H))
-        .px(z(16.))
-        .flex()
-        .items_center()
-        .gap(z(20.))
-        .when(opaque, |d| d.bg(tk(idx::BACKGROUND_BASE_LOWEST)))
-        .border_b_1()
-        .border_color(tk(idx::BORDER_SUBTLE))
-        .child(div().flex_1().min_w_0().h_full().flex().items_center().gap(z(20.)).child(left))
-        .children(right)
-        .into_any_element()
-}
-
 fn header_bar(icon: &'static str, cats: &[&'static str], vw: f32, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let items = cats.iter().enumerate().map(|(n, k)| (gpui::ElementId::from(("discovery-cat", n)), crate::t!(*k), n == 0, None)).collect();
     tab_header(Tab::Apps, icon, items, vw, window, cx)
@@ -586,13 +432,6 @@ pub fn set_search_bar(t: Tab, s: SearchBar) {
         v[bar_slot(t)] = s;
         b.set(v);
     });
-}
-
-fn label_w(window: &Window, text: &str, size: f32, weight: FontWeight) -> f32 {
-    let mut font = crate::richtext::ui_font();
-    font.weight = weight;
-    let run = gpui::TextRun { len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None };
-    f32::from(window.text_system().layout_line(text, gpui::px(size), &[run], None).width)
 }
 
 fn search_empty(kind: Tab, cx: &Context<PhoenixApp>) -> bool {
@@ -749,63 +588,6 @@ fn more_menu() -> Option<AnyElement> {
         w.refresh();
     });
     Some(crate::ui::context_menu::render_anchored(gpui::point(b.left(), b.bottom() + z(8.)), gpui::Anchor::TopLeft, items, dismiss))
-}
-
-thread_local! {
-    static HERO_IMG: RefCell<Option<(Option<u32>, std::sync::Arc<gpui::RenderImage>)>> = const { RefCell::new(None) };
-}
-
-fn hero_image(light_under: Option<[f32; 3]>) -> std::sync::Arc<gpui::RenderImage> {
-    let key = light_under.map(|u| ((u[0] as u32) << 16) | ((u[1] as u32) << 8) | (u[2] as u32));
-    if let Some(i) = HERO_IMG.with(|h| h.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, i)| i.clone())) {
-        return i;
-    }
-    let (w, h) = (640u32, 200u32);
-    let mut out = image::RgbaImage::new(w, h);
-    for (x, y, p) in out.enumerate_pixels_mut() {
-        let (fx, fy) = ((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32);
-        let [r, g, b] = match light_under {
-            Some(u) => hero_pixel_light(fx, fy, u),
-            None => hero_pixel(fx, fy),
-        };
-        *p = image::Rgba([b, g, r, 255]);
-    }
-    let arc = std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(out)]));
-    HERO_IMG.with(|h| *h.borrow_mut() = Some((key, arc.clone())));
-    arc
-}
-
-fn hero(lines: &[SharedString], desc: SharedString) -> AnyElement {
-    let mut title = div().max_w(z(740.)).flex().flex_col();
-    for l in lines {
-        title = title.child(text(44., 44., FontWeight::BOLD, tk(idx::TEXT_STRONG), l.to_uppercase()).font_family(crate::fonts::display_family(crate::fonts::NITRO)));
-    }
-    let light = crate::theme::is_light();
-    let under = light.then(|| {
-        let c = gpui::Rgba::from(tk(idx::BACKGROUND_BASE_LOWEST));
-        [c.r * 255., c.g * 255., c.b * 255.]
-    });
-    div()
-        .relative()
-        .w_full()
-        .h(z(HERO_H))
-        .overflow_hidden()
-        .when(!light, |d| d.bg(gpui::black()))
-        .child(img(gpui::ImageSource::Render(hero_image(under))).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Fill))
-        .child(
-            div()
-                .absolute()
-                .top(z(60.))
-                .bottom_0()
-                .left_0()
-                .pl(z(32.))
-                .flex()
-                .flex_col()
-                .justify_center()
-                .child(title)
-                .child(text(16., 20., FontWeight::MEDIUM, tk(if light { idx::TEXT_STRONG } else { idx::TEXT_MUTED }), desc).mt(z(16.)).max_w(z(600.))),
-        )
-        .into_any_element()
 }
 
 fn ensure_input(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) {

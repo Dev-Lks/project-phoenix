@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use super::tk;
 pub use phoenix_home_ui::app_launcher::*;
+pub use phoenix_home_ui::app_launcher_view::{app_icon, details, header};
 use crate::{
     app::PhoenixApp,
     commands::SlashCommand,
@@ -124,42 +125,6 @@ pub fn close(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoenix
     was.is_some() || pending
 }
 
-fn app_icon(a: &LauncherApp, size: f32) -> AnyElement {
-    let frame = div().flex_none().size(px(size)).rounded(px(12.)).overflow_hidden().border_1().border_color(tk(idx::BORDER_SUBTLE));
-    match &a.icon {
-        Some(u) => frame.child(img(u.clone()).size_full()).into_any_element(),
-        None => frame
-            .bg(tk(idx::BACKGROUND_MOD_SUBTLE))
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_size(px(size * 0.4))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(tk(idx::TEXT_STRONG))
-            .child(a.name.chars().next().map(|ch| ch.to_uppercase().to_string()).unwrap_or_default())
-            .into_any_element(),
-    }
-}
-
-fn details(a: &LauncherApp) -> gpui::Div {
-    div()
-        .flex_1()
-        .min_w_0()
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .h(px(20.))
-                .text_size(px(16.))
-                .line_height(px(20.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(tk(idx::TEXT_STRONG))
-                .truncate()
-                .child(a.name.clone()),
-        )
-        .child(div().h(px(18.)).text_size(px(14.)).line_height(px(18.)).text_color(tk(idx::TEXT_SUBTLE)).truncate().child(a.description.clone()))
-}
-
 fn pick(a: &LauncherApp, cx: &mut Context<PhoenixApp>) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
     let name = a.name.clone();
     let id = a.id;
@@ -219,19 +184,6 @@ fn rows(apps: &[LauncherApp], cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .on_click(pick(a, cx))
         }))
         .into_any_element()
-}
-
-fn header(title: SharedString, more: Option<AnyElement>) -> gpui::Div {
-    div()
-        .h(px(24.))
-        .pt(px(4.))
-        .flex()
-        .justify_between()
-        .text_size(px(16.))
-        .line_height(px(20.))
-        .font_weight(FontWeight::MEDIUM)
-        .child(div().text_color(tk(idx::TEXT_STRONG)).child(title))
-        .children(more)
 }
 
 fn section(col: &Collection, cx: &mut Context<PhoenixApp>) -> AnyElement {
