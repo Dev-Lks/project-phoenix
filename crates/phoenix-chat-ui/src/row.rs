@@ -227,10 +227,42 @@ pub fn compact_header_overflow(time: &str, name: &str, compact_avatars: bool, bo
     (f32::from(z(left)) + w - f32::from(fz(80.))).max(0.)
 }
 
-pub fn indent_rich(t: &RichText, width: f32, cx: &App) -> RichText {
+type IndentKey = (u64, usize, u32, u32);
+
+struct Indent {
+    source: SharedString,
+    text: SharedString,
+    lead: Vec<gpui::TextRun>,
+    shift: usize,
+}
+
+thread_local! {
+    static INDENTS: std::cell::RefCell<std::collections::HashMap<IndentKey, Indent>> = std::cell::RefCell::new(Default::default());
+}
+
+const INDENTS_CAP: usize = 4_096;
+
+pub fn indent_rich_cached(msg: Id, block: usize, t: &RichText, width: f32, cx: &App) -> RichText {
     if width <= 0. {
         return t.clone();
     }
+    let key = (msg.0, block, width.to_bits(), phoenix_theme::style_generation());
+    let hit = INDENTS.with_borrow(|c| c.get(&key).filter(|i| i.source == t.text).map(|i| apply_indent(t, i.text.clone(), i.lead.clone(), i.shift)));
+    if let Some(out) = hit {
+        return out;
+    }
+    let Some(built) = build_indent(t, width, cx) else { return t.clone() };
+    let out = apply_indent(t, built.text.clone(), built.lead.clone(), built.shift);
+    INDENTS.with_borrow_mut(|c| {
+        if c.len() >= INDENTS_CAP {
+            c.clear();
+        }
+        c.insert(key, built);
+    });
+    out
+}
+
+fn build_indent(t: &RichText, width: f32, cx: &App) -> Option<Indent> {
     const SP: char = '\u{a0}';
     let font = phoenix_text::richtext::ui_font();
     let mut wide = font.clone();
@@ -238,28 +270,33 @@ pub fn indent_rich(t: &RichText, width: f32, cx: &App) -> RichText {
     let a = text_width(cx, &font, fz(16.), "\u{a0}");
     let b = text_width(cx, &wide, fz(16.), "\u{a0}");
     if a <= 0. {
-        return t.clone();
+        return None;
     }
     let (regular, italic) = indent_split(width, a, b);
     let prefix: String = std::iter::repeat_n(SP, regular + italic).collect();
     let shift = prefix.len();
     let cut = regular * SP.len_utf8();
     let run = |len: usize, font: gpui::Font| gpui::TextRun { len, font, color: gpui::transparent_black(), background_color: None, underline: None, strikethrough: None };
-    let mut out = t.clone();
-    out.text = format!("{prefix}{}", t.text).into();
-    if italic > 0 {
-        out.runs.insert(0, run(shift - cut, wide));
-    }
+    let mut lead = Vec::with_capacity(2);
     if regular > 0 {
-        out.runs.insert(0, run(cut, font));
+        lead.push(run(cut, font));
     }
-    for r in &mut out.click_ranges {
-        *r = r.start + shift..r.end + shift;
+    if italic > 0 {
+        lead.push(run(shift - cut, wide));
     }
-    for (r, _) in &mut out.emoji {
-        *r = r.start + shift..r.end + shift;
+    Some(Indent { source: t.text.clone(), text: format!("{prefix}{}", t.text).into(), lead, shift })
+}
+
+fn apply_indent(t: &RichText, text: SharedString, mut lead: Vec<gpui::TextRun>, shift: usize) -> RichText {
+    lead.extend(t.runs.iter().cloned());
+    let move_by = |r: &std::ops::Range<usize>| r.start + shift..r.end + shift;
+    RichText {
+        text,
+        runs: lead,
+        click_ranges: t.click_ranges.iter().map(move_by).collect(),
+        click_targets: t.click_targets.clone(),
+        emoji: t.emoji.iter().map(|(r, e)| (move_by(r), e.clone())).collect(),
     }
-    out
 }
 
 pub fn indent_split(width: f32, a: f32, b: f32) -> (usize, usize) {

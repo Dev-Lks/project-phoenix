@@ -364,7 +364,7 @@ pub(crate) fn message(
         let edited_here = (msg.edited && last_text == Some(bi) && bi + 1 == n_blocks).then_some(edited_at);
         match b {
             RBlock::Text(t) if compact && bi == 0 => {
-                text = text.child(rich(entity, id, bi, &indent_rich(t, overflow, cx), edited_here));
+                text = text.child(rich(entity, id, bi, &phoenix_chat_ui::row::indent_rich_cached(id, bi, t, overflow, cx), edited_here));
             }
             _ => text = text.child(block(entity, id, bi, b, edited_here)),
         }
