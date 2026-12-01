@@ -1,6 +1,8 @@
-use gpui::{AnyElement, IntoElement, Styled, div, prelude::*, px};
-use phoenix_model::{ImageRef, User};
-use phoenix_theme::{DEFAULT_AVATAR, c};
+use gpui::{AnyElement, Div, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use phoenix_model::{ImageRef, Presence, User};
+use phoenix_theme::{DEFAULT_AVATAR, Palette, c};
+
+use crate::{blob_mask, deco, status_svg};
 
 pub fn avatar(user: Option<&User>, size: f32) -> AnyElement {
     avatar_ref(user.map(|u| u.avatar.clone()).unwrap_or(ImageRef::Default(0)), size)
@@ -33,4 +35,89 @@ pub fn avatar_ref(img_ref: ImageRef, size: f32) -> AnyElement {
             .child(phoenix_media::avatar_image(format!("https://cdn.discordapp.com/embed/avatars/{ix}.png").into(), size))
             .into_any_element(),
     }
+}
+
+pub fn avatar_with_status(user: Option<&User>, size: f32, p: Presence, ring: Hsla) -> Div {
+    avatar_with_status_overlay(user, size, p, ring, |d| d)
+}
+
+pub fn avatar_with_status_overlay(user: Option<&User>, size: f32, p: Presence, ring: Hsla, overlay: impl FnOnce(Div) -> Div) -> Div {
+    avatar_with_status_deco(user, size, p, ring, overlay, None)
+}
+
+pub fn avatar_with_status_deco(
+    user: Option<&User>,
+    size: f32,
+    p: Presence,
+    ring: Hsla,
+    overlay: impl FnOnce(Div) -> Div,
+    deco: Option<SharedString>,
+) -> Div {
+    avatar_with_status_deco_hover(user, size, p, ring, overlay, deco, false)
+}
+
+pub fn avatar_with_status_deco_hover(
+    user: Option<&User>,
+    size: f32,
+    p: Presence,
+    ring: Hsla,
+    _overlay: impl FnOnce(Div) -> Div,
+    deco: Option<SharedString>,
+    play: bool,
+) -> Div {
+    avatar_with_status_speaking(user, size, p, ring, deco, play, None)
+}
+
+pub fn avatar_with_status_speaking(
+    user: Option<&User>,
+    size: f32,
+    p: Presence,
+    ring: Hsla,
+    deco: Option<SharedString>,
+    play: bool,
+    speaking: Option<AnyElement>,
+) -> Div {
+    let (cx, _, s) = status_svg::geometry(size);
+    if user.is_some_and(User::is_system) {
+        return div()
+            .relative()
+            .flex_none()
+            .size(px(size))
+            .child(avatar_hover(user, size, play))
+            .children(speaking)
+            .when_some(deco, |d, src| d.child(deco::layer(src, size)));
+    }
+    div()
+        .relative()
+        .flex_none()
+        .size(px(size))
+        .child(blob_mask::cut(
+            div()
+                .relative()
+                .size(px(size))
+                .child(avatar_hover(user, size, play))
+                .children(speaking)
+                .when_some(deco, |d, src| d.child(deco::layer(src, size))),
+            [blob_mask::status_hole(size)],
+        ))
+        .child(div().absolute().left(px(cx - s / 2.)).top(px(cx - s / 2.)).child(status_dot(p, s, ring)))
+}
+
+pub struct TypingGeometry {
+    pub hole: blob_mask::Hole,
+    pub pill: (f32, f32, f32, f32),
+    pub dots: (f32, f32, f32),
+}
+
+pub fn status_dot(p: Presence, size: f32, _ring: Hsla) -> gpui::Svg {
+    gpui::svg().path(status_svg::path(p, false)).size(px(size)).flex_none().text_color(presence_color(p))
+}
+
+pub fn presence_color(p: Presence) -> Hsla {
+    c(match p {
+        Presence::Online => Palette::GREEN,
+        Presence::Idle => Palette::YELLOW,
+        Presence::Dnd => Palette::RED,
+        Presence::Offline => Palette::GREY,
+    })
 }

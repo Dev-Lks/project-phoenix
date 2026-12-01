@@ -1,7 +1,9 @@
 pub mod a11y;
 pub mod avatar;
 pub mod bidi;
+pub mod blob_mask;
 pub mod controls;
+pub mod deco;
 pub mod hover;
 pub mod icon;
 pub mod squircle;

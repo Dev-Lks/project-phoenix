@@ -54,12 +54,4 @@ pub fn sync(prefs: &crate::ui::settings::Prefs, window: &mut Window, cx: &mut Ap
     }
 }
 
-pub fn presence_color(p: crate::model::Presence) -> Hsla {
-    use crate::model::Presence::*;
-    c(match p {
-        Online => Palette::GREEN,
-        Idle => Palette::YELLOW,
-        Dnd => Palette::RED,
-        Offline => Palette::GREY,
-    })
-}
+pub use phoenix_ui_kit::avatar::presence_color;
