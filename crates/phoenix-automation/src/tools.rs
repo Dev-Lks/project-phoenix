@@ -1,3 +1,4 @@
+use phoenix_chat_ui::uploads::ChatStateHost;
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, Entity, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, point, px,

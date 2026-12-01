@@ -1,3 +1,4 @@
+use phoenix_chat_ui::uploads::ChatStateHost;
 use gpui::{App, Context, Keystroke, Window, point};
 
 pub use phoenix_desktop::message_keys::*;

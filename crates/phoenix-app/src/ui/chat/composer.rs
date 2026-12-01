@@ -2,6 +2,7 @@ pub use phoenix_chat_ui::composer::*;
 pub use phoenix_chat_ui::composer_view::{channel_read_only, cooldown_left, emphasize_cooldown, placeholder, render, send_held, slowmode_label, typing, upload_tray};
 use gpui::{Context, Entity, SharedString, Window};
 use phoenix_chat_ui::composer_view::{ChatSlices, ComposerHost};
+use phoenix_chat_ui::uploads::ChatStateHost;
 
 use super::state::Tray;
 use crate::{app::PhoenixApp, model::Id};

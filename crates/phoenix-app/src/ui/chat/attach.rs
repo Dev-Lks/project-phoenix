@@ -1,3 +1,4 @@
+use phoenix_chat_ui::uploads::ChatStateHost;
 use gpui::{AnyElement, Context, Entity};
 
 pub use phoenix_chat_ui::attach::{AttachHost, EMBED_STREAM_GROUP, file_class, file_icon_url, human_size, loadable, video_group};

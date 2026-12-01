@@ -1,6 +1,7 @@
 use gpui::{AnyElement, ClipboardItem, Context, IntoElement, Pixels, Point, SharedString, Window};
 
 pub use phoenix_chat_ui::announce::*;
+use phoenix_chat_ui::uploads::ChatStateHost;
 use phoenix_chat_ui::announce_view::AnnounceHost;
 pub use phoenix_chat_ui::announce_view::{active, after_sent, channel, enter_inserts_newline, finish_submit, is_active, prepare_submit, render};
 
@@ -19,11 +20,11 @@ impl AnnounceHost for PhoenixApp {
     }
 
     fn push_upload(&mut self, name: String, bytes: Vec<u8>) -> bool {
-        PhoenixApp::push_upload(self, name, bytes)
+        ChatStateHost::push_upload(self, name, bytes)
     }
 
     fn paste_clipboard(&mut self, item: &ClipboardItem, cx: &mut Context<Self>) -> bool {
-        PhoenixApp::paste_clipboard(self, item, cx)
+        ChatStateHost::paste_clipboard(self, item, cx)
     }
 
     fn prompt_attach(&mut self, cx: &mut Context<Self>) {

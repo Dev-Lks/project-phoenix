@@ -1,3 +1,4 @@
+use phoenix_chat_ui::uploads::ChatStateHost;
 use gpui::Context;
 
 use crate::{

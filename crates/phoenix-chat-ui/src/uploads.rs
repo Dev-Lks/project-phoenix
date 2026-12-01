@@ -40,6 +40,7 @@ pub fn clipboard_image_ext(format: ImageFormat) -> &'static str {
 
 pub trait ChatStateHost: AppHost<Chat = ChatState> {
     fn cs_discard_local(&mut self, channel: Id, id: Id, cx: &mut Context<Self>);
+    fn chat_mut(&mut self) -> &mut ChatState;
 
     fn tray(&self, which: Tray) -> &[PendingFile] {
         tray(self.chat(), which)

@@ -831,24 +831,10 @@ impl PhoenixApp {
     }
 }
 
-impl PhoenixApp {
-    pub fn tray(&self, t: Tray) -> &[PendingFile] { ChatStateHost::tray(self, t) }
-    pub fn tray_mut(&mut self, t: Tray) -> Option<&mut Vec<PendingFile>> { ChatStateHost::tray_mut(self, t) }
-    pub fn upload_limit(&self) -> u64 { ChatStateHost::upload_limit(self) }
-    pub fn push_upload(&mut self, name: String, bytes: Vec<u8>) -> bool { ChatStateHost::push_upload(self, name, bytes) }
-    pub fn push_upload_in(&mut self, t: Tray, name: String, bytes: Vec<u8>) -> bool { ChatStateHost::push_upload_in(self, t, name, bytes) }
-    pub fn add_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) { ChatStateHost::add_paths(self, paths, cx) }
-    pub fn add_paths_in(&mut self, t: Tray, paths: Vec<PathBuf>, cx: &mut Context<Self>) { ChatStateHost::add_paths_in(self, t, paths, cx) }
-    pub fn paste_clipboard(&mut self, item: &ClipboardItem, cx: &mut Context<Self>) -> bool { ChatStateHost::paste_clipboard(self, item, cx) }
-    pub fn remove_upload(&mut self, t: Tray, ix: usize, cx: &mut Context<Self>) { ChatStateHost::remove_upload(self, t, ix, cx) }
-    pub fn toggle_upload_spoiler(&mut self, t: Tray, ix: usize, cx: &mut Context<Self>) { ChatStateHost::toggle_upload_spoiler(self, t, ix, cx) }
-    pub fn start_upload_previews(&self, cx: &mut Context<Self>) { ChatStateHost::start_upload_previews(self, cx) }
-    pub fn drop_thread_panel(&mut self) { ChatStateHost::drop_thread_panel(self) }
-    pub fn upload_progress(&mut self, key: u64, cx: &mut Context<Self>) -> Option<crate::backend::UploadProgress> { ChatStateHost::upload_progress(self, key, cx) }
-    pub fn cancel_upload(&mut self, key: u64, cx: &mut Context<Self>) { ChatStateHost::cancel_upload(self, key, cx) }
-}
-
 impl ChatStateHost for PhoenixApp {
+    fn chat_mut(&mut self) -> &mut ChatState {
+        &mut self.chat
+    }
     fn cs_discard_local(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
         self.discard_local(channel, id, cx);
     }
