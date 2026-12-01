@@ -3,6 +3,7 @@ pub mod add_server;
 pub mod app_launcher;
 pub mod app_launcher_view;
 pub mod discovery;
+pub mod discovery_page;
 pub mod discovery_view;
 pub mod friends;
 pub mod host;

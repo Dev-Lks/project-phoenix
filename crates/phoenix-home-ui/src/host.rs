@@ -70,3 +70,14 @@ pub trait FriendsHost: AppHost {
     fn connection_icon(kind: &str) -> Option<(String, bool)>;
     fn mana_button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>, primary: bool, md: bool) -> gpui::Stateful<gpui::Div>;
 }
+
+pub trait DiscoveryHost: AppHost {
+    fn select_guild_from_discovery(&mut self, guild: Option<phoenix_model::Id>, cx: &mut Context<Self>);
+    fn open_discovery_popout(&mut self, guild: phoenix_model::Id, click: gpui::Point<gpui::Pixels>, window: &mut gpui::Window, cx: &mut Context<Self>);
+    fn mark_lurking(guild: phoenix_model::Id);
+    fn app_profile_current() -> Option<u64>;
+    fn open_app_profile(id: u64);
+    fn app_profile_page(&self, id: u64, window: &mut gpui::Window, cx: &mut Context<Self>) -> AnyElement;
+    fn keep_placeholder(input: &gpui::Entity<gpui_component::input::InputState>, key: &str, window: &mut gpui::Window, cx: &mut App);
+    fn sidebar_width() -> f32;
+}
