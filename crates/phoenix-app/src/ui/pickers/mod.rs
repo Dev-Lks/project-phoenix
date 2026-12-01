@@ -125,7 +125,7 @@ pub fn render_overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<P
     phoenix_pickers_ui::control::render_overlays(app, search, window, cx)
 }
 
-pub(crate) use phoenix_pickers_ui::parts::{search_box, svg_asset};
+pub(crate) use phoenix_pickers_ui::parts::svg_asset;
 
 fn deliver(app: &mut PhoenixApp, target: EmojiTarget, item: PickItem, tone: u8, keep_open: bool, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     match target {

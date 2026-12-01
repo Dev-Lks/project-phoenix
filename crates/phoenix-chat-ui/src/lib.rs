@@ -4,6 +4,8 @@ pub mod avatar_color;
 pub mod bars;
 pub mod burst;
 pub mod channel_unread_bar;
+pub mod burst_tip;
+pub mod app_launcher;
 pub mod composer;
 pub mod composer_bars;
 pub mod composer_input;
