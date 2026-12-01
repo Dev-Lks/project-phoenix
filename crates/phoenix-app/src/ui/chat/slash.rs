@@ -2,14 +2,13 @@ pub use phoenix_chat_ui::slash::{app_icon, name_query, next_nonce, nsfw_commands
 
 use std::collections::HashMap;
 
-use gpui::{AnyElement, App, Context, FontWeight, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{AnyElement, App, Context, Window};
 use serde_json::{Value, json};
 
 use crate::{
     app::PhoenixApp,
     commands::{ParityReply, ParityRequest, SlashCommand, builtin, slash},
     model::Id,
-    theme::{Palette, c, fz, generated::idx, tok, z},
     ui::chat::command_msg,
 };
 
@@ -374,204 +373,17 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         return None;
     }
     ensure_loaded(app, cx);
-    let anchor = |inner: gpui::Div| div().relative().h(z(0.)).child(inner).into_any_element();
+    let ev = phoenix_chat_ui::slash_view::Events::<PhoenixApp> { fill, fill_option };
     if let Some(q) = name_query(&t) {
         let loading = cx.try_global::<SlashUi>().is_some_and(|s| s.loading == app.sel.channel);
         let Some((_, items)) = list_open(app, cx) else {
-            return loading.then(|| anchor(popup().p(z(12.)).text_size(z(14.)).text_color(c(Palette::TEXT_MUTED)).child(crate::t!("slash.loading"))));
+            return loading.then(phoenix_chat_ui::slash_view::loading);
         };
         let sel = cx.try_global::<SlashUi>().map_or(0, |s| s.selected).min(items.len() - 1);
-        let mut list = div()
-            .id("slash-list")
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .overflow_y_scroll()
-            .track_scroll(&crate::ui::chat::scrollbar::handle("slash-list"))
-            .p(z(8.))
-            .flex()
-            .flex_col();
-        if !q.is_empty() {
-            list = list.child(
-                div()
-                    .px(z(8.))
-                    .py(z(4.))
-                    .text_size(fz(14.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(c(tok(idx::TEXT_MUTED)))
-                    .child(crate::t!("slash.matching", q = q)),
-            );
-            for (i, cmd) in items.iter().enumerate() {
-                list = list.child(command_row(i, sel, cmd, cx));
-            }
-            let list = crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::Thin)
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .child(list)
-                .children(crate::ui::chat::scrollbar::bar_for("slash-list", crate::ui::chat::scrollbar::Bar::Thin));
-            return Some(anchor(popup().max_h(z(490.)).h(z((items.len() as f32 * 56. + 52.).min(490.))).child(list)));
-        }
-        let mut rail = div()
-            .w(z(48.))
-            .h_full()
-            .flex_none()
-            .bg(super::tk(idx::BACKGROUND_BASE_LOWEST))
-            .pt(z(16.))
-            .pb(z(8.))
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(z(8.));
-        let mut last_app: Option<&str> = None;
-        for (i, cmd) in items.iter().enumerate() {
-            if last_app != Some(cmd.app_name.as_str()) {
-                if last_app.is_some() {
-                    list = list.child(div().h(z(12.)).flex_none());
-                }
-                last_app = Some(cmd.app_name.as_str());
-                rail = rail.child(div().size(z(32.)).flex_none().rounded(z(4.)).cursor_pointer().child(app_icon(cmd, 32.)));
-                list = list.child(
-                    div()
-                        .h(z(32.))
-                        .flex_none()
-                        .pl(z(8.))
-                        .pr(z(4.))
-                        .flex()
-                        .items_center()
-                        .gap(z(6.))
-                        .child(app_icon(cmd, 16.))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .text_size(fz(14.))
-                                .line_height(fz(18.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(c(tok(idx::TEXT_DEFAULT)))
-                                .child(SharedString::from(cmd.app_name.clone())),
-                        ),
-                );
-            }
-            list = list.child(command_row(i, sel, cmd, cx));
-        }
-        let list = crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::Thin)
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .child(list)
-            .children(crate::ui::chat::scrollbar::bar_for("slash-list", crate::ui::chat::scrollbar::Bar::Thin));
-        return Some(anchor(popup().h(z(420.)).flex_row().child(rail).child(list)));
+        return Some(phoenix_chat_ui::slash_view::command_list(q, &items, sel, ev, cx));
     }
     let (cmd, args) = find(app, t.trim_start(), cx)?;
     maybe_autocomplete(app, &cmd, &args, cx);
-    let given: Vec<String> = slash::pairs(&args).into_iter().map(|(k, _)| k.to_lowercase()).collect();
-    let active_opt = slash::option_at(&args, args.len());
-    let mut chips = div().flex().flex_wrap().gap(z(6.)).items_center();
-    chips = chips.child(
-        div()
-            .mr(z(4.))
-            .text_size(fz(14.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(c(tok(idx::TEXT_STRONG)))
-            .child(SharedString::from(format!("/{}", cmd.name))),
-    );
-    let mut desc: Option<String> = None;
-    for (i, o) in cmd.options().iter().enumerate() {
-        let n = slash::name(o);
-        let kind = slash::kind(o);
-        let req = slash::required(o);
-        let d = slash::description(o);
-        let filled = given.iter().any(|g| g == n);
-        if active_opt.as_ref().is_some_and(|(k, _)| k == n) || (!filled && desc.is_none()) {
-            desc = Some(d.to_owned());
-        }
-        let cn = cmd.name.clone();
-        let on = n.to_owned();
-        chips = chips.child(
-            div()
-                .id(("slash-opt", i))
-                .cursor_pointer()
-                .rounded(z(4.))
-                .border_1()
-                .border_color(super::tk(idx::BACKGROUND_BASE_LOWEST))
-                .bg(super::tk(idx::BACKGROUND_MOD_NORMAL))
-                .flex()
-                .text_size(fz(14.))
-                .child(div().px(z(8.)).py(z(1.)).rounded_l(z(4.)).bg(super::tk(idx::BACKGROUND_SURFACE_HIGH)).text_color(c(tok(idx::TEXT_DEFAULT))).child(SharedString::from(n.to_owned())))
-                .child(div().px(z(8.)).py(z(1.)).text_color(c(tok(idx::TEXT_MUTED))).child(type_hint(kind)))
-                .when(req && !filled, |d| d.child(div().pr(z(6.)).text_color(c(Palette::RED)).child("*")))
-                .on_click(cx.listener(move |a, _, w, cx| fill_option(a, &cn, &on, None, w, cx))),
-        );
-    }
-    let mut choices_el: Option<gpui::Div> = None;
-    if let Some((opt_name, raw_val)) = &active_opt
-        && let Some(o) = cmd.options().iter().find(|o| slash::name(o) == opt_name)
-    {
-        let q = raw_val.to_lowercase();
-        let mut items: Vec<(String, String)> = Vec::new();
-        if let Some(ch_list) = slash::choices(o) {
-            for c_val in ch_list {
-                let label = slash::choice_name(c_val).to_owned();
-                let val = c_val.get("value").map(|v| v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string())).unwrap_or_default();
-                if q.is_empty() || label.to_lowercase().contains(&q) || val.to_lowercase().contains(&q) {
-                    items.push((label, val));
-                }
-            }
-        } else if slash::kind(o) == slash::BOOLEAN {
-            for b in ["true", "false"] {
-                if q.is_empty() || b.starts_with(&q) {
-                    items.push((b.to_owned(), b.to_owned()));
-                }
-            }
-        } else if slash::autocomplete(o)
-            && let Some(st) = cx.try_global::<SlashUi>()
-        {
-            for (label, v) in &st.auto_choices {
-                let val = v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string());
-                items.push((label.clone(), val));
-            }
-        }
-        if !items.is_empty() {
-            let mut list = div().mt(z(6.)).pt(z(6.)).border_t_1().border_color(super::tk(idx::BORDER_SUBTLE)).flex().flex_col().gap(z(2.));
-            for (i, (label, val)) in items.into_iter().take(10).enumerate() {
-                let cn = cmd.name.clone();
-                let on = opt_name.clone();
-                let v2 = val.clone();
-                list = list.child(
-                    div()
-                        .id(("slash-choice", i))
-                        .px(z(8.))
-                        .py(z(4.))
-                        .rounded(z(3.))
-                        .cursor_pointer()
-                        .hover(|s| s.bg(super::tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
-                        .text_size(fz(14.))
-                        .text_color(c(tok(idx::TEXT_DEFAULT)))
-                        .child(SharedString::from(label))
-                        .on_click(cx.listener(move |a, _, w, cx| fill_option(a, &cn, &on, Some(&v2), w, cx))),
-                );
-            }
-            choices_el = Some(list);
-        }
-    }
-    let bar = popup()
-        .p(z(12.))
-        .gap(z(6.))
-        .child(chips)
-        .child(
-            div()
-                .text_size(fz(12.))
-                .text_color(c(tok(idx::TEXT_MUTED)))
-                .child(SharedString::from(desc.unwrap_or(cmd.description.clone()))),
-        )
-        .children(choices_el);
-    Some(anchor(bar))
-}
-
-fn command_row(i: usize, sel: usize, cmd: &SlashCommand, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let c2 = cmd.clone();
-    phoenix_chat_ui::slash::command_row(i, sel, cmd).on_click(cx.listener(move |a, _, w, cx| fill(a, &c2, w, cx))).into_any_element()
+    let auto_choices = cx.try_global::<SlashUi>().map(|s| s.auto_choices.clone());
+    Some(phoenix_chat_ui::slash_view::options_bar(&cmd, &args, auto_choices, ev, cx))
 }

@@ -20,6 +20,7 @@ pub mod safety_notice;
 pub mod selection;
 pub mod skeleton;
 pub mod slash;
+pub mod slash_view;
 pub mod spoiler;
 pub mod state;
 pub mod system;
