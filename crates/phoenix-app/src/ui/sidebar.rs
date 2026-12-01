@@ -1529,12 +1529,6 @@ fn panels_card(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoEleme
 
 fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     use crate::ui::voice_panel::{Audio, audio_button, panel_button, panel_glyph};
-    let status = match app.presence {
-        crate::model::Presence::Online => crate::t!("status.online"),
-        crate::model::Presence::Idle => crate::t!("status.idle"),
-        crate::model::Presence::Dnd => crate::t!("status.dnd"),
-        crate::model::Presence::Offline => crate::t!("status.invisible"),
-    };
     let muted = app.vc.mic_muted || app.vc.deafened;
     div()
         .tag(|| "user-panel".into())
@@ -1613,17 +1607,7 @@ fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
                                 .text_color(t(idx::INTERACTIVE_TEXT_DEFAULT))
                                 .text_ellipsis()
                                 .child(crate::ui::emoji_text::status_label(
-                                    {
-                                        let act = app.people.activities.get(&app.me.id).and_then(|v| {
-                                            v.iter().find(|a| a.kind == crate::presence::ActivityKind::Custom)
-                                        });
-                                        match (&app.people.custom_status, act) {
-                                            (Some(c), Some(a)) if a.state.as_ref() == Some(c) => a.headline(),
-                                            (Some(c), _) => c.clone(),
-                                            (None, Some(a)) if app.people.custom_status.is_none() && a.state.is_none() => a.headline(),
-                                            _ => status,
-                                        }
-                                    },
+                                    phoenix_nav_ui::user_panel::status_line(app.presence, app.people.custom_status.as_ref(), app.people.activities.get(&app.me.id).map(|v| v.as_slice())),
                                     14. * crate::theme::zoom() / 1.375,
                                 ))
                                 .into_any_element(),
