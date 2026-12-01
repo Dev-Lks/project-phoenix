@@ -426,6 +426,31 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::drop_on_rail(self, src, at, cx)
     }
 
+    fn guild_banner(&self, guild: Id) -> Option<String> {
+        self.nav.banners.get(&guild).cloned()
+    }
+
+    fn sidebar_scrolled(&self) -> f32 {
+        let top = self.lists.sidebar_list.logical_scroll_top();
+        if top.item_ix > 0 { f32::MAX } else { f32::from(top.offset_in_item) }
+    }
+
+    fn guild_menu_open(&self) -> bool {
+        self.nav.guild_menu
+    }
+
+    fn toggle_guild_menu(&mut self, _: &mut Context<Self>) {
+        self.nav.guild_menu = !self.nav.guild_menu;
+    }
+
+    fn open_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        PhoenixApp::open_switcher(self, window, cx)
+    }
+
+    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_invite_people(self, guild, cx)
+    }
+
     fn open_rail_menu(target: phoenix_nav_ui::rail_host::RailMenu, pos: gpui::Point<gpui::Pixels>, window: &mut Window) {
         use phoenix_nav_ui::rail_host::RailMenu;
         let t = match target {

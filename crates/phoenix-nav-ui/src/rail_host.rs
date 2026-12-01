@@ -42,5 +42,11 @@ pub trait RailHost: AppHost {
     fn toggle_folder(&mut self, id: u64, cx: &mut Context<Self>);
     fn open_join_server(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn drop_on_rail(&mut self, src: RailNode, at: Option<RailDrop>, cx: &mut Context<Self>);
+    fn guild_banner(&self, guild: Id) -> Option<String>;
+    fn sidebar_scrolled(&self) -> f32;
+    fn guild_menu_open(&self) -> bool;
+    fn toggle_guild_menu(&mut self, cx: &mut Context<Self>);
+    fn open_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_rail_menu(target: RailMenu, pos: Point<Pixels>, window: &mut Window);
 }
