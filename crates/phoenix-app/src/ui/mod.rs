@@ -142,7 +142,7 @@ pub mod shake;
 use crate::theme::z;
 use gpui::{
     AnimationExt as _, AnyElement, Div, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div,
-    prelude::*, px, svg,
+    prelude::*, px,
 };
 
 use crate::{
@@ -151,9 +151,7 @@ use crate::{
     theme::{Palette, c, presence_color},
 };
 
-pub fn icon(i: Icon, size: f32, color: Hsla) -> gpui::Svg {
-    svg().path(i.path()).size(px(size)).flex_none().text_color(color)
-}
+pub use phoenix_ui_kit::icon::icon;
 
 pub use phoenix_ui_kit::avatar::{avatar, avatar_cdn, avatar_hover, avatar_ref};
 
