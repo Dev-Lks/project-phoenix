@@ -196,15 +196,4 @@ mod tests {
         assert_eq!(w["assets"][0]["p"], "data:image/png;base64,AA");
         assert!((crate::media::lottie::duration(&v[0]).as_secs_f64() - 79. / 60.).abs() < 1e-6);
     }
-
-    #[test]
-    fn slice_anchors_bottom_centre() {
-        let (l, t, w, h) = geometry(596., 335.25);
-        assert!((w - 596.).abs() < 0.01 && (h - 335.25).abs() < 0.01);
-        assert!(l.abs() < 0.01 && t.abs() < 0.01);
-        let (l, t, w, h) = geometry(400., 400.);
-        assert!((h - 400.).abs() < 0.01);
-        assert!((l - (400. - w) / 2.).abs() < 0.01);
-        assert!(t.abs() < 0.01);
-    }
 }

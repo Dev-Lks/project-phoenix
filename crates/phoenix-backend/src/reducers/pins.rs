@@ -31,3 +31,16 @@ impl Pins {
         format!("{}{}{}", line("pinned", &self.pinned), line("favorites", &self.favorites), line("show_all", &self.show_all))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip() {
+        let mut p = Pins::default();
+        p.pinned.insert(5);
+        p.favorites.extend([1, 2]);
+        assert_eq!(Pins::parse(&p.serialize()), p);
+    }
+}

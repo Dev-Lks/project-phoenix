@@ -165,3 +165,31 @@ each. B5 and D1 never wait on UI work.
 | Sun 12/06 | C4, M3, A2 merged. phoenix-app measured |
 | Mon 12/07 | Cleanup: leftover `pub use` shims, dead reexports, F checklist, timings in MODULARIZATION.md |
 | Tue 12/08 | Deadline. Freeze lifted, parked branches requeued, 1:1 parity work resumes from docs/TODO_1TO1.md |
+
+## 7. Unit tests left in phoenix-app (12/01)
+
+Tests that only exercise code already in another crate move next to that code (batches on `wt/test-move`, see the playbook). The tests below still test pure logic that lives in phoenix-app: they move with that logic, in the same step, so they build only when their crate changes.
+
+| Logic still in phoenix-app | Tests | Goes with |
+|---|---|---|
+| `notifications.rs` rules (levels, mutes, overrides, collapse payload) | 19 | B (notify reducer in phoenix-backend) |
+| `ui/server_bar.rs` DM stack order, badges, folder preview | 26 | H1 |
+| `ui/home/friends.rs` activity cards, affinity order | 20 | H1 (phoenix-home-ui) |
+| `ui/shop_page.rs` storefront feed, tabs, prices, countdown | 18 | H1 / shop |
+| `ui/channel_unread_bar.rs` unread pills walk | 15 | H1 (phoenix-nav-ui) |
+| `ui/chat/system.rs` system message texts | 15 | C3 (phoenix-chat-ui) |
+| `ui/modals/server_settings/{access,roles,people,mod}.rs` | 50 | M3 (phoenix-modals-ui) |
+| `voice/call.rs` call manager state machine | 23 | V (phoenix-voice-ui / backend voice) |
+| `commands/state.rs` gateway reducers (voice states, polls, unread bar) | 8 | B (phoenix-backend reducers) |
+| `ui/join_flow.rs` onboarding parse, steps, lurking | 10 | M2 |
+| `ui/discovery.rs` parsers, request paths, layout widths | 12 | H1 |
+| `presence.rs` badge catalog, activities, list rows | 7 | phoenix-profile-ui / backend presence |
+| `ui/quests_page.rs`, `ui/quest_bar.rs` quest parse and bar state | 13 | H1 |
+| `ui/pip.rs`, `ui/call_view.rs`, `ui/voice_panel.rs`, `ui/voice_row.rs`, `ui/stage.rs` | 47 | V4 |
+| `ui/forum.rs`, `ui/inbox.rs`, `ui/search.rs`, `ui/chat/automod.rs`, `ui/chat/invite_embed.rs`, `ui/chat/pending.rs` | 41 | C3 / C4 |
+| `ui/profile*.rs`, `ui/dm_profile_panel.rs`, `ui/role_gradient.rs` (style_for_roles) | 31 | phoenix-profile-ui |
+| `ui/a11y.rs` label builders, `ui/settings/nested.rs`, `ui/settings/profile_editor.rs` | 19 | ui-kit / S1 |
+| `keybinds.rs`, `actions/pins.rs`, `ui/game_mention.rs`, `ui/settings/authorized_apps.rs` (app-side state helpers) | 9 | A1 |
+| `actions/guard.rs` exec tests (`request_with` through `phoenix-discord`) | 4 | phoenix-discord (needs tokio `net`/`io-util` dev-deps) |
+
+Tests that read the app tree (`fonts.rs`, `actions/guard.rs` examples scan, `ui/*_tests.rs`, `include_str!` checks) stay in phoenix-app.

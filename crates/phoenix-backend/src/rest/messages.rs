@@ -14,3 +14,17 @@ pub fn reaction_name(emoji: &str) -> String {
         _ => emoji.to_string(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nonce_is_a_time_snowflake() {
+        let n = make_nonce();
+        assert_eq!(n & ((1 << 22) - 1), 0, "worker / sequence bits are zero, like the client");
+        let ms = phoenix_api::models::Snowflake(n).timestamp_ms();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        assert!(now.abs_diff(ms) < 5_000);
+    }
+}

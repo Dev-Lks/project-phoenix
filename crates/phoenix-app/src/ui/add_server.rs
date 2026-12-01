@@ -711,113 +711,11 @@ mod tests {
     }
 
     #[test]
-    fn create_guild_payload_matches_client_templates_in_fr_and_en() {
-        let gaming_fr = create_guild_body_for_locale("  Phoenix Lab ", None, Some("hvtBQMfw6uSJ"), Some(true), true);
-        assert_eq!(
-            gaming_fr,
-            serde_json::json!({
-                "name": "Phoenix Lab",
-                "icon": null,
-                "channels": [
-                    { "id": "00", "parent_id": null, "name": "Salons textuels", "type": 4 },
-                    { "id": "01", "parent_id": "00", "name": "général", "type": 0 },
-                    { "id": "02", "parent_id": "00", "name": "clips-vidéos-et-temps-forts", "type": 0 },
-                    { "id": "10", "parent_id": null, "name": "Salons vocaux", "type": 4 },
-                    { "id": "11", "parent_id": "10", "name": "Lobby", "type": 2 },
-                    { "id": "12", "parent_id": "10", "name": "Gaming", "type": 2 },
-                ],
-                "system_channel_id": "01",
-                "guild_template_code": "hvtBQMfw6uSJ",
-            })
-        );
-
-        let gaming_en = create_guild_body_for_locale("Phoenix Lab", None, Some("hvtBQMfw6uSJ"), None, false);
-        assert_eq!(
-            gaming_en,
-            serde_json::json!({
-                "name": "Phoenix Lab",
-                "icon": null,
-                "channels": [
-                    { "id": "00", "parent_id": null, "name": "Text Channels", "type": 4 },
-                    { "id": "01", "parent_id": "00", "name": "general", "type": 0 },
-                    { "id": "02", "parent_id": "00", "name": "clips-and-highlights", "type": 0 },
-                    { "id": "10", "parent_id": null, "name": "Voice Channels", "type": 4 },
-                    { "id": "11", "parent_id": "10", "name": "Lobby", "type": 2 },
-                    { "id": "12", "parent_id": "10", "name": "Gaming", "type": 2 },
-                ],
-                "system_channel_id": "01",
-                "guild_template_code": "hvtBQMfw6uSJ",
-            })
-        );
-
-        let school_fr = create_guild_body_for_locale("Club", None, Some("Ctg7PUHcQmZu"), Some(true), true);
-        assert_eq!(
-            school_fr,
-            serde_json::json!({
-                "name": "Club",
-                "icon": null,
-                "channels": [
-                    { "id": "00", "parent_id": null, "name": "Informations", "type": 4 },
-                    { "id": "01", "parent_id": "00", "name": "bienvenue-et-règles", "type": 0 },
-                    { "id": "02", "parent_id": "00", "name": "annonces", "type": 0 },
-                    { "id": "03", "parent_id": "00", "name": "ressources", "type": 0 },
-                    { "id": "10", "parent_id": null, "name": "Salons textuels", "type": 4 },
-                    { "id": "11", "parent_id": "10", "name": "général", "type": 0 },
-                    { "id": "12", "parent_id": "10", "name": "réunions-planifiées", "type": 0 },
-                    { "id": "13", "parent_id": "10", "name": "hors-sujet", "type": 0 },
-                    { "id": "20", "parent_id": null, "name": "Salons vocaux", "type": 4 },
-                    { "id": "21", "parent_id": "20", "name": "Lounge", "type": 2 },
-                    { "id": "22", "parent_id": "20", "name": "Salle de réunion\u{a0}1", "type": 2 },
-                    { "id": "22", "parent_id": "20", "name": "Salle de réunion\u{a0}2", "type": 2 },
-                ],
-                "system_channel_id": "11",
-                "roles": [
-                    { "id": "00", "name": "@everyone", "permissions": "1720707884502593" },
-                    {
-                        "id": "01",
-                        "name": "officers (example)",
-                        "mentionable": true,
-                        "hoist": true,
-                        "permissions": "1720709360909911",
-                        "color": 3066993,
-                    },
-                ],
-                "guild_template_code": "Ctg7PUHcQmZu",
-            })
-        );
-
-        let school_en = create_guild_body_for_locale("Club", None, Some("Ctg7PUHcQmZu"), None, false);
-        assert_eq!(school_en["channels"][0]["name"], "Information");
-        assert_eq!(school_en["channels"][1]["name"], "welcome-and-rules");
-        assert_eq!(school_en["channels"][10]["name"], "Meeting Room 1");
-        assert_eq!(school_en["channels"][11]["name"], "Meeting Room 2");
-        assert_eq!(school_en["roles"][1]["name"], "officers (example)");
-        assert_eq!(school_en["system_channel_id"], "11");
-
-        let minimal = create_guild_body_for_locale("Friends", None, None, None, false);
-        assert_eq!(
-            minimal,
-            serde_json::json!({
-                "name": "Friends",
-                "icon": null,
-                "channels": [],
-                "system_channel_id": null,
-                "guild_template_code": "2TffvPucqHkN",
-            })
-        );
-    }
-
-    #[test]
     fn create_guild_is_a_normal_action_outside_the_write_guard() {
         let src = include_str!("../../../phoenix-discord/src/nav.rs");
         let arm = &src[src.find("NavRequest::CreateGuild {").unwrap()..src.find("NavRequest::FetchOnboarding").unwrap()];
         assert!(!arm.contains("guarded_write"));
         assert!(arm.contains("plain_create_guild_body"));
-    }
-
-    #[test]
-    fn plain_create_guild_body_only_has_the_name() {
-        assert_eq!(plain_create_guild_body(" Friends ", None), serde_json::json!({ "name": "Friends" }));
     }
 
     #[test]

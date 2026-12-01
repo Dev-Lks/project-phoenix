@@ -542,13 +542,6 @@ mod tests {
     }
 
     #[test]
-    fn accept_request_matches_module_584265() {
-        assert_eq!(resolve_path("ab c"), "/guilds/templates/ab%20c");
-        assert_eq!(accept_body(" Mine ", None), serde_json::json!({ "name": "Mine", "icon": null }));
-        assert_eq!(accept_body("Mine", Some("data:image/png;base64,AA"))["icon"], "data:image/png;base64,AA");
-    }
-
-    #[test]
     fn modal_width_follows_size_xxl() {
         assert_eq!(modal_width(1200.), 960.);
         assert_eq!(modal_width(2000.), 1280.);

@@ -61,3 +61,19 @@ pub fn geometry(w: f32, h: f32) -> (f32, f32, f32, f32) {
     let (iw, ih) = (COMP_W * s, COMP_H * s);
     ((w - iw) / 2., h - ih, iw, ih)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slice_anchors_bottom_centre() {
+        let (l, t, w, h) = geometry(596., 335.25);
+        assert!((w - 596.).abs() < 0.01 && (h - 335.25).abs() < 0.01);
+        assert!(l.abs() < 0.01 && t.abs() < 0.01);
+        let (l, t, w, h) = geometry(400., 400.);
+        assert!((h - 400.).abs() < 0.01);
+        assert!((l - (400. - w) / 2.).abs() < 0.01);
+        assert!(t.abs() < 0.01);
+    }
+}

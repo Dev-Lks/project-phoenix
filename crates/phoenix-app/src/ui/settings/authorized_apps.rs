@@ -275,11 +275,6 @@ pub fn render(_: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn deauthorize_deletes_the_token() {
-        assert_eq!(super::deauth_request(42), ("DELETE", "/oauth2/tokens/42".to_owned()));
-    }
-
-    #[test]
     fn parses_tokens() {
         let v = serde_json::json!([{"id": "1300000000000000000", "scopes": ["identify", "guilds"], "application": {"id": "5", "name": "Bot", "icon": null, "description": "d", "privacy_policy_url": "https://x"}}]);
         let a = super::parse(&v);

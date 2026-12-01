@@ -780,14 +780,6 @@ mod tests {
     }
 
     #[test]
-    fn nested_panels_light_their_sub_nav_row() {
-        assert_eq!(Nested::Devices.sub_index(), 1);
-        assert_eq!(Nested::Mfa.sub_index(), 1);
-        assert_eq!(Nested::Standing.sub_index(), 2);
-        assert_eq!(Nested::FamilyCenter.sub_index(), 3);
-    }
-
-    #[test]
     fn hook_is_highlighted() {
         let (p, hl) = bracketed("Ton compte est [tout bon]", gpui::HighlightStyle::default());
         assert_eq!(p, "Ton compte est tout bon");

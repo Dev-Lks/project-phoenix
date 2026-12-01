@@ -132,3 +132,16 @@ pub struct SettingsState {
     pub clips_sources: Option<Result<Vec<phoenix_backend::types::clips::Source>, String>>,
     pub clips_scanning: bool,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nested_panels_light_their_sub_nav_row() {
+        assert_eq!(Nested::Devices.sub_index(), 1);
+        assert_eq!(Nested::Mfa.sub_index(), 1);
+        assert_eq!(Nested::Standing.sub_index(), 2);
+        assert_eq!(Nested::FamilyCenter.sub_index(), 3);
+    }
+}

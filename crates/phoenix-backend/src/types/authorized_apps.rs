@@ -40,3 +40,11 @@ pub fn parse(v: &Value) -> Vec<AuthorizedApp> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn deauthorize_deletes_the_token() {
+        assert_eq!(super::deauth_request(42), ("DELETE", "/oauth2/tokens/42".to_owned()));
+    }
+}

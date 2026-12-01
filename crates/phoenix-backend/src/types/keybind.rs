@@ -135,3 +135,20 @@ impl Keybind {
         self.enabled && self.action != Action::Unassigned && !self.shortcut.is_empty() && self.shortcut == stroke
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_enabled_assigned_bindings_fire() {
+        let mut k = Keybind { id: 0, action: Action::ToggleMute, shortcut: "ctrl-m".into(), enabled: true, channel: None };
+        assert!(k.fires_on("ctrl-m"));
+        assert!(!k.fires_on("m"));
+        k.enabled = false;
+        assert!(!k.fires_on("ctrl-m"));
+        k.enabled = true;
+        k.action = Action::Unassigned;
+        assert!(!k.fires_on("ctrl-m"));
+    }
+}

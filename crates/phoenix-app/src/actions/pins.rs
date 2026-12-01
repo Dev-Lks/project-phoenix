@@ -98,14 +98,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn roundtrip() {
-        let mut p = Pins::default();
-        p.pinned.insert(5);
-        p.favorites.extend([1, 2]);
-        assert_eq!(Pins::parse(&p.serialize()), p);
-    }
-
-    #[test]
     fn pinned_rows_first() {
         toggle_pin(Id(3));
         let mut rows = vec![SidebarRow::Channel(Id(1)), SidebarRow::Category(Id(9)), SidebarRow::Channel(Id(3))];

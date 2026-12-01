@@ -184,3 +184,23 @@ pub fn kind_str(k: Kind) -> &'static str {
         Kind::Played => "played_games",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diff_only_sends_changed_fields() {
+        let o = Draft { name: "Rox".into(), pronouns: "".into(), bio: "hi".into(), theme: None };
+        let mut c = o.clone();
+        assert!(diff(&o, &c, None, None).is_empty());
+        c.pronouns = "il/lui".into();
+        c.theme = Some((1, 2));
+        let p = diff(&o, &c, Some("data:x"), None);
+        assert_eq!(p.pronouns.as_deref(), Some("il/lui"));
+        assert_eq!(p.display_name, None);
+        assert_eq!(p.bio, None);
+        assert_eq!(p.theme_colors, Some((1, 2)));
+        assert_eq!(p.avatar, Some(Some("data:x".into())));
+    }
+}

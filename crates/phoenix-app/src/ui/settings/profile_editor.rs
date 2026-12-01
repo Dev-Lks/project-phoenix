@@ -1519,21 +1519,6 @@ mod tests {
     }
 
     #[test]
-    fn diff_only_sends_changed_fields() {
-        let o = Draft { name: "Rox".into(), pronouns: "".into(), bio: "hi".into(), theme: None };
-        let mut c = o.clone();
-        assert!(diff(&o, &c, None, None).is_empty());
-        c.pronouns = "il/lui".into();
-        c.theme = Some((1, 2));
-        let p = diff(&o, &c, Some("data:x"), None);
-        assert_eq!(p.pronouns.as_deref(), Some("il/lui"));
-        assert_eq!(p.display_name, None);
-        assert_eq!(p.bio, None);
-        assert_eq!(p.theme_colors, Some((1, 2)));
-        assert_eq!(p.avatar, Some(Some("data:x".into())));
-    }
-
-    #[test]
     fn guild_patch_goes_to_member_endpoint_body() {
         let p = ProfilePatch { display_name: Some("Nick".into()), bio: Some("b".into()), ..Default::default() };
         let (acct, prof) = crate::discord_backend::profile_edit_bodies(true, &p);

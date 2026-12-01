@@ -216,22 +216,6 @@ pub fn attachment(a: &crate::model::Attachment) -> SharedString {
 mod tests {
     use super::*;
     use crate::ui::server_bar::MediaState;
-    use gpui::{Element, IntoElement, Role, accesskit, div, prelude::*};
-
-    fn node_of(element: impl IntoElement) -> accesskit::Node {
-        let element = element.into_element();
-        let mut node = accesskit::Node::new(element.a11y_role().unwrap_or(Role::Unknown));
-        element.write_a11y_info(&mut node);
-        node
-    }
-
-    #[test]
-    fn live_regions_reach_accesskit() {
-        let node = node_of(live(div().id("x").role(Role::Log).aria_label("message deleted"), accesskit::Live::Polite));
-        assert_eq!(node.role(), Role::Log);
-        assert_eq!(node.live(), Some(accesskit::Live::Polite));
-        assert_eq!(node.label(), Some("message deleted"));
-    }
 
     #[test]
     fn guild_labels_follow_the_client_order() {

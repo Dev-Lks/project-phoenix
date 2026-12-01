@@ -185,4 +185,19 @@ mod tests {
         announce("", true);
         assert_eq!(announced(), (Some("a".into()), Some("b".into())));
     }
+
+    fn node_of(element: impl IntoElement) -> accesskit::Node {
+        let element = element.into_element();
+        let mut node = accesskit::Node::new(element.a11y_role().unwrap_or(Role::Unknown));
+        element.write_a11y_info(&mut node);
+        node
+    }
+
+    #[test]
+    fn live_regions_reach_accesskit() {
+        let node = node_of(live(div().id("x").role(Role::Log).aria_label("message deleted"), accesskit::Live::Polite));
+        assert_eq!(node.role(), Role::Log);
+        assert_eq!(node.live(), Some(accesskit::Live::Polite));
+        assert_eq!(node.label(), Some("message deleted"));
+    }
 }

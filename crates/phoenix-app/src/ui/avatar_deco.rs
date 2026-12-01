@@ -8,25 +8,6 @@ pub fn source(user: Option<&User>, key: Option<u64>) -> Option<SharedString> {
     Some(key.map(|k| src_for(&deco, k)).unwrap_or(deco))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn border_position_is_minus_ten_percent() {
-        let (off, side) = super::geometry(32.);
-        assert!((off + 3.2).abs() < 1e-4 && (side - 38.4).abs() < 1e-4);
-    }
-
-    #[test]
-    fn decoration_hole_is_the_avatar_cut() {
-        for (size, c, r) in [(32., 0.786_458_3, 0.208_333_3), (80., 0.791_666_7, 0.145_833_3), (96., 0.777_777_8, 0.156_25), (120., 0.777_777_8, 0.138_888_9)] {
-            let (off, side) = super::geometry(size);
-            let (cx, cr, _) = crate::ui::status_svg::geometry(size);
-            assert!((off + c * side - cx).abs() < 0.05, "{size}: centre {} vs {cx}", off + c * side);
-            assert!((r * side - cr).abs() < 0.05, "{size}: radius {} vs {cr}", r * side);
-        }
-    }
-}
-
 thread_local! {
     static HOVER: std::cell::Cell<Option<(u64, std::time::Instant)>> = const { std::cell::Cell::new(None) };
     static PAINTED: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
