@@ -10,6 +10,7 @@ pub mod games;
 pub mod host;
 pub mod nitro;
 pub mod platforms;
+pub mod privacy_notifications;
 pub mod profile_activity;
 pub mod rewards;
 pub mod sessions;
