@@ -1,5 +1,6 @@
 use gpui::SharedString;
 
+pub mod deco;
 pub mod grouping;
 pub mod guild_live;
 pub mod member_index;

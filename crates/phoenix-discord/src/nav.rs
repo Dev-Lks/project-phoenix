@@ -140,14 +140,14 @@ pub fn quest_onboarding_dismissed(proto: &[u8]) -> bool {
 
 pub fn sounds_seen(cache: &Cache, proto: &[u8]) -> Vec<(Id, u64)> {
     let dismissed = sounds_dismissed(proto);
-    let since = phoenix_inbox_ui::inbox_unreads::snowflake_from_ms(NEW_SOUNDS_SINCE_MS);
+    let since = phoenix_backend::types::inbox::snowflake_from_ms(NEW_SOUNDS_SINCE_MS);
     cache
         .guilds()
         .iter()
         .filter_map(|g| {
             let at = g.joined_at.as_deref()?;
             let ms = chrono::DateTime::parse_from_rfc3339(at).ok()?.timestamp_millis().max(0) as u64;
-            let joined = phoenix_inbox_ui::inbox_unreads::snowflake_from_ms(ms);
+            let joined = phoenix_backend::types::inbox::snowflake_from_ms(ms);
             Some((id(g.id), since.max(joined).max(dismissed.get(&g.id.0).copied().unwrap_or(0))))
         })
         .collect()
@@ -822,7 +822,7 @@ pub fn guild_read_states(cache: &Cache, reads: &convert::ReadCtx<'_>, guild: api
         .filter(|c| super::ack_allowed(c.id.0))
         .filter_map(|c| {
             if matches!(c.kind, ChannelType::GuildForum | ChannelType::GuildMedia) {
-                return Some((c.id.0, phoenix_inbox_ui::inbox_unreads::snowflake_from_ms(now_ms), 0));
+                return Some((c.id.0, phoenix_backend::types::inbox::snowflake_from_ms(now_ms), 0));
             }
             let (unread, mentions) = reads.unread(c);
             (unread || mentions > 0).then_some((c.id.0, c.last_message_id?.0, 0))
@@ -864,7 +864,7 @@ pub fn rel_request(user: u64, action: &RelAction) -> (Method, String, Option<Val
         RelAction::Ignore => (Method::PUT, format!("/users/@me/relationships/{user}/ignore"), None),
         RelAction::ClearPending => (Method::DELETE, format!("{all}?relationship_type=3"), None),
         RelAction::ClearSpamAndIgnored => (Method::DELETE, format!("{all}?relationship_type=3"), Some(json!({ "filters": [1, 2] }))),
-        RelAction::AddByTag { tag, note } => (Method::POST, all, Some(phoenix_home_ui::add_friend::request_body(tag, note.as_deref()))),
+        RelAction::AddByTag { tag, note } => (Method::POST, all, Some(phoenix_backend::rest::add_friend::request_body(tag, note.as_deref()))),
     }
 }
 
@@ -915,8 +915,8 @@ async fn send_with_captcha(
     rest.request_json_with(m, path, body, &extra).await
 }
 
-fn add_friend_failure(e: &phoenix_api::Error) -> phoenix_home_ui::add_friend::Failure {
-    use phoenix_home_ui::add_friend::Failure;
+fn add_friend_failure(e: &phoenix_api::Error) -> phoenix_backend::rest::add_friend::Failure {
+    use phoenix_backend::rest::add_friend::Failure;
     match e {
         phoenix_api::Error::Api { status, body, raw } => Failure {
             status: *status,
@@ -924,7 +924,7 @@ fn add_friend_failure(e: &phoenix_api::Error) -> phoenix_home_ui::add_friend::Fa
             note_rejected: serde_json::from_str::<Value>(raw).ok().is_some_and(|v| v.get("note").is_some_and(|n| !n.is_null())),
         },
         phoenix_api::Error::RateLimited { .. } => Failure { status: 429, code: None, note_rejected: false },
-        phoenix_api::Error::CaptchaRequired { .. } => Failure { status: 400, code: Some(phoenix_home_ui::add_friend::CAPTCHA_FAILED), note_rejected: false },
+        phoenix_api::Error::CaptchaRequired { .. } => Failure { status: 400, code: Some(phoenix_backend::rest::add_friend::CAPTCHA_FAILED), note_rejected: false },
         _ => Failure { status: 0, code: None, note_rejected: false },
     }
 }
@@ -1010,7 +1010,7 @@ mod rel_tests {
         let e = phoenix_api::Error::Api { status: 400, body: Box::default(), raw: r#"{"note":["bad"]}"#.into() };
         assert!(add_friend_failure(&e).note_rejected);
         let e = phoenix_api::Error::CaptchaRequired { sitekey: None, body: Box::default() };
-        assert_eq!(add_friend_failure(&e).code, Some(phoenix_home_ui::add_friend::CAPTCHA_FAILED));
+        assert_eq!(add_friend_failure(&e).code, Some(phoenix_backend::rest::add_friend::CAPTCHA_FAILED));
     }
 
     #[test]

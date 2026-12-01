@@ -179,7 +179,7 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
         3,
         Message {
             attachments: vec![Attachment {
-                voice: Some(phoenix_model::VoiceMeta { duration_secs: 7.4, waveform: phoenix_chat_ui::voice_message::waveform_b64(&wave).into() }),
+                voice: Some(phoenix_model::VoiceMeta { duration_secs: 7.4, waveform: { use base64::Engine as _; base64::engine::general_purpose::STANDARD.encode(phoenix_voice::audio::voice_message::waveform(&wave)) }.into() }),
                 ..at(AttachmentKind::Audio, "voice-message.ogg", 0, 0, 61_440)
             }],
             flags: phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE,

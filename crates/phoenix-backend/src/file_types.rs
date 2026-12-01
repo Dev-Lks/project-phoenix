@@ -28,3 +28,15 @@ pub fn is_gif(a: &phoenix_model::Attachment) -> bool {
     let name = a.filename.to_ascii_lowercase();
     a.kind == phoenix_model::AttachmentKind::Image && (name.ends_with(".gif") || a.url.split('?').next().is_some_and(|u| u.to_ascii_lowercase().ends_with(".gif")))
 }
+
+pub fn is_image_name(name: &str) -> Option<gpui::ImageFormat> {
+    let ext = name.rsplit('.').next()?.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "png" => gpui::ImageFormat::Png,
+        "jpg" | "jpeg" => gpui::ImageFormat::Jpeg,
+        "gif" => gpui::ImageFormat::Gif,
+        "webp" => gpui::ImageFormat::Webp,
+        "bmp" => gpui::ImageFormat::Bmp,
+        _ => return None,
+    })
+}

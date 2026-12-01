@@ -1,35 +1,14 @@
 use parking_lot::RwLock;
 use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
-use serde_json::Value;
 
 pub use phoenix_backend::types::subscriptions::{Member, Squad, Credit, Subs, Subscription};
 pub use phoenix_backend::types::subscriptions::{NITRO_APP, parse_credits};
 pub use phoenix_backend::types::subscriptions::{plan};
+pub use phoenix_backend::types::subscriptions::{OWNER, parse_subscriptions};
 
 pub const DISCORD_SUBSCRIPTIONS: &str = "https://discord.com/settings/subscriptions";
 pub const DISCORD_BILLING: &str = "https://discord.com/settings/billing";
-
-pub const OWNER: u64 = 1;
-
-pub fn parse_subscriptions(value: &Value) -> Option<Vec<Subscription>> {
-    let subscriptions = value.as_array().or_else(|| value.get("subscriptions")?.as_array())?;
-    Some(subscriptions.iter().filter_map(|sub| {
-        let status = sub.get("status")?.as_u64()?;
-        if !matches!(status, 1..=3) {
-            return None;
-        }
-        let period_end = sub.get("current_period_end").filter(|_| status != 2).and_then(Value::as_str)
-            .and_then(|date| chrono::DateTime::parse_from_rfc3339(date).ok());
-        if status == 3 && period_end.is_some_and(|date| date <= chrono::Utc::now()) {
-            return None;
-        }
-        let entry = sub.get("items").and_then(Value::as_array).and_then(|items| {
-            items.iter().filter_map(|item| item.get("plan_id")?.as_str().and_then(plan)).next()
-        }).or_else(|| sub.get("plan_id")?.as_str().and_then(plan))?;
-        Some(Subscription { plan: entry.0, tier: entry.1, period_end, canceled: status == 3 })
-    }).collect())
-}
 
 static DATA: RwLock<Option<Subs>> = RwLock::new(None);
 

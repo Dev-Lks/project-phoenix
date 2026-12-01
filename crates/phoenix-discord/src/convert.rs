@@ -52,7 +52,7 @@ pub fn user(u: &api::User) -> phoenix_model::User {
 }
 
 pub fn decoration_url(u: &api::User) -> Option<SharedString> {
-    phoenix_ui_kit::deco::url(u.avatar_decoration_data.as_ref()?)
+    phoenix_model::deco::url(u.avatar_decoration_data.as_ref()?)
 }
 
 pub fn member_avatar_url(g: api::GuildId, u: api::UserId, m: &api::Member) -> Option<SharedString> {
@@ -62,7 +62,7 @@ pub fn member_avatar_url(g: api::GuildId, u: api::UserId, m: &api::Member) -> Op
 }
 
 pub fn member_decoration_url(m: &api::Member) -> Option<SharedString> {
-    phoenix_ui_kit::deco::url(m.avatar_decoration_data.as_ref()?)
+    phoenix_model::deco::url(m.avatar_decoration_data.as_ref()?)
 }
 
 pub fn member_nameplate(m: &api::Member) -> Option<(SharedString, Option<u32>)> {
@@ -516,7 +516,7 @@ impl EventReads {
         let last = self.last_event(g)?;
         let acked = self.acked.get(&g.id.0).copied().or_else(|| {
             let joined = chrono::DateTime::parse_from_rfc3339(g.joined_at.as_deref()?).ok()?;
-            Some(phoenix_inbox_ui::inbox_unreads::snowflake_from_ms(joined.timestamp_millis().max(0) as u64))
+            Some(phoenix_backend::types::inbox::snowflake_from_ms(joined.timestamp_millis().max(0) as u64))
         });
         (last > acked.unwrap_or(0)).then_some(last)
     }
@@ -962,7 +962,7 @@ pub fn build_ready(cache: &Cache, ready: &Ready, prefs: &Prefs) -> ReadyData {
     let rc = prefs.ctx();
     let me = cache.current_user().map(|u| user(&u)).unwrap_or_else(|| user(&ready.user));
     phoenix_backend::types::account::set_from_user(cache.current_user().as_deref().unwrap_or(&ready.user));
-    phoenix_settings_ui::sessions::set_current_hash(ready.auth_session_id_hash.clone());
+    phoenix_backend::types::sessions::set_current_hash(ready.auth_session_id_hash.clone());
     crate::dave_key::set_session(ready.static_client_session_id.clone());
     phoenix_backend::types::account::set_connections(ready.connected_accounts.len());
     phoenix_backend::types::synced_map::set_ready_flags(phoenix_backend::types::synced_map::ReadyFlags::from_ready(

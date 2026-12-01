@@ -48,8 +48,8 @@ impl DiscordBackend {
         })
     }
 
-    pub(super) fn recent_activity_impl(&self, user: Id) -> BoxFuture<Vec<phoenix_settings_ui::profile_activity::RecentGame>> {
-        use phoenix_settings_ui::profile_activity as pa;
+    pub(super) fn recent_activity_impl(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::profile_activity::RecentGame>> {
+        use phoenix_backend::types::profile_activity as pa;
         self.with_session(move |_, s| async move {
             let v = s
                 .rest

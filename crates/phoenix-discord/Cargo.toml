@@ -13,14 +13,10 @@ gpui = { package = "gpui-pre", version = "=0.3.12" }
 phoenix-api = { path = "../phoenix-api" }
 phoenix-backend = { path = "../phoenix-backend" }
 phoenix-base = { path = "../phoenix-base" }
-phoenix-home-ui = { path = "../phoenix-home-ui" }
 phoenix-i18n = { path = "../phoenix-i18n" }
-phoenix-inbox-ui = { path = "../phoenix-inbox-ui" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-model = { path = "../phoenix-model" }
-phoenix-settings-ui = { path = "../phoenix-settings-ui" }
 phoenix-theme = { path = "../phoenix-theme" }
-phoenix-ui-kit = { path = "../phoenix-ui-kit" }
 phoenix-voice = { path = "../phoenix-voice" }
 futures = "0.3"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

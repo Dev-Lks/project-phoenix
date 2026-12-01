@@ -284,7 +284,7 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
     let decoration = u
         .avatar_decoration_data
         .as_ref()
-        .and_then(phoenix_ui_kit::deco::url);
+        .and_then(phoenix_model::deco::url);
     let accent = p
         .user_profile
         .as_ref()

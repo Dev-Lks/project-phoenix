@@ -4,6 +4,7 @@ use gpui::{Entity, Pixels, Point, SharedString, Subscription};
 use gpui_component::input::InputState;
 use phoenix_backend::backend::Upload;
 use phoenix_model::{Id, Message, Reaction, ThreadRef};
+pub use phoenix_backend::file_types::{is_image_name};
 
 pub const MAX_FILES: usize = phoenix_api::rest::uploads::MAX_ATTACHMENTS;
 pub const QUICK_REACTIONS: [&str; 4] = ["👍", "❤️", "😂", "🔥"];
@@ -217,18 +218,6 @@ pub fn apply_reaction(m: &mut Message, emoji: &str, emoji_id: Option<Id>, add: b
         }
         None => false,
     }
-}
-
-pub fn is_image_name(name: &str) -> Option<gpui::ImageFormat> {
-    let ext = name.rsplit('.').next()?.to_ascii_lowercase();
-    Some(match ext.as_str() {
-        "png" => gpui::ImageFormat::Png,
-        "jpg" | "jpeg" => gpui::ImageFormat::Jpeg,
-        "gif" => gpui::ImageFormat::Gif,
-        "webp" => gpui::ImageFormat::Webp,
-        "bmp" => gpui::ImageFormat::Bmp,
-        _ => return None,
-    })
 }
 
 pub fn read_paths(paths: Vec<PathBuf>, max: u64) -> Vec<Result<(String, Vec<u8>), String>> {

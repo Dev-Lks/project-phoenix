@@ -894,21 +894,21 @@ impl Backend for MockBackend {
     fn has_premium(&self) -> bool {
         std::env::var_os("PHX_NO_PREMIUM").is_none()
     }
-    fn subscriptions(&self) -> BoxFuture<Option<phoenix_settings_ui::subscriptions::Subs>> {
+    fn subscriptions(&self) -> BoxFuture<Option<phoenix_backend::types::subscriptions::Subs>> {
         
         let has_nitro = self.nitro_tier() == Some(2);
         let users: Vec<User> = self.inner.lock().map(|i| i.users.iter().take(6).cloned().collect()).unwrap_or_default();
         Box::pin(async move {
-            let mut members: Vec<phoenix_settings_ui::subscriptions::Member> = users.into_iter().enumerate().map(|(k, user)| phoenix_settings_ui::subscriptions::Member { owner: k == 1, me: user.id == ME, user }).collect();
+            let mut members: Vec<phoenix_backend::types::subscriptions::Member> = users.into_iter().enumerate().map(|(k, user)| phoenix_backend::types::subscriptions::Member { owner: k == 1, me: user.id == ME, user }).collect();
             members.sort_by_key(|m| !m.owner);
-            let credits = vec![phoenix_settings_ui::subscriptions::Credit { plan: "sp.su.plan_basic_month", tier: 0, months: 1 }];
-            let personal = has_nitro.then(|| phoenix_settings_ui::subscriptions::Subscription {
+            let credits = vec![phoenix_backend::types::subscriptions::Credit { plan: "sp.su.plan_basic_month", tier: 0, months: 1 }];
+            let personal = has_nitro.then(|| phoenix_backend::types::subscriptions::Subscription {
                 plan: "sp.su.plan_nitro_month",
                 tier: 2,
                 period_end: chrono::DateTime::from_timestamp(now() + 30 * 86_400, 0).map(|d| d.fixed_offset()),
                 canceled: false,
             }).into_iter().collect();
-            Ok(Some(phoenix_settings_ui::subscriptions::Subs { squad: has_nitro.then_some(phoenix_settings_ui::subscriptions::Squad { members }), credits, personal: Some(personal) }))
+            Ok(Some(phoenix_backend::types::subscriptions::Subs { squad: has_nitro.then_some(phoenix_backend::types::subscriptions::Squad { members }), credits, personal: Some(personal) }))
         })
     }
     fn update_profile(&self, _guild: Option<Id>, _patch: phoenix_backend::types::profile_editor::ProfilePatch) -> BoxFuture<()> {
@@ -1217,7 +1217,7 @@ impl Backend for MockBackend {
         })
     }
 
-    fn inbox_unreads(&self, guild_order: &[Id]) -> Vec<phoenix_inbox_ui::inbox_unreads::Entry> {
+    fn inbox_unreads(&self, guild_order: &[Id]) -> Vec<phoenix_backend::types::inbox::Entry> {
         if !mock_unreads() {
             return Vec::new();
         }
@@ -1258,10 +1258,10 @@ impl Backend for MockBackend {
             .zip([46usize, 4, 9, 3, 12, 6])
             .filter_map(|((channel, guild), n)| {
                 let h = Self::history(&mut i, channel);
-                Some(phoenix_inbox_ui::inbox_unreads::Entry {
+                Some(phoenix_backend::types::inbox::Entry {
                     channel,
                     guild,
-                    kind: phoenix_inbox_ui::inbox_unreads::Kind::Messages,
+                    kind: phoenix_backend::types::inbox::Kind::Messages,
                     oldest_read: h.get(h.len().checked_sub(n + 1)?)?.id,
                     newest: h.last()?.id,
                     mentions: u32::from(channel == picks_first),
@@ -1289,7 +1289,7 @@ impl Backend for MockBackend {
         let atts: Vec<Attachment> = files
             .iter()
             .map(|f| {
-                let image = phoenix_chat_ui::state::is_image_name(&f.filename).is_some();
+                let image = phoenix_backend::file_types::is_image_name(&f.filename).is_some();
                 Attachment {
                     filename: f.filename.clone().into(),
                     size: f.bytes.len() as u64,

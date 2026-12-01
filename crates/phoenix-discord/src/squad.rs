@@ -1,5 +1,5 @@
 use phoenix_backend::types::subscriptions::{Member, Squad};
-use phoenix_settings_ui::subscriptions::OWNER;
+use phoenix_backend::types::subscriptions::OWNER;
 use serde_json::Value;
 
 pub fn parse_members(v: &Value, me: u64) -> Squad {

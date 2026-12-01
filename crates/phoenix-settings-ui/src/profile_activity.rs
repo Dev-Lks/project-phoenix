@@ -1,37 +1,9 @@
 use gpui::{Div, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::FluentBuilder};
-use serde_json::Value;
 
 use phoenix_theme::z;
 pub use phoenix_backend::types::profile_activity::{RecentGame};
 pub use phoenix_backend::types::profile_activity::{apply_icons};
-
-pub fn parse_outbox(v: &Value) -> Vec<RecentGame> {
-    v.get("entries")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|e| {
-            let x = e.get("extra")?;
-            (x.get("type")?.as_str()? == "played_game_extra").then_some(())?;
-            let traits = e.get("traits").and_then(Value::as_array).cloned().unwrap_or_default();
-            let t = |n: u64| traits.iter().find(|t| t.get("type").and_then(Value::as_u64) == Some(n));
-            Some(RecentGame {
-                app_id: x.get("application_id").and_then(Value::as_str).and_then(|s| s.parse().ok()).unwrap_or(0),
-                name: x.get("game_name")?.as_str()?.to_owned().into(),
-                icon: None,
-                created: e.get("id").and_then(Value::as_str).and_then(|s| s.parse().ok()).map(phoenix_backend::snowflake_time).unwrap_or(0),
-                ended_at: e
-                    .get("ended_at")
-                    .and_then(Value::as_str)
-                    .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
-                    .map(|d| d.timestamp())
-                    .unwrap_or(0),
-                first_time: t(1).and_then(|t| t.get("first_time")).and_then(Value::as_bool).unwrap_or(false),
-                streak_days: t(8).and_then(|t| t.get("streak_count_days")).and_then(Value::as_u64).filter(|d| *d >= 3),
-            })
-        })
-        .collect()
-}
+pub use phoenix_backend::types::profile_activity::{parse_outbox};
 
 pub fn ago(created: i64, now: i64) -> SharedString {
     let d = now - created;

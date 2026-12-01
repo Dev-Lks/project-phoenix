@@ -5,10 +5,10 @@ use super::convert::{Prefs, id, sf};
 use phoenix_model::Id;
 use phoenix_backend::types::notify_prefs::Level;
 use phoenix_backend::types::notify_prefs::NotifyPrefs;
-use phoenix_inbox_ui::inbox_unreads::Candidate;
-use phoenix_inbox_ui::inbox_unreads::Entry;
-use phoenix_inbox_ui::inbox_unreads::Kind;
-use phoenix_inbox_ui::inbox_unreads::Notify;
+use phoenix_backend::types::inbox::Candidate;
+use phoenix_backend::types::inbox::Entry;
+use phoenix_backend::types::inbox::Kind;
+use phoenix_backend::types::inbox::Notify;
 
 const FAVORITED: u64 = 2048;
 const CH_UNREADS_ALL: u64 = 1024;
@@ -90,7 +90,7 @@ impl Ctx<'_> {
     fn joined(&self, g: u64) -> Option<u64> {
         let at = self.cache.guild(api::Snowflake(g))?.joined_at.clone()?;
         let ms = chrono::DateTime::parse_from_rfc3339(&at).ok()?.timestamp_millis();
-        Some(phoenix_inbox_ui::inbox_unreads::snowflake_from_ms(ms.max(0) as u64))
+        Some(phoenix_backend::types::inbox::snowflake_from_ms(ms.max(0) as u64))
     }
 
     fn candidate(&self, c: &api::Channel) -> Candidate {
@@ -159,6 +159,6 @@ impl Ctx<'_> {
                 }
             }
         }
-        phoenix_inbox_ui::inbox_unreads::build(cands, now_ms)
+        phoenix_backend::types::inbox::build(cands, now_ms)
     }
 }

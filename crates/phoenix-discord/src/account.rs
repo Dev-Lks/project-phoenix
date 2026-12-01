@@ -422,10 +422,10 @@ pub(super) fn on_gateway(s: &Session, ev: &GatewayEvent) {
 }
 
 impl DiscordBackend {
-    pub(super) fn auth_sessions_impl(&self) -> BoxFuture<Option<Vec<phoenix_settings_ui::sessions::Session>>> {
+    pub(super) fn auth_sessions_impl(&self) -> BoxFuture<Option<Vec<phoenix_backend::types::sessions::Session>>> {
         self.with_session(move |_, s| async move {
             let v = s.rest.request_json(reqwest::Method::GET, "/auth/sessions", None).await.map_err(api_err)?;
-            Ok(v.get("user_sessions").is_some().then(|| phoenix_settings_ui::sessions::parse(&v)))
+            Ok(v.get("user_sessions").is_some().then(|| phoenix_backend::types::sessions::parse(&v)))
         })
     }
 
@@ -446,7 +446,7 @@ impl DiscordBackend {
 
     pub(super) fn logout_sessions_impl(&self, hashes: Vec<String>) -> BoxFuture<()> {
         self.with_session(move |_, s| async move {
-            let Some((_, path, body)) = phoenix_settings_ui::sessions::logout_request(&hashes) else { return Ok(()) };
+            let Some((_, path, body)) = phoenix_backend::types::sessions::logout_request(&hashes) else { return Ok(()) };
             s.rest.request_json(reqwest::Method::POST, path, Some(body)).await.map_err(api_err)?;
             Ok(())
         })
@@ -454,8 +454,8 @@ impl DiscordBackend {
 }
 
 impl DiscordBackend {
-    pub(super) fn billing_impl(&self) -> BoxFuture<Option<phoenix_settings_ui::billing::Billing>> {
-        use phoenix_settings_ui::billing as b;
+    pub(super) fn billing_impl(&self) -> BoxFuture<Option<phoenix_backend::types::billing::Billing>> {
+        use phoenix_backend::types::billing as b;
         self.with_session(move |_, s| async move {
             let get = |p: String| {
                 let rest = s.rest.clone();
@@ -474,15 +474,15 @@ impl DiscordBackend {
         })
     }
 
-    pub(super) fn billing_history_impl(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<phoenix_settings_ui::billing::History>> {
-        use phoenix_settings_ui::billing as b;
+    pub(super) fn billing_history_impl(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<phoenix_backend::types::billing::History>> {
+        use phoenix_backend::types::billing as b;
         self.with_session(move |_, s| async move {
             let v = s.rest.request_json(reqwest::Method::GET, &b::history_path(before.as_deref(), limit), None).await.map_err(api_err)?;
             Ok(Some(b::parse_history(&v)))
         })
     }
 
-    pub(super) fn subscriptions_impl(&self) -> BoxFuture<Option<phoenix_settings_ui::subscriptions::Subs>> {
+    pub(super) fn subscriptions_impl(&self) -> BoxFuture<Option<phoenix_backend::types::subscriptions::Subs>> {
         
         self.with_session(move |_, s| async move {
             let get = |p: String| {
@@ -497,13 +497,13 @@ impl DiscordBackend {
             {
                 squad = Some(crate::squad::parse_members(&v, me));
             }
-            let credits = get(format!("/users/@me/applications/{}/entitlements?exclude_consumed=true", phoenix_settings_ui::subscriptions::NITRO_APP))
+            let credits = get(format!("/users/@me/applications/{}/entitlements?exclude_consumed=true", phoenix_backend::types::subscriptions::NITRO_APP))
                 .await
-                .map(|v| phoenix_settings_ui::subscriptions::parse_credits(&v))
+                .map(|v| phoenix_backend::types::subscriptions::parse_credits(&v))
                 .unwrap_or_default();
             let personal = get("/users/@me/billing/subscriptions".into()).await
-                .and_then(|value| phoenix_settings_ui::subscriptions::parse_subscriptions(&value));
-            Ok(Some(phoenix_settings_ui::subscriptions::Subs { squad, credits, personal }))
+                .and_then(|value| phoenix_backend::types::subscriptions::parse_subscriptions(&value));
+            Ok(Some(phoenix_backend::types::subscriptions::Subs { squad, credits, personal }))
         })
     }
 }

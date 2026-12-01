@@ -872,7 +872,7 @@ impl Backend for DiscordBackend {
         Some(s.adapter.lock().prefs.mutes.opted_in.contains(&channel.0))
     }
 
-    fn inbox_unreads(&self, guild_order: &[Id]) -> Vec<phoenix_inbox_ui::inbox_unreads::Entry> {
+    fn inbox_unreads(&self, guild_order: &[Id]) -> Vec<phoenix_backend::types::inbox::Entry> {
         let Ok(s) = self.inner.session() else { return Vec::new() };
         let notify = s.notify.lock().clone();
         let adapter = s.adapter.lock();
@@ -1625,7 +1625,7 @@ impl Backend for DiscordBackend {
     fn games_autocomplete(&self, query: String) -> BoxFuture<Vec<phoenix_backend::types::game_mention::GameHit>> {
         self.games_autocomplete_impl(query)
     }
-    fn recent_activity(&self, user: Id) -> BoxFuture<Vec<phoenix_settings_ui::profile_activity::RecentGame>> {
+    fn recent_activity(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::profile_activity::RecentGame>> {
         self.recent_activity_impl(user)
     }
     fn owned_collectibles(&self) -> BoxFuture<Vec<phoenix_backend::types::collectibles::Collectible>> {
@@ -1743,13 +1743,13 @@ impl Backend for DiscordBackend {
     fn connection_authorize(&self, path: String) -> BoxFuture<Option<String>> {
         self.connection_authorize_impl(path)
     }
-    fn billing(&self) -> BoxFuture<Option<phoenix_settings_ui::billing::Billing>> {
+    fn billing(&self) -> BoxFuture<Option<phoenix_backend::types::billing::Billing>> {
         self.billing_impl()
     }
-    fn billing_history(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<phoenix_settings_ui::billing::History>> {
+    fn billing_history(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<phoenix_backend::types::billing::History>> {
         self.billing_history_impl(before, limit)
     }
-    fn subscriptions(&self) -> BoxFuture<Option<phoenix_settings_ui::subscriptions::Subs>> {
+    fn subscriptions(&self) -> BoxFuture<Option<phoenix_backend::types::subscriptions::Subs>> {
         self.subscriptions_impl()
     }
     fn deauthorize_app(&self, token_id: u64) -> BoxFuture<()> {
@@ -1770,7 +1770,7 @@ impl Backend for DiscordBackend {
             Ok(())
         })
     }
-    fn auth_sessions(&self) -> BoxFuture<Option<Vec<phoenix_settings_ui::sessions::Session>>> {
+    fn auth_sessions(&self) -> BoxFuture<Option<Vec<phoenix_backend::types::sessions::Session>>> {
         self.auth_sessions_impl()
     }
     fn logout_sessions(&self, hashes: Vec<String>) -> BoxFuture<()> {

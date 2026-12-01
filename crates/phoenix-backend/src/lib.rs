@@ -7,6 +7,7 @@ pub mod mobile_status;
 pub mod perms;
 pub mod role_gradient;
 pub mod rest {
+    pub mod add_friend;
     pub mod add_server;
     pub mod discovery;
     pub mod guild_tag;
