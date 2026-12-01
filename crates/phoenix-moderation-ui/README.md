@@ -5,6 +5,7 @@ Moderation views: the join flow (onboarding, rules, lurking), member application
 ## Contents
 
 - `join.rs`: onboarding and member verification models and parsers.
+- `flow.rs`: the join flow screens (onboarding cover, prompts, dropdown, connections, rules) and the lurker, NSFW and verification gates, generic over `JoinHost: ModalsHost`. The app implements the trait (nav requests, linked accounts, discovery, NSFW channel state).
 - `application.rs`: member application data.
 - `gates.rs`: NSFW age gate, lurker banner and verification banner components.
 - `mod_view.rs`: mod view constants, member and role parsing, permission math.
@@ -12,7 +13,7 @@ Moderation views: the join flow (onboarding, rules, lurking), member application
 
 ## Dependencies
 
-- Uses: `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-theme`, `phoenix-ui-kit`.
+- Uses: `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-theme`, `phoenix-ui-kit`.
 - Used by: `phoenix-app`.
 
 ## Testing

@@ -334,9 +334,9 @@ Composer spell checking: Hunspell dictionary discovery, the shared engine with i
 Depends on: `phoenix-base`, `phoenix-chat-ui`, `phoenix-i18n`, `phoenix-text`. Used by: `phoenix-app`. Zone: Desktop. [README](../crates/phoenix-spell/README.md)
 ### `phoenix-moderation-ui`
 
-Moderation views: join flow models, member applications, NSFW gate and verification banners, and the whole mod view side panel (generic over `ModViewHost`). Main modules: `join.rs`, `application.rs`, `gates.rs`, `mod_view.rs`, `view.rs`.
+Moderation views: join flow models and screens (generic over `JoinHost`), member applications, NSFW gate and verification banners, and the whole mod view side panel (generic over `ModViewHost`). Main modules: `join.rs`, `flow.rs`, `application.rs`, `gates.rs`, `mod_view.rs`, `view.rs`.
 
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Moderation. [README](../crates/phoenix-moderation-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Moderation. [README](../crates/phoenix-moderation-ui/README.md)
 
 ### `phoenix-app`
 
