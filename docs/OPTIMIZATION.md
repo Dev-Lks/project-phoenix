@@ -243,11 +243,13 @@ Coûts par frame relevés dans le rendu (environ 30 lignes de message, 40 membre
 |---|---|---|
 | `phoenix-app/src/ui/chat.rs` (auteur de la réponse) | `format!` + 2 `to_string()` par ligne de réponse | corrigé : allocation seulement pour le préfixe « @ » |
 | `phoenix-members-ui/src/view.rs` (en-tête de groupe) | `trim().to_string()` par en-tête | corrigé : nom déplacé sans copie s'il n'a pas d'espaces |
-| `phoenix-app/src/ui/chat.rs:1155` | `markdown::parse` + `preview_with_mentions` chaque frame quand la cible de la réponse n'est pas chargée | à faire : cache par id de message (comme `HEIGHTS` de `chat/rows.rs`) |
-| `phoenix-app/src/ui/chat.rs:1048`, `phoenix-chat-ui/src/row.rs:230` | mode compact : clone de tout le `RichText`, 2 mesures de texte, `format!` | à faire : cache par (id, débordement) |
-| `phoenix-app/src/app/members.rs:180` | `member_user` clone un `User` complet, 1 à 2 fois par ligne | à faire |
-| `phoenix-app/src/ui/chat.rs:1003` | `author_role_style` / `author_role_dot` : 3 à 4 parcours des rôles par ligne | à faire : cache (guild, user) |
+| `phoenix-app/src/ui/chat.rs:1155` | `markdown::parse` + `preview_with_mentions` chaque frame quand la cible de la réponse n'est pas chargée | corrigé : cache par (id, hash du texte), vidé par `rerender_matching` et au changement de style |
+| `phoenix-app/src/ui/chat.rs:1048`, `phoenix-chat-ui/src/row.rs:230` | mode compact : clone de tout le `RichText`, 2 mesures de texte, `format!` | corrigé : `indent_rich_cached`, préfixe et runs mis en cache par (id, bloc, débordement, génération de style), vérifiés sur le texte source |
+| `phoenix-app/src/app/members.rs:180` | `member_user` clone un `User` complet, 1 à 2 fois par ligne | non fait : seulement pour les membres avec avatar, déco ou plaque de serveur, et ce clone ne fait que des incréments d'`Arc` (plus le `Vec` de `name_style`). Le supprimer demande un autre type de retour sur ~40 appels ou une arène `unsafe` |
+| `phoenix-app/src/ui/chat.rs:1003` | `author_role_style` / `author_role_dot` : 3 à 4 parcours des rôles par ligne | corrigé : rôle coloré le plus haut mis en cache par (serveur, hash des rôles du membre, génération), invalidé par `roles_changed` (READY, GuildRoles, GuildCreate, déconnexion) |
 | `phoenix-app/src/ui/chat.rs:1149` | parcours des 64 derniers messages pour le pseudo de l'auteur cité | à faire |
-| `phoenix-app/src/ui/server_bar.rs:20` | rail reconstruit à chaque rendu (HashSet, Vec par dossier, `find` O(serveurs × dossiers)) | à faire : invalider sur changement de serveurs ou de dossiers |
+| `phoenix-app/src/ui/server_bar.rs:20` | rail reconstruit à chaque rendu (HashSet, Vec par dossier, `find` O(serveurs × dossiers)) | corrigé : `rail_entries` en cache derrière une empreinte (ids et noms des serveurs, dossiers, dossiers ouverts) |
 | `phoenix-nav-ui/src/sidebar_list.rs:36` | tri des utilisateurs vocaux : `to_lowercase` + `id.to_string()` par clé | non fait : clé numérique possible, mais l'ordre change si deux noms égaux ont des ids de longueurs différentes |
 | `phoenix-members-ui/src/view.rs:262` | `group_name` parcourt deux fois les rôles par en-tête | à faire |
+
+Parité des lots ci-dessus : exemples `views` (6 scènes, avec et sans `PHX_MOCK_FOLDERS`) et `screenshot` (normal et `PHX_COMPACT`), sous Xvfb avec `PHX_FIXED_NOW`, identiques au pixel près avant et après. La scène `guild-menu` avec dossiers varie parfois d'un lancement à l'autre, sur les deux binaires.
