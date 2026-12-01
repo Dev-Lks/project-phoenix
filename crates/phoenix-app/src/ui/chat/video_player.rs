@@ -10,7 +10,8 @@ use gpui::{
 };
 
 use crate::media::video_file::{self, Probe, Session, SessionSpec};
-use crate::theme::{c, generated::global, generated::idx, tok, z};
+use super::tk;
+use crate::theme::{generated::global, generated::idx, z};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum State {
@@ -872,10 +873,6 @@ fn tick(cx: &mut App) -> bool {
         cx.refresh_windows();
     }
     busy
-}
-
-fn tk(i: usize) -> Hsla {
-    c(tok(i))
 }
 
 fn time_font(cx: &App) -> SharedString {

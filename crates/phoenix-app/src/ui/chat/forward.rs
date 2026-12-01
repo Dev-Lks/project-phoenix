@@ -1,14 +1,11 @@
 use gpui::{AnyElement, FontWeight, IntoElement, ParentElement, Styled, div, prelude::*};
 
+use super::tk;
 use crate::{
     app::PhoenixApp,
     model::Forward,
-    theme::{c, generated::idx, tok, z},
+    theme::{generated::idx, z},
 };
-
-fn tk(i: usize) -> gpui::Hsla {
-    c(tok(i))
-}
 
 pub fn wrap(app: &PhoenixApp, f: &Forward, body: gpui::Div) -> AnyElement {
     let guild = f.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g));

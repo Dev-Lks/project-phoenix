@@ -1996,7 +1996,7 @@ impl Render for PhoenixApp {
             ui::states::begin_frame();
             crate::voice::start_time::begin_frame();
         }
-        ui::chat::selection::begin_frame(self.selected_channel.map(|c| c.0));
+        ui::chat::selection::begin_frame(self.selected_channel.map(|c| c.0), ui::region::kept);
         ui::a11y::sync(window);
         crate::ui::modals::add_account::sync(self, window, cx);
         crate::auth::ensure_qr(self, cx);

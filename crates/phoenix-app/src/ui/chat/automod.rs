@@ -5,8 +5,9 @@ use crate::{
     app::PhoenixApp,
     model::{Id, Message},
     richtext::RenderedMessage,
-    theme::{Palette, c, generated::idx, tok, z},
+    theme::{Palette, c, generated::idx, z},
 };
+use super::tk;
 
 pub const AVATAR_PNG: &str = "https://discord.com/assets/32336875baac6ac1.png";
 pub const AVATAR_GIF: &str = "https://discord.com/assets/d9bd8932f55dc4ba.gif";
@@ -281,10 +282,6 @@ pub fn raid_card(code: &str, d: &Data) -> RaidCard {
     RaidCard { dm, subheader: sub, began, resolve: resolved_key(d.get("resolved_reason")) }
 }
 
-fn tk(i: usize) -> gpui::Hsla {
-    c(tok(i))
-}
-
 fn words(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut cur = String::new();
@@ -453,7 +450,7 @@ fn flagged_message(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message,
     let author = username(app, entity, msg, msg.author, "automod-author");
     let revealed = |i: usize| app.revealed.contains(&(msg.id, i));
     let segments = highlight(&d.content, d.get("keyword_matched_content"));
-    let rich = crate::richtext::highlighted_inline(&segments, &app.resolver_with_sounds(&[], msg.channel), &revealed, tk(idx::TEXT_DEFAULT), c(tok(idx::YELLOW_300)).opacity(0.3));
+    let rich = crate::richtext::highlighted_inline(&segments, &app.resolver_with_sounds(&[], msg.channel), &revealed, tk(idx::TEXT_DEFAULT), tk(idx::YELLOW_300).opacity(0.3));
     let content = (!rich.text.is_empty()).then(|| super::rich(entity, msg.id, CONTENT_BLOCK, &rich, None));
     let row: Vec<AnyElement> = footer_row
         .into_iter()

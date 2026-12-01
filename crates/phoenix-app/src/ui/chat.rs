@@ -11,7 +11,7 @@ use crate::{
     media,
     model::{Attachment, AttachmentKind, ChannelKind, Embed, Id, Message},
     richtext::{ClickTarget, RBlock, RenderedMessage, RichText},
-    theme::{FONT_MONO, Palette, c, fz, generated::idx, m, space, tok, z},
+    theme::{FONT_MONO, Palette, c, fz, generated::idx, m, space, z},
     ui::{avatar, icon, members, sidebar::channel_icon},
 };
 
@@ -37,7 +37,7 @@ pub mod pending;
 pub mod rich_input;
 pub mod rows;
 pub mod scheduled;
-pub mod selection;
+pub use phoenix_chat_ui::selection;
 pub use phoenix_chat_ui::scrollbar;
 pub mod alt_text;
 pub mod emoji_popout;
@@ -56,14 +56,13 @@ pub use phoenix_chat_ui::spoiler;
 pub mod upload_preview;
 pub mod system;
 pub use phoenix_chat_ui::embed_rules;
-pub mod safety_notice;
+pub use phoenix_chat_ui::files;
+pub use phoenix_chat_ui::safety_notice;
 pub mod file_drop;
 pub use phoenix_chat_ui::skeleton;
 pub use state::ChatState;
 
-pub(crate) fn tk(i: usize) -> gpui::Hsla {
-    c(tok(i))
-}
+pub(crate) use phoenix_chat_ui::tk;
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) -> impl IntoElement {
     let entity = cx.entity();
@@ -103,7 +102,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         .relative()
         .flex()
         .flex_col()
-        .when(has_split, |d| d.border_r_1().border_color(c(tok(idx::BORDER_SUBTLE))).rounded_tr(z(12.)).overflow_hidden())
+        .when(has_split, |d| d.border_r_1().border_color(tk(idx::BORDER_SUBTLE)).rounded_tr(z(12.)).overflow_hidden())
         .bg(crate::theme::client_theme::surface(crate::theme::client_theme::Level::Chat, Some(crate::theme::client_theme::Level::AppFrame), Palette::BG_PRIMARY))
         .map(|d| {
             if crate::ui::call_view::private_split(app) {

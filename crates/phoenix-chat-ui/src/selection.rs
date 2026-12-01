@@ -91,8 +91,8 @@ pub fn begin_view(view: gpui::EntityId) {
     CELLS.with(|c| c.borrow_mut().retain(|c| c.view != view));
 }
 
-pub fn begin_frame(channel: Option<u64>) {
-    CELLS.with(|c| c.borrow_mut().retain(|c| crate::ui::region::kept(c.view)));
+pub fn begin_frame(channel: Option<u64>, kept: impl Fn(gpui::EntityId) -> bool) {
+    CELLS.with(|c| c.borrow_mut().retain(|c| kept(c.view)));
     let changed = SEL.with(|s| {
         let mut s = s.borrow_mut();
         if s.channel != channel {
@@ -111,7 +111,7 @@ pub fn note(msg: u64, block: usize, text: SharedString, emoji: &[(Range<usize>, 
     let swaps = emoji
         .iter()
         .map(|(r, token)| {
-            let shown = crate::media::emoji::parse_custom(token).map_or_else(|| token.clone(), |e| SharedString::from(format!(":{}:", e.name)));
+            let shown = phoenix_media::emoji::parse_custom(token).map_or_else(|| token.clone(), |e| SharedString::from(format!(":{}:", e.name)));
             (r.clone(), shown)
         })
         .collect();
@@ -509,7 +509,7 @@ mod tests {
 
     #[test]
     fn copies_across_messages_in_order_and_names_custom_emoji() {
-        begin_frame(Some(1));
+        begin_frame(Some(1), |_| false);
         note(10, 0, "hello world".into(), &[]);
         note(11, 0, "a <:wave:42> b".into(), &[(2..12, "<:wave:42>".into())]);
         note(12, 0, "last".into(), &[]);
@@ -518,7 +518,7 @@ mod tests {
         assert_eq!(range_in(11, 0, 2, 10), Some(0..10));
         assert_eq!(range_in(10, 0, 0, 5), None);
         assert_eq!(range_in(10, 0, 6, 5), Some(0..5));
-        begin_frame(Some(2));
+        begin_frame(Some(2), |_| false);
         assert!(!has_selection());
         assert!(selected_text().is_none());
     }
@@ -560,7 +560,7 @@ mod tests {
 
     #[test]
     fn copies_author_body_and_embed_in_visual_order() {
-        begin_frame(Some(7));
+        begin_frame(Some(7), |_| false);
         note(100, AUTHOR_BLOCK, "Alice".into(), &[]);
         note(100, BODY_BASE, "hello".into(), &[]);
         note(100, EMBED_BASE + 1, "Embed Title".into(), &[]);
@@ -571,7 +571,7 @@ mod tests {
 
     #[test]
     fn copies_headers_like_the_client() {
-        begin_frame(Some(8));
+        begin_frame(Some(8), |_| false);
         note(1, AUTHOR_BLOCK, "./3ds".into(), &[]);
         note_header(1, None, &"23:07".into(), false);
         note(1, BODY_BASE, "Broooooo it’s very goood".into(), &[]);
@@ -588,7 +588,7 @@ mod tests {
 
     #[test]
     fn copies_compact_headers_inline_and_image_alts() {
-        begin_frame(Some(9));
+        begin_frame(Some(9), |_| false);
         note(1, AUTHOR_BLOCK, "Clem".into(), &[]);
         note_header(1, Some("ROOT"), &"23:11".into(), true);
         note(1, BODY_BASE, "hi".into(), &[]);

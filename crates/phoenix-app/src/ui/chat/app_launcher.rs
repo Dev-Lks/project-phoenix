@@ -4,10 +4,11 @@ use gpui::{AnyElement, Bounds, Context, Entity, FontWeight, IntoElement, ParentE
 use gpui_component::input::{InputEvent, InputState};
 use serde_json::Value;
 
+use super::tk;
 use crate::{
     app::PhoenixApp,
     commands::SlashCommand,
-    theme::{c, generated::idx, tok},
+    theme::generated::idx,
 };
 
 pub const W: f32 = 500.;
@@ -274,10 +275,6 @@ pub fn close(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoenix
         cx.notify();
     }
     was.is_some() || pending
-}
-
-fn tk(i: usize) -> gpui::Hsla {
-    c(tok(i))
 }
 
 fn app_icon(a: &LauncherApp, size: f32) -> AnyElement {

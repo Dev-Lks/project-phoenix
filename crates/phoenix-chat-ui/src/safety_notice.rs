@@ -1,9 +1,9 @@
 use gpui::{div, prelude::*, AnyElement, FontWeight, SharedString};
 
-use crate::model::Embed;
-use crate::theme::{generated::idx, z};
+use phoenix_model::Embed;
+use phoenix_theme::{generated::idx, z};
 
-use super::tk;
+use crate::tk;
 
 pub const SYSTEM_NOTIFICATION: &str = "safety_system_notification";
 pub const POLICY_NOTICE: &str = "safety_policy_notice";
@@ -54,9 +54,9 @@ pub fn days_ago(ts: f64, now: f64) -> i64 {
 
 pub fn age_text(days: i64) -> SharedString {
     match days {
-        0 => crate::t!("safety.today"),
-        1 => crate::t!("safety.yesterday"),
-        n => crate::t!("safety.days_ago", n = n),
+        0 => phoenix_i18n::t!("safety.today"),
+        1 => phoenix_i18n::t!("safety.yesterday"),
+        n => phoenix_i18n::t!("safety.days_ago", n = n),
     }
 }
 
@@ -100,12 +100,12 @@ fn content(icon: Option<AnyElement>, header: SharedString, age: SharedString, bo
 }
 
 fn warning_icon() -> AnyElement {
-    gpui::svg().path(crate::icons::path("standing/warning")).size(z(14.)).text_color(tk(idx::ICON_FEEDBACK_CRITICAL)).into_any_element()
+    gpui::svg().path(phoenix_theme::icons::path("standing/warning")).size(z(14.)).text_color(tk(idx::ICON_FEEDBACK_CRITICAL)).into_any_element()
 }
 
 fn icon(kind: Option<&str>) -> Option<AnyElement> {
     match kind? {
-        "default" => Some(gpui::svg().path(crate::icons::path("megaphone")).size(z(14.)).text_color(tk(idx::TEXT_LINK)).into_any_element()),
+        "default" => Some(gpui::svg().path(phoenix_theme::icons::path("megaphone")).size(z(14.)).text_color(tk(idx::TEXT_LINK)).into_any_element()),
         "danger" => Some(warning_icon()),
         _ => None,
     }
@@ -127,8 +127,8 @@ pub fn render_notification(n: &Notification, key: u64) -> AnyElement {
         .children(ctas(n).into_iter().enumerate().map(|(i, cta)| {
             let link = n.learn_more_link.clone();
             let label = match cta {
-                Cta::Details => crate::t!("safety.see_details"),
-                Cta::Learn => crate::t!("safety.learn_more"),
+                Cta::Details => phoenix_i18n::t!("safety.see_details"),
+                Cta::Learn => phoenix_i18n::t!("safety.learn_more"),
             };
             div()
                 .id(("safety-cta", key.wrapping_mul(8).wrapping_add(i as u64)))
@@ -167,7 +167,7 @@ pub fn render_policy(incident: f64, key: u64) -> AnyElement {
         .rounded(z(8.))
         .bg(tk(idx::BACKGROUND_BASE_LOWER))
         .cursor_pointer()
-        .child(content(Some(warning_icon()), crate::t!("safety.policy_title"), age, crate::t!("safety.policy_body")))
+        .child(content(Some(warning_icon()), phoenix_i18n::t!("safety.policy_title"), age, phoenix_i18n::t!("safety.policy_body")))
         .child(
             div()
                 .id(("safety-policy-footer", key))
@@ -180,7 +180,7 @@ pub fn render_policy(incident: f64, key: u64) -> AnyElement {
                 .rounded_b(z(8.))
                 .bg(tk(idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT))
                 .hover(|s| s.bg(tk(idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_HOVER)))
-                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(gpui::white()).child(crate::t!("safety.learn_more_policy"))),
+                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(gpui::white()).child(phoenix_i18n::t!("safety.learn_more_policy"))),
         )
         .into_any_element()
 }
@@ -195,7 +195,7 @@ pub fn render(e: &Embed, key: u64) -> Option<AnyElement> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::EmbedField;
+    use phoenix_model::EmbedField;
 
     fn embed(kind: &str, fields: &[(&str, &str)]) -> Embed {
         Embed {
