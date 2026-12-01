@@ -5,313 +5,96 @@ use gpui::{
 use crate::automation::Tag as _;
 use gpui_component::{Sizable as _, input::Input};
 
-use super::{
-    icons::{ChatIcon, icon},
-    state::EmojiTarget,
-};
+use super::state::EmojiTarget;
 use crate::{
     app::PhoenixApp,
-    assets::Icon,
     model::{Message, ThreadRef},
     theme::{Palette, c, generated::idx, z},
-    ui,
 };
 
 use super::tk;
 use phoenix_chat_ui::row::unread_end_cap;
 
-fn bar_button(id: impl Into<gpui::ElementId>) -> gpui::Stateful<Div> {
-    div()
-        .id(id)
-        .size(z(28.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(z(6.))
-        .cursor_pointer()
-        .group("bar-btn")
-        .hover(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
-        .active(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
-}
-
-const ICON_EASE_MS: u64 = 400;
-
-fn tool_button(id: &'static str, msg: u64, i: SharedString, _size: f32) -> gpui::Stateful<Div> {
-    use gpui::AnimationExt;
-    let k = ui::states::key(("tb-icon", id, msg));
-    let glyph = gpui::svg()
-        .path(i)
-        .flex_none()
-        .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
-        .group_hover("bar-btn", |s| s.text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
-        .id("glyph")
-        .group_active("bar-btn", |s| s.text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)).size(z(20.)));
-    let sized = match ui::states::state(k) {
-        Some((on, at)) if at.elapsed() < std::time::Duration::from_millis(ICON_EASE_MS) => glyph
-            .with_animation(
-                gpui::ElementId::Name(format!("tb-icon-{id}-{on}-{at:?}").into()),
-                gpui::Animation::new(std::time::Duration::from_millis(ICON_EASE_MS)).with_easing(ui::states::cubic_bezier(0.16, 1., 0.3, 1.)),
-                move |g, t| g.size(z(if on { 20. + 2. * t } else { 22. - 2. * t })),
-            )
-            .into_any_element(),
-        Some((true, _)) => glyph.size(z(22.)).into_any_element(),
-        _ => glyph.size(z(20.)).into_any_element(),
-    };
-    ui::states::track(bar_button(id), k).child(sized)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ToolbarButton {
-    CopyId,
-    CopyLink,
-    Configure,
-    MarkUnread,
-    Bookmark,
-    Pin,
-    Thread,
-    ReplySelf,
-    Quick,
-    AddReaction,
-    Reply,
-    Edit,
-    Forward,
-    ViewThread,
-    Publish,
-    Delete,
-    More,
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct ToolbarCaps {
-    pub expanded: bool,
-    pub dev: bool,
-    pub own: bool,
-    pub can_edit: bool,
-    pub can_pin: bool,
-    pub can_start_thread: bool,
-    pub can_view_thread: bool,
-    pub can_delete: bool,
-    pub can_publish: bool,
-    pub can_configure_join: bool,
-    pub can_reply: bool,
-    pub can_forward: bool,
-}
-
-pub fn toolbar_layout(k: ToolbarCaps) -> Vec<ToolbarButton> {
-    use ToolbarButton::*;
-    let mut v = Vec::new();
-    if k.expanded {
-        if k.dev {
-            v.push(CopyId);
-        }
-        v.push(CopyLink);
-        if k.can_configure_join {
-            v.push(Configure);
-        }
-        v.extend([MarkUnread, Bookmark]);
-        if k.can_pin {
-            v.push(Pin);
-        }
-        if k.can_start_thread {
-            v.push(Thread);
-        }
-        if k.own && k.can_reply {
-            v.push(ReplySelf);
-        }
-    } else {
-        v.push(Quick);
-    }
-    v.push(AddReaction);
-    if !k.own && k.can_reply {
-        v.push(Reply);
-    }
-    if k.can_edit {
-        v.push(Edit);
-    }
-    if k.can_forward {
-        v.push(Forward);
-    }
-    if !k.can_start_thread && k.can_view_thread {
-        v.push(ViewThread);
-    }
-    if k.can_publish {
-        v.push(Publish);
-    }
-    if k.can_delete && k.expanded {
-        v.push(Delete);
-    } else {
-        v.push(More);
-    }
-    v
-}
-
-pub const CROSSPOSTED: u64 = 1;
+pub use phoenix_chat_ui::toolbar::{CROSSPOSTED, ToolbarButton, ToolbarCaps, toolbar_layout};
 
 pub fn toolbar(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, shift: bool) -> gpui::AnyElement {
-    use crate::ui::tooltip::Tipped as _;
+    use phoenix_chat_ui::toolbar::{ToolbarEvent as Ev, ToolbarProps};
     let (ch, id) = (msg.channel, msg.id);
     let own = msg.author == app.me.id;
-    let e = entity.clone();
     let local = super::pending::is_local(msg);
-    let mut bar = div()
-        .absolute()
-        .right(z(14.))
-        .top(z(-16.))
-        .invisible()
-        .group_hover("msg", |s| s.visible())
-        .when(app.chat.menu.is_some_and(|m| m.msg == id), |d| d.visible())
-        .flex()
-        .items_center()
-        .p(z(2.))
-        .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-        .border_1()
-        .border_color(tk(idx::BORDER_MUTED))
-        .rounded(z(8.))
-        .shadow(vec![gpui::BoxShadow {
-            color: gpui::hsla(0., 0., 0., 0.14),
-            offset: gpui::point(z(0.), z(1.)),
-            blur_radius: z(4.),
-            spread_radius: z(0.),
-            inset: false,
-        }]);
-    if local {
-        if msg.send_state != crate::model::SendState::Failed {
-            return div().into_any_element();
-        }
-        let e2 = e.clone();
-        return bar
-            .child(tool_button("tb-retry", id.0, ChatIcon::Retry.path(), 20.).tip(crate::t!("tb.retry")).on_click(move |_, _, cx| e2.update(cx, |a, cx| a.retry_send(ch, id, cx))))
-            .child(tool_button("tb-discard", id.0, ChatIcon::Trash.path(), 20.).tip(crate::t!("tb.delete")).on_click(move |_, _, cx| e.update(cx, |a, cx| a.discard_local(ch, id, cx))))
-            .into_any_element();
-    }
     let channel = app.channels.get(&ch);
     let guild = channel.and_then(|c| c.guild);
-    let manage = crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES);
-    let announcement = channel.is_some_and(|c| c.kind == crate::model::ChannelKind::Announcement);
-    let crossposted = msg.flags & CROSSPOSTED != 0;
-    let rules = super::panels::type_rules(super::panels::wire_type(msg));
-    let voice = msg.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0;
-    let caps = ToolbarCaps {
-        expanded: shift,
-        dev: app.prefs.synced.developer_mode,
-        own,
-        can_edit: app.can_edit(msg),
-        can_pin: rules.pin && (guild.is_none() || crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES | (1 << 51))),
-        can_start_thread: rules.thread && guild.is_some() && msg.thread.is_none(),
-        can_view_thread: msg.thread.is_some(),
-        can_delete: rules.delete && (own || manage),
-        can_publish: announcement && (own || manage) && guild.is_some_and(|g| app.backend.guild_features(g).iter().any(|f| f == "NEWS")),
-        can_configure_join: guild.is_some() && rules.configure && crate::actions::has(app, guild, crate::actions::MANAGE_GUILD),
-        can_reply: rules.reply,
-        can_forward: rules.forward && !voice,
+    let caps = if local {
+        ToolbarCaps::default()
+    } else {
+        let manage = crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES);
+        let announcement = channel.is_some_and(|c| c.kind == crate::model::ChannelKind::Announcement);
+        let rules = super::panels::type_rules(super::panels::wire_type(msg));
+        let voice = msg.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0;
+        ToolbarCaps {
+            expanded: shift,
+            dev: app.prefs.synced.developer_mode,
+            own,
+            can_edit: app.can_edit(msg),
+            can_pin: rules.pin && (guild.is_none() || crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES | (1 << 51))),
+            can_start_thread: rules.thread && guild.is_some() && msg.thread.is_none(),
+            can_view_thread: msg.thread.is_some(),
+            can_delete: rules.delete && (own || manage),
+            can_publish: announcement && (own || manage) && guild.is_some_and(|g| app.backend.guild_features(g).iter().any(|f| f == "NEWS")),
+            can_configure_join: guild.is_some() && rules.configure && crate::actions::has(app, guild, crate::actions::MANAGE_GUILD),
+            can_reply: rules.reply,
+            can_forward: rules.forward && !voice,
+        }
     };
-    let bookmarked = app.parity.inbox.saved.iter().any(|m| m.id == id);
-    for b in toolbar_layout(caps) {
-        use ToolbarButton as B;
-        let ee = e.clone();
-        let el: AnyElement = match b {
-            B::Quick => {
-                for (i, q) in app.chat.quick_reactions_for(guild, app.backend.has_premium(), 3).into_iter().enumerate() {
-                    let e = e.clone();
-                    bar = bar.child(
-                        bar_button(("quick", i))
-                            .child(crate::media::emoji::emoji_element(&q.emoji, 20.))
-                            .on_click(move |_, _, cx| e.update(cx, |a, cx| a.react_with(ch, id, q.emoji.clone(), q.id, cx))),
-                    );
+    let quick = if !local && toolbar_layout(caps).contains(&ToolbarButton::Quick) {
+        app.chat.quick_reactions_for(guild, app.backend.has_premium(), 3).into_iter().map(|q| (q.emoji, q.id)).collect()
+    } else {
+        Vec::new()
+    };
+    let props = ToolbarProps {
+        msg: id,
+        menu_open: app.chat.menu.is_some_and(|m| m.msg == id),
+        local,
+        failed: msg.send_state == crate::model::SendState::Failed,
+        caps,
+        quick,
+        bookmarked: app.parity.inbox.saved.iter().any(|m| m.id == id),
+        pinned: msg.pinned,
+        crossposted: msg.flags & CROSSPOSTED != 0,
+    };
+    let e = entity.clone();
+    let thread = msg.thread.clone();
+    phoenix_chat_ui::toolbar::toolbar(props, move |ev, w, cx| {
+        let thread = thread.clone();
+        e.update(cx, |a, cx| match ev {
+            Ev::Retry => a.retry_send(ch, id, cx),
+            Ev::Discard => a.discard_local(ch, id, cx),
+            Ev::React(emoji, eid) => a.react_with(ch, id, emoji, eid, cx),
+            Ev::CopyLink => a.copy_message_link(ch, id, cx),
+            Ev::Configure => {
+                if let Some(g) = guild {
+                    a.open_server_settings(g, crate::ui::modals::server_settings::section_index("menu.gs.engagement"), cx);
                 }
-                div().w(z(1.)).h(z(24.)).my(z(2.)).mx(z(4.)).rounded_full().bg(tk(idx::BORDER_SUBTLE)).into_any_element()
             }
-            B::CopyId => tool_button("tb-copy-id", id.0, ChatIcon::IdBadge.path(), 20.)
-                .tip(crate::t!("msg.copy_id"))
-                .on_click(move |_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(id.0.to_string())))
-                .into_any_element(),
-            B::CopyLink => tool_button("tb-copy-link", id.0, ChatIcon::Link.path(), 20.)
-                .tip(crate::t!("tb.copy_link"))
-                .on_click(move |_, _, cx| ee.update(cx, |a, cx| a.copy_message_link(ch, id, cx)))
-                .into_any_element(),
-            B::Configure => tool_button("tb-configure", id.0, crate::icons::path("help"), 20.)
-                .tip(crate::t!("tb.configure"))
-                .on_click(move |_, _, cx| {
-                    if let Some(g) = guild {
-                        ee.update(cx, |a, cx| a.open_server_settings(g, crate::ui::modals::server_settings::section_index("menu.gs.engagement"), cx));
-                    }
-                })
-                .into_any_element(),
-            B::MarkUnread => tool_button("tb-unread", id.0, ChatIcon::Unread.path(), 20.)
-                .tip(crate::t!("tb.mark_unread"))
-                .on_click(move |_, _, cx| ee.update(cx, |a, cx| a.mark_unread_from(ch, id, cx)))
-                .into_any_element(),
-            B::Bookmark => tool_button("tb-bookmark", id.0, crate::icons::path(if bookmarked { "inbox/bookmark" } else { "menu/bookmark" }), 20.)
-                .tip(if bookmarked { crate::t!("tb.remove_bookmark") } else { crate::t!("msg.bookmark") })
-                .on_click(move |_, _, cx| ee.update(cx, |a, cx| if bookmarked { a.unsave(ch, id, cx) } else { a.save_message(ch, id, cx) }))
-                .into_any_element(),
-            B::Pin => tool_button("tb-pin", id.0, Icon::Pin.path(), 20.)
-                .tip(if msg.pinned { crate::t!("msg.unpin") } else { crate::t!("msg.pin") })
-                .on_click(move |ev, _, cx| {
-                    let skip = ev.modifiers().shift;
-                    ee.update(cx, |a, cx| a.request_pin(ch, id, skip, cx))
-                })
-                .into_any_element(),
-            B::Thread => tool_button("tb-thread", id.0, crate::icons::path("chat/thread"), 20.)
-                .tip(crate::t!("msg.create_thread"))
-                .on_click(move |_, w, cx| ee.update(cx, |a, cx| a.open_create_thread_from(ch, id, w, cx)))
-                .into_any_element(),
-            B::ReplySelf | B::Reply => tool_button(if b == B::Reply { "tb-reply" } else { "tb-reply-self" }, id.0, Icon::Reply.path(), 20.)
-                .tip(crate::t!("msg.reply"))
-                .on_click(move |_, w, cx| ee.update(cx, |a, cx| a.start_reply(id, w, cx)))
-                .into_any_element(),
-            B::AddReaction => tool_button("tb-react", id.0, ChatIcon::AddReaction.path(), 20.)
-                .tip(crate::t!("msg.add_reaction"))
-                .on_click(move |_, _, cx| ee.update(cx, |a, cx| a.open_emoji_picker(EmojiTarget::Reaction { channel: ch, msg: id }, cx)))
-                .into_any_element(),
-            B::Edit => tool_button("tb-edit", id.0, ChatIcon::Edit.path(), 18.)
-                .tip(crate::t!("tb.edit"))
-                .on_click(move |_, w, cx| ee.update(cx, |a, cx| a.start_edit(id, w, cx)))
-                .into_any_element(),
-            B::Forward => tool_button("tb-forward", id.0, crate::icons::path("chat/forwarded"), 20.)
-                .tip(crate::t!("msg.forward"))
-                .on_click(move |_, _, cx| ee.update(cx, |a, cx| a.open_forward(ch, id, cx)))
-                .into_any_element(),
-            B::ViewThread => {
-                let t = msg.thread.clone();
-                tool_button("tb-view-thread", id.0, crate::icons::path("chat/thread"), 20.)
-                    .tip(crate::t!("tb.view_thread"))
-                    .on_click(move |_, w, cx| {
-                        if let Some(t) = t.clone() {
-                            ee.update(cx, |a, cx| a.open_thread(t, w, cx));
-                        }
-                    })
-                    .into_any_element()
+            Ev::MarkUnread => a.mark_unread_from(ch, id, cx),
+            Ev::Bookmark(true) => a.unsave(ch, id, cx),
+            Ev::Bookmark(false) => a.save_message(ch, id, cx),
+            Ev::Pin { skip_confirm } => a.request_pin(ch, id, skip_confirm, cx),
+            Ev::Thread => a.open_create_thread_from(ch, id, w, cx),
+            Ev::Reply => a.start_reply(id, w, cx),
+            Ev::AddReaction => a.open_emoji_picker(EmojiTarget::Reaction { channel: ch, msg: id }, cx),
+            Ev::Edit => a.start_edit(id, w, cx),
+            Ev::Forward => a.open_forward(ch, id, cx),
+            Ev::ViewThread => {
+                if let Some(t) = thread {
+                    a.open_thread(t, w, cx);
+                }
             }
-            B::Publish if crossposted => tool_button("tb-publish", id.0, crate::icons::path("megaphone"), 20.)
-                .tip(crate::t!("tb.published"))
-                .opacity(0.5)
-                .cursor_not_allowed()
-                .into_any_element(),
-            B::Publish => tool_button("tb-publish", id.0, crate::icons::path("megaphone"), 20.)
-                .tip(crate::t!("tb.publish"))
-                .on_click(move |_, _, cx| ee.update(cx, |a, cx| a.blocked_write(crate::actions::guard::GuardedWrite::crosspost(ch.0, id.0), cx)))
-                .into_any_element(),
-            B::Delete => bar_button("tb-delete")
-                .child(icon(ChatIcon::Trash, 20., tk(idx::CONTROL_CRITICAL_SECONDARY_TEXT_DEFAULT)))
-                .tip(crate::t!("tb.delete"))
-                .on_click(move |ev, _, cx| {
-                    let skip = ev.modifiers().shift;
-                    ee.update(cx, |a, cx| a.request_delete(ch, id, skip, cx))
-                })
-                .into_any_element(),
-            B::More => tool_button("tb-more", id.0, ChatIcon::More.path(), 20.)
-                .tip(crate::t!("tb.more"))
-                .on_click(move |ev, _, cx| {
-                    let pos = ev.position();
-                    ee.update(cx, |a, cx| a.open_message_menu(ch, id, pos, cx))
-                })
-                .into_any_element(),
-        };
-        bar = bar.child(el);
-    }
-    bar.into_any_element()
+            Ev::Publish => a.blocked_write(crate::actions::guard::GuardedWrite::crosspost(ch.0, id.0), cx),
+            Ev::Delete { skip_confirm } => a.request_delete(ch, id, skip_confirm, cx),
+            Ev::More(pos) => a.open_message_menu(ch, id, pos, cx),
+        })
+    })
 }
 
 pub fn on_right_click(entity: &Entity<PhoenixApp>, msg: &Message) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
