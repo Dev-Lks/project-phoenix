@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::{
     app::PhoenixApp,
     model::Id,
-    theme::{Palette, c, ca, generated::{global, idx}, tok, z},
+    theme::{c, generated::{global, idx}, tok, z},
     ui::controls::{BtnKind, button},
     ui::home::data::{NavReply, NavRequest},
 };
@@ -245,47 +245,13 @@ pub fn lurker_banner(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
     if !is_lurking(gid) {
         return None;
     }
-    let name = app.guilds.iter().find(|g| g.id == gid).map(|g| g.name.clone()).unwrap_or_default();
+    let guild_name = app.guilds.iter().find(|g| g.id == gid).map(|g| g.name.clone()).unwrap_or_default();
     let pending = STATE.with(|s| s.borrow().lurking_pending.contains(&gid));
-    let button = |id: &'static str| {
-        div().id(id).flex_none().px(z(10.)).py(z(3.)).rounded(z(6.))
-            .border_1().border_color(gpui::white()).text_size(z(13.)).font_weight(FontWeight::SEMIBOLD)
-            .when(pending, |d| d.opacity(0.6))
-            .when(!pending, |d| d.cursor_pointer().hover(|s| s.bg(ca(0xFFFFFF26))))
-    };
+    let props = phoenix_moderation_ui::gates::LurkerProps { guild_name, pending, left: crate::theme::m::server_bar_w(), height: crate::streamer::NOTICE_H };
     Some(
-        div()
-            .id("lurker-preview-banner")
-            .absolute()
-            .top_0()
-            .left(z(crate::theme::m::server_bar_w()))
-            .right_0()
-            .h(z(crate::streamer::NOTICE_H))
-            .rounded_tl(z(8.))
-            .px(z(10.))
-            .bg(c(Palette::BLURPLE))
-            .text_color(gpui::white())
-            .flex()
-            .items_center()
-            .gap(z(12.))
-            .child(button("lurker-back-btn")
-                .on_click(cx.listener(move |app, _, _, cx| finish_lurking(app, gid, false, cx)))
-                .child(crate::t!("join_flow.preview_back")))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_center()
-                    .text_size(z(14.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(crate::t!("join_flow.preview_banner")),
-            )
-            .child(
-                button("lurker-join-btn")
-                    .on_click(cx.listener(move |app, _, _, cx| finish_lurking(app, gid, true, cx)))
-                    .child(crate::t!("join_flow.preview_join", name = name)),
-            )
+        phoenix_moderation_ui::gates::LurkerBanner::new(props)
+            .on_back(cx.listener(move |app, _, _, cx| finish_lurking(app, gid, false, cx)))
+            .on_join(cx.listener(move |app, _, _, cx| finish_lurking(app, gid, true, cx)))
             .into_any_element(),
     )
 }
@@ -293,33 +259,8 @@ pub fn lurker_banner(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
 pub fn verification_banner(app: &PhoenixApp, _cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let gid = app.sel.guild?;
     let level = STATE.with(|s| s.borrow().verification_levels.get(&gid).copied().unwrap_or(0));
-    let gate = verification_gate(level);
-    if gate == VerificationGate::None {
-        return None;
-    }
-    let msg = match gate {
-        VerificationGate::Email => crate::t!("join_flow.verify_email"),
-        VerificationGate::Wait5Min => crate::t!("join_flow.verify_5m"),
-        VerificationGate::Wait10Min => crate::t!("join_flow.verify_10m"),
-        VerificationGate::Phone => crate::t!("join_flow.verify_phone"),
-        VerificationGate::None => return None,
-    };
-    Some(
-        div()
-            .id("verification-level-banner")
-            .flex_none()
-            .px(z(16.))
-            .py(z(8.))
-            .bg(c(Palette::BG_SECONDARY))
-            .border_b_1()
-            .border_color(ca(0xFFFFFF14))
-            .flex()
-            .items_center()
-            .gap(z(8.))
-            .child(svg().path(crate::icons::path("warning")).size(z(16.)).text_color(c(Palette::YELLOW)))
-            .child(div().text_size(z(13.)).text_color(c(Palette::TEXT_NORMAL)).child(msg))
-            .into_any_element(),
-    )
+    let message = phoenix_moderation_ui::gates::verification_message(verification_gate(level))?;
+    Some(phoenix_moderation_ui::gates::VerificationBanner { message }.into_any_element())
 }
 
 pub fn nsfw_gate(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
@@ -329,97 +270,16 @@ pub fn nsfw_gate(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEl
         return None;
     }
     Some(
-        div()
-            .id("nsfw-age-gate")
-            .absolute()
-            .inset_0()
-            .bg(c(Palette::BG_PRIMARY))
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .p(z(24.))
-            .child(
-                div()
-                    .w(z(420.))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap(z(12.))
-                    .child(
-                        div()
-                            .size(z(56.))
-                            .rounded_full()
-                            .bg(ca(0xDA373C26))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(svg().path(crate::icons::path("warning")).size(z(28.)).text_color(c(Palette::RED))),
-                    )
-                    .child(
-                        div()
-                            .text_size(z(22.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(c(Palette::TEXT_HEADER))
-                            .text_center()
-                            .child(crate::t!("join_flow.nsfw_title")),
-                    )
-                    .child(
-                        div()
-                            .text_size(z(14.))
-                            .text_color(c(Palette::TEXT_MUTED))
-                            .text_center()
-                            .child(crate::t!("join_flow.nsfw_desc")),
-                    )
-                    .child(
-                        div()
-                            .mt(z(8.))
-                            .flex()
-                            .items_center()
-                            .gap(z(12.))
-                            .child(
-                                div()
-                                    .id("nsfw-nope")
-                                    .h(z(38.))
-                                    .px(z(20.))
-                                    .rounded(z(4.))
-                                    .bg(c(Palette::BG_SECONDARY))
-                                    .text_color(c(Palette::TEXT_HEADER))
-                                    .text_size(z(14.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .flex()
-                                    .items_center()
-                                    .cursor_pointer()
-                                    .hover(|s| s.bg(c(Palette::BG_MOD_HOVER)))
-                                    .on_click(cx.listener(|a, _, _, cx| {
-                                        a.chat.create_thread = None;
-                                        a.sel.channel = None;
-                                        cx.notify();
-                                    }))
-                                    .child(crate::t!("join_flow.nsfw_nope")),
-                            )
-                            .child(
-                                div()
-                                    .id("nsfw-continue")
-                                    .h(z(38.))
-                                    .px(z(20.))
-                                    .rounded(z(4.))
-                                    .bg(c(Palette::RED))
-                                    .text_color(gpui::white())
-                                    .text_size(z(14.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .flex()
-                                    .items_center()
-                                    .cursor_pointer()
-                                    .hover(|s| s.opacity(0.88))
-                                    .on_click(cx.listener(move |_, _, _, cx| {
-                                        accept_nsfw_channel(ch_id);
-                                        cx.notify();
-                                    }))
-                                    .child(crate::t!("join_flow.nsfw_continue")),
-                            ),
-                    ),
-            )
+        phoenix_moderation_ui::gates::NsfwGate::new()
+            .on_nope(cx.listener(|a, _, _, cx| {
+                a.chat.create_thread = None;
+                a.sel.channel = None;
+                cx.notify();
+            }))
+            .on_continue(cx.listener(move |_, _, _, cx| {
+                accept_nsfw_channel(ch_id);
+                cx.notify();
+            }))
             .into_any_element(),
     )
 }
