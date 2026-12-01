@@ -1,5 +1,6 @@
 pub mod activity;
 pub mod call;
+pub mod call_bar;
 pub mod call_controls;
 pub mod call_menus;
 pub mod call_toasts;

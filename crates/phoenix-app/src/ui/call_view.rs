@@ -5,12 +5,14 @@ use std::time::Duration;
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 
 use crate::app::PhoenixApp;
+use crate::host::AppHost as _;
 use crate::model::{ChannelKind, Id};
 use crate::theme::{DEFAULT_AVATAR, c, generated::idx, tok, z};
 use crate::ui::avatar;
 
 pub use phoenix_voice_ui::call::*;
 pub use phoenix_voice_ui::call_controls::*;
+use phoenix_voice_ui::call_bar::bottom_controls;
 
 pub(crate) fn schedule_video_refresh(window: &Window, cx: &gpui::App) {
     thread_local! {
@@ -1522,7 +1524,7 @@ fn solo_tile(w: f32, h: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
                     div()
                         .flex()
                         .gap(z(8.))
-                        .child(solo_button("call-solo-invite", "invite", crate::t!("call.invite_voice")).on_click(cx.listener(|a, _, _, cx| invite(a, cx))))
+                        .child(solo_button("call-solo-invite", "invite", crate::t!("call.invite_voice")).on_click(cx.listener(|a, _, _, cx| a.invite_to_voice(cx))))
                         .child(solo_button("call-solo-activity", "apps", crate::t!("call.choose_activity")).on_click(cx.listener(|a, _, _, cx| a.stub(&crate::t!("call.choose_activity"), cx)))),
                 ),
         )
@@ -2016,209 +2018,6 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
             })
     };
     inner.into_any_element()
-}
-
-fn invite(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let Some(ch) = a.vc.voice_channel else { return };
-    match a.channels.get(&ch).and_then(|c| c.guild) {
-        Some(g) => a.open_invite_to(g, Some(ch), cx),
-        None => a.open_add_to_dm(ch, cx),
-    }
-}
-
-fn bottom_controls(app: &PhoenixApp, level: Collapse, fullscreen: bool, selected: Option<(Id, bool)>, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let white = t(idx::WHITE);
-    let tray = t(idx::WHITE);
-    let muted = app.vc.mic_muted || app.vc.deafened;
-    let me = crate::ui::voice_panel::flags(app.me.id);
-    let (mic_i, mic_look) = if muted { (crate::assets::Icon::MicOff, Look::Red) } else { (crate::assets::Icon::Mic, Look::Dark) };
-    let icon_color = |l: Look| match l {
-        Look::Red => t(idx::RED_400),
-        Look::Green => t(idx::GREEN_300),
-        Look::Dark => white,
-    };
-    let live = crate::ui::call_menus::stream_live(app);
-    let open_menu = crate::ui::call_menus::opened();
-    let hangup = crate::ui::go_live::HangupAction::current(app);
-    let hangup_fg = t(idx::CONTROL_CRITICAL_PRIMARY_TEXT_DEFAULT);
-    let screen_look = if live { Look::Green } else { Look::Dark };
-    let cam_look = if me.video { Look::Green } else { Look::Dark };
-    div()
-        .h(z(49.))
-        .mt(z(19.))
-        .mb(z(20.))
-        .px(z(20.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(z(24.))
-        .child(
-            div()
-                .flex_1()
-                .flex()
-                .gap(z(24.))
-                .when(level < Collapse::NoInvite, |d| {
-                    d.child(tray_icon("call-invite", named("invite", 24., tray), crate::t!("call.invite")).on_click(cx.listener(|a, _, _, cx| invite(a, cx))))
-                }),
-        )
-        .child(
-            div()
-                .flex_none()
-                .flex()
-                .justify_center()
-                .gap(z(12.))
-                .child(
-                    section()
-                        .child(center_button_full(
-                            "call-mic",
-                            anim("call-mic", crate::icons::lottie_icons::Lottie::Mute, muted, icon_color(mic_look), crate::ui::icon(mic_i, 20. * crate::theme::zoom(), icon_color(mic_look))),
-                            mic_look,
-                            true,
-                            Some(std::rc::Rc::new(|_: &mut PhoenixApp, pos: gpui::Point<gpui::Pixels>, cx: &mut Context<PhoenixApp>| {
-                                crate::ui::voice_panel::toggle_call_audio_menu(pos);
-                                cx.notify();
-                            })),
-                            Some(crate::t!("call.mic_options")),
-                            crate::ui::voice_panel::audio_menu_open(crate::ui::voice_panel::Audio::Mic),
-                            if muted { crate::t!("voice.unmute") } else { crate::t!("voice.mute") },
-                            |a, cx| {
-                                a.vc.mic_muted = !a.vc.mic_muted;
-                                crate::voice::sync_self_state(a);
-                                cx.notify();
-                            },
-                            cx,
-                        ))
-                        .child(center_button_full(
-                            "call-camera",
-                            anim(
-                                "call-camera",
-                                crate::icons::lottie_icons::Lottie::Camera,
-                                me.video,
-                                icon_color(cam_look),
-                                glyph(if me.video { "icons/voice/camera.svg" } else { CAMERA_OFF }, 20., icon_color(cam_look)),
-                            ),
-                            cam_look,
-                            true,
-                            Some(std::rc::Rc::new(|_: &mut PhoenixApp, pos: gpui::Point<gpui::Pixels>, cx: &mut Context<PhoenixApp>| {
-                                crate::ui::voice_panel::toggle_camera_menu(pos);
-                                cx.notify();
-                            })),
-                            Some(crate::t!("call.camera_options")),
-                            crate::ui::voice_panel::camera_menu_open(),
-                            if me.video { crate::t!("voice.camera_off") } else { crate::t!("voice.camera_on") },
-                            |a, cx| {
-                                let on = !crate::ui::voice_panel::flags(a.me.id).video;
-                                crate::ui::camera_preview::set_camera(a, on, cx);
-                            },
-                            cx,
-                        )),
-                )
-                .when(level < Collapse::Minimal, |d| d.child(
-                    section()
-                        .child(
-                            div()
-                                .relative()
-                                .child(center_button_full(
-                                    "call-screen",
-                                    anim("call-screen", crate::icons::lottie_icons::Lottie::Stream, live, icon_color(screen_look), glyph("icons/voice/screen.svg", 20., icon_color(screen_look))),
-                                    screen_look,
-                                    live,
-                                    Some(std::rc::Rc::new(|_: &mut PhoenixApp, _: gpui::Point<gpui::Pixels>, cx: &mut Context<PhoenixApp>| {
-                                        crate::ui::call_menus::toggle(crate::ui::call_menus::TrayMenu::Streams);
-                                        cx.notify();
-                                    })),
-                                    Some(crate::t!("call.screen_options")),
-                                    open_menu == Some(crate::ui::call_menus::TrayMenu::Streams),
-                                    crate::ui::go_live::label(app),
-                                    crate::ui::go_live::toggle,
-                                    cx,
-                                ))
-                                .child(crate::ui::call_menus::probe(crate::ui::call_menus::TrayMenu::Streams)),
-                        )
-                        .child(center_button(
-                            "call-activity",
-                            anim("call-activity", crate::icons::lottie_icons::Lottie::Activities, false, white, glyph("icons/voice/activity.svg", 20., white)),
-                            Look::Dark,
-                            false,
-                            crate::t!("voice.start_activity"),
-                            |a, cx| {
-                                crate::ui::hover_icon::clicked(call_key("call-activity"));
-                                crate::ui::chat::app_launcher::open_activities(a, cx);
-                            },
-                            cx,
-                        ))
-                        .child(crate::ui::pickers::soundboard::call_button(app, cx))
-                        .child(
-                            div()
-                                .relative()
-                                .child(center_button_ex(
-                                    "call-more",
-                                    named("more-horizontal", 20., white),
-                                    Look::Dark,
-                                    false,
-                                    None,
-                                    open_menu == Some(crate::ui::call_menus::TrayMenu::More),
-                                    crate::t!("call.more"),
-                                    |_, cx| {
-                                        crate::ui::call_menus::toggle(crate::ui::call_menus::TrayMenu::More);
-                                        cx.notify();
-                                    },
-                                    cx,
-                                ))
-                                .child(crate::ui::call_menus::probe(crate::ui::call_menus::TrayMenu::More)),
-                        ),
-                ))
-                .child(
-                    crate::ui::states::track(div().id("call-disconnect"), call_key("call-disconnect"))
-                        .w(z(65.))
-                        .h(z(49.))
-                        .rounded(z(12.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(t(idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT))
-                        .hover(|s| s.bg(t(idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_HOVER)))
-                        .cursor_pointer()
-                        .occlude()
-                        .tip(hangup.label())
-                        .child(if hangup.disconnects() {
-                            anim(
-                                "call-disconnect",
-                                crate::icons::lottie_icons::Lottie::Disconnect,
-                                false,
-                                hangup_fg,
-                                crate::ui::icon(crate::assets::Icon::PhoneHangup, 20. * crate::theme::zoom(), hangup_fg),
-                            )
-                            .into_any_element()
-                        } else {
-                            glyph(hangup.icon(), 20., hangup_fg).into_any_element()
-                        })
-                        .on_click(cx.listener(move |a, _, _, cx| hangup.run(a, cx))),
-                ),
-        )
-        .child(
-            div()
-                .flex_1()
-                .flex()
-                .justify_end()
-                .gap(z(24.))
-                .children(selected.filter(|(u, _)| *u != app.me.id).map(|(u, stream)| crate::ui::chat::voice_message::call_volume(u, stream, cx)))
-                .child(
-                    tray_icon("call-popout", glyph(POPOUT, 24., tray), crate::t!("call.popout")).on_click(cx.listener(|_, _, _, cx| {
-                        let app_entity = cx.entity();
-                        cx.defer(move |cx| crate::ui::call_popout::open(app_entity, cx));
-                        cx.notify();
-                    })),
-                )
-                .child(
-                    tray_icon(
-                        "call-fullscreen",
-                        glyph(if fullscreen { "icons/call/fullscreen-exit.svg" } else { FULLSCREEN }, 24., tray),
-                        if fullscreen { crate::t!("call.exit_fullscreen") } else { crate::t!("call.fullscreen") },
-                    )
-                    .on_click(cx.listener(|_, _, w, _| w.toggle_fullscreen())),
-                ),
-        )
 }
 
 #[cfg(test)]
