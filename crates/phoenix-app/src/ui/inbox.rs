@@ -23,56 +23,13 @@ pub use phoenix_inbox_ui::parts::{inbox_scroll_frames, loading_spinner, sm_text_
 use phoenix_inbox_ui::parts::*;
 pub use phoenix_inbox_ui::cards::set_inbox_scroll;
 use phoenix_inbox_ui::cards::*;
+pub use phoenix_inbox_ui::helpers::{GROUP_DM_MAX, facepile_more, picker_room, picker_texts, thread_name_matches};
+pub use phoenix_inbox_ui::icons::svg_asset;
+pub use phoenix_inbox_ui::moderation::{BAN_DEFAULT_DELETE, BAN_HISTORY, BAN_REASONS, REASON_MAX, TIMEOUTS, countdown_label, mod_reason, reason_area_key};
+pub use phoenix_inbox_ui::pins::{note_pin_button, pins_popout};
+use phoenix_inbox_ui::pins::{PinsHost, close_on_press_outside};
 use phoenix_ui_kit::tokens::{named, tk};
 pub use phoenix_backend::perms::{ADMINISTRATOR, BAN_MEMBERS, KICK_MEMBERS, MODERATE_MEMBERS, has_perm};
-
-pub const TIMEOUTS: [(&str, u64); 6] =
-    [("mod.timeout.60s", 60), ("mod.timeout.5m", 300), ("mod.timeout.10m", 600), ("mod.timeout.1h", 3600), ("mod.timeout.1d", 86_400), ("mod.timeout.1w", 604_800)];
-
-pub const BAN_HISTORY: [(&str, u32); 7] = [
-    ("mod.ban.none", 0),
-    ("mod.ban.1h", 3600),
-    ("mod.ban.6h", 21_600),
-    ("mod.ban.12h", 43_200),
-    ("mod.ban.24h", 86_400),
-    ("mod.ban.3d", 259_200),
-    ("mod.ban.7d", 604_800),
-];
-
-pub const BAN_DEFAULT_DELETE: u32 = 3600;
-
-pub const BAN_REASONS: [&str; 4] = ["mod2.reason_spam", "mod2.reason_hacked", "mod2.reason_rules", "mod2.reason_other"];
-
-pub const REASON_MAX: usize = 512;
-
-pub fn reason_area_key(kind: ModKind) -> &'static str {
-    match kind {
-        ModKind::Timeout(_) => "mod-reason-timeout",
-        ModKind::Kick => "mod-reason-kick",
-        ModKind::Ban(_) => "mod-reason-ban",
-    }
-}
-
-pub fn mod_reason(kind: ModKind, ban_pick: Option<usize>, typed: Option<&str>) -> Option<String> {
-    let clip = |t: &str| t.chars().take(REASON_MAX).collect::<String>();
-    let out = match kind {
-        ModKind::Timeout(0) => return None,
-        ModKind::Ban(_) => match ban_pick {
-            Some(3) => typed.filter(|t| !t.is_empty()).map_or_else(|| "other".to_owned(), clip),
-            Some(i) => crate::t!(BAN_REASONS[i.min(2)]).to_string(),
-            None => String::new(),
-        },
-        _ => clip(typed.unwrap_or_default()),
-    };
-    Some(out).filter(|r| !r.trim().is_empty())
-}
-
-pub fn countdown_label(secs: i64, units: [&str; 4]) -> String {
-    let s = secs.max(1);
-    let (d, h, m, sec) = (s / 86_400, s / 3600 % 24, s / 60 % 60, s % 60);
-    let parts: Vec<(i64, &str)> = if d > 0 { vec![(d, units[0]), (h, units[1]), (m, units[2]), (sec, units[3])] } else { vec![(h, units[1]), (m, units[2]), (sec, units[3])] };
-    parts.into_iter().map(|(v, u)| format!(" {v:02}{u}")).collect()
-}
 
 thread_local! {
     static TICK_WANTED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
@@ -1247,178 +1204,11 @@ fn threads(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement>
 
 
 
-thread_local! {
-    static PIN_BUTTON: std::cell::Cell<Option<(gpui::Bounds<gpui::Pixels>, gpui::Size<gpui::Pixels>)>> = const { std::cell::Cell::new(None) };
-}
-
-pub(crate) fn note_pin_button(b: gpui::Bounds<gpui::Pixels>, viewport: gpui::Size<gpui::Pixels>) {
-    PIN_BUTTON.with(|c| c.set(Some((b, viewport))));
-}
-
-fn pin_button_right() -> Option<gpui::Pixels> {
-    PIN_BUTTON.with(|c| c.get()).map(|(b, vp)| (vp.width - b.right()).max(gpui::px(0.)))
-}
-
-fn pins_max_h() -> gpui::DefiniteLength {
-    PIN_BUTTON.with(|c| c.get()).map_or(gpui::relative(0.8), |(_, vp)| (vp.height * 0.8).into())
-}
-
-pub fn pins_popout(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let p = app.chat.pins.as_ref()?;
-    let ch = p.channel;
-    let is_dm = app.channels.get(&ch).is_some_and(|c| c.guild.is_none());
-    let mut list = div()
-        .id("pins-list")
-        .flex_1()
-        .min_h_0()
-        .overflow_y_scroll()
-        .track_scroll(&crate::ui::chat::scrollbar::handle("pins-list"))
-        .pt(z(8.))
-        .pl(z(8.))
-        .flex()
-        .flex_col();
-    let mut footer = None;
-    if p.loading {
-        list = list.child(loading_spinner(p.msgs.is_empty()));
-    } else if p.msgs.is_empty() {
-        list = list.child(
-            div()
-                .mt(z(8.))
-                .mb(z(32.))
-                .flex()
-                .flex_col()
-                .items_center()
-                .child(div().size(z(120.)).rounded_full().bg(tk(idx::BACKGROUND_MOD_STRONG)).flex().items_center().justify_center().child(named("pin", 56., tk(idx::INTERACTIVE_TEXT_DEFAULT))))
-                .child(div().mt(z(20.)).text_center().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_DEFAULT)).child(crate::t!("pins.empty_line1")))
-                .child(div().text_center().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_DEFAULT)).child(crate::t!("pins.empty_line2"))),
-        );
-        footer = Some(
-            div()
-                .flex_none()
-                .p(z(16.))
-                .bg(tk(idx::BACKGROUND_MOD_SUBTLE))
-                .child(
-                    div()
-                        .py(z(10.))
-                        .text_center()
-                        .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_FEEDBACK_POSITIVE)).child(crate::t!("inbox.protip")))
-                        .child(div().text_size(z(14.)).line_height(z(16.)).text_color(tk(idx::TEXT_DEFAULT)).child(crate::t!("pins.tip"))),
-                ),
-        );
-    }
-    for m in &p.msgs {
-        let id = m.id;
-        list = list.child(
-            div()
-                .id(("pin", id.0))
-                .group("pin")
-                .relative()
-                .flex_none()
-                .mr(z(4.))
-                .mb(z(8.))
-                .rounded(z(8.))
-                .border_1()
-                .border_color(tk(idx::BORDER_SUBTLE))
-                .bg(tk(idx::BACKGROUND_SURFACE_HIGHER))
-                .overflow_hidden()
-                .child(div().ml(z(-4.)).child(cozy_message(app, m, 16., cx)))
-                .child(
-                    div()
-                        .absolute()
-                        .top(z(8.))
-                        .right(z(8.))
-                        .flex()
-                        .gap(z(8.))
-                        .invisible()
-                        .group_hover("pin", |s| s.visible())
-                        .child(sm_text_button(("pin-jump", id.0), crate::t!("pins.jump"), false).on_click(cx.listener(move |a, _, _, cx| a.jump_to_message(ch, id, cx))))
-                        .child(sm_icon_button(("pin-unpin", id.0), "close").on_click({
-                            let mut m = m.clone();
-                            m.pinned = true;
-                            cx.listener(move |a, ev: &gpui::ClickEvent, _, cx| {
-                                cx.stop_propagation();
-                                a.request_pin_message(ch, m.clone(), ev.modifiers().shift, cx)
-                            })
-                        })),
-                ),
-        );
-    }
-    let right = pin_button_right().unwrap_or_else(|| z(if is_dm { hdr_right(2.) } else { hdr_right(1.) }));
-    Some(gpui::deferred(
-        div()
-            .id("pins-popout")
-            .debug_selector(|| "pins-popout".into()).tag(|| "pins-popout".into())
-                .map(|d| close_on_press_outside(d, cx))
-            .absolute()
-            .top(z(m::HEADER_H))
-            .right(right)
-            .w(z(420.))
-            .min_h(z(200.))
-            .max_h(pins_max_h())
-            .rounded(z(8.))
-            .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-            .shadow(popout_shadow())
-            .occlude()
-            .flex()
-            .flex_col()
-            .overflow_hidden()
-            .child(
-                div()
-                    .flex_none()
-                    .p(z(16.))
-                    .border_b_1()
-                    .border_color(tk(idx::BORDER_SUBTLE))
-                    .flex()
-                    .items_center()
-                    .gap(z(8.))
-                    .child(named("pin", 24., tk(idx::INTERACTIVE_TEXT_DEFAULT)))
-                    .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(crate::t!("pins.title"))),
-            )
-            .child(
-                crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::Thin)
-                    .flex_1()
-                    .min_h_0()
-                    .child(list)
-                    .children(crate::ui::chat::scrollbar::bar_for("pins-list", crate::ui::chat::scrollbar::Bar::Thin)),
-            )
-            .children(footer),
-    )
-    .with_priority(10)
-    .into_any_element())
-}
 
 
 
 thread_local! {
     static THREAD_SEARCH: std::cell::RefCell<Option<Entity<InputState>>> = const { std::cell::RefCell::new(None) };
-}
-
-pub fn thread_name_matches(name: &str, query: &str) -> bool {
-    let q = query.trim().to_lowercase();
-    q.is_empty() || name.to_lowercase().contains(&q)
-}
-
-fn close_on_press_outside(el: gpui::Stateful<gpui::Div>, cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
-    let app = cx.entity().downgrade();
-    el.child(
-        gpui::canvas(
-            |_, _, _| {},
-            move |bounds, (), window, _| {
-                window.on_mouse_event(move |ev: &gpui::MouseDownEvent, phase, _, cx| {
-                    if phase != gpui::DispatchPhase::Capture || bounds.contains(&ev.position) || crate::ui::nav_menus::any_inbox_bell_open() {
-                        return;
-                    }
-                    let Some(app) = app.upgrade() else { return };
-                    let closed = app.update(cx, |a, cx| !a.people.any_overlay() && a.close_header_popouts(cx));
-                    if closed {
-                        cx.stop_propagation();
-                    }
-                });
-            },
-        )
-        .absolute()
-        .inset_0(),
-    )
 }
 
 pub fn popouts(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
@@ -1429,29 +1219,6 @@ pub fn popouts(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement
         out.extend(crate::ui::nav_menus::render_inbox_bell(app, cx));
     }
     out
-}
-
-pub fn svg_asset(path: &str) -> Option<&'static str> {
-    macro_rules! st {
-        ($b:expr) => {
-            concat!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">"#, $b, "</svg>")
-        };
-    }
-    Some(match path {
-        "icons/inbox/filter.svg" => st!(r#"<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>"#),
-        "icons/inbox/read-all.svg" => st!(r#"<path d="m2 12.5 4.5 4.5L15 8.5M11 16.5l.5.5L20 8.5"/>"#),
-        "icons/inbox/jump.svg" => st!(r#"<path d="M20 11.5a8 8 0 1 0-3.2 6.4L21 19l-1-3.6M9 12h6m-2.5-2.5L15 12l-2.5 2.5"/>"#),
-        "icons/inbox/bookmark.svg" => st!(r#"<path d="M6 3h12v18l-6-4.5L6 21z"/>"#),
-        "icons/inbox/clock.svg" => st!(r#"<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>"#),
-        "icons/inbox/schedule.svg" => st!(r#"<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/>"#),
-        "icons/search/user.svg" => st!(r#"<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>"#),
-        "icons/search/attachment.svg" => st!(r#"<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4L15 7"/>"#),
-        "icons/search/at.svg" => st!(r#"<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>"#),
-        "icons/chat.svg" => st!(r#"<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5z"/>"#),
-        "icons/more-vertical.svg" => st!(r#"<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>"#),
-        "icons/new-group-dm.svg" => st!(r#"<path d="M20 11.5a8 8 0 1 1-3.2-6.4M12 8v7m-3.5-3.5h7M19 2v6m-3-3h6"/>"#),
-        _ => return None,
-    })
 }
 
 pub fn prepare(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) {
@@ -1709,25 +1476,11 @@ fn moderation_dialog(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
     ))
 }
 
-pub const GROUP_DM_MAX: usize = 9;
-
 pub fn dm_recipients(app: &PhoenixApp, channel: Id) -> Vec<Id> {
     let me = app.me.id;
     let members = app.nav.extras.get(&channel).map(|e| e.members.clone()).unwrap_or_default();
     let list = if members.is_empty() { app.channels.get(&channel).map(|c| c.voice_users.clone()).unwrap_or_default() } else { members };
     list.into_iter().filter(|u| *u != me).collect()
-}
-
-pub fn picker_texts(existing: bool, group: bool, picked: usize) -> (SharedString, SharedString) {
-    match (existing, group) {
-        (false, _) => (crate::t!("groupdm.title_new"), if picked > 1 { crate::t!("groupdm.create_group") } else { crate::t!("groupdm.create") }),
-        (true, false) => (crate::t!("groupdm.title_dm"), crate::t!("groupdm.create_group")),
-        (true, true) => (crate::t!("groupdm.title_group"), crate::t!("groupdm.add")),
-    }
-}
-
-pub fn picker_room(picked: usize, with: usize) -> usize {
-    GROUP_DM_MAX.saturating_sub(picked + with)
 }
 
 fn group_dm(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
@@ -1970,17 +1723,6 @@ fn archived_row(app: &PhoenixApp, p: crate::commands::ForumPost, cx: &mut Contex
         .when_some(thread_facepile(app, &p.member_ids_preview, p.member_count), |d, f| d.child(f))
 }
 
-fn facepile_more(preview: usize, count: u32) -> Option<String> {
-    const MAX: u32 = 50;
-    if count >= MAX {
-        Some(format!("{MAX}+"))
-    } else if count as usize > preview {
-        Some(format!("+{}", count as usize - preview))
-    } else {
-        None
-    }
-}
-
 pub(crate) fn thread_browser_row(app: &PhoenixApp, t: &crate::model::Channel, parent: Option<SharedString>) -> gpui::Stateful<gpui::Div> {
     let now = chrono::Local::now().timestamp();
     let guild = t.guild.or(app.sel.guild);
@@ -2095,97 +1837,20 @@ fn thread_facepile(app: &PhoenixApp, ids: &[Id], count: u32) -> Option<gpui::Div
     )
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn moderation_reasons_follow_the_client() {
-        use super::{BAN_DEFAULT_DELETE, ModKind, countdown_label, mod_reason};
-        assert_eq!(BAN_DEFAULT_DELETE, 3600);
-        assert_eq!(mod_reason(ModKind::Kick, None, Some("  ")), None);
-        assert_eq!(mod_reason(ModKind::Kick, None, Some("spam")).as_deref(), Some("spam"));
-        assert_eq!(mod_reason(ModKind::Ban(0), Some(3), None).as_deref(), Some("other"));
-        assert_eq!(mod_reason(ModKind::Ban(0), Some(3), Some("raid")).as_deref(), Some("raid"));
-        assert!(mod_reason(ModKind::Ban(0), Some(0), None).is_some());
-        assert_eq!(mod_reason(ModKind::Ban(0), None, None), None);
-        assert_eq!(mod_reason(ModKind::Timeout(0), None, Some("x")), None);
-        assert_eq!(mod_reason(ModKind::Timeout(60), None, Some(&"a".repeat(600))).map(|r| r.len()), Some(512));
-        let u = ["d", "h", "m", "s"];
-        assert_eq!(countdown_label(59, u), " 00h 00m 59s");
-        assert_eq!(countdown_label(3 * 3600 + 5, u), " 03h 00m 05s");
-        assert_eq!(countdown_label(2 * 86_400 + 61, u), " 02d 00h 01m 01s");
-        assert_eq!(countdown_label(-4, u), " 00h 00m 01s");
+impl PinsHost for PhoenixApp {
+    fn pins_view(&self) -> Option<(Id, bool, &[Message])> {
+        self.chat.pins.as_ref().map(|p| (p.channel, p.loading, p.msgs.as_slice()))
     }
 
-    #[test]
-    fn channel_head_sticks_then_leaves_with_its_card() {
-        use gpui::px;
-        let (head, edge, r) = (px(60.67), px(0.67), px(12.));
-        let at = |top: f32, h: f32| super::stick_at(px(top), px(h), head, edge, r);
-        let rest = at(16., 634.72);
-        assert_eq!(rest.shift, px(0.));
-        assert_eq!(rest.top, px(11.33));
-        let stuck = at(-184., 634.72);
-        assert!((stuck.shift - px(183.33)).abs() < px(0.01));
-        assert_eq!(stuck.top, px(0.));
-        let pushed = at(-584., 634.72);
-        assert!((pushed.shift + px(-584.) + edge - px(-10.61)).abs() < px(0.02));
-        assert_eq!(pushed.bottom, px(11.33));
-        let collapsed = at(-30., 62.);
-        assert_eq!(collapsed.shift, px(0.));
+    fn request_pin_message(&mut self, channel: Id, m: Message, skip_confirm: bool, cx: &mut Context<Self>) {
+        PhoenixApp::request_pin_message(self, channel, m, skip_confirm, cx);
     }
 
-    #[test]
-    fn scroll_frame_ranges() {
-        assert_eq!(super::inbox_scroll_frames("0:30:10"), vec![0., 10., 20., 30.]);
-        assert!(super::inbox_scroll_frames("0:30:0").is_empty());
-        assert!(super::inbox_scroll_frames("oops").is_empty());
+    fn close_header_popouts_outside(&mut self, cx: &mut Context<Self>) -> bool {
+        !self.people.any_overlay() && self.close_header_popouts(cx)
     }
 
-
-    #[test]
-    fn add_to_dm_popout_follows_the_client_titles_and_actions() {
-        use crate::i18n::t_in;
-        let _ = super::picker_texts(false, false, 1);
-        assert_eq!(t_in("en-US", "groupdm.title_new", &[]).as_ref(), "New Message");
-        assert_eq!(t_in("en-US", "groupdm.title_dm", &[]).as_ref(), "Add to DM");
-        assert_eq!(t_in("en-US", "groupdm.title_group", &[]).as_ref(), "Invite to Group DM");
-        assert_eq!(t_in("fr", "groupdm.add", &[]).as_ref(), "Ajouter");
-    }
-
-    use super::*;
-
-    #[test]
-    fn thread_search_is_case_insensitive() {
-        assert!(thread_name_matches("[Test Phoenix] Fil autonome", "  fil AUTO "));
-        assert!(thread_name_matches("x", ""));
-        assert!(!thread_name_matches("abc", "z"));
-    }
-
-    #[test]
-    fn perms() {
-        assert!(has_perm(ADMINISTRATOR, BAN_MEMBERS));
-        assert!(has_perm(KICK_MEMBERS, KICK_MEMBERS));
-        assert!(!has_perm(KICK_MEMBERS, MODERATE_MEMBERS));
-    }
-
-    #[test]
-    fn mention_filters_default_on() {
-        let i = crate::commands::state::InboxState::default();
-        assert!(i.everyone && i.roles && !i.this_server);
-    }
-
-    #[test]
-    fn opens_on_the_unreads_tab() {
-        let i = crate::commands::state::InboxState::default();
-        assert_eq!(i.tab, crate::commands::state::InboxTab::Unreads);
-        assert_eq!(TABS[0].0, crate::commands::state::InboxTab::Unreads);
-    }
-
-    #[test]
-    fn facepile_pill() {
-        assert_eq!(facepile_more(3, 3), None);
-        assert_eq!(facepile_more(3, 0), None);
-        assert_eq!(facepile_more(3, 7).as_deref(), Some("+4"));
-        assert_eq!(facepile_more(3, 50).as_deref(), Some("50+"));
+    fn inbox_bell_open() -> bool {
+        crate::ui::nav_menus::any_inbox_bell_open()
     }
 }

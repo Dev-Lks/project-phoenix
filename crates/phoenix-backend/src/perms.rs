@@ -21,6 +21,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn admin_and_bits() {
+        assert!(has_perm(ADMINISTRATOR, BAN_MEMBERS));
+        assert!(has_perm(KICK_MEMBERS, KICK_MEMBERS));
+        assert!(!has_perm(KICK_MEMBERS, MODERATE_MEMBERS));
+    }
+
+    #[test]
     fn administrator_grants_everything() {
         assert!(has_perm(ADMINISTRATOR, MANAGE_ROLES));
         assert!(has_perm(MANAGE_ROLES, MANAGE_ROLES));

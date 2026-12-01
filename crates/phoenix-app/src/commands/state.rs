@@ -10,7 +10,7 @@ use crate::{
 };
 pub use phoenix_backend::types::commands_state::{CallRegion, ModalSpec, ParityEvent, TextInputSpec};
 
-pub use phoenix_inbox_ui::state::{InboxState, InboxTab, UnreadCard};
+pub use phoenix_inbox_ui::state::{InboxState, InboxTab, ModKind, UnreadCard};
 
 pub use phoenix_forum_ui::state::{ForumCompose, ForumSort, ForumView};
 
@@ -19,13 +19,6 @@ pub struct ModalView {
     pub inputs: Vec<crate::ui::components::Field>,
     pub sending: bool,
     pub error: Option<SharedString>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ModKind {
-    Timeout(u64),
-    Kick,
-    Ban(u32),
 }
 
 #[derive(Clone, Copy, Debug)]

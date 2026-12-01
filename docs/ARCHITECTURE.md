@@ -232,9 +232,9 @@ Depends on: `phoenix-backend`, `phoenix-model`. Used by: `phoenix-app`, `phoenix
 
 ### `phoenix-inbox-ui`
 
-Inbox: unreads, mentions and "for you". For now it holds the unreads tab logic. About 200 lines. Main modules: `inbox_unreads.rs`.
+Inbox: unreads, mentions and "for you". State, unreads logic, message cards, pinned messages popout (`PinsHost`) and pure moderation/group DM/thread helpers. About 1,300 lines. Main modules: `state.rs`, `cards.rs`, `parts.rs`, `pins.rs`, `moderation.rs`, `helpers.rs`.
 
-Depends on: `phoenix-backend`, `phoenix-model`. Used by: `phoenix-app`, `phoenix-discord`, `phoenix-mock`. Zone: Inbox. [README](../crates/phoenix-inbox-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-discord`, `phoenix-mock`. Zone: Inbox. [README](../crates/phoenix-inbox-ui/README.md)
 
 ### `phoenix-login-ui`
 
