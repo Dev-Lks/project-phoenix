@@ -8,6 +8,7 @@ pub mod note;
 pub mod parts;
 pub mod widgets;
 pub mod profile_bg;
+pub mod roles;
 pub mod toolbar;
 pub mod voice;
 

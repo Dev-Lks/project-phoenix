@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use gpui::{AnyElement, Context, Div, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{AnyElement, Context, Div, Entity, ParentElement, SharedString, Styled, Window, div, prelude::*};
 use gpui_component::input::{InputEvent, TextareaState};
 
 use crate::{
