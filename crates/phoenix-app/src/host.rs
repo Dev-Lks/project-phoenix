@@ -245,6 +245,18 @@ impl AppHost for PhoenixApp {
         crate::voice::call::own_stream_pending()
     }
 
+    fn join_voice(&mut self, channel: Option<Id>, cx: &mut Context<Self>) {
+        PhoenixApp::join_voice(self, channel, cx);
+    }
+
+    fn open_create_event(&mut self, guild: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_create_event(self, guild, cx);
+    }
+
+    fn inline_markdown(&self, src: &str, base: gpui::Hsla, weight: gpui::FontWeight, font_px: f32, custom: bool) -> gpui::AnyElement {
+        ui::emoji_text::inline_markdown(self, src, base, weight, font_px, custom)
+    }
+
     fn save_settings(&mut self, patch: ui::settings::SettingsPatch, cx: &mut Context<Self>) {
         ui::settings::save(self, patch, cx);
     }
