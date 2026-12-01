@@ -18,3 +18,4 @@ pub mod switcher;
 pub mod switcher_rank;
 pub mod sidebar_view;
 pub mod switcher_view;
+pub mod sidebar_list;

@@ -28,6 +28,7 @@ pub mod stage;
 pub mod slash;
 pub mod voice_flags;
 pub mod voice_start_time;
+pub mod sidebar_rules;
 
 pub mod types {
     pub mod account;

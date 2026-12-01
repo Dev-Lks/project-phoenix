@@ -4,7 +4,7 @@ pub mod convert;
 pub mod dave_key;
 pub mod message_store;
 pub mod presence_parse;
-pub mod sidebar_rules;
+pub use phoenix_backend::sidebar_rules;
 pub mod squad;
 pub mod account;
 pub mod expressions;

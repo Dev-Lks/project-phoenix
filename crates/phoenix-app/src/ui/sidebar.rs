@@ -12,263 +12,9 @@ use crate::{
     theme::{Palette, c, generated::idx, m, tok, z},
     ui::icon,
 };
-pub use crate::discord_backend::sidebar_rules::{keep_hidden_muted_category};
 pub use phoenix_nav_ui::channel_list::*;
 pub use phoenix_nav_ui::sidebar_view::{panels, sync_prompt};
-
-
-pub fn build_rows(app: &mut PhoenixApp) {
-    let anchor = app.lists.sidebar_list.logical_scroll_top();
-    let anchor_row = anchor.item_ix.checked_sub(1).and_then(|i| app.lists.sidebar_rows.get(i).copied());
-    let old_guild = app.lists.sidebar_rows_guild;
-    app.lists.sidebar_rows_guild = if app.side.favorites_view { Some(crate::ui::favorites::GUILD) } else { app.sel.guild };
-    app.lists.sidebar_rows.clear();
-    match app.sel.guild {
-        _ if app.side.favorites_view => {
-            app.lists.sidebar_rows = crate::ui::favorites::rows(app);
-        }
-        None => {
-            let (reqs, spam) = (&app.nav.message_requests, &app.nav.spam_requests);
-            let rows: Vec<SidebarRow> =
-                app.dms.iter().copied()
-                    .filter(|id| !reqs.contains(id) && !spam.contains(id))
-                    .filter(|id| app.channels.get(id).is_some_and(|channel| channel.guild.is_none()))
-                    .map(SidebarRow::Channel)
-                    .collect();
-            let mut rows = rows;
-            crate::actions::pins::apply(&mut rows);
-            app.lists.sidebar_rows = rows;
-        }
-        Some(g) => {
-            let hide_muted = app.nav.hide_muted.contains(&g);
-            let ids = app.guild_channels.get(&g).cloned().unwrap_or_default();
-            let mut current_cat: Option<Id> = None;
-            let mut rows = Vec::with_capacity(ids.len());
-            for id in ids {
-                let Some(ch) = app.channels.get(&id) else { continue };
-                if ch.kind == ChannelKind::Category {
-                    current_cat = Some(id);
-                    rows.push(SidebarRow::Category(id));
-                    continue;
-                }
-                let selected = Some(id) == app.sel.channel
-                    || app.sel.channel.and_then(|s| app.nav.thread_parent(s)) == Some(id);
-                if !crate::ui::view_as::visible(app, g, id) {
-                    continue;
-                }
-                let collapsed = current_cat.is_some_and(|c| app.side.collapsed.contains(&c));
-                let all_threads = selected || (!collapsed && !ch.muted);
-                let threads: Vec<Id> = app
-                    .nav
-                    .threads
-                    .get(&id)
-                    .into_iter()
-                    .flatten()
-                    .filter(|t| all_threads || (t.unread && !t.muted) || Some(t.id) == app.sel.channel)
-                    .map(|t| t.id)
-                    .collect();
-                let mentioned = ch.mentions > 0;
-                if collapsed && !selected && !mentioned && threads.is_empty() && !(ch.unread && !ch.muted) && ch.voice_users.is_empty() {
-                    continue;
-                }
-                if hide_muted && ch.muted && !selected && !mentioned && threads.is_empty() {
-                    continue;
-                }
-                rows.push(SidebarRow::Channel(id));
-                rows.extend(threads.into_iter().map(SidebarRow::Thread));
-                let stage = ch.kind == ChannelKind::Stage;
-                let mut vu: Vec<((bool, String, String), Id)> = ch
-                    .voice_users
-                    .iter()
-                    .filter(|u| !stage || !crate::ui::voice_panel::flags(**u).suppress)
-                    .map(|u| (voice_sort_key(app, *u), *u))
-                    .collect();
-                vu.sort();
-                let take = if crate::ui::voice_row::names_hidden(id) { 1 } else { usize::MAX };
-                rows.extend(vu.into_iter().take(take).map(|(_, u)| SidebarRow::VoiceUser { user: u }));
-                if stage && ch.voice_users.iter().any(|u| crate::ui::voice_panel::flags(*u).suppress) {
-                    rows.push(SidebarRow::StageAudience(id));
-                }
-            }
-            if hide_muted {
-                let ids = app.guild_channels.get(&g).map(Vec::as_slice).unwrap_or_default();
-                let keep: Vec<SidebarRow> = rows
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, r)| match r {
-                        SidebarRow::Category(cat) => {
-                            let kids: Vec<bool> = ids
-                                .iter()
-                                .filter_map(|id| app.channels.get(id))
-                                .filter(|c| c.parent == Some(*cat) && crate::ui::view_as::visible(app, g, c.id))
-                                .map(|c| c.muted)
-                                .collect();
-                            keep_hidden_muted_category(
-                                matches!(rows.get(i + 1), Some(SidebarRow::Channel(_))),
-                                app.side.collapsed.contains(cat),
-                                &kids,
-                            )
-                        }
-                        _ => true,
-                    })
-                    .map(|(_, r)| *r)
-                    .collect();
-                rows = keep;
-            }
-            if crate::ui::view_as::roles_for(g).is_some() {
-                rows = drop_empty_categories(&rows, &app.side.collapsed);
-            }
-            crate::actions::pins::apply(&mut rows);
-            app.lists.sidebar_rows = rows;
-        }
-    }
-    app.lists.sidebar_list.reset(app.lists.sidebar_rows.len() + 1);
-    if old_guild == app.lists.sidebar_rows_guild {
-        let new_ix = match anchor_row {
-            Some(r) => app.lists.sidebar_rows.iter().position(|x| *x == r).map(|i| i + 1),
-            None => Some(0),
-        };
-        if let Some(item_ix) = new_ix {
-            app.lists.sidebar_list.scroll_to(gpui::ListOffset { item_ix, offset_in_item: anchor.offset_in_item });
-        }
-    }
-}
-
-pub fn voice_sort_key(app: &PhoenixApp, user: Id) -> (bool, String, String) {
-    (!crate::ui::voice_panel::flags(user).stream, voice_user_name(app, user).to_lowercase(), user.0.to_string())
-}
-
-pub fn voice_user_name(app: &PhoenixApp, user: Id) -> SharedString {
-    app.member_nick(user)
-        .or_else(|| app.users.get(&user).map(|u| u.display_name.clone()))
-        .unwrap_or_default()
-}
-
-pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    if crate::ui::discovery::current().is_some() {
-        return div()
-            .w(z(crate::ui::sidebar_resize::width() + m::sidebar_extra_w()))
-            .flex_none()
-            .h_full()
-            .rounded_tl(z(m::FRAME_RADIUS))
-            .overflow_hidden()
-            .relative()
-            .child(crate::ui::discovery::sidebar(cx))
-            .child(div().absolute().inset_0().border_l_1().border_t_1().border_color(c(Palette::APP_FRAME_BORDER)).rounded_tl(z(m::FRAME_RADIUS)))
-            .child(crate::ui::sidebar_resize::handle(cx))
-            .into_any_element();
-    }
-    if app.sel.guild.is_none() && !app.side.favorites_view {
-        crate::ui::quests_page::ensure_loaded(app, cx);
-        crate::ui::quests_page::ensure_hero(app, cx);
-    }
-    let entity = cx.entity();
-    let weak = entity.downgrade();
-    app.lists.sidebar_list.set_scroll_handler(move |ev: &gpui::ListScrollEvent, _w, cx: &mut App| {
-        if ev.visible_range.start <= 1 {
-            let _ = weak.update(cx, |_, cx| cx.notify());
-        }
-    });
-    crate::ui::a11y::named(div().id("channels-nav"), gpui::Role::Navigation, || match app.sel.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
-        Some(g) => crate::t!("a11y.guild_nav", name = g.name),
-        None => crate::t!("a11y.direct_messages"),
-    })
-        .w(z(crate::ui::sidebar_resize::width() + m::sidebar_extra_w()))
-        .flex_none()
-        .h_full()
-        .flex()
-        .flex_col()
-        .bg(crate::theme::client_theme::surface(crate::theme::client_theme::Level::AppFrame, Some(crate::theme::client_theme::Level::AppFrame), Palette::BG_TERTIARY))
-        .rounded_tl(z(m::FRAME_RADIUS))
-        .overflow_hidden()
-        .relative()
-        .child(phoenix_nav_ui::sidebar_view::header(app, cx))
-        .child(
-            crate::ui::a11y::named(div().id("channels-list"), gpui::Role::List, || crate::t!("a11y.channels"))
-                .flex_1()
-                .min_h_0()
-                .relative()
-                .group(crate::ui::chat::scrollbar::THIN_FADE_GROUP)
-                .when(app.side.favorites_view, |d| {
-                    d.on_mouse_down(gpui::MouseButton::Right, |ev, w, _| {
-                        crate::ui::nav_menus::open(crate::ui::nav_menus::Target::FavoritesAdd, ev.position, w)
-                    })
-                })
-                .when_some(app.sel.guild.filter(|_| !app.side.favorites_view), |d, g| {
-                    d.on_mouse_down(gpui::MouseButton::Right, move |ev, w, _| {
-                        crate::ui::nav_menus::open(crate::ui::nav_menus::Target::SidebarBlank(g), ev.position, w)
-                    })
-                })
-                .child(list(app.lists.sidebar_list.clone(), move |ix, _w, cx| row(&entity, ix, cx)).size_full())
-                .children(crate::ui::chat::scrollbar::thin_fade_scrollbar("sidebar", &app.lists.sidebar_list))
-                .children(crate::ui::channel_unread_bar::render(app, cx)),
-        )
-        .when(app.side.favorites_view && app.nav.guild_menu, |d| d.child(crate::ui::guild_menu::render_favorites(m::HEADER_H + 4., cx)))
-        .when_some(app.sel.guild.filter(|_| app.nav.guild_menu && !app.side.favorites_view), |d, g| {
-            d.child(crate::ui::guild_menu::render(app, g, m::HEADER_H + 4., cx))
-        })
-        .child(
-            div()
-                .absolute()
-                .inset_0()
-                .border_l_1()
-                .border_t_1()
-                .border_color(c(Palette::APP_FRAME_BORDER))
-                .rounded_tl(z(m::FRAME_RADIUS)),
-        )
-        .child(crate::ui::sidebar_resize::handle(cx))
-        .into_any_element()
-}
-
-fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
-    let app = entity.read(cx);
-    if ix == 0 {
-        return if app.side.favorites_view {
-            div().w_full().pt(z(12.)).into_any_element()
-        } else if app.sel.guild.is_none() {
-            dm_top(entity, cx).into_any_element()
-        } else {
-            phoenix_nav_ui::sidebar_view::guild_top(app, entity.clone(), cx).into_any_element()
-        };
-    }
-    let Some(r) = app.lists.sidebar_rows.get(ix - 1).copied() else {
-        return div().into_any_element();
-    };
-    if !cx.has_active_drag() {
-        crate::ui::channel_dnd::set_over(None);
-    }
-    match r {
-        SidebarRow::Category(id) => phoenix_nav_ui::sidebar_view::reorderable(app, entity, id, phoenix_nav_ui::sidebar_rows::category_row(app, entity, id)),
-        SidebarRow::Channel(id) => phoenix_nav_ui::sidebar_view::reorderable(app, entity, id, phoenix_nav_ui::channel_row::channel_row(app, entity, id)),
-        _ => other_row(app, entity, r, ix),
-    }
-}
-
-fn other_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, r: SidebarRow, ix: usize) -> AnyElement {
-    match r {
-        SidebarRow::Category(id) | SidebarRow::Channel(id) => phoenix_nav_ui::channel_row::channel_row(app, entity, id),
-        SidebarRow::Thread(id) => phoenix_nav_ui::sidebar_rows::thread_row(app, entity, id),
-        SidebarRow::StageAudience(id) => crate::ui::voice_row::stage_audience(app, id),
-        SidebarRow::VoiceUser { user } => {
-            let hidden = app.channels.values().find(|c| c.voice_users.contains(&user) && crate::ui::voice_row::names_hidden(c.id));
-            if let Some(ch) = hidden {
-                let mut vu: Vec<((bool, String, String), Id)> =
-                    ch.voice_users.iter().map(|u| (voice_sort_key(app, *u), *u)).collect();
-                vu.sort();
-                let users: Vec<Id> = vu.into_iter().map(|(_, u)| u).collect();
-                return crate::ui::voice_row::collapsed_list(app, &users);
-            }
-            let last = !matches!(app.lists.sidebar_rows.get(ix), Some(SidebarRow::VoiceUser { .. } | SidebarRow::StageAudience(_)));
-            let row = crate::ui::voice_panel::voice_user_row(app, entity, user);
-            div().w_full().flex().flex_col().when(last, |d| d.pb(z(10.))).child(row).into_any_element()
-        }
-    }
-}
-
-
-fn dm_top(entity: &Entity<PhoenixApp>, cx: &App) -> impl IntoElement {
-    phoenix_nav_ui::dm_list::top(entity, cx)
-}
+pub use phoenix_nav_ui::sidebar_list::{build_rows, render, thread_unread, voice_sort_key, voice_user_name};
 
 
 pub(crate) fn is_rules_channel(app: &PhoenixApp, ch: &crate::model::Channel) -> bool {
@@ -537,15 +283,6 @@ pub fn channel_row_parts(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) 
     })
 }
 
-pub fn thread_unread(app: &PhoenixApp, id: Id) -> (bool, u32) {
-    let live = app.channels.get(&id);
-    match app.backend.thread_info(id) {
-        Some(_) if app.sel.channel == Some(id) => (false, 0),
-        Some(i) => (i.unread && !i.member_muted, i.mentions),
-        None => (live.is_some_and(|c| c.unread), live.map(|c| c.mentions).unwrap_or(0)),
-    }
-}
-
 pub fn self_audio_controls(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     use crate::ui::voice_panel::{Audio, audio_button, panel_button, panel_glyph};
     let muted = app.vc.mic_muted || app.vc.deafened;
@@ -686,5 +423,86 @@ impl phoenix_nav_ui::sidebar_view::SidebarHost for PhoenixApp {
 
     fn clips_activity(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.clips.active().then(|| crate::clips::activity(self, cx).into_any_element())
+    }
+}
+
+impl phoenix_nav_ui::sidebar_list::SidebarListHost for PhoenixApp {
+    fn lists(&self) -> &phoenix_backend::state::lists::ListsSlice {
+        &self.lists
+    }
+
+    fn lists_mut(&mut self) -> &mut phoenix_backend::state::lists::ListsSlice {
+        &mut self.lists
+    }
+
+    fn nav_state(&self) -> &crate::ui::home::data::NavState {
+        &self.nav
+    }
+
+    fn dm_ids(&self) -> &[Id] {
+        &self.dms
+    }
+
+    fn channel_visible(&self, guild: Id, channel: Id) -> bool {
+        crate::ui::view_as::visible(self, guild, channel)
+    }
+
+    fn view_as_active(guild: Id) -> bool {
+        crate::ui::view_as::roles_for(guild).is_some()
+    }
+
+    fn favorites_rows(&mut self) -> Vec<SidebarRow> {
+        crate::ui::favorites::rows(self)
+    }
+
+    fn apply_pins(rows: &mut Vec<SidebarRow>) {
+        crate::actions::pins::apply(rows)
+    }
+
+    fn voice_names_hidden(channel: Id) -> bool {
+        crate::ui::voice_row::names_hidden(channel)
+    }
+
+    fn hidden_voice_channel(&self, user: Id) -> Option<Id> {
+        self.channels.values().find(|c| c.voice_users.contains(&user) && crate::ui::voice_row::names_hidden(c.id)).map(|c| c.id)
+    }
+
+    fn discovery_sidebar(cx: &mut Context<Self>) -> Option<AnyElement> {
+        crate::ui::discovery::current().is_some().then(|| crate::ui::discovery::sidebar(cx))
+    }
+
+    fn ensure_home_quests(&self, cx: &mut Context<Self>) {
+        crate::ui::quests_page::ensure_loaded(self, cx);
+        crate::ui::quests_page::ensure_hero(self, cx);
+    }
+
+    fn open_sidebar_blank_menu(guild: Id, pos: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
+        crate::ui::nav_menus::open(crate::ui::nav_menus::Target::SidebarBlank(guild), pos, window)
+    }
+
+    fn unread_bars(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        crate::ui::channel_unread_bar::render(self, cx)
+    }
+
+    fn guild_menu_overlay(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.nav.guild_menu {
+            return None;
+        }
+        if self.side.favorites_view {
+            return Some(crate::ui::guild_menu::render_favorites(m::HEADER_H + 4., cx));
+        }
+        self.sel.guild.map(|g| crate::ui::guild_menu::render(self, g, m::HEADER_H + 4., cx))
+    }
+
+    fn stage_audience(&self, channel: Id) -> AnyElement {
+        crate::ui::voice_row::stage_audience(self, channel)
+    }
+
+    fn collapsed_voice_list(&self, users: &[Id]) -> AnyElement {
+        crate::ui::voice_row::collapsed_list(self, users)
+    }
+
+    fn voice_user_row(&self, entity: &Entity<Self>, user: Id) -> AnyElement {
+        crate::ui::voice_panel::voice_user_row(self, entity, user)
     }
 }
