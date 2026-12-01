@@ -21,6 +21,8 @@ use crate::{
 
 pub use phoenix_inbox_ui::parts::{inbox_scroll_frames, loading_spinner, sm_text_button, stick_at};
 use phoenix_inbox_ui::parts::*;
+pub use phoenix_inbox_ui::cards::set_inbox_scroll;
+use phoenix_inbox_ui::cards::*;
 use phoenix_ui_kit::tokens::{named, tk};
 pub use phoenix_backend::perms::{ADMINISTRATOR, BAN_MEMBERS, KICK_MEMBERS, MODERATE_MEMBERS, has_perm};
 
@@ -588,282 +590,22 @@ pub use phoenix_ui_kit::shadow::{low_shadow, popout_shadow, shadow_border, shado
 
 
 
-fn channel_label(app: &PhoenixApp, ch: Id) -> (SharedString, Option<SharedString>) {
-    let c = app.channels.get(&ch).or_else(|| app.nav.find_thread(ch));
-    let name = c.map(|c| c.name.to_string()).unwrap_or_else(|| crate::t!("common.unknown_channel").to_string());
-    let guild = c.and_then(|c| c.guild).and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone());
-    let category = c.and_then(|c| c.parent).and_then(|p| app.channels.get(&p)).filter(|p| p.kind == crate::model::ChannelKind::Category);
-    let guild = match (guild, category) {
-        (Some(g), Some(cat)) => Some(format!("{g} \u{203a} {}", cat.name).into()),
-        (g, _) => g,
-    };
-    (name.into(), guild)
-}
 
 
-fn head_height(app: &PhoenixApp, ch: Id, collapsed: bool) -> gpui::Pixels {
-    let text = if channel_label(app, ch).1.is_some() { z(36.) } else { z(20.) };
-    z(24.) + text.max(z(32.)) + if collapsed { gpui::px(0.) } else { gpui::px(1.) }
-}
 
 
-fn stick(ix: usize, head_h: gpui::Pixels) -> Stick {
-    let (edge, radius) = (gpui::px(1.), z(12.));
-    INBOX_SCROLL.with(|h| match h.bounds_for_item(ix) {
-        Some(card) => stick_at(card.top() - h.bounds().top() + h.offset().y, card.size.height, head_h, edge, radius),
-        None => Stick { top: (radius - edge).max(gpui::px(0.)), ..Stick::default() },
-    })
-}
 
 
-fn channel_head(app: &PhoenixApp, ch: Id, buttons: Vec<gpui::Stateful<gpui::Div>>, s: Stick) -> gpui::Div {
-    channel_head_with(app, ch, buttons, false, 0, s)
-}
-
-fn channel_head_with(app: &PhoenixApp, ch: Id, buttons: Vec<gpui::Stateful<gpui::Div>>, collapsed: bool, mentions: u32, s: Stick) -> gpui::Div {
-    let (name, guild_name) = channel_label(app, ch);
-    let channel = app.channels.get(&ch).or_else(|| app.nav.find_thread(ch));
-    let guild = channel.and_then(|c| c.guild).and_then(|g| app.guilds.iter().find(|x| x.id == g));
-    let kind = channel.map_or(crate::model::ChannelKind::Text, |c| c.kind);
-    let locked = app.nav.extras.get(&ch).is_some_and(|e| e.locked);
-    let glyph = crate::ui::sidebar::channel_icon_override(kind, channel.is_some_and(|c| crate::ui::sidebar::is_rules_channel(app, c)), locked).unwrap_or(match kind {
-        crate::model::ChannelKind::Voice => "speaker",
-        crate::model::ChannelKind::Announcement => "megaphone",
-        crate::model::ChannelKind::Forum => "forum",
-        crate::model::ChannelKind::Stage => "stage",
-        _ => "hash",
-    });
-    div()
-        .p(z(12.))
-        .rounded_tl(s.top)
-        .rounded_tr(s.top)
-        .rounded_bl(s.bottom)
-        .rounded_br(s.bottom)
-        .flex()
-        .items_center()
-        .gap(z(8.))
-        .bg(tk(idx::BACKGROUND_SURFACE_HIGHER))
-        .when(!collapsed, |d| d.border_b_1())
-        .border_color(tk(idx::BORDER_SUBTLE))
-        .child(match guild {
-            Some(g) => div().size(z(32.)).rounded(z(8.)).overflow_hidden().child(crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 32. * crate::theme::zoom())),
-            None => div().size(z(32.)).rounded(z(8.)).overflow_hidden().child(avatar(channel.and_then(|c| c.voice_users.first()).and_then(|u| app.users.get(u)), 32.)),
-        })
-        .child(named("chevron-right", 12., tk(idx::INTERACTIVE_ICON_DEFAULT)))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(z(4.))
-                        .text_size(z(16.))
-                        .line_height(z(20.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(tk(idx::TEXT_DEFAULT))
-                        .group("inbox-head-name")
-                        .child(named(glyph, 12., tk(idx::INTERACTIVE_ICON_DEFAULT)))
-                        .child(div().min_w_0().whitespace_nowrap().overflow_hidden().text_ellipsis().group_hover("inbox-head-name", |s| s.underline()).child(name))
-                        .when(mentions > 0, |d| d.child(div().flex_none().ml(z(4.)).child(crate::ui::badge(mentions)))),
-                )
-                .when_some(guild_name, |d, g| {
-                    d.child(div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::TEXT_DEFAULT)).hover(|s| s.underline()).whitespace_nowrap().overflow_hidden().text_ellipsis().child(g))
-                }),
-        )
-        .child(div().flex().flex_none().items_center().gap(z(8.)).children(buttons))
-}
-
-fn cozy_message(app: &PhoenixApp, m: &Message, pad_y: f32, cx: &Context<PhoenixApp>) -> gpui::Div {
-    cozy_message_with(app, m, pad_y, cx, None)
-}
-
-fn cozy_message_with(app: &PhoenixApp, m: &Message, pad_y: f32, cx: &Context<PhoenixApp>, editor: Option<AnyElement>) -> gpui::Div {
-    if editor.is_none() && let Some(sys) = crate::ui::chat::list_message::system(app, &cx.entity(), m) {
-        return div().child(sys);
-    }
-    let guild = app.channel_guild(m.channel);
-    let author_cow = app.member_user(guild, m.author);
-    let u = author_cow.as_deref();
-    let name: SharedString = m
-        .author_nick
-        .clone()
-        .or_else(|| app.member_nick_in(guild, m.author))
-        .or_else(|| u.map(|u| u.display_name.clone()))
-        .unwrap_or_else(|| crate::t!("common.unknown"));
-    let (name_color, role_gradient) = app.author_role_style_in(guild, m.author);
-    let name_color = name_color.map(c).unwrap_or_else(|| tk(idx::TEXT_STRONG));
-    let role_dot = app.author_role_dot_in(guild, m.author);
-    let bot = u.is_some_and(|u| u.bot);
-    let reply = reply_line(app, m, guild);
-    let reply_h = if reply.is_some() { 22. } else { 0. };
-    div()
-        .relative()
-        .pl(z(80.))
-        .pr(z(20.))
-        .py(z(pad_y))
-        .min_h(z(44.))
-        .children(reply)
-        .child(
-            div()
-                .absolute()
-                .left(z(20.))
-                .top(z(pad_y + 2. + reply_h))
-                .child(avatar(u, 40.))
-                .when_some(crate::ui::avatar_deco::source(u, None), |d, src| d.child(crate::ui::avatar_deco::layer(src, 40. * crate::theme::zoom()))),
-        )
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .child(
-                    crate::fonts::styled_name(
-                        div()
-                            .mr(z(4.))
-                            .when(role_dot.is_some(), |d| d.flex().items_center())
-                            .text_size(z(16.))
-                            .line_height(z(22.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(name_color),
-                        u,
-                        false,
-                    )
-                    .id(("inbox-author", m.id.0))
-                    .cursor_pointer()
-                    .hover(|s| s.underline())
-                    .on_click(crate::ui::chat::message_ext::open_user(&cx.entity(), m.author, m.channel))
-                    .children(role_dot.map(|(col, gradient)| {
-                        div().flex_none().mr(z(4.)).child(crate::ui::role_dot::role_dot(("inbox-role-dot", m.id.0), col, gradient, false, z(20.)))
-                    }))
-                    .child(crate::fonts::role_name_text(name, u, 16., guild.is_some(), role_gradient, false)),
-                )
-                .when_some(
-                    if m.author == app.me.id { app.me.tag.clone() } else { u.and_then(|u| u.tag.clone()) },
-                    |d, t| d.child(crate::ui::members::server_tag(&t).ml(z(2.)).mr(z(4.))),
-                )
-                .when_some(app.author_role_icon_in(guild, m.author), |d, icon| d.child(crate::ui::chat::role_icon(icon)))
-                .when(bot, |d| d.child(crate::ui::chat::bot_tag(u)))
-                .child(div().ml(z(4.)).text_size(z(12.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::CHAT_TEXT_MUTED)).child(crate::app::format_time_full(m.timestamp))),
-        )
-        .map(|d| match editor {
-            Some(ed) => d.child(ed).children(message_extras(app, m, cx)),
-            None => d.children(message_body(app, m, cx)),
-        })
-}
-
-fn reply_line(app: &PhoenixApp, m: &Message, guild: Option<Id>) -> Option<AnyElement> {
-    m.reply_to?;
-    let (ru, nick, text) = match &m.reply_preview {
-        Some((a, nick, text)) => {
-            let (t, _) = crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &app.resolver()));
-            (app.member_user(guild, *a), nick.clone().or_else(|| app.member_nick_in(guild, *a)), SharedString::from(t))
-        }
-        None => (None, None, crate::t!("chat.reply_deleted")),
-    };
-    let ru = ru.as_deref();
-    let name = format!(
-        "{}{}",
-        if m.reply_mentions_author { "@" } else { "" },
-        nick.map(|n| n.to_string()).or_else(|| ru.map(|u| u.display_name.to_string())).unwrap_or_else(|| crate::t!("common.unknown").to_string())
-    );
-    let (color, gradient) = ru.map_or((None, None), |u| app.author_role_style_in(guild, u.id));
-    let color = color.map(c).unwrap_or_else(|| tk(idx::TEXT_STRONG));
-    let (key, trailing) = if m.reply_preview.is_some() { crate::ui::chat::reply_placeholder(app, m.reply_ref.as_deref(), m.reply_voice, text.is_empty()) } else { (None, None) };
-    let empty = m.reply_preview.is_none() || key.is_some();
-    let text = key.map_or(text, |k| crate::t!(k));
-    Some(
-        div()
-            .relative()
-            .h(z(18.))
-            .mb(z(4.))
-            .flex()
-            .items_center()
-            .gap(z(4.))
-            .text_size(z(14.))
-            .line_height(z(18.))
-            .child(
-                div()
-                    .absolute()
-                    .left(z(-41.))
-                    .top(z(9.))
-                    .w(z(37.))
-                    .h(z(13.))
-                    .border_l_2()
-                    .border_t_2()
-                    .rounded_tl(z(6.))
-                    .border_color(tk(idx::SPINE_DEFAULT)),
-            )
-            .child(avatar(ru, 16.))
-            .when(ru.is_some_and(|u| u.bot), |d| d.child(crate::ui::chat::bot_tag(ru).ml_0()))
-            .child(
-                crate::fonts::styled_name(div().flex_none().font_weight(FontWeight::MEDIUM).text_color(color).opacity(0.64), ru, false)
-                    .child(crate::fonts::role_name_text(name.into(), ru, 14., guild.is_some(), gradient, false)),
-            )
-            .when_some(ru.and_then(|u| u.tag.clone()), |d, tg| d.child(crate::ui::chat::server_tag_chip(&tg, true).opacity(0.64)))
-            .child(
-                div()
-                    .flex_initial()
-                    .min_w_0()
-                    .text_color(tk(idx::TEXT_DEFAULT))
-                    .whitespace_nowrap()
-                    .overflow_hidden()
-                    .text_ellipsis()
-                    .when(empty, |d| d.italic().pr(z(2.)))
-                    .child(crate::ui::emoji_text::label_with_custom(text, 14.)),
-            )
-            .when_some(trailing, |d, t| d.child(crate::ui::call_toasts::themed_trailing_icon(t)))
-            .into_any_element(),
-    )
-}
-
-fn message_text(app: &PhoenixApp, m: &Message, cx: &Context<PhoenixApp>) -> gpui::Div {
-    div().text_size(z(16.)).line_height(z(22.)).text_color(tk(idx::TEXT_DEFAULT)).child(crate::ui::components::markdown_in(app, &m.content, &cx.entity(), m.id))
-}
-
-fn message_extras(app: &PhoenixApp, m: &Message, cx: &Context<PhoenixApp>) -> Vec<AnyElement> {
-    crate::ui::chat::list_message::body(app, &cx.entity(), m, None, cx)
-}
-
-fn message_body(app: &PhoenixApp, m: &Message, cx: &Context<PhoenixApp>) -> Vec<AnyElement> {
-    let text = (!crate::ui::chat::list_message::hides_text(app, m)).then(|| message_text(app, m, cx).into_any_element());
-    crate::ui::chat::list_message::body(app, &cx.entity(), m, text, cx)
-}
 
 
-fn message_entry(
-    app: &PhoenixApp,
-    m: &Message,
-    ix: usize,
-    cx: &mut Context<PhoenixApp>,
-    close_glyph: &'static str,
-    close: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static,
-) -> AnyElement {
-    let (ch, id) = (m.channel, m.id);
-    let s = stick(ix, head_height(app, ch, false));
-    let head = channel_head(
-        app,
-        ch,
-        vec![
-            sm_icon_button(("inbox-jump", id.0), "inbox/jump").on_click(cx.listener(move |a, _, _, cx| a.jump_from_inbox(ch, id, cx))),
-            sm_icon_button(("inbox-x", id.0), close_glyph).on_click(cx.listener(move |a, _, _, cx| close(a, cx))),
-        ],
-        s,
-    );
-    inbox_box()
-        .flex_col_reverse()
-        .child(div().pt(z(12.)).pb(z(12.)).child(cozy_message(app, m, 2., cx)))
-        .child(sticky_head(div().id(("inbox-head", id.0)).child(head), s))
-        .into_any_element()
-}
 
-fn card_mentions(app: &PhoenixApp, card: &crate::commands::state::UnreadCard) -> u32 {
-    let ch = card.entry.channel;
-    let live = app.channels.get(&ch).or_else(|| app.nav.find_thread(ch)).map_or(0, |c| c.mentions);
-    card.entry.mentions.max(live)
-}
+
+
+
+
+
+
+
 
 fn unread_card(app: &PhoenixApp, card: &crate::commands::state::UnreadCard, ix: usize, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let ch = card.entry.channel;
@@ -1645,13 +1387,9 @@ pub fn pins_popout(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<Any
     .into_any_element())
 }
 
-pub fn set_inbox_scroll(y: f32) {
-    INBOX_SCROLL.with(|h| h.set_offset(gpui::point(gpui::px(0.), gpui::px(-y))));
-}
 
 
 thread_local! {
-    static INBOX_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
     static THREAD_SEARCH: std::cell::RefCell<Option<Entity<InputState>>> = const { std::cell::RefCell::new(None) };
 }
 
