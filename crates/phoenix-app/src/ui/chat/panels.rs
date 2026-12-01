@@ -17,7 +17,7 @@ use crate::{
     assets::Icon,
     model::Message,
     theme::{c, z},
-    ui::{avatar, context_menu, modal},
+    ui::{avatar, context_menu},
 };
 
 pub fn overlays(app: &PhoenixApp, _window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
