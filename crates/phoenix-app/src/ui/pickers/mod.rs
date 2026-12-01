@@ -142,7 +142,7 @@ pub fn open(app: &mut PhoenixApp, tab: Tab, target: EmojiTarget, window: &mut Wi
     cx.notify();
 }
 
-pub(crate) use phoenix_pickers_ui::state::{placeholder, placeholder_key};
+pub(crate) use phoenix_pickers_ui::state::placeholder;
 
 fn switch_tab(app: &mut PhoenixApp, tab: Tab, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     let Some(op) = cx.global_mut::<Pickers>().open.as_mut() else { return };
@@ -785,6 +785,7 @@ fn tab_button(label: SharedString, tab: Tab, current: Tab, cx: &mut Context<Phoe
 #[cfg(test)]
 mod tests {
     use super::*;
+    use phoenix_pickers_ui::state::placeholder_key;
 
     #[test]
     fn reaction_pickers_use_the_client_search_placeholders() {
