@@ -27,6 +27,8 @@ pub mod leave_link;
 pub mod member;
 pub mod nickname;
 pub mod poll_create;
+pub use phoenix_modals_ui::fields::{clamp_insert, field_label};
+use phoenix_modals_ui::fields::truncate_utf16;
 pub use phoenix_modals_ui::privacy;
 pub mod reactions;
 pub mod report;
@@ -55,7 +57,7 @@ pub use phoenix_modals_ui::webhooks;
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{AnyElement, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 use gpui_component::input::{InputState, TextareaState};
 
 pub use phoenix_modals_ui::card::{area_box, card, card_bare, card_max, card_rich, card_with, close_action, input_box, strong_ranges};
@@ -64,7 +66,7 @@ use crate::{
     actions::{close_modal, with_modal},
     app::PhoenixApp,
     model::Id,
-    theme::{c, generated::idx, tok, z},
+    theme::z,
     ui::controls::{BtnKind, button},
 };
 
@@ -197,6 +199,9 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
             f(s);
         }
         Some(Modal::CreateChannel(s)) => {
+            f(s);
+        }
+        Some(Modal::GiftNitro(s)) => {
             f(s);
         }
         Some(Modal::ChannelSettings(cs)) => {
@@ -385,64 +390,12 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     })
 }
 
-fn utf16_len(s: &str) -> usize {
-    s.chars().map(char::len_utf16).sum()
-}
-
-fn truncate_utf16(s: &str, max: usize) -> &str {
-    let mut units = 0;
-    for (i, ch) in s.char_indices() {
-        units += ch.len_utf16();
-        if units > max {
-            return &s[..i];
-        }
-    }
-    s
-}
-
-pub(crate) fn clamp_insert(old: &str, new: &str, max: usize) -> Option<(String, usize)> {
-    if utf16_len(new) <= max {
-        return None;
-    }
-    let prefix = old.char_indices().zip(new.chars()).take_while(|((_, a), b)| a == b).last().map_or(0, |((i, a), _)| i + a.len_utf8());
-    let suffix = old[prefix..]
-        .chars()
-        .rev()
-        .zip(new[prefix..].chars().rev())
-        .take_while(|(a, b)| a == b)
-        .map(|(a, _)| a.len_utf8())
-        .sum::<usize>();
-    let inserted = &new[prefix..new.len() - suffix];
-    let kept = utf16_len(&new[..prefix]) + utf16_len(&new[new.len() - suffix..]);
-    let fit = truncate_utf16(inserted, max.saturating_sub(kept));
-    let mut text = String::with_capacity(prefix + fit.len() + suffix);
-    text.push_str(&new[..prefix]);
-    text.push_str(fit);
-    text.push_str(&new[new.len() - suffix..]);
-    if utf16_len(&text) > max {
-        let t = truncate_utf16(&text, max).to_owned();
-        let cursor = t.len();
-        return Some((t, cursor));
-    }
-    Some((text, prefix + fit.len()))
-}
-
 
 fn disabled_input_box(i: &Entity<InputState>) -> gpui::Div {
     input_box(i).opacity(0.5).child(div().absolute().inset_0().cursor(gpui::CursorStyle::OperationNotAllowed).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())).relative()
 }
 
 
-pub fn field_label(t: SharedString, required: bool) -> gpui::Div {
-    div()
-        .flex()
-        .gap(z(4.))
-        .mb(z(8.))
-        .text_size(z(16.))
-        .line_height(z(20.))
-        .child(div().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(t))
-        .when(required, |d| d.child(div().text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child("*")))
-}
 
 pub fn label(t: SharedString) -> gpui::Div {
     field_label(t, false)
@@ -686,21 +639,5 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
 
     fn set_guild_privacy(&mut self, guild: Id, key: &'static str, restricted: bool, current: serde_json::Value, cx: &mut Context<Self>) {
         PhoenixApp::set_guild_privacy(self, guild, key, restricted, current, cx);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-
-    use super::clamp_insert;
-
-    #[test]
-    fn max_length_truncates_the_inserted_text_like_a_textarea() {
-        assert_eq!(clamp_insert("abc", "abcd", 4), None);
-        assert_eq!(clamp_insert("abc", "abcdef", 4), Some(("abcd".into(), 4)));
-        assert_eq!(clamp_insert("abef", "abXYZef", 5), Some(("abXef".into(), 3)));
-        assert_eq!(clamp_insert("ab", "ab😀", 3), Some(("ab".into(), 2)));
-        assert_eq!(clamp_insert("", "é😀x", 3), Some(("é😀".into(), "é😀".len())));
-        assert_eq!(clamp_insert("aaaa", "aaaaa", 4), Some(("aaaa".into(), 4)));
     }
 }
