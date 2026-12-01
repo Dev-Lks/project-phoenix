@@ -6749,8 +6749,13 @@ version = "0.1.0-beta.3"
 dependencies = [
  "gpui-pre",
  "phoenix-backend",
+ "phoenix-base",
+ "phoenix-chat-ui",
+ "phoenix-i18n",
+ "phoenix-media",
  "phoenix-model",
  "phoenix-theme",
+ "phoenix-ui-kit",
  "serde_json",
 ]
 
