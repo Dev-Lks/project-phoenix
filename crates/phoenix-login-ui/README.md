@@ -5,6 +5,7 @@ Login, MFA, suspension and appeal screens. For now it holds the login texts; the
 ## Contents
 
 `text.rs`.
+- `state::qr_matrix`: draws the remote auth QR code at level M like the client.
 
 ## Dependencies
 

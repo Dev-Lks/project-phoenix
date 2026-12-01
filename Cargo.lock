@@ -6529,7 +6529,6 @@ dependencies = [
  "phoenix-voice-session",
  "phoenix-voice-ui",
  "png 0.18.1",
- "qrcode",
  "raw-window-handle",
  "reqwest",
  "serde_json",
@@ -6771,6 +6770,7 @@ dependencies = [
  "phoenix-model",
  "phoenix-theme",
  "phoenix-ui-kit",
+ "qrcode",
 ]
 
 [[package]]
@@ -7173,6 +7173,7 @@ dependencies = [
  "futures",
  "gpui-pre",
  "image",
+ "phoenix-api",
  "phoenix-base",
  "phoenix-i18n",
  "phoenix-media",

@@ -222,3 +222,89 @@ pub fn violation(ui: &LoginUi, id: u64) -> Option<&Violation> {
     let HubState::Ready(hub) = &ui.suspended.hub else { return None };
     hub.violations.iter().find(|v| v.id == id)
 }
+
+pub fn qr_matrix(url: &str) -> Option<(Vec<bool>, usize)> {
+    let code = (1..=40).find_map(|v| {
+        let mut bits = qrcode::bits::Bits::new(qrcode::Version::Normal(v));
+        bits.push_byte_data(url.as_bytes()).ok()?;
+        bits.push_terminator(qrcode::EcLevel::M).ok()?;
+        qrcode::QrCode::with_bits(bits, qrcode::EcLevel::M).ok()
+    })?;
+    let size = code.width();
+    let modules = code.to_colors().into_iter().map(|c| c == qrcode::Color::Dark).collect();
+    Some((modules, size))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn methods_follow_the_client_order() {
+        let all = MfaOptions { totp: true, sms: true, backup: true, webauthn: true };
+        assert_eq!(all.methods(), vec![MfaMethod::Webauthn, MfaMethod::Totp, MfaMethod::Backup, MfaMethod::Sms]);
+        let flow = MfaFlow::new(MfaOptions { totp: true, backup: true, ..Default::default() });
+        assert_eq!(flow.slide, MfaSlide::Totp);
+        assert!(flow.can_choose());
+        let key = MfaFlow::new(MfaOptions { webauthn: true, ..Default::default() });
+        assert_eq!(key.slide, MfaSlide::Webauthn);
+        assert!(!key.can_choose());
+        assert_eq!(MfaFlow::new(MfaOptions::default()).slide, MfaSlide::Select);
+        assert_eq!(MfaMethod::Backup.api().api_name(), "backup");
+    }
+
+    #[test]
+    fn codes_follow_the_client_limits() {
+        assert!(MfaSlide::Totp.can_submit("123456"));
+        assert!(!MfaSlide::Totp.can_submit("12345"));
+        assert!(!MfaSlide::Totp.can_submit("123 456"));
+        assert!(MfaSlide::Sms.can_submit("654321"));
+        assert!(!MfaSlide::Sms.can_submit("6543210"));
+        assert!(!MfaSlide::BackupAck.can_submit("abcd123"));
+        assert_eq!(MfaSlide::BackupAck.payload("abcd-1234"), Some((MfaMethod::Backup, "abcd1234".into())));
+        assert_eq!(MfaSlide::Totp.payload("123456"), Some((MfaMethod::Totp, "123456".into())));
+        assert_eq!(MfaSlide::Backup.payload("abcd1234"), None);
+        assert_eq!(MfaSlide::Webauthn.payload("x"), None);
+        assert_eq!(clamp_code("123 456", 6).as_deref(), Some("123 45"));
+        assert_eq!(clamp_code("123456", 6), None);
+        assert_eq!(clamp_code("abcd-1234-x", 11), None);
+        assert_eq!(clamp_code("abcd-1234-xy", 11).as_deref(), Some("abcd-1234-x"));
+        assert_eq!(MfaSlide::Totp.max_len(), Some(6));
+        assert_eq!(MfaSlide::Sms.max_len(), Some(10));
+        assert_eq!(MfaSlide::Select.max_len(), None);
+    }
+
+    #[test]
+    fn entering_a_slide_resets_its_state() {
+        let mut flow = MfaFlow::new(MfaOptions { totp: true, backup: true, ..Default::default() });
+        flow.error = Some("Invalid two-factor code".into());
+        flow.submitting = true;
+        flow.enter(MfaSlide::Backup);
+        assert_eq!((flow.error.clone(), flow.submitting, flow.backup_wait, flow.pending_input), (None, false, BACKUP_WAIT, false));
+        let g = flow.generation;
+        flow.enter(MfaSlide::BackupAck);
+        assert_eq!((flow.backup_wait, flow.pending_input), (0, true));
+        assert!(flow.generation > g);
+    }
+
+    #[test]
+    fn qr_matrix_is_square_with_finders() {
+        let (m, n) = qr_matrix("https://discord.com/ra/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG").unwrap();
+        assert_eq!(m.len(), n * n);
+        assert!(n >= 21);
+        assert!(m[0] && !m[n + 1] && m[2 * n + 2]);
+    }
+
+    #[test]
+    fn qr_matches_the_client_level_m_grid() {
+        let (_, n) = qr_matrix("https://discord.com/ra/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG").unwrap();
+        assert_eq!(n, 37);
+    }
+
+    #[test]
+    fn qr_retry_backs_off_like_the_client() {
+        let mut d = 0;
+        let seq: Vec<u64> = (0..7).map(|_| { d = next_backoff(d); d }).collect();
+        assert_eq!(seq, vec![1500, 3000, 6000, 12_000, 24_000, 30_000, 30_000]);
+    }
+}

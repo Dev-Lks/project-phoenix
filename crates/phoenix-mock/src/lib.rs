@@ -1,5 +1,6 @@
 pub mod actions_mock;
 pub mod admin_mock;
+pub mod demo_account;
 pub mod demo_media;
 pub mod server_mock;
 pub mod showcase;

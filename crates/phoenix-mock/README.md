@@ -5,6 +5,7 @@ Offline demo backend and demo data (the "Phoenix Démo" account): a `Backend` th
 ## Contents
 
 `server_mock.rs`, `actions_mock.rs`, `admin_mock.rs`, `demo_media.rs`, `showcase.rs`, `stage.rs`.
+- `demo_account`: the demo account switch data: its id, the `PHX_DEV` gate, the account switcher targets and the generation gated event sink that stops a parked backend from feeding events.
 
 ## Dependencies
 
