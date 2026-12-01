@@ -18,6 +18,7 @@ pub mod game_mention;
 pub mod invite_embed;
 pub mod invite_kit;
 pub mod history;
+pub mod header;
 pub mod host;
 pub mod icons;
 pub mod message_bits;

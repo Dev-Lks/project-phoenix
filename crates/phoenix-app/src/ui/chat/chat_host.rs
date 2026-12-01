@@ -187,3 +187,89 @@ impl phoenix_chat_ui::intro::IntroHost for PhoenixApp {
         self.confirm_block(user, cx)
     }
 }
+
+impl phoenix_chat_ui::header::ChatHeaderHost for PhoenixApp {
+    fn hdr_channel_name(&self, ch: &crate::model::Channel) -> SharedString {
+        crate::ui::dm_profile_panel::channel_name(self, ch)
+    }
+    fn hdr_nav_thread_parent(&self, ch: Id) -> Option<Id> {
+        self.nav.thread_parent(ch)
+    }
+    fn hdr_locked(&self, ch: Id) -> bool {
+        self.nav.extras.get(&ch).is_some_and(|e| e.locked)
+    }
+    fn hdr_is_rules(&self, ch: &crate::model::Channel) -> bool {
+        crate::ui::sidebar::is_rules_channel(self, ch)
+    }
+    fn hdr_icon_override(kind: crate::model::ChannelKind, rules: bool, locked: bool) -> Option<&'static str> {
+        crate::ui::sidebar::channel_icon_override(kind, rules, locked)
+    }
+    fn hdr_cross_dm(&self) -> bool {
+        crate::ui::search::cross_dm(self)
+    }
+    fn hdr_peer_in_voice(&self) -> bool {
+        crate::ui::dm_profile_panel::peer(self).is_some_and(|uid| {
+            !crate::ui::voice_panel::flags(uid).undiscoverable && self.channels.values().any(|ch| ch.guild.is_some() && ch.voice_users.contains(&uid))
+        })
+    }
+    fn hdr_topic_preview(&self, topic: &SharedString) -> SharedString {
+        super::reply_preview_text(self, topic)
+    }
+    fn hdr_pins_open(&self) -> bool {
+        self.chat.pins.is_some()
+    }
+    fn hdr_show_members(&self) -> bool {
+        self.view.show_members
+    }
+    fn hdr_toggle_members(&mut self) {
+        self.view.show_members = !self.view.show_members;
+    }
+    fn hdr_select_channel(&mut self, ch: Id, cx: &mut Context<Self>) {
+        PhoenixApp::select_channel(self, ch, cx)
+    }
+    fn hdr_ring_call(&mut self, ch: Id, cx: &mut Context<Self>) {
+        self.blocked_write(crate::actions::guard::GuardedWrite::ring_call(ch.0), cx);
+    }
+    fn hdr_toggle_pins(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::toggle_pins(self, cx)
+    }
+    fn hdr_add_to_dm(&mut self, ch: Id, cx: &mut Context<Self>) {
+        self.open_add_to_dm(ch, cx)
+    }
+    fn hdr_toggle_threads(&mut self, cx: &mut Context<Self>) {
+        self.toggle_threads_popout(cx)
+    }
+    fn hdr_open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        crate::ui::search::open(self, window, cx)
+    }
+    fn hdr_follow_button(ch: Id) -> AnyElement {
+        gpui::IntoElement::into_any_element(crate::ui::forum::follow_button(ch))
+    }
+    fn hdr_dm_profile_fits() -> bool {
+        crate::ui::title_bar::dm_profile_fits(crate::ui::title_bar::viewport_w_css())
+    }
+    fn hdr_header_button(id: &'static str, path: SharedString, selected: bool, label: SharedString) -> gpui::Stateful<gpui::Div> {
+        crate::ui::states::header_button(id, path, selected, label)
+    }
+    fn hdr_button_disabled(id: &'static str, path: SharedString, label: SharedString) -> gpui::Stateful<gpui::Div> {
+        crate::ui::states::header_button_disabled(id, path, label)
+    }
+    fn hdr_channel_menu(ch: Id, pos: Point<Pixels>, window: &mut Window) {
+        crate::ui::nav_menus::open(crate::ui::nav_menus::Target::ChannelHeader(ch), pos, window)
+    }
+    fn hdr_bell_open() -> bool {
+        crate::ui::nav_menus::is_bell_open()
+    }
+    fn hdr_toggle_bell(ch: Id, pos: Point<Pixels>, window: &mut Window) {
+        crate::ui::nav_menus::toggle_bell(ch, pos, window)
+    }
+    fn hdr_thread_menu(thread: Id, pos: Point<Pixels>, window: &mut Window) {
+        crate::ui::thread_menu::open(thread, pos, window)
+    }
+    fn hdr_note_pin_button(bounds: gpui::Bounds<Pixels>, viewport: gpui::Size<Pixels>) {
+        crate::ui::inbox::note_pin_button(bounds, viewport)
+    }
+    fn hdr_close_call_chat(ch: Id) {
+        crate::ui::call_view::set_chat_open(ch, false);
+    }
+}
