@@ -145,8 +145,8 @@ Discord Phoenix rendered these views offscreen with demo data, in a 1920x1080 wi
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/2026-12-01/profile.png" alt="Full user profile" width="900"><br>
-  <sub>Full user profile</sub>
+  <img src="docs/screenshots/2026-12-01/profile.png" alt="A member profile popout" width="900"><br>
+  <sub>A member profile popout</sub>
 </p>
 
 <p align="center">
