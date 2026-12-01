@@ -310,7 +310,7 @@ pub fn extract_effect(js: &str) -> Option<String> {
     raw.contains("\"nm\":\"BurstReaction_").then_some(raw)
 }
 
-pub(crate) fn http_get(url: &str) -> Option<Vec<u8>> {
+pub fn http_get(url: &str) -> Option<Vec<u8>> {
     if phoenix_api::offline::active() {
         return None;
     }
