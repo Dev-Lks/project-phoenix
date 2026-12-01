@@ -147,6 +147,7 @@ use crate::{
 };
 
 pub use phoenix_ui_kit::icon::icon;
+pub(crate) use crate::assets::Icon;
 pub use phoenix_shell_ui::widgets::{badge, icon_button, typing_cutout_colored, typing_dot_frame, typing_geometry};
 
 pub use phoenix_ui_kit::avatar::{

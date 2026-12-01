@@ -24,8 +24,10 @@ use crate::{
 };
 
 mod members;
+mod frame;
 mod render;
 mod session;
+mod shell;
 
 actions!(phoenix, [QuickSwitcher, Escape, EditLast, ToggleMembers]);
 
