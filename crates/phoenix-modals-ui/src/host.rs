@@ -42,6 +42,8 @@ pub trait ModalsHost: AppHost {
     #[allow(clippy::too_many_arguments)]
     fn create_channel(&mut self, guild: Id, parent: Option<Id>, kind: phoenix_model::ChannelKind, name: String, private: bool, members: Vec<(Id, u8)>, cx: &mut Context<Self>);
     fn save_nickname(&mut self, cx: &mut Context<Self>);
+    fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)>;
+    fn open_profile_settings(&mut self, cx: &mut Context<Self>);
     fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_emoji_field(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>);
     fn viewport_w_css() -> f32;

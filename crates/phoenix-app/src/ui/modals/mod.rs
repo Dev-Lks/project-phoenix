@@ -621,6 +621,15 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         PhoenixApp::confirm_block(self, user, cx);
     }
 
+    fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)> {
+        let has_tags = self.backend.guild_features(guild).iter().any(|f| f == "GUILD_TAGS");
+        has_tags.then(|| self.backend.guild_tag(guild)).flatten()
+    }
+
+    fn open_profile_settings(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::open_profile_settings(self, cx);
+    }
+
     fn open_emoji_field(&mut self, field: phoenix_modals_ui::host::Field, window: &mut Window, cx: &mut Context<Self>) {
         crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::Field(field), window, cx);
     }
