@@ -373,6 +373,82 @@ pub fn update(f: impl FnOnce(&mut VoicePrefs), save: bool) {
     }
 }
 
+pub fn stream_audio(owner: Id) -> StreamAudio {
+    prefs().lock().stream(owner)
+}
+
+pub fn stream_slider(owner: Id) -> f32 {
+    let s = stream_audio(owner);
+    if s.muted { 0. } else { perceptual(s.volume) / 200. }
+}
+
+pub fn set_stream_slider(owner: Id, frac: f32, save: bool) {
+    let pct = (frac.clamp(0., 1.) * 200.).round();
+    let volume = amplitude(pct) * 100.;
+    update(
+        move |p| {
+            let s = p.streams.entry(owner.0).or_default();
+            if pct > 0. {
+                s.muted = false;
+            }
+            s.volume = volume;
+        },
+        save,
+    );
+}
+
+pub fn toggle_stream_mute(owner: Id) {
+    update(
+        move |p| {
+            let s = p.streams.entry(owner.0).or_default();
+            s.muted = !s.muted;
+        },
+        true,
+    );
+}
+
+pub fn participant_muted(user: Id, stream: bool) -> bool {
+    if stream { stream_audio(user).muted } else { prefs().lock().user(user).muted }
+}
+
+pub fn participant_slider(user: Id, stream: bool) -> f32 {
+    if stream {
+        return stream_slider(user);
+    }
+    let u = prefs().lock().user(user);
+    if u.muted { 0. } else { u.volume as f32 / 200. }
+}
+
+pub fn set_participant_slider(user: Id, stream: bool, frac: f32) {
+    if stream {
+        return set_stream_slider(user, frac, true);
+    }
+    let v = (frac.clamp(0., 1.) * 200.).round() as u32;
+    update(
+        move |p| {
+            let u = p.users.entry(user.0).or_default();
+            if v > 0 {
+                u.muted = false;
+            }
+            u.volume = v;
+        },
+        true,
+    );
+}
+
+pub fn toggle_participant_mute(user: Id, stream: bool) {
+    if stream {
+        return toggle_stream_mute(user);
+    }
+    update(
+        move |p| {
+            let u = p.users.entry(user.0).or_default();
+            u.muted = !u.muted;
+        },
+        true,
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

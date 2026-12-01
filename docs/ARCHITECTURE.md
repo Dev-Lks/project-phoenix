@@ -281,7 +281,7 @@ Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, 
 
 Voice and call UI components: call view layout, call toasts, activities, Go Live and voice effects. About 1,000 lines. Main modules: `call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `effects.rs`.
 
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Voice UI. [README](../crates/phoenix-voice-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Voice UI. [README](../crates/phoenix-voice-ui/README.md)
 
 ### `phoenix-chat-ui`
 

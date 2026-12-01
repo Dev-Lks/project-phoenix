@@ -12,6 +12,7 @@ use crate::ui::avatar;
 
 pub use phoenix_voice_ui::call::*;
 pub use phoenix_voice_ui::call_controls::*;
+pub use phoenix_voice_session::prefs::{participant_muted, participant_slider, set_participant_slider, set_stream_slider, stream_audio, stream_slider, toggle_participant_mute, toggle_stream_mute};
 use phoenix_voice_ui::call_bar::bottom_controls;
 use phoenix_voice_ui::call_layers::{LayerBox, focused_layer, grid_layer};
 use phoenix_voice_ui::call_tile::{STREAM_MENU, StreamTile, TileBody, TileBox, TileHead, UserTile};
@@ -570,20 +571,6 @@ fn m_header() -> f32 {
     crate::theme::m::HEADER_H + 1.
 }
 
-fn voice_status_icon(f: crate::model::VoiceFlags, local_muted: bool) -> Option<(&'static str, bool)> {
-    if f.server_deaf {
-        Some(("headphones-deny", true))
-    } else if f.server_mute || local_muted {
-        Some(("mic-deny", true))
-    } else if f.self_deaf {
-        Some(("headphones-off", false))
-    } else if f.self_mute {
-        Some(("mic-off", false))
-    } else {
-        None
-    }
-}
-
 fn voice_avatar(app: &PhoenixApp, user: Id, size: f32) -> AnyElement {
     let me = user == app.me.id;
     let mut f = crate::ui::voice_panel::flags(user);
@@ -810,82 +797,6 @@ fn woke(cx: &mut Context<PhoenixApp>) {
     if was_idle {
         cx.notify();
     }
-}
-
-pub fn stream_audio(owner: Id) -> crate::voice::prefs::StreamAudio {
-    crate::voice::prefs::prefs().lock().stream(owner)
-}
-
-pub fn stream_slider(owner: Id) -> f32 {
-    let s = stream_audio(owner);
-    if s.muted { 0. } else { crate::voice::soundboard::perceptual(s.volume) / 200. }
-}
-
-pub fn set_stream_slider(owner: Id, frac: f32, save: bool) {
-    let pct = (frac.clamp(0., 1.) * 200.).round();
-    let volume = crate::voice::prefs::amplitude(pct) * 100.;
-    crate::voice::prefs::update(
-        move |p| {
-            let s = p.streams.entry(owner.0).or_default();
-            if pct > 0. {
-                s.muted = false;
-            }
-            s.volume = volume;
-        },
-        save,
-    );
-}
-
-pub fn toggle_stream_mute(owner: Id) {
-    crate::voice::prefs::update(
-        move |p| {
-            let s = p.streams.entry(owner.0).or_default();
-            s.muted = !s.muted;
-        },
-        true,
-    );
-}
-
-pub fn participant_muted(user: Id, stream: bool) -> bool {
-    if stream { stream_audio(user).muted } else { crate::voice::prefs::prefs().lock().user(user).muted }
-}
-
-pub fn participant_slider(user: Id, stream: bool) -> f32 {
-    if stream {
-        return stream_slider(user);
-    }
-    let u = crate::voice::prefs::prefs().lock().user(user);
-    if u.muted { 0. } else { u.volume as f32 / 200. }
-}
-
-pub fn set_participant_slider(user: Id, stream: bool, frac: f32) {
-    if stream {
-        return set_stream_slider(user, frac, true);
-    }
-    let v = (frac.clamp(0., 1.) * 200.).round() as u32;
-    crate::voice::prefs::update(
-        move |p| {
-            let u = p.users.entry(user.0).or_default();
-            if v > 0 {
-                u.muted = false;
-            }
-            u.volume = v;
-        },
-        true,
-    );
-}
-
-pub fn toggle_participant_mute(user: Id, stream: bool) {
-    if stream {
-        return toggle_stream_mute(user);
-    }
-    crate::voice::prefs::update(
-        move |p| {
-            let u = p.users.entry(user.0).or_default();
-            u.muted = !u.muted;
-        },
-        true,
-    );
 }
 
 fn stream_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
@@ -1537,17 +1448,6 @@ mod tests {
         assert!(premium_quality(StreamQuality { height: Some(1080), fps: 30 }));
         assert!(premium_quality(StreamQuality { height: Some(720), fps: 60 }));
         assert!(premium_quality(StreamQuality { height: None, fps: 15 }));
-    }
-
-    #[test]
-    fn voice_status_icon_follows_client_priority() {
-        use crate::model::VoiceFlags;
-        assert_eq!(super::voice_status_icon(VoiceFlags::default(), false), None);
-        assert_eq!(super::voice_status_icon(VoiceFlags { self_mute: true, ..Default::default() }, false), Some(("mic-off", false)));
-        assert_eq!(super::voice_status_icon(VoiceFlags { self_deaf: true, self_mute: true, ..Default::default() }, false), Some(("headphones-off", false)));
-        assert_eq!(super::voice_status_icon(VoiceFlags { server_mute: true, self_deaf: true, ..Default::default() }, false), Some(("mic-deny", true)));
-        assert_eq!(super::voice_status_icon(VoiceFlags { server_deaf: true, server_mute: true, ..Default::default() }, false), Some(("headphones-deny", true)));
-        assert_eq!(super::voice_status_icon(VoiceFlags::default(), true), Some(("mic-deny", true)));
     }
 
     #[test]

@@ -266,9 +266,34 @@ pub fn stream_empty_preview(light: bool) -> &'static str {
     if light { "https://discord.com/assets/bc689a4cf705a445.svg" } else { "https://discord.com/assets/6b1a461f35c05c7a.svg" }
 }
 
+pub fn voice_status_icon(f: phoenix_model::VoiceFlags, local_muted: bool) -> Option<(&'static str, bool)> {
+    if f.server_deaf {
+        Some(("headphones-deny", true))
+    } else if f.server_mute || local_muted {
+        Some(("mic-deny", true))
+    } else if f.self_deaf {
+        Some(("headphones-off", false))
+    } else if f.self_mute {
+        Some(("mic-off", false))
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voice_status_icon_follows_client_priority() {
+        use phoenix_model::VoiceFlags;
+        assert_eq!(super::voice_status_icon(VoiceFlags::default(), false), None);
+        assert_eq!(super::voice_status_icon(VoiceFlags { self_mute: true, ..Default::default() }, false), Some(("mic-off", false)));
+        assert_eq!(super::voice_status_icon(VoiceFlags { self_deaf: true, self_mute: true, ..Default::default() }, false), Some(("headphones-off", false)));
+        assert_eq!(super::voice_status_icon(VoiceFlags { server_mute: true, self_deaf: true, ..Default::default() }, false), Some(("mic-deny", true)));
+        assert_eq!(super::voice_status_icon(VoiceFlags { server_deaf: true, server_mute: true, ..Default::default() }, false), Some(("headphones-deny", true)));
+        assert_eq!(super::voice_status_icon(VoiceFlags::default(), true), Some(("mic-deny", true)));
+    }
 
     #[test]
     fn chat_drawer_state_is_kept_per_channel_and_starts_closed() {
