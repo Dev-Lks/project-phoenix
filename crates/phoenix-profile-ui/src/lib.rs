@@ -2,6 +2,7 @@ pub mod bio;
 pub mod board;
 pub mod bot;
 pub mod card;
+pub mod editor;
 pub mod fade_image;
 pub mod fx;
 pub mod games;
