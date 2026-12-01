@@ -29,6 +29,7 @@ pub mod status_svg;
 pub mod tag;
 pub mod ticker;
 pub mod toast;
+pub mod tokens;
 pub mod tooltip;
 pub mod unsaved;
 pub mod viewport;

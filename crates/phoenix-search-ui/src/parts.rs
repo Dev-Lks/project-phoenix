@@ -2,8 +2,9 @@ use gpui::{AnyElement, Context, FontWeight, ParentElement, SharedString, Styled,
 use phoenix_api::rest::search::FilterKey;
 use phoenix_backend::types::search::{SearchRequest, SortOrder};
 use phoenix_host::AppHost;
+use phoenix_ui_kit::tokens::{named, tk};
 use phoenix_text::search_highlight::Highlighter;
-use phoenix_theme::{c, generated::idx, z};
+use phoenix_theme::{generated::idx, z};
 
 use crate::query as sq;
 
@@ -353,14 +354,6 @@ pub fn sort_popover<H: AppHost>(cur: SortOrder, on_pick: OnSort<H>, cx: &mut Con
                 .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_STRONG)).child(phoenix_i18n::t!(key)))
                 .child(phoenix_ui_kit::controls::radio_indicator(o == cur))
         }))
-}
-
-pub fn tk(i: usize) -> gpui::Hsla {
-    c(phoenix_theme::tok(i))
-}
-
-pub fn named(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
-    gpui::svg().path(phoenix_theme::icons::path(name)).size(z(size)).flex_none().text_color(color)
 }
 
 #[derive(Debug, PartialEq)]

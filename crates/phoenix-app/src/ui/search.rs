@@ -22,6 +22,7 @@ pub use phoenix_backend::types::search::{SearchRequest, SortOrder, SearchPage};
 pub use phoenix_backend::rest::search::{PAGE};
 pub use phoenix_search_ui::parts::{INDEX_RETRIES, MIN_SEARCH_DATE, group_digits, indexing_text, pager_with, results_width, strip_in};
 use phoenix_search_ui::parts::*;
+use phoenix_ui_kit::tokens::{named, tk};
 
 
 pub(super) fn chat_width(window: &Window) -> gpui::Pixels {
