@@ -21,6 +21,7 @@ impl PhoenixApp {
             return;
         }
         self.chat.style_gen = g;
+        super::clear_reply_previews();
         let ids: Vec<Id> = self.messages.keys().copied().collect();
         for ch in ids {
             let Some(mut entry) = self.messages.remove(&ch) else { continue };

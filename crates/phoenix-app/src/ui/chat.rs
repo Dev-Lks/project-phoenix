@@ -470,10 +470,7 @@ pub(crate) fn message(
             None => match &msg.reply_preview {
                 Some((a, nick, text)) => (
                     app.member_user(app.sel.guild, *a),
-                    {
-                        let (t, m) = crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &app.resolver()));
-                        (SharedString::from(t), m)
-                    },
+                    reply_preview_cached(msg.id, text, || crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &app.resolver()))),
                     nick.clone().or_else(|| app.member_nick(*a)),
                 ),
                 None => (None, (crate::t!("chat.reply_deleted"), Vec::new()), None),
@@ -909,4 +906,35 @@ mod layout_tests {
         assert_eq!(saved(1200., 600.), (gpui::px(600.), false));
         assert_eq!(saved(1000., 900.), (gpui::px(685.), false));
     }
+}
+
+type ReplyPreview = (SharedString, Vec<std::ops::Range<usize>>);
+
+thread_local! {
+    static REPLY_PREVIEWS: std::cell::RefCell<std::collections::HashMap<(Id, u64), ReplyPreview>> = std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+const REPLY_PREVIEWS_CAP: usize = 4_096;
+
+fn reply_preview_cached(id: Id, text: &str, build: impl FnOnce() -> (String, Vec<std::ops::Range<usize>>)) -> ReplyPreview {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    let key = (id, h.finish());
+    if let Some(hit) = REPLY_PREVIEWS.with_borrow(|c| c.get(&key).cloned()) {
+        return hit;
+    }
+    let (t, m) = build();
+    let out: ReplyPreview = (SharedString::from(t), m);
+    REPLY_PREVIEWS.with_borrow_mut(|c| {
+        if c.len() >= REPLY_PREVIEWS_CAP {
+            c.clear();
+        }
+        c.insert(key, out.clone());
+    });
+    out
+}
+
+pub(crate) fn clear_reply_previews() {
+    REPLY_PREVIEWS.with_borrow_mut(|c| c.clear());
 }

@@ -154,6 +154,7 @@ impl PhoenixApp {
         if pats.is_empty() {
             return;
         }
+        ui::chat::clear_reply_previews();
         let chans: Vec<Id> = self.messages.keys().copied().collect();
         for ch in chans {
             let Some(mut entry) = self.messages.remove(&ch) else { continue };
