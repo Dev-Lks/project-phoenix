@@ -274,5 +274,3 @@ pub fn toolbar(p: ToolbarProps, on_event: impl Fn(ToolbarEvent, &mut Window, &mu
     }
     bar.into_any_element()
 }
-
-pub const CROSSPOSTED: u64 = 1;
