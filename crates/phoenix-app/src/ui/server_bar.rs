@@ -217,7 +217,38 @@ impl PhoenixApp {
 }
 
 
+thread_local! {
+    static RAIL: std::cell::RefCell<Option<(u64, Vec<RailEntry>)>> = const { std::cell::RefCell::new(None) };
+}
+
+fn rail_fingerprint(app: &PhoenixApp) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for g in &app.guilds {
+        g.id.hash(&mut h);
+        g.name.as_ref().hash(&mut h);
+    }
+    for f in &app.nav.folders {
+        f.id.hash(&mut h);
+        f.name.as_ref().map(|n| n.as_ref()).hash(&mut h);
+        f.color.hash(&mut h);
+        f.guilds.hash(&mut h);
+        f.id.is_some_and(|id| app.nav.expanded_folders.contains(&id)).hash(&mut h);
+    }
+    h.finish()
+}
+
 pub(crate) fn rail_entries(app: &PhoenixApp) -> Vec<RailEntry> {
+    let key = rail_fingerprint(app);
+    if let Some(hit) = RAIL.with_borrow(|c| c.as_ref().filter(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
+        return hit;
+    }
+    let out = build_rail_entries(app);
+    RAIL.with_borrow_mut(|c| *c = Some((key, out.clone())));
+    out
+}
+
+fn build_rail_entries(app: &PhoenixApp) -> Vec<RailEntry> {
     rail(app)
         .into_iter()
         .map(|item| match item {
