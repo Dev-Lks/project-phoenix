@@ -213,9 +213,9 @@ Depends on: `phoenix-api`, `phoenix-base`, `phoenix-model`, `phoenix-text`, `pho
 
 ### `phoenix-home-ui`
 
-Home views (friends, DM home, shop, quests, Nitro, discovery): navigation state, friends model and widgets, the Active Now column (`FriendsHost`), the Nitro page (`HomeHost`), discovery and app launcher views. About 3200 lines. Main modules: `state.rs`, `host.rs`, `friends/`, `nitro/`.
+Home views (friends, DM home, shop, quests, Nitro, discovery): navigation state and prefs, the friends page and Active Now column, message requests and the topic popout (`FriendsHost`), the Nitro page (`HomeHost`), discovery and app launcher views. About 4700 lines. Main modules: `state.rs`, `host.rs`, `prefs.rs`, `topic.rs`, `friends/`, `requests/`, `nitro/`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-discord`. Zone: Home. [README](../crates/phoenix-home-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-discord`. Zone: Home. [README](../crates/phoenix-home-ui/README.md)
 
 ### `phoenix-host`
 
@@ -257,7 +257,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-model`, `
 
 Main window shell: title bar pieces, window chrome and resize handles, screen shake, and the main window layout (title, rail, sidebar, notice, user panels, pane) behind the `ShellHost: AppHost` trait.
 
-Depends on: `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Integrator / shell. [README](../crates/phoenix-shell-ui/README.md)
+Depends on: `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-home-ui`. Zone: Integrator / shell. [README](../crates/phoenix-shell-ui/README.md)
 
 ### `phoenix-profile-ui`
 
@@ -299,7 +299,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`,
 
 Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, and the shared settings form/layout. About 16,800 lines. Main modules: `server_settings/`, `channel_settings.rs`, `channel_perms*.rs`, `create_channel.rs`, `settings_form.rs`, `settings_layout.rs`, `save_batch.rs`, `webhooks.rs`, `host.rs`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-pickers-ui`. Zone: Modals. [README](../crates/phoenix-modals-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-home-ui`, `phoenix-pickers-ui`. Zone: Modals. [README](../crates/phoenix-modals-ui/README.md)
 
 ### `phoenix-mock`
 

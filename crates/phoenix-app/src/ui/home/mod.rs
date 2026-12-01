@@ -129,7 +129,7 @@ impl PhoenixApp {
             return;
         }
         self.nav.prefs_loaded = true;
-        let p = NavPrefs::load();
+        let p = crate::ui::home::data::load_prefs();
         for (g, c) in p.last_channel {
             self.sel.last_channel.insert(g.map(Id), Id(c));
         }
@@ -171,7 +171,7 @@ impl PhoenixApp {
         let history = self.nav.switcher_history.iter().map(|i| i.0).collect();
         let mut scroll_positions: Vec<_> = self.nav.scroll_positions.iter().map(|(channel, position)| (*channel, *position)).collect();
         scroll_positions.sort_by_key(|(channel, _)| *channel);
-        NavPrefs { last_channel: last, scroll_positions, collapsed, folders, hide_muted: hide, history }.save();
+        crate::ui::home::data::store_prefs(&NavPrefs { last_channel: last, scroll_positions, collapsed, folders, hide_muted: hide, history });
     }
 
     pub fn toggle_category_saved(&mut self, id: Id, cx: &mut Context<Self>) {

@@ -1,12 +1,16 @@
-use gpui::{AnyElement, App, Context, SharedString};
+use gpui::{AnyElement, App, Context, Entity, Pixels, Point, SharedString, Window};
+use gpui_component::input::InputState;
 use phoenix_home_ui::{
     host::{FriendsHost, HomeHost},
     nitro::model::Cta,
-    state::{HomeView, NavState},
+    state::{HomeView, NavState, Overlay},
 };
 
 use crate::{
     app::PhoenixApp,
+    assets::Icon,
+    backend::BackendError,
+    ui::home::data::{NavReply, NavRequest, RelAction},
     model::{ChannelKind, Id, User},
     presence::Activity,
 };
@@ -61,6 +65,118 @@ impl HomeHost for PhoenixApp {
 impl FriendsHost for PhoenixApp {
     fn home_nav(&self) -> &NavState {
         &self.nav
+    }
+
+    fn home_nav_mut(&mut self) -> &mut NavState {
+        &mut self.nav
+    }
+
+    fn nav_request(
+        &mut self,
+        req: NavRequest,
+        cx: &mut Context<Self>,
+        done: impl FnOnce(&mut Self, Result<NavReply, BackendError>, &mut Context<Self>) + 'static,
+    ) {
+        PhoenixApp::nav_request(self, req, cx, done);
+    }
+
+    fn relationship_action(&mut self, user: Id, action: RelAction, cx: &mut Context<Self>) {
+        PhoenixApp::relationship_action(self, user, action, cx);
+    }
+
+    fn accept_friend_request(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::accept_friend_request(self, user, cx);
+    }
+
+    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_profile_modal(self, user, cx);
+    }
+
+    fn confirm_clear_pending(&mut self, count: usize, cx: &mut Context<Self>) {
+        PhoenixApp::confirm_clear_pending(self, count, cx);
+    }
+
+    fn open_spam_requests(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::open_spam_requests(self, cx);
+    }
+
+    fn open_group_dm_picker(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::open_group_dm_picker(self, cx);
+    }
+
+    fn ensure_dm_profile(&self, user: Id, cx: &mut Context<Self>) {
+        crate::ui::dm_profile_panel::ensure_profile(self, user, cx);
+    }
+
+    fn show_overlay(&mut self, overlay: Overlay, cx: &mut Context<Self>) {
+        PhoenixApp::show_overlay(self, overlay, cx);
+    }
+
+    fn close_overlay(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::close_overlay(self, cx);
+    }
+
+    fn markdown(&self, text: &str) -> AnyElement {
+        crate::ui::components::markdown(self, text)
+    }
+
+    fn keep_placeholder(input: &Entity<InputState>, key: &str, window: &mut Window, cx: &mut App) {
+        crate::ui::locale_inputs::keep_placeholder(input, key, window, cx);
+    }
+
+    fn open_notice_dialog(title: SharedString, body: SharedString, ok: SharedString) {
+        crate::actions::open_modal(
+            crate::ui::modals::Modal::Form(crate::ui::modals::Form {
+                title,
+                subtitle: Some(body),
+                fields: Vec::new(),
+                choices: Vec::new(),
+                choice: None,
+                check: None,
+                submit: ok,
+                danger: false,
+                on_submit: std::rc::Rc::new(|_, _, _, _| {}),
+                preview: None,
+                width: 440.,
+            }),
+            None,
+        );
+    }
+
+    fn open_friend_row_menu(user: Id, at: Point<Pixels>, window: &mut Window) {
+        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::FriendRow(user), at, window);
+    }
+
+    fn open_user_menu(user: Id, at: Point<Pixels>, window: &mut Window) {
+        crate::ui::user_menu::open(user, None, at, window);
+    }
+
+    fn open_discovery_servers() {
+        crate::ui::discovery::open(crate::ui::discovery::Tab::Servers);
+    }
+
+    fn server_tag(tag: &(SharedString, Option<SharedString>)) -> gpui::Div {
+        crate::ui::members::server_tag(tag)
+    }
+
+    fn activity_icon(a: &Activity) -> Option<&'static str> {
+        crate::ui::members::activity_icon(a)
+    }
+
+    fn activity_text(a: &Activity) -> Option<SharedString> {
+        crate::ui::members::activity_text(a)
+    }
+
+    fn status_emoji(token: &str, size: f32) -> gpui::Div {
+        crate::ui::members::status_emoji(token, size)
+    }
+
+    fn channel_icon(kind: ChannelKind) -> Icon {
+        crate::ui::sidebar::channel_icon(kind)
+    }
+
+    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement {
+        crate::ui::emoji_text::label(text, font_px)
     }
 
     fn known_user(&self, id: Id) -> Option<&User> {

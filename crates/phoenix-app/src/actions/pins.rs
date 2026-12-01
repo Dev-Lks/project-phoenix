@@ -8,7 +8,7 @@ use crate::{
 pub use phoenix_backend::reducers::pins::Pins;
 
 fn path() -> Option<std::path::PathBuf> {
-    crate::ui::home::data::NavPrefs::path().map(|p| p.with_file_name("menu-pins.txt"))
+    crate::ui::home::data::prefs_path().map(|p| p.with_file_name("menu-pins.txt"))
 }
 
 thread_local! {

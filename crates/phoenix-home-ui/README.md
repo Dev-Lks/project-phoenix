@@ -1,22 +1,25 @@
 # phoenix-home-ui
 
-Home views: friends, DM home, shop, quests, Nitro, discovery. It holds the navigation state, the friends data model, the add-friend form, the Nitro page, the Active Now column and the discovery/app launcher views. The rest of the friends page (header, list, add-friend panel) and the message requests page are still in phoenix-app.
+Home views: friends, DM home, shop, quests, Nitro, discovery. It holds the navigation state and saved navigation prefs, the whole friends page (header, tabs, list, rows, empty states, Add Friend panel, Active Now column), the message requests page, the channel topic popout, the Nitro page and the discovery/app launcher views. phoenix-app keeps the glue (`ui/home/home_host.rs`, prefs file path, `PhoenixApp` navigation methods).
 
 ## Contents
 
 - `state.rs`: `NavState`, tabs, overlays.
-- `host.rs`: `HomeHost` (Nitro page) and `FriendsHost` (Active Now column), both on top of `AppHost`, implemented by `PhoenixApp` in `ui/home/home_host.rs`.
-- `friends/`: `model` (filters, ordering, Active Now cards), `parts` (leaf widgets), `active_now` (the Active Now column, generic over `H: FriendsHost`), unit tests.
+- `host.rs`: `HomeHost` (Nitro page) and `FriendsHost` (friends page, message requests, topic popout), both on top of `AppHost`, implemented by `PhoenixApp` in `ui/home/home_host.rs`.
+- `prefs.rs`: `NavPrefs`, the parse/serialize format of `navigation.txt`.
+- `topic.rs`: channel topic popout, generic over `H: FriendsHost`.
+- `friends/`: `model` (filters, ordering, Active Now cards), `parts` (leaf widgets), `active_now` (the Active Now column), `view` (header, list, rows, Add Friend panel), all generic over `H: FriendsHost`, unit tests.
+- `requests/`: `model`, `invite`, `view` (message requests page and `answer_message_request`).
 - `nitro/`, `requests/`, `add_friend.rs`, `discovery*.rs`, `app_launcher*.rs`.
 
 ## Dependencies
 
-- Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
+- Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
 - Used by: `phoenix-app`, `phoenix-discord`.
 
 ## Testing
 
-Unit tests live next to the code (`friends/tests.rs`). Run `cargo test -p phoenix-home-ui`.
+Unit tests live next to the code (`friends/tests.rs`, `prefs.rs`, `requests/view.rs`). Run `cargo test -p phoenix-home-ui`.
 
 ## Owner zone
 

@@ -1,9 +1,12 @@
-use gpui::{AnyElement, App, Context, SharedString};
+use gpui::{AnyElement, App, Context, Entity, Pixels, Point, SharedString, Window};
+use gpui_component::input::InputState;
+use phoenix_backend::{backend::BackendError, types::home::{NavReply, NavRequest, RelAction}};
 use phoenix_backend::types::presence::Activity;
-use phoenix_model::{Id, User};
+use phoenix_model::{ChannelKind, Id, User};
+use phoenix_ui_kit::icon::Icon;
 use phoenix_host::AppHost;
 
-use crate::{nitro::model::Cta, state::NavState};
+use crate::{nitro::model::Cta, state::{NavState, Overlay}};
 
 pub trait HomeHost: AppHost {
     fn run_nitro_cta(&mut self, cta: Cta, cx: &mut Context<Self>);
@@ -17,6 +20,34 @@ pub trait HomeHost: AppHost {
 
 pub trait FriendsHost: AppHost {
     fn home_nav(&self) -> &NavState;
+    fn home_nav_mut(&mut self) -> &mut NavState;
+    fn nav_request(
+        &mut self,
+        req: NavRequest,
+        cx: &mut Context<Self>,
+        done: impl FnOnce(&mut Self, Result<NavReply, BackendError>, &mut Context<Self>) + 'static,
+    );
+    fn relationship_action(&mut self, user: Id, action: RelAction, cx: &mut Context<Self>);
+    fn accept_friend_request(&mut self, user: Id, cx: &mut Context<Self>);
+    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>);
+    fn confirm_clear_pending(&mut self, count: usize, cx: &mut Context<Self>);
+    fn open_spam_requests(&mut self, cx: &mut Context<Self>);
+    fn open_group_dm_picker(&mut self, cx: &mut Context<Self>);
+    fn ensure_dm_profile(&self, user: Id, cx: &mut Context<Self>);
+    fn show_overlay(&mut self, overlay: Overlay, cx: &mut Context<Self>);
+    fn close_overlay(&mut self, cx: &mut Context<Self>);
+    fn markdown(&self, text: &str) -> AnyElement;
+    fn keep_placeholder(input: &Entity<InputState>, key: &str, window: &mut Window, cx: &mut App);
+    fn open_notice_dialog(title: SharedString, body: SharedString, ok: SharedString);
+    fn open_friend_row_menu(user: Id, at: Point<Pixels>, window: &mut Window);
+    fn open_user_menu(user: Id, at: Point<Pixels>, window: &mut Window);
+    fn open_discovery_servers();
+    fn server_tag(tag: &(SharedString, Option<SharedString>)) -> gpui::Div;
+    fn activity_icon(a: &Activity) -> Option<&'static str>;
+    fn activity_text(a: &Activity) -> Option<SharedString>;
+    fn status_emoji(token: &str, size: f32) -> gpui::Div;
+    fn channel_icon(kind: ChannelKind) -> Icon;
+    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
     fn known_user(&self, id: Id) -> Option<&User>;
     fn all_activities(&self) -> Box<dyn Iterator<Item = (Id, &[Activity])> + '_>;
     fn voice_channel_of(&self, user: Id) -> Option<Id>;
