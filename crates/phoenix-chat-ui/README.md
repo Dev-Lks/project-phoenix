@@ -4,7 +4,7 @@ Chat view components: message rows, reactions and burst reactions, replies, forw
 
 ## Contents
 
-`row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
+`row.rs`, `message_bits.rs` (time tooltip, edited marker, header labels, discovery notice text, embed video player), `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
 
 ## Dependencies
 
