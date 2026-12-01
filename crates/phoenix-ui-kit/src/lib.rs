@@ -12,4 +12,5 @@ pub mod popout_motion;
 pub mod squircle;
 pub mod status_svg;
 pub mod tag;
+pub mod tooltip;
 pub mod unsaved;

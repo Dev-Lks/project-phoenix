@@ -1,7 +1,7 @@
-use crate::theme::z;
+use phoenix_theme::z;
 use gpui::{AnyView, App, AppContext, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, prelude::FluentBuilder, px};
 
-use crate::theme::{c, generated::idx, tok};
+use phoenix_theme::{c, generated::idx, tok};
 
 struct Tip(SharedString);
 
@@ -11,7 +11,7 @@ impl Render for Tip {
         for i in 0..5 {
             pointer = pointer.child(div().w(px(1. + 2. * i as f32)).h(z(1.)).bg(c(tok(idx::BACKGROUND_SURFACE_HIGH))));
         }
-        crate::fonts::ui_root(div())
+        phoenix_text::fonts::ui_root(div())
             .flex()
             .flex_col()
             .items_center()
@@ -140,7 +140,7 @@ fn badge_card(b: BadgeTip) -> gpui::Div {
                     div()
                         .w_full()
                         .text_center()
-                        .font_family(crate::fonts::display_family(crate::fonts::NITRO))
+                        .font_family(phoenix_text::fonts::display_family(phoenix_text::fonts::NITRO))
                         .text_size(z(16.))
                         .line_height(z(16.))
                         .font_weight(FontWeight::BLACK)
@@ -188,7 +188,7 @@ fn asset_card(token: SharedString, title: SharedString, body: SharedString) -> g
         .gap(z(8.))
         .px(z(12.))
         .py(z(8.))
-        .child(div().w(z(48.)).flex_none().flex().items_center().justify_center().child(crate::media::emoji::emoji_element(&token, f32::from(z(48.)))))
+        .child(div().w(z(48.)).flex_none().flex().items_center().justify_center().child(phoenix_media::emoji::emoji_element(&token, f32::from(z(48.)))))
         .child(
             div()
                 .flex()
@@ -276,9 +276,9 @@ fn layer(text: Body, b: Bounds<Pixels>, side: Side, view_h: f32) -> gpui::AnyEle
     };
     let frame = div().w(px(span)).flex().flex_col().items_center();
     let (frame, corner, y) = if below {
-        (crate::ui::states::tip_zoom("tip-zoom", (0.5, 0.), frame.child(caret(false)).child(card(text))), Anchor::TopLeft, bottom + gap - caret_h)
+        (crate::hover::tip_zoom("tip-zoom", (0.5, 0.), frame.child(caret(false)).child(card(text))), Anchor::TopLeft, bottom + gap - caret_h)
     } else {
-        (crate::ui::states::tip_zoom("tip-zoom", (0.5, 1.), frame.child(card(text)).child(caret(true))), Anchor::BottomLeft, top - gap + caret_h)
+        (crate::hover::tip_zoom("tip-zoom", (0.5, 1.), frame.child(card(text)).child(caret(true))), Anchor::BottomLeft, top - gap + caret_h)
     };
     anchored()
         .position_mode(AnchoredPositionMode::Window)
@@ -341,7 +341,7 @@ impl Element for HoverLayer {
         }
 
         let view_h = f32::from(window.viewport_size().height);
-        let mut element = crate::ui::profile_theme::scoped(None, || layer(self.body.take().unwrap(), self.bounds, self.side, view_h));
+        let mut element = phoenix_theme::profile_theme::scoped(None, || layer(self.body.take().unwrap(), self.bounds, self.side, view_h));
         element.prepaint_as_root(point(px(0.), px(0.)), AvailableSpace::min_size(), window, cx);
         Some(element)
     }
@@ -378,7 +378,7 @@ fn probe(key: u64, body: Body, side: Side, delay: Duration) -> AnyElement {
             if bounds.intersect(&hitbox.content_mask.bounds).contains(&window.mouse_position()) {
                 let geometry = [bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height].map(|value| f32::from(value).to_bits());
                 let mut overlay = HoverLayer {
-                    key: crate::ui::states::key((key, geometry)),
+                    key: crate::hover::key((key, geometry)),
                     hitbox: hitbox.id,
                     bounds,
                     body: Some(body),
@@ -436,7 +436,7 @@ pub trait Tipped: ParentElement + Styled + Sized {
             Body::Badge(b) => format!("{}\n{}\n{}", b.icon, b.title, b.body.as_deref().unwrap_or_default()),
             Body::Asset(a, t, n) => format!("{a}\n{t}\n{n}"),
         };
-        let key = crate::ui::states::key(("tip", id, side == Side::Top));
+        let key = crate::hover::key(("tip", id, side == Side::Top));
         self.child(probe(key, text, side, Duration::from_millis(delay)))
     }
 }
