@@ -8,11 +8,10 @@ use gpui::{
 
 use crate::{
     app::{PhoenixApp, SidebarRow},
-    ui::home::data::HomeView,
     assets::Icon,
     model::{ChannelKind, Id},
     theme::{Palette, c, generated::idx, m, space, tok, z},
-    ui::{badge, icon},
+    ui::icon,
 };
 pub use crate::discord_backend::sidebar_rules::{keep_hidden_muted_category};
 pub use phoenix_nav_ui::channel_list::*;
@@ -578,161 +577,7 @@ fn other_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, r: SidebarRow, ix: u
 
 
 fn dm_top(entity: &Entity<PhoenixApp>, cx: &App) -> impl IntoElement {
-    let app = entity.read(cx);
-    let home = app.nav.home;
-    let requests = app.nav.message_requests.len() as u32;
-    let pending = app.nav.pending_requests();
-    let nitro_tier2 = app.backend.premium_tier2();
-    let entry = crate::ui::quests_page::sidebar_entry(app.nav.quest_onboarding_dismissed);
-    let nav = |id: &'static str, i: Icon, label: SharedString, view: Option<HomeView>, count: u32| {
-        let selected = view.is_some_and(|v| v == home);
-        let e = entity.clone();
-        let stub = label.clone();
-        let quest = if id == "quests" { entry.clone() } else { Default::default() };
-        let strong = quest.onboarding;
-        let hero = quest.hero.clone();
-        div().w_full().pl(z(8.)).pr(z(8.)).py(z(1.)).child(
-            div()
-                .id(id)
-                .when(id == "quests", |d| d.group("quests-row"))
-                .when(id == "quests" && hero.is_some(), |d| {
-                    crate::ui::states::track(d, crate::ui::states::key("quests-hero-hover"))
-                })
-                .relative()
-                .when(strong || hero.is_some(), |d| d.overflow_hidden())
-                .when(strong, |d| {
-                    d.child(
-                        div()
-                            .absolute()
-                            .top(z(1.))
-                            .bottom(z(1.))
-                            .left_0()
-                            .right_0()
-                            .rounded(z(8.))
-                            .bg(gpui::linear_gradient(
-                                90.,
-                                gpui::linear_color_stop(gpui::rgb(0x394aff), 0.),
-                                gpui::linear_color_stop(gpui::rgb(0xe901d9), 1.),
-                            ))
-                            .opacity(0.16)
-                            .group_hover("quests-row", |s| s.opacity(0.2)),
-                    )
-                })
-                .when_some(hero.as_ref().and_then(|h| h.image.clone()), |d, src| {
-                    d.child(
-                        div().absolute().top_0().bottom_0().right_0().child(crate::ui::states::opacity_fade(
-                            crate::ui::states::key("quests-hero-hover"),
-                            125,
-                            div().h_full().flex().justify_end().child(gpui::img(src).h_full().object_fit(gpui::ObjectFit::Contain)),
-                        )),
-                    )
-                })
-                .h(z(38.))
-                .pl(z(10.))
-                .pr(z(16.))
-                .rounded(z(8.))
-                .flex()
-                .items_center()
-                .gap(z(12.))
-                .cursor_pointer()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(t(if selected { idx::TEXT_DEFAULT } else if strong { idx::TEXT_STRONG } else { idx::TEXT_MUTED }))
-                .when(selected, |d| d.bg(t(idx::INTERACTIVE_BACKGROUND_SELECTED)))
-                .when(!selected, |d| {
-                    let hover_fg = if id == "quests" { idx::TEXT_STRONG } else { idx::INTERACTIVE_TEXT_HOVER };
-                    d.hover(move |s| s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER)).text_color(t(hover_fg)))
-                        .active(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
-                })
-                .on_click(move |_, _, cx| {
-                    if id == "quests" {
-                        crate::ui::quests_page::mark_hero_seen();
-                    }
-                    e.update(cx, |a, cx| match view {
-                        Some(v) => a.open_home_view(v, cx),
-                        None => a.stub(&stub, cx),
-                    })
-                })
-                .child({
-                    let base = if selected || strong { idx::ICON_STRONG } else { idx::ICON_MUTED };
-                    let hover = hero.is_some() && !selected;
-                    icon(i, 20. * crate::theme::zoom(), t(base)).when(hover, |s| s.group_hover("quests-row", |s| s.text_color(t(idx::ICON_STRONG))))
-                })
-                .child(crate::ui::bidi::align(div().flex_1().min_w_0().text_ellipsis(), &label).child(label))
-                .when(quest.onboarding, |d| d.child(text_badge(crate::t!("dm.quests_new"), idx::BADGE_PRIMARY_BACKGROUND, idx::BADGE_PRIMARY_TEXT)))
-                .when(quest.hero_badge, |d| d.child(text_badge(crate::t!("dm.quests_new"), idx::BADGE_EXPRESSIVE_BACKGROUND, idx::BADGE_EXPRESSIVE_TEXT)))
-                .when(count > 0, |d| d.child(badge(count).bg(c(Palette::NOTIFICATION))))
-                .when_some(hero.as_ref().and_then(|h| h.tooltip.clone()), |d, (title, note)| d.tip_rich(title, note, crate::ui::tooltip::Side::Top)),
-        )
-    };
-    let e = entity.clone();
-    div()
-        .pt(z(8.))
-        .w_full()
-        .flex()
-        .flex_col()
-        .child(nav("friends", Icon::Friends, crate::t!("friends.title"), Some(HomeView::Friends), pending))
-        .when(requests > 0, |d| {
-            d.child(nav("msg-requests", Icon::Envelope, crate::t!("friends.message_requests"), Some(HomeView::MessageRequests), requests))
-        })
-        .child(nav("nitro", Icon::Nitro, if nitro_tier2 { crate::t!("dm.nitro") } else { crate::t!("dm.nitro_tab") }, Some(HomeView::Nitro), 0))
-        .child(nav("shop", Icon::Shop, crate::t!("dm.shop"), Some(HomeView::Shop), 0))
-        .child(nav("quests", Icon::Quests, crate::t!("dm.quests"), Some(HomeView::Quests), 0))
-        .child(div().mx(z(8.)).my(z(12.)).h(z(1.)).bg(t(idx::BORDER_SUBTLE)))
-        .child(
-            div()
-                .id("dm-header")
-                .group("dm-header")
-                .h(z(24.))
-                .pl(z(20.))
-                .pr(z(6.))
-                .pb(z(4.))
-                .flex()
-                .justify_between()
-                .items_center()
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(t(idx::CHANNELS_DEFAULT))
-                .hover(|s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER)))
-                .child({
-                    let h = crate::t!("dm.header");
-                    crate::ui::bidi::align(div().flex_1().min_w_0().mr(z(10.)).text_ellipsis(), &h).child(h)
-                })
-                .child({
-                    let btn = |id: &'static str, glyph: gpui::Svg| {
-                        div()
-                            .id(id)
-                            .group(id)
-                            .size(z(24.))
-                            .p(z(4.))
-                            .flex()
-                            .cursor_pointer()
-                            .child(glyph.size(z(16.)).text_color(t(idx::ICON_MUTED)).group_hover(id, |s| s.text_color(t(idx::ICON_SUBTLE))))
-                    };
-                    let e2 = e.clone();
-                    div()
-                        .flex()
-                        .gap(z(4.))
-                        .child(
-                            btn("dm-more", gpui::svg().path(crate::icons::path("more-horizontal")))
-                                .when(crate::ui::extra_menus::opened() != Some(crate::ui::extra_menus::Target::DmMore), |d| d.opacity(0.))
-                                .group_hover("dm-header", |s| s.opacity(1.))
-                                .tip(crate::t!("header.more"))
-                                .on_click(move |ev, w, cx| {
-                                    let p = ev.position();
-                                    crate::ui::extra_menus::open(crate::ui::extra_menus::Target::DmMore, gpui::point(p.x - gpui::px(12.), p.y + gpui::px(20.)), w);
-                                    e2.update(cx, |_, cx| cx.notify());
-                                }),
-                        )
-                        .child(
-                            btn("new-dm", gpui::svg().path(crate::icons::path("plus-medium")))
-                                .tip(crate::t!("groupdm.create"))
-                                .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_group_dm_picker(cx))),
-                        )
-                }),
-        )
+    phoenix_nav_ui::dm_list::top(entity, cx)
 }
 
 
