@@ -5,11 +5,9 @@ use super::{
     State,
     kit::{self, Cx, divider, field, labels, page_head, text},
 };
-use crate::{
-    app::PhoenixApp,
-    theme::{c, generated::idx, tok, z},
-    ui::controls::BtnKind,
-};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::BtnKind;
+use crate::host::ModalsHost;
 
 pub const TRAIT_KEYS: [&str; 5] = ["trait0", "trait1", "trait2", "trait3", "trait4"];
 
@@ -43,8 +41,8 @@ pub fn traits(s: &State) -> Vec<(Option<String>, String)> {
 }
 
 fn emoji(name: &str, size: f32) -> AnyElement {
-    let glyph = crate::ui::pickers::emoji::by_shortcode(name).map(crate::ui::pickers::emoji::glyph).unwrap_or(name);
-    crate::media::emoji::emoji_element(glyph, size)
+    let glyph = phoenix_text::emoji_table::by_shortcode(name).map(phoenix_text::emoji_table::glyph).unwrap_or(name);
+    phoenix_media::emoji::emoji_element(glyph, size)
 }
 
 fn gradient(inner: u32, outer: u32) -> gpui::Background {
@@ -81,16 +79,16 @@ pub fn top_game_ids(top: &Value, selected: &[String]) -> Vec<String> {
     ids.into_iter().map(|(k, _)| k.clone()).collect()
 }
 
-fn members_play(app: &PhoenixApp, s: &State, cx: &mut Cx) -> Option<Vec<Value>> {
+fn members_play<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> Option<Vec<Value>> {
     use phoenix_api::rest::guild_server::ServerCall;
-    let top = crate::ui::server_pages::fetch(app, s.guild, ServerCall::TopGames { guild: crate::actions::admin::sf(s.guild) }, cx)?;
+    let top = app.server_fetch(s.guild, ServerCall::TopGames { guild: crate::host::sf(s.guild) }, cx)?;
     let selected: Vec<String> = games(s).iter().map(|g| kit::s(g, "id").to_owned()).collect();
     let ids = top_game_ids(&top, &selected);
     if ids.is_empty() {
         return Some(Vec::new());
     }
     let snow: Vec<phoenix_api::models::Snowflake> = ids.iter().filter_map(|i| i.parse().ok()).map(phoenix_api::models::Snowflake).collect();
-    let apps = crate::ui::server_pages::fetch(app, s.guild, ServerCall::PublicApps { ids: snow }, cx)?;
+    let apps = app.server_fetch(s.guild, ServerCall::PublicApps { ids: snow }, cx)?;
     let list = apps.as_array().cloned().unwrap_or_default();
     Some(ids.iter().filter_map(|id| list.iter().find(|a| kit::s(a, "id") == *id).cloned()).collect())
 }
@@ -105,8 +103,8 @@ pub fn games(s: &State) -> Vec<Value> {
 pub fn since_label(guild: u64) -> SharedString {
     let secs = kit::snowflake_unix(guild);
     let d = chrono::DateTime::from_timestamp(secs, 0).unwrap_or_default();
-    let month = crate::t!(&format!("gs.month.{}", chrono::Datelike::month(&d)));
-    crate::t!("gs.profile.since", date = format!("{month} {}", chrono::Datelike::year(&d)))
+    let month = phoenix_i18n::t!(&format!("gs.month.{}", chrono::Datelike::month(&d)));
+    phoenix_i18n::t!("gs.profile.since", date = format!("{month} {}", chrono::Datelike::year(&d)))
 }
 
 fn tile(id: (&'static str, usize), bg: gpui::Background, selected: bool) -> gpui::Stateful<gpui::Div> {
@@ -121,7 +119,7 @@ fn tile(id: (&'static str, usize), bg: gpui::Background, selected: bool) -> gpui
         .child(inner)
 }
 
-fn banners(s: &State, guild: u64, cx: &mut Cx) -> AnyElement {
+fn banners<H: ModalsHost>(s: &State, guild: u64, cx: &mut Cx<H>) -> AnyElement {
     let p = s.get("profile").cloned().unwrap_or(Value::Null);
     let uploaded = banner_url(guild, &p);
     let local = s.uploads.get("banner").cloned();
@@ -145,7 +143,7 @@ fn banners(s: &State, guild: u64, cx: &mut Cx) -> AnyElement {
         .min_w(z(100.))
         .group("ss-banner-up")
         .cursor_pointer()
-        .on_click(cx.listener(|_, _, _, cx| super::pick_upload("banner", &crate::ui::file_pick::IMAGES, cx)))
+        .on_click(cx.listener(|_, _, _, cx| super::pick_upload("banner", &crate::file_pick::IMAGES, cx)))
         .when(current == Some(BANNERS.len()), |d| d.m(z(-4.)).p(z(3.)).rounded(z(10.)).border_1().border_color(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW))))
         .flex()
         .child(
@@ -166,7 +164,7 @@ fn banners(s: &State, guild: u64, cx: &mut Cx) -> AnyElement {
                     _ => None,
                 })
                 .child(div().absolute().inset_0().bg(c(tok(idx::BACKGROUND_SCRIM))).opacity(if has_image { 0. } else { 1. }).group_hover("ss-banner-up", |s| s.opacity(1.)))
-                .child(gpui::svg().path(crate::icons::path("image-plus")).size(z(24.)).text_color(gpui::white()).opacity(if has_image { 0. } else { 1. }).group_hover("ss-banner-up", |s| s.opacity(1.))),
+                .child(gpui::svg().path(phoenix_theme::icons::path("image-plus")).size(z(24.)).text_color(gpui::white()).opacity(if has_image { 0. } else { 1. }).group_hover("ss-banner-up", |s| s.opacity(1.))),
         )
         .into_any_element();
     cells.push(up);
@@ -201,11 +199,11 @@ fn trait_inputs(s: &State) -> AnyElement {
             .child(
                 div().size(z(30.)).flex_none().flex().items_center().justify_center().child(match em {
                     Some(e) => emoji(&e, 20.),
-                    None => gpui::svg().path(crate::icons::path("emoji")).size(z(20.)).text_color(c(tok(idx::ICON_SUBTLE))).into_any_element(),
+                    None => gpui::svg().path(phoenix_theme::icons::path("emoji")).size(z(20.)).text_color(c(tok(idx::ICON_SUBTLE))).into_any_element(),
                 }),
             )
             .child(div().flex_1().min_w_0().text_size(z(16.)).children(s.inputs.get(TRAIT_KEYS[i]).map(|i| gpui_component::input::Input::new(i).appearance(false).bordered(false))))
-            .child(div().size(z(30.)).flex_none().flex().items_center().justify_center().child(gpui::svg().path(crate::icons::path("close-small")).size(z(16.)).text_color(c(tok(idx::ICON_SUBTLE)))))
+            .child(div().size(z(30.)).flex_none().flex().items_center().justify_center().child(gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(16.)).text_color(c(tok(idx::ICON_SUBTLE)))))
     };
     div()
         .flex()
@@ -217,7 +215,7 @@ fn trait_inputs(s: &State) -> AnyElement {
         .into_any_element()
 }
 
-fn games_section(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+fn games_section<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let list = games(s);
     let mut grid = div().flex().flex_col().gap(z(12.));
     for chunk in list.chunks(3) {
@@ -249,7 +247,7 @@ fn games_section(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .child(gpui::svg().path(crate::icons::path("check")).size(z(14.)).text_color(gpui::white())),
+                                    .child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(14.)).text_color(gpui::white())),
                             ),
                     )
                     .child(text(kit::s(g, "name"), 12., 16., FontWeight::MEDIUM, idx::TEXT_STRONG).truncate()),
@@ -261,7 +259,7 @@ fn games_section(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         grid = grid.child(row);
     }
     let mut parts = vec![
-        kit::select_box("ss-games", text(crate::t!("gs.profile.games_search"), 16., 20., FontWeight::NORMAL, idx::INPUT_PLACEHOLDER_TEXT_DEFAULT).into_any_element(), false).into_any_element(),
+        kit::select_box("ss-games", text(phoenix_i18n::t!("gs.profile.games_search"), 16., 20., FontWeight::NORMAL, idx::INPUT_PLACEHOLDER_TEXT_DEFAULT).into_any_element(), false).into_any_element(),
         grid.into_any_element(),
     ];
     if let Some(members) = members_play(app, s, cx).filter(|l| !l.is_empty()) {
@@ -289,12 +287,12 @@ fn games_section(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
             );
         }
         parts.push(div().h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))).into_any_element());
-        parts.push(div().flex().flex_col().gap(z(8.)).child(text(crate::t!("gs.profile.members_play"), 12., 16., FontWeight::SEMIBOLD, idx::TEXT_MUTED)).child(tiles).into_any_element());
+        parts.push(div().flex().flex_col().gap(z(8.)).child(text(phoenix_i18n::t!("gs.profile.members_play"), 12., 16., FontWeight::SEMIBOLD, idx::TEXT_MUTED)).child(tiles).into_any_element());
     }
-    kit::fieldset(crate::t!("gs.profile.games"), Some(crate::t!("gs.profile.games_desc")), parts).into_any_element()
+    kit::fieldset(phoenix_i18n::t!("gs.profile.games"), Some(phoenix_i18n::t!("gs.profile.games_desc")), parts).into_any_element()
 }
 
-fn private_section(s: &State, cx: &mut Cx) -> AnyElement {
+fn private_section<H: ModalsHost>(s: &State, cx: &mut Cx<H>) -> AnyElement {
     let private = s.get("profile").and_then(|p| p.get("visibility")).and_then(Value::as_u64) == Some(2);
     let left = div()
         .flex_1()
@@ -306,10 +304,10 @@ fn private_section(s: &State, cx: &mut Cx) -> AnyElement {
             div()
                 .flex()
                 .gap(z(24.))
-                .child(labels(crate::t!("gs.profile.private"), Some(crate::t!("gs.profile.private_desc"))).flex_1())
-                .child(crate::ui::controls::switch("ss-private", private)),
+                .child(labels(phoenix_i18n::t!("gs.profile.private"), Some(phoenix_i18n::t!("gs.profile.private_desc"))).flex_1())
+                .child(phoenix_ui_kit::controls::switch("ss-private", private)),
         )
-        .child(text(crate::t!("gs.profile.private_note"), 12., 16., FontWeight::NORMAL, idx::TEXT_MUTED));
+        .child(text(phoenix_i18n::t!("gs.profile.private_note"), 12., 16., FontWeight::NORMAL, idx::TEXT_MUTED));
     let _ = cx;
     let card = div()
         .flex_1()
@@ -326,8 +324,8 @@ fn private_section(s: &State, cx: &mut Cx) -> AnyElement {
                 .flex_col()
                 .child(div().h(z(120.)).bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
                 .child(div().px(z(16.)).mt(z(-34.)).child(div().size(z(70.)).rounded(z(20.)).bg(c(tok(idx::BACKGROUND_BASE_LOWER))).border_4().border_color(c(tok(idx::BACKGROUND_SURFACE_HIGH)))))
-                .child(div().px(z(16.)).my(z(8.)).child(text(crate::t!("gs.profile.private_title"), 20., 24., FontWeight::MEDIUM, idx::TEXT_STRONG)))
-                .child(div().px(z(16.)).mb(z(16.)).child(text(crate::t!("gs.profile.private_body"), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE))),
+                .child(div().px(z(16.)).my(z(8.)).child(text(phoenix_i18n::t!("gs.profile.private_title"), 20., 24., FontWeight::MEDIUM, idx::TEXT_STRONG)))
+                .child(div().px(z(16.)).mb(z(16.)).child(text(phoenix_i18n::t!("gs.profile.private_body"), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE))),
         );
     div().flex().gap(z(32.)).child(left).child(card).into_any_element()
 }
@@ -379,7 +377,7 @@ fn card(s: &State, guild: u64, cta: Option<AnyElement>) -> AnyElement {
                 .gap(z(4.))
                 .child(text(name, 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG).truncate())
                 .when(kit::n(&p, "visibility") == 1 || g.get("features").and_then(Value::as_array).is_some_and(|f| f.iter().any(|x| x == "DISCOVERABLE")), |d| {
-                    d.child(gpui::svg().path(crate::icons::path("discovery-badge")).size(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))))
+                    d.child(gpui::svg().path(phoenix_theme::icons::path("discovery-badge")).size(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))))
                 })
                 .when(!tag.is_empty(), |d| {
                     d.child(
@@ -399,8 +397,8 @@ fn card(s: &State, guild: u64, cta: Option<AnyElement>) -> AnyElement {
                 .flex()
                 .flex_wrap()
                 .gap_x(z(8.))
-                .child(div().flex().items_center().gap(z(4.)).child(dot(c(tok(idx::TEXT_STATUS_ONLINE)))).child(text(crate::t!("gs.profile.online", n = kit::fmt_int(online)), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE)))
-                .child(div().flex().items_center().gap(z(4.)).child(dot(c(tok(idx::TEXT_STATUS_OFFLINE)))).child(text(crate::t!("gs.profile.members", n = kit::fmt_int(members)), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE))),
+                .child(div().flex().items_center().gap(z(4.)).child(dot(c(tok(idx::TEXT_STATUS_ONLINE)))).child(text(phoenix_i18n::t!("gs.profile.online", n = kit::fmt_int(online)), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE)))
+                .child(div().flex().items_center().gap(z(4.)).child(dot(c(tok(idx::TEXT_STATUS_OFFLINE)))).child(text(phoenix_i18n::t!("gs.profile.members", n = kit::fmt_int(members)), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE))),
         )
         .child(text(since_label(guild), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE));
     let games = games(s);
@@ -448,13 +446,13 @@ fn card(s: &State, guild: u64, cta: Option<AnyElement>) -> AnyElement {
         .into_any_element()
 }
 
-pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let guild = s.guild.0;
     let icon_buttons = div()
         .flex()
         .gap(z(8.))
-        .child(kit::btn_sm("ss-icon-change", crate::t!("gs.profile.icon_change"), BtnKind::Primary).on_click(cx.listener(|_, _, _, cx| super::pick_upload("icon", &crate::ui::file_pick::IMAGES, cx))))
-        .child(kit::critical_secondary("ss-icon-remove", crate::t!("gs.profile.icon_remove")));
+        .child(kit::btn_sm("ss-icon-change", phoenix_i18n::t!("gs.profile.icon_change"), BtnKind::Primary).on_click(cx.listener(|_, _, _, cx| super::pick_upload("icon", &crate::file_pick::IMAGES, cx))))
+        .child(kit::critical_secondary("ss-icon-remove", phoenix_i18n::t!("gs.profile.icon_remove")));
     let left = div()
         .flex_1()
         .min_w_0()
@@ -462,19 +460,19 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .flex()
         .flex_col()
         .gap(z(40.))
-        .child(page_head(crate::t!("menu.gs.profile"), Some(crate::t!("gs.profile.desc"))))
-        .child(field(crate::t!("gs.profile.name"), None, s.inputs.get("name").map(|i| super::super::input_box(i).into_any_element()).unwrap_or_else(|| div().h(z(40.)).into_any_element())))
+        .child(page_head(phoenix_i18n::t!("menu.gs.profile"), Some(phoenix_i18n::t!("gs.profile.desc"))))
+        .child(field(phoenix_i18n::t!("gs.profile.name"), None, s.inputs.get("name").map(|i| crate::card::input_box(i).into_any_element()).unwrap_or_else(|| div().h(z(40.)).into_any_element())))
         .child(divider())
-        .child(field(crate::t!("gs.profile.icon"), Some(crate::t!("gs.profile.icon_desc")), icon_buttons))
+        .child(field(phoenix_i18n::t!("gs.profile.icon"), Some(phoenix_i18n::t!("gs.profile.icon_desc")), icon_buttons))
         .child(divider())
-        .child(field(crate::t!("gs.profile.banner"), None, banners(s, guild, cx)))
+        .child(field(phoenix_i18n::t!("gs.profile.banner"), None, banners(s, guild, cx)))
         .child(divider())
-        .child(field(crate::t!("gs.profile.traits"), Some(crate::t!("gs.profile.traits_desc")), trait_inputs(s)))
+        .child(field(phoenix_i18n::t!("gs.profile.traits"), Some(phoenix_i18n::t!("gs.profile.traits_desc")), trait_inputs(s)))
         .child(divider())
         .child(field(
-            crate::t!("gs.profile.description"),
-            Some(crate::t!("gs.profile.description_desc")),
-            s.areas.get("description").map(|a| super::super::area_box(a, 3).into_any_element()).unwrap_or_else(|| div().h(z(88.)).into_any_element()),
+            phoenix_i18n::t!("gs.profile.description"),
+            Some(phoenix_i18n::t!("gs.profile.description_desc")),
+            s.areas.get("description").map(|a| crate::card::area_box(a, 3).into_any_element()).unwrap_or_else(|| div().h(z(88.)).into_any_element()),
         ))
         .child(divider())
         .child(games_section(app, s, cx))
@@ -498,7 +496,7 @@ mod tests {
 
     #[test]
     fn traits_sorted_and_banner_urls() {
-        let mut s = State::new(crate::model::Id(5), 0);
+        let mut s = State::new(phoenix_model::Id(5), 0);
         s.data.insert(
             "profile",
             json!({ "traits": [

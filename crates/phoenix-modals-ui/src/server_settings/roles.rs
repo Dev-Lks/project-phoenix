@@ -11,12 +11,11 @@ use super::{
     kit::{self, Cx, labels, text},
     with_state,
 };
-use crate::{
-    actions::admin::sf,
-    app::PhoenixApp,
-    theme::{c, generated::idx, tok, z},
-    ui::controls::BtnKind,
-};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::BtnKind;
+use crate::host::sf;
+use crate::host::ModalsHost;
+use phoenix_backend::backend::Backend as _;
 
 pub const PERMS: [(&str, &[u32]); 8] = [
     ("gs.perm.s0", &[10, 4, 28, 43, 30, 7, 19, 29, 5]),
@@ -265,7 +264,7 @@ pub enum IconDraft {
 impl IconDraft {
     pub fn icon(&self) -> Option<String> {
         match self {
-            Self::File(p) => crate::ui::file_pick::data_uri(p),
+            Self::File(p) => crate::file_pick::data_uri(p),
             Self::Data(d) => Some(d.clone()),
             Self::Unicode(_) | Self::Clear => None,
         }
@@ -416,7 +415,7 @@ pub fn custom_emoji_png(id: u64) -> String {
     format!("https://cdn.discordapp.com/emojis/{id}.png?size=48")
 }
 
-pub fn pick_icon_emoji(pick: IconPick, cx: &mut Cx) {
+pub fn pick_icon_emoji<H: ModalsHost>(pick: IconPick, cx: &mut Cx<H>) {
     with_state(|s| {
         if let Some(e) = s.role.as_mut() {
             e.icon_modal = None;
@@ -429,7 +428,7 @@ pub fn pick_icon_emoji(pick: IconPick, cx: &mut Cx) {
             cx.spawn(async move |this, cx| {
                 if let Some(bytes) = task.await {
                     let _ = this.update(cx, |_, cx| {
-                        set_icon(IconDraft::Data(crate::ui::file_pick::encode(&bytes, "image/png")));
+                        set_icon(IconDraft::Data(crate::file_pick::encode(&bytes, "image/png")));
                         cx.notify();
                     });
                 }
@@ -460,53 +459,53 @@ pub fn move_role(order: &[u64], id: u64, to: usize) -> Vec<u64> {
     v
 }
 
-fn my_role_ids(app: &PhoenixApp, s: &State) -> Vec<u64> {
-    app.members.get(&s.guild).and_then(|m| m.iter().find(|m| m.user == app.me.id)).map(|m| m.roles.iter().map(|r| r.0).collect()).unwrap_or_default()
+fn my_role_ids<H: ModalsHost>(app: &H, s: &State) -> Vec<u64> {
+    app.members(s.guild).and_then(|m| m.iter().find(|m| m.user == app.me().id)).map(|m| m.roles.iter().map(|r| r.0).collect()).unwrap_or_default()
 }
 
 fn role_rank(role: &Value) -> (i64, std::cmp::Reverse<u64>) {
     (role.get("position").and_then(Value::as_i64).unwrap_or(0), std::cmp::Reverse(kit::n(role, "id")))
 }
 
-fn my_top_role<'a>(app: &PhoenixApp, s: &'a State) -> Option<&'a Value> {
+fn my_top_role<'a, H: ModalsHost>(app: &H, s: &'a State) -> Option<&'a Value> {
     let mine = my_role_ids(app, s);
     s.list("roles").iter().filter(|r| mine.contains(&kit::n(r, "id"))).max_by_key(|r| role_rank(r))
 }
 
-pub fn locked(app: &PhoenixApp, s: &State, r: &Value) -> bool {
+pub fn locked<H: ModalsHost>(app: &H, s: &State, r: &Value) -> bool {
     !is_owner(app, s) && my_top_role(app, s).is_none_or(|top| role_rank(r) >= role_rank(top))
 }
 
-fn is_owner(app: &PhoenixApp, s: &State) -> bool {
-    app.guilds.iter().find(|g| g.id == s.guild).and_then(|g| g.owner) == Some(app.me.id)
+fn is_owner<H: ModalsHost>(app: &H, s: &State) -> bool {
+    app.guilds().iter().find(|g| g.id == s.guild).and_then(|g| g.owner) == Some(app.me().id)
 }
 
-pub fn lock_reason(app: &PhoenixApp, s: &State, r: &Value) -> Option<SharedString> {
+pub fn lock_reason<H: ModalsHost>(app: &H, s: &State, r: &Value) -> Option<SharedString> {
     if kit::n(r, "id") == s.guild.0 || !locked(app, s, r) {
         return None;
     }
     Some(if my_top_role(app, s).is_some_and(|top| kit::n(top, "id") == kit::n(r, "id")) {
-        crate::t!("gs.role.lock_top")
+        phoenix_i18n::t!("gs.role.lock_top")
     } else {
-        crate::t!("gs.role.lock_higher")
+        phoenix_i18n::t!("gs.role.lock_higher")
     })
 }
 
-pub fn can_view_as(app: &PhoenixApp, s: &State, r: &Value) -> bool {
+pub fn can_view_as<H: ModalsHost>(app: &H, s: &State, r: &Value) -> bool {
     if is_owner(app, s) {
         return true;
     }
-    let perms = crate::actions::has(app, Some(s.guild), crate::actions::MANAGE_GUILD) && crate::actions::has(app, Some(s.guild), crate::actions::MANAGE_ROLES);
+    let perms = phoenix_backend::perms::has_perm(app.backend().guild_permissions(s.guild), phoenix_backend::perms::MANAGE_GUILD) && phoenix_backend::perms::has_perm(app.backend().guild_permissions(s.guild), phoenix_backend::perms::MANAGE_ROLES);
     perms && my_top_role(app, s).is_some_and(|top| role_rank(r) <= role_rank(top))
 }
 
-pub fn has_menu(app: &PhoenixApp, s: &State, r: &Value) -> bool {
+pub fn has_menu<H: ModalsHost>(app: &H, s: &State, r: &Value) -> bool {
     let id = kit::n(r, "id");
     let editable = !locked(app, s, r) && !managed_role(r) && id != s.guild.0;
-    editable || can_view_as(app, s, r) || app.prefs.synced.developer_mode
+    editable || can_view_as(app, s, r) || app.developer_mode()
 }
 
-pub fn can_drop_on(app: &PhoenixApp, s: &State, r: &Value) -> bool {
+pub fn can_drop_on<H: ModalsHost>(app: &H, s: &State, r: &Value) -> bool {
     kit::n(r, "id") != s.guild.0 && !locked(app, s, r)
 }
 
@@ -532,8 +531,8 @@ pub fn managed_role(r: &Value) -> bool {
     r.get("managed").and_then(Value::as_bool).unwrap_or(false) && !linked
 }
 
-pub fn menu_items(app: &PhoenixApp, e: &Entity<PhoenixApp>, guild: crate::model::Id, role: u64) -> Vec<crate::ui::context_menu::MenuItem> {
-    use crate::ui::context_menu::MenuItem;
+pub fn menu_items<H: ModalsHost>(app: &H, e: &Entity<H>, guild: phoenix_model::Id, role: u64) -> Vec<phoenix_ui_kit::context_menu::MenuItem> {
+    use phoenix_ui_kit::context_menu::MenuItem;
     let Some((r, names, lock, view)) = with_state(|s| {
         let r = s.list("roles").iter().find(|r| kit::n(r, "id") == role)?.clone();
         let names: Vec<String> = s.list("roles").iter().map(|r| kit::s(r, "name")).collect();
@@ -549,32 +548,32 @@ pub fn menu_items(app: &PhoenixApp, e: &Entity<PhoenixApp>, guild: crate::model:
     if editable {
         let mut name = kit::s(&r, "name");
         loop {
-            name = crate::t!("gs.role.copy_of", name = name).to_string();
+            name = phoenix_i18n::t!("gs.role.copy_of", name = name).to_string();
             if !names.contains(&name) {
                 break;
             }
         }
         let (ee, body) = (e.clone(), r.clone());
-        groups.push(vec![MenuItem::action(crate::t!("gs.role.duplicate"), Some(crate::icons::path("chat/copy")), move |_, _, cx: &mut gpui::App| {
-            let w = crate::actions::guard::GuardedWrite::duplicate_role(guild.0, &name, &body);
+        groups.push(vec![MenuItem::action(phoenix_i18n::t!("gs.role.duplicate"), Some(phoenix_theme::icons::path("chat/copy")), move |_, _, cx: &mut gpui::App| {
+            let w = phoenix_backend::guard::GuardedWrite::duplicate_role(guild.0, &name, &body);
             ee.update(cx, |a, cx| a.blocked_write(w, cx))
         })]);
     }
     if view {
         let ee = e.clone();
-        groups.push(vec![MenuItem::action(crate::t!("gs.role.view_as"), Some(crate::icons::path("chat/arrow-right")), move |_, _, cx: &mut gpui::App| {
-            ee.update(cx, |a, cx| crate::ui::view_as::start(a, guild, crate::model::Id(role), cx))
+        groups.push(vec![MenuItem::action(phoenix_i18n::t!("gs.role.view_as"), Some(phoenix_theme::icons::path("chat/arrow-right")), move |_, _, cx: &mut gpui::App| {
+            ee.update(cx, |a, cx| a.view_as(guild, phoenix_model::Id(role), cx))
         })]);
     }
-    if app.prefs.synced.developer_mode {
-        groups.push(vec![MenuItem::action(crate::t!("gs.role.copy_id"), Some(crate::icons::path("id")), move |_, _, cx: &mut gpui::App| {
+    if app.developer_mode() {
+        groups.push(vec![MenuItem::action(phoenix_i18n::t!("gs.role.copy_id"), Some(phoenix_theme::icons::path("id")), move |_, _, cx: &mut gpui::App| {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(role.to_string()))
         })]);
     }
     if editable {
         let ee = e.clone();
         let name = kit::s(&r, "name");
-        groups.push(vec![MenuItem::danger(crate::t!("common.delete"), Some(crate::icons::path("chat/trash")), move |_, w, cx: &mut gpui::App| {
+        groups.push(vec![MenuItem::danger(phoenix_i18n::t!("common.delete"), Some(phoenix_theme::icons::path("chat/trash")), move |_, w, cx: &mut gpui::App| {
             super::ask(delete_confirm(guild.0, role, &name));
             ee.update(cx, |_, cx| cx.notify());
             w.refresh();
@@ -591,20 +590,20 @@ pub fn menu_items(app: &PhoenixApp, e: &Entity<PhoenixApp>, guild: crate::model:
 }
 
 pub fn delete_confirm(guild: u64, role: u64, name: &str) -> super::Confirm {
-    let body = crate::t!("gs.role.delete_body", name = name).to_string();
+    let body = phoenix_i18n::t!("gs.role.delete_body", name = name).to_string();
     let bold = body.find(name).map(|i| i..i + name.len());
     super::Confirm {
-        title: crate::t!("gs.role.delete_title"),
+        title: phoenix_i18n::t!("gs.role.delete_title"),
         body: body.into(),
         bold,
-        confirm: crate::t!("common.delete"),
+        confirm: phoenix_i18n::t!("common.delete"),
         danger: true,
-        write: crate::actions::guard::GuardedWrite::delete_role(guild, role),
+        write: phoenix_backend::guard::GuardedWrite::delete_role(guild, role),
     }
 }
 
-fn open_role_menu(guild: crate::model::Id, role: u64, pos: gpui::Point<gpui::Pixels>, w: &mut gpui::Window) {
-    crate::ui::extra_menus::open(crate::ui::extra_menus::Target::Role { guild, role }, pos, w);
+fn open_role_menu(guild: phoenix_model::Id, role: u64, pos: gpui::Point<gpui::Pixels>, w: &mut gpui::Window) {
+    (super::hooks::get().role_menu)(guild, role, pos, w);
 }
 
 fn hsla(v: u32) -> Hsla {
@@ -630,8 +629,8 @@ pub fn is_linked_role(r: &Value) -> bool {
 }
 
 pub fn linked_badge(color: u32, size: f32) -> AnyElement {
-    let bg = if color == 0 { crate::theme::resolve(tok(idx::PRIMARY_300)) >> 8 } else { color };
-    let dark = crate::theme::resolve(tok(idx::PRIMARY_630)) >> 8;
+    let bg = if color == 0 { phoenix_theme::resolve(tok(idx::PRIMARY_300)) >> 8 } else { color };
+    let dark = phoenix_theme::resolve(tok(idx::PRIMARY_630)) >> 8;
     let fg = if white_on(bg, dark) { 0xFF_FFFF } else { dark };
     let m = size / 8.;
     div()
@@ -639,7 +638,7 @@ pub fn linked_badge(color: u32, size: f32) -> AnyElement {
         .flex_none()
         .rounded_full()
         .bg(c(bg))
-        .child(gpui::svg().path(crate::icons::path("chat/link")).m(z(m)).size(z(size - 2. * m)).text_color(c(fg)))
+        .child(gpui::svg().path(phoenix_theme::icons::path("chat/link")).m(z(m)).size(z(size - 2. * m)).text_color(c(fg)))
         .into_any_element()
 }
 
@@ -660,11 +659,11 @@ fn role_icon(guild: u64, r: &Value, size: f32) -> AnyElement {
         return gpui::img(SharedString::from(format!("https://cdn.discordapp.com/role-icons/{}/{h}.webp?size=48", kit::s(r, "id")))).size(z(size)).flex_none().into_any_element();
     }
     if let Some(e) = r.get("unicode_emoji").and_then(Value::as_str) {
-        return crate::media::emoji::emoji_element(e, size);
+        return phoenix_media::emoji::emoji_element(e, size);
     }
     let col = colors_of(r);
     let fill = if col.primary == 0 { c(tok(idx::TEXT_SUBTLE)) } else { hsla(col.primary) };
-    gpui::svg().path(crate::icons::path("settings/shield-user")).size(z(size)).flex_none().text_color(fill).into_any_element()
+    gpui::svg().path(phoenix_theme::icons::path("settings/shield-user")).size(z(size)).flex_none().text_color(fill).into_any_element()
 }
 
 pub fn has_icon(r: &Value, e: &Editor) -> bool {
@@ -686,7 +685,7 @@ fn draft_icon(guild: u64, r: &Value, e: &Editor, size: f32) -> AnyElement {
     }
     match d {
         IconDraft::File(p) => gpui::img(p.clone()).size(z(size)).flex_none().into_any_element(),
-        IconDraft::Data(uri) => match crate::ui::file_pick::decode(uri) {
+        IconDraft::Data(uri) => match crate::file_pick::decode(uri) {
             Some(img) => gpui::img(img).size(z(size)).flex_none().into_any_element(),
             None => role_icon(guild, &bare, size),
         },
@@ -694,10 +693,10 @@ fn draft_icon(guild: u64, r: &Value, e: &Editor, size: f32) -> AnyElement {
     }
 }
 
-fn pick_role_icon(a: &mut PhoenixApp, cx: &mut Cx) {
+fn pick_role_icon<H: ModalsHost>(a: &mut H, cx: &mut Cx<H>) {
     let Some(guild) = with_state(|s| s.guild) else { return };
-    if !a.backend.guild_features(guild).iter().any(|f| f == "ROLE_ICONS") {
-        crate::ui::boost_layer::open(guild);
+    if !a.backend().guild_features(guild).iter().any(|f| f == "ROLE_ICONS") {
+        (super::hooks::get().boost_layer)(guild);
         cx.notify();
         return;
     }
@@ -710,8 +709,8 @@ fn pick_role_icon(a: &mut PhoenixApp, cx: &mut Cx) {
     cx.notify();
 }
 
-fn browse_role_icon(cx: &mut Cx) {
-    crate::ui::file_pick::pick(&["png", "jpg", "jpeg"], cx, |_, path, cx| {
+fn browse_role_icon<H: ModalsHost>(cx: &mut Cx<H>) {
+    crate::file_pick::pick(&["png", "jpg", "jpeg"], cx, |_, path, cx| {
         let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         if size > ROLE_ICON_MAX_BYTES {
             with_state(|s| {
@@ -730,9 +729,9 @@ const EMPTY_ROLES_ART: &str = "https://cdn.discordapp.com/assets/content/b79820f
 
 const SPARKLES_ART: &str = "https://discord.com/assets/4c12db677c616b52.svg";
 
-pub fn icon_modal(e: &Editor, tab: IconTab, cx: &mut Cx) -> AnyElement {
+pub fn icon_modal<H: ModalsHost>(e: &Editor, tab: IconTab, cx: &mut Cx<H>) -> AnyElement {
     let ent = cx.entity();
-    let close: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| {
+    let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
         with_state(|s| {
             if let Some(e) = s.role.as_mut() {
                 e.icon_modal = None;
@@ -759,7 +758,7 @@ pub fn icon_modal(e: &Editor, tab: IconTab, cx: &mut Cx) -> AnyElement {
             .child(div().absolute().left_0().right_0().bottom(z(-1.)).h(z(2.)).rounded_t(z(2.)).when(on, |d| d.bg(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))).group_hover(group, |s| s.bg(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))))
             .when(!on, |d| d.cursor_pointer().hover(|s| s.text_color(c(tok(idx::TEXT_STRONG)))))
     };
-    let upload_tab = item(0, crate::t!("gs.role.icon_tab_upload"), IconTab::Upload).on_click(cx.listener(|_, _, _, cx| {
+    let upload_tab = item(0, phoenix_i18n::t!("gs.role.icon_tab_upload"), IconTab::Upload).on_click(cx.listener(|_, _, _, cx| {
         with_state(|s| {
             if let Some(e) = s.role.as_mut() {
                 e.icon_modal = Some(IconTab::Upload);
@@ -767,13 +766,13 @@ pub fn icon_modal(e: &Editor, tab: IconTab, cx: &mut Cx) -> AnyElement {
         });
         cx.notify();
     }));
-    let emoji_tab = item(1, crate::t!("gs.role.icon_tab_emoji"), IconTab::Emoji).on_click(cx.listener(|a, _, w, cx| {
+    let emoji_tab = item(1, phoenix_i18n::t!("gs.role.icon_tab_emoji"), IconTab::Emoji).on_click(cx.listener(|a, _, w, cx| {
         with_state(|s| {
             if let Some(e) = s.role.as_mut() {
                 e.icon_modal = Some(IconTab::Emoji);
             }
         });
-        crate::ui::pickers::open(a, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::RoleIcon, w, cx);
+        a.open_role_icon_picker(w, cx);
     }));
     let nav = div().flex_none().pt(z(16.)).pl(z(16.)).child(div().flex().border_b_1().border_color(c(tok(idx::BORDER_SUBTLE))).child(upload_tab).child(emoji_tab));
     let body = match tab {
@@ -799,11 +798,11 @@ pub fn icon_modal(e: &Editor, tab: IconTab, cx: &mut Cx) -> AnyElement {
                             .p(z(8.))
                             .rounded(z(8.))
                             .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
-                            .child(gpui::svg().path(crate::icons::path("image-plus")).size(z(40.)).text_color(c(tok(idx::TEXT_DEFAULT)))),
+                            .child(gpui::svg().path(phoenix_theme::icons::path("image-plus")).size(z(40.)).text_color(c(tok(idx::TEXT_DEFAULT)))),
                     ),
             )
-            .child(div().pt(z(24.)).pb(z(10.)).text_size(z(16.)).line_height(z(20.)).child(crate::t!("gs.role.icon_upload_info")))
-            .child(crate::ui::controls::button("ss-role-icon-browse", crate::t!("gs.role.icon_browse"), BtnKind::Primary).on_click(cx.listener(|_, _, _, cx| browse_role_icon(cx))))
+            .child(div().pt(z(24.)).pb(z(10.)).text_size(z(16.)).line_height(z(20.)).child(phoenix_i18n::t!("gs.role.icon_upload_info")))
+            .child(phoenix_ui_kit::controls::button("ss-role-icon-browse", phoenix_i18n::t!("gs.role.icon_browse"), BtnKind::Primary).on_click(cx.listener(|_, _, _, cx| browse_role_icon(cx))))
             .when(e.icon_too_big, |d| {
                 d.child(
                     div()
@@ -813,17 +812,17 @@ pub fn icon_modal(e: &Editor, tab: IconTab, cx: &mut Cx) -> AnyElement {
                         .text_size(z(14.))
                         .line_height(z(20.))
                         .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
-                        .child(crate::t!("gs.role.icon_too_big")),
+                        .child(phoenix_i18n::t!("gs.role.icon_too_big")),
                 )
             })
             .into_any_element(),
-        IconTab::Emoji => div().relative().w(gpui::px(crate::ui::pickers::PICKER_W)).h(gpui::px(crate::ui::pickers::PICKER_H_NO_TABS)).child(crate::ui::pickers::embed_anchor_probe()).into_any_element(),
+        IconTab::Emoji => div().relative().w(gpui::px(super::hooks::get().picker_w)).h(gpui::px(super::hooks::get().picker_h_no_tabs)).child((super::hooks::get().embed_anchor_probe)()).into_any_element(),
     };
     let width = if tab == IconTab::Emoji { None } else { Some(z(424.)) };
     let card = div()
         .id("ss-role-icon-modal")
         .occlude()
-        .when_some(width, |d, w| d.w(w).h(z(47.) + gpui::px(crate::ui::pickers::PICKER_H_NO_TABS)))
+        .when_some(width, |d, w| d.w(w).h(z(47.) + gpui::px(super::hooks::get().picker_h_no_tabs)))
         .rounded(z(8.))
         .overflow_hidden()
         .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
@@ -834,14 +833,14 @@ pub fn icon_modal(e: &Editor, tab: IconTab, cx: &mut Cx) -> AnyElement {
         .flex_col()
         .child(nav)
         .child(body);
-    crate::ui::modal::frame("ss-role-icon-backdrop", close, card)
+    phoenix_ui_kit::modal::frame("ss-role-icon-backdrop", close, card)
 }
 
-pub fn open_role(id: u64, a: &mut PhoenixApp, cx: &mut Cx) {
+pub fn open_role<H: ModalsHost>(id: u64, a: &mut H, cx: &mut Cx<H>) {
     open_editor(id, false, false, a, cx);
 }
 
-fn open_editor(id: u64, everyone: bool, members_tab: bool, a: &mut PhoenixApp, cx: &mut Cx) {
+fn open_editor<H: ModalsHost>(id: u64, everyone: bool, members_tab: bool, a: &mut H, cx: &mut Cx<H>) {
     let need = with_state(|s| {
         let r = s.list("roles").iter().find(|r| kit::n(r, "id") == id).cloned()?;
         let fresh = Editor::new(&r, everyone);
@@ -876,7 +875,7 @@ fn open_editor(id: u64, everyone: bool, members_tab: bool, a: &mut PhoenixApp, c
     cx.notify();
 }
 
-pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn list<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let q = kit::input_value(s.inputs.get("role_search"), cx).to_lowercase();
     let roles = sorted_roles(s);
     let counts = s.get("counts").cloned().unwrap_or(Value::Null);
@@ -897,24 +896,24 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .cursor_pointer()
         .flex()
         .items_center()
-        .child(div().size(z(32.)).flex_none().rounded_full().bg(c(tok(idx::BACKGROUND_BASE_LOWEST))).flex().items_center().justify_center().child(gpui::svg().path(crate::icons::path("members")).size(z(20.)).text_color(c(tok(idx::TEXT_SUBTLE)))))
+        .child(div().size(z(32.)).flex_none().rounded_full().bg(c(tok(idx::BACKGROUND_BASE_LOWEST))).flex().items_center().justify_center().child(gpui::svg().path(phoenix_theme::icons::path("members")).size(z(20.)).text_color(c(tok(idx::TEXT_SUBTLE)))))
         .child(
             div()
                 .ml(z(16.))
                 .flex_1()
                 .flex()
                 .flex_col()
-                .child(text(crate::t!("gs.roles.default"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_SUBTLE).mb(z(4.)))
-                .child(text(crate::t!("gs.roles.default_desc"), 12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE)),
+                .child(text(phoenix_i18n::t!("gs.roles.default"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_SUBTLE).mb(z(4.)))
+                .child(text(phoenix_i18n::t!("gs.roles.default_desc"), 12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE)),
         )
-        .child(gpui::svg().path(crate::icons::path("chevron-right")).size(z(24.)).text_color(c(tok(idx::ICON_SUBTLE))))
+        .child(gpui::svg().path(phoenix_theme::icons::path("chevron-right")).size(z(24.)).text_color(c(tok(idx::ICON_SUBTLE))))
         .on_click(cx.listener(move |a, _, _, cx| open_editor(everyone, true, false, a, cx)));
     if roles.is_empty() {
         return div()
             .flex()
             .flex_col()
             .pb(z(80.))
-            .child(kit::h2(crate::t!("modview.roles")))
+            .child(kit::h2(phoenix_i18n::t!("modview.roles")))
             .child(
                 div()
                     .flex()
@@ -922,10 +921,10 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .items_center()
                     .text_center()
                     .child(gpui::img(EMPTY_ROLES_ART).mt(z(12.)).mb(z(32.)).w(z(288.)).h(z(192.)))
-                    .child(text(crate::t!("gs.roles.empty_title"), 24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG))
-                    .child(text(crate::t!("gs.roles.desc"), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT).mt(z(8.)))
-                    .child(crate::ui::controls::button("ss-role-create-empty", crate::t!("gs.roles.create"), BtnKind::Primary).mt(z(16.)).on_click(cx.listener(move |a, _, _, cx| {
-                        let w = crate::actions::guard::GuardedWrite::create_role(guild, &crate::t!("gs.roles.new_name"));
+                    .child(text(phoenix_i18n::t!("gs.roles.empty_title"), 24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG))
+                    .child(text(phoenix_i18n::t!("gs.roles.desc"), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT).mt(z(8.)))
+                    .child(phoenix_ui_kit::controls::button("ss-role-create-empty", phoenix_i18n::t!("gs.roles.create"), BtnKind::Primary).mt(z(16.)).on_click(cx.listener(move |a, _, _, cx| {
+                        let w = phoenix_backend::guard::GuardedWrite::create_role(guild, &phoenix_i18n::t!("gs.roles.new_name"));
                         a.blocked_write(w, cx);
                     }))),
             )
@@ -939,8 +938,8 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .items_center()
         .gap(z(16.))
         .child(kit::search_box(s.inputs.get("role_search")).flex_1())
-        .child(kit::btn_sm("ss-role-create", crate::t!("gs.roles.create"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| {
-            let w = crate::actions::guard::GuardedWrite::create_role(guild, &crate::t!("gs.roles.new_name"));
+        .child(kit::btn_sm("ss-role-create", phoenix_i18n::t!("gs.roles.create"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| {
+            let w = phoenix_backend::guard::GuardedWrite::create_role(guild, &phoenix_i18n::t!("gs.roles.new_name"));
             a.blocked_write(w, cx);
         })));
     let help = div()
@@ -950,8 +949,8 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .text_size(z(14.))
         .line_height(z(18.))
         .text_color(c(tok(idx::TEXT_DEFAULT)))
-        .child(crate::t!("gs.roles.help"))
-        .child(div().text_color(c(tok(idx::TEXT_LINK))).child(crate::t!("gs.roles.help_link")));
+        .child(phoenix_i18n::t!("gs.roles.help"))
+        .child(div().text_color(c(tok(idx::TEXT_LINK))).child(phoenix_i18n::t!("gs.roles.help_link")));
     let shown: Vec<&Value> = roles.iter().filter(|r| q.is_empty() || kit::s(r, "name").to_lowercase().contains(&q)).collect();
     let header = div()
         .ml(z(-32.))
@@ -960,8 +959,8 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .mb(z(8.))
         .flex()
         .child(div().w(z(32.)).flex_none())
-        .child(text(crate::t!("gs.roles.count", n = roles.len()), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).w(z(273.)))
-        .child(div().ml(z(16.)).w(z(112.)).flex().justify_end().child(text(crate::t!("gs.roles.members"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT)));
+        .child(text(phoenix_i18n::t!("gs.roles.count", n = roles.len()), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).w(z(273.)))
+        .child(div().ml(z(16.)).w(z(112.)).flex().justify_end().child(text(phoenix_i18n::t!("gs.roles.members"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT)));
     let drag = s.drag.as_ref().map(|d| (d.id, d.over));
     let order: Vec<u64> = roles.iter().map(|r| kit::n(r, "id")).collect();
     let searching = !q.is_empty();
@@ -1004,7 +1003,7 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .p(z(8.))
                     .invisible()
                     .when(!lock && !searching && drag.is_none(), |d| d.group_hover(group.clone(), |s| s.visible()))
-                    .child(gpui::svg().path(crate::icons::path("server/drag")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+                    .child(gpui::svg().path(phoenix_theme::icons::path("server/drag")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
                     .when(!lock && !searching, |d| {
                         d.on_mouse_down(gpui::MouseButton::Left, cx.listener(move |_, _, _, cx| {
                             with_state(|s| s.drag = Some(Drag { id, over: i }));
@@ -1022,7 +1021,7 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .child(if is_linked_role(r) { div().mr(z(10.)).child(linked_badge(colors_of(r).primary, 24.)) } else { div().mr(z(8.)).child(role_icon(s.guild.0, r, 24.)) })
                     .child(text(kit::s(r, "name"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG).truncate().min_w_0())
                     .when_some(reason, |d, tip| {
-                        d.child(div().id(("ss-role-lock", id as usize)).ml(z(4.)).flex_none().tooltip(crate::ui::tooltip::tip(tip)).child(gpui::svg().path(crate::icons::path("lock")).size(z(16.)).text_color(c(tok(idx::TEXT_MUTED)))))
+                        d.child(div().id(("ss-role-lock", id as usize)).ml(z(4.)).flex_none().tooltip(phoenix_ui_kit::tooltip::tip(tip)).child(gpui::svg().path(phoenix_theme::icons::path("lock")).size(z(16.)).text_color(c(tok(idx::TEXT_MUTED)))))
                     }),
             )
             .child(
@@ -1038,8 +1037,8 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
                     .hover(|s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
                     .child(text(count.to_string(), 16., 20., FontWeight::NORMAL, idx::INTERACTIVE_TEXT_DEFAULT))
-                    .child(gpui::svg().path(crate::icons::path("user")).size(z(20.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
-                    .tooltip(crate::ui::tooltip::tip(crate::t!("gs.roles.view_members")))
+                    .child(gpui::svg().path(phoenix_theme::icons::path("user")).size(z(20.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+                    .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs.roles.view_members")))
                     .on_click(cx.listener(move |a, _, _, cx| {
                         cx.stop_propagation();
                         open_editor(id, false, true, a, cx)
@@ -1052,11 +1051,11 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .flex()
                     .justify_end()
                     .gap(z(8.))
-                    .child(kit::icon_btn(("ss-role-edit", id as usize), if lock { "chat/eye" } else { "pen" }, 40., 20., false).tooltip(crate::ui::tooltip::tip(if lock { crate::t!("gs.roles.view") } else { crate::t!("gs.roles.edit") })))
+                    .child(kit::icon_btn(("ss-role-edit", id as usize), if lock { "chat/eye" } else { "pen" }, 40., 20., false).tooltip(phoenix_ui_kit::tooltip::tip(if lock { phoenix_i18n::t!("gs.roles.view") } else { phoenix_i18n::t!("gs.roles.edit") })))
                     .child(if menu {
-                        kit::icon_btn(("ss-role-more", id as usize), "more-horizontal", 40., 20., false).tooltip(crate::ui::tooltip::tip(crate::t!("gs.roles.more"))).on_click(move |ev, w, cx| {
+                        kit::icon_btn(("ss-role-more", id as usize), "more-horizontal", 40., 20., false).tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs.roles.more"))).on_click(move |ev, w, cx| {
                             cx.stop_propagation();
-                            open_role_menu(crate::model::Id(guild), id, ev.position(), w)
+                            open_role_menu(phoenix_model::Id(guild), id, ev.position(), w)
                         })
                     } else {
                         kit::icon_btn(("ss-role-more", id as usize), "more-horizontal", 40., 20., false).opacity(0.5).cursor_not_allowed()
@@ -1065,7 +1064,7 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
             .when(menu, |d| {
                 d.on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
                     cx.stop_propagation();
-                    open_role_menu(crate::model::Id(guild), id, ev.position, w)
+                    open_role_menu(phoenix_model::Id(guild), id, ev.position, w)
                 })
             })
             .when(is_src, |d| d.child(div().absolute().inset_0().rounded(z(4.)).bg(c(tok(idx::BACKGROUND_BASE_LOW))).child(div().size_full().rounded(z(4.)).bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))))))
@@ -1110,15 +1109,15 @@ pub fn list(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .items_center()
                 .text_color(c(tok(idx::TEXT_MUTED)))
                 .child(div().w(z(32.)).flex_none())
-                .child(gpui::svg().path(crate::icons::path("members")).size(z(24.)).text_color(c(tok(idx::TEXT_MUTED))))
-                .child(text(crate::t!("gs.roles.none"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_MUTED).ml(z(8.))),
+                .child(gpui::svg().path(phoenix_theme::icons::path("members")).size(z(24.)).text_color(c(tok(idx::TEXT_MUTED))))
+                .child(text(phoenix_i18n::t!("gs.roles.none"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_MUTED).ml(z(8.))),
         );
     }
     div()
         .flex()
         .flex_col()
-        .child(kit::h2(crate::t!("menu.gs.roles")))
-        .child(text(crate::t!("gs.roles.desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).mb(z(16.)))
+        .child(kit::h2(phoenix_i18n::t!("menu.gs.roles")))
+        .child(text(phoenix_i18n::t!("gs.roles.desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).mb(z(16.)))
         .child(default_card)
         .child(search)
         .child(help)
@@ -1153,7 +1152,7 @@ fn drop_role(s: &mut State, order: &[u64]) {
     s.role_order = (next != base).then_some(next);
 }
 
-fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
+fn side<H: ModalsHost>(app: &H, s: &State, cur: u64, cx: &mut Cx<H>) -> AnyElement {
     let roles = sorted_roles(s);
     let mut list = div().flex().flex_col();
     let mut all: Vec<Value> = roles;
@@ -1191,7 +1190,7 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
                 .when(!on, |d| d.hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))))
                 .child(div().mx(z(4.)).child(if is_linked_role(&r) { linked_badge(colors_of(&r).primary, 12.) } else { circle(&colors_of(&r), 12.) }))
                 .when_some(reason, |d, tip| {
-                    d.child(div().id(("ss-role-side-lock", id as usize)).ml(z(4.)).flex_none().tooltip(crate::ui::tooltip::tip(tip)).child(gpui::svg().path(crate::icons::path("lock")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))))
+                    d.child(div().id(("ss-role-side-lock", id as usize)).ml(z(4.)).flex_none().tooltip(phoenix_ui_kit::tooltip::tip(tip)).child(gpui::svg().path(phoenix_theme::icons::path("lock")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))))
                 })
                 .child(text(kit::s(&r, "name"), 14., 18., FontWeight::MEDIUM, if everyone { idx::TEXT_STRONG } else { idx::INTERACTIVE_TEXT_ACTIVE }).truncate().min_w_0())
                 .when_some(drop_edge(src, over_ix, i), |d, before| d.child(drop_bar(before, (0., 0.))))
@@ -1263,8 +1262,8 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
                         .flex()
                         .items_center()
                         .cursor_pointer()
-                        .child(gpui::svg().path(crate::icons::path("nav/back")).size(z(24.)).text_color(c(tok(idx::TEXT_DEFAULT))))
-                        .child(text(crate::t!("gs.role.back"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).ml(z(8.)))
+                        .child(gpui::svg().path(phoenix_theme::icons::path("nav/back")).size(z(24.)).text_color(c(tok(idx::TEXT_DEFAULT))))
+                        .child(text(phoenix_i18n::t!("gs.role.back"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).ml(z(8.)))
                         .on_click(cx.listener(|_, _, _, cx| {
                             with_state(|s| {
                                 park_draft(s, cx);
@@ -1276,8 +1275,8 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
                     div()
                         .id("ss-role-side-create")
                         .cursor_pointer()
-                        .tooltip(crate::ui::tooltip::tip(crate::t!("gs.roles.create")))
-                        .child(gpui::svg().path(crate::icons::path("plus")).size(z(20.)).text_color(c(tok(idx::TEXT_STRONG))))
+                        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs.roles.create")))
+                        .child(gpui::svg().path(phoenix_theme::icons::path("plus")).size(z(20.)).text_color(c(tok(idx::TEXT_STRONG))))
                         .on_click(cx.listener(move |a, _, _, cx| {
                             with_state(|s| {
                                 if let Some(e) = s.role.as_mut()
@@ -1286,7 +1285,7 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
                                     e.tab = Tab::Display;
                                 }
                             });
-                            let w = crate::actions::guard::GuardedWrite::create_role(guild.0, &crate::t!("gs.roles.new_name"));
+                            let w = phoenix_backend::guard::GuardedWrite::create_role(guild.0, &phoenix_i18n::t!("gs.roles.new_name"));
                             a.blocked_write(w, cx);
                         })),
                 ),
@@ -1295,16 +1294,16 @@ fn side(app: &PhoenixApp, s: &State, cur: u64, cx: &mut Cx) -> AnyElement {
         .into_any_element()
 }
 
-fn tabs(e: &Editor, cx: &mut Cx) -> AnyElement {
+fn tabs<H: ModalsHost>(e: &Editor, cx: &mut Cx<H>) -> AnyElement {
     let count = e.members.as_ref().map_or(0, Vec::len);
     let items: Vec<(Tab, SharedString)> = if e.everyone {
-        vec![(Tab::Permissions, crate::t!("gs.role.tab_perms"))]
+        vec![(Tab::Permissions, phoenix_i18n::t!("gs.role.tab_perms"))]
     } else {
         vec![
-            (Tab::Display, crate::t!("gs.role.tab_display")),
-            (Tab::Permissions, crate::t!("gs.role.tab_perms")),
-            (Tab::Links, crate::t!("gs.role.tab_links")),
-            (Tab::Members, crate::t!("gs.role.tab_members", n = count)),
+            (Tab::Display, phoenix_i18n::t!("gs.role.tab_display")),
+            (Tab::Permissions, phoenix_i18n::t!("gs.role.tab_perms")),
+            (Tab::Links, phoenix_i18n::t!("gs.role.tab_links")),
+            (Tab::Members, phoenix_i18n::t!("gs.role.tab_members", n = count)),
         ]
     };
     let mut bar = div().mt(z(16.)).mb(z(-2.)).flex().border_b_1().border_color(c(tok(idx::BORDER_SUBTLE)));
@@ -1392,23 +1391,23 @@ impl PermCtx {
     }
 }
 
-fn perm_ctx(app: &PhoenixApp, s: &State, e: &Editor) -> PermCtx {
+fn perm_ctx<H: ModalsHost>(app: &H, s: &State, e: &Editor) -> PermCtx {
     let roles = s.list("roles").to_vec();
     let lock = roles.iter().find(|r| kit::n(r, "id") == e.id).is_some_and(|r| !e.everyone && locked(app, s, r));
     PermCtx { owner: is_owner(app, s), guild: s.guild.0, role: e.id, roles, mine: my_role_ids(app, s), locked: lock }
 }
 
-fn perm_row(bit: u32, on: bool, block: Option<&'static str>, locked: bool, cx: &mut Cx) -> AnyElement {
+fn perm_row<H: ModalsHost>(bit: u32, on: bool, block: Option<&'static str>, locked: bool, cx: &mut Cx<H>) -> AnyElement {
     let off = locked || block.is_some();
     let row = div()
         .id(("ss-perm", bit as usize))
         .flex()
         .gap(z(24.))
-        .when(!off, |d| d.cursor_pointer().group(crate::ui::controls::SWITCH_ROW))
-        .child(labels(crate::t!(&format!("gs.perm.p{bit}")), Some(crate::t!(&format!("gs.perm.p{bit}_desc")))).flex_1());
-    let sw = div().id(("ss-perm-swrap", bit as usize)).flex_none().child(crate::ui::controls::switch(("ss-perm-sw", bit as usize), on));
+        .when(!off, |d| d.cursor_pointer().group(phoenix_ui_kit::controls::SWITCH_ROW))
+        .child(labels(phoenix_i18n::t!(&format!("gs.perm.p{bit}")), Some(phoenix_i18n::t!(&format!("gs.perm.p{bit}_desc")))).flex_1());
+    let sw = div().id(("ss-perm-swrap", bit as usize)).flex_none().child(phoenix_ui_kit::controls::switch(("ss-perm-sw", bit as usize), on));
     let sw = match block.filter(|_| !locked) {
-        Some(k) => sw.opacity(0.5).cursor_not_allowed().tooltip(crate::ui::tooltip::tip(crate::t!(k))),
+        Some(k) => sw.opacity(0.5).cursor_not_allowed().tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(k))),
         None if locked => sw.opacity(0.5).cursor_not_allowed(),
         None => sw,
     };
@@ -1428,19 +1427,19 @@ fn perm_row(bit: u32, on: bool, block: Option<&'static str>, locked: bool, cx: &
 }
 
 pub fn perm_matches(bit: u32, q: &str) -> bool {
-    q.is_empty() || crate::t!(&format!("gs.perm.p{bit}")).to_lowercase().contains(q) || crate::t!(&format!("gs.perm.p{bit}_desc")).to_lowercase().contains(q)
+    q.is_empty() || phoenix_i18n::t!(&format!("gs.perm.p{bit}")).to_lowercase().contains(q) || phoenix_i18n::t!(&format!("gs.perm.p{bit}_desc")).to_lowercase().contains(q)
 }
 
-fn permissions(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
+fn permissions<H: ModalsHost>(app: &H, s: &State, e: &Editor, cx: &mut Cx<H>) -> AnyElement {
     let q = kit::input_value(e.perm_search.as_ref(), cx).trim_start().to_lowercase();
     let pc = perm_ctx(app, s, e);
     let clear_off = pc.clear_disabled(e.perms);
     let clear_tip = pc.clear_block();
     let clear = disabled_when(
-        div().id("ss-perm-clear").cursor_pointer().child(text(crate::t!("gs.role.clear_perms"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_LINK)),
+        div().id("ss-perm-clear").cursor_pointer().child(text(phoenix_i18n::t!("gs.role.clear_perms"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_LINK)),
         clear_off,
     )
-    .when_some(clear_tip, |d, k| d.tooltip(crate::ui::tooltip::tip(crate::t!(k))))
+    .when_some(clear_tip, |d, k| d.tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(k))))
     .on_click(cx.listener(move |_, _, _, cx| {
         if clear_off {
             return;
@@ -1456,12 +1455,12 @@ fn permissions(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyEleme
     let sections: Vec<(&str, Vec<u32>)> = PERMS.iter().map(|(t, bits)| (*t, bits.iter().copied().filter(|b| perm_matches(*b, &q)).collect::<Vec<u32>>())).filter(|(_, b)| !b.is_empty()).collect();
     if sections.is_empty() {
         return col
-            .child(div().mt(z(32.)).flex().justify_center().child(text(crate::t!("gs.role.perm_none_found"), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED)))
+            .child(div().mt(z(32.)).flex().justify_center().child(text(phoenix_i18n::t!("gs.role.perm_none_found"), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED)))
             .into_any_element();
     }
     col = col.child(div().mt(z(32.)).flex().justify_end().child(clear));
     for (si, (title, shown)) in sections.iter().enumerate() {
-        let mut fs = div().flex().flex_col().when(si > 0, |d| d.mt(z(56.))).when(si == 0, |d| d.mt(z(-18.))).child(text(crate::t!(title), 20., 24., FontWeight::MEDIUM, idx::TEXT_STRONG).mb(z(12.)));
+        let mut fs = div().flex().flex_col().when(si > 0, |d| d.mt(z(56.))).when(si == 0, |d| d.mt(z(-18.))).child(text(phoenix_i18n::t!(title), 20., 24., FontWeight::MEDIUM, idx::TEXT_STRONG).mb(z(12.)));
         for (j, b) in shown.iter().enumerate() {
             if j > 0 {
                 fs = fs.child(div().my(z(24.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))));
@@ -1489,15 +1488,15 @@ fn preview_icon(guild: u64, role: &Value, e: &Editor, size: f32) -> AnyElement {
     if has_icon(role, e) {
         return draft_icon(guild, role, e, size);
     }
-    let src = if crate::theme::is_light() { DEFAULT_ROLE_ICON_LIGHT } else { DEFAULT_ROLE_ICON_DARK };
+    let src = if phoenix_theme::is_light() { DEFAULT_ROLE_ICON_LIGHT } else { DEFAULT_ROLE_ICON_DARK };
     gpui::img(SharedString::new_static(src)).size(z(size)).flex_none().into_any_element()
 }
 
-fn style_card(i: usize, style: Style, label: SharedString, guild: u64, role: &Value, e: &Editor, cx: &mut Cx) -> AnyElement {
+fn style_card<H: ModalsHost>(i: usize, style: Style, label: SharedString, guild: u64, role: &Value, e: &Editor, cx: &mut Cx<H>) -> AnyElement {
     let on = style_of(&e.colors) == style;
     let preset = style_preset(style);
     let name: AnyElement = match preview_stops(&preset) {
-        Some(st) => crate::fonts::name_text_with("Wumpus".into(), None, 16., Some(st)),
+        Some(st) => (super::hooks::get().name_text)("Wumpus".into(), 16., Some(st)),
         None => text("Wumpus", 16., 22., FontWeight::MEDIUM, idx::TEXT_STRONG).text_color(c(preset.primary)).into_any_element(),
     };
     let now = chrono::Local::now().format("%H:%M").to_string();
@@ -1526,7 +1525,7 @@ fn style_card(i: usize, style: Style, label: SharedString, guild: u64, role: &Va
                         .child(div().ml(z(4.)).child(preview_icon(guild, role, e, 20.)))
                         .child(div().ml(z(4.)).text_size(z(12.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_MUTED))).child(now)),
                 )
-                .child(div().mt(z(0.8)).w_full().text_center().text_size(z(16.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(crate::t!("gs.role.preview_msg"))),
+                .child(div().mt(z(0.8)).w_full().text_center().text_size(z(16.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(phoenix_i18n::t!("gs.role.preview_msg"))),
         )
         .child(gpui::img(SharedString::new_static(WUMPUS_AVATAR)).absolute().left(z(12.)).top(z(14.)).size(z(40.)).rounded_full())
         .child(
@@ -1577,7 +1576,7 @@ fn style_card(i: usize, style: Style, label: SharedString, guild: u64, role: &Va
         .into_any_element()
 }
 
-fn swatch(id: (&'static str, usize), bg: gpui::Background, on: bool, set: RoleColors, cx: &mut Cx) -> AnyElement {
+fn swatch<H: ModalsHost>(id: (&'static str, usize), bg: gpui::Background, on: bool, set: RoleColors, cx: &mut Cx<H>) -> AnyElement {
     div()
         .id(id)
         .w(z(40.))
@@ -1597,7 +1596,7 @@ fn swatch(id: (&'static str, usize), bg: gpui::Background, on: bool, set: RoleCo
         .into_any_element()
 }
 
-fn color_picker(e: &Editor, cx: &mut Cx) -> AnyElement {
+fn color_picker<H: ModalsHost>(e: &Editor, cx: &mut Cx<H>) -> AnyElement {
     let style = style_of(&e.colors);
     let custom_bg: gpui::Background = match style {
         Style::Gradient => gpui::linear_gradient(90., gpui::linear_color_stop(c(e.colors.primary), 0.), gpui::linear_color_stop(c(e.colors.secondary.unwrap_or(e.colors.primary)), 1.)),
@@ -1611,7 +1610,7 @@ fn color_picker(e: &Editor, cx: &mut Cx) -> AnyElement {
             .flex()
             .items_center()
             .justify_center()
-            .child(div().size(z(32.)).rounded_full().bg(c(col)).flex().items_center().justify_center().child(gpui::svg().path(crate::icons::path("server/dropper")).size(z(14.)).text_color(gpui::white())))
+            .child(div().size(z(32.)).rounded_full().bg(c(col)).flex().items_center().justify_center().child(gpui::svg().path(phoenix_theme::icons::path("server/dropper")).size(z(14.)).text_color(gpui::white())))
     };
     let custom = div()
         .w(z(154.))
@@ -1656,17 +1655,17 @@ fn required(label: SharedString) -> gpui::Div {
     div().flex().gap(z(4.)).child(text(label, 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(text("*", 16., 20., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL))
 }
 
-fn display(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
+fn display<H: ModalsHost>(app: &H, s: &State, e: &Editor, cx: &mut Cx<H>) -> AnyElement {
     let _ = app;
     let role = s.list("roles").iter().find(|r| kit::n(r, "id") == e.id).cloned().unwrap_or(Value::Null);
     let hoist = div()
         .id("ss-role-hoist")
         .flex()
         .gap(z(24.))
-        .group(crate::ui::controls::SWITCH_ROW)
+        .group(phoenix_ui_kit::controls::SWITCH_ROW)
         .cursor_pointer()
-        .child(labels(crate::t!("gs.role.hoist"), None).flex_1())
-        .child(crate::ui::controls::switch("ss-role-hoist-sw", e.hoist))
+        .child(labels(phoenix_i18n::t!("gs.role.hoist"), None).flex_1())
+        .child(phoenix_ui_kit::controls::switch("ss-role-hoist-sw", e.hoist))
         .on_click(cx.listener(|_, _, _, cx| {
             with_state(|s| {
                 if let Some(e) = s.role.as_mut() {
@@ -1679,10 +1678,10 @@ fn display(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
         .id("ss-role-mention")
         .flex()
         .gap(z(24.))
-        .group(crate::ui::controls::SWITCH_ROW)
+        .group(phoenix_ui_kit::controls::SWITCH_ROW)
         .cursor_pointer()
-        .child(labels(crate::t!("gs.role.mention"), Some(crate::t!("gs.role.mention_desc"))).flex_1())
-        .child(crate::ui::controls::switch("ss-role-mention-sw", e.mention))
+        .child(labels(phoenix_i18n::t!("gs.role.mention"), Some(phoenix_i18n::t!("gs.role.mention_desc"))).flex_1())
+        .child(phoenix_ui_kit::controls::switch("ss-role-mention-sw", e.mention))
         .on_click(cx.listener(|_, _, _, cx| {
             with_state(|s| {
                 if let Some(e) = s.role.as_mut() {
@@ -1695,19 +1694,19 @@ fn display(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .child(div().mt(z(16.)).flex().flex_col().child(required(crate::t!("gs.role.name")).mb(z(8.))).children(e.name.as_ref().map(super::super::input_box)))
+        .child(div().mt(z(16.)).flex().flex_col().child(required(phoenix_i18n::t!("gs.role.name")).mb(z(8.))).children(e.name.as_ref().map(crate::card::input_box)))
         .child(line())
-        .child(text(crate::t!("gs.role.style"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG).mb(z(8.)))
+        .child(text(phoenix_i18n::t!("gs.role.style"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG).mb(z(8.)))
         .child(
             div()
                 .pb(z(8.))
                 .flex()
                 .gap(z(8.))
-                .child(style_card(0, Style::Solid, crate::t!("gs.role.style_solid"), s.guild.0, &role, e, cx))
-                .child(style_card(1, Style::Gradient, crate::t!("gs.role.style_gradient"), s.guild.0, &role, e, cx))
-                .child(style_card(2, Style::Holographic, crate::t!("gs.role.style_holo"), s.guild.0, &role, e, cx)),
+                .child(style_card(0, Style::Solid, phoenix_i18n::t!("gs.role.style_solid"), s.guild.0, &role, e, cx))
+                .child(style_card(1, Style::Gradient, phoenix_i18n::t!("gs.role.style_gradient"), s.guild.0, &role, e, cx))
+                .child(style_card(2, Style::Holographic, phoenix_i18n::t!("gs.role.style_holo"), s.guild.0, &role, e, cx)),
         )
-        .child(div().mt(z(24.)).flex().flex_col().child(required(crate::t!("gs.role.color")).mb(z(4.))).child(text(crate::t!("gs.role.color_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).mb(z(8.))).child(color_picker(e, cx)))
+        .child(div().mt(z(24.)).flex().flex_col().child(required(phoenix_i18n::t!("gs.role.color")).mb(z(4.))).child(text(phoenix_i18n::t!("gs.role.color_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).mb(z(8.))).child(color_picker(e, cx)))
         .child(
             div()
                 .mt(z(16.))
@@ -1718,7 +1717,7 @@ fn display(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
                         .flex()
                         .items_center()
                         .gap(z(8.))
-                        .child(text(crate::t!("gs.role.icon"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG))
+                        .child(text(phoenix_i18n::t!("gs.role.icon"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG))
                         .child(
                             div()
                                 .px(z(6.))
@@ -1727,11 +1726,11 @@ fn display(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
                                 .flex()
                                 .items_center()
                                 .gap(z(4.))
-                                .child(gpui::svg().path(crate::icons::path("boost")).size(z(14.)).text_color(c(0xFF73FA)))
-                                .child(text(crate::t!("gs.role.unlocked"), 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT)),
+                                .child(gpui::svg().path(phoenix_theme::icons::path("boost")).size(z(14.)).text_color(c(0xFF73FA)))
+                                .child(text(phoenix_i18n::t!("gs.role.unlocked"), 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT)),
                         ),
                 )
-                .child(text(crate::t!("gs.role.icon_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).mt(z(8.)))
+                .child(text(phoenix_i18n::t!("gs.role.icon_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).mt(z(8.)))
                 .child(
                     div()
                         .mt(z(16.))
@@ -1739,9 +1738,9 @@ fn display(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
                         .items_center()
                         .gap(z(16.))
                         .child(div().size(z(80.)).flex_none().rounded(z(8.)).bg(c(tok(idx::BACKGROUND_BASE_LOWEST))).flex().items_center().justify_center().child(draft_icon(s.guild.0, &role, e, 40.)))
-                        .child(crate::ui::controls::button("ss-role-icon-pick", crate::t!("gs.role.icon_pick"), BtnKind::Primary).on_click(cx.listener(|a, _, _, cx| pick_role_icon(a, cx))))
+                        .child(phoenix_ui_kit::controls::button("ss-role-icon-pick", phoenix_i18n::t!("gs.role.icon_pick"), BtnKind::Primary).on_click(cx.listener(|a, _, _, cx| pick_role_icon(a, cx))))
                         .when(has_icon(&role, e), |d| {
-                            d.child(kit::critical_secondary("ss-role-icon-remove", crate::t!("gs.role.icon_remove")).h(z(40.)).px(z(16.)).on_click(cx.listener(|_, _, _, cx| {
+                            d.child(kit::critical_secondary("ss-role-icon-remove", phoenix_i18n::t!("gs.role.icon_remove")).h(z(40.)).px(z(16.)).on_click(cx.listener(|_, _, _, cx| {
                                 with_state(|s| {
                                     if let Some(e) = s.role.as_mut() {
                                         e.icon = Some(IconDraft::Clear);
@@ -1762,17 +1761,17 @@ fn display(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
             div()
                 .flex()
                 .flex_col()
-                .child(labels(crate::t!("gs.role.view_as"), Some(crate::t!("gs.role.view_as_desc"))))
-                .child(div().mt(z(8.)).flex().child(kit::btn_sm("ss-role-view-as", crate::t!("gs.role.view_as"), BtnKind::Secondary).on_click({
+                .child(labels(phoenix_i18n::t!("gs.role.view_as"), Some(phoenix_i18n::t!("gs.role.view_as_desc"))))
+                .child(div().mt(z(8.)).flex().child(kit::btn_sm("ss-role-view-as", phoenix_i18n::t!("gs.role.view_as"), BtnKind::Secondary).on_click({
                     let (guild, role) = (s.guild, e.id);
-                    cx.listener(move |a, _, _, cx| crate::ui::view_as::start(a, guild, crate::model::Id(role), cx))
+                    cx.listener(move |a, _, _, cx| a.view_as(guild, phoenix_model::Id(role), cx))
                 }))),
         )
         .into_any_element()
 }
 
-pub static PREVIEW_THEMES: [(&[u32; crate::theme::generated::COLOR_COUNT], bool); 4] =
-    [(&crate::theme::generated::ASH, false), (&crate::theme::generated::DARK, false), (&crate::theme::generated::ONYX, false), (&crate::theme::generated::LIGHT, true)];
+pub static PREVIEW_THEMES: [(&[u32; phoenix_theme::generated::COLOR_COUNT], bool); 4] =
+    [(&phoenix_theme::generated::ASH, false), (&phoenix_theme::generated::DARK, false), (&phoenix_theme::generated::ONYX, false), (&phoenix_theme::generated::LIGHT, true)];
 
 fn rgba(v: u32) -> Hsla {
     gpui::Hsla::from(gpui::rgba(v))
@@ -1789,7 +1788,7 @@ fn theme_preview(guild: u64, role: &Value, e: &Editor) -> AnyElement {
     for (n, (table, light)) in PREVIEW_THEMES.iter().enumerate() {
         let col = |i: usize| rgba(table[i]);
         let name: AnyElement = match stops {
-            Some(st) => div().child(crate::fonts::name_text_with("Wumpus".into(), None, 16., Some(st))).into_any_element(),
+            Some(st) => div().child((super::hooks::get().name_text)("Wumpus".into(), 16., Some(st))).into_any_element(),
             None => div()
                 .text_size(z(16.))
                 .line_height(z(22.))
@@ -1817,7 +1816,7 @@ fn theme_preview(guild: u64, role: &Value, e: &Editor) -> AnyElement {
                             .child(div().ml(z(4.)).child(role_icon(guild, role, 20.)))
                             .child(div().ml(z(4.)).text_size(z(12.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(col(idx::TEXT_MUTED)).child(now.clone())),
                     )
-                    .child(div().text_size(z(16.)).line_height(z(22.)).text_color(col(idx::TEXT_DEFAULT)).child(crate::t!("gs.role.preview_message"))),
+                    .child(div().text_size(z(16.)).line_height(z(22.)).text_color(col(idx::TEXT_DEFAULT)).child(phoenix_i18n::t!("gs.role.preview_message"))),
             );
         let mut wrap = div().id(("ss-role-preview", n)).bg(col(idx::BACKGROUND_BASE_LOW)).flex().flex_col().child(row);
         if *light {
@@ -1830,7 +1829,7 @@ fn theme_preview(guild: u64, role: &Value, e: &Editor) -> AnyElement {
                     .line_height(z(16.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(col(idx::TEXT_SUBTLE))
-                    .child(crate::t!("gs.role.light_notice")),
+                    .child(phoenix_i18n::t!("gs.role.light_notice")),
             );
         }
         out = out.child(wrap);
@@ -1839,9 +1838,9 @@ fn theme_preview(guild: u64, role: &Value, e: &Editor) -> AnyElement {
 }
 
 fn platform_icon(kind: &str, size: f32) -> AnyElement {
-    match crate::ui::settings::art::connection_icon(kind) {
+    match phoenix_settings_ui::art::connection_icon(kind) {
         Some((url, app_icon)) => gpui::img(SharedString::from(url)).flex_none().size(z(size)).when(app_icon, |i| i.rounded(z(size))).object_fit(gpui::ObjectFit::Contain).into_any_element(),
-        None => gpui::svg().path(crate::icons::path("chat/link")).flex_none().size(z(size)).text_color(c(tok(idx::ICON_DEFAULT))).into_any_element(),
+        None => gpui::svg().path(phoenix_theme::icons::path("chat/link")).flex_none().size(z(size)).text_color(c(tok(idx::ICON_DEFAULT))).into_any_element(),
     }
 }
 
@@ -1849,7 +1848,7 @@ fn disabled_when(d: gpui::Stateful<gpui::Div>, off: bool) -> gpui::Stateful<gpui
     if off { d.opacity(0.5).cursor_not_allowed() } else { d }
 }
 
-fn open_grid(off: bool, cx: &mut Cx) -> impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static {
+fn open_grid<H: ModalsHost>(off: bool, cx: &mut Cx<H>) -> impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static {
     cx.listener(move |_, _, _, cx| {
         if off {
             return;
@@ -1863,12 +1862,12 @@ fn open_grid(off: bool, cx: &mut Cx) -> impl Fn(&gpui::ClickEvent, &mut gpui::Wi
     })
 }
 
-fn integrations_call(guild: crate::model::Id) -> phoenix_api::rest::guild_server::ServerCall {
+fn integrations_call(guild: phoenix_model::Id) -> phoenix_api::rest::guild_server::ServerCall {
     phoenix_api::rest::guild_server::ServerCall::Integrations { guild: sf(guild) }
 }
 
-fn link_base(guild: crate::model::Id, role: u64) -> Value {
-    crate::ui::server_pages::cached(guild, &links_call(guild.0, role)).filter(Value::is_array).unwrap_or_else(|| serde_json::json!([]))
+fn link_base(guild: phoenix_model::Id, role: u64) -> Value {
+    (super::hooks::get().cached)(guild, &links_call(guild.0, role)).filter(Value::is_array).unwrap_or_else(|| serde_json::json!([]))
 }
 
 fn split_link_key(key: &str) -> (&str, &str) {
@@ -1900,10 +1899,10 @@ fn rule_views(key: &str, ints: &Value) -> Vec<RuleView> {
         .map(|r| RuleView {
             field: r.field.to_owned(),
             title: match r.game {
-                Some(g) => crate::t!(r.title, gameName = crate::t!(g)),
-                None => crate::t!(r.title),
+                Some(g) => phoenix_i18n::t!(r.title, gameName = phoenix_i18n::t!(g)),
+                None => phoenix_i18n::t!(r.title),
             },
-            text: if r.flag { crate::t!(r.text) } else { SharedString::new_static(r.text) },
+            text: if r.flag { phoenix_i18n::t!(r.text) } else { SharedString::new_static(r.text) },
             hook: !r.flag,
             flag: r.flag,
             op: r.op,
@@ -1911,12 +1910,12 @@ fn rule_views(key: &str, ints: &Value) -> Vec<RuleView> {
         .collect()
 }
 
-pub fn prepare_links(s: &mut State, window: &mut gpui::Window, cx: &mut Cx) {
+pub fn prepare_links<H: ModalsHost>(s: &mut State, window: &mut gpui::Window, cx: &mut Cx<H>) {
     use super::role_links as rl;
     use gpui_component::input::InputEvent;
     let guild = s.guild;
     let Some(role) = s.role.as_ref().map(|e| e.id) else { return };
-    let ints = crate::ui::server_pages::cached(guild, &integrations_call(guild)).unwrap_or(Value::Null);
+    let ints = (super::hooks::get().cached)(guild, &integrations_call(guild)).unwrap_or(Value::Null);
     let Some(e) = s.role.as_ref() else { return };
     let groups = e.links.clone().unwrap_or_else(|| link_base(guild, role));
     let items = link_items(&groups);
@@ -1958,14 +1957,14 @@ pub fn prepare_links(s: &mut State, window: &mut gpui::Window, cx: &mut Cx) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn rule_row(ix: usize, last: bool, key: &str, r: &RuleView, items: &[Value], input: Option<&Entity<InputState>>, lock: bool, base: Value, cx: &mut Cx) -> AnyElement {
+fn rule_row<H: ModalsHost>(ix: usize, last: bool, key: &str, r: &RuleView, items: &[Value], input: Option<&Entity<InputState>>, lock: bool, base: Value, cx: &mut Cx<H>) -> AnyElement {
     use super::role_links as rl;
     let on = rl::rule_of(items, key, &r.field).is_some();
     let typed = input.and_then(|i| i.read(cx).value().trim().parse::<i64>().ok()).map(|n| n.max(rl::min_for(r.op)));
     let shown = typed.unwrap_or_else(|| rl::shown(rl::value_of(items, key, &r.field).as_deref(), r.op));
     let body: AnyElement = if r.hook {
-        let raw = crate::i18n::t(&r.text, &[("n", &shown.to_string())]);
-        let (plain, ranges) = crate::ui::modals::strong_ranges(&raw);
+        let raw = phoenix_i18n::t(&r.text, &[("n", &shown.to_string())]);
+        let (plain, ranges) = crate::card::strong_ranges(&raw);
         div()
             .child(gpui::StyledText::new(plain).with_highlights(ranges.into_iter().map(|g| (g, gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() }))))
             .into_any_element()
@@ -1983,7 +1982,7 @@ fn rule_row(ix: usize, last: bool, key: &str, r: &RuleView, items: &[Value], inp
     let field = r.field.clone();
     let key_s = key.to_owned();
     let (op, flag) = (r.op, r.flag);
-    let toggle = crate::ui::controls::switch(SharedString::from(format!("ss-role-rule-{ix}-{}", r.field)), on).when(lock, |d| d.opacity(0.5)).on_click(cx.listener(move |_, _, _, cx| {
+    let toggle = phoenix_ui_kit::controls::switch(SharedString::from(format!("ss-role-rule-{ix}-{}", r.field)), on).when(lock, |d| d.opacity(0.5)).on_click(cx.listener(move |_, _, _, cx| {
         if lock {
             return;
         }
@@ -2008,7 +2007,7 @@ fn rule_row(ix: usize, last: bool, key: &str, r: &RuleView, items: &[Value], inp
                     .w(z(50.))
                     .flex_none()
                     .relative()
-                    .children(input.map(|i| super::super::input_box(i).px(z(8.))))
+                    .children(input.map(|i| crate::card::input_box(i).px(z(8.))))
                     .when(lock || !on, |d| d.opacity(0.5).child(div().absolute().inset_0().cursor(gpui::CursorStyle::OperationNotAllowed).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()))),
             )
         })
@@ -2016,11 +2015,11 @@ fn rule_row(ix: usize, last: bool, key: &str, r: &RuleView, items: &[Value], inp
         .into_any_element()
 }
 
-fn links(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
+fn links<H: ModalsHost>(app: &H, s: &State, e: &Editor, cx: &mut Cx<H>) -> AnyElement {
     let role = s.list("roles").iter().find(|r| kit::n(r, "id") == e.id).cloned().unwrap_or(Value::Null);
     let lock = locked(app, s, &role);
     let has_members = e.members.as_ref().is_some_and(|m| !m.is_empty());
-    let fetched = crate::ui::server_pages::fetch(app, s.guild, links_call(s.guild.0, e.id), cx).filter(Value::is_array).unwrap_or_else(|| serde_json::json!([]));
+    let fetched = app.server_fetch(s.guild, links_call(s.guild.0, e.id), cx).filter(Value::is_array).unwrap_or_else(|| serde_json::json!([]));
     let groups = e.links.clone().unwrap_or_else(|| fetched.clone());
     let kinds = link_kinds(&groups);
     let mut out = div().mt(z(24.)).flex().flex_col();
@@ -2035,21 +2034,21 @@ fn links(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
                 .border_1()
                 .border_color(c(tok(idx::STATUS_WARNING_BACKGROUND)))
                 .bg(gpui::rgba(0xFAA61A1A))
-                .child(gpui::svg().path(crate::icons::path("settings/circle-error")).flex_none().size(z(40.)).mr(z(8.)).text_color(c(tok(idx::STATUS_WARNING_BACKGROUND))))
-                .child(text(crate::t!("gs.role.links_notice"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).flex_1().whitespace_normal()),
+                .child(gpui::svg().path(phoenix_theme::icons::path("settings/circle-error")).flex_none().size(z(40.)).mr(z(8.)).text_color(c(tok(idx::STATUS_WARNING_BACKGROUND))))
+                .child(text(phoenix_i18n::t!("gs.role.links_notice"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).flex_1().whitespace_normal()),
         );
     }
     if kinds.is_empty() {
         let off = lock || has_members;
-        let btn = disabled_when(crate::ui::controls::button("ss-role-link-add", crate::t!("gs.role.links_add"), BtnKind::Primary).w_full(), off).on_click(open_grid(off, cx));
+        let btn = disabled_when(phoenix_ui_kit::controls::button("ss-role-link-add", phoenix_i18n::t!("gs.role.links_add"), BtnKind::Primary).w_full(), off).on_click(open_grid(off, cx));
         return out
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(z(8.))
-                    .child(text(crate::t!("gs.role.links_title"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG))
-                    .child(text(crate::t!("gs.role.links_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).mb(z(8.)).whitespace_normal())
+                    .child(text(phoenix_i18n::t!("gs.role.links_title"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG))
+                    .child(text(phoenix_i18n::t!("gs.role.links_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).mb(z(8.)).whitespace_normal())
                     .child(btn),
             )
             .into_any_element();
@@ -2065,7 +2064,7 @@ fn links(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
             .hover(|s| s.underline())
-            .child(crate::t!("gs.role.links_clear")),
+            .child(phoenix_i18n::t!("gs.role.links_clear")),
         lock,
     )
     .on_click(cx.listener(move |_, _, _, cx| {
@@ -2081,9 +2080,9 @@ fn links(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
     }));
     let or = links_or(&groups);
     let can_or = regroup(&link_items(&groups), true).as_array().map_or(0, Vec::len) >= 2;
-    let opts = vec![crate::t!("gs.role.links_any"), crate::t!("gs.role.links_all")];
+    let opts = vec![phoenix_i18n::t!("gs.role.links_any"), phoenix_i18n::t!("gs.role.links_all")];
     let b2 = base.clone();
-    let on_pick: kit::OnPick = std::rc::Rc::new(move |_, i, cx| {
+    let on_pick: kit::OnPick<H> = std::rc::Rc::new(move |_, i, cx| {
         set_links(|g| regroup(&link_items(g), i == 0), b2.clone());
         cx.notify();
     });
@@ -2092,7 +2091,7 @@ fn links(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
     if lock || !can_or {
         select = select.opacity(0.5);
     }
-    let ints = crate::ui::server_pages::fetch(app, s.guild, integrations_call(s.guild), cx).unwrap_or(Value::Null);
+    let ints = app.server_fetch(s.guild, integrations_call(s.guild), cx).unwrap_or(Value::Null);
     let items = link_items(&groups);
     let mut rows: Vec<AnyElement> = Vec::new();
     for (i, key) in kinds.iter().enumerate() {
@@ -2103,7 +2102,7 @@ fn links(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
         }
         let (label, icon): (SharedString, AnyElement) = match integration.and_then(|i| i.get("application")) {
             Some(a) => (kit::s(a, "name").into(), a.get("bot").map_or_else(|| div().size(z(24.)).into_any_element(), |b| kit::avatar(kit::user_avatar(b, 48), 24.))),
-            None => (crate::ui::settings::connections::platform_label(kind).into(), platform_icon(kind, 24.)),
+            None => (phoenix_settings_ui::platforms::platform_label(kind).into(), platform_icon(kind, 24.)),
         };
         let views = rule_views(key, &ints);
         let rm_key = key.clone();
@@ -2115,8 +2114,8 @@ fn links(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
                 .items_center()
                 .when(!views.is_empty(), |d| d.mb(z(16.)))
                 .child(div().mr(z(4.)).child(icon))
-                .child(text(crate::t!("gs.role.links_must", platformName = label), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).flex_1())
-                .child(disabled_when(kit::icon_btn(("ss-role-link-rm", i), "close-small", 32., 16., false), lock).tooltip(crate::ui::tooltip::tip(crate::t!("gs.link.remove"))).on_click(cx.listener(move |_, _, _, cx| {
+                .child(text(phoenix_i18n::t!("gs.role.links_must", platformName = label), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).flex_1())
+                .child(disabled_when(kit::icon_btn(("ss-role-link-rm", i), "close-small", 32., 16., false), lock).tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs.link.remove"))).on_click(cx.listener(move |_, _, _, cx| {
                     if lock {
                         return;
                     }
@@ -2132,19 +2131,19 @@ fn links(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
         rows.push(card.into_any_element());
     }
     out = out
-        .child(div().mb(z(8.)).flex().items_center().child(div().flex_1().child(text(crate::t!("gs.role.links_title"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG))).child(clear))
-        .child(text(crate::t!("gs.role.links_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).whitespace_normal())
-        .child(div().mt(z(16.)).flex().flex_col().gap(z(8.)).child(text(crate::t!("gs.role.links_requirements"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(select))
+        .child(div().mb(z(8.)).flex().items_center().child(div().flex_1().child(text(phoenix_i18n::t!("gs.role.links_title"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG))).child(clear))
+        .child(text(phoenix_i18n::t!("gs.role.links_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).whitespace_normal())
+        .child(div().mt(z(16.)).flex().flex_col().gap(z(8.)).child(text(phoenix_i18n::t!("gs.role.links_requirements"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(select))
         .child(div().mt(z(16.)).flex().flex_col().children(rows));
     if items.len() < LINKS_MAX {
-        out = out.child(disabled_when(crate::ui::controls::button_icon("ss-role-link-more", "plus-circle", crate::t!("gs.role.links_add"), BtnKind::Secondary).w_full(), lock).on_click(open_grid(lock, cx)));
+        out = out.child(disabled_when(phoenix_ui_kit::controls::button_icon("ss-role-link-more", "plus-circle", phoenix_i18n::t!("gs.role.links_add"), BtnKind::Secondary).w_full(), lock).on_click(open_grid(lock, cx)));
     }
     out.into_any_element()
 }
 
-pub fn links_modal(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
+pub fn links_modal<H: ModalsHost>(app: &H, s: &State, e: &Editor, cx: &mut Cx<H>) -> AnyElement {
     let ent = cx.entity();
-    let close: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| {
+    let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
         with_state(|s| {
             if let Some(e) = s.role.as_mut() {
                 e.links_modal = false;
@@ -2152,10 +2151,10 @@ pub fn links_modal(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyE
         });
         ent.update(cx, |_, cx| cx.notify());
     });
-    let fetched = crate::ui::server_pages::fetch(app, s.guild, links_call(s.guild.0, e.id), cx).filter(Value::is_array).unwrap_or_else(|| serde_json::json!([]));
+    let fetched = app.server_fetch(s.guild, links_call(s.guild.0, e.id), cx).filter(Value::is_array).unwrap_or_else(|| serde_json::json!([]));
     let groups = e.links.clone().unwrap_or_else(|| fetched.clone());
     let used: Vec<String> = link_items(&groups).iter().map(|v| kit::s(v, "connection_type")).collect();
-    let ints = crate::ui::server_pages::fetch(app, s.guild, integrations_call(s.guild), cx).unwrap_or(Value::Null);
+    let ints = app.server_fetch(s.guild, integrations_call(s.guild), cx).unwrap_or(Value::Null);
     let tiles = LINK_TYPES.iter().enumerate().filter(|(_, k)| !used.iter().any(|u| u == *k)).map(|(i, k)| {
         let kind = (*k).to_owned();
         let base = fetched.clone();
@@ -2171,7 +2170,7 @@ pub fn links_modal(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyE
             .cursor_pointer()
             .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
             .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-            .tooltip(crate::ui::tooltip::tip(crate::ui::settings::connections::platform_label(&kind)))
+            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_settings_ui::platforms::platform_label(&kind)))
             .child(platform_icon(&kind, 28.))
             .on_click(cx.listener(move |_, _, _, cx| {
                 let kind = kind.clone();
@@ -2236,10 +2235,10 @@ pub fn links_modal(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyE
         .flex_col()
         .child(div().mt(z(16.)).mb(z(8.)).mr(z(-8.)).flex().flex_wrap().justify_center().children(tiles))
         .when(has_apps, |d| {
-            d.child(text(crate::t!("gs.link.apps"), 14., 18., FontWeight::MEDIUM, idx::INTERACTIVE_TEXT_DEFAULT).mt(z(16.)))
+            d.child(text(phoenix_i18n::t!("gs.link.apps"), 14., 18., FontWeight::MEDIUM, idx::INTERACTIVE_TEXT_DEFAULT).mt(z(16.)))
                 .child(div().mt(z(12.)).mb(z(16.)).mr(z(-8.)).flex().flex_wrap().gap(z(8.)).children(apps))
         });
-    crate::ui::modals::card_with(440., crate::t!("gs.role.links_modal_title"), None, body.into_any_element(), None, close)
+    crate::card::card_with(440., phoenix_i18n::t!("gs.role.links_modal_title"), None, body.into_any_element(), None, close)
 }
 
 pub fn member_matches(q: &str, name: &str, tag: &str) -> bool {
@@ -2247,7 +2246,7 @@ pub fn member_matches(q: &str, name: &str, tag: &str) -> bool {
     q.is_empty() || name.to_lowercase().contains(&q) || tag.to_lowercase().contains(&q)
 }
 
-fn members(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
+fn members<H: ModalsHost>(app: &H, s: &State, e: &Editor, cx: &mut Cx<H>) -> AnyElement {
     let search = s.inputs.get("role_member_search");
     let q = kit::input_value(search, cx);
     let rows: Vec<AnyElement> = e
@@ -2255,13 +2254,13 @@ fn members(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
         .iter()
         .flatten()
         .filter(|id| {
-            let u = app.users.get(&crate::model::Id(**id));
+            let u = app.user(phoenix_model::Id(**id));
             member_matches(&q, u.map(|u| u.display_name.as_ref()).unwrap_or_default(), u.map(|u| u.name.as_ref()).unwrap_or_default())
         })
         .enumerate()
         .map(|(i, id)| {
             let user = *id;
-            let u = app.users.get(&crate::model::Id(*id));
+            let u = app.user(phoenix_model::Id(*id));
             let name: SharedString = u.map(|u| u.display_name.clone()).unwrap_or_else(|| id.to_string().into());
             let tag: SharedString = u.map(|u| u.name.clone()).unwrap_or_default();
             div()
@@ -2273,7 +2272,7 @@ fn members(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
                 .flex()
                 .items_center()
                 .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))))
-                .child(crate::ui::avatar(u, 24.))
+                .child(phoenix_ui_kit::avatar::avatar(u, 24.))
                 .child(text(name, 14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG).ml(z(8.)))
                 .child(text(tag, 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).ml(z(4.)))
                 .child(div().flex_1())
@@ -2283,7 +2282,7 @@ fn members(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
                         .mx(z(8.))
                         .cursor_pointer()
                         .group("ss-role-rm")
-                        .child(gpui::svg().path(crate::icons::path("settings/circle-x")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).group_hover("ss-role-rm", |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))))
+                        .child(gpui::svg().path(phoenix_theme::icons::path("settings/circle-x")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).group_hover("ss-role-rm", |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))))
                         .on_click(cx.listener(move |a, ev: &gpui::ClickEvent, _, cx| {
                             cx.stop_propagation();
                             if ev.modifiers().shift {
@@ -2302,13 +2301,13 @@ fn members(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
         .mt(z(16.))
         .flex()
         .flex_col()
-        .child(div().flex().items_center().gap(z(16.)).child(kit::search_box(search).flex_1()).child(kit::btn_sm("ss-role-add-members", crate::t!("gs.role.add_members"), BtnKind::Primary).when(locked, |b| b.opacity(0.5)).on_click(cx.listener(move |_, _, _, cx| {
+        .child(div().flex().items_center().gap(z(16.)).child(kit::search_box(search).flex_1()).child(kit::btn_sm("ss-role-add-members", phoenix_i18n::t!("gs.role.add_members"), BtnKind::Primary).when(locked, |b| b.opacity(0.5)).on_click(cx.listener(move |_, _, _, cx| {
             if !locked {
-                with_state(|s| s.role_add = Some(super::super::channel_perms::AddMembers { search: None, picked: Vec::new() }));
+                with_state(|s| s.role_add = Some(crate::channel_perms::AddMembers { search: None, picked: Vec::new() }));
             }
             cx.notify();
         }))))
-        .when(members_hidden(s, e), |d| d.child(div().mt(z(16.)).child(crate::ui::modals::settings_form::info_notice(crate::t!("gs.role.members_not_all_shown")))))
+        .when(members_hidden(s, e), |d| d.child(div().mt(z(16.)).child(crate::settings_form::info_notice(phoenix_i18n::t!("gs.role.members_not_all_shown")))))
         .child(div().mt(z(24.)).flex().flex_col().children(rows))
         .into_any_element()
 }
@@ -2320,26 +2319,26 @@ fn members_hidden(s: &State, e: &Editor) -> bool {
 
 pub const MAX_ADD_MEMBERS: usize = 30;
 
-fn remove_member(a: &mut PhoenixApp, user: u64, cx: &mut Cx) {
+fn remove_member<H: ModalsHost>(a: &mut H, user: u64, cx: &mut Cx<H>) {
     let Some((guild, role)) = with_state(|s| s.role.as_ref().map(|e| (s.guild, e.id))).flatten() else { return };
     let roles = remaining_roles(a, guild, user, role);
-    a.blocked_write(crate::actions::guard::GuardedWrite::set_member_roles(guild.0, user, &roles), cx);
+    a.blocked_write(phoenix_backend::guard::GuardedWrite::set_member_roles(guild.0, user, &roles), cx);
 }
 
-pub fn remaining_roles(app: &PhoenixApp, guild: crate::model::Id, user: u64, role: u64) -> Vec<u64> {
-    app.members.get(&guild).into_iter().flatten().find(|m| m.user.0 == user).map(|m| m.roles.iter().map(|r| r.0).filter(|r| *r != role).collect()).unwrap_or_default()
+pub fn remaining_roles<H: ModalsHost>(app: &H, guild: phoenix_model::Id, user: u64, role: u64) -> Vec<u64> {
+    app.members(guild).into_iter().flatten().find(|m| m.user.0 == user).map(|m| m.roles.iter().map(|r| r.0).filter(|r| *r != role).collect()).unwrap_or_default()
 }
 
-pub fn remove_member_modal(app: &PhoenixApp, s: &State, user: u64, cx: &mut Cx) -> Option<AnyElement> {
+pub fn remove_member_modal<H: ModalsHost>(app: &H, s: &State, user: u64, cx: &mut Cx<H>) -> Option<AnyElement> {
     let e = s.role.as_ref()?;
-    let name = app.users.get(&crate::model::Id(user)).map(|u| u.display_name.to_string()).unwrap_or_else(|| user.to_string());
+    let name = app.user(phoenix_model::Id(user)).map(|u| u.display_name.to_string()).unwrap_or_else(|| user.to_string());
     let ent = cx.entity();
-    let close: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| {
+    let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
         with_state(|s| s.role_remove = None);
         ent.update(cx, |_, cx| cx.notify());
     });
-    let sub = crate::i18n::t("gs.role.remove_member_body", &[("username", &name), ("roleName", &e.name0)]);
-    let body = text(crate::t!("gs.role.remove_member_hint"), 16., 20., FontWeight::NORMAL, idx::TEXT_MUTED);
+    let sub = phoenix_i18n::t("gs.role.remove_member_body", &[("username", &name), ("roleName", &e.name0)]);
+    let body = text(phoenix_i18n::t!("gs.role.remove_member_hint"), 16., 20., FontWeight::NORMAL, idx::TEXT_MUTED);
     let c2 = close.clone();
     let c3 = close.clone();
     let footer = div()
@@ -2347,17 +2346,17 @@ pub fn remove_member_modal(app: &PhoenixApp, s: &State, user: u64, cx: &mut Cx) 
         .flex()
         .justify_end()
         .gap(z(8.))
-        .child(crate::ui::controls::button("ss-role-rm-cancel", crate::t!("common.cancel"), BtnKind::Secondary).on_click(move |_, w, cx| c2(w, cx)))
-        .child(crate::ui::controls::button("ss-role-rm-ok", crate::t!("gs.role.remove_member_ok"), BtnKind::Critical).on_click(cx.listener(move |a, _, w, cx| {
+        .child(phoenix_ui_kit::controls::button("ss-role-rm-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).on_click(move |_, w, cx| c2(w, cx)))
+        .child(phoenix_ui_kit::controls::button("ss-role-rm-ok", phoenix_i18n::t!("gs.role.remove_member_ok"), BtnKind::Critical).on_click(cx.listener(move |a, _, w, cx| {
             c3(w, cx);
             remove_member(a, user, cx);
         })));
-    Some(crate::ui::modals::card_with(440., crate::t!("gs.role.remove_member_title"), Some(sub), body.into_any_element(), Some(footer.into_any_element()), close))
+    Some(crate::card::card_with(440., phoenix_i18n::t!("gs.role.remove_member_title"), Some(sub), body.into_any_element(), Some(footer.into_any_element()), close))
 }
 
-pub fn add_members_modal(app: &PhoenixApp, s: &State, am: &super::super::channel_perms::AddMembers, cx: &mut Cx) -> AnyElement {
+pub fn add_members_modal<H: ModalsHost>(app: &H, s: &State, am: &crate::channel_perms::AddMembers, cx: &mut Cx<H>) -> AnyElement {
     let ent = cx.entity();
-    let close: crate::ui::modal::Action = {
+    let close: phoenix_ui_kit::modal::Action = {
         let ent = ent.clone();
         std::rc::Rc::new(move |_, cx| {
             with_state(|s| s.role_add = None);
@@ -2365,8 +2364,8 @@ pub fn add_members_modal(app: &PhoenixApp, s: &State, am: &super::super::channel
         })
     };
     let (role, role_name) = s.role.as_ref().map(|e| (e.id, e.name0.clone())).unwrap_or_default();
-    let present: Vec<crate::model::Id> = app.members.get(&s.guild).into_iter().flatten().filter(|m| m.roles.iter().any(|r| r.0 == role)).map(|m| m.user).collect();
-    let toggle: super::super::channel_perms::Toggle = {
+    let present: Vec<phoenix_model::Id> = app.members(s.guild).into_iter().flatten().filter(|m| m.roles.iter().any(|r| r.0 == role)).map(|m| m.user).collect();
+    let toggle: crate::channel_perms::Toggle = {
         let ent = ent.clone();
         std::rc::Rc::new(move |id, kind, cx| {
             with_state(|s| {
@@ -2382,7 +2381,7 @@ pub fn add_members_modal(app: &PhoenixApp, s: &State, am: &super::super::channel
         })
     };
     let header = text(
-        crate::i18n::t("gs.role.add_members_sub", &[("numMembers", &MAX_ADD_MEMBERS.to_string()), ("roleName", &role_name)]),
+        phoenix_i18n::t("gs.role.add_members_sub", &[("numMembers", &MAX_ADD_MEMBERS.to_string()), ("roleName", &role_name)]),
         14.,
         18.,
         FontWeight::NORMAL,
@@ -2390,7 +2389,7 @@ pub fn add_members_modal(app: &PhoenixApp, s: &State, am: &super::super::channel
     )
     .mb(z(8.))
     .into_any_element();
-    let body = super::super::channel_perms::picker_body(app, Some(s.guild), None, &present, &am.picked, am.search.as_ref(), header, toggle, cx);
+    let body = crate::channel_perms::picker_body(app, Some(s.guild), None, &present, &am.picked, am.search.as_ref(), header, toggle, cx);
     let n = am.picked.len();
     let ok = n > 0 && n <= MAX_ADD_MEMBERS;
     let guild = s.guild.0;
@@ -2400,20 +2399,20 @@ pub fn add_members_modal(app: &PhoenixApp, s: &State, am: &super::super::channel
         .w_full()
         .flex()
         .gap(z(8.))
-        .child(crate::ui::controls::button("ss-role-am-cancel", crate::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click(move |_, w, cx| c2(w, cx)))
-        .child(crate::ui::controls::button("ss-role-am-add", crate::t!("gs.role.add_members_ok"), BtnKind::Primary).flex_1().when(!ok, |b| b.opacity(0.5).cursor_not_allowed()).on_click(cx.listener(move |a, _, w, cx| {
+        .child(phoenix_ui_kit::controls::button("ss-role-am-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click(move |_, w, cx| c2(w, cx)))
+        .child(phoenix_ui_kit::controls::button("ss-role-am-add", phoenix_i18n::t!("gs.role.add_members_ok"), BtnKind::Primary).flex_1().when(!ok, |b| b.opacity(0.5).cursor_not_allowed()).on_click(cx.listener(move |a, _, w, cx| {
             if !ok {
                 return;
             }
             let ids: Vec<u64> = with_state(|s| s.role_add.as_ref().map(|a| a.picked.iter().map(|p| p.0.0).collect())).flatten().unwrap_or_default();
             c3(w, cx);
-            a.blocked_write(crate::actions::guard::GuardedWrite::add_role_members(guild, role, &ids), cx);
+            a.blocked_write(phoenix_backend::guard::GuardedWrite::add_role_members(guild, role, &ids), cx);
         })))
         .into_any_element();
-    super::super::channel_perms::picker_frame("ss-role-add", crate::t!("gs.role.add_members_title"), body, footer, close)
+    crate::channel_perms::picker_frame("ss-role-add", phoenix_i18n::t!("gs.role.add_members_title"), body, footer, close)
 }
 
-pub fn editor(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn editor<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let Some(e) = s.role.as_ref() else {
         return div().into_any_element();
     };
@@ -2439,11 +2438,11 @@ pub fn editor(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .flex()
                 .items_center()
                 .justify_between()
-                .child(text(crate::t!("gs.role.edit_title", name = name), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG).truncate().min_w_0())
+                .child(text(phoenix_i18n::t!("gs.role.edit_title", name = name), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG).truncate().min_w_0())
                 .child(
                     kit::icon_btn("ss-role-editor-more", "more-horizontal", 24., 20., false)
                         .when(menu, |b| {
-                            b.tooltip(crate::ui::tooltip::tip(crate::t!("gs.roles.more")))
+                            b.tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs.roles.more")))
                                 .on_click(move |ev, w, cx| {
                                     cx.stop_propagation();
                                     open_role_menu(guild, role, ev.position(), w);
@@ -2515,7 +2514,7 @@ mod tests {
         assert!(super::member_matches(" Fer ", "Ferris", "ferris_rs"));
         assert!(super::member_matches("", "a", "b"));
         assert!(!super::member_matches("zz", "Ferris", "ferris_rs"));
-        let w = crate::actions::guard::GuardedWrite::add_role_members(1, 2, &[3]);
+        let w = phoenix_backend::guard::GuardedWrite::add_role_members(1, 2, &[3]);
         assert!(w.refusal().is_write_blocked());
         assert_eq!(super::MAX_ADD_MEMBERS, 30);
     }
@@ -2526,8 +2525,8 @@ mod tests {
     fn preview_themes_follow_the_client_order() {
         assert_eq!(PREVIEW_THEMES.len(), 4);
         assert!(PREVIEW_THEMES[3].1 && !PREVIEW_THEMES[0].1);
-        assert_eq!(crate::theme::generated::ASH[idx::BACKGROUND_BASE_LOW], 0x3637_3EFF);
-        assert_eq!(crate::theme::generated::DARK[idx::BACKGROUND_BASE_LOW], 0x2020_24FF);
+        assert_eq!(phoenix_theme::generated::ASH[idx::BACKGROUND_BASE_LOW], 0x3637_3EFF);
+        assert_eq!(phoenix_theme::generated::DARK[idx::BACKGROUND_BASE_LOW], 0x2020_24FF);
         assert_eq!(preview_stops(&RoleColors { primary: 1, secondary: Some(2), tertiary: None }), Some([1, 2, 1]));
         assert_eq!(preview_stops(&RoleColors { primary: 1, secondary: None, tertiary: None }), None);
     }
@@ -2543,7 +2542,7 @@ mod tests {
 
     #[test]
     fn dropping_a_role_keeps_earlier_moves_and_ignores_a_click() {
-        let mut s = State::new(crate::model::Id(1), 0);
+        let mut s = State::new(phoenix_model::Id(1), 0);
         s.data.insert("roles", json!([{ "id": "1", "position": 0 }, { "id": "2", "position": 3 }, { "id": "3", "position": 2 }, { "id": "4", "position": 1 }]));
         s.drag = Some(Drag { id: 4, over: 0 });
         drop_role(&mut s, &[2, 3, 4]);
@@ -2560,7 +2559,7 @@ mod tests {
     #[gpui::test]
     fn edits_of_several_roles_are_kept_and_saved_together(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            let mut s = State::new(crate::model::Id(1), 0);
+            let mut s = State::new(phoenix_model::Id(1), 0);
             let a = json!({ "id": "2", "name": "a", "permissions": "0" });
             let b = json!({ "id": "3", "name": "b", "permissions": "0" });
             let mut e = Editor::new(&a, false);
@@ -2573,7 +2572,7 @@ mod tests {
             let mut e = Editor::new(&b, false);
             e.hoist = true;
             s.role = Some(e);
-            let roles: Vec<u64> = super::super::pending_writes(&s, cx)
+            let roles: Vec<u64> = super::pending_writes(&s, cx)
                 .into_iter()
                 .filter_map(|w| match w {
                     AdminCall::EditRole { role, .. } => Some(role.0),
@@ -2585,7 +2584,7 @@ mod tests {
     }
 
     fn saving_state() -> State {
-        let mut s = State::new(crate::model::Id(1), 0);
+        let mut s = State::new(phoenix_model::Id(1), 0);
         s.data.insert("roles", json!([{ "id": "1", "name": "@everyone", "position": 0, "permissions": "0" }, { "id": "2", "name": "a", "position": 2, "permissions": "0", "hoist": false }, { "id": "3", "name": "b", "position": 1, "permissions": "0" }]));
         s
     }
@@ -2603,9 +2602,9 @@ mod tests {
             s.role_order = Some(vec![3, 2]);
             assert!(s.dirty(cx));
             s.saving = 2;
-            assert_eq!(super::super::save_reply(&mut s, Ok(Some(super::super::SaveReply::Role(json!({ "id": "2", "icon": "abc" })))), cx), None);
+            assert_eq!(super::save_reply(&mut s, Ok(Some(super::super::SaveReply::Role(json!({ "id": "2", "icon": "abc" })))), cx), None);
             assert!(s.dirty(cx));
-            assert_eq!(super::super::save_reply(&mut s, Ok(None), cx), Some(true));
+            assert_eq!(super::save_reply(&mut s, Ok(None), cx), Some(true));
             assert!(!s.dirty(cx));
             assert!(s.save_error.is_none());
             let saved = s.list("roles").iter().find(|r| kit::n(r, "id") == 2).cloned().unwrap();
@@ -2628,8 +2627,8 @@ mod tests {
             e.perms = 8;
             s.role = Some(e);
             s.saving = 2;
-            assert_eq!(super::super::save_reply(&mut s, Err("Missing Permissions".into()), cx), None);
-            assert_eq!(super::super::save_reply(&mut s, Ok(None), cx), Some(false));
+            assert_eq!(super::save_reply(&mut s, Err("Missing Permissions".into()), cx), None);
+            assert_eq!(super::save_reply(&mut s, Ok(None), cx), Some(false));
             assert!(s.dirty(cx));
             assert_eq!(s.save_error.as_ref().map(|e| e.to_string()), Some("Missing Permissions".into()));
             assert_eq!(s.list("roles")[1]["permissions"], "0");
@@ -2730,13 +2729,13 @@ mod tests {
         assert!(e.dirty());
         let w = phoenix_api::rest::guild_manage::build(&links_write(5, &e).unwrap());
         assert_eq!((w.method.as_str(), w.path.as_str(), w.body), ("PUT", "/guilds/5/roles/6/connections/configuration", Some(two)));
-        assert!(!crate::actions::guard::read_only_action(&crate::actions::ActionRequest::Admin(links_write(5, &e).unwrap())));
+        assert!(!phoenix_backend::guard::read_only_action(&phoenix_backend::types::actions::ActionRequest::Admin(links_write(5, &e).unwrap())));
     }
 
     #[test]
     fn role_menu_delete_asks_first_and_managed_roles_stay_locked() {
         let c = super::delete_confirm(5, 6, "Modo");
-        assert_eq!(c.write, crate::actions::guard::GuardedWrite::delete_role(5, 6));
+        assert_eq!(c.write, phoenix_backend::guard::GuardedWrite::delete_role(5, 6));
         assert_eq!(c.bold.map(|r| &c.body[r]), Some("Modo"));
         assert!(c.danger);
         assert!(super::managed_role(&serde_json::json!({ "managed": true })));

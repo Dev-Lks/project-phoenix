@@ -7,13 +7,12 @@ use super::{
     kit::{self, Cx, text},
     with_state,
 };
-use crate::{
-    actions::admin::sf,
-    app::PhoenixApp,
-    model::Id,
-    theme::{c, generated::idx, tok, z},
-    ui::controls::BtnKind,
-};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_model::Id;
+use phoenix_ui_kit::controls::BtnKind;
+use crate::host::sf;
+use crate::host::ModalsHost;
+use phoenix_backend::backend::Backend as _;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Sort {
@@ -116,27 +115,27 @@ pub fn retry_after(v: &Value) -> Option<f64> {
     v.get("retry_after")?.as_f64()
 }
 
-fn filter_bar(s: &State, cx: &mut Cx) -> AnyElement {
+fn filter_bar<H: ModalsHost>(s: &State, cx: &mut Cx<H>) -> AnyElement {
     let f = &s.mfilters;
     let mut roles: Vec<(u64, String)> = s.list("roles").iter().filter(|r| kit::n(r, "id") != s.guild.0).map(|r| (kit::n(r, "id"), kit::s(r, "name"))).collect();
     roles.sort_by_key(|r| std::cmp::Reverse(r.0));
     let names: Vec<String> = roles.iter().filter(|(id, _)| f.roles.contains(id)).map(|(_, n)| n.clone()).collect();
     let n_flags = f.flags.iter().filter(|b| **b).count();
-    let flags_label: SharedString = if n_flags == 0 { crate::t!("gs.members.flags") } else { format!("{} ({n_flags})", crate::t!("gs.members.flags")).into() };
-    let roles_label: SharedString = if names.is_empty() { crate::t!("gs.members.roles_filter") } else { names.join(", ").into() };
-    let join_label: SharedString = if f.joined == 0 { crate::t!("gs.members.col_joined") } else { crate::t!(JOIN_OPTIONS[f.joined].0) };
-    let toggle = |n: u8| move |_: &mut PhoenixApp, _: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::Context<PhoenixApp>| {
+    let flags_label: SharedString = if n_flags == 0 { phoenix_i18n::t!("gs.members.flags") } else { format!("{} ({n_flags})", phoenix_i18n::t!("gs.members.flags")).into() };
+    let roles_label: SharedString = if names.is_empty() { phoenix_i18n::t!("gs.members.roles_filter") } else { names.join(", ").into() };
+    let join_label: SharedString = if f.joined == 0 { phoenix_i18n::t!("gs.members.col_joined") } else { phoenix_i18n::t!(JOIN_OPTIONS[f.joined].0) };
+    let toggle = |n: u8| move |_: &mut H, _: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::Context<H>| {
         with_state(|s| s.mfilters.open = if s.mfilters.open == Some(n) { None } else { Some(n) });
         cx.notify();
     };
-    let boxed = |id: &'static str, label: SharedString, n: u8, cx: &mut Cx| div().relative().w(z(220.)).child(kit::select_box(id, text(label, 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT).truncate().into_any_element(), f.open == Some(n)).h(z(32.)).on_click(cx.listener(toggle(n))));
+    let boxed = |id: &'static str, label: SharedString, n: u8, cx: &mut Cx<H>| div().relative().w(z(220.)).child(kit::select_box(id, text(label, 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT).truncate().into_any_element(), f.open == Some(n)).h(z(32.)).on_click(cx.listener(toggle(n))));
     let mut flags_box = boxed("ss-mf-flags", flags_label, 0, cx);
     if f.open == Some(0) {
         let rows = FLAG_LABELS
             .iter()
             .enumerate()
             .map(|(i, k)| {
-                prune_option(("ss-mf-flag", i), crate::t!(*k), f.flags[i], true)
+                prune_option(("ss-mf-flag", i), phoenix_i18n::t!(*k), f.flags[i], true)
                     .on_click(cx.listener(move |a, _, _, cx| {
                         with_state(|s| s.mfilters.flags[i] = !s.mfilters.flags[i]);
                         super::reload(a, "msearch", cx);
@@ -176,7 +175,7 @@ fn filter_bar(s: &State, cx: &mut Cx) -> AnyElement {
             .iter()
             .enumerate()
             .map(|(i, (k, _))| {
-                prune_option(("ss-mf-join-opt", i), crate::t!(*k), f.joined == i, false)
+                prune_option(("ss-mf-join-opt", i), phoenix_i18n::t!(*k), f.joined == i, false)
                     .on_click(cx.listener(move |a, _, _, cx| {
                         with_state(|s| {
                             s.mfilters.joined = i;
@@ -236,15 +235,14 @@ pub fn search_rows(v: &Value, sort: Sort) -> Vec<Row> {
     out
 }
 
-pub fn rows(app: &PhoenixApp, guild: Id, q: &str, sort: Sort) -> Vec<Row> {
+pub fn rows<H: ModalsHost>(app: &H, guild: Id, q: &str, sort: Sort) -> Vec<Row> {
     let q = q.trim().to_lowercase();
     let mut out: Vec<Row> = app
-        .members
-        .get(&guild)
+        .members(guild)
         .into_iter()
         .flatten()
         .map(|m| {
-            let u = app.users.get(&m.user);
+            let u = app.user(m.user);
             Row {
                 id: m.user.0,
                 name: m.nick.clone().or_else(|| u.map(|u| u.display_name.clone())).unwrap_or_else(|| m.user.0.to_string().into()),
@@ -266,17 +264,17 @@ pub fn rows(app: &PhoenixApp, guild: Id, q: &str, sort: Sort) -> Vec<Row> {
 }
 
 fn ago(secs: i64) -> String {
-    let now = crate::actions::now_unix() as i64;
+    let now = phoenix_backend::reminders::now_unix() as i64;
     let d = (now - secs).max(0);
     let day = 86_400;
     if d < day {
-        crate::t!("gs.members.today").to_string()
+        phoenix_i18n::t!("gs.members.today").to_string()
     } else if d < 30 * day {
-        crate::t!("gs.members.days", n = d / day).to_string()
+        phoenix_i18n::t!("gs.members.days", n = d / day).to_string()
     } else if d < 365 * day {
-        crate::t!("gs.members.months", n = d / (30 * day)).to_string()
+        phoenix_i18n::t!("gs.members.months", n = d / (30 * day)).to_string()
     } else {
-        crate::t!("gs.members.years", n = d / (365 * day)).to_string()
+        phoenix_i18n::t!("gs.members.years", n = d / (365 * day)).to_string()
     }
 }
 
@@ -297,7 +295,7 @@ fn role_chip(s: &State, id: u64) -> Option<AnyElement> {
     )
 }
 
-fn col_head(id: (&'static str, usize), label: SharedString, sorted: Option<bool>, w: Option<f32>, cx: &mut Cx) -> AnyElement {
+fn col_head<H: ModalsHost>(id: (&'static str, usize), label: SharedString, sorted: Option<bool>, w: Option<f32>, cx: &mut Cx<H>) -> AnyElement {
     let col = id.1 as u8;
     div()
         .id(id)
@@ -308,7 +306,7 @@ fn col_head(id: (&'static str, usize), label: SharedString, sorted: Option<bool>
         .gap(z(4.))
         .cursor_pointer()
         .child(text(label, 12., 16., FontWeight::SEMIBOLD, idx::TEXT_SUBTLE))
-        .when_some(sorted, |d, asc| d.child(gpui::svg().path(crate::icons::path(if asc { "chevron-up" } else { "chevron" })).size(z(16.)).text_color(c(tok(idx::ICON_SUBTLE)))))
+        .when_some(sorted, |d, asc| d.child(gpui::svg().path(phoenix_theme::icons::path(if asc { "chevron-up" } else { "chevron" })).size(z(16.)).text_color(c(tok(idx::ICON_SUBTLE)))))
         .on_click(cx.listener(move |a, _, _, cx| {
             with_state(|s| s.member_sort = s.member_sort.next(col));
             super::reload(a, "msearch", cx);
@@ -316,14 +314,14 @@ fn col_head(id: (&'static str, usize), label: SharedString, sorted: Option<bool>
         .into_any_element()
 }
 
-pub fn members(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn members<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let q = kit::input_value(s.inputs.get("member_search"), cx);
     let found = s.get("msearch").filter(|v| v.get("members").is_some());
     let list = match found {
         Some(v) => search_rows(v, s.member_sort),
         None => rows(app, s.guild, &q, s.member_sort),
     };
-    let total = found.map(|v| kit::n(v, "total_result_count") as usize).unwrap_or_else(|| app.members.get(&s.guild).map_or(0, Vec::len));
+    let total = found.map(|v| kit::n(v, "total_result_count") as usize).unwrap_or_else(|| app.members(s.guild).map_or(0, <[_]>::len));
     let sort = s.member_sort;
     let head = div()
         .h(z(36.))
@@ -333,14 +331,14 @@ pub fn members(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .gap(z(16.))
         .border_b_1()
         .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .child(col_head(("ss-mcol", 0), crate::t!("gs.members.col_name"), matches!(sort, Sort::NameAsc | Sort::NameDesc).then_some(sort == Sort::NameAsc), None, cx))
-        .child(col_head(("ss-mcol", 1), crate::t!("gs.members.col_joined"), matches!(sort, Sort::JoinedAsc | Sort::JoinedDesc).then_some(sort == Sort::JoinedAsc), Some(110.), cx))
-        .child(div().w(z(110.)).flex_none().child(text(crate::t!("gs.members.col_age"), 12., 16., FontWeight::SEMIBOLD, idx::TEXT_SUBTLE)))
-        .child(div().w(z(160.)).flex_none().child(text(crate::t!("gs.members.col_roles"), 12., 16., FontWeight::SEMIBOLD, idx::TEXT_SUBTLE)))
+        .child(col_head(("ss-mcol", 0), phoenix_i18n::t!("gs.members.col_name"), matches!(sort, Sort::NameAsc | Sort::NameDesc).then_some(sort == Sort::NameAsc), None, cx))
+        .child(col_head(("ss-mcol", 1), phoenix_i18n::t!("gs.members.col_joined"), matches!(sort, Sort::JoinedAsc | Sort::JoinedDesc).then_some(sort == Sort::JoinedAsc), Some(110.), cx))
+        .child(div().w(z(110.)).flex_none().child(text(phoenix_i18n::t!("gs.members.col_age"), 12., 16., FontWeight::SEMIBOLD, idx::TEXT_SUBTLE)))
+        .child(div().w(z(160.)).flex_none().child(text(phoenix_i18n::t!("gs.members.col_roles"), 12., 16., FontWeight::SEMIBOLD, idx::TEXT_SUBTLE)))
         .child(div().w(z(32.)).flex_none());
     let mut body = div().flex().flex_col();
     for (i, r) in list.iter().take(200).enumerate() {
-        let u = app.users.get(&Id(r.id));
+        let u = app.user(Id(r.id));
         let raw = found.and_then(|v| v.get("members")?.as_array()?.iter().find(|e| e.get("member").and_then(|m| m.get("user")).is_some_and(|u| kit::n(u, "id") == r.id))).and_then(|e| e.get("member")?.get("user"));
         let uid = r.id;
         let mut roles = div().w(z(160.)).flex_none().flex().gap(z(4.)).overflow_hidden();
@@ -374,7 +372,7 @@ pub fn members(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                         .gap(z(12.))
                         .child(match (u, raw) {
                             (None, Some(raw)) => kit::avatar(kit::user_avatar(raw, 64), 32.).into_any_element(),
-                            _ => crate::ui::avatar(u, 32.).into_any_element(),
+                            _ => phoenix_ui_kit::avatar::avatar(u, 32.).into_any_element(),
                         })
                         .child(div().flex().flex_col().min_w_0().child(text(r.name.clone(), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG).truncate()).child(text(r.tag.clone(), 12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE).truncate())),
                 )
@@ -384,12 +382,12 @@ pub fn members(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .child(
                     kit::icon_btn(("ss-member-more", i), "more-vertical", 32., 16., false).on_click(move |ev, w, cx| {
                         cx.stop_propagation();
-                        crate::ui::user_menu::open(Id(uid), Some(guild), ev.position(), w)
+                        (super::hooks::get().user_menu)(Id(uid), Some(guild), ev.position(), w)
                     }),
                 )
                 .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
                     cx.stop_propagation();
-                    crate::ui::user_menu::open(Id(uid), Some(guild), ev.position, w)
+                    (super::hooks::get().user_menu)(Id(uid), Some(guild), ev.position, w)
                 }),
         );
     }
@@ -397,13 +395,13 @@ pub fn members(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .flex()
         .flex_col()
         .gap(z(16.))
-        .child(kit::page_head(crate::t!("menu.gs.members"), Some(crate::t!("gs.members.desc", n = total))))
-        .child(div().flex().items_center().gap(z(16.)).child(kit::search_box(s.inputs.get("member_search")).flex_1()).child(kit::critical_secondary("ss-members-prune", crate::t!("gs.members.prune")).h(z(32.)).px(z(12.)).on_click(cx.listener(|_, _, _, cx| {
+        .child(kit::page_head(phoenix_i18n::t!("menu.gs.members"), Some(phoenix_i18n::t!("gs.members.desc", n = total))))
+        .child(div().flex().items_center().gap(z(16.)).child(kit::search_box(s.inputs.get("member_search")).flex_1()).child(kit::critical_secondary("ss-members-prune", phoenix_i18n::t!("gs.members.prune")).h(z(32.)).px(z(12.)).on_click(cx.listener(|_, _, _, cx| {
             with_state(|s| s.prune = Some(Prune::default()));
             cx.notify();
         }))))
         .child(filter_bar(s, cx))
-        .when(s.get("msearch").and_then(retry_after).is_some(), |d| d.child(text(crate::t!("gs.members.indexing"), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED)))
+        .when(s.get("msearch").and_then(retry_after).is_some(), |d| d.child(text(phoenix_i18n::t!("gs.members.indexing"), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED)))
         .child(div().rounded(z(8.)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))).flex().flex_col().child(head).child(body))
         .into_any_element()
 }
@@ -423,24 +421,24 @@ fn expires(inv: &Value) -> SharedString {
         return "∞".into();
     }
     let at = inv.get("expires_at").and_then(Value::as_str).and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok()).map(|t| t.timestamp()).unwrap_or(0);
-    let left = at - crate::actions::now_unix() as i64;
+    let left = at - phoenix_backend::reminders::now_unix() as i64;
     if left <= 0 {
-        return crate::t!("gs.inv.expired");
+        return phoenix_i18n::t!("gs.inv.expired");
     }
     let (d, h, m) = (left / 86_400, (left % 86_400) / 3600, (left % 3600) / 60);
     format!("{d:02}:{h:02}:{m:02}").into()
 }
 
-pub fn invites(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn invites<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let list = invite_rows(s.list("invites"));
     let head = div()
         .flex()
         .pb(z(12.))
-        .child(text(crate::t!("gs.inv.host"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).w(z(193.4)))
-        .child(text(crate::t!("gs.inv.code"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).w(z(155.)))
-        .child(text(crate::t!("gs.inv.uses"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).w(z(98.2)))
-        .child(text(crate::t!("gs.inv.expires"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).w(z(116.7)))
-        .child(text(crate::t!("gs.inv.roles"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).flex_1());
+        .child(text(phoenix_i18n::t!("gs.inv.host"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).w(z(193.4)))
+        .child(text(phoenix_i18n::t!("gs.inv.code"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).w(z(155.)))
+        .child(text(phoenix_i18n::t!("gs.inv.uses"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).w(z(98.2)))
+        .child(text(phoenix_i18n::t!("gs.inv.expires"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).w(z(116.7)))
+        .child(text(phoenix_i18n::t!("gs.inv.roles"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).flex_1());
     let mut body = div().flex().flex_col();
     for (i, inv) in list.iter().enumerate() {
         let u = inv.get("inviter").cloned().unwrap_or(Value::Null);
@@ -486,10 +484,10 @@ pub fn invites(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                         .invisible()
                         .group_hover(group.clone(), |s| s.visible())
                         .cursor_pointer()
-                        .child(gpui::svg().path(crate::icons::path("close-small")).size(z(16.)).text_color(gpui::white()))
+                        .child(gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(16.)).text_color(gpui::white()))
                         .on_click(cx.listener(move |a, _, _, cx| {
                             let code = rid.clone();
-                            a.admin_toast(revoke.clone(), Some(crate::t!("gs.inv.revoked")), cx);
+                            a.admin_toast(revoke.clone(), Some(phoenix_i18n::t!("gs.inv.revoked")), cx);
                             with_state(|s| {
                                 if let Some(Value::Array(v)) = s.data.get_mut("invites") {
                                     v.retain(|i| kit::s(i, "code") != code);
@@ -501,17 +499,17 @@ pub fn invites(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         );
     }
     let guild = s.guild;
-    let paused = app.backend.guild_features(guild).iter().any(|f| f == "INVITES_DISABLED");
+    let paused = app.backend().guild_features(guild).iter().any(|f| f == "INVITES_DISABLED");
     let pause = if paused {
-        crate::ui::controls::button("ss-inv-pause", crate::t!("gs.inv.resume"), BtnKind::Primary)
+        phoenix_ui_kit::controls::button("ss-inv-pause", phoenix_i18n::t!("gs.inv.resume"), BtnKind::Primary)
     } else {
-        kit::critical_secondary("ss-inv-pause", crate::t!("gs.inv.pause")).h(z(40.)).px(z(16.)).text_size(z(14.))
+        kit::critical_secondary("ss-inv-pause", phoenix_i18n::t!("gs.inv.pause")).h(z(40.)).px(z(16.)).text_size(z(14.))
     };
     div()
         .flex()
         .flex_col()
-        .child(kit::h2(crate::t!("menu.gs.invites")))
-        .child(text(crate::t!("gs.inv.desc"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).mt(z(8.)))
+        .child(kit::h2(phoenix_i18n::t!("menu.gs.invites")))
+        .child(text(phoenix_i18n::t!("gs.inv.desc"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).mt(z(8.)))
         .child(
             div()
                 .mt(z(40.))
@@ -519,13 +517,13 @@ pub fn invites(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .flex()
                 .items_center()
                 .gap(z(16.))
-                .child(text(crate::t!("gs.inv.active"), 14., 18.7, FontWeight::MEDIUM, idx::TEXT_STRONG).flex_1())
+                .child(text(phoenix_i18n::t!("gs.inv.active"), 14., 18.7, FontWeight::MEDIUM, idx::TEXT_STRONG).flex_1())
                 .child(pause.on_click(cx.listener(move |a, _, _, cx| {
                     let sec = a.security_state(guild);
                     with_state(|s| s.security = Some(sec));
                     cx.notify();
                 })))
-                .child(crate::ui::controls::button("ss-inv-create", crate::t!("gs.inv.create"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| a.open_invite_people(guild, cx)))),
+                .child(phoenix_ui_kit::controls::button("ss-inv-create", phoenix_i18n::t!("gs.inv.create"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| a.open_invite_people(guild, cx)))),
         )
         .child(head)
         .child(body)
@@ -557,7 +555,7 @@ fn page_button(id: (&'static str, usize), label: SharedString, active: bool) -> 
         .child(label)
 }
 
-pub fn bans(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn bans<H: ModalsHost>(_app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let q = kit::input_value(s.inputs.get("ban_search"), cx).to_lowercase();
     let all = s.list("bans");
     let shown: Vec<&Value> = all
@@ -603,7 +601,7 @@ pub fn bans(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         );
     }
     let body: AnyElement = if shown.is_empty() && !s.pending.contains("bans") {
-        text(crate::t!(if q.is_empty() { "gs.bans.empty" } else { "gs.bans.no_match" }), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).into_any_element()
+        text(phoenix_i18n::t!(if q.is_empty() { "gs.bans.empty" } else { "gs.bans.no_match" }), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).into_any_element()
     } else {
         div()
             .h(z(760.))
@@ -617,7 +615,7 @@ pub fn bans(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
     };
     let mut pager = div().flex().items_center().justify_end().py(z(4.));
     if pages > 1 {
-        pager = pager.child(page_button(("ss-ban-prev", 0), crate::t!("gs.bans.prev"), false).px(z(12.)).on_click(cx.listener(move |_, _, _, cx| {
+        pager = pager.child(page_button(("ss-ban-prev", 0), phoenix_i18n::t!("gs.bans.prev"), false).px(z(12.)).on_click(cx.listener(move |_, _, _, cx| {
             super::with_state(|s| s.ban_page = s.ban_page.saturating_sub(1));
             cx.notify();
         })));
@@ -627,22 +625,22 @@ pub fn bans(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 cx.notify();
             })));
         }
-        pager = pager.child(page_button(("ss-ban-next", 0), crate::t!("gs.bans.next"), false).px(z(12.)).on_click(cx.listener(move |_, _, _, cx| {
+        pager = pager.child(page_button(("ss-ban-next", 0), phoenix_i18n::t!("gs.bans.next"), false).px(z(12.)).on_click(cx.listener(move |_, _, _, cx| {
             super::with_state(|s| s.ban_page = (s.ban_page + 1).min(pages - 1));
             cx.notify();
         })));
     }
-    let lead = crate::t!("gs.bans.desc_lead");
-    let link = lead.len()..lead.len() + crate::t!("gs.bans.desc_link").len();
-    let styled = gpui::StyledText::new(format!("{lead}{}.", crate::t!("gs.bans.desc_link"))).with_highlights([(link.clone(), gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() })]);
+    let lead = phoenix_i18n::t!("gs.bans.desc_lead");
+    let link = lead.len()..lead.len() + phoenix_i18n::t!("gs.bans.desc_link").len();
+    let styled = gpui::StyledText::new(format!("{lead}{}.", phoenix_i18n::t!("gs.bans.desc_link"))).with_highlights([(link.clone(), gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() })]);
     let ent = cx.entity();
     let desc = div().mb(z(20.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(gpui::InteractiveText::new("ss-bans-desc", styled).on_click(vec![link], move |_, _, cx| {
         let guild = with_state(|s| {
-            s.section = super::section_index(crate::ui::server_pages::safety::SECTION);
+            s.section = super::section_index("menu.gs.safety");
             s.guild
         });
         if let Some(g) = guild {
-            crate::ui::server_pages::set_sub(g, crate::ui::server_pages::safety::SECTION, crate::ui::server_pages::Sub::DmSpam);
+            (super::hooks::get().open_dm_spam)(g);
         }
         ent.update(cx, |a, cx| {
             super::load(a, cx);
@@ -656,14 +654,14 @@ pub fn bans(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .flex()
         .flex_col()
         .gap(z(12.))
-        .child(div().flex().flex_col().child(text(crate::t!("gs.bans.title"), 20., 24., FontWeight::SEMIBOLD, idx::TEXT_STRONG)).child(desc))
+        .child(div().flex().flex_col().child(text(phoenix_i18n::t!("gs.bans.title"), 20., 24., FontWeight::SEMIBOLD, idx::TEXT_STRONG)).child(desc))
         .child(
             div()
                 .flex()
                 .items_center()
                 .gap(z(8.))
                 .child(div().flex_1().min_w_0().child(kit::search_box(s.inputs.get("ban_search"))))
-                .child(crate::ui::controls::button("ss-ban-search", crate::t!("gs.bans.search_btn"), BtnKind::Primary).on_click(cx.listener(|_, _, _, cx| {
+                .child(phoenix_ui_kit::controls::button("ss-ban-search", phoenix_i18n::t!("gs.bans.search_btn"), BtnKind::Primary).on_click(cx.listener(|_, _, _, cx| {
                     super::with_state(|s| s.ban_page = 0);
                     cx.notify();
                 }))),
@@ -673,13 +671,13 @@ pub fn bans(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .into_any_element()
 }
 
-pub fn ban_modal(s: &State, user: u64, cx: &mut Cx) -> Option<AnyElement> {
+pub fn ban_modal<H: ModalsHost>(s: &State, user: u64, cx: &mut Cx<H>) -> Option<AnyElement> {
     let ban = s.list("bans").iter().find(|b| b.get("user").map(|u| kit::n(u, "id")) == Some(user))?.clone();
     let u = ban.get("user").cloned().unwrap_or(Value::Null);
     let reason = ban.get("reason").and_then(Value::as_str).filter(|r| !r.is_empty()).map(str::to_owned);
     let guild = s.guild;
     let ent = cx.entity();
-    let close: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| {
+    let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
         with_state(|s| s.ban_open = None);
         ent.update(cx, |_, cx| cx.notify());
     });
@@ -687,8 +685,8 @@ pub fn ban_modal(s: &State, user: u64, cx: &mut Cx) -> Option<AnyElement> {
         .flex()
         .flex_col()
         .gap(z(4.))
-        .child(text(crate::t!("gs.bans.reason"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT))
-        .child(text(reason.map(SharedString::from).unwrap_or_else(|| crate::t!("gs.bans.no_reason")), 12., 16., FontWeight::MEDIUM, idx::TEXT_SUBTLE));
+        .child(text(phoenix_i18n::t!("gs.bans.reason"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT))
+        .child(text(reason.map(SharedString::from).unwrap_or_else(|| phoenix_i18n::t!("gs.bans.no_reason")), 12., 16., FontWeight::MEDIUM, idx::TEXT_SUBTLE));
     let c2 = close.clone();
     let c3 = close.clone();
     let footer = div()
@@ -696,12 +694,12 @@ pub fn ban_modal(s: &State, user: u64, cx: &mut Cx) -> Option<AnyElement> {
         .flex()
         .justify_end()
         .gap(z(8.))
-        .child(kit::critical_secondary("ss-ban-revoke", crate::t!("gs.bans.revoke")).h(z(40.)).px(z(16.)).on_click(cx.listener(move |a, _, w, cx| {
+        .child(kit::critical_secondary("ss-ban-revoke", phoenix_i18n::t!("gs.bans.revoke")).h(z(40.)).px(z(16.)).on_click(cx.listener(move |a, _, w, cx| {
             c2(w, cx);
-            a.blocked_write(crate::actions::guard::GuardedWrite::unban(guild.0, user), cx);
+            a.blocked_write(phoenix_backend::guard::GuardedWrite::unban(guild.0, user), cx);
         })))
-        .child(crate::ui::controls::button("ss-ban-done", crate::t!("gs.bans.done"), BtnKind::Primary).on_click(move |_, w, cx| c3(w, cx)));
-    Some(crate::ui::modals::card_with(440., kit::s(&u, "username").into(), None, body.into_any_element(), Some(footer.into_any_element()), close))
+        .child(phoenix_ui_kit::controls::button("ss-ban-done", phoenix_i18n::t!("gs.bans.done"), BtnKind::Primary).on_click(move |_, w, cx| c3(w, cx)));
+    Some(crate::card::card_with(440., kit::s(&u, "username").into(), None, body.into_any_element(), Some(footer.into_any_element()), close))
 }
 
 pub const PRUNE_DAYS: [u32; 2] = [7, 30];
@@ -727,8 +725,8 @@ impl Prune {
         phoenix_api::rest::guild_server::ServerCall::PruneCount { guild: sf(guild), days: self.days, roles: roles.into_iter().map(Snowflake).collect() }
     }
 
-    pub fn write(&self, guild: Id) -> crate::actions::guard::GuardedWrite {
-        crate::actions::guard::GuardedWrite::prune(guild.0, self.days, &self.roles)
+    pub fn write(&self, guild: Id) -> phoenix_backend::guard::GuardedWrite {
+        phoenix_backend::guard::GuardedWrite::prune(guild.0, self.days, &self.roles)
     }
 
     pub fn toggle(&mut self, role: u64) {
@@ -754,30 +752,30 @@ pub fn prunable_roles(roles: &[Value], guild: Id, mine: &[u64], owner: bool) -> 
 fn prune_text(p: &Prune, count: Option<u64>) -> SharedString {
     let days = p.days.to_string();
     let members = count.map_or_else(|| "-1".to_owned(), |n| n.to_string());
-    let one = |n: u64| crate::i18n::intl::plural(crate::i18n::locale(), n as f64) == "one" || (n == 0 && crate::i18n::locale().starts_with("fr"));
+    let one = |n: u64| phoenix_i18n::intl::plural(phoenix_i18n::locale(), n as f64) == "one" || (n == 0 && phoenix_i18n::locale().starts_with("fr"));
     let mp = match count {
-        Some(n) => crate::i18n::t(if one(n) { "gs.prune.members_one" } else { "gs.prune.members_other" }, &[("n", &crate::i18n::number(n as i64))]),
-        None => crate::t!("gs.prune.members_loading"),
+        Some(n) => phoenix_i18n::t(if one(n) { "gs.prune.members_one" } else { "gs.prune.members_other" }, &[("n", &phoenix_i18n::number(n as i64))]),
+        None => phoenix_i18n::t!("gs.prune.members_loading"),
     };
-    let dp = crate::i18n::t(if one(u64::from(p.days)) { "gs.prune.days_one" } else { "gs.prune.days_other" }, &[("n", &days)]);
+    let dp = phoenix_i18n::t(if one(u64::from(p.days)) { "gs.prune.days_one" } else { "gs.prune.days_other" }, &[("n", &days)]);
     let key = match (p.roles.is_empty(), count.is_some()) {
         (true, true) => "gs.prune.count",
         (true, false) => "gs.prune.count_loading",
         (false, true) => "gs.prune.count_roles",
         (false, false) => "gs.prune.count_roles_loading",
     };
-    crate::i18n::t(key, &[("members", &members), ("days", &days), ("mp", &mp), ("dp", &dp)])
+    phoenix_i18n::t(key, &[("members", &members), ("days", &days), ("mp", &mp), ("dp", &dp)])
 }
 
 fn prune_body(p: &Prune, count: Option<u64>) -> gpui::StyledText {
-    let (plain, ranges) = crate::ui::modals::strong_ranges(&prune_text(p, count));
+    let (plain, ranges) = crate::card::strong_ranges(&prune_text(p, count));
     gpui::StyledText::new(plain).with_highlights(ranges.into_iter().map(|r| (r, gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() })))
 }
 
 fn prune_option(id: (&'static str, usize), label: SharedString, on: bool, multi: bool) -> gpui::Stateful<gpui::Div> {
     let name = div().flex_1().min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).child(label);
     if multi {
-        return crate::ui::controls::checkbox_option_el(id, name.into_any_element(), on).h(z(40.)).px(z(8.)).items_center().rounded(z(4.)).hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))));
+        return phoenix_ui_kit::controls::checkbox_option_el(id, name.into_any_element(), on).h(z(40.)).px(z(8.)).items_center().rounded(z(4.)).hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))));
     }
     div()
         .id(id)
@@ -791,7 +789,7 @@ fn prune_option(id: (&'static str, usize), label: SharedString, on: bool, multi:
         .cursor_pointer()
         .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
         .child(name)
-        .when(on, |d| d.child(gpui::svg().path(crate::icons::path("circle-check")).flex_none().size(z(20.)).text_color(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW)))))
+        .when(on, |d| d.child(gpui::svg().path(phoenix_theme::icons::path("circle-check")).flex_none().size(z(20.)).text_color(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW)))))
 }
 
 fn prune_list(id: &'static str, rows: Vec<AnyElement>) -> AnyElement {
@@ -824,20 +822,20 @@ fn with_prune(f: impl FnOnce(&mut Prune)) {
     });
 }
 
-pub fn prune_modal(app: &PhoenixApp, s: &State, p: &Prune, cx: &mut Cx) -> AnyElement {
+pub fn prune_modal<H: ModalsHost>(app: &H, s: &State, p: &Prune, cx: &mut Cx<H>) -> AnyElement {
     let guild = s.guild;
-    let g = app.guilds.iter().find(|g| g.id == guild);
+    let g = app.guilds().iter().find(|g| g.id == guild);
     let name = g.map(|g| g.name.to_string()).unwrap_or_default();
-    let owner = g.and_then(|g| g.owner) == Some(app.me.id);
-    let mine: Vec<u64> = app.members.get(&guild).into_iter().flatten().find(|m| m.user == app.me.id).map(|m| m.roles.iter().map(|r| r.0).collect()).unwrap_or_default();
+    let owner = g.and_then(|g| g.owner) == Some(app.me().id);
+    let mine: Vec<u64> = app.members(guild).into_iter().flatten().find(|m| m.user == app.me().id).map(|m| m.roles.iter().map(|r| r.0).collect()).unwrap_or_default();
     let roles = prunable_roles(s.list("roles"), guild, &mine, owner);
-    let count = crate::ui::server_pages::fetch(app, guild, p.count_call(guild), cx).and_then(|v| v.get("pruned").and_then(Value::as_u64));
+    let count = app.server_fetch(guild, p.count_call(guild), cx).and_then(|v| v.get("pruned").and_then(Value::as_u64));
     let e = cx.entity();
-    let close: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| {
+    let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
         with_state(|s| s.prune = None);
         e.update(cx, |_, cx| cx.notify());
     });
-    let days_label = |d: u32| crate::i18n::t("gs.prune.days", &[("days", &d.to_string())]);
+    let days_label = |d: u32| phoenix_i18n::t("gs.prune.days", &[("days", &d.to_string())]);
     let mut days_box = div().relative().w_full().child(
         kit::select_box("ss-prune-days", days_label(p.days).into_any_element(), p.days_open).on_click(cx.listener(|_, _, _, cx| {
             with_prune(|p| {
@@ -896,8 +894,8 @@ pub fn prune_modal(app: &PhoenixApp, s: &State, p: &Prune, cx: &mut Cx) -> AnyEl
         .flex()
         .flex_col()
         .gap(z(16.))
-        .child(div().flex().flex_col().gap(z(8.)).child(text(crate::t!("gs.prune.last_seen"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(days_box))
-        .child(div().flex().flex_col().gap(z(8.)).child(text(crate::t!("gs.prune.roles"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(roles_box))
+        .child(div().flex().flex_col().gap(z(8.)).child(text(phoenix_i18n::t!("gs.prune.last_seen"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(days_box))
+        .child(div().flex().flex_col().gap(z(8.)).child(text(phoenix_i18n::t!("gs.prune.roles"), 14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(roles_box))
         .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::NORMAL).text_color(c(tok(idx::TEXT_DEFAULT))).whitespace_normal().child(prune_body(p, count)));
     let c2 = close.clone();
     let c3 = close.clone();
@@ -906,15 +904,15 @@ pub fn prune_modal(app: &PhoenixApp, s: &State, p: &Prune, cx: &mut Cx) -> AnyEl
         .flex()
         .justify_end()
         .gap(z(8.))
-        .child(crate::ui::controls::button("ss-prune-cancel", crate::t!("common.cancel"), BtnKind::Secondary).on_click(move |_, w, cx| c2(w, cx)))
-        .child(crate::ui::controls::button("ss-prune-ok", crate::t!("gs.prune.submit"), BtnKind::Primary).on_click(cx.listener(move |a, _, w, cx| {
+        .child(phoenix_ui_kit::controls::button("ss-prune-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).on_click(move |_, w, cx| c2(w, cx)))
+        .child(phoenix_ui_kit::controls::button("ss-prune-ok", phoenix_i18n::t!("gs.prune.submit"), BtnKind::Primary).on_click(cx.listener(move |a, _, w, cx| {
             let draft = with_state(|s| s.prune.clone()).flatten();
             c3(w, cx);
             if let Some(d) = draft {
                 a.blocked_write(d.write(guild), cx);
             }
         })));
-    crate::ui::modals::card_with(440., format!("{}\u{2014}{name}", crate::t!("gs.prune.title")).into(), None, body.into_any_element(), Some(footer.into_any_element()), close)
+    crate::card::card_with(440., format!("{}\u{2014}{name}", phoenix_i18n::t!("gs.prune.title")).into(), None, body.into_any_element(), Some(footer.into_any_element()), close)
 }
 
 #[cfg(test)]
@@ -950,7 +948,7 @@ mod tests {
         assert_eq!(search_body("b", Sort::JoinedDesc)["and_query"], serde_json::json!({}));
         let r = phoenix_api::rest::guild_manage::build(&AdminCall::MemberSafetySearch { guild: Snowflake(1), body: b });
         assert_eq!((r.method.as_str(), r.path.as_str()), ("POST", "/guilds/1/members-search"));
-        assert!(crate::actions::guard::read_only_action(&crate::actions::ActionRequest::Admin(AdminCall::MemberSafetySearch { guild: Snowflake(1), body: Value::Null })));
+        assert!(phoenix_backend::guard::read_only_action(&phoenix_backend::types::actions::ActionRequest::Admin(AdminCall::MemberSafetySearch { guild: Snowflake(1), body: Value::Null })));
         let v = serde_json::json!({ "members": [{ "member": { "user": { "id": "5", "username": "bob", "global_name": "Bob" }, "nick": null, "roles": ["7"], "joined_at": "2024-01-02T03:04:05.000000+00:00" } }], "total_result_count": 1 });
         let rows = search_rows(&v, Sort::JoinedDesc);
         assert_eq!((rows[0].id, rows[0].tag.as_ref(), rows[0].roles.clone(), rows[0].joined), (5, "bob", vec![7], Some(1704164645)));

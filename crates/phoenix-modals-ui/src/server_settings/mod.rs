@@ -1,11 +1,12 @@
 pub mod access;
-pub(crate) mod audit;
+pub mod audit;
 mod engagement;
 mod expression;
 pub mod kit;
 pub mod people;
 mod profile;
-pub use phoenix_modals_ui::role_links;
+pub mod hooks;
+pub use crate::role_links;
 pub mod roles;
 
 use std::collections::{HashMap, HashSet};
@@ -16,15 +17,11 @@ use gpui_component::input::{InputState, TextareaState};
 use phoenix_api::rest::guild_manage::AdminCall;
 use serde_json::Value;
 
-use super::{
-    Modal,
-    settings_layout::{self, SideItem},
-};
-use crate::{
-    actions::{admin::sf, with_modal},
-    app::PhoenixApp,
-    model::Id,
-};
+use crate::settings_layout::{self, SideItem};
+use phoenix_model::Id;
+use crate::host::sf;
+use crate::host::ModalsHost;
+use phoenix_backend::backend::Backend as _;
 pub use phoenix_backend::types::server_settings::{ExprOp};
 
 pub const SECTIONS: [&str; 22] = [
@@ -102,13 +99,13 @@ pub fn section_icon(key: &str) -> Option<&'static str> {
 
 pub fn section_label(key: &str) -> SharedString {
     match key {
-        "menu.gs.roles" => crate::t!("gs.roles_short"),
-        k => crate::t!(k),
+        "menu.gs.roles" => phoenix_i18n::t!("gs.roles_short"),
+        k => phoenix_i18n::t!(k),
     }
 }
 
 pub fn visible_for(perms: u64, owner: bool, community: bool, key: &str) -> bool {
-    use crate::actions::{ADMINISTRATOR, MANAGE_GUILD, MANAGE_ROLES, MODERATE_MEMBERS};
+    use phoenix_backend::perms::{ADMINISTRATOR, MANAGE_GUILD, MANAGE_ROLES, MODERATE_MEMBERS};
     if !SECTIONS.contains(&key) { return false; }
     if key == "menu.gs.delete" { return owner; }
     if owner || perms & ADMINISTRATOR != 0 {
@@ -126,12 +123,12 @@ pub fn visible_for(perms: u64, owner: bool, community: bool, key: &str) -> bool 
     }
 }
 
-pub fn visible(app: &PhoenixApp, guild: Id, key: &str) -> bool {
-    let Some(g) = app.guilds.iter().find(|g| g.id == guild) else { return false };
-    visible_for(app.backend.guild_permissions(guild), g.owner == Some(app.me.id), g.community, key)
+pub fn visible<H: ModalsHost>(app: &H, guild: Id, key: &str) -> bool {
+    let Some(g) = app.guilds().iter().find(|g| g.id == guild) else { return false };
+    visible_for(app.backend().guild_permissions(guild), g.owner == Some(app.me().id), g.community, key)
 }
 
-pub(crate) fn available_section(app: &PhoenixApp, guild: Id, preferred: usize) -> Option<usize> {
+pub fn available_section<H: ModalsHost>(app: &H, guild: Id, preferred: usize) -> Option<usize> {
     if SECTIONS.get(preferred).is_some_and(|key| visible(app, guild, key)) {
         Some(preferred)
     } else {
@@ -139,8 +136,8 @@ pub(crate) fn available_section(app: &PhoenixApp, guild: Id, preferred: usize) -
     }
 }
 
-pub fn side_items(app: &PhoenixApp, guild: Id) -> Vec<SideItem> {
-    let name = app.guilds.iter().find(|g| g.id == guild).map(|g| g.name.clone()).unwrap_or_default();
+pub fn side_items<H: ModalsHost>(app: &H, guild: Id) -> Vec<SideItem> {
+    let name = app.guilds().iter().find(|g| g.id == guild).map(|g| g.name.clone()).unwrap_or_default();
     let mut out = Vec::new();
     for (header, keys) in GROUPS {
         let shown: Vec<&str> = keys.iter().copied().filter(|k| visible(app, guild, k)).collect();
@@ -153,7 +150,7 @@ pub fn side_items(app: &PhoenixApp, guild: Id) -> Vec<SideItem> {
         match header {
             None => out.push(SideItem::Header(name.clone())),
             Some("") => {}
-            Some(h) => out.push(SideItem::Header(crate::t!(h))),
+            Some(h) => out.push(SideItem::Header(phoenix_i18n::t!(h))),
         }
         for k in shown {
             out.push(SideItem::Item {
@@ -167,7 +164,7 @@ pub fn side_items(app: &PhoenixApp, guild: Id) -> Vec<SideItem> {
     }
     if visible(app, guild, "menu.gs.delete") {
         out.push(SideItem::Separator);
-        out.push(SideItem::Item { label: crate::t!("menu.gs.delete"), index: section_index("menu.gs.delete"), danger: true, icon: section_icon("menu.gs.delete"), external: false });
+        out.push(SideItem::Item { label: phoenix_i18n::t!("menu.gs.delete"), index: section_index("menu.gs.delete"), danger: true, icon: section_icon("menu.gs.delete"), external: false });
     }
     out
 }
@@ -206,10 +203,10 @@ pub struct State {
     pub ban_page: usize,
     pub access: access::Pending,
     pub prune: Option<people::Prune>,
-    pub role_add: Option<super::channel_perms::AddMembers>,
+    pub role_add: Option<crate::channel_perms::AddMembers>,
     pub role_remove: Option<u64>,
     pub ban_open: Option<u64>,
-    pub security: Option<super::privacy::Security>,
+    pub security: Option<crate::privacy::Security>,
     pub confirm: Option<Confirm>,
     pub pending_role: Option<u64>,
     pub msearch_q: String,
@@ -236,30 +233,30 @@ pub struct Confirm {
     pub bold: Option<std::ops::Range<usize>>,
     pub confirm: SharedString,
     pub danger: bool,
-    pub write: crate::actions::guard::GuardedWrite,
+    pub write: phoenix_backend::guard::GuardedWrite,
 }
 
 pub fn ask(c: Confirm) {
     with_state(|s| s.confirm = Some(c));
 }
 
-fn confirm_modal(c: &Confirm, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn confirm_modal<H: ModalsHost>(c: &Confirm, cx: &mut Context<H>) -> AnyElement {
     let styled = gpui::StyledText::new(c.body.clone()).with_highlights(
         c.bold.clone().map(|r| (r, gpui::HighlightStyle { font_weight: Some(gpui::FontWeight::SEMIBOLD), ..Default::default() })),
     );
-    let close: crate::ui::modal::Action = Rc::new(|w, _| {
+    let close: phoenix_ui_kit::modal::Action = Rc::new(|w, _| {
         with_state(|s| s.confirm = None);
         w.refresh();
     });
     let e = cx.entity();
     let write = c.write.clone();
-    let ok: crate::ui::modal::Action = Rc::new(move |w, cx| {
+    let ok: phoenix_ui_kit::modal::Action = Rc::new(move |w, cx| {
         with_state(|s| s.confirm = None);
         let w2 = write.clone();
         e.update(cx, |a, cx| a.blocked_write(w2, cx));
         w.refresh();
     });
-    crate::ui::modal::confirm(crate::ui::modal::Confirm {
+    phoenix_ui_kit::modal::confirm(phoenix_ui_kit::modal::Confirm {
         title: c.title.clone(),
         body: vec![styled.into_any_element()],
         confirm_label: c.confirm.clone(),
@@ -410,10 +407,7 @@ pub fn apply_ban(data: &mut HashMap<&'static str, Value>, user: Value, add: bool
 }
 
 pub fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
-    with_modal(|m| match m {
-        Some(Modal::ServerSettings(s)) => Some(f(s.as_mut())),
-        _ => None,
-    })
+    crate::slot::with(f)
 }
 
 pub fn needs(key: &str) -> &'static [&'static str] {
@@ -456,9 +450,9 @@ pub fn call_for(key: &str, guild: Id, s: &State) -> Option<AdminCall> {
         "verification" => AdminCall::MemberVerification { guild: g },
         "requirements" => AdminCall::DiscoveryRequirements { guild: g },
         "disc_meta" => AdminCall::Server(phoenix_api::rest::guild_server::ServerCall::DiscoveryMetadata { guild: g }),
-        "disc_cats" => AdminCall::Server(phoenix_api::rest::guild_server::ServerCall::DiscoveryCategories { locale: crate::i18n::locale().to_owned() }),
+        "disc_cats" => AdminCall::Server(phoenix_api::rest::guild_server::ServerCall::DiscoveryCategories { locale: phoenix_i18n::locale().to_owned() }),
         "bans" => AdminCall::Bans { guild: g },
-        "msearch" => AdminCall::MemberSafetySearch { guild: g, body: people::filtered_body(&s.msearch_q, s.member_sort, &s.mfilters, crate::actions::now_unix() * 1000) },
+        "msearch" => AdminCall::MemberSafetySearch { guild: g, body: people::filtered_body(&s.msearch_q, s.member_sort, &s.mfilters, phoenix_backend::reminders::now_unix() * 1000) },
         "audit" => AdminCall::AuditLogFiltered {
             guild: g,
             user: s.audit_user.map(phoenix_api::models::Snowflake),
@@ -470,7 +464,7 @@ pub fn call_for(key: &str, guild: Id, s: &State) -> Option<AdminCall> {
     })
 }
 
-pub fn load(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+pub fn load<H: ModalsHost>(a: &mut H, cx: &mut Context<H>) {
     let Some((guild, todo)) = with_state(|s| {
         if !visible(a, s.guild, s.key()) {
             return (s.guild, Vec::new());
@@ -507,7 +501,7 @@ pub fn load(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     }
 }
 
-pub fn reload(a: &mut PhoenixApp, key: &'static str, cx: &mut Context<PhoenixApp>) {
+pub fn reload<H: ModalsHost>(a: &mut H, key: &'static str, cx: &mut Context<H>) {
     with_state(|s| {
         s.data.remove(key);
     });
@@ -518,9 +512,9 @@ pub fn opens_app_directory(i: usize) -> bool {
     SECTIONS.get(i) == Some(&"menu.gs.app_directory")
 }
 
-pub fn open_app_directory(cx: &mut Context<PhoenixApp>) {
-    crate::actions::close_modal();
-    crate::ui::discovery::open(crate::ui::discovery::Tab::Apps);
+pub fn open_app_directory<H: ModalsHost>(cx: &mut Context<H>) {
+    (hooks::get().close_modal)();
+    (hooks::get().open_app_directory)();
     cx.notify();
 }
 
@@ -528,7 +522,7 @@ pub fn preselect_access(sub: &str) {
     with_state(|s| access::preselect(s, sub));
 }
 
-pub fn pick(i: usize, a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+pub fn pick<H: ModalsHost>(i: usize, a: &mut H, cx: &mut Context<H>) {
     if with_state(|s| SECTIONS.get(i).is_some_and(|key| visible(a, s.guild, key))) != Some(true) {
         return;
     }
@@ -547,7 +541,7 @@ pub fn pick(i: usize, a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     load(a, cx);
 }
 
-fn mk(s: &mut State, key: &'static str, ph: SharedString, initial: String, window: &mut Window, cx: &mut Context<PhoenixApp>) {
+fn mk<H: ModalsHost>(s: &mut State, key: &'static str, ph: SharedString, initial: String, window: &mut Window, cx: &mut Context<H>) {
     if s.inputs.contains_key(key) {
         return;
     }
@@ -559,25 +553,25 @@ fn mk(s: &mut State, key: &'static str, ph: SharedString, initial: String, windo
     s.inputs.insert(key, i);
 }
 
-pub fn prepare(s: &mut State, window: &mut Window, cx: &mut Context<PhoenixApp>) {
+pub fn prepare<H: ModalsHost>(s: &mut State, window: &mut Window, cx: &mut Context<H>) {
     match s.key() {
         "menu.gs.profile" if s.data.contains_key("guild") => {
             let name = kit::s(s.guild_json(), "name");
             mk(s, "name", SharedString::default(), name, window, cx);
             if !s.areas.contains_key("description") {
                 let d = kit::s(s.guild_json(), "description");
-                let a = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 3).placeholder(crate::t!("gs.profile.description_ph")).default_value(d));
+                let a = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 3).placeholder(phoenix_i18n::t!("gs.profile.description_ph")).default_value(d));
                 s.areas.insert("description", a);
             }
             let traits = profile::traits(s);
             for (i, key) in profile::TRAIT_KEYS.iter().copied().enumerate() {
                 let v = traits.get(i).map(|t| t.1.clone()).unwrap_or_default();
-                mk(s, key, crate::t!("gs.profile.trait_ph"), v, window, cx);
+                mk(s, key, phoenix_i18n::t!("gs.profile.trait_ph"), v, window, cx);
             }
         }
-        "menu.gs.roles" => mk(s, "role_search", crate::t!("gs.roles.search"), String::new(), window, cx),
+        "menu.gs.roles" => mk(s, "role_search", phoenix_i18n::t!("gs.roles.search"), String::new(), window, cx),
         "menu.gs.members" => {
-            mk(s, "member_search", crate::t!("gs.members.search"), String::new(), window, cx);
+            mk(s, "member_search", phoenix_i18n::t!("gs.members.search"), String::new(), window, cx);
             let q = s.inputs.get("member_search").map(|i| i.read(cx).value().trim().to_string()).unwrap_or_default();
             if q != s.msearch_q {
                 s.msearch_q = q;
@@ -609,7 +603,7 @@ pub fn prepare(s: &mut State, window: &mut Window, cx: &mut Context<PhoenixApp>)
                 .detach();
             }
         }
-        "menu.gs.bans" => mk(s, "ban_search", crate::t!("gs.bans.search"), String::new(), window, cx),
+        "menu.gs.bans" => mk(s, "ban_search", phoenix_i18n::t!("gs.bans.search"), String::new(), window, cx),
         "menu.gs.access" => access::prepare(s, window, cx),
         "menu.gs.emoji" => {
             let todo: Vec<(u64, String)> = s.list("emojis").iter().map(|e| (kit::n(e, "id"), kit::s(e, "name"))).filter(|(id, _)| !s.emoji_names.contains_key(id)).collect();
@@ -645,12 +639,12 @@ pub fn prepare(s: &mut State, window: &mut Window, cx: &mut Context<PhoenixApp>)
         _ => {}
     }
     if s.role.as_ref().is_some_and(|r| r.tab == roles::Tab::Members) {
-        mk(s, "role_member_search", crate::t!("gs.role.add_search"), String::new(), window, cx);
+        mk(s, "role_member_search", phoenix_i18n::t!("gs.role.add_search"), String::new(), window, cx);
     }
     if let Some(a) = s.role_add.as_mut()
         && a.search.is_none()
     {
-        let q = cx.new(|cx| InputState::new(window, cx).placeholder(crate::t!("gs.role.add_search")));
+        let q = cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("gs.role.add_search")));
         q.update(cx, |st, cx| st.focus(window, cx));
         s.subs.push(cx.observe(&q, |_, _, cx| cx.notify()));
         a.search = Some(q);
@@ -665,7 +659,7 @@ pub fn prepare(s: &mut State, window: &mut Window, cx: &mut Context<PhoenixApp>)
         let i = cx.new(|cx| InputState::new(window, cx));
         i.update(cx, |st, cx| st.set_value(name, window, cx));
         r.name = Some(i);
-        let q = cx.new(|cx| InputState::new(window, cx).placeholder(crate::t!("gs.role.perm_search")));
+        let q = cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("gs.role.perm_search")));
         s.subs.push(cx.observe(&q, |_, _, cx| cx.notify()));
         r.perm_search = Some(q);
     }
@@ -675,11 +669,11 @@ pub fn profile_upload_patch(icon: Option<String>, banner: Option<String>) -> Opt
     (icon.is_some() || banner.is_some()).then(|| phoenix_api::rest::guild_server::ProfilePatch { icon: icon.map(Some), custom_banner: banner.map(Some), ..Default::default() })
 }
 
-pub fn pick_upload(key: &'static str, exts: &'static [&'static str], cx: &mut Context<PhoenixApp>) {
-    crate::ui::file_pick::pick(exts, cx, move |a, path, cx| match key {
+pub fn pick_upload<H: ModalsHost>(key: &'static str, exts: &'static [&'static str], cx: &mut Context<H>) {
+    crate::file_pick::pick(exts, cx, move |a, path, cx| match key {
         "emoji" => {
             let guild = with_state(|s| s.guild);
-            if let (Some(g), Some(image)) = (guild, crate::ui::file_pick::data_uri(&path)) {
+            if let (Some(g), Some(image)) = (guild, crate::file_pick::data_uri(&path)) {
                 a.admin(AdminCall::CreateEmoji { guild: sf(g), name: emoji_name_from_file(&path), image }, cx, move |a, r, cx| match r {
                     Ok(v) if v.is_object() => {
                         if live_expr(g, "emojis", ExprOp::Upsert(v)) {
@@ -709,7 +703,7 @@ pub fn emoji_name_from_file(path: &std::path::Path) -> String {
     name
 }
 
-fn reset(a: &mut PhoenixApp, w: &mut Window, cx: &mut Context<PhoenixApp>) {
+fn reset<H: ModalsHost>(a: &mut H, w: &mut Window, cx: &mut Context<H>) {
     with_state(|s| {
         s.uploads.clear();
         s.edits = Edits::default();
@@ -729,7 +723,7 @@ fn reset(a: &mut PhoenixApp, w: &mut Window, cx: &mut Context<PhoenixApp>) {
     cx.notify();
 }
 
-pub fn save(a: &mut PhoenixApp, _w: &mut Window, cx: &mut Context<PhoenixApp>) {
+pub fn save<H: ModalsHost>(a: &mut H, _w: &mut Window, cx: &mut Context<H>) {
     if with_state(|s| visible(a, s.guild, s.key())) != Some(true) {
         return;
     }
@@ -766,7 +760,7 @@ pub fn save(a: &mut PhoenixApp, _w: &mut Window, cx: &mut Context<PhoenixApp>) {
             match with_state(|s| save_reply(s, r.map(|v| kind.map(|k| k(v))), cx)).flatten() {
                 Some(true) => load(a, cx),
                 Some(false) => {
-                    crate::ui::unsaved::block();
+                    phoenix_ui_kit::unsaved::block();
                 }
                 None => {}
             }
@@ -826,7 +820,7 @@ fn saved(s: &mut State, cx: &gpui::App) {
     s.data.remove("widget");
 }
 
-pub fn roles_changed(a: &mut PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
+pub fn roles_changed<H: ModalsHost>(a: &mut H, guild: Id, cx: &mut Context<H>) {
     if with_state(|s| s.guild == guild && s.saving == 0 && s.data.contains_key("roles")) != Some(true) {
         return;
     }
@@ -854,7 +848,7 @@ pub fn pending_writes(s: &State, cx: &gpui::App) -> Vec<AdminCall> {
         let channel = s.edits.widget_channel.unwrap_or_else(|| kit::id_of(&w, "channel_id"));
         out.push(AdminCall::EditWidget { guild: g, enabled, channel: channel.map(phoenix_api::models::Snowflake) });
     }
-    if let Some(patch) = profile_upload_patch(s.uploads.get("icon").and_then(|p| crate::ui::file_pick::data_uri(p)), s.uploads.get("banner").and_then(|p| crate::ui::file_pick::data_uri(p))) {
+    if let Some(patch) = profile_upload_patch(s.uploads.get("icon").and_then(|p| crate::file_pick::data_uri(p)), s.uploads.get("banner").and_then(|p| crate::file_pick::data_uri(p))) {
         out.push(AdminCall::Server(phoenix_api::rest::guild_server::ServerCall::SetProfile { guild: g, patch }));
     }
     if let Some(order) = &s.role_order {
@@ -871,7 +865,7 @@ pub fn pending_writes(s: &State, cx: &gpui::App) -> Vec<AdminCall> {
     out
 }
 
-fn page(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> (AnyElement, bool) {
+fn page<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> (AnyElement, bool) {
     if s.role.is_some() {
         return (roles::editor(app, s, cx), true);
     }
@@ -891,14 +885,14 @@ fn page(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> (AnyElemen
     }
 }
 
-pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElement {
     if !visible(app, s.guild, s.key()) {
         let guild = s.guild;
         let entity = cx.entity();
         cx.defer(move |cx| entity.update(cx, |app, cx| {
             let still_selected = with_state(|state| state.guild == guild && !visible(app, guild, state.key())) == Some(true);
             if still_selected {
-                crate::actions::close_modal();
+                (hooks::get().close_modal)();
                 if available_section(app, guild, 0).is_some() {
                     app.open_server_settings(guild, 0, cx);
                 }
@@ -907,19 +901,19 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
         }));
         return div().into_any_element();
     }
-    let pick_fn: settings_layout::Pick = Rc::new(pick);
+    let pick_fn: settings_layout::Pick<H> = Rc::new(pick);
     let side = side_items(app, s.guild);
-    let (content, wide) = match crate::ui::server_pages::content(app, s.guild, s.key(), cx) {
+    let (content, wide) = match app.server_page(s.guild, s.key(), cx) {
         Some(e) => (e, false),
         None => page(app, s, cx),
     };
     let notice = if s.key() == "menu.gs.access" && s.role.is_none() {
-        access::bar(s).map(|(text, can_save)| settings_layout::unsaved_bar_with(text, Rc::new(reset), can_save.then(|| Rc::new(save) as settings_layout::Act), cx))
+        access::bar(s).map(|(text, can_save)| settings_layout::unsaved_bar_with(text, Rc::new(reset), can_save.then(|| Rc::new(save) as settings_layout::Act<H>), cx))
     } else if s.dirty(cx) {
         let text = settings_layout::BarText { error: s.save_error.clone(), save_disabled: s.saving > 0, ..Default::default() };
         Some(settings_layout::unsaved_bar_with(text, Rc::new(reset), Some(Rc::new(save)), cx))
     } else {
-        crate::ui::server_pages::notice(app, s.guild, s.key(), cx)
+        app.server_page_notice(s.guild, s.key(), cx)
     };
     let shell = if s.role.is_some() {
         settings_layout::overlay_fixed("server-settings", side, s.section, pick_fn, content, notice, cx)
@@ -934,7 +928,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
         .left_0()
         .size_full()
         .child(shell)
-        .children(crate::ui::server_pages::modal(app, cx).map(|m| gpui::deferred(m).with_priority(25)))
+        .children(app.server_page_modal(cx).map(|m| gpui::deferred(m).with_priority(25)))
         .children((s.key() == "menu.gs.access").then(|| access::modal(app, s, cx)).flatten().map(|m| gpui::deferred(m).with_priority(25)))
         .children(s.prune.as_ref().map(|p| gpui::deferred(people::prune_modal(app, s, p, cx)).with_priority(25)))
         .children(s.role.as_ref().and_then(|e| e.icon_modal.map(|t| gpui::deferred(roles::icon_modal(e, t, cx)).with_priority(25))))
@@ -945,11 +939,11 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
         .children(s.confirm.as_ref().map(|c| gpui::deferred(confirm_modal(c, cx)).with_priority(26)))
         .children(s.security.as_ref().map(|sec| {
             let e = cx.entity();
-            let close: crate::ui::modal::Action = Rc::new(move |_, cx| {
+            let close: phoenix_ui_kit::modal::Action = Rc::new(move |_, cx| {
                 with_state(|s| s.security = None);
                 e.update(cx, |_, cx| cx.notify());
             });
-            gpui::deferred(super::privacy::render_security_with(sec, close, true, cx)).with_priority(25)
+            gpui::deferred(crate::privacy::render_security_with(sec, close, true, cx)).with_priority(25)
         }))
         .into_any_element()
 }
@@ -957,7 +951,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::actions::{ADMINISTRATOR, MANAGE_GUILD, MANAGE_ROLES};
+    use phoenix_backend::perms::{ADMINISTRATOR, MANAGE_GUILD, MANAGE_ROLES};
 
     #[test]
     fn live_bans_follow_gateway_add_and_remove() {
@@ -971,28 +965,6 @@ mod tests {
         assert_eq!(data["bans"][0]["user"]["id"], "7");
     }
 
-    #[gpui::test]
-    fn member_without_permissions_gets_no_server_settings(cx: &mut gpui::TestAppContext) {
-        use crate::{backend::{Backend, Credentials}, mock::MockBackend};
-        let mock = MockBackend::synchronous();
-        let ready = futures::executor::block_on(mock.login(Credentials::Token("test".into()))).unwrap();
-        let guild = ready.guilds[0].id;
-        cx.update(gpui_component::init);
-        let window = cx.add_window(|w, cx| PhoenixApp::new(std::sync::Arc::new(mock), w, cx));
-        window.update(cx, |app, _, cx| {
-            app.apply_ready(ready, cx);
-            let profile = section_index("menu.gs.profile");
-            assert_eq!(available_section(app, guild, profile), None);
-            app.open_server_settings(guild, profile, cx);
-            assert!(with_modal(|m| m.is_none()));
-
-            app.guilds[0].owner = Some(app.me.id);
-            assert_eq!(available_section(app, guild, profile), Some(profile));
-            app.open_server_settings(guild, profile, cx);
-            assert!(with_modal(|m| matches!(m, Some(Modal::ServerSettings(s)) if s.guild == guild)));
-            crate::actions::close_modal();
-        }).unwrap();
-    }
 
     #[test]
     fn app_directory_entry_leaves_the_settings() {

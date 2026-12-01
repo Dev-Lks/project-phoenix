@@ -1,4 +1,4 @@
-use gpui::{Context, SharedString, Window};
+use gpui::{AnyElement, Context, SharedString, Window};
 use phoenix_api::{models::Snowflake, rest::guild_manage::AdminCall};
 use phoenix_host::AppHost;
 use phoenix_model::{Id, Member, Role};
@@ -26,6 +26,18 @@ pub trait ModalsHost: AppHost {
     fn apply_channel_overview(&mut self, channel: Id, name: &str, topic: &str);
     fn delete_channel(&mut self, channel: Id, cx: &mut Context<Self>);
     fn security_state(&self, guild: Id) -> crate::privacy::Security;
+    fn server_fetch(&self, guild: Id, call: phoenix_api::rest::guild_server::ServerCall, cx: &mut Context<Self>) -> Option<Value>;
+    fn server_page(&self, guild: Id, key: &str, cx: &mut Context<Self>) -> Option<AnyElement>;
+    fn server_page_notice(&self, guild: Id, key: &str, cx: &mut Context<Self>) -> Option<AnyElement>;
+    fn server_page_modal(&self, cx: &mut Context<Self>) -> Option<AnyElement>;
+    fn markdown_md(&self, text: &str) -> AnyElement;
+    fn mention_resolver(&self) -> Box<dyn phoenix_text::markdown::MentionResolver + '_>;
+    fn all_roles(&self) -> Vec<&Role>;
+    fn developer_mode(&self) -> bool;
+    fn view_as(&mut self, guild: Id, role: Id, cx: &mut Context<Self>);
+    fn open_role_icon_picker(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    fn blocked_write(&mut self, write: phoenix_backend::guard::GuardedWrite, cx: &mut Context<Self>);
+    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_emoji_field(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>);
     fn viewport_w_css() -> f32;
     fn admin(&mut self, call: AdminCall, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<Value, String>, &mut Context<Self>) + 'static);

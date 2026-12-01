@@ -6,11 +6,9 @@ use super::{
     State,
     kit::{self, Cx, text},
 };
-use crate::{
-    app::PhoenixApp,
-    theme::{c, generated::idx, tok, z},
-    ui::controls::BtnKind,
-};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::BtnKind;
+use crate::host::ModalsHost;
 
 pub fn tier(s: &State) -> u8 {
     kit::n(s.guild_json(), "premium_tier").min(3) as u8
@@ -28,13 +26,13 @@ pub fn sound_slots(tier: u8) -> usize {
     [8, 24, 36, 48][tier.min(3) as usize]
 }
 
-fn header(title: SharedString, desc: SharedString, upload: SharedString, id: &'static str, cx: &mut kit::Cx) -> gpui::Div {
+fn header<H: ModalsHost>(title: SharedString, desc: SharedString, upload: SharedString, id: &'static str, cx: &mut kit::Cx<H>) -> gpui::Div {
     div()
         .flex()
         .flex_col()
         .gap(z(20.))
         .child(div().flex().flex_col().gap(z(4.)).child(kit::h2(title)).child(text(desc, 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT)))
-        .child(div().flex().child(crate::ui::controls::button(id, upload, BtnKind::Primary).on_click(cx.listener(|_, _, _, cx| super::pick_upload("emoji", &crate::ui::file_pick::IMAGES, cx)))))
+        .child(div().flex().child(phoenix_ui_kit::controls::button(id, upload, BtnKind::Primary).on_click(cx.listener(|_, _, _, cx| super::pick_upload("emoji", &crate::file_pick::IMAGES, cx)))))
 }
 
 fn uploader(u: Option<&Value>) -> AnyElement {
@@ -66,7 +64,7 @@ pub fn rename_for(guild: u64, emoji: u64, old: &str, new: &str) -> Option<AdminC
     (new != old && valid_emoji_name(new)).then(|| AdminCall::RenameEmoji { guild: Snowflake(guild), emoji: Snowflake(emoji), name: new.to_owned() })
 }
 
-fn emoji_table(title: SharedString, list: &[&Value], slots: usize, s: &State, cx: &mut Cx) -> AnyElement {
+fn emoji_table<H: ModalsHost>(title: SharedString, list: &[&Value], slots: usize, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let head = div()
         .py(z(8.))
         .px(z(16.))
@@ -74,9 +72,9 @@ fn emoji_table(title: SharedString, list: &[&Value], slots: usize, s: &State, cx
         .rounded_t(z(12.))
         .bg(c(tok(idx::BACKGROUND_MOD_MUTED)))
         .flex()
-        .child(text(crate::t!("gs.expr.image"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).w(z(49.3)))
-        .child(text(crate::t!("gs.expr.name"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).flex_1())
-        .child(text(crate::t!("gs.expr.uploader"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).flex_1())
+        .child(text(phoenix_i18n::t!("gs.expr.image"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).w(z(49.3)))
+        .child(text(phoenix_i18n::t!("gs.expr.name"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).flex_1())
+        .child(text(phoenix_i18n::t!("gs.expr.uploader"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).flex_1())
         .child(div().w(z(62.4)));
     let mut body = div().py(z(4.)).px(z(24.)).flex().flex_col();
     for (i, e) in list.iter().enumerate() {
@@ -114,7 +112,7 @@ fn emoji_table(title: SharedString, list: &[&Value], slots: usize, s: &State, cx
                         })))
                         .child(kit::icon_btn(("ss-emoji-del", eid as usize), "close-small", 32., 16., true).on_click(cx.listener(move |a, _, _, cx| {
                             let Some(g) = super::with_state(|s| s.guild) else { return };
-                            a.admin(AdminCall::DeleteEmoji { guild: crate::actions::admin::sf(g), emoji: Snowflake(eid) }, cx, move |a, r, cx| {
+                            a.admin(AdminCall::DeleteEmoji { guild: crate::host::sf(g), emoji: Snowflake(eid) }, cx, move |a, r, cx| {
                                 match r {
                                     Ok(_) => {
                                         super::live_expr(g, "emojis", super::ExprOp::Remove(eid));
@@ -132,12 +130,12 @@ fn emoji_table(title: SharedString, list: &[&Value], slots: usize, s: &State, cx
         .flex()
         .flex_col()
         .gap(z(16.))
-        .child(kit::legend(title, Some(crate::t!("gs.expr.slots_left", n = slots.saturating_sub(list.len())))))
+        .child(kit::legend(title, Some(phoenix_i18n::t!("gs.expr.slots_left", n = slots.saturating_sub(list.len())))))
         .when(!list.is_empty(), |d| d.child(div().mb(z(48.)).rounded(z(12.)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))).flex().flex_col().child(head).child(body)))
         .into_any_element()
 }
 
-pub fn emoji(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn emoji<H: ModalsHost>(_app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let mut all: Vec<&Value> = s.list("emojis").iter().collect();
     all.sort_by_key(|e| std::cmp::Reverse(kit::n(e, "id")));
     let stat: Vec<&Value> = all.iter().copied().filter(|e| !e.get("animated").and_then(Value::as_bool).unwrap_or(false)).collect();
@@ -156,11 +154,11 @@ pub fn emoji(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .mb(z(24.))
                 .border_b_1()
                 .border_color(c(tok(idx::BORDER_SUBTLE)))
-                .child(header(crate::t!("menu.gs.emoji"), crate::t!("gs.expr.emoji_desc", n = slots), crate::t!("gs.expr.emoji_upload"), "ss-emoji-upload", cx))
-                .child(text(crate::t!("gs.expr.emoji_drop"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)),
+                .child(header(phoenix_i18n::t!("menu.gs.emoji"), phoenix_i18n::t!("gs.expr.emoji_desc", n = slots), phoenix_i18n::t!("gs.expr.emoji_upload"), "ss-emoji-upload", cx))
+                .child(text(phoenix_i18n::t!("gs.expr.emoji_drop"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)),
         )
-        .child(emoji_table(crate::t!("menu.gs.emoji"), &stat, slots, s, cx))
-        .child(emoji_table(crate::t!("gs.expr.animated"), &anim, slots, s, cx))
+        .child(emoji_table(phoenix_i18n::t!("menu.gs.emoji"), &stat, slots, s, cx))
+        .child(emoji_table(phoenix_i18n::t!("gs.expr.animated"), &anim, slots, s, cx))
         .into_any_element()
 }
 
@@ -182,7 +180,7 @@ pub fn lost_level(count: usize, tier: u8) -> Option<u8> {
     (count > sticker_slots(tier)).then(|| (1..=3).find(|l| count <= sticker_slots(*l)).unwrap_or(3))
 }
 
-fn sticker_card(i: usize, st: &Value, cx: &mut Cx) -> AnyElement {
+fn sticker_card<H: ModalsHost>(i: usize, st: &Value, cx: &mut Cx<H>) -> AnyElement {
     let id = kit::s(st, "id").to_owned();
     let ext = match kit::n(st, "format_type") {
         3 => "json",
@@ -201,7 +199,7 @@ fn sticker_card(i: usize, st: &Value, cx: &mut Cx) -> AnyElement {
             .items_center()
             .justify_center()
             .cursor_pointer()
-            .child(gpui::svg().path(crate::icons::path(icon)).size(z(16.)).text_color(c(tok(color))))
+            .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(16.)).text_color(c(tok(color))))
     };
     let sid = id.parse::<u64>().unwrap_or(0);
     div()
@@ -245,7 +243,7 @@ fn sticker_card(i: usize, st: &Value, cx: &mut Cx) -> AnyElement {
                 .child(action(0, "pen", idx::TEXT_SUBTLE))
                 .child(action(1, "close-small", idx::TEXT_FEEDBACK_CRITICAL).mt(z(8.)).on_click(cx.listener(move |a, _, _, cx| {
                     if let Some(g) = super::with_state(|s| s.guild) {
-                        a.admin(phoenix_api::rest::guild_manage::AdminCall::DeleteSticker { guild: crate::actions::admin::sf(g), sticker: phoenix_api::models::Snowflake(sid) }, cx, move |a, r, cx| match r {
+                        a.admin(phoenix_api::rest::guild_manage::AdminCall::DeleteSticker { guild: crate::host::sf(g), sticker: phoenix_api::models::Snowflake(sid) }, cx, move |a, r, cx| match r {
                             Ok(_) => {
                                 super::live_expr(g, "stickers", super::ExprOp::Remove(sid));
                                 cx.notify();
@@ -260,7 +258,7 @@ fn sticker_card(i: usize, st: &Value, cx: &mut Cx) -> AnyElement {
 
 fn rail(state: u8) -> gpui::Div {
     let dot = match state {
-        2 => div().size(z(26.)).rounded_full().bg(c(BOOST_PINK)).flex().items_center().justify_center().child(gpui::svg().path(crate::icons::path("boost")).size(z(16.)).text_color(gpui::white())),
+        2 => div().size(z(26.)).rounded_full().bg(c(BOOST_PINK)).flex().items_center().justify_center().child(gpui::svg().path(phoenix_theme::icons::path("boost")).size(z(16.)).text_color(gpui::white())),
         1 => div().size(z(16.)).rounded_full().bg(c(BOOST_PINK)),
         _ => div().size(z(16.)).rounded_full().bg(c(tok(idx::BACKGROUND_MOD_STRONG))),
     };
@@ -272,12 +270,12 @@ fn rail(state: u8) -> gpui::Div {
         .child(div().absolute().top(z(if state == 2 { 21. } else { 26. })).left_0().w(z(24.)).flex().justify_center().child(dot))
 }
 
-pub fn stickers(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn stickers<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let list = s.list("stickers").to_vec();
     let t = tier(s);
     let guild = s.guild;
     let partnered = s.guild_json().get("features").and_then(Value::as_array).is_some_and(|f| f.iter().any(|x| matches!(x.as_str(), Some("PARTNERED" | "VERIFIED"))));
-    let mut page = div().flex().flex_col().gap(z(16.)).child(kit::h2(crate::t!("menu.gs.stickers")));
+    let mut page = div().flex().flex_col().gap(z(16.)).child(kit::h2(phoenix_i18n::t!("menu.gs.stickers")));
     let mut top = div().flex().flex_col();
     if let Some(level) = lost_level(list.len(), t) {
         top = top.child(
@@ -288,7 +286,7 @@ pub fn stickers(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .bg(gpui::linear_gradient(90., gpui::linear_color_stop(gpui::rgb(0x3442D9), 0.), gpui::linear_color_stop(gpui::rgb(0x9B44F7), 1.)))
                 .flex()
                 .items_center()
-                .child(gpui::svg().path(crate::icons::path("boost")).w(z(25.)).h(z(38.)).text_color(gpui::white()))
+                .child(gpui::svg().path(phoenix_theme::icons::path("boost")).w(z(25.)).h(z(38.)).text_color(gpui::white()))
                 .child(
                     div()
                         .flex_1()
@@ -296,10 +294,10 @@ pub fn stickers(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                         .pl(z(16.))
                         .flex()
                         .flex_col()
-                        .child(text(crate::t!("gs.st.lost_title", level = level), 20., 24., FontWeight::SEMIBOLD, idx::WHITE).pb(z(4.)))
-                        .child(text(crate::t!("gs.st.lost_desc", level = level), 14., 18., FontWeight::NORMAL, idx::WHITE)),
+                        .child(text(phoenix_i18n::t!("gs.st.lost_title", level = level), 20., 24., FontWeight::SEMIBOLD, idx::WHITE).pb(z(4.)))
+                        .child(text(phoenix_i18n::t!("gs.st.lost_desc", level = level), 14., 18., FontWeight::NORMAL, idx::WHITE)),
                 )
-                .child(div().flex_none().h(z(40.)).px(z(12.)).rounded(z(8.)).bg(gpui::white()).flex().items_center().text_size(z(14.)).font_weight(FontWeight::MEDIUM).text_color(gpui::black()).child(crate::t!("gs.st.boost"))),
+                .child(div().flex_none().h(z(40.)).px(z(12.)).rounded(z(8.)).bg(gpui::white()).flex().items_center().text_size(z(14.)).font_weight(FontWeight::MEDIUM).text_color(gpui::black()).child(phoenix_i18n::t!("gs.st.boost"))),
         );
     }
     top = top.child(
@@ -307,11 +305,11 @@ pub fn stickers(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
             .flex()
             .flex_col()
             .gap(z(8.))
-            .child(text(crate::t!("gs.expr.sticker_rules"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT))
-            .child(text(crate::t!("gs.expr.sticker_rules_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT)),
+            .child(text(phoenix_i18n::t!("gs.expr.sticker_rules"), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT))
+            .child(text(phoenix_i18n::t!("gs.expr.sticker_rules_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT)),
     );
     page = page.child(top).child(div().my(z(24.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))));
-    let subs = crate::ui::server_pages::fetch(app, s.guild, phoenix_api::rest::guild_server::ServerCall::PremiumSubscriptions { guild: crate::actions::admin::sf(s.guild) }, cx);
+    let subs = app.server_fetch(s.guild, phoenix_api::rest::guild_server::ServerCall::PremiumSubscriptions { guild: crate::host::sf(s.guild) }, cx);
     let mut users: Vec<Value> = Vec::new();
     for sub in subs.as_ref().and_then(Value::as_array).into_iter().flatten() {
         if let Some(u) = sub.get("user")
@@ -330,8 +328,8 @@ pub fn stickers(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
             avatars = avatars.child(div().size(z(30.)).rounded_full().bg(gpui::rgb(0x1E1F22)).flex().items_center().justify_center().text_size(z(12.)).text_color(gpui::white()).child(format!("+{}", users.len() - 4)));
         }
         let n = users.len();
-        let bold = crate::t!(if n == 1 { "gs.st.boosters_bold_one" } else { "gs.st.boosters_bold" }, n = n);
-        let rest = crate::t!(if n == 1 { "gs.st.boosters_rest_one" } else { "gs.st.boosters_rest" });
+        let bold = phoenix_i18n::t!(if n == 1 { "gs.st.boosters_bold_one" } else { "gs.st.boosters_bold" }, n = n);
+        let rest = phoenix_i18n::t!(if n == 1 { "gs.st.boosters_rest_one" } else { "gs.st.boosters_rest" });
         col = col.child(
             div().flex().child(rail(1)).child(
                 div()
@@ -357,16 +355,16 @@ pub fn stickers(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         } else {
             1
         };
-        let title = if level == 0 { crate::t!("gs.st.free") } else { crate::t!("gs.st.level", n = level) };
-        let sub = crate::t!("gs.st.available", avail = TIER_EXTRA[level] - used, n = TIER_EXTRA[level]);
+        let title = if level == 0 { phoenix_i18n::t!("gs.st.free") } else { phoenix_i18n::t!("gs.st.level", n = level) };
+        let sub = phoenix_i18n::t!("gs.st.available", avail = TIER_EXTRA[level] - used, n = TIER_EXTRA[level]);
         let right: Option<AnyElement> = if !unlocked {
-            Some(text(crate::t!("gs.st.boosts", n = TIER_BOOSTS[level - 1]), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT).into_any_element())
+            Some(text(phoenix_i18n::t!("gs.st.boosts", n = TIER_BOOSTS[level - 1]), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT).into_any_element())
         } else if level == t as usize && level < 3 {
             Some(
-                kit::btn_sm("ss-sticker-unlock", crate::t!("gs.st.unlock"), BtnKind::Primary)
+                kit::btn_sm("ss-sticker-unlock", phoenix_i18n::t!("gs.st.unlock"), BtnKind::Primary)
                     .on_click(cx.listener(|_, _, _, cx| {
                         if let Some(g) = super::with_state(|s| s.guild) {
-                            crate::ui::boost_layer::open(g);
+                            (super::hooks::get().boost_layer)(g);
                         }
                         cx.notify();
                     }))
@@ -393,10 +391,10 @@ pub fn stickers(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .justify_center()
                     .cursor_pointer()
                     .on_click(cx.listener(move |_, _, _, cx| {
-                        crate::ui::server_pages::expr_upload::open_sticker(guild, partnered);
+                        (super::hooks::get().open_sticker)(guild, partnered);
                         cx.notify();
                     }))
-                    .child(gpui::svg().path(crate::icons::path("plus")).size(z(24.)).text_color(c(tok(idx::TEXT_SUBTLE)))),
+                    .child(gpui::svg().path(phoenix_theme::icons::path("plus")).size(z(24.)).text_color(c(tok(idx::TEXT_SUBTLE)))),
             );
         }
         let header = div()
@@ -407,7 +405,7 @@ pub fn stickers(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
             .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
             .flex()
             .items_center()
-            .when(level > 0, |d| d.child(gpui::svg().path(crate::icons::path("boost")).flex_none().mr(z(16.)).size(z(32.)).text_color(if unlocked { c(BOOST_PINK) } else { c(tok(idx::TEXT_MUTED)) })))
+            .when(level > 0, |d| d.child(gpui::svg().path(phoenix_theme::icons::path("boost")).flex_none().mr(z(16.)).size(z(32.)).text_color(if unlocked { c(BOOST_PINK) } else { c(tok(idx::TEXT_MUTED)) })))
             .child(
                 div()
                     .flex_1()
@@ -436,7 +434,7 @@ pub fn stickers(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
     page.child(col).into_any_element()
 }
 
-pub fn soundboard(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn soundboard<H: ModalsHost>(_app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let guild = s.guild;
     let items: Vec<Value> = s.get("sounds").and_then(|v| v.get("items")).and_then(Value::as_array).cloned().unwrap_or_default();
     let t = tier(s);
@@ -444,14 +442,14 @@ pub fn soundboard(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
     let head = div()
         .flex()
         .pb(z(8.))
-        .child(text(crate::t!("gs.expr.emoji_col"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG).w(z(60.)).mr(z(8.)))
-        .child(text(crate::t!("gs.expr.name"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG).w(z(328.)).mr(z(8.)))
-        .child(text(crate::t!("gs.expr.uploader"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG).w(z(200.)));
+        .child(text(phoenix_i18n::t!("gs.expr.emoji_col"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG).w(z(60.)).mr(z(8.)))
+        .child(text(phoenix_i18n::t!("gs.expr.name"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG).w(z(328.)).mr(z(8.)))
+        .child(text(phoenix_i18n::t!("gs.expr.uploader"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG).w(z(200.)));
     let mut rows = div().flex().flex_col();
     for (i, snd) in items.iter().enumerate() {
         let emoji: AnyElement = match (kit::id_of(snd, "emoji_id"), snd.get("emoji_name").and_then(Value::as_str)) {
             (Some(id), _) => gpui::img(SharedString::from(format!("https://cdn.discordapp.com/emojis/{id}.webp?size=48"))).size(z(24.)).into_any_element(),
-            (None, Some(n)) => crate::media::emoji::emoji_element(n, 24.),
+            (None, Some(n)) => phoenix_media::emoji::emoji_element(n, 24.),
             _ => div().size(z(24.)).into_any_element(),
         };
         let user = snd.get("user").cloned().unwrap_or(Value::Null);
@@ -469,7 +467,7 @@ pub fn soundboard(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .child({
                     let sid = kit::n(snd, "sound_id");
                     div().flex_1().flex().justify_end().gap(z(8.)).child(kit::icon_btn(("ss-sound-play", i), "play", 32., 16., false)).child(kit::icon_btn(("ss-sound-del", i), "close-small", 32., 16., true).on_click(cx.listener(move |a, _, _, cx| {
-                        a.admin(AdminCall::DeleteSound { guild: crate::actions::admin::sf(guild), sound: Snowflake(sid) }, cx, move |a, r, cx| {
+                        a.admin(AdminCall::DeleteSound { guild: crate::host::sf(guild), sound: Snowflake(sid) }, cx, move |a, r, cx| {
                             match r {
                                 Ok(_) => {
                                     super::live_expr(guild, "sounds", super::ExprOp::Remove(sid));
@@ -485,13 +483,13 @@ pub fn soundboard(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .child(kit::h2(crate::t!("menu.gs.soundboard")))
-        .child(text(crate::t!("gs.expr.sound_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).mt(z(16.)))
-        .child(div().mt(z(24.)).flex().child(crate::ui::controls::button("ss-sound-upload", crate::t!("gs.expr.sound_upload"), BtnKind::Primary).on_click(cx.listener(move |_, _, _, cx| {
-            crate::ui::server_pages::expr_upload::open_sound(guild);
+        .child(kit::h2(phoenix_i18n::t!("menu.gs.soundboard")))
+        .child(text(phoenix_i18n::t!("gs.expr.sound_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).mt(z(16.)))
+        .child(div().mt(z(24.)).flex().child(phoenix_ui_kit::controls::button("ss-sound-upload", phoenix_i18n::t!("gs.expr.sound_upload"), BtnKind::Primary).on_click(cx.listener(move |_, _, _, cx| {
+            (super::hooks::get().open_sound)(guild);
             cx.notify();
         }))))
-        .child(text(crate::t!("gs.expr.sound_slots", tier = t, n = slots.saturating_sub(items.len()), total = slots), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG).mt(z(50.)).h(z(24.)))
+        .child(text(phoenix_i18n::t!("gs.expr.sound_slots", tier = t, n = slots.saturating_sub(items.len()), total = slots), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG).mt(z(50.)).h(z(24.)))
         .child(div().mt(z(32.)).child(head))
         .child(rows)
         .into_any_element()

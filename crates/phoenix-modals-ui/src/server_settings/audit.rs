@@ -9,11 +9,9 @@ use super::{
     kit::{self, Cx, text},
     with_state,
 };
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    theme::{c, generated::idx, tok, z},
-};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_model::Id;
+use crate::host::ModalsHost;
 
 pub const ACTIONS: [u32; 56] = [
     1, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 40, 41, 42, 50, 51, 52, 60, 61, 62, 72, 73, 74, 75, 80, 81, 82, 83, 84, 85, 90, 91, 92, 100, 101, 102, 110, 111, 112, 121, 130, 131,
@@ -53,17 +51,17 @@ pub fn kind_color(action: u32) -> u32 {
     })
 }
 
-pub fn target_name(log: &Value, e: &Value, app: &PhoenixApp) -> String {
+pub fn target_name<H: ModalsHost>(log: &Value, e: &Value, app: &H) -> String {
     let tid = kit::s(e, "target_id");
     let action = kit::n(e, "action_type") as u32;
     let find = |k: &str| log.get(k).and_then(Value::as_array).and_then(|l| l.iter().find(|x| kit::s(x, "id") == tid)).cloned();
     match action {
         20..=28 => find("users").map(|u| kit::user_name(&u)).unwrap_or(tid),
         10..=15 | 72..=75 | 110..=112 => {
-            let name = changed(e, "name").or_else(|| tid.parse().ok().and_then(|id: u64| app.channels.get(&Id(id)).map(|c| c.name.to_string())));
+            let name = changed(e, "name").or_else(|| tid.parse().ok().and_then(|id: u64| app.channel(Id(id)).map(|c| c.name.to_string())));
             name.map(|n| if (110..=112).contains(&action) { n } else { format!("#{n}") }).unwrap_or(tid)
         }
-        30..=32 => changed(e, "name").or_else(|| app.roles.values().flatten().find(|r| r.id.0.to_string() == tid).map(|r| r.name.to_string())).unwrap_or(tid),
+        30..=32 => changed(e, "name").or_else(|| app.all_roles().into_iter().find(|r| r.id.0.to_string() == tid).map(|r| r.name.to_string())).unwrap_or(tid),
         50..=52 => find("webhooks").map(|w| kit::s(&w, "name")).or_else(|| changed(e, "name")).unwrap_or(tid),
         80..=82 => find("integrations").map(|w| kit::s(&w, "name")).unwrap_or(tid),
         140..=142 => find("auto_moderation_rules").map(|w| kit::s(&w, "name")).or_else(|| changed(e, "name")).unwrap_or(tid),
@@ -78,7 +76,7 @@ fn changed(e: &Value, key: &str) -> Option<String> {
 
 pub fn sentence(action: u32, user: &str, target: &str, channel: &str, count: u64) -> String {
     let key = format!("gs.audit.t{action}");
-    let t = crate::t!(&key, user = user, target = target, channel = channel, count = count);
+    let t = phoenix_i18n::t!(&key, user = user, target = target, channel = channel, count = count);
     if t.as_ref() == key { format!("{user} · {action}") } else { t.to_string() }
 }
 
@@ -98,28 +96,28 @@ fn change_rows(e: &Value) -> AnyElement {
         let old = ch.get("old_value");
         let new = ch.get("new_value");
         let line = match (old.is_some(), new.is_some()) {
-            (true, true) => crate::t!("gs.audit.changed_from", key = key, old = value_text(old), new = value_text(new)),
-            (false, true) => crate::t!("gs.audit.set_to", key = key, new = value_text(new)),
-            _ => crate::t!("gs.audit.removed", key = key, old = value_text(old)),
+            (true, true) => phoenix_i18n::t!("gs.audit.changed_from", key = key, old = value_text(old), new = value_text(new)),
+            (false, true) => phoenix_i18n::t!("gs.audit.set_to", key = key, new = value_text(new)),
+            _ => phoenix_i18n::t!("gs.audit.removed", key = key, old = value_text(old)),
         };
         col = col.child(div().flex().gap(z(8.)).child(div().mt(z(7.)).size(z(4.)).flex_none().rounded_full().bg(c(tok(idx::TEXT_MUTED)))).child(text(line, 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT)));
     }
     if let Some(r) = e.get("reason").and_then(Value::as_str) {
-        col = col.child(text(crate::t!("gs.audit.reason", reason = r), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE));
+        col = col.child(text(phoenix_i18n::t!("gs.audit.reason", reason = r), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE));
     }
     col.into_any_element()
 }
 
 fn when(id: u64) -> String {
     let t = chrono::DateTime::from_timestamp(kit::snowflake_unix(id), 0).unwrap_or_default().with_timezone(&chrono::Local);
-    crate::i18n::calendar(t, chrono::Local::now()).to_string()
+    phoenix_i18n::calendar(t, chrono::Local::now()).to_string()
 }
 
 fn user_menu(user: Option<u64>, guild: Id) -> impl Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static {
     move |ev, w, cx| {
         if let Some(u) = user {
             cx.stop_propagation();
-            crate::ui::user_menu::open(Id(u), Some(guild), ev.position, w);
+            (super::hooks::get().user_menu)(Id(u), Some(guild), ev.position, w);
         }
     }
 }
@@ -156,7 +154,7 @@ pub fn merge_page(log: &mut Value, page: &Value) {
     }
 }
 
-fn fetch_older(a: &mut PhoenixApp, cx: &mut gpui::Context<PhoenixApp>) {
+fn fetch_older<H: ModalsHost>(a: &mut H, cx: &mut gpui::Context<H>) {
     let Some(Some((guild, call))) = with_state(|s| {
         let log = s.get("audit")?;
         if s.audit_loading || !has_older(log) {
@@ -164,7 +162,7 @@ fn fetch_older(a: &mut PhoenixApp, cx: &mut gpui::Context<PhoenixApp>) {
         }
         let before = last_id(log)?;
         s.audit_loading = true;
-        Some((s.guild, AdminCall::AuditLogFiltered { guild: crate::actions::admin::sf(s.guild), user: s.audit_user.map(Snowflake), action: s.audit_action, before: Some(Snowflake(before)), limit: PAGE }))
+        Some((s.guild, AdminCall::AuditLogFiltered { guild: crate::host::sf(s.guild), user: s.audit_user.map(Snowflake), action: s.audit_action, before: Some(Snowflake(before)), limit: PAGE }))
     }) else {
         return;
     };
@@ -188,7 +186,7 @@ fn fetch_older(a: &mut PhoenixApp, cx: &mut gpui::Context<PhoenixApp>) {
     });
 }
 
-fn bottom_sentinel(cx: &mut Cx) -> AnyElement {
+fn bottom_sentinel<H: ModalsHost>(cx: &mut Cx<H>) -> AnyElement {
     let e = cx.entity();
     gpui::canvas(
         move |b, w, cx| {
@@ -204,21 +202,21 @@ fn bottom_sentinel(cx: &mut Cx) -> AnyElement {
     .into_any_element()
 }
 
-pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let log = s.get("audit").cloned().unwrap_or(Value::Null);
     let entries: Vec<Value> = log.get("audit_log_entries").and_then(Value::as_array).cloned().unwrap_or_default();
     let users: Vec<Value> = log.get("users").and_then(Value::as_array).cloned().unwrap_or_default();
-    let mut user_opts: Vec<SharedString> = vec![crate::t!("gs.audit.all_users")];
+    let mut user_opts: Vec<SharedString> = vec![phoenix_i18n::t!("gs.audit.all_users")];
     let mut user_ids: Vec<Option<u64>> = vec![None];
     for u in &users {
         user_opts.push(kit::user_name(u).into());
         user_ids.push(kit::id_of(u, "id"));
     }
-    let mut action_opts: Vec<SharedString> = vec![crate::t!("gs.audit.all_actions")];
+    let mut action_opts: Vec<SharedString> = vec![phoenix_i18n::t!("gs.audit.all_actions")];
     let mut action_ids: Vec<Option<u32>> = vec![None];
     for a in ACTIONS {
         if a != 142 {
-            action_opts.push(crate::t!(&format!("gs.audit.a{a}")));
+            action_opts.push(phoenix_i18n::t!(&format!("gs.audit.a{a}")));
             action_ids.push(Some(a));
         }
     }
@@ -229,26 +227,26 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
     let filters = div()
         .flex()
         .gap(z(16.))
-        .child(div().w(z(249.)).flex().flex_col().gap(z(8.)).child(text(crate::t!("gs.audit.filter_user"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(kit::dropdown(
+        .child(div().w(z(249.)).flex().flex_col().gap(z(8.)).child(text(phoenix_i18n::t!("gs.audit.filter_user"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(kit::dropdown(
             s,
             "audit_user",
             text(uval, 16., 20., FontWeight::NORMAL, idx::TEXT_STRONG).into_any_element(),
             user_opts,
             ucur,
-            Rc::new(move |a: &mut PhoenixApp, i: usize, cx: &mut Cx| {
+            Rc::new(move |a: &mut H, i: usize, cx: &mut Cx<H>| {
                 let v = user_ids.get(i).copied().flatten();
                 with_state(|s| s.audit_user = v);
                 super::reload(a, "audit", cx);
             }),
             cx,
         )))
-        .child(div().w(z(249.)).flex().flex_col().gap(z(8.)).child(text(crate::t!("gs.audit.filter_action"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(kit::dropdown(
+        .child(div().w(z(249.)).flex().flex_col().gap(z(8.)).child(text(phoenix_i18n::t!("gs.audit.filter_action"), 16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG)).child(kit::dropdown(
             s,
             "audit_action",
             text(aval, 16., 20., FontWeight::NORMAL, idx::TEXT_STRONG).into_any_element(),
             action_opts,
             acur,
-            Rc::new(move |a: &mut PhoenixApp, i: usize, cx: &mut Cx| {
+            Rc::new(move |a: &mut H, i: usize, cx: &mut Cx<H>| {
                 let v = action_ids.get(i).copied().flatten();
                 with_state(|s| s.audit_action = v);
                 super::reload(a, "audit", cx);
@@ -265,7 +263,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         let user = users.iter().find(|u| kit::s(u, "id") == uid).cloned().unwrap_or(Value::Null);
         let target = target_name(&log, e, app);
         let opt = e.get("options");
-        let channel = opt.and_then(|o| o.get("channel_id")).and_then(Value::as_str).and_then(|c| c.parse().ok()).and_then(|c: u64| app.channels.get(&Id(c))).map(|c| format!("#{}", c.name)).unwrap_or_default();
+        let channel = opt.and_then(|o| o.get("channel_id")).and_then(Value::as_str).and_then(|c| c.parse().ok()).and_then(|c: u64| app.channel(Id(c))).map(|c| format!("#{}", c.name)).unwrap_or_default();
         let count = opt.and_then(|o| kit::id_of(o, "count").or_else(|| kit::id_of(o, "members_removed"))).unwrap_or(1);
         let has_changes = e.get("changes").and_then(Value::as_array).is_some_and(|c| !c.is_empty()) || e.get("reason").is_some();
         let open = s.expanded.contains(&id);
@@ -292,7 +290,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                         .flex()
                         .items_center()
                         .when(has_changes, |d| d.cursor_pointer().hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))))
-                        .child(gpui::svg().path(crate::icons::path(icon_for(action))).flex_none().size(z(24.)).text_color(c(kind_color(action))))
+                        .child(gpui::svg().path(phoenix_theme::icons::path(icon_for(action))).flex_none().size(z(24.)).text_color(c(kind_color(action))))
                         .child(div().ml(z(10.)).on_mouse_down(gpui::MouseButton::Right, user_menu(uid_n, guild)).child(kit::avatar(kit::user_avatar(&user, 80), 40.)))
                         .child(
                             div()
@@ -305,7 +303,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                                 .child(text(sentence(action, &kit::user_name(&user), &target, &channel, count), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT).truncate())
                                 .child(text(when(kit::n(e, "id")), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED)),
                         )
-                        .when(has_changes, |d| d.child(gpui::svg().path(crate::icons::path(if open { "chevron" } else { "chevron-right" })).flex_none().size(z(24.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))))
+                        .when(has_changes, |d| d.child(gpui::svg().path(phoenix_theme::icons::path(if open { "chevron" } else { "chevron-right" })).flex_none().size(z(24.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))))
                         .on_click(cx.listener(move |_, _, _, cx| {
                             let k = key.clone();
                             with_state(|s| {
@@ -322,10 +320,10 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .child(div().flex().items_center().justify_between().child(kit::h2(crate::t!("menu.gs.audit_log"))).child(filters))
+        .child(div().flex().items_center().justify_between().child(kit::h2(phoenix_i18n::t!("menu.gs.audit_log"))).child(filters))
         .child(div().my(z(20.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))))
         .child(if entries.is_empty() && !s.pending.contains("audit") {
-            text(crate::t!("gs.audit.empty"), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).into_any_element()
+            text(phoenix_i18n::t!("gs.audit.empty"), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).into_any_element()
         } else {
             list.into_any_element()
         })

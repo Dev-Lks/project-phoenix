@@ -10,6 +10,7 @@ pub mod privacy;
 pub mod role_links;
 pub mod save_batch;
 pub mod settings_form;
+pub mod server_settings;
 pub mod settings_layout;
 pub mod slot;
 pub mod stream_feedback;

@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use gpui::Entity;
-use gpui_component::input::{Input, InputState};
+use gpui_component::input::{Input, InputState, Textarea, TextareaState};
 use phoenix_host::AppHost;
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::modal::Action;
@@ -199,6 +199,19 @@ pub fn input_box(i: &Entity<InputState>) -> gpui::Div {
         .items_center()
         .text_size(z(16.))
         .child(Input::new(i).appearance(false).bordered(false).px(z(0.)).text_size(z(16.)).line_height(z(20.)))
+}
+
+pub fn area_box(a: &Entity<TextareaState>, rows: usize) -> gpui::Div {
+    div()
+        .h(z(rows as f32 * 20.8 + 24.))
+        .px(z(10.))
+        .py(z(12.))
+        .rounded(z(8.))
+        .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
+        .border_1()
+        .border_color(c(tok(idx::INPUT_BORDER_DEFAULT)))
+        .text_size(z(16.))
+        .child(Textarea::new(a).appearance(false).bordered(false))
 }
 
 #[cfg(test)]

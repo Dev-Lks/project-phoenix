@@ -10,14 +10,9 @@ use super::{
     kit::{self, Cx, labels, text},
     with_state,
 };
-use crate::{
-    app::PhoenixApp,
-    theme::{
-        c,
-        generated::{global, idx},
-        tok, z,
-    },
-};
+use phoenix_theme::{c, generated::{global, idx}, tok, z};
+use crate::host::ModalsHost;
+use phoenix_backend::backend::Backend as _;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JoinType {
@@ -67,10 +62,10 @@ impl FieldKind {
 
     fn label(self) -> SharedString {
         match self {
-            Self::Terms => crate::t!("gs.access.terms_kind"),
-            Self::Text => crate::t!("gs.access.short"),
-            Self::Paragraph => crate::t!("gs.access.paragraph"),
-            Self::Choice => crate::t!("gs.access.choice"),
+            Self::Terms => phoenix_i18n::t!("gs.access.terms_kind"),
+            Self::Text => phoenix_i18n::t!("gs.access.short"),
+            Self::Paragraph => phoenix_i18n::t!("gs.access.paragraph"),
+            Self::Choice => phoenix_i18n::t!("gs.access.choice"),
         }
     }
 
@@ -146,9 +141,9 @@ pub fn options(guild: &Value, active: JoinType, admin: bool) -> [(JoinType, bool
 
 fn ineligible_text(kind: JoinType, guild: &Value) -> SharedString {
     match kind {
-        JoinType::Invite | JoinType::Apply => crate::t!("gs.access.only_admin_off"),
-        JoinType::Discoverable if has(guild, "COMMUNITY") => crate::t!("gs.access.only_admin_on"),
-        JoinType::Discoverable => crate::t!("gs.access.need_community"),
+        JoinType::Invite | JoinType::Apply => phoenix_i18n::t!("gs.access.only_admin_off"),
+        JoinType::Discoverable if has(guild, "COMMUNITY") => phoenix_i18n::t!("gs.access.only_admin_on"),
+        JoinType::Discoverable => phoenix_i18n::t!("gs.access.need_community"),
     }
 }
 
@@ -723,7 +718,7 @@ fn ctx(s: &State) -> Ctx<'_> {
         form: s.get("verification").unwrap_or(&NULL),
         profile: s.get("profile").unwrap_or(&NULL),
         metadata: s.get("disc_meta").unwrap_or(&NULL),
-        splash: s.uploads.get("discovery_splash").and_then(|p| crate::ui::file_pick::data_uri(p)),
+        splash: s.uploads.get("discovery_splash").and_then(|p| crate::file_pick::data_uri(p)),
     }
 }
 
@@ -733,7 +728,7 @@ fn ready(s: &State) -> bool {
 
 fn fresh(s: &State, join: JoinType) -> Draft {
     let x = ctx(s);
-    Draft::new(x.guild, x.form, join, &crate::t!("gs.access.q_default"))
+    Draft::new(x.guild, x.form, join, &phoenix_i18n::t!("gs.access.q_default"))
 }
 
 pub fn ensure(s: &mut State) {
@@ -806,11 +801,11 @@ pub fn reset(s: &mut State) {
 pub fn submit(s: &mut State) -> Option<Vec<GuardedWrite>> {
     let d = s.access.draft.as_ref()?;
     if let Err(k) = validate(d) {
-        s.access.error = Some(crate::t!(k));
+        s.access.error = Some(phoenix_i18n::t!(k));
         return None;
     }
     s.access.error = None;
-    Some(writes(s.guild.0, &ctx(s), d, &crate::t!("gs.access.terms_label")))
+    Some(writes(s.guild.0, &ctx(s), d, &phoenix_i18n::t!("gs.access.terms_label")))
 }
 
 pub fn view(s: &State) -> Option<View> {
@@ -821,11 +816,11 @@ pub fn view(s: &State) -> Option<View> {
     Some(settings_view(s.guild_json(), req, chrono::Utc::now().timestamp_millis()))
 }
 
-pub fn bar(s: &State) -> Option<(crate::ui::modals::settings_layout::BarText, bool)> {
+pub fn bar(s: &State) -> Option<(crate::settings_layout::BarText, bool)> {
     let d = s.access.draft.as_ref()?;
     let view = (d.join == JoinType::Discoverable).then(|| view(s)).flatten();
     if view == Some(View::Ineligible) {
-        return Some((crate::ui::modals::settings_layout::BarText { message: Some(crate::t!("gs.access.d_cannot")), ..Default::default() }, false));
+        return Some((crate::settings_layout::BarText { message: Some(phoenix_i18n::t!("gs.access.d_cannot")), ..Default::default() }, false));
     }
     if !is_dirty(s) && s.access.error.is_none() {
         return None;
@@ -836,10 +831,10 @@ pub fn bar(s: &State) -> Option<(crate::ui::modals::settings_layout::BarText, bo
         && d.primary.unwrap_or_else(|| primary_category(x.metadata)) != 0
         && !d.keywords.clone().unwrap_or_else(|| keywords(x.metadata)).is_empty();
     Some((
-        crate::ui::modals::settings_layout::BarText {
-            message: listing.then(|| crate::t!("gs.access.d_fill")),
+        crate::settings_layout::BarText {
+            message: listing.then(|| phoenix_i18n::t!("gs.access.d_fill")),
             error: s.access.error.clone(),
-            save: listing.then(|| crate::t!("gs.access.d_list")),
+            save: listing.then(|| phoenix_i18n::t!("gs.access.d_list")),
             save_disabled: listing && !complete,
         },
         true,
@@ -860,7 +855,7 @@ fn close_question(s: &mut State) {
 }
 
 fn save_question(s: &mut State) {
-    let label = crate::t!("gs.access.terms_label");
+    let label = phoenix_i18n::t!("gs.access.terms_label");
     let Some(q) = s.access.question.as_mut() else { return };
     match q.build(&label) {
         Ok(f) => {
@@ -875,7 +870,7 @@ fn save_question(s: &mut State) {
                 }
             }
         }
-        Err(k) => q.error = Some(crate::t!(k)),
+        Err(k) => q.error = Some(phoenix_i18n::t!(k)),
     }
 }
 
@@ -912,13 +907,13 @@ fn is_rule_key(key: &str) -> bool {
     key.starts_with("rule:") || key.starts_with("qrule:")
 }
 
-pub fn mention_content(text: &str, r: &dyn crate::markdown::MentionResolver) -> gpui_component::input::InputContent {
-    crate::ui::chat::rich_input::content(text, r)
+pub fn mention_content(text: &str, r: &dyn phoenix_text::markdown::MentionResolver) -> gpui_component::input::InputContent {
+    (super::hooks::get().mention_content)(text, r)
 }
 
-fn mention_tokens(app: &PhoenixApp, area: &Entity<TextareaState>, cx: &mut Cx) {
+fn mention_tokens<H: ModalsHost>(app: &H, area: &Entity<TextareaState>, cx: &mut Cx<H>) {
     let text = area.read(cx).value().to_string();
-    let content = mention_content(&text, &app.resolver());
+    let content = mention_content(&text, &*app.mention_resolver());
     area.update(cx, |st, cx| {
         let _ = st.set_tokens(content, cx);
     });
@@ -959,38 +954,38 @@ fn add_tag(s: &mut State, tag: &str) -> bool {
     true
 }
 
-pub fn prepare(s: &mut State, window: &mut Window, cx: &mut Cx) {
-    s.access.viewport = f32::from(window.viewport_size().width) / crate::theme::zoom();
-    s.access.viewport_h = f32::from(window.viewport_size().height) / crate::theme::zoom();
+pub fn prepare<H: ModalsHost>(s: &mut State, window: &mut Window, cx: &mut Cx<H>) {
+    s.access.viewport = f32::from(window.viewport_size().width) / phoenix_theme::zoom();
+    s.access.viewport_h = f32::from(window.viewport_size().height) / phoenix_theme::zoom();
     ensure(s);
     let Some(d) = s.access.draft.as_ref() else { return };
     let mut want_areas: Vec<(String, String, SharedString, usize)> = d
         .rules
         .iter()
-        .map(|r| (format!("rule:{}", r.id), r.value.clone(), crate::t!("gs.access.rule_ph"), 1))
+        .map(|r| (format!("rule:{}", r.id), r.value.clone(), phoenix_i18n::t!("gs.access.rule_ph"), 1))
         .filter(|(k, ..)| !s.access.areas.contains_key(k))
         .collect();
     if d.join == JoinType::Discoverable && !s.access.areas.contains_key("d:description") {
         let init = d.description.clone().unwrap_or_else(|| kit::s(s.guild_json(), "description"));
-        want_areas.push(("d:description".into(), init, crate::t!("gs.access.d_description_ph"), 3));
+        want_areas.push(("d:description".into(), init, phoenix_i18n::t!("gs.access.d_description_ph"), 3));
     }
     let mut want_inputs: Vec<(String, String, SharedString)> = Vec::new();
     if d.join == JoinType::Discoverable && !s.access.inputs.contains_key("d:tag") {
-        want_inputs.push(("d:tag".into(), String::new(), crate::t!("gs.access.d_tags_ph")));
+        want_inputs.push(("d:tag".into(), String::new(), phoenix_i18n::t!("gs.access.d_tags_ph")));
     }
     if s.access.preview {
-        for (i, f) in preview_fields(d, &crate::t!("gs.access.terms_label")).iter().enumerate() {
+        for (i, f) in preview_fields(d, &phoenix_i18n::t!("gs.access.terms_label")).iter().enumerate() {
             match FieldKind::of(f) {
                 Some(FieldKind::Paragraph) => {
                     let k = format!("pv:para:{i}");
                     if !s.access.areas.contains_key(&k) {
-                        want_areas.push((k, String::new(), crate::t!("gs.access.pv_answer_ph"), 3));
+                        want_areas.push((k, String::new(), phoenix_i18n::t!("gs.access.pv_answer_ph"), 3));
                     }
                 }
                 Some(FieldKind::Text) => {
                     let k = format!("pv:text:{i}");
                     if !s.access.inputs.contains_key(&k) {
-                        want_inputs.push((k, String::new(), crate::t!("gs.access.pv_answer_ph")));
+                        want_inputs.push((k, String::new(), phoenix_i18n::t!("gs.access.pv_answer_ph")));
                     }
                 }
                 _ => {}
@@ -1002,18 +997,18 @@ pub fn prepare(s: &mut State, window: &mut Window, cx: &mut Cx) {
     }
     if let Some(q) = s.access.question.as_ref() {
         if q.kind != FieldKind::Terms && !s.access.inputs.contains_key("q:label") {
-            want_inputs.push(("q:label".into(), q.label.clone(), crate::t!("gs.access.question_input_ph")));
+            want_inputs.push(("q:label".into(), q.label.clone(), phoenix_i18n::t!("gs.access.question_input_ph")));
         }
         for (i, ch) in q.choices.iter().enumerate() {
             if q.kind == FieldKind::Terms {
                 let k = rule_key(true, ch.id);
                 if !s.access.areas.contains_key(&k) {
-                    want_areas.push((k, ch.value.clone(), crate::t!("gs.access.rule_ph"), 1));
+                    want_areas.push((k, ch.value.clone(), phoenix_i18n::t!("gs.access.rule_ph"), 1));
                 }
             } else if q.kind == FieldKind::Choice {
                 let k = format!("q:choice:{}", ch.id);
                 if !s.access.inputs.contains_key(&k) {
-                    want_inputs.push((k, ch.value.clone(), crate::t!("gs.access.option", n = i + 1)));
+                    want_inputs.push((k, ch.value.clone(), phoenix_i18n::t!("gs.access.option", n = i + 1)));
                 }
             }
         }
@@ -1099,18 +1094,18 @@ fn with_marked(body: SharedString, word: SharedString, color: usize, weight: Fon
     StyledText::new(body).with_highlights(range.map(|r| (r, HighlightStyle { color: Some(c(tok(color))), font_weight: Some(weight), ..Default::default() })))
 }
 
-fn edit(cx: &mut Cx, f: impl Fn(&mut State) + 'static) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
+fn edit<H: ModalsHost>(cx: &mut Cx<H>, f: impl Fn(&mut State) + 'static) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
     cx.listener(move |_, _, _, cx| {
         with_state(&f);
         cx.notify();
     })
 }
 
-fn card(guild: &Value, kind: JoinType, active: bool, enabled: bool, cx: &mut Cx) -> AnyElement {
+fn card<H: ModalsHost>(guild: &Value, kind: JoinType, active: bool, enabled: bool, cx: &mut Cx<H>) -> AnyElement {
     let (icon, title, body) = match kind {
-        JoinType::Invite => ("lock", crate::t!("gs.access.invite"), crate::t!("gs.access.invite_desc")),
-        JoinType::Apply => ("server/envelope", crate::t!("gs.access.apply"), crate::t!("gs.access.apply_desc")),
-        JoinType::Discoverable => ("settings/globe", crate::t!("gs.access.discoverable"), crate::t!("gs.access.discoverable_desc")),
+        JoinType::Invite => ("lock", phoenix_i18n::t!("gs.access.invite"), phoenix_i18n::t!("gs.access.invite_desc")),
+        JoinType::Apply => ("server/envelope", phoenix_i18n::t!("gs.access.apply"), phoenix_i18n::t!("gs.access.apply_desc")),
+        JoinType::Discoverable => ("settings/globe", phoenix_i18n::t!("gs.access.discoverable"), phoenix_i18n::t!("gs.access.discoverable_desc")),
     };
     let fg = if active { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::INTERACTIVE_TEXT_DEFAULT };
     let tip = (!enabled).then(|| ineligible_text(kind, guild));
@@ -1131,7 +1126,7 @@ fn card(guild: &Value, kind: JoinType, active: bool, enabled: bool, cx: &mut Cx)
         .when(active, |d| d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
         .when(!active && enabled, |d| d.cursor_pointer().hover(|d| d.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))))
         .when(!enabled, |d| d.opacity(0.5).cursor_not_allowed().hover(|d| d.bg(c(tok(idx::BACKGROUND_MOD_MUTED)))))
-        .when_some(tip, |d, t| d.tooltip(crate::ui::tooltip::tip(t)))
+        .when_some(tip, |d, t| d.tooltip(phoenix_ui_kit::tooltip::tip(t)))
         .when(enabled && !active, |d| {
             d.on_click(cx.listener(move |a, _, _, cx| {
                 with_state(|s| {
@@ -1147,18 +1142,18 @@ fn card(guild: &Value, kind: JoinType, active: bool, enabled: bool, cx: &mut Cx)
                 cx.notify();
             }))
         })
-        .child(gpui::svg().path(crate::icons::path(icon)).flex_none().size(z(24.)).text_color(c(tok(fg))))
+        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).flex_none().size(z(24.)).text_color(c(tok(fg))))
         .child(text(title, 16., 20., FontWeight::SEMIBOLD, fg))
         .child(text(body, 12., 16., FontWeight::MEDIUM, fg))
         .into_any_element()
 }
 
-fn switch_row(id: &'static str, label: SharedString, desc: impl IntoElement, on: bool, enabled: bool, cx: &mut Cx, flip: impl Fn(&mut State) + 'static) -> AnyElement {
+fn switch_row<H: ModalsHost>(id: &'static str, label: SharedString, desc: impl IntoElement, on: bool, enabled: bool, cx: &mut Cx<H>, flip: impl Fn(&mut State) + 'static) -> AnyElement {
     div()
         .id(id)
         .flex()
         .gap(z(24.))
-        .group(crate::ui::controls::SWITCH_ROW)
+        .group(phoenix_ui_kit::controls::SWITCH_ROW)
         .when(!enabled, |d| d.opacity(0.5).cursor_not_allowed())
         .when(enabled, |d| d.cursor_pointer().on_click(edit(cx, flip)))
         .child(
@@ -1172,7 +1167,7 @@ fn switch_row(id: &'static str, label: SharedString, desc: impl IntoElement, on:
                 .child(labels(label, None))
                 .child(div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(desc)),
         )
-        .child(crate::ui::controls::switch((id, 1usize), on))
+        .child(phoenix_ui_kit::controls::switch((id, 1usize), on))
         .into_any_element()
 }
 
@@ -1184,7 +1179,7 @@ fn small_title(t: SharedString) -> gpui::Div {
     text(t, 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED)
 }
 
-fn preview_link(cx: &mut Cx) -> AnyElement {
+fn preview_link<H: ModalsHost>(cx: &mut Cx<H>) -> AnyElement {
     div()
         .id("gs-access-preview")
         .flex()
@@ -1194,8 +1189,8 @@ fn preview_link(cx: &mut Cx) -> AnyElement {
         .on_click(edit(cx, |s| s.access.preview = true))
         .text_color(c(tok(idx::TEXT_BRAND)))
         .hover(|d| d.underline())
-        .child(text(crate::t!("gs.access.preview"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_BRAND))
-        .child(gpui::svg().path(crate::icons::path("viewer/open")).size(z(12.)).text_color(c(tok(idx::TEXT_BRAND))))
+        .child(text(phoenix_i18n::t!("gs.access.preview"), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_BRAND))
+        .child(gpui::svg().path(phoenix_theme::icons::path("viewer/open")).size(z(12.)).text_color(c(tok(idx::TEXT_BRAND))))
         .into_any_element()
 }
 
@@ -1214,12 +1209,12 @@ fn add_button(id: &'static str, label: SharedString, tooltip: Option<SharedStrin
         .border_color(c(tok(idx::BORDER_SUBTLE)))
         .hover(|d| d.border_color(c(tok(idx::BORDER_STRONG))))
         .cursor_pointer()
-        .when_some(tooltip, |d, t| d.tooltip(crate::ui::tooltip::tip(t)))
-        .child(gpui::svg().path(crate::icons::path("access/plus-small")).size(z(24.)).text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))))
+        .when_some(tooltip, |d, t| d.tooltip(phoenix_ui_kit::tooltip::tip(t)))
+        .child(gpui::svg().path(phoenix_theme::icons::path("access/plus-small")).size(z(24.)).text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))))
         .child(text(label, 16., 20., FontWeight::SEMIBOLD, idx::INTERACTIVE_TEXT_ACTIVE))
 }
 
-fn pills(id: &'static str, items: Vec<(SharedString, bool, Option<SharedString>)>, lowest: bool, cx: &mut Cx, on: impl Fn(&mut State, usize) + Clone + 'static) -> AnyElement {
+fn pills<H: ModalsHost>(id: &'static str, items: Vec<(SharedString, bool, Option<SharedString>)>, lowest: bool, cx: &mut Cx<H>, on: impl Fn(&mut State, usize) + Clone + 'static) -> AnyElement {
     div()
         .flex()
         .flex_wrap()
@@ -1237,13 +1232,13 @@ fn pills(id: &'static str, items: Vec<(SharedString, bool, Option<SharedString>)
                 .bg(c(tok(if lowest { idx::BACKGROUND_BASE_LOWEST } else { idx::BACKGROUND_BASE_LOWER })))
                 .when(!disabled, |d| d.cursor_pointer().hover(|d| d.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER)))).on_click(edit(cx, move |s| on(s, i))))
                 .when(disabled, |d| d.opacity(0.8).cursor_not_allowed())
-                .when_some(tip, |d, t| d.tooltip(crate::ui::tooltip::tip(t)))
+                .when_some(tip, |d, t| d.tooltip(phoenix_ui_kit::tooltip::tip(t)))
                 .child(text(label, 14., 18., FontWeight::MEDIUM, idx::INTERACTIVE_TEXT_DEFAULT))
         }))
         .into_any_element()
 }
 
-fn drag_row(list: DragList, i: usize, cx: &mut Cx) -> impl Fn(gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div> {
+fn drag_row<H: ModalsHost>(list: DragList, i: usize, cx: &mut Cx<H>) -> impl Fn(gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div> {
     let move_l = std::rc::Rc::new(cx.listener(move |_, e: &gpui::MouseMoveEvent, _, cx| {
         let changed = with_state(|s| {
             let Some(d) = s.access.drag.filter(|d| d.list == list) else { return false };
@@ -1271,11 +1266,11 @@ fn drag_row(list: DragList, i: usize, cx: &mut Cx) -> impl Fn(gpui::Stateful<gpu
     }
 }
 
-fn drag_handle(id: (&'static str, usize), list: DragList, i: usize, cx: &mut Cx) -> gpui::Stateful<gpui::Div> {
+fn drag_handle<H: ModalsHost>(id: (&'static str, usize), list: DragList, i: usize, cx: &mut Cx<H>) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .cursor_grab()
-        .child(gpui::svg().path(crate::icons::path("server/drag")).size(z(12.)).text_color(c(tok(idx::ICON_MUTED))))
+        .child(gpui::svg().path(phoenix_theme::icons::path("server/drag")).size(z(12.)).text_color(c(tok(idx::ICON_MUTED))))
         .on_mouse_down(MouseButton::Left, cx.listener(move |_, _, _, cx| {
             with_state(|s| s.access.drag = Some(Drag { list, origin: i, from: i, over: i }));
             cx.notify();
@@ -1294,7 +1289,7 @@ fn rule_key(modal: bool, id: u64) -> String {
     if modal { format!("qrule:{id}") } else { format!("rule:{id}") }
 }
 
-fn rules_editor(s: &State, disabled: bool, modal: bool, cx: &mut Cx) -> AnyElement {
+fn rules_editor<H: ModalsHost>(s: &State, disabled: bool, modal: bool, cx: &mut Cx<H>) -> AnyElement {
     let rules = if modal { s.access.question.as_ref().map(|q| q.choices.as_slice()) } else { s.access.draft.as_ref().map(|d| d.rules.as_slice()) };
     let Some(rules) = rules else { return div().into_any_element() };
     let list_kind = if modal { DragList::Choices } else { DragList::Rules };
@@ -1306,7 +1301,7 @@ fn rules_editor(s: &State, disabled: bool, modal: bool, cx: &mut Cx) -> AnyEleme
         let key = rule_key(modal, r.id);
         let group: SharedString = format!("gs-access-rule-{}-{}", modal as u8, r.id).into();
         let body = match s.access.areas.get(&key) {
-            Some(e) => div().child(Textarea::new(e).token(crate::ui::chat::rich_input::render_token).appearance(false).bordered(false).disabled(disabled)).into_any_element(),
+            Some(e) => div().child(Textarea::new(e).token(super::hooks::get().render_token).appearance(false).bordered(false).disabled(disabled)).into_any_element(),
             None => text(r.value.clone(), 16., 22., FontWeight::NORMAL, idx::TEXT_DEFAULT).into_any_element(),
         };
         let row = div()
@@ -1339,8 +1334,8 @@ fn rules_editor(s: &State, disabled: bool, modal: bool, cx: &mut Cx) -> AnyEleme
                             .invisible()
                             .group_hover(group.clone(), |d| d.visible())
                             .cursor_pointer()
-                            .tooltip(crate::ui::tooltip::tip(crate::t!("gs.access.clear")))
-                            .child(gpui::svg().path(crate::icons::path("settings/circle-x")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+                            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs.access.clear")))
+                            .child(gpui::svg().path(phoenix_theme::icons::path("settings/circle-x")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
                             .when(!disabled, |d| {
                                 d.on_click(edit(cx, move |s| {
                                     if let Some((rules, next)) = rules_mut(s, modal) {
@@ -1356,15 +1351,15 @@ fn rules_editor(s: &State, disabled: bool, modal: bool, cx: &mut Cx) -> AnyEleme
             .when(can_drag, |d| d.child(drag_handle((if modal { "gs-access-qrule-drag" } else { "gs-access-rule-drag" }, r.id as usize), list_kind, i, cx).absolute().left(z(4.)).top(z(20.))));
         list = list.child(drag_row(list_kind, i, cx)(row));
     }
-    let tip = full.then(|| crate::t!("gs.access.rules_max", n = MAX_RULES));
-    let examples: Vec<(SharedString, bool, Option<SharedString>)> = ["ex1", "ex2", "ex3", "ex4"].iter().map(|k| (crate::t!(&format!("gs.access.{k}")), full || disabled, tip.clone())).collect();
+    let tip = full.then(|| phoenix_i18n::t!("gs.access.rules_max", n = MAX_RULES));
+    let examples: Vec<(SharedString, bool, Option<SharedString>)> = ["ex1", "ex2", "ex3", "ex4"].iter().map(|k| (phoenix_i18n::t!(&format!("gs.access.{k}")), full || disabled, tip.clone())).collect();
     div()
         .flex()
         .flex_col()
-        .child(small_title(crate::t!("gs.access.rules")))
+        .child(small_title(phoenix_i18n::t!("gs.access.rules")))
         .child(list)
         .when(!full, |d| {
-            d.child(add_button(if modal { "gs-access-add-qrule" } else { "gs-access-add-rule" }, crate::t!("gs.access.add_rule"), None).when(!disabled, |d| {
+            d.child(add_button(if modal { "gs-access-add-qrule" } else { "gs-access-add-rule" }, phoenix_i18n::t!("gs.access.add_rule"), None).when(!disabled, |d| {
                 d.on_click(edit(cx, move |s| {
                     if let Some(id) = rules_mut(s, modal).and_then(|(rules, next)| add_rule_to(rules, next, None)) {
                         s.access.focus = Some(rule_key(modal, id));
@@ -1372,9 +1367,9 @@ fn rules_editor(s: &State, disabled: bool, modal: bool, cx: &mut Cx) -> AnyEleme
                 }))
             }))
         })
-        .child(small_title(crate::t!("gs.access.example_rules")).mt(z(24.)).mb(z(8.)))
+        .child(small_title(phoenix_i18n::t!("gs.access.example_rules")).mt(z(24.)).mb(z(8.)))
         .child(pills(if modal { "gs-access-ex-qrule" } else { "gs-access-ex-rule" }, examples, true, cx, move |s, i| {
-            let body = crate::t!(&format!("gs.access.ex{}_body", i + 1));
+            let body = phoenix_i18n::t!(&format!("gs.access.ex{}_body", i + 1));
             if let Some(id) = rules_mut(s, modal).and_then(|(rules, next)| add_rule_to(rules, next, Some(&body))) {
                 let k = rule_key(modal, id);
                 s.access.areas.remove(&k);
@@ -1384,15 +1379,15 @@ fn rules_editor(s: &State, disabled: bool, modal: bool, cx: &mut Cx) -> AnyEleme
         .into_any_element()
 }
 
-fn rules_block(s: &State, cx: &mut Cx) -> AnyElement {
+fn rules_block<H: ModalsHost>(s: &State, cx: &mut Cx<H>) -> AnyElement {
     let Some(d) = s.access.draft.as_ref() else {
-        return text(crate::t!("common.loading"), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED).into_any_element();
+        return text(phoenix_i18n::t!("common.loading"), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED).into_any_element();
     };
     let on = d.terms;
     div()
         .flex()
         .flex_col()
-        .child(switch_row("gs-access-rules", crate::t!("gs.access.rules_title"), crate::t!("gs.access.rules_desc"), on, true, cx, |s| {
+        .child(switch_row("gs-access-rules", phoenix_i18n::t!("gs.access.rules_title"), phoenix_i18n::t!("gs.access.rules_desc"), on, true, cx, |s| {
             if let Some(d) = s.access.draft.as_mut() {
                 d.terms = !d.terms;
             }
@@ -1408,13 +1403,13 @@ fn short_answer_icon() -> AnyElement {
     div().relative().flex_none().w(z(12.75)).h(z(12.)).child(bar(12., 3.75)).child(bar(6., 6.75)).into_any_element()
 }
 
-fn field_row(s: &State, i: usize, f: &Value, count: usize, cx: &mut Cx) -> AnyElement {
+fn field_row<H: ModalsHost>(s: &State, i: usize, f: &Value, count: usize, cx: &mut Cx<H>) -> AnyElement {
     let kind = FieldKind::of(f).unwrap_or(FieldKind::Text);
-    let title: SharedString = if kind == FieldKind::Terms { crate::t!("gs.access.terms_title") } else { f.get("label").and_then(Value::as_str).unwrap_or_default().to_owned().into() };
+    let title: SharedString = if kind == FieldKind::Terms { phoenix_i18n::t!("gs.access.terms_title") } else { f.get("label").and_then(Value::as_str).unwrap_or_default().to_owned().into() };
     let group: SharedString = format!("gs-access-field-{i}").into();
     let hovered = s.access.drag.is_some_and(|g| g.list == DragList::Fields && g.over == i);
     let icon = match kind.icon() {
-        Some(n) => gpui::svg().path(crate::icons::path(n)).size(z(12.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).into_any_element(),
+        Some(n) => gpui::svg().path(phoenix_theme::icons::path(n)).size(z(12.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).into_any_element(),
         None => short_answer_icon(),
     };
     let base = f.clone();
@@ -1430,8 +1425,8 @@ fn field_row(s: &State, i: usize, f: &Value, count: usize, cx: &mut Cx) -> AnyEl
             .items_center()
             .justify_center()
             .cursor_pointer()
-            .tooltip(crate::ui::tooltip::tip(tip))
-            .child(gpui::svg().path(crate::icons::path(icon)).size(z(12.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+            .tooltip(phoenix_ui_kit::tooltip::tip(tip))
+            .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(12.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
     };
     let row = div()
         .id(("gs-access-field", i))
@@ -1481,9 +1476,9 @@ fn field_row(s: &State, i: usize, f: &Value, count: usize, cx: &mut Cx) -> AnyEl
                 .gap(z(8.))
                 .invisible()
                 .group_hover(group.clone(), |d| d.visible())
-                .child(action(("gs-access-field-edit", i), "pen", crate::t!("gs.access.edit")).on_click(edit(cx, move |s| open_question(s, kind, Some(i), base.clone()))))
+                .child(action(("gs-access-field-edit", i), "pen", phoenix_i18n::t!("gs.access.edit")).on_click(edit(cx, move |s| open_question(s, kind, Some(i), base.clone()))))
                 .when(can_remove, |d| {
-                    d.child(action(("gs-access-field-rm", i), "chat/trash", crate::t!("gs.access.remove")).on_click(edit(cx, move |s| {
+                    d.child(action(("gs-access-field-rm", i), "chat/trash", phoenix_i18n::t!("gs.access.remove")).on_click(edit(cx, move |s| {
                         if let Some(dr) = s.access.draft.as_mut() {
                             dr.remove_field(i);
                         }
@@ -1493,7 +1488,7 @@ fn field_row(s: &State, i: usize, f: &Value, count: usize, cx: &mut Cx) -> AnyEl
     drag_row(DragList::Fields, i, cx)(row).into_any_element()
 }
 
-fn add_question_menu(allow_terms: bool, cx: &mut Cx) -> AnyElement {
+fn add_question_menu<H: ModalsHost>(allow_terms: bool, cx: &mut Cx<H>) -> AnyElement {
     let mut items = vec![(FieldKind::Text, "text-input"), (FieldKind::Paragraph, "paragraph"), (FieldKind::Choice, "multiple-choice")];
     if allow_terms {
         items.push((FieldKind::Terms, "terms"));
@@ -1520,7 +1515,7 @@ fn add_question_menu(allow_terms: bool, cx: &mut Cx) -> AnyElement {
                 .flex_col()
                 .children(items.into_iter().map(|(kind, id)| {
                     let icon = match kind.icon() {
-                        Some(n) => gpui::svg().path(crate::icons::path(n)).size(z(18.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).into_any_element(),
+                        Some(n) => gpui::svg().path(phoenix_theme::icons::path(n)).size(z(18.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).into_any_element(),
                         None => short_answer_icon(),
                     };
                     div()
@@ -1542,7 +1537,7 @@ fn add_question_menu(allow_terms: bool, cx: &mut Cx) -> AnyElement {
 }
 
 fn profile_preview(s: &State) -> AnyElement {
-    let cta = crate::ui::controls::button("gs-access-apply-preview", crate::t!("gs.access.apply_btn"), crate::ui::controls::BtnKind::Active).h(z(32.)).w_full().into_any_element();
+    let cta = phoenix_ui_kit::controls::button("gs-access-apply-preview", phoenix_i18n::t!("gs.access.apply_btn"), phoenix_ui_kit::controls::BtnKind::Active).h(z(32.)).w_full().into_any_element();
     div()
         .relative()
         .h(z(100.))
@@ -1556,7 +1551,7 @@ fn profile_preview(s: &State) -> AnyElement {
         .into_any_element()
 }
 
-fn apply_block(s: &State, cx: &mut Cx) -> AnyElement {
+fn apply_block<H: ModalsHost>(s: &State, cx: &mut Cx<H>) -> AnyElement {
     let Some(d) = s.access.draft.as_ref() else { return div().into_any_element() };
     let full = d.fields.len() >= MAX_FIELDS;
     let profile_vis = s.get("profile").and_then(|p| p.get("visibility")).and_then(Value::as_u64).map(|v| v as u8);
@@ -1567,26 +1562,26 @@ fn apply_block(s: &State, cx: &mut Cx) -> AnyElement {
     for (i, f) in d.fields.iter().enumerate() {
         fields = fields.child(field_row(s, i, f, d.fields.len(), cx));
     }
-    let examples: Vec<(SharedString, bool, Option<SharedString>)> = ["q_games", "q_found", "q_unique"].iter().map(|k| (crate::t!(&format!("gs.access.{k}")), false, None)).collect();
+    let examples: Vec<(SharedString, bool, Option<SharedString>)> = ["q_games", "q_found", "q_unique"].iter().map(|k| (phoenix_i18n::t!(&format!("gs.access.{k}")), false, None)).collect();
     let allow_terms = !d.has_terms_field();
     let menu = s.access.menu;
     let form = div()
         .my(z(24.))
         .flex()
         .flex_col()
-        .child(small_title(crate::t!("gs.access.questions", n = d.fields.len(), max = MAX_FIELDS)))
+        .child(small_title(phoenix_i18n::t!("gs.access.questions", n = d.fields.len(), max = MAX_FIELDS)))
         .child(fields)
         .when(!full, |el| {
             el.child(
                 div()
                     .relative()
                     .mt(z(8.))
-                    .child(add_button("gs-access-add-question", crate::t!("gs.access.add_question"), Some(crate::t!("gs.access.questions_max"))).on_click(edit(cx, |s| s.access.menu = !s.access.menu)))
+                    .child(add_button("gs-access-add-question", phoenix_i18n::t!("gs.access.add_question"), Some(phoenix_i18n::t!("gs.access.questions_max"))).on_click(edit(cx, |s| s.access.menu = !s.access.menu)))
                     .when(menu, |el| el.child(gpui::deferred(add_question_menu(allow_terms, cx)).with_priority(30))),
             )
-            .child(small_title(crate::t!("gs.access.example_questions")).mt(z(24.)).mb(z(8.)))
+            .child(small_title(phoenix_i18n::t!("gs.access.example_questions")).mt(z(24.)).mb(z(8.)))
             .child(pills("gs-access-ex-q", examples, false, cx, |s, i| {
-                let label = crate::t!(["gs.access.q_games", "gs.access.q_found", "gs.access.q_unique"][i]);
+                let label = phoenix_i18n::t!(["gs.access.q_games", "gs.access.q_found", "gs.access.q_unique"][i]);
                 if let Some(d) = s.access.draft.as_mut() {
                     d.add_field(json!({ "field_type": "TEXT_INPUT", "label": label.to_string(), "required": true }));
                 }
@@ -1595,8 +1590,8 @@ fn apply_block(s: &State, cx: &mut Cx) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .child(text(crate::t!("gs.access.application"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG))
-        .child(text(crate::t!("gs.access.application_desc"), 14., 18., FontWeight::MEDIUM, idx::TEXT_SUBTLE).my(z(8.)))
+        .child(text(phoenix_i18n::t!("gs.access.application"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG))
+        .child(text(phoenix_i18n::t!("gs.access.application_desc"), 14., 18., FontWeight::MEDIUM, idx::TEXT_SUBTLE).my(z(8.)))
         .child(preview_link(cx))
         .child(form)
         .child(div().my(z(32.)).h(z(1.)).w_full().bg(c(tok(idx::BORDER_STRONG))))
@@ -1611,13 +1606,13 @@ fn apply_block(s: &State, cx: &mut Cx) -> AnyElement {
                         .flex()
                         .flex_col()
                         .gap(z(8.))
-                        .child(switch_row("gs-access-from-profile", crate::t!("gs.access.from_profile"), div(), recruit, visible, cx, move |s| {
+                        .child(switch_row("gs-access-from-profile", phoenix_i18n::t!("gs.access.from_profile"), div(), recruit, visible, cx, move |s| {
                             if let Some(d) = s.access.draft.as_mut() {
                                 d.visibility = Some(if recruit { PUBLIC } else { PUBLIC_WITH_RECRUITMENT });
                             }
                         }))
-                        .child(text(crate::t!("gs.access.from_profile_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE))
-                        .when(!visible, |d| d.child(text(crate::t!("gs.access.from_profile_off"), 12., 16., FontWeight::NORMAL, idx::TEXT_MUTED))),
+                        .child(text(phoenix_i18n::t!("gs.access.from_profile_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE))
+                        .when(!visible, |d| d.child(text(phoenix_i18n::t!("gs.access.from_profile_off"), 12., 16., FontWeight::NORMAL, idx::TEXT_MUTED))),
                 )
                 .child(div().flex_1().min_w_0().child(profile_preview(s))),
         )
@@ -1643,65 +1638,61 @@ fn sub_header(title: SharedString, required: bool, desc: SharedString) -> AnyEle
         .into_any_element()
 }
 
-fn guild_counts(app: &PhoenixApp, s: &State) -> (Option<u64>, Option<u64>) {
+fn guild_counts<H: ModalsHost>(app: &H, s: &State) -> (Option<u64>, Option<u64>) {
     let p = s.get("profile");
     let g = s.guild_json();
     let pick = |k: &str, alt: &str| p.and_then(|p| p.get(k)).or_else(|| g.get(alt)).and_then(Value::as_u64);
-    let members = pick("member_count", "approximate_member_count").or_else(|| app.guilds.iter().find(|x| x.id == s.guild).and_then(|x| x.member_count).map(u64::from));
+    let members = pick("member_count", "approximate_member_count").or_else(|| app.guilds().iter().find(|x| x.id == s.guild).and_then(|x| x.member_count).map(u64::from));
     (pick("online_count", "approximate_presence_count"), members)
 }
 
-pub fn card_guild(app: &PhoenixApp, s: &State) -> crate::ui::discovery::StaticCard {
+pub fn card_guild<H: ModalsHost>(app: &H, s: &State) -> super::hooks::DiscoveryCard {
     let g = s.guild_json();
     let id = s.guild.0;
-    let name = app.guilds.iter().find(|x| x.id == s.guild).map(|x| x.name.clone()).unwrap_or_else(|| kit::s(g, "name").into());
+    let name = app.guilds().iter().find(|x| x.id == s.guild).map(|x| x.name.clone()).unwrap_or_else(|| kit::s(g, "name").into());
     let description = s.access.draft.as_ref().and_then(|d| d.description.clone()).unwrap_or_else(|| kit::s(g, "description"));
     let banner: Option<SharedString> =
         g.get("discovery_splash").and_then(Value::as_str).filter(|h| !h.is_empty()).map(|h| format!("https://cdn.discordapp.com/discovery-splashes/{id}/{h}.jpg?size=480").into());
     let (online, members) = guild_counts(app, s);
-    crate::ui::discovery::StaticCard {
-        guild: crate::ui::discovery::DiscoverableGuild {
-            id,
-            name,
-            description: description.into(),
-            icon: super::profile::icon_url(id, g, 40),
-            banner,
-            online: online.unwrap_or(0),
-            members: members.unwrap_or(0),
-            verified: has(g, "VERIFIED"),
-            partnered: has(g, "PARTNERED"),
-        },
+    super::hooks::DiscoveryCard {
+        id,
+        name,
+        description: description.into(),
+        icon: super::profile::icon_url(id, g, 40),
+        banner,
+        verified: has(g, "VERIFIED"),
+        partnered: has(g, "PARTNERED"),
         online,
         members,
         local_splash: s.uploads.get("discovery_splash").cloned(),
     }
 }
 
-fn discovery_card(app: &PhoenixApp, s: &State) -> AnyElement {
-    crate::ui::discovery::static_card(&card_guild(app, s), 254., 266.).into_any_element()
+fn discovery_card<H: ModalsHost>(app: &H, s: &State) -> AnyElement {
+    (super::hooks::get().discovery_card)(&card_guild(app, s), 254., 266.)
 }
 
 fn clear_box(id: &'static str, value: AnyElement, open: bool, clear: Option<gpui::Stateful<gpui::Div>>) -> gpui::Stateful<gpui::Div> {
     kit::select_box(id, div().flex().items_center().child(div().flex_1().min_w_0().truncate().child(value)).children(clear).into_any_element(), open)
 }
 
-fn primary_select(s: &State, primary: &[Category], current: u64, disabled: bool, cx: &mut Cx) -> AnyElement {
+fn primary_select<H: ModalsHost>(s: &State, primary: &[Category], current: u64, disabled: bool, cx: &mut Cx<H>) -> AnyElement {
     if primary.is_empty() {
-        return text(crate::t!("common.loading"), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED).into_any_element();
+        return text(phoenix_i18n::t!("common.loading"), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED).into_any_element();
     }
     let id = "gs-access-cat";
     let open = s.open_select == Some(id);
     let cur = primary.iter().position(|c| c.id == current);
     let value = match cur {
         Some(i) => text(primary[i].name.clone(), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT),
-        None => text(crate::t!("gs.access.d_category_ph"), 16., 20., FontWeight::MEDIUM, idx::INPUT_PLACEHOLDER_TEXT_DEFAULT),
+        None => text(phoenix_i18n::t!("gs.access.d_category_ph"), 16., 20., FontWeight::MEDIUM, idx::INPUT_PLACEHOLDER_TEXT_DEFAULT),
     };
     let clear = cur.map(|_| {
         div()
             .id("gs-access-cat-clear")
             .flex_none()
             .cursor_pointer()
-            .child(gpui::svg().path(crate::icons::path("close-small")).size(z(16.)).text_color(c(tok(idx::ICON_STRONG))))
+            .child(gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(16.)).text_color(c(tok(idx::ICON_STRONG))))
             .on_click(cx.listener(|_, _, _, cx| {
                 cx.stop_propagation();
                 with_state(|s| {
@@ -1727,7 +1718,7 @@ fn primary_select(s: &State, primary: &[Category], current: u64, disabled: bool,
         items,
         false,
         cx,
-        std::rc::Rc::new(|_: &mut PhoenixApp, cat: u64, _: &mut Cx| {
+        std::rc::Rc::new(|_: &mut H, cat: u64, _: &mut Cx<H>| {
             with_state(|s| {
                 if let Some(d) = s.access.draft.as_mut() {
                     d.primary = Some(cat);
@@ -1738,9 +1729,9 @@ fn primary_select(s: &State, primary: &[Category], current: u64, disabled: bool,
     )
 }
 
-type OnCategory = std::rc::Rc<dyn Fn(&mut PhoenixApp, u64, &mut Cx<'_>)>;
+type OnCategory<H> = std::rc::Rc<dyn Fn(&mut H, u64, &mut Cx<'_, H>)>;
 
-fn select_list(id: &'static str, field: gpui::Stateful<gpui::Div>, open: bool, items: Vec<(u64, String, bool)>, multi: bool, cx: &mut Cx, on: OnCategory) -> AnyElement {
+fn select_list<H: ModalsHost>(id: &'static str, field: gpui::Stateful<gpui::Div>, open: bool, items: Vec<(u64, String, bool)>, multi: bool, cx: &mut Cx<H>, on: OnCategory<H>) -> AnyElement {
     let mut wrap = div().relative().w_full().child(field);
     if open {
         let list = div()
@@ -1767,10 +1758,10 @@ fn select_list(id: &'static str, field: gpui::Stateful<gpui::Div>, open: bool, i
                         .rounded(z(4.))
                         .border_1()
                         .border_color(c(tok(if on_now { idx::CONTROL_BRAND_FOREGROUND_NEW } else { idx::INTERACTIVE_TEXT_DEFAULT })))
-                        .when(on_now, |d| d.bg(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW))).flex().items_center().justify_center().child(gpui::svg().path(crate::icons::path("check")).size(z(14.)).text_color(gpui::white())))
+                        .when(on_now, |d| d.bg(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW))).flex().items_center().justify_center().child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(14.)).text_color(gpui::white())))
                         .into_any_element()
                 } else if on_now {
-                    gpui::svg().path(crate::icons::path("circle-check")).flex_none().size(z(20.)).text_color(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW))).into_any_element()
+                    gpui::svg().path(phoenix_theme::icons::path("circle-check")).flex_none().size(z(20.)).text_color(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW))).into_any_element()
                 } else {
                     div().into_any_element()
                 };
@@ -1798,14 +1789,14 @@ fn select_list(id: &'static str, field: gpui::Stateful<gpui::Div>, open: bool, i
     wrap.into_any_element()
 }
 
-fn subcategory_select(s: &State, all: &[Category], current: &[u64], disabled: bool, cx: &mut Cx) -> AnyElement {
+fn subcategory_select<H: ModalsHost>(s: &State, all: &[Category], current: &[u64], disabled: bool, cx: &mut Cx<H>) -> AnyElement {
     if all.is_empty() {
-        return text(crate::t!("common.loading"), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED).into_any_element();
+        return text(phoenix_i18n::t!("common.loading"), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED).into_any_element();
     }
     let id = "gs-access-subcat";
     let open = s.open_select == Some(id);
     let names: Vec<String> = current.iter().filter_map(|c| all.iter().find(|x| x.id == *c).map(|x| x.name.clone())).collect();
-    let value = if names.is_empty() { text(crate::t!("gs.access.d_category_ph"), 16., 20., FontWeight::MEDIUM, idx::INPUT_PLACEHOLDER_TEXT_DEFAULT) } else { text(names.join(", "), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT) };
+    let value = if names.is_empty() { text(phoenix_i18n::t!("gs.access.d_category_ph"), 16., 20., FontWeight::MEDIUM, idx::INPUT_PLACEHOLDER_TEXT_DEFAULT) } else { text(names.join(", "), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT) };
     let field = clear_box(id, value.into_any_element(), open, None).when(disabled, |d| d.opacity(0.5).cursor_not_allowed()).when(!disabled, |d| {
         d.on_click(cx.listener(move |_, _, _, cx| {
             with_state(|s| s.open_select = if s.open_select == Some(id) { None } else { Some(id) });
@@ -1820,7 +1811,7 @@ fn subcategory_select(s: &State, all: &[Category], current: &[u64], disabled: bo
         items,
         true,
         cx,
-        std::rc::Rc::new(|a: &mut PhoenixApp, cat: u64, cx: &mut Cx| {
+        std::rc::Rc::new(|a: &mut H, cat: u64, cx: &mut Cx<H>| {
             let w = with_state(|s| toggle_subcategory(s.guild.0, &subcategories(s.get("disc_meta").unwrap_or(&Value::Null)), cat)).flatten();
             if let Some(w) = w {
                 a.blocked_write(w, cx);
@@ -1829,7 +1820,7 @@ fn subcategory_select(s: &State, all: &[Category], current: &[u64], disabled: bo
     )
 }
 
-fn discovery_form(app: &PhoenixApp, s: &State, view: View, cx: &mut Cx) -> AnyElement {
+fn discovery_form<H: ModalsHost>(app: &H, s: &State, view: View, cx: &mut Cx<H>) -> AnyElement {
     let required = view == View::EligibleDisabled;
     let d = s.access.draft.as_ref();
     let meta = s.get("disc_meta").cloned().unwrap_or(Value::Null);
@@ -1861,28 +1852,28 @@ fn discovery_form(app: &PhoenixApp, s: &State, view: View, cx: &mut Cx) -> AnyEl
                 .flex()
                 .flex_col()
                 .gap(z(32.))
-                .child(section_header(crate::t!("gs.access.d_profile"), crate::t!("gs.access.d_profile_desc")))
+                .child(section_header(phoenix_i18n::t!("gs.access.d_profile"), phoenix_i18n::t!("gs.access.d_profile_desc")))
                 .child(
-                    div().flex().flex_col().child(sub_header(crate::t!("gs.access.d_banner"), false, crate::t!("gs.access.d_banner_desc"))).child(
+                    div().flex().flex_col().child(sub_header(phoenix_i18n::t!("gs.access.d_banner"), false, phoenix_i18n::t!("gs.access.d_banner_desc"))).child(
                         div().mt(z(16.)).flex().gap(z(8.)).child(
-                            kit::btn_sm("gs-access-upload", crate::t!("gs.access.d_upload"), crate::ui::controls::BtnKind::Secondary)
+                            kit::btn_sm("gs-access-upload", phoenix_i18n::t!("gs.access.d_upload"), phoenix_ui_kit::controls::BtnKind::Secondary)
                                 .on_click(cx.listener(|_, _, _, cx| super::pick_upload("discovery_splash", &["png", "jpg", "jpeg", "gif", "webp"], cx))),
                         ),
                     ),
                 )
-                .child(div().flex().flex_col().child(sub_header(crate::t!("gs.access.d_description"), required, crate::t!("gs.access.d_description_desc"))).child(div().mt(z(16.)).child(desc))),
+                .child(div().flex().flex_col().child(sub_header(phoenix_i18n::t!("gs.access.d_description"), required, phoenix_i18n::t!("gs.access.d_description_desc"))).child(div().mt(z(16.)).child(desc))),
         )
         .child(discovery_card(app, s));
-    let (primary_cats, all_cats) = categories(s.get("disc_cats").unwrap_or(&Value::Null), crate::i18n::locale());
+    let (primary_cats, all_cats) = categories(s.get("disc_cats").unwrap_or(&Value::Null), phoenix_i18n::locale());
     let primary = d.and_then(|d| d.primary).unwrap_or_else(|| primary_category(&meta));
     let subs = subcategories(&meta);
     let category = div()
         .flex()
         .flex_col()
         .gap(z(32.))
-        .child(section_header(crate::t!("gs.access.d_category_title"), crate::t!("gs.access.d_category_title_desc")))
-        .child(div().flex().flex_col().child(sub_header(crate::t!("gs.access.d_category"), required, crate::t!("gs.access.d_category_desc"))).child(div().mt(z(16.)).child(primary_select(s, &primary_cats, primary, false, cx))))
-        .child(div().flex().flex_col().child(sub_header(crate::t!("gs.access.d_subcategories"), false, crate::t!("gs.access.d_subcategories_desc"))).child(div().mt(z(16.)).child(subcategory_select(s, &all_cats, &subs, false, cx))));
+        .child(section_header(phoenix_i18n::t!("gs.access.d_category_title"), phoenix_i18n::t!("gs.access.d_category_title_desc")))
+        .child(div().flex().flex_col().child(sub_header(phoenix_i18n::t!("gs.access.d_category"), required, phoenix_i18n::t!("gs.access.d_category_desc"))).child(div().mt(z(16.)).child(primary_select(s, &primary_cats, primary, false, cx))))
+        .child(div().flex().flex_col().child(sub_header(phoenix_i18n::t!("gs.access.d_subcategories"), false, phoenix_i18n::t!("gs.access.d_subcategories_desc"))).child(div().mt(z(16.)).child(subcategory_select(s, &all_cats, &subs, false, cx))));
     let tag_input = s.access.inputs.get("d:tag").cloned();
     let chips = div().flex().flex_wrap().gap(z(4.)).children(tags.iter().enumerate().map(|(i, t)| {
         div()
@@ -1896,7 +1887,7 @@ fn discovery_form(app: &PhoenixApp, s: &State, view: View, cx: &mut Cx) -> AnyEl
             .gap(z(4.))
             .cursor_pointer()
             .child(text(t.clone(), 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT))
-            .child(gpui::svg().path(crate::icons::path("close-small")).size(z(12.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+            .child(gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(12.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
             .on_click(edit(cx, move |s| {
                 let meta = keywords(s.get("disc_meta").unwrap_or(&Value::Null));
                 if let Some(d) = s.access.draft.as_mut() {
@@ -1922,8 +1913,8 @@ fn discovery_form(app: &PhoenixApp, s: &State, view: View, cx: &mut Cx) -> AnyEl
         .child(chips)
         .when(tags.len() < MAX_TAGS, |d| d.children(tag_input.map(|i| div().flex_1().min_w(z(120.)).child(Input::new(&i).appearance(false).bordered(false).text_size(z(16.))))));
     let full = tags.len() >= MAX_TAGS;
-    let popular = popular_tags(primary, &tags, |k| crate::t!(&format!("gs.access.tag.{k}")).to_string());
-    let popular_pills: Vec<(SharedString, bool, Option<SharedString>)> = popular.iter().map(|t| (SharedString::from(t.clone()), full, full.then(|| crate::t!("gs.access.d_tags_max")))).collect();
+    let popular = popular_tags(primary, &tags, |k| phoenix_i18n::t!(&format!("gs.access.tag.{k}")).to_string());
+    let popular_pills: Vec<(SharedString, bool, Option<SharedString>)> = popular.iter().map(|t| (SharedString::from(t.clone()), full, full.then(|| phoenix_i18n::t!("gs.access.d_tags_max")))).collect();
     let tags_section = div()
         .flex()
         .flex_col()
@@ -1932,23 +1923,23 @@ fn discovery_form(app: &PhoenixApp, s: &State, view: View, cx: &mut Cx) -> AnyEl
             div()
                 .flex()
                 .flex_col()
-                .child(sub_header(crate::t!("gs.access.d_tags"), required, crate::t!("gs.access.d_tags_desc")))
+                .child(sub_header(phoenix_i18n::t!("gs.access.d_tags"), required, phoenix_i18n::t!("gs.access.d_tags_desc")))
                 .child(div().mt(z(16.)).child(tags_box))
-                .when(full, |d| d.child(text(crate::t!("gs.access.d_tags_max"), 14., 18., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL).mt(z(8.)))),
+                .when(full, |d| d.child(text(phoenix_i18n::t!("gs.access.d_tags_max"), 14., 18., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL).mt(z(8.)))),
         )
         .when(!popular.is_empty(), |d| {
-            d.child(div().flex().flex_col().child(small_title(crate::t!("gs.access.d_popular")).mb(z(4.))).child(div().mt(z(16.)).child(pills("gs-access-popular", popular_pills, false, cx, move |s, i| {
+            d.child(div().flex().flex_col().child(small_title(phoenix_i18n::t!("gs.access.d_popular")).mb(z(4.))).child(div().mt(z(16.)).child(pills("gs-access-popular", popular_pills, false, cx, move |s, i| {
                 if let Some(t) = popular.get(i) {
                     add_tag(s, t);
                 }
             }))))
         });
-    let emoji_section = div().flex().flex_col().child(section_header(crate::t!("gs.access.d_emoji"), crate::t!("gs.access.d_emoji_desc"))).child(
+    let emoji_section = div().flex().flex_col().child(section_header(phoenix_i18n::t!("gs.access.d_emoji"), phoenix_i18n::t!("gs.access.d_emoji_desc"))).child(
         div().mt(z(16.)).flex().child(
             kit::btn_sm(
                 "gs-access-emoji",
-                if emoji { crate::t!("gs.access.d_emoji_off") } else { crate::t!("gs.access.d_emoji_on") },
-                if emoji { crate::ui::controls::BtnKind::Secondary } else { crate::ui::controls::BtnKind::Primary },
+                if emoji { phoenix_i18n::t!("gs.access.d_emoji_off") } else { phoenix_i18n::t!("gs.access.d_emoji_on") },
+                if emoji { phoenix_ui_kit::controls::BtnKind::Secondary } else { phoenix_ui_kit::controls::BtnKind::Primary },
             )
             .on_click(edit(cx, move |s| {
                 if let Some(d) = s.access.draft.as_mut() {
@@ -1957,14 +1948,14 @@ fn discovery_form(app: &PhoenixApp, s: &State, view: View, cx: &mut Cx) -> AnyEl
             })),
         ),
     );
-    let langs = crate::i18n::languages::LANGUAGES;
+    let langs = phoenix_i18n::languages::LANGUAGES;
     let cur = langs.iter().position(|l| l.code == locale);
     let opts: Vec<SharedString> = langs.iter().map(|l| SharedString::from(l.native)).collect();
     let value = text(cur.map(|i| SharedString::from(langs[i].native)).unwrap_or_default(), 16., 20., FontWeight::MEDIUM, idx::TEXT_DEFAULT).into_any_element();
     let locale_row = div()
         .flex()
         .gap(z(24.))
-        .child(labels(crate::t!("gs.access.d_locale"), Some(crate::t!("gs.access.d_locale_desc"))).flex_1())
+        .child(labels(phoenix_i18n::t!("gs.access.d_locale"), Some(phoenix_i18n::t!("gs.access.d_locale_desc"))).flex_1())
         .child(
             div().flex_1().child(kit::dropdown(
                 s,
@@ -1972,7 +1963,7 @@ fn discovery_form(app: &PhoenixApp, s: &State, view: View, cx: &mut Cx) -> AnyEl
                 value,
                 opts,
                 cur,
-                std::rc::Rc::new(move |_: &mut PhoenixApp, i: usize, _: &mut Cx| {
+                std::rc::Rc::new(move |_: &mut H, i: usize, _: &mut Cx<H>| {
                     with_state(|s| {
                         if let (Some(d), Some(l)) = (s.access.draft.as_mut(), langs.get(i)) {
                             d.locale = Some(l.code.to_owned());
@@ -2093,7 +2084,7 @@ pub fn hook_ranges(body: &str, hooks: &[Hook]) -> Vec<(std::ops::Range<usize>, u
     out
 }
 
-fn muted_hooked(id: (&'static str, usize), body: SharedString, hooks: Vec<Hook>, cx: &mut Cx) -> AnyElement {
+fn muted_hooked<H: ModalsHost>(id: (&'static str, usize), body: SharedString, hooks: Vec<Hook>, cx: &mut Cx<H>) -> AnyElement {
     let ranges = hook_ranges(&body, &hooks);
     let highlights: Vec<(std::ops::Range<usize>, HighlightStyle)> =
         ranges.iter().map(|(r, i)| (r.clone(), HighlightStyle { color: Some(c(tok(hooks[*i].color))), font_weight: hooks[*i].weight, ..Default::default() })).collect();
@@ -2124,7 +2115,7 @@ pub const TERMS_URL: &str = "https://discord.com/terms";
 pub const GUIDELINES_ARTICLE: &str = "360035969312";
 
 fn guidelines_url() -> String {
-    format!("https://support.discord.com/hc/{}/articles/{GUIDELINES_ARTICLE}", crate::i18n::locale().to_lowercase())
+    format!("https://support.discord.com/hc/{}/articles/{GUIDELINES_ARTICLE}", phoenix_i18n::locale().to_lowercase())
 }
 
 pub fn banned_channels(req: &Value, names: impl Fn(u64) -> Option<String>) -> Vec<(String, Vec<String>)> {
@@ -2138,97 +2129,97 @@ pub fn banned_channels(req: &Value, names: impl Fn(u64) -> Option<String>) -> Ve
         .collect()
 }
 
-fn check_texts(app: &PhoenixApp, item: &CheckItem, req: &Value, s: &State, cx: &mut Cx) -> (SharedString, AnyElement) {
+fn check_texts<H: ModalsHost>(app: &H, item: &CheckItem, req: &Value, s: &State, cx: &mut Cx<H>) -> (SharedString, AnyElement) {
     let min = discovery_count(minimum_size(req));
     let weeks = minimum_weeks(req).to_string();
     let partner = has(s.guild_json(), "PARTNERED");
     let fail = item.state == Check::Fail;
     match (item.key, item.state) {
         ("safe", Check::Fail) => (
-            crate::t!("gs.access.ck_safe_fail"),
+            phoenix_i18n::t!("gs.access.ck_safe_fail"),
             muted_hooked(
                 ("gs-access-ck-safe", 0),
-                crate::t!("gs.access.ck_safe_fail_desc"),
-                vec![link_hook(crate::t!("gs.access.ck_safe_terms"), HookClick::Url(TERMS_URL.into())), link_hook(crate::t!("gs.access.ck_safe_guidelines"), HookClick::Url(guidelines_url()))],
+                phoenix_i18n::t!("gs.access.ck_safe_fail_desc"),
+                vec![link_hook(phoenix_i18n::t!("gs.access.ck_safe_terms"), HookClick::Url(TERMS_URL.into())), link_hook(phoenix_i18n::t!("gs.access.ck_safe_guidelines"), HookClick::Url(guidelines_url()))],
                 cx,
             ),
         ),
-        ("safe", _) => (crate::t!("gs.access.ck_safe"), muted(crate::t!("gs.access.ck_safe_desc"))),
+        ("safe", _) => (phoenix_i18n::t!("gs.access.ck_safe"), muted(phoenix_i18n::t!("gs.access.ck_safe_desc"))),
         ("size", _) if fail => (
-            crate::t!("gs.access.ck_size_fail", minMembers = min),
-            muted(if partner { crate::t!("gs.access.ck_size_fail_desc_partner", minMembers = min) } else { crate::t!("gs.access.ck_size_fail_desc", minMembers = min) }),
+            phoenix_i18n::t!("gs.access.ck_size_fail", minMembers = min),
+            muted(if partner { phoenix_i18n::t!("gs.access.ck_size_fail_desc_partner", minMembers = min) } else { phoenix_i18n::t!("gs.access.ck_size_fail_desc", minMembers = min) }),
         ),
-        ("size", _) => (crate::t!("gs.access.ck_size", minMembers = minimum_size(req)), div().into_any_element()),
+        ("size", _) => (phoenix_i18n::t!("gs.access.ck_size", minMembers = minimum_size(req)), div().into_any_element()),
         ("age", _) if fail => {
-            let when = chrono::DateTime::from_timestamp_millis(pass_date_ms(s.guild.0, req)).map(|d| d.with_timezone(&chrono::Local)).map(|d| crate::i18n::intl::format(crate::i18n::locale(), "LL", &crate::i18n::intl::Parts::of(&d), None)).unwrap_or_default();
-            (crate::t!("gs.access.ck_age_fail"), muted(crate::t!("gs.access.ck_age_fail_desc", minimumGuildAge = weeks, passDate = when)))
+            let when = chrono::DateTime::from_timestamp_millis(pass_date_ms(s.guild.0, req)).map(|d| d.with_timezone(&chrono::Local)).map(|d| phoenix_i18n::intl::format(phoenix_i18n::locale(), "LL", &phoenix_i18n::intl::Parts::of(&d), None)).unwrap_or_default();
+            (phoenix_i18n::t!("gs.access.ck_age_fail"), muted(phoenix_i18n::t!("gs.access.ck_age_fail_desc", minimumGuildAge = weeks, passDate = when)))
         }
-        ("age", _) => (crate::t!("gs.access.ck_age"), muted(crate::t!("gs.access.ck_age_desc", minimumGuildAge = weeks))),
+        ("age", _) => (phoenix_i18n::t!("gs.access.ck_age"), muted(phoenix_i18n::t!("gs.access.ck_age_desc", minimumGuildAge = weeks))),
         ("health", Check::Pending) => (
-            crate::t!("gs.access.ck_health_pending"),
+            phoenix_i18n::t!("gs.access.ck_health_pending"),
             if flag(req, "size") {
                 muted_hooked(
                     ("gs-access-ck-health", 0),
-                    crate::t!("gs.access.ck_health_pending_desc"),
-                    vec![Hook { word: crate::t!("gs.access.ck_health_pending_hook"), color: idx::TEXT_FEEDBACK_WARNING, weight: Some(FontWeight::BOLD), click: None }],
+                    phoenix_i18n::t!("gs.access.ck_health_pending_desc"),
+                    vec![Hook { word: phoenix_i18n::t!("gs.access.ck_health_pending_hook"), color: idx::TEXT_FEEDBACK_WARNING, weight: Some(FontWeight::BOLD), click: None }],
                     cx,
                 )
             } else {
-                muted(crate::t!("gs.access.ck_health_small", minMembers = 200))
+                muted(phoenix_i18n::t!("gs.access.ck_health_small", minMembers = 200))
             },
         ),
         ("health", Check::Fail) => (
-            crate::t!("gs.access.ck_health_fail"),
+            phoenix_i18n::t!("gs.access.ck_health_fail"),
             div()
                 .flex()
                 .flex_col()
-                .child(div().mb(z(8.)).child(muted(crate::t!("gs.access.ck_health_fail_desc"))))
-                .when(!flag(req, "engagement_healthy"), |d| d.child(critical(crate::t!("gs.access.ck_engagement"))))
-                .when(!flag(req, "retention_healthy"), |d| d.child(critical(crate::t!("gs.access.ck_retention"))))
+                .child(div().mb(z(8.)).child(muted(phoenix_i18n::t!("gs.access.ck_health_fail_desc"))))
+                .when(!flag(req, "engagement_healthy"), |d| d.child(critical(phoenix_i18n::t!("gs.access.ck_engagement"))))
+                .when(!flag(req, "retention_healthy"), |d| d.child(critical(phoenix_i18n::t!("gs.access.ck_retention"))))
                 .when(health_details_available(req), |d| {
                     d.child(
                         div()
                             .id("gs-access-ck-health-details")
                             .cursor_pointer()
                             .hover(|s| s.underline())
-                            .child(text(crate::t!("gs.access.ck_health_details"), 14., 18., FontWeight::NORMAL, idx::TEXT_LINK))
+                            .child(text(phoenix_i18n::t!("gs.access.ck_health_details"), 14., 18., FontWeight::NORMAL, idx::TEXT_LINK))
                             .on_click(edit(cx, |s| s.access.details = true)),
                     )
                 })
                 .into_any_element(),
         ),
-        ("health", _) => (crate::t!("gs.access.ck_health"), muted(crate::t!("gs.access.ck_health_desc"))),
+        ("health", _) => (phoenix_i18n::t!("gs.access.ck_health"), muted(phoenix_i18n::t!("gs.access.ck_health_desc"))),
         ("nsfw", _) if fail => {
             let n = req.get("nsfw_properties").cloned().unwrap_or(Value::Null);
             let present = |k: &str| n.get(k).is_some_and(|v| !v.is_null());
-            let banned = banned_channels(req, |id| app.channels.get(&crate::model::Id(id)).filter(|ch| ch.guild == Some(s.guild)).map(|ch| format!("#{}", ch.name)));
+            let banned = banned_channels(req, |id| app.channel(phoenix_model::Id(id)).filter(|ch| ch.guild == Some(s.guild)).map(|ch| format!("#{}", ch.name)));
             (
-                crate::t!("gs.access.ck_nsfw_fail"),
+                phoenix_i18n::t!("gs.access.ck_nsfw_fail"),
                 div()
                     .flex()
                     .flex_col()
-                    .when(present("channels"), |d| d.child(muted_hooked(("gs-access-ck-nsfw", 0), crate::t!("gs.access.ck_nsfw_channels"), vec![critical_hook(crate::t!("gs.access.ck_nsfw_channels_hook"))], cx)))
+                    .when(present("channels"), |d| d.child(muted_hooked(("gs-access-ck-nsfw", 0), phoenix_i18n::t!("gs.access.ck_nsfw_channels"), vec![critical_hook(phoenix_i18n::t!("gs.access.ck_nsfw_channels_hook"))], cx)))
                     .when(!banned.is_empty(), |d| d.child(div().ml(z(16.)).flex().flex_col().children(banned.into_iter().map(|(name, kws)| muted(format!("{name}: {}", kws.join(", ")).into())))))
-                    .when(present("name"), |d| d.child(muted_hooked(("gs-access-ck-nsfw", 1), crate::t!("gs.access.ck_nsfw_name"), vec![critical_hook(crate::t!("gs.access.ck_nsfw_name_hook"))], cx)))
-                    .when(present("description"), |d| d.child(muted_hooked(("gs-access-ck-nsfw", 2), crate::t!("gs.access.ck_nsfw_description"), vec![critical_hook(crate::t!("gs.access.ck_nsfw_description_hook"))], cx)))
-                    .when(["icon", "discovery_splash", "invite_splash", "banner"].iter().any(|k| present(k)), |d| d.child(muted(crate::t!("gs.access.ck_nsfw_images"))))
+                    .when(present("name"), |d| d.child(muted_hooked(("gs-access-ck-nsfw", 1), phoenix_i18n::t!("gs.access.ck_nsfw_name"), vec![critical_hook(phoenix_i18n::t!("gs.access.ck_nsfw_name_hook"))], cx)))
+                    .when(present("description"), |d| d.child(muted_hooked(("gs-access-ck-nsfw", 2), phoenix_i18n::t!("gs.access.ck_nsfw_description"), vec![critical_hook(phoenix_i18n::t!("gs.access.ck_nsfw_description_hook"))], cx)))
+                    .when(["icon", "discovery_splash", "invite_splash", "banner"].iter().any(|k| present(k)), |d| d.child(muted(phoenix_i18n::t!("gs.access.ck_nsfw_images"))))
                     .into_any_element(),
             )
         }
-        ("nsfw", _) => (crate::t!("gs.access.ck_nsfw"), muted(crate::t!("gs.access.ck_nsfw_desc"))),
+        ("nsfw", _) => (phoenix_i18n::t!("gs.access.ck_nsfw"), muted(phoenix_i18n::t!("gs.access.ck_nsfw_desc"))),
         (_, Check::Fail) => (
-            crate::t!("gs.access.ck_2fa_fail"),
-            muted_hooked(("gs-access-ck-2fa", 0), crate::t!("gs.access.ck_2fa_fail_desc"), vec![link_hook(crate::t!("gs.access.ck_2fa_fail_link"), HookClick::Safety)], cx),
+            phoenix_i18n::t!("gs.access.ck_2fa_fail"),
+            muted_hooked(("gs-access-ck-2fa", 0), phoenix_i18n::t!("gs.access.ck_2fa_fail_desc"), vec![link_hook(phoenix_i18n::t!("gs.access.ck_2fa_fail_link"), HookClick::Safety)], cx),
         ),
-        (_, _) => (crate::t!("gs.access.ck_2fa"), muted(crate::t!("gs.access.ck_2fa_desc"))),
+        (_, _) => (phoenix_i18n::t!("gs.access.ck_2fa"), muted(phoenix_i18n::t!("gs.access.ck_2fa_desc"))),
     }
 }
 
 fn discovery_count(n: u64) -> String {
-    crate::ui::discovery::group_digits(n)
+    (super::hooks::get().group_digits)(n)
 }
 
-fn checklist(app: &PhoenixApp, s: &State, header: AnyElement, cx: &mut Cx) -> AnyElement {
+fn checklist<H: ModalsHost>(app: &H, s: &State, header: AnyElement, cx: &mut Cx<H>) -> AnyElement {
     let shell = || {
         div()
             .flex()
@@ -2237,11 +2228,11 @@ fn checklist(app: &PhoenixApp, s: &State, header: AnyElement, cx: &mut Cx) -> An
             .border_1()
             .border_color(c(tok(idx::BORDER_SUBTLE)))
             .bg(c(tok(idx::CARD_BACKGROUND_DEFAULT)))
-            .shadow(crate::ui::inbox::shadow_medium())
+            .shadow(phoenix_ui_kit::shadow::shadow_medium())
             .overflow_hidden()
     };
     let Some(req) = s.get("requirements").filter(|r| !r.is_null()) else {
-        return shell().py(z(64.)).items_center().child(text(crate::t!("gs.access.ck_loading"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).mb(z(24.))).into_any_element();
+        return shell().py(z(64.)).items_center().child(text(phoenix_i18n::t!("gs.access.ck_loading"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).mb(z(24.))).into_any_element();
     };
     let items = check_items(req);
     let n = items.len();
@@ -2257,9 +2248,9 @@ fn checklist(app: &PhoenixApp, s: &State, header: AnyElement, cx: &mut Cx) -> An
     for (i, it) in items.iter().enumerate() {
         let (name, desc) = check_texts(app, it, req, s, cx);
         let icon = match it.state {
-            Check::Pending => gpui::svg().path(crate::icons::path("settings/circle-error")).size(z(20.)).text_color(c(tok(idx::YELLOW_300))),
-            Check::Pass => gpui::svg().path(crate::icons::path("circle-check")).size(z(20.)).text_color(c(tok(idx::GREEN_360))),
-            Check::Fail => gpui::svg().path(crate::icons::path("settings/circle-x")).size(z(20.)).text_color(c(tok(idx::RED_400))),
+            Check::Pending => gpui::svg().path(phoenix_theme::icons::path("settings/circle-error")).size(z(20.)).text_color(c(tok(idx::YELLOW_300))),
+            Check::Pass => gpui::svg().path(phoenix_theme::icons::path("circle-check")).size(z(20.)).text_color(c(tok(idx::GREEN_360))),
+            Check::Fail => gpui::svg().path(phoenix_theme::icons::path("settings/circle-x")).size(z(20.)).text_color(c(tok(idx::RED_400))),
         };
         out = out.child(
             div()
@@ -2275,9 +2266,9 @@ fn checklist(app: &PhoenixApp, s: &State, header: AnyElement, cx: &mut Cx) -> An
     out.into_any_element()
 }
 
-fn discoverable_block(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+fn discoverable_block<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     match view(s) {
-        None => text(crate::t!("common.loading"), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED).into_any_element(),
+        None => text(phoenix_i18n::t!("common.loading"), 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED).into_any_element(),
         Some(View::Disqualified) => checklist(
             app,
             s,
@@ -2285,12 +2276,12 @@ fn discoverable_block(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .flex()
                 .flex_col()
                 .child(div().mb(z(4.)).text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(with_marked(
-                    crate::t!("gs.access.d_removed"),
-                    crate::t!("gs.access.d_removed_word"),
+                    phoenix_i18n::t!("gs.access.d_removed"),
+                    phoenix_i18n::t!("gs.access.d_removed_word"),
                     idx::TEXT_FEEDBACK_CRITICAL,
                     FontWeight::BOLD,
                 )))
-                .child(text(crate::t!("gs.access.d_removed_desc"), 14., 18., FontWeight::MEDIUM, idx::TEXT_SUBTLE))
+                .child(text(phoenix_i18n::t!("gs.access.d_removed_desc"), 14., 18., FontWeight::MEDIUM, idx::TEXT_SUBTLE))
                 .into_any_element(),
             cx,
         ),
@@ -2302,7 +2293,7 @@ fn discoverable_block(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .line_height(z(20.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(c(tok(idx::TEXT_STRONG)))
-                .child(with_marked(crate::t!("gs.access.d_ineligible"), crate::t!("gs.access.d_ineligible_word"), idx::TEXT_FEEDBACK_CRITICAL, FontWeight::BOLD))
+                .child(with_marked(phoenix_i18n::t!("gs.access.d_ineligible"), phoenix_i18n::t!("gs.access.d_ineligible_word"), idx::TEXT_FEEDBACK_CRITICAL, FontWeight::BOLD))
                 .into_any_element(),
             cx,
         ),
@@ -2341,7 +2332,7 @@ fn fake_input(placeholder: SharedString, min_h: f32, counter: Option<&'static st
         .into_any_element()
 }
 
-fn preview_field(app: &PhoenixApp, s: &State, i: usize, f: &Value, cx: &mut Cx) -> AnyElement {
+fn preview_field<H: ModalsHost>(app: &H, s: &State, i: usize, f: &Value, cx: &mut Cx<H>) -> AnyElement {
     let agree = s.access.agree;
     let label: SharedString = f.get("label").and_then(Value::as_str).unwrap_or_default().to_owned().into();
     let strings = |k: &str| f.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect::<Vec<_>>()).unwrap_or_default();
@@ -2358,7 +2349,7 @@ fn preview_field(app: &PhoenixApp, s: &State, i: usize, f: &Value, cx: &mut Cx) 
                     .pb(z(if i + 1 == n { 8. } else { 16. }))
                     .when(i + 1 < n, |d| d.border_b_1().border_color(c(tok(idx::BORDER_SUBTLE))))
                     .child(text(format!("{}.", i + 1), 16., 20., FontWeight::NORMAL, idx::TEXT_MUTED).flex_none())
-                    .child(div().flex_1().min_w_0().pl(z(12.)).child(crate::ui::components::markdown_md(app, &v)))
+                    .child(div().flex_1().min_w_0().pl(z(12.)).child(app.markdown_md(&v)))
             }));
             let check = div()
                 .id("gs-access-pv-agree")
@@ -2375,10 +2366,10 @@ fn preview_field(app: &PhoenixApp, s: &State, i: usize, f: &Value, cx: &mut Cx) 
                         .rounded(z(6.))
                         .border_1()
                         .border_color(c(tok(if agree { idx::CONTROL_BRAND_FOREGROUND_NEW } else { idx::INTERACTIVE_TEXT_DEFAULT })))
-                        .when(agree, |d| d.bg(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW))).flex().items_center().justify_center().child(gpui::svg().path(crate::icons::path("check")).size(z(16.)).text_color(gpui::white()))),
+                        .when(agree, |d| d.bg(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW))).flex().items_center().justify_center().child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(16.)).text_color(gpui::white()))),
                 )
-                .child(text(crate::t!("gs.access.pv_agree"), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT));
-            return div().mt(z(40.)).p(z(1.)).child(field_title(crate::t!("gs.access.pv_rules"))).child(rows).child(check).into_any_element();
+                .child(text(phoenix_i18n::t!("gs.access.pv_agree"), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT));
+            return div().mt(z(40.)).p(z(1.)).child(field_title(phoenix_i18n::t!("gs.access.pv_rules"))).child(rows).child(check).into_any_element();
         }
         Some(FieldKind::Paragraph) => match s.access.areas.get(&format!("pv:para:{i}")) {
             Some(e) => {
@@ -2398,12 +2389,12 @@ fn preview_field(app: &PhoenixApp, s: &State, i: usize, f: &Value, cx: &mut Cx) 
                     .child(div().absolute().right(z(10.)).bottom(z(6.)).child(text(left.to_string(), 12., 16., FontWeight::NORMAL, idx::TEXT_MUTED)))
                     .into_any_element()
             }
-            None => fake_input(crate::t!("gs.access.pv_answer_ph"), 88., Some("1000")),
+            None => fake_input(phoenix_i18n::t!("gs.access.pv_answer_ph"), 88., Some("1000")),
         },
         Some(FieldKind::Choice) => {
             let picked = s.access.answers.get(&i).copied().unwrap_or(usize::MAX);
             let e = cx.entity();
-            div().id(("gs-access-pv-q", i)).child(crate::ui::modals::settings_form::radio_group(
+            div().id(("gs-access-pv-q", i)).child(crate::settings_form::radio_group(
                 "gs-access-pv-choice",
                 strings("choices").into_iter().map(|o| (SharedString::from(o), None)).collect(),
                 picked,
@@ -2417,8 +2408,8 @@ fn preview_field(app: &PhoenixApp, s: &State, i: usize, f: &Value, cx: &mut Cx) 
             .into_any_element()
         }
         _ => match s.access.inputs.get(&format!("pv:text:{i}")) {
-            Some(e) => crate::ui::modals::input_box(e).into_any_element(),
-            None => fake_input(crate::t!("gs.access.pv_answer_ph"), 40., None),
+            Some(e) => crate::card::input_box(e).into_any_element(),
+            None => fake_input(phoenix_i18n::t!("gs.access.pv_answer_ph"), 40., None),
         },
     };
     div().mt(z(40.)).p(z(1.)).child(field_title(label)).child(body).into_any_element()
@@ -2427,8 +2418,8 @@ fn preview_field(app: &PhoenixApp, s: &State, i: usize, f: &Value, cx: &mut Cx) 
 fn requirement(level: u64) -> Option<AnyElement> {
     let (icon, label) = match level {
         0 => return None,
-        4 => ("settings/mobile-phone", crate::t!("gs.access.pv_phone")),
-        _ => ("server/envelope", crate::t!("gs.access.pv_email")),
+        4 => ("settings/mobile-phone", phoenix_i18n::t!("gs.access.pv_phone")),
+        _ => ("server/envelope", phoenix_i18n::t!("gs.access.pv_email")),
     };
     Some(
         div()
@@ -2445,21 +2436,21 @@ fn requirement(level: u64) -> Option<AnyElement> {
                     .border_1()
                     .border_color(c(tok(idx::BORDER_SUBTLE)))
                     .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-                    .child(gpui::svg().path(crate::icons::path(icon)).size(z(20.)).mr(z(8.)).flex_none().text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+                    .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(20.)).mr(z(8.)).flex_none().text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
                     .child(text(label, 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT).flex_1())
                     .child(
                         div()
                             .id("gs-access-pv-verify")
-                            .tooltip(crate::ui::tooltip::tip(crate::t!("gs.access.pv_preview_tip")))
-                            .child(kit::btn_sm("gs-access-pv-verify-btn", crate::t!("gs.access.pv_verify"), crate::ui::controls::BtnKind::Primary).opacity(0.5).cursor_not_allowed()),
+                            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs.access.pv_preview_tip")))
+                            .child(kit::btn_sm("gs-access-pv-verify-btn", phoenix_i18n::t!("gs.access.pv_verify"), phoenix_ui_kit::controls::BtnKind::Primary).opacity(0.5).cursor_not_allowed()),
                     ),
             )
-            .child(text(crate::t!("gs.access.pv_footnote"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT).mt(z(8.)))
+            .child(text(phoenix_i18n::t!("gs.access.pv_footnote"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT).mt(z(8.)))
             .into_any_element(),
     )
 }
 
-fn sidebar_card(app: &PhoenixApp, s: &State) -> (AnyElement, gpui::Background) {
+fn sidebar_card<H: ModalsHost>(app: &H, s: &State) -> (AnyElement, gpui::Background) {
     let lower = c(tok(idx::BACKGROUND_BASE_LOWER));
     let lowest = c(tok(idx::BACKGROUND_BASE_LOWEST));
     if let Some(p) = s.get("profile").filter(|p| p.is_object()) {
@@ -2467,8 +2458,8 @@ fn sidebar_card(app: &PhoenixApp, s: &State) -> (AnyElement, gpui::Background) {
         let bg = gpui::linear_gradient(315., gpui::linear_color_stop(c(tok(idx::BORDER_SUBTLE)), 0.), gpui::linear_color_stop(brand, 1.));
         return (div().w(z(280.)).child(super::profile::preview(s, s.guild.0)).into_any_element(), bg);
     }
-    let card = crate::ui::discovery::static_card(&card_guild(app, s), 280., crate::ui::discovery::STATIC_CARD_H).into_any_element();
-    let (from, to) = icon_gradient(palette_url(s).and_then(|u| crate::ui::avatar_color::icon_palette(&u)).as_deref(), lower, lowest);
+    let card = (super::hooks::get().discovery_card)(&card_guild(app, s), 280., super::hooks::get().static_card_h);
+    let (from, to) = icon_gradient(palette_url(s).and_then(|u| (super::hooks::get().icon_palette)(&u)).as_deref(), lower, lowest);
     (card, gpui::linear_gradient(315., gpui::linear_color_stop(from, 0.), gpui::linear_color_stop(to, 1.)))
 }
 
@@ -2543,7 +2534,7 @@ fn health_block(n: usize, b: &HealthBlock) -> AnyElement {
     use gpui::AnimationExt;
     let m = health_progress(b.current, b.threshold);
     let fmt = |v: f64| {
-        let n = crate::i18n::decimal(v, 3);
+        let n = phoenix_i18n::decimal(v, 3);
         if b.percent { format!("{n}%") } else { n }
     };
     let low = m < 33.;
@@ -2558,8 +2549,8 @@ fn health_block(n: usize, b: &HealthBlock) -> AnyElement {
         .mb(z(24.))
         .flex()
         .flex_col()
-        .child(text(crate::t!(b.title), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG).mb(z(8.)))
-        .child(text(crate::t!(b.desc), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT))
+        .child(text(phoenix_i18n::t!(b.title), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG).mb(z(8.)))
+        .child(text(phoenix_i18n::t!(b.desc), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT))
         .child(div().relative().h(z(8.)).mt(z(16.)).mb(z(8.)).child(div().absolute().top_0().left_0().w_full().h(z(8.)).rounded(z(4.)).bg(c(tok(idx::BACKGROUND_BASE_LOWER)))).child(bar))
         .child(
             div()
@@ -2570,7 +2561,7 @@ fn health_block(n: usize, b: &HealthBlock) -> AnyElement {
                         .flex()
                         .flex_col()
                         .child(text(fmt(b.current), 16., 20., FontWeight::SEMIBOLD, if low { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_FEEDBACK_WARNING }))
-                        .child(div().flex().items_start().child(text(crate::t!(b.label), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)).child(sup("1").text_color(c(tok(idx::TEXT_DEFAULT))))),
+                        .child(div().flex().items_start().child(text(phoenix_i18n::t!(b.label), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)).child(sup("1").text_color(c(tok(idx::TEXT_DEFAULT))))),
                 )
                 .child(
                     div()
@@ -2578,17 +2569,17 @@ fn health_block(n: usize, b: &HealthBlock) -> AnyElement {
                         .flex_col()
                         .items_end()
                         .child(text(fmt(b.threshold), 14., 18., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT))
-                        .child(text(crate::t!("gs.access.hd_min"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)),
+                        .child(text(phoenix_i18n::t!("gs.access.hd_min"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)),
                 ),
         )
         .into_any_element()
 }
 
-fn health_details_modal(s: &State, cx: &mut Cx) -> Option<AnyElement> {
+fn health_details_modal<H: ModalsHost>(s: &State, cx: &mut Cx<H>) -> Option<AnyElement> {
     let req = s.get("requirements").filter(|r| !r.is_null())?;
     let blocks = health_blocks(req);
     let e = cx.entity();
-    let close: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| {
+    let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
         with_state(|s| s.access.details = false);
         e.update(cx, |_, cx| cx.notify());
     });
@@ -2597,8 +2588,8 @@ fn health_details_modal(s: &State, cx: &mut Cx) -> Option<AnyElement> {
         .p(z(24.))
         .flex()
         .flex_col()
-        .child(text(crate::t!("gs.access.ck_health_fail"), 24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG).mb(z(16.)))
-        .child(text(crate::t!("gs.access.hd_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).mb(z(8.)))
+        .child(text(phoenix_i18n::t!("gs.access.ck_health_fail"), 24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG).mb(z(16.)))
+        .child(text(phoenix_i18n::t!("gs.access.hd_desc"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).mb(z(8.)))
         .child(separator());
     for (n, b) in blocks.iter().enumerate() {
         content = content.child(health_block(n, b));
@@ -2609,7 +2600,7 @@ fn health_details_modal(s: &State, cx: &mut Cx) -> Option<AnyElement> {
             .flex()
             .items_start()
             .child(sup("1 ").text_color(c(tok(idx::TEXT_DEFAULT))).flex_none().mr(z(2.)))
-            .child(text(crate::t!("gs.access.hd_footnote"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).flex_1().min_w_0()),
+            .child(text(phoenix_i18n::t!("gs.access.hd_footnote"), 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).flex_1().min_w_0()),
     );
     let close2 = close.clone();
     let card = div()
@@ -2636,9 +2627,9 @@ fn health_details_modal(s: &State, cx: &mut Cx) -> Option<AnyElement> {
                 .opacity(0.5)
                 .hover(|d| d.opacity(1.))
                 .on_click(move |_, w, cx| close2(w, cx))
-                .child(gpui::svg().path(crate::icons::path("close")).size(z(24.)).text_color(c(tok(idx::ICON_STRONG)))),
+                .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(24.)).text_color(c(tok(idx::ICON_STRONG)))),
         );
-    Some(crate::ui::modal::frame("gs-access-hd-backdrop", close, card))
+    Some(phoenix_ui_kit::modal::frame("gs-access-hd-backdrop", close, card))
 }
 
 pub const FADER_STOPS: [(f32, f32); 13] =
@@ -2670,7 +2661,7 @@ thread_local! {
 }
 
 fn preview_scroller(content: gpui::Div) -> gpui::Div {
-    let zoom = crate::theme::zoom();
+    let zoom = phoenix_theme::zoom();
     let (top, bottom, height) = PV_SCROLL.with(|h| {
         let off = -f32::from(h.offset().y);
         let max = f32::from(h.max_offset().y);
@@ -2706,9 +2697,9 @@ fn preview_scroller(content: gpui::Div) -> gpui::Div {
     wrap
 }
 
-fn preview_modal(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+fn preview_modal<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let e = cx.entity();
-    let close: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| {
+    let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
         with_state(|s| {
             s.access.preview = false;
             s.access.agree = false;
@@ -2718,12 +2709,12 @@ fn preview_modal(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         });
         e.update(cx, |_, cx| cx.notify());
     });
-    let fields = s.access.draft.as_ref().map(|d| preview_fields(d, &crate::t!("gs.access.terms_label"))).unwrap_or_default();
+    let fields = s.access.draft.as_ref().map(|d| preview_fields(d, &phoenix_i18n::t!("gs.access.terms_label"))).unwrap_or_default();
     let manual = fields.iter().any(|f| FieldKind::of(f) != Some(FieldKind::Terms));
-    let name = app.guilds.iter().find(|g| g.id == s.guild).map(|g| g.name.clone()).unwrap_or_default();
+    let name = app.guilds().iter().find(|g| g.id == s.guild).map(|g| g.name.clone()).unwrap_or_default();
     let level = s.guild_json().get("verification_level").and_then(Value::as_u64).unwrap_or(0);
     if let Some(u) = palette_url(s) {
-        crate::ui::avatar_color::ensure_palette(&u, cx);
+        (super::hooks::get().ensure_palette)(&u, cx);
     }
     let (card, gradient) = sidebar_card(app, s);
     let mut content = div()
@@ -2732,8 +2723,8 @@ fn preview_modal(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .mb(z(20.))
         .flex()
         .flex_col()
-        .child(text(if manual { crate::t!("gs.access.pv_title", guildName = name) } else { crate::t!("gs.access.pv_title_rules") }, 32., 40., FontWeight::MEDIUM, idx::TEXT_STRONG).my(z(8.)))
-        .child(text(if manual { crate::t!("gs.access.pv_desc") } else { crate::t!("gs.access.pv_desc_rules") }, 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT))
+        .child(text(if manual { phoenix_i18n::t!("gs.access.pv_title", guildName = name) } else { phoenix_i18n::t!("gs.access.pv_title_rules") }, 32., 40., FontWeight::MEDIUM, idx::TEXT_STRONG).my(z(8.)))
+        .child(text(if manual { phoenix_i18n::t!("gs.access.pv_desc") } else { phoenix_i18n::t!("gs.access.pv_desc_rules") }, 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT))
         .when(!manual, |d| d.children(requirement(level)));
     for (i, f) in fields.iter().enumerate() {
         content = content.child(preview_field(app, s, i, f, cx));
@@ -2747,7 +2738,7 @@ fn preview_modal(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .justify_between()
         .gap(z(16.))
         .py(z(8.))
-        .child(div().flex_none().ml(z(12.)).child(crate::ui::controls::button("gs-access-pv-submit", crate::t!("gs.access.pv_submit"), crate::ui::controls::BtnKind::Primary).opacity(0.5).cursor_not_allowed()))
+        .child(div().flex_none().ml(z(12.)).child(phoenix_ui_kit::controls::button("gs-access-pv-submit", phoenix_i18n::t!("gs.access.pv_submit"), phoenix_ui_kit::controls::BtnKind::Primary).opacity(0.5).cursor_not_allowed()))
         .when(manual, |d| {
             d.child(
                 div()
@@ -2756,8 +2747,8 @@ fn preview_modal(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                     .flex()
                     .flex_col()
                     .gap(z(4.))
-                    .child(text(crate::t!("gs.access.pv_footer1"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT))
-                    .child(text(crate::t!("gs.access.pv_footer2"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)),
+                    .child(text(phoenix_i18n::t!("gs.access.pv_footer1"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT))
+                    .child(text(phoenix_i18n::t!("gs.access.pv_footer2"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)),
             )
         });
     let close2 = close.clone();
@@ -2771,7 +2762,7 @@ fn preview_modal(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         .border_1()
         .border_color(c(tok(idx::BORDER_SUBTLE)))
         .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
-        .shadow(crate::ui::inbox::shadow_high())
+        .shadow(phoenix_ui_kit::shadow::shadow_high())
         .child(
             div()
                 .relative()
@@ -2818,19 +2809,19 @@ fn preview_modal(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .justify_center()
                 .cursor_pointer()
                 .on_click(move |_, w, cx| close2(w, cx))
-                .child(gpui::svg().path(crate::icons::path("close")).size(z(24.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
+                .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(24.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
         );
-    crate::ui::modal::frame("gs-access-preview-backdrop", close, body)
+    phoenix_ui_kit::modal::frame("gs-access-preview-backdrop", close, body)
 }
 
-fn choice_rows(s: &State, q: &Question, cx: &mut Cx) -> gpui::Div {
+fn choice_rows<H: ModalsHost>(s: &State, q: &Question, cx: &mut Cx<H>) -> gpui::Div {
     let drag = s.access.drag.filter(|g| g.list == DragList::Choices);
     let mut list = div().flex().flex_col();
     for (i, ch) in q.choices.iter().enumerate() {
         let k = format!("q:choice:{}", ch.id);
         let group: SharedString = format!("gs-access-choice-{}", ch.id).into();
         let input = match s.access.inputs.get(&k) {
-            Some(inp) => crate::ui::modals::input_box(inp).pr(z(32.)).into_any_element(),
+            Some(inp) => crate::card::input_box(inp).pr(z(32.)).into_any_element(),
             None => div().h(z(40.)).into_any_element(),
         };
         let row = div()
@@ -2855,8 +2846,8 @@ fn choice_rows(s: &State, q: &Question, cx: &mut Cx) -> gpui::Div {
                         .opacity(0.)
                         .group_hover(group.clone(), |d| d.opacity(1.))
                         .cursor_pointer()
-                        .tooltip(crate::ui::tooltip::tip(crate::t!("gs.access.clear")))
-                        .child(gpui::svg().path(crate::icons::path("settings/circle-x")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+                        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs.access.clear")))
+                        .child(gpui::svg().path(phoenix_theme::icons::path("settings/circle-x")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
                         .on_click(edit(cx, move |s| {
                             if let Some(q) = s.access.question.as_mut() {
                                 q.error = None;
@@ -2877,8 +2868,8 @@ fn choice_rows(s: &State, q: &Question, cx: &mut Cx) -> gpui::Div {
                     .items_center()
                     .gap(z(8.))
                     .cursor_pointer()
-                    .child(gpui::svg().path(crate::icons::path("plus-circle")).size(z(17.)).text_color(c(tok(idx::BLUE_345))))
-                    .child(text(crate::t!("gs.access.add_option"), 16., 20., FontWeight::NORMAL, idx::TEXT_LINK))
+                    .child(gpui::svg().path(phoenix_theme::icons::path("plus-circle")).size(z(17.)).text_color(c(tok(idx::BLUE_345))))
+                    .child(text(phoenix_i18n::t!("gs.access.add_option"), 16., 20., FontWeight::NORMAL, idx::TEXT_LINK))
                     .on_click(edit(cx, |s| {
                         if let Some(q) = s.access.question.as_mut() {
                             q.error = None;
@@ -2893,7 +2884,7 @@ fn choice_rows(s: &State, q: &Question, cx: &mut Cx) -> gpui::Div {
     list
 }
 
-pub fn modal(app: &PhoenixApp, s: &State, cx: &mut Cx) -> Option<AnyElement> {
+pub fn modal<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> Option<AnyElement> {
     if s.access.details
         && let Some(m) = health_details_modal(s, cx)
     {
@@ -2904,23 +2895,23 @@ pub fn modal(app: &PhoenixApp, s: &State, cx: &mut Cx) -> Option<AnyElement> {
     }
     let q = s.access.question.as_ref()?;
     let e = cx.entity();
-    let close: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| {
+    let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
         with_state(close_question);
         e.update(cx, |_, cx| cx.notify());
     });
     let label_input = || match s.access.inputs.get("q:label") {
-        Some(i) => crate::ui::modals::input_box(i).into_any_element(),
+        Some(i) => crate::card::input_box(i).into_any_element(),
         None => div().h(z(40.)).into_any_element(),
     };
     let (title, subtitle, mut body) = match q.kind {
-        FieldKind::Text => (crate::t!("gs.access.short"), Some(crate::t!("gs.access.text_desc")), div().flex().flex_col().child(label_input())),
-        FieldKind::Paragraph => (crate::t!("gs.access.paragraph"), Some(crate::t!("gs.access.paragraph_desc")), div().flex().flex_col().child(label_input())),
+        FieldKind::Text => (phoenix_i18n::t!("gs.access.short"), Some(phoenix_i18n::t!("gs.access.text_desc")), div().flex().flex_col().child(label_input())),
+        FieldKind::Paragraph => (phoenix_i18n::t!("gs.access.paragraph"), Some(phoenix_i18n::t!("gs.access.paragraph_desc")), div().flex().flex_col().child(label_input())),
         FieldKind::Choice => (
-            crate::t!("gs.access.choice"),
+            phoenix_i18n::t!("gs.access.choice"),
             None,
             div().flex().flex_col().child(div().mb(z(16.)).child(label_input())).child(div().mt(z(8.)).mb(z(24.)).h(z(1.)).w_full().bg(c(tok(idx::BORDER_SUBTLE)))).child(choice_rows(s, q, cx)),
         ),
-        FieldKind::Terms => (crate::t!("gs.access.terms_kind"), None, div().flex().flex_col().child(rules_editor(s, false, true, cx))),
+        FieldKind::Terms => (phoenix_i18n::t!("gs.access.terms_kind"), None, div().flex().flex_col().child(rules_editor(s, false, true, cx))),
     };
     if let Some(err) = q.error.clone() {
         body = body.child(text(err, 12., 16., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL).mt(z(8.)));
@@ -2931,23 +2922,23 @@ pub fn modal(app: &PhoenixApp, s: &State, cx: &mut Cx) -> Option<AnyElement> {
         .flex()
         .justify_end()
         .gap(z(8.))
-        .child(crate::ui::controls::button("gs-access-q-cancel", crate::t!("common.cancel"), crate::ui::controls::BtnKind::Secondary).on_click(move |_, w, cx| close2(w, cx)))
-        .child(crate::ui::controls::button("gs-access-q-save", crate::t!("common.save"), crate::ui::controls::BtnKind::Primary).on_click(edit(cx, save_question)));
-    Some(crate::ui::modals::card_with(440., title, subtitle, body.into_any_element(), Some(footer.into_any_element()), close))
+        .child(phoenix_ui_kit::controls::button("gs-access-q-cancel", phoenix_i18n::t!("common.cancel"), phoenix_ui_kit::controls::BtnKind::Secondary).on_click(move |_, w, cx| close2(w, cx)))
+        .child(phoenix_ui_kit::controls::button("gs-access-q-save", phoenix_i18n::t!("common.save"), phoenix_ui_kit::controls::BtnKind::Primary).on_click(edit(cx, save_question)));
+    Some(crate::card::card_with(440., title, subtitle, body.into_any_element(), Some(footer.into_any_element()), close))
 }
 
-pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
+pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let guild = s.guild_json();
-    let head = text(crate::t!("menu.gs.access"), 20., 24., FontWeight::SEMIBOLD, idx::TEXT_STRONG);
+    let head = text(phoenix_i18n::t!("menu.gs.access"), 20., 24., FontWeight::SEMIBOLD, idx::TEXT_STRONG);
     let Some(d) = s.access.draft.as_ref() else {
         return div().flex().flex_col().gap(z(32.)).child(head).into_any_element();
     };
-    let admin = app.backend.guild_permissions(s.guild) & crate::actions::ADMINISTRATOR != 0;
+    let admin = app.backend().guild_permissions(s.guild) & phoenix_backend::perms::ADMINISTRATOR != 0;
     let active = d.join;
     let types = div()
         .flex()
         .flex_col()
-        .child(text(crate::t!("gs.access.how"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG))
+        .child(text(phoenix_i18n::t!("gs.access.how"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG))
         .child(
             div()
                 .mt(z(8.))
@@ -2955,7 +2946,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .line_height(z(18.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(c(tok(idx::TEXT_SUBTLE)))
-                .child(with_link(crate::t!("gs.access.how_desc"), crate::t!("gs.access.learn_more"))),
+                .child(with_link(phoenix_i18n::t!("gs.access.how_desc"), phoenix_i18n::t!("gs.access.learn_more"))),
         )
         .child(
             div()
@@ -2971,8 +2962,8 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
         );
     let age = switch_row(
         "gs-access-age",
-        crate::t!("gs.access.age"),
-        with_link(crate::t!("gs.access.age_desc"), crate::t!("gs.access.age_more")),
+        phoenix_i18n::t!("gs.access.age"),
+        with_link(phoenix_i18n::t!("gs.access.age_desc"), phoenix_i18n::t!("gs.access.age_more")),
         d.age,
         !age_locked(guild, active),
         cx,
