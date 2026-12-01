@@ -1,5 +1,6 @@
 pub mod expr_upload;
 pub mod guide_editors;
+pub mod mock;
 pub mod onboarding;
 
 pub use phoenix_server_pages_ui::*;

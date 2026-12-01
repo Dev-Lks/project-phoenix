@@ -4,7 +4,6 @@ pub mod boost;
 pub mod community;
 pub mod delete;
 pub mod integrations;
-pub mod mock;
 pub mod presence;
 pub mod safety;
 pub mod tag;
