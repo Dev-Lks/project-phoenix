@@ -6596,6 +6596,7 @@ dependencies = [
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",
+ "phoenix-modals-ui",
  "phoenix-model",
  "phoenix-pickers-ui",
  "phoenix-text",
