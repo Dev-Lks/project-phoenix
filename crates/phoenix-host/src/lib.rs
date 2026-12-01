@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use gpui::{Context, SharedString, Window};
-use phoenix_backend::types::actions::ActionRequest;
+use phoenix_backend::{reducers::channel_order::Dest, types::actions::ActionRequest};
 use phoenix_model::{Channel, Guild, Id, Presence, User};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,4 +56,14 @@ pub trait AppHost: Sized + 'static {
     fn open_thread_form(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
     fn remind_message(&mut self, channel: Id, msg: Id, due_unix: u64, cx: &mut Context<Self>);
     fn report_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+
+    fn toggle_channel_pin(&mut self, channel: Id, cx: &mut Context<Self>);
+    fn move_channel(&mut self, guild: Id, channel: Id, dest: Dest, cx: &mut Context<Self>);
+    fn move_category(&mut self, guild: Id, category: Id, last: bool, cx: &mut Context<Self>);
+    fn open_server_settings(&mut self, guild: Id, section: usize, cx: &mut Context<Self>);
+    fn open_server_profile(&mut self, guild: Id, cx: &mut Context<Self>);
+    fn open_voice_chat(&mut self, channel: Id, cx: &mut Context<Self>);
+    fn open_call_ui(&mut self, user: Id, cx: &mut Context<Self>);
+    fn toggle_ignore(&mut self, user: Id, cx: &mut Context<Self>);
+    fn report_user(&mut self, user: Id, guild: Option<Id>, cx: &mut Context<Self>);
 }

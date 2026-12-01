@@ -5,7 +5,7 @@ pub use phoenix_host::{AppHost, Nav};
 
 use crate::{
     app::PhoenixApp,
-    actions::ActionRequest,
+    actions::{ActionRequest, channel::Dest},
     backend::Backend,
     model::{Channel, Guild, Id, Presence, User},
     ui,
@@ -118,5 +118,41 @@ impl AppHost for PhoenixApp {
 
     fn report_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
         PhoenixApp::report_message(self, channel, msg, cx);
+    }
+
+    fn toggle_channel_pin(&mut self, channel: Id, cx: &mut Context<Self>) {
+        PhoenixApp::toggle_channel_pin(self, channel, cx);
+    }
+
+    fn move_channel(&mut self, guild: Id, channel: Id, dest: Dest, cx: &mut Context<Self>) {
+        PhoenixApp::move_channel(self, guild, channel, dest, cx);
+    }
+
+    fn move_category(&mut self, guild: Id, category: Id, last: bool, cx: &mut Context<Self>) {
+        PhoenixApp::move_category(self, guild, category, last, cx);
+    }
+
+    fn open_server_settings(&mut self, guild: Id, section: usize, cx: &mut Context<Self>) {
+        PhoenixApp::open_server_settings(self, guild, section, cx);
+    }
+
+    fn open_server_profile(&mut self, guild: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_server_profile(self, guild, cx);
+    }
+
+    fn open_voice_chat(&mut self, channel: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_voice_chat(self, channel, cx);
+    }
+
+    fn open_call_ui(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_call_ui(self, user, cx);
+    }
+
+    fn toggle_ignore(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::toggle_ignore(self, user, cx);
+    }
+
+    fn report_user(&mut self, user: Id, guild: Option<Id>, cx: &mut Context<Self>) {
+        PhoenixApp::report_user(self, user, guild, cx);
     }
 }

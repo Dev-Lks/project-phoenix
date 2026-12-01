@@ -389,16 +389,6 @@ pub fn set_call_users(app: &mut App, channel: Id, users: Vec<Id>) {
     }
 }
 
-pub fn call_voice_state(calls: &mut HashMap<Id, Vec<Id>>, dm: Option<Id>, user: Id) {
-    for users in calls.values_mut() {
-        users.retain(|u| *u != user);
-    }
-    calls.retain(|_, users| !users.is_empty());
-    if let Some(c) = dm {
-        calls.entry(c).or_default().push(user);
-    }
-}
-
 pub fn remember_read_mark(app: &mut App, channel: Id) {
     let unread = app.channels.get(&channel).is_some_and(|c| c.unread);
     app.parity.read_mark = if unread { app.backend.last_read(channel).map(|m| (channel, m)) } else { None };
@@ -422,15 +412,13 @@ pub fn apply_read_mark(app: &mut App, channel: Id) {
     }
 }
 
+pub use phoenix_backend::reducers::unread::{call_voice_state, first_unread};
+
 pub fn unread_since(msgs: &[Message], last: Id) -> Option<crate::ui::chat::state::NewMessages> {
     let oldest = msgs.iter().find(|m| m.id > last)?;
     let count = msgs.iter().filter(|m| m.id > last).count() as u32;
     let estimated = !msgs.iter().any(|m| m.id <= last);
     Some(crate::ui::chat::state::NewMessages { count, since: oldest.timestamp, estimated })
-}
-
-pub fn first_unread(msgs: &[Message], last: Id, me: Id) -> Option<Id> {
-    msgs.iter().find(|m| m.id > last && m.author != me).map(|m| m.id)
 }
 
 #[cfg(test)]

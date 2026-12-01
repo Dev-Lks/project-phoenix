@@ -1,5 +1,6 @@
 pub mod backend;
 pub mod perms;
+pub mod reducers;
 pub mod reminders;
 pub mod voice_flags;
 
