@@ -28,5 +28,6 @@ pub mod subscriptions;
 pub mod system_view;
 pub mod widget_add;
 pub mod voice_page;
+pub mod view;
 pub mod voice_video;
 pub mod widgets;
