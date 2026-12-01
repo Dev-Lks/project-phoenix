@@ -1,6 +1,6 @@
 use std::{borrow::Cow, sync::Arc};
 
-use gpui::{Context, SharedString, Window};
+use gpui::{AnyElement, App, ClickEvent, Context, Pixels, Point, SharedString, Window};
 use phoenix_backend::{
     reducers::channel_order::Dest,
     role_gradient::RoleGradient,
@@ -12,7 +12,7 @@ use phoenix_backend::{
         synced::{SettingsPatch, SyncedSettings},
     },
 };
-use phoenix_model::{Channel, Guild, Id, Presence, User};
+use phoenix_model::{Channel, ChannelKind, Guild, Id, Message, Presence, User};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Nav {
@@ -109,4 +109,25 @@ pub trait AppHost: Sized + 'static {
     fn profile(&self, user: Id) -> Option<&Profile>;
     fn profile_mut(&mut self, user: Id) -> Option<&mut Profile>;
     fn open_profile_modal_at(&mut self, user: Id, tab: u8, cx: &mut Context<Self>);
+
+    fn channel_guild(&self, channel: Id) -> Option<Id>;
+    fn find_channel(&self, channel: Id) -> Option<&Channel>;
+    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
+    fn author_role_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<RoleGradient>);
+    fn dm_label(&self, channel: Id) -> SharedString;
+    fn channel_icon(&self, kind: ChannelKind) -> SharedString;
+    fn format_time_full(&self, ts: i64) -> SharedString;
+    fn jump_to_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+    fn focus_chat_composer(&self, window: &mut Window, cx: &mut Context<Self>);
+    fn message_extras(&self, msg: &Message, cx: &mut Context<Self>) -> Vec<AnyElement>;
+    fn markdown_highlighted(&self, text: &str, msg: Id, query: &str, cx: &mut Context<Self>) -> AnyElement;
+    fn role_name(&self, shown: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<RoleGradient>) -> AnyElement;
+    fn author_badges(&self, guild: Option<Id>, user: Id, author: Option<&User>) -> Vec<AnyElement>;
+    fn avatar_deco(&self, user: Option<&User>, size: f32) -> Option<AnyElement>;
+    fn reply_placeholder(&self, msg: &Message, preview_empty: bool) -> (Option<&'static str>, Option<AnyElement>);
+    fn open_user_click(&self, user: Id, channel: Id, cx: &mut Context<Self>) -> Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+    fn open_search_result_menu(&mut self, msg: &Message, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>);
+    fn adopt_search_threads(&mut self, page: &phoenix_backend::types::search::SearchPage, cx: &mut Context<Self>);
+    fn open_search_filters(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    fn search_filters_modal(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement>;
 }
