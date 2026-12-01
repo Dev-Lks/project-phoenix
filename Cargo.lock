@@ -7047,6 +7047,7 @@ dependencies = [
  "phoenix-theme",
  "serde_json",
  "unicode-bidi",
+ "unicode-segmentation",
 ]
 
 [[package]]

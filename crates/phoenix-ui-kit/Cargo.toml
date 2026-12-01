@@ -23,5 +23,6 @@ phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 
 [dev-dependencies]
+unicode-segmentation = "1.13.3"
 serde_json = "1"
 gpui = { package = "gpui-pre", version = "=0.3.12", features = ["test-support"] }
