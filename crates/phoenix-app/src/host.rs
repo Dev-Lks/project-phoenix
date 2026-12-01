@@ -500,12 +500,38 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::open_group_dm_picker(self, cx)
     }
 
+    fn nav_thread(&self, id: Id) -> Option<&Channel> {
+        self.nav.find_thread(id)
+    }
+
+    fn thread_unread(&self, id: Id) -> (bool, u32) {
+        ui::sidebar::thread_unread(self, id)
+    }
+
+    fn emoji_label(text: SharedString, font_px: f32) -> gpui::AnyElement {
+        ui::emoji_text::label(text, font_px)
+    }
+
+    fn toggle_category(&mut self, id: Id, cx: &mut Context<Self>) {
+        PhoenixApp::toggle_category_saved(self, id, cx)
+    }
+
+    fn select_thread(&mut self, id: Id, cx: &mut Context<Self>) {
+        PhoenixApp::select_thread(self, id, cx)
+    }
+
+    fn open_create_channel(&mut self, guild: Id, parent: Option<Id>, kind: crate::model::ChannelKind, cx: &mut Context<Self>) {
+        PhoenixApp::open_create_channel(self, guild, parent, kind, cx)
+    }
+
     fn open_rail_menu(target: phoenix_nav_ui::rail_host::RailMenu, pos: gpui::Point<gpui::Pixels>, window: &mut Window) {
         use phoenix_nav_ui::rail_host::RailMenu;
         let t = match target {
             RailMenu::Guild(g) => ui::nav_menus::Target::Guild(g),
             RailMenu::Folder(f) => ui::nav_menus::Target::Folder(f),
             RailMenu::Favorites => ui::nav_menus::Target::Favorites,
+            RailMenu::Channel(c) => ui::nav_menus::Target::Channel(c),
+            RailMenu::Thread(c) => ui::nav_menus::Target::Thread(c),
         };
         ui::nav_menus::open(t, pos, window)
     }

@@ -2,7 +2,7 @@ use gpui::SharedString;
 pub use phoenix_ui_kit::a11y::*;
 
 use crate::model::ChannelKind;
-pub use phoenix_nav_ui::a11y::{folder, guild};
+pub use phoenix_nav_ui::a11y::{category, folder, guild};
 
 fn plural(one: &'static str, other: &'static str, n: u32) -> &'static str {
     if n == 1 { one } else { other }
@@ -108,10 +108,6 @@ pub fn channel(kind: Kind, name: &str, info: &ChannelInfo) -> SharedString {
         parts.push(crate::t!("a11y.locked").to_string());
     }
     parts.join(", ").into()
-}
-
-pub fn category(name: &str) -> SharedString {
-    crate::t!("a11y.category", name = name)
 }
 
 pub struct MessageParts<'a> {

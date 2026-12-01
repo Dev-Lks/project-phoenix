@@ -38,3 +38,7 @@ pub fn folder(name: &str, mentions: u32) -> SharedString {
     };
     label.trim().to_string().into()
 }
+
+pub fn category(name: &str) -> SharedString {
+    phoenix_i18n::t!("a11y.category", name = name)
+}

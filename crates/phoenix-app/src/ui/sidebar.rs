@@ -311,91 +311,10 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
         crate::ui::channel_dnd::set_over(None);
     }
     match r {
-        SidebarRow::Category(id) => reorderable(app, entity, id, category_row(app, entity, id)),
+        SidebarRow::Category(id) => reorderable(app, entity, id, phoenix_nav_ui::sidebar_rows::category_row(app, entity, id)),
         SidebarRow::Channel(id) => reorderable(app, entity, id, channel_row(app, entity, id)),
         _ => other_row(app, entity, r, ix),
     }
-}
-
-fn category_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElement {
-    let ch = &app.channels[&id];
-    let collapsed = app.side.collapsed.contains(&id);
-    let fav_cat = ch.guild == Some(crate::ui::favorites::GUILD);
-    let cat_guild = ch.guild;
-    let manage = cat_guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 4));
-    let add_entity = entity.clone();
-    let e = entity.clone();
-    let muted = ch.muted && !fav_cat;
-    let rest = if muted { idx::TEXT_MUTED } else { idx::CHANNELS_DEFAULT };
-    crate::ui::a11y::named(div().id(("cat", id.0)).tag(move || format!("channels___{}", id.0)), gpui::Role::Button, || crate::ui::a11y::category(&ch.name))
-        .when(crate::ui::a11y::on(), |d| d.aria_expanded(!collapsed))
-        .group("cat")
-        .pt(z(space::category_before()))
-        .pl(z(20.))
-        .pr(z(6. + 8.))
-        .h(z(24. + space::category_before()))
-        .w_full()
-        .flex()
-        .items_center()
-        .justify_between()
-        .cursor_pointer()
-        .text_color(t(rest))
-        .hover(|s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER)))
-        .on_click(move |_, _, cx| e.update(cx, |a, cx| a.toggle_category_saved(id, cx)))
-        .when(!fav_cat, |d| {
-            d.on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
-                cx.stop_propagation();
-                crate::ui::nav_menus::open(crate::ui::nav_menus::Target::Channel(id), ev.position, w)
-            })
-        })
-        .child(
-            div()
-                .min_w_0()
-                .flex()
-                .items_center()
-                .gap(z(4.))
-                .child(
-                    div()
-                        .min_w_0()
-                        .text_size(z(14.))
-                        .line_height(z(18.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_ellipsis()
-                        .when(muted, |d| d.opacity(0.5))
-                        .child(crate::ui::emoji_text::label(ch.name.clone(), 14.)),
-                )
-                .child(
-                    icon(Icon::Chevron, 12., t(rest))
-                        .when(muted, |d| d.opacity(0.5))
-                        .group_hover("cat", |s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER)))
-                        .with_transformation(Transformation::rotate(gpui::radians(if collapsed {
-                            -std::f32::consts::FRAC_PI_2
-                        } else {
-                            0.
-                        }))),
-                ),
-        )
-        .when(!fav_cat && manage, |d| d.child(
-            div()
-                .size(z(24.))
-                .flex_none()
-                .p(z(4.))
-                .id(("cat-add", id.0))
-                .on_click(move |_, _, cx| {
-                    cx.stop_propagation();
-                    if let Some(g) = cat_guild {
-                        add_entity.update(cx, |a, cx| a.open_create_channel(g, Some(id), ChannelKind::Text, cx));
-                    }
-                })
-                .tooltip(crate::ui::tooltip::tip(crate::t!("menu.create_channel")))
-                .group("cat-add")
-                .active(|s| s.pt(z(4.5)))
-                .child(
-                    icon(Icon::Plus, 16. * crate::theme::zoom(), t(idx::CHANNELS_DEFAULT))
-                        .group_hover("cat-add", |s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER))),
-                ),
-        ))
-        .into_any_element()
 }
 
 fn reorder_slots(app: &PhoenixApp, g: Id) -> Vec<crate::ui::channel_dnd::Slot> {
@@ -557,7 +476,7 @@ pub fn sync_prompt(app: &PhoenixApp, cx: &mut gpui::Context<PhoenixApp>) -> Opti
 fn other_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, r: SidebarRow, ix: usize) -> AnyElement {
     match r {
         SidebarRow::Category(id) | SidebarRow::Channel(id) => channel_row(app, entity, id),
-        SidebarRow::Thread(id) => thread_row(app, entity, id),
+        SidebarRow::Thread(id) => phoenix_nav_ui::sidebar_rows::thread_row(app, entity, id),
         SidebarRow::StageAudience(id) => crate::ui::voice_row::stage_audience(app, id),
         SidebarRow::VoiceUser { user } => {
             let hidden = app.channels.values().find(|c| c.voice_users.contains(&user) && crate::ui::voice_row::names_hidden(c.id));
@@ -1070,70 +989,6 @@ pub fn thread_unread(app: &PhoenixApp, id: Id) -> (bool, u32) {
         Some(i) => (i.unread && !i.member_muted, i.mentions),
         None => (live.is_some_and(|c| c.unread), live.map(|c| c.mentions).unwrap_or(0)),
     }
-}
-
-fn thread_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElement {
-    let Some(th) = app.nav.find_thread(id) else { return div().into_any_element() };
-    let selected = app.sel.channel == Some(id);
-    let (unread, mentions) = thread_unread(app, id);
-    let e = entity.clone();
-    div()
-        .id(("thread", id.0))
-        .relative()
-        .pl(z(space::xs()))
-        .pr(z(8.))
-        .py(z(1.))
-        .child(
-            div()
-                .absolute()
-                .left(z(1.))
-                .top(z(15.))
-                .w(z(4.))
-                .h(z(8.))
-                .rounded_r(z(4.))
-                .when(unread && !selected, |d| d.bg(t(idx::INTERACTIVE_TEXT_ACTIVE))),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(z(space::spine_left()))
-                .top_0()
-                .w(z(10.))
-                .h(z(19.))
-                .border_l_1()
-                .border_b_1()
-                .rounded_bl(z(8.))
-                .border_color(t(idx::SPINE_DEFAULT)),
-        )
-        .child(
-            div()
-                .id(("threadrow", id.0))
-                .tag(move || format!("channels___{}", id.0))
-                .ml(z(space::spine_left()))
-                .h(z(space::channels_name_lh() + 8.))
-                .px(z(10.))
-                .rounded(z(ROW_RADIUS))
-                .flex()
-                .items_center()
-                .cursor_pointer()
-                .text_size(z(14.))
-                .line_height(z(space::channels_name_lh()))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(t(if selected || unread { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::CHANNELS_DEFAULT }))
-                .when(selected, |d| d.bg(t(idx::INTERACTIVE_BACKGROUND_SELECTED)))
-                .when(!selected, |d| {
-                    d.hover(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER)).text_color(t(idx::INTERACTIVE_TEXT_HOVER)))
-                        .active(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
-                })
-                .on_click(move |_, _, cx| e.update(cx, |a, cx| a.select_thread(id, cx)))
-                .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
-                    cx.stop_propagation();
-                    crate::ui::nav_menus::open(crate::ui::nav_menus::Target::Thread(id), ev.position, w)
-                })
-                .child(div().flex_1().min_w_0().text_ellipsis().child(crate::ui::emoji_text::label(th.name.clone(), 14.)))
-                .when(mentions > 0, |d| d.child(badge(mentions).bg(c(Palette::NOTIFICATION)))),
-        )
-        .into_any_element()
 }
 
 pub fn panels(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {

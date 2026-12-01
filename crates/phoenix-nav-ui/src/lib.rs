@@ -12,3 +12,4 @@ pub mod rail_host;
 pub mod rail_view;
 pub mod server_header;
 pub mod dm_list;
+pub mod sidebar_rows;

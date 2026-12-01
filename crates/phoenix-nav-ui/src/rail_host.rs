@@ -1,4 +1,4 @@
-use gpui::{Context, Pixels, Point, SharedString, Window};
+use gpui::{AnyElement, Context, Pixels, Point, SharedString, Window};
 use phoenix_host::AppHost;
 use phoenix_model::Id;
 
@@ -18,6 +18,8 @@ pub enum RailMenu {
     Guild(Id),
     Folder(u64),
     Favorites,
+    Channel(Id),
+    Thread(Id),
 }
 
 pub trait RailHost: AppHost {
@@ -59,5 +61,11 @@ pub trait RailHost: AppHost {
     fn dm_more_open() -> bool;
     fn open_dm_more(pos: Point<Pixels>, window: &mut Window);
     fn open_group_dm_picker(&mut self, cx: &mut Context<Self>);
+    fn nav_thread(&self, id: Id) -> Option<&phoenix_model::Channel>;
+    fn thread_unread(&self, id: Id) -> (bool, u32);
+    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
+    fn toggle_category(&mut self, id: Id, cx: &mut Context<Self>);
+    fn select_thread(&mut self, id: Id, cx: &mut Context<Self>);
+    fn open_create_channel(&mut self, guild: Id, parent: Option<Id>, kind: phoenix_model::ChannelKind, cx: &mut Context<Self>);
     fn open_rail_menu(target: RailMenu, pos: Point<Pixels>, window: &mut Window);
 }
