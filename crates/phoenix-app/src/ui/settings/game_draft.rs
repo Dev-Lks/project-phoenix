@@ -15,42 +15,7 @@ use crate::{
 
 pub const SUGGESTED: usize = 6;
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct GameDraft {
-    pub kind: &'static str,
-    pub title: &'static str,
-    pub games: Vec<Game>,
-    pub dismissed: bool,
-}
-
-impl GameDraft {
-    pub fn new(kind: &'static str, title: &'static str) -> Self {
-        Self { kind, title, games: Vec::new(), dismissed: false }
-    }
-
-    pub fn cap(&self) -> usize {
-        kind_of(self.kind).map_or(1, Kind::cap)
-    }
-}
-
-pub fn kind_of(s: &str) -> Option<Kind> {
-    Some(match s {
-        "favorite_games" => Kind::Favorite,
-        "current_games" => Kind::Current,
-        "want_to_play_games" => Kind::WantToPlay,
-        "played_games" => Kind::Played,
-        _ => return None,
-    })
-}
-
-pub fn kind_str(k: Kind) -> &'static str {
-    match k {
-        Kind::Favorite => "favorite_games",
-        Kind::Current => "current_games",
-        Kind::WantToPlay => "want_to_play_games",
-        Kind::Played => "played_games",
-    }
-}
+pub use phoenix_settings_ui::editor::{GameDraft, kind_of, kind_str};
 
 struct Picker {
     slot: usize,

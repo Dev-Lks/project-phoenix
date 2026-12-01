@@ -6743,6 +6743,7 @@ version = "0.1.0-beta.3"
 dependencies = [
  "chrono",
  "futures",
+ "gpui-component",
  "gpui-pre",
  "image",
  "parking_lot 0.13.0",

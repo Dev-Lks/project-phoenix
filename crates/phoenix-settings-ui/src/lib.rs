@@ -2,6 +2,7 @@ pub mod art;
 pub mod billing;
 pub mod boost;
 pub mod devices;
+pub mod editor;
 pub mod emoticons;
 pub mod platforms;
 pub mod profile_activity;

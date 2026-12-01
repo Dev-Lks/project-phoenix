@@ -11,38 +11,7 @@ type Cx<'a> = Context<'a, PhoenixApp>;
 
 const SHOP_CAP: usize = 60;
 
-#[derive(Clone, Debug)]
-pub struct PickerState {
-    pub kind: Kind,
-    pub sel: Option<u64>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct Equipped {
-    pub decoration: Option<Option<u64>>,
-    pub effect: Option<Option<u64>>,
-    pub frame: Option<Option<u64>>,
-    pub nameplate: Option<Option<u64>>,
-}
-
-impl Equipped {
-    pub fn get_mut(&mut self, k: Kind) -> &mut Option<Option<u64>> {
-        match k {
-            Kind::Decoration => &mut self.decoration,
-            Kind::Effect => &mut self.effect,
-            Kind::Frame => &mut self.frame,
-            Kind::Nameplate => &mut self.nameplate,
-        }
-    }
-    pub fn get(&self, k: Kind) -> Option<Option<u64>> {
-        match k {
-            Kind::Decoration => self.decoration,
-            Kind::Effect => self.effect,
-            Kind::Frame => self.frame,
-            Kind::Nameplate => self.nameplate,
-        }
-    }
-}
+pub use phoenix_settings_ui::editor::{Equipped, PickerState};
 
 fn keys(k: Kind) -> (&'static str, &'static str) {
     match k {
