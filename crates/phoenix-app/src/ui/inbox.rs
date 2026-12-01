@@ -390,7 +390,7 @@ impl PhoenixApp {
         });
     }
 
-    fn jump_from_inbox(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
+    pub(crate) fn jump_from_inbox(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
         self.parity.inbox.open = false;
         if self.sel.channel != Some(channel) {
             self.select_channel(channel, cx);
