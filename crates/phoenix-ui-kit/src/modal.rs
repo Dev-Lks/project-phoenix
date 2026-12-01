@@ -1,14 +1,13 @@
-use crate::theme::z;
+use phoenix_theme::z;
 use std::rc::Rc;
 
-use crate::automation::Tag as _;
+use crate::tag::Tag as _;
 use gpui::{
     AnyElement, App, FontWeight, IntoElement, MouseButton, ParentElement, SharedString, Styled,
     Window, div, prelude::*,
 };
 
-
-use crate::theme::{c, generated::idx, tok};
+use phoenix_theme::{c, generated::idx, tok};
 
 pub type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -21,12 +20,25 @@ pub struct Confirm {
     pub on_cancel: Action,
 }
 
+static DEFERRED: std::sync::OnceLock<fn(AnyElement) -> gpui::Deferred> = std::sync::OnceLock::new();
+
+pub fn set_deferred(f: fn(AnyElement) -> gpui::Deferred) {
+    let _ = DEFERRED.set(f);
+}
+
+fn deferred(el: AnyElement) -> gpui::Deferred {
+    match DEFERRED.get() {
+        Some(f) => f(el),
+        None => gpui::deferred(el),
+    }
+}
+
 pub fn frame(id: &'static str, on_cancel: Action, card: impl IntoElement) -> AnyElement {
     frame_named(id, None, on_cancel, card)
 }
 
 pub fn frame_named(id: &'static str, label: Option<SharedString>, on_cancel: Action, card: impl IntoElement) -> AnyElement {
-    crate::media::lru::deferred_full(
+    deferred(
         div()
             .id(id)
             .absolute()
@@ -38,17 +50,18 @@ pub fn frame_named(id: &'static str, label: Option<SharedString>, on_cancel: Act
             .items_center()
             .justify_center()
             .on_mouse_down(MouseButton::Left, move |_, w, cx| on_cancel(w, cx))
-            .child(crate::ui::popout_motion::modal_backdrop(id, div().absolute().top_0().left_0().size_full().bg(c(tok(idx::BACKGROUND_SCRIM)))))
-            .child(crate::ui::popout_motion::modal_card(
+            .child(crate::popout_motion::modal_backdrop(id, div().absolute().top_0().left_0().size_full().bg(c(tok(idx::BACKGROUND_SCRIM)))))
+            .child(crate::popout_motion::modal_card(
                 id,
-                crate::ui::focus_ring::trap_modal(
-                    crate::ui::a11y::role(div().id("modal-card").debug_selector(|| "modal-card".into()).tag(|| "modal-card".into()), gpui::Role::Dialog)
-                        .when_some(label.filter(|_| crate::ui::a11y::on()), |d, l| d.aria_label(l))
+                crate::focus_ring::trap_modal(
+                    crate::a11y::role(div().id("modal-card").debug_selector(|| "modal-card".into()).tag(|| "modal-card".into()), gpui::Role::Dialog)
+                        .when_some(label.filter(|_| crate::a11y::on()), |d, l| d.aria_label(l))
                         .occlude()
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
                 )
                 .child(card),
-            )),
+            ))
+            .into_any_element(),
     )
     .with_priority(20)
     .into_any_element()
@@ -56,11 +69,11 @@ pub fn frame_named(id: &'static str, label: Option<SharedString>, on_cancel: Act
 
 pub fn confirm(m: Confirm) -> AnyElement {
     let close = m.on_cancel.clone();
-    confirm_labeled(m, crate::t!("common.cancel"), close)
+    confirm_labeled(m, phoenix_i18n::t!("common.cancel"), close)
 }
 
 pub fn confirm_labeled(m: Confirm, cancel_label: SharedString, on_close: Action) -> AnyElement {
-    use crate::ui::controls::{BtnKind, button};
+    use crate::controls::{BtnKind, button};
     let cancel = on_close.clone();
     let cancel2 = m.on_cancel.clone();
     let ok = m.on_confirm.clone();
@@ -129,7 +142,7 @@ pub fn confirm_labeled(m: Confirm, cancel_label: SharedString, on_close: Action)
             )
         })
         .child(
-            crate::ui::focus_ring::ring(
+            crate::focus_ring::ring(
                 div()
                     .id("modal-close")
                     .absolute()
@@ -143,8 +156,8 @@ pub fn confirm_labeled(m: Confirm, cancel_label: SharedString, on_close: Action)
                     .cursor_pointer()
                     .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
                     .on_click(move |_, w, cx| on_close(w, cx))
-                    .child(gpui::svg().path(crate::icons::path("close")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
-                crate::ui::states::key("modal-close"),
+                    .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
+                crate::hover::key("modal-close"),
                 8.,
             ),
         )
@@ -156,22 +169,22 @@ pub fn confirm_labeled(m: Confirm, cancel_label: SharedString, on_close: Action)
                 .flex()
                 .gap(z(8.))
                 .child(
-                    crate::ui::focus_ring::ring(
+                    crate::focus_ring::ring(
                         button("modal-cancel", cancel_label, BtnKind::Secondary)
                             .relative()
                             .flex_1()
                             .on_click(move |_, w, cx| cancel2(w, cx)),
-                        crate::ui::states::key("modal-cancel"),
+                        crate::hover::key("modal-cancel"),
                         8.,
                     ),
                 )
                 .child(
-                    crate::ui::focus_ring::ring(
+                    crate::focus_ring::ring(
                         button("modal-confirm", m.confirm_label, if m.danger { BtnKind::Critical } else { BtnKind::Primary })
                             .relative()
                             .flex_1()
                             .on_click(move |_, w, cx| ok(w, cx)),
-                        crate::ui::states::key("modal-confirm"),
+                        crate::hover::key("modal-confirm"),
                         8.,
                     ),
                 ),
