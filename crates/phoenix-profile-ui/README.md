@@ -4,7 +4,7 @@ Profile popouts, panels and editor pieces: bio, notes, games, profile background
 
 ## Contents
 
-`bio.rs`, `note.rs`, `games.rs`, `profile_bg.rs`, `fx.rs`, `toolbar.rs` (custom status bubble, react/reply toolbar and toast, generic over `ToolbarHost`), `voice.rs` (voice channel card, generic over `VoiceCardHost`), `roles.rs` (role pills, role dot, add/remove role buttons, generic over `RolesHost`).
+`bio.rs`, `note.rs`, `games.rs`, `profile_bg.rs`, `fx.rs`, `toolbar.rs` (custom status bubble, react/reply toolbar and toast, generic over `ToolbarHost`), `voice.rs` (voice channel card, generic over `VoiceCardHost`), `roles.rs` (role pills, role dot, add/remove role buttons, generic over `RolesHost`), `sections.rs` (member since, connections, wishlist and mutual rows, generic over `SectionsHost`).
 
 ## Dependencies
 

@@ -9,6 +9,8 @@ use gpui_component::input::{InputEvent, InputState};
 pub use phoenix_profile_ui::parts::*;
 pub use phoenix_profile_ui::roles::role_dot;
 use phoenix_profile_ui::roles::{RolesHost as _, roles_block};
+pub(crate) use phoenix_profile_ui::sections::{member_since_row, member_since_section, wishlist_panel};
+use phoenix_profile_ui::sections::{SectionsHost, connections_section, mutual_row};
 
 use crate::{
     app::PhoenixApp,
@@ -198,92 +200,6 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
     out.extend(widget_menu);
     out.extend(stream_menu);
     out
-}
-
-pub(crate) fn member_since_row(app: &PhoenixApp, p: &Profile, guild: Option<Id>) -> Div {
-    use crate::ui::tooltip::Tipped as _;
-    div()
-        .flex()
-        .items_center()
-        .gap(z(8.))
-        .text_size(z(14.))
-        .line_height(z(18.))
-        .text_color(c(tok(idx::TEXT_DEFAULT)))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(z(4.))
-                .child(
-                    div()
-                        .flex_none()
-                        .size(z(16.))
-                        .child(gpui::svg().path(crate::icons::path("discord-logo")).size_full().text_color(c(tok(idx::TEXT_SUBTLE))))
-                        .tip(crate::t!("profile.since_discord")),
-                )
-                .child(format_date(p.created)),
-        )
-        .when_some(p.joined, |d, j| {
-            let gicon = guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| {
-                div().flex_none().child(crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 16.)).tip(g.name.clone())
-            });
-            d.child(div().size(z(4.)).rounded_full().bg(c(tok(idx::TEXT_DEFAULT))))
-                .child(div().flex().items_center().gap(z(4.)).children(gicon).child(format_date(j)))
-        })
-}
-
-pub(crate) fn member_since_section(app: &PhoenixApp, p: &Profile, guild: Option<Id>) -> Div {
-    div().flex().flex_col().gap(z(8.)).child(section_heading(crate::t!("profile.member_since"))).child(member_since_row(app, p, guild))
-}
-
-fn connections_section(list: &[crate::presence::Connection]) -> Option<Div> {
-    (!list.is_empty()).then(|| {
-        div().flex().flex_col().gap(z(8.)).child(section_heading(crate::t!("profile.connections"))).child(div().flex().flex_col().gap(z(16.)).children(list.iter().enumerate().map(|(n, a)| {
-            let icon = crate::ui::settings::art::connection_icon(&a.kind).map(|(u, _)| img(SharedString::from(u)).size(z(18.)).object_fit(gpui::ObjectFit::Contain));
-            let url = a.url.clone();
-            div()
-                .flex()
-                .items_center()
-                .gap(z(8.))
-                .child({
-                    use crate::ui::tooltip::Tipped as _;
-                    div()
-                        .flex_none()
-                        .size(z(24.))
-                        .rounded(z(8.))
-                        .bg(gpui::white())
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .children(icon)
-                        .tip(SharedString::from(crate::ui::settings::connections::platform_label(&a.kind).to_string()))
-                })
-                .child(
-                    div()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .id(("profile-connection", n as u64))
-                                .flex()
-                                .items_center()
-                                .gap(z(2.))
-                                .when(url.is_some(), |d| d.cursor_pointer())
-                                .on_click(move |_, _, cx| {
-                                    if let Some(u) = &url {
-                                        cx.open_url(u)
-                                    }
-                                })
-                                .child(div().truncate().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(a.name.clone()))
-                                .when(a.url.is_some(), |d| d.child(gpui::svg().path(crate::icons::path("chat/link")).size(z(16.)).flex_none().text_color(c(tok(idx::TEXT_DEFAULT))))),
-                        )
-                        .children(a.since.map(|t| {
-                            div().text_size(z(12.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(crate::t!("profile.connection_since", date = format_date(t)))
-                        })),
-                )
-        })))
-    })
 }
 
 fn note_section(p: &Profile, uid: Id, cx: &mut Context<PhoenixApp>) -> Div {
@@ -613,32 +529,6 @@ pub(crate) fn mutuals_row(p: &Profile, uid: Id, app: &PhoenixApp, e: &gpui::Enti
     )
 }
 
-fn wishlist_controls(owner: bool, cx: &mut Context<PhoenixApp>) -> Div {
-    use crate::ui::extra_menus::{Target, open, opened};
-    let row = div().flex().items_center().gap(z(8.));
-    if !owner {
-        return row.child(
-            mana_button("profile-wishlist-shop", crate::t!("profile.browse_shop"), false, false)
-                .gap(z(4.))
-                .child(gpui::svg().path(crate::icons::path("shop")).size(z(16.)).flex_none().text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-                .on_click(cx.listener(|a, _, _, cx| a.open_home_view(crate::ui::home::data::HomeView::Shop, cx))),
-        );
-    }
-    let add_open = opened() == Some(Target::WishlistAdd);
-    let chevron = if add_open { "close-small" } else { "chevron" };
-    let add = mana_button("profile-wishlist-add", crate::t!("wishlist.add_item"), false, false)
-        .gap(z(4.))
-        .child(gpui::svg().path(crate::icons::path(chevron)).size(z(16.)).flex_none().text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-        .on_click(|ev, w, _| open(Target::WishlistAdd, ev.position(), w));
-    let more = mana_button("profile-wishlist-more", SharedString::default(), false, false)
-        .min_w(z(32.))
-        .w(z(32.))
-        .px_0()
-        .child(gpui::svg().path(crate::icons::path("more-horizontal")).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-        .on_click(|ev, w, _| open(Target::WishlistMore(None), ev.position(), w));
-    row.child(add).child(more)
-}
-
 pub(crate) fn ensure_avatar_colour(app: &PhoenixApp, uid: Id, cx: &mut gpui::App) {
     let prof = app.people.profiles.get(&uid);
     if prof.is_some_and(|p| p.banner.is_some() || p.accent.is_some()) {
@@ -928,34 +818,6 @@ fn panel_is_empty_activity(i: &Info, offline: bool, app: &PhoenixApp, uid: Id) -
     (offline || i.acts.is_empty()) && crate::ui::profile_voice::voice_channel_of(app, uid).is_none()
 }
 
-pub(crate) fn wishlist_panel(app: &PhoenixApp, uid: Id, items: &[crate::ui::profile_wishlist::WishItem], cx: &mut Context<PhoenixApp>) -> Div {
-    let empty = |t: SharedString| div().ml(z(12.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_MUTED))).child(t);
-    let mut panel = div().flex().flex_col();
-    if items.is_empty() {
-        panel = panel.child(empty(crate::t!("profile.empty_wishlist")));
-    } else {
-        panel = panel
-            .child(
-                div()
-                    .h(z(32.))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_SUBTLE))).child(crate::t!("profile.wishlist_items", n = items.len())))
-                    .child(wishlist_controls(uid == app.me.id, cx)),
-            )
-            .child(div().py(z(12.)).flex().flex_wrap().gap(z(16.)).children(items.iter().map(|it| {
-                div()
-                    .size(z(133.))
-                    .rounded(z(12.))
-                    .overflow_hidden()
-                    .bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND)))
-                    .children(it.image.clone().map(|u| img(u).size_full().object_fit(gpui::ObjectFit::Contain)))
-            })));
-    }
-    panel
-}
-
 pub const TAB_FRIENDS: u8 = 1;
 pub const TAB_SERVERS: u8 = 2;
 pub const TAB_BOARD: u8 = 3;
@@ -970,61 +832,6 @@ thread_local! {
 pub fn set_modal_tab(t: u8) {
     MODAL_TAB.with(|c| c.set(t));
     PANEL_SCROLL.with(|h| h.set_offset(gpui::Point::default()));
-}
-
-fn mutual_row(
-    id: impl Into<gpui::ElementId>,
-    icon: AnyElement,
-    name: SharedString,
-    tag: Option<AnyElement>,
-    sub: Option<SharedString>,
-) -> gpui::Stateful<Div> {
-    div()
-        .id(id)
-        .flex()
-        .items_center()
-        .p(z(4.))
-        .pr(z(32.))
-        .ml(z(12.))
-        .my(z(1.))
-        .rounded(z(4.))
-        .cursor_pointer()
-        .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
-        .child(div().mr(z(10.)).flex_none().child(icon))
-        .child(
-            div()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .min_w_0()
-                                .text_size(z(16.))
-                                .line_height(z(20.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(c(tok(idx::TEXT_STRONG)))
-                                .text_ellipsis()
-                                .child(crate::ui::emoji_text::label(name, 16.)),
-                        )
-                        .children(tag),
-                )
-                .when_some(sub, |d, s| {
-                    d.child(
-                        div()
-                            .text_size(z(12.))
-                            .line_height(z(16.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(c(tok(idx::TEXT_DEFAULT)))
-                            .text_ellipsis()
-                            .child(s),
-                    )
-                }),
-        )
 }
 
 fn modal_card(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixels>, cx: &mut Context<PhoenixApp>) -> Div {
@@ -1177,7 +984,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
     }
     pbody = pbody.children(roles_section(app, guild, uid, cx));
     if let Some(p) = i.prof {
-        pbody = pbody.children(connections_section(&p.connections));
+        pbody = pbody.children(connections_section::<PhoenixApp>(&p.connections));
         if crate::ui::profile_note::shown(crate::ui::profile_note::Surface::FullProfile, me, false, app.prefs.local.streamer_hides_info()) {
             pbody = pbody.child(note_section(p, uid, cx));
         }
@@ -1326,7 +1133,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
                 let e3 = e.clone();
                 let icon = crate::ui::avatar_with_status(Some(u), 40., app.presence_of(u.id), c(tok(idx::BACKGROUND_BASE_LOWER))).into_any_element();
                 panel = panel.child(
-                    mutual_row(
+                    mutual_row::<PhoenixApp>(
                         ("mutual-friend", u.id.0),
                         icon,
                         u.display_name.clone(),
@@ -1354,7 +1161,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
                 let gid = g.id;
                 let e3 = e.clone();
                 let icon = crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 40.);
-                panel = panel.child(mutual_row(("mutual-guild", gid.0), icon, g.name.clone(), None, None).on_click(move |_, _, cx| {
+                panel = panel.child(mutual_row::<PhoenixApp>(("mutual-guild", gid.0), icon, g.name.clone(), None, None).on_click(move |_, _, cx| {
                     e3.update(cx, |a, cx| {
                         a.people.close_overlays();
                         a.select_guild(Some(gid), cx);
@@ -1562,6 +1369,33 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
         })
         .child(right)
         .child(close)
+}
+
+impl SectionsHost for PhoenixApp {
+    fn connection_icon(kind: &str) -> Option<(String, bool)> {
+        crate::ui::settings::art::connection_icon(kind)
+    }
+
+    fn platform_label(kind: &str) -> &'static str {
+        crate::ui::settings::connections::platform_label(kind)
+    }
+
+    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement {
+        crate::ui::emoji_text::label(text, font_px)
+    }
+
+    fn wishlist_add_open() -> bool {
+        crate::ui::extra_menus::opened() == Some(crate::ui::extra_menus::Target::WishlistAdd)
+    }
+
+    fn open_wishlist_menu(add: bool, pos: Point<Pixels>, window: &mut Window) {
+        use crate::ui::extra_menus::{Target, open};
+        open(if add { Target::WishlistAdd } else { Target::WishlistMore(None) }, pos, window)
+    }
+
+    fn open_shop(&mut self, cx: &mut Context<Self>) {
+        self.open_home_view(crate::ui::home::data::HomeView::Shop, cx)
+    }
 }
 
 #[cfg(test)]
