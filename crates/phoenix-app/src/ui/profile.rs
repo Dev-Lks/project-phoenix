@@ -1,8 +1,8 @@
 use crate::theme::{generated::idx, tok, z};
 use crate::automation::Tag as _;
 use gpui::{
-    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Pixels, Point, SharedString, Styled,
-    Window, div, img, prelude::*, px,
+    AnyElement, Context, Div, IntoElement, ParentElement, Pixels, Point, SharedString, Styled,
+    Window, div, prelude::*, px,
 };
 use gpui_component::input::{InputEvent, InputState};
 
@@ -11,14 +11,15 @@ pub use phoenix_profile_ui::roles::role_dot;
 use phoenix_profile_ui::roles::{RolesHost as _, roles_block};
 pub(crate) use phoenix_profile_ui::sections::{member_since_row, wishlist_panel};
 use phoenix_profile_ui::card::{self, CardHost};
+pub use phoenix_profile_ui::header::*;
 use phoenix_profile_ui::sections::{SectionsHost, connections_section, mutual_row};
 
 use crate::{
     app::PhoenixApp,
-    model::{Id, ImageRef},
-    presence::{Activity, ActivityKind, Popout, Profile, format_date, status_label},
-    theme::{DEFAULT_AVATAR, Palette, c},
-    ui::{members::bot_tag_px, status_picker},
+    model::Id,
+    presence::{Popout, Profile, format_date, status_label},
+    theme::c,
+    ui::status_picker,
 };
 
 impl PhoenixApp {
@@ -224,322 +225,6 @@ pub(crate) fn roles_section(app: &PhoenixApp, guild: Option<Id>, uid: Id, cx: &m
     })
 }
 
-pub(crate) fn info<'a>(app: &'a PhoenixApp, uid: Id, guild: Option<Id>) -> Info<'a> {
-    let user_cow = app.member_user(guild, uid);
-    let user = user_cow.as_deref();
-    let prof: Option<&Profile> = app.people.profiles.get(&uid);
-    let presence = app.presence_of(uid);
-    let acts = app.people.activities.get(&uid).map(Vec::as_slice).unwrap_or_default();
-    let custom = if uid == app.me.id { app.people.custom_status.clone() } else { None }
-        .or_else(|| acts.iter().find(|a| a.kind == ActivityKind::Custom).map(Activity::headline));
-    let member = guild.and_then(|g| app.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == uid));
-    let nick = prof.and_then(|p| p.nick.clone()).or_else(|| {
-        guild.and_then(|g| app.people.lists.get(&g)).and_then(|rows| {
-            rows.iter().find_map(|r| match r {
-                crate::presence::ListEntry::Member(m, n) if m.user == uid => n.clone(),
-                _ => None,
-            })
-        })
-    });
-    let display = nick.or_else(|| user.map(|u| u.display_name.clone())).unwrap_or_else(|| crate::t!("common.unknown_user"));
-    let username = user.map(|u| u.name.clone()).unwrap_or_default();
-    let fallback_accent = match user.map(|u| &u.avatar) {
-        Some(ImageRef::Default(i)) => DEFAULT_AVATAR[*i as usize % DEFAULT_AVATAR.len()],
-        _ => Palette::BLURPLE,
-    };
-    let avatar_colour = match user.map(|u| &u.avatar) {
-        Some(ImageRef::Url(u)) if prof.is_none_or(|p| p.banner.is_none()) => crate::ui::avatar_color::get(u),
-        _ => None,
-    };
-    let accent = prof.and_then(|p| p.accent).or(avatar_colour).unwrap_or(fallback_accent);
-    let mut role_ids: Vec<Id> =
-        prof.map(|p| p.roles.clone()).filter(|r| !r.is_empty()).or_else(|| member.map(|m| m.roles.clone())).unwrap_or_default();
-    let guild_roles = guild.and_then(|g| app.roles.get(&g));
-    if let Some(gr) = guild_roles {
-        role_ids.sort_by_key(|r| -gr.iter().find(|x| x.id == *r).map(|x| x.position).unwrap_or(0));
-    }
-    let roles = role_ids.iter().filter_map(|r| guild_roles?.iter().find(|x| x.id == *r).cloned()).collect();
-    Info { user: user_cow, prof, presence, acts, custom, display, username, accent, roles }
-}
-
-pub(crate) fn banner(i: &Info, h: f32, radius: f32) -> gpui::Stateful<Div> {
-    banner_gated(i, h, radius, false)
-}
-
-pub(crate) fn banner_gated(i: &Info, h: f32, radius: f32, only_hover: bool) -> gpui::Stateful<Div> {
-    let src = i.prof.and_then(|p| p.banner.clone());
-    let k = crate::ui::states::key(("profile-banner", src.as_deref().unwrap_or_default()));
-    let plays = banner_animates(
-        only_hover,
-        crate::ui::settings::effects::gif_autoplay(),
-        crate::ui::states::hovered(k),
-        crate::media::emoji::window_focused(),
-    );
-    crate::ui::states::track(div().id(("profile-banner", k)), k)
-        .h(z(h))
-        .w_full()
-        .flex_none()
-        .when(i.prof.is_none_or(|p| p.theme.is_none()), |d| d.bg(c(i.accent)))
-        .rounded_t(z(radius))
-        .overflow_hidden()
-        .border_b_1()
-        .border_color(c(tok(idx::BORDER_MUTED)))
-        .when_some(src, |d, b| {
-            let shown = if plays || !crate::media::is_animated(&b) { b.clone() } else { crate::media::static_variant(&b) };
-            d.child(img(shown.clone()).id(crate::media::anim_id(&shown)).w_full().h(z(h)).rounded_t(z(radius)))
-                .on_mouse_down(gpui::MouseButton::Right, image_menu(b))
-        })
-}
-
-pub(crate) fn image_menu(url: SharedString) -> impl Fn(&gpui::MouseDownEvent, &mut Window, &mut gpui::App) + 'static {
-    move |ev, w, cx| {
-        cx.stop_propagation();
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::Image(url.clone()), ev.position, w);
-    }
-}
-
-pub(crate) fn avatar_block(i: &Info, size: f32, ring: f32, ring_color: u32) -> Div {
-    let src = i.user.as_deref().and_then(|u| match &u.avatar {
-        ImageRef::Url(url) => Some(url.clone()),
-        ImageRef::Default(_) => None,
-    });
-    div()
-        .when_some(src, |d, url| d.on_mouse_down(gpui::MouseButton::Right, image_menu(url)))
-        .p(z(ring))
-        .rounded_full()
-        .bg(c(ring_color))
-        .child(crate::ui::avatar_with_status_deco_hover(
-            i.user.as_deref(),
-            size,
-            i.presence,
-            c(ring_color),
-            |d| d,
-            i.prof.and_then(|p| p.decoration.clone()).map(|deco| crate::ui::avatar_deco::src(&deco, crate::ui::avatar_deco::ambient())),
-            crate::ui::avatar_deco::ambient(),
-        ))
-}
-
-pub(crate) fn name_block(i: &Info, big: bool, trailing: Option<AnyElement>) -> Div {
-    name_block_with(i, big, trailing, false)
-}
-
-pub(crate) fn name_block_with(i: &Info, big: bool, trailing: Option<AnyElement>, underline_on_hover: bool) -> Div {
-    name_block_clickable(i, big, trailing, underline_on_hover, None)
-}
-
-pub(crate) fn name_block_clickable(
-    i: &Info,
-    big: bool,
-    trailing: Option<AnyElement>,
-    underline_on_hover: bool,
-    entity: Option<gpui::Entity<PhoenixApp>>,
-) -> Div {
-    let tag = i.user.as_deref().and_then(|u| u.tag.clone());
-    let tag_guild = i.user.as_deref().and_then(|u| u.tag_guild);
-    let pronouns = i.prof.map(|p| p.pronouns.clone()).filter(|p| !p.is_empty());
-    let bot = i.user.as_deref().is_some_and(|u| u.bot);
-    div()
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .group(crate::ui::profile_note::NAME_ROW_GROUP)
-                .flex()
-                .items_center()
-                .gap(z(4.))
-                .child(
-                    crate::fonts::styled_name(div(), i.user.as_deref(), true)
-                        .id(("profile-name-text", i.user.as_deref().map_or(0, |u| u.id.0)))
-                        .text_size(z(if big { 24. } else { 20. }))
-                        .line_height(z(if big { 32. } else { 24. }))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .when(crate::fonts::name_style(i.user.as_deref()).is_none_or(|s| s.2.is_empty()), |d| d.text_color(c(tok(idx::TEXT_STRONG))))
-                        .when(underline_on_hover, |d| d.hover(|s| s.underline()))
-                        .text_ellipsis()
-                        .child(crate::fonts::name_text(i.display.clone(), i.user.as_deref(), if big { 24. } else { 20. })),
-                )
-                .when(bot, |d| d.child(bot_tag_px(i.user.as_deref())))
-                .children(trailing),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .when(bot, |d| d.mt(z(8.)))
-                .gap_x(z(6.))
-                .gap_y(z(if big { 4. } else { 2. }))
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .child(div().h(z(24.)).flex().items_center().text_color(c(tok(idx::TEXT_STRONG))).child(i.username.clone()))
-                .when_some(pronouns, |d, p| {
-                    d.child(div().size(z(4.)).mx(z(1.)).rounded_full().bg(c(tok(idx::TEXT_DEFAULT))))
-                        .child(div().mr(z(2.)).text_ellipsis().text_color(c(tok(idx::TEXT_DEFAULT))).child(p))
-                })
-                .when_some(tag, |d, (t, badge)| d.child(guild_tag_pill(t, badge, tag_guild, entity)))
-                .when_some(badges(i), |d, b| d.child(b)),
-        )
-}
-
-fn guild_tag_pill(
-    t: SharedString,
-    badge: Option<SharedString>,
-    guild_id: Option<Id>,
-    entity: Option<gpui::Entity<PhoenixApp>>,
-) -> impl IntoElement {
-    let tip = crate::t!("tag_popout.tooltip", tag = t.as_ref());
-    let tag_s = t.clone();
-    let badge_s = badge.clone();
-    div()
-        .id(SharedString::from(format!("guild-tag-{t}")))
-        .debug_selector(|| "profile-server-tag".into())
-        .h(z(24.))
-        .px(z(8.))
-        .flex()
-        .items_center()
-        .rounded(z(8.))
-        .bg(c(tok(idx::BACKGROUND_MOD_NORMAL)))
-        .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG))))
-        .cursor_pointer()
-        .tooltip(crate::ui::tooltip::tip(tip))
-        .when_some(guild_id.zip(entity), |d, (gid, ent)| {
-            d.on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_click(move |ev, w, cx| {
-                cx.stop_propagation();
-                ent.update(cx, |a, cx| a.open_tag_popout(gid, tag_s.clone(), badge_s.clone(), ev.position(), w, cx));
-            })
-        })
-        .text_size(z(12.))
-        .line_height(z(16.))
-        .text_color(c(tok(idx::TEXT_STRONG)))
-        .whitespace_nowrap()
-        .when_some(badge, |d, b| d.child(img(b).size(z(14.)).mr(z(2.)).flex_none()))
-        .child(t)
-}
-
-
-pub(crate) fn can_manage_roles(app: &PhoenixApp, guild: Id) -> bool {
-    use crate::actions::{ADMINISTRATOR, MANAGE_ROLES};
-    app.backend.guild_permissions(guild) & (ADMINISTRATOR | MANAGE_ROLES) != 0
-}
-
-pub(crate) fn member_role_ids(app: &PhoenixApp, guild: Id, user: Id) -> Vec<Id> {
-    app.members
-        .get(&guild)
-        .and_then(|ms| ms.iter().find(|m| m.user == user))
-        .map(|m| m.roles.clone())
-        .or_else(|| app.people.profiles.get(&user).map(|p| p.roles.clone()))
-        .unwrap_or_default()
-}
-
-pub(crate) fn role_removable(app: &PhoenixApp, guild: Id, target: Id, role: &crate::model::Role) -> bool {
-    use crate::actions::{ADMINISTRATOR, MANAGE_ROLES};
-    let me = app.me.id;
-    if role.connection {
-        return target == me;
-    }
-    if role.managed || app.backend.guild_permissions(guild) & (ADMINISTRATOR | MANAGE_ROLES) == 0 {
-        return false;
-    }
-    if app.guilds.iter().any(|g| g.id == guild && g.owner == Some(me)) {
-        return true;
-    }
-    let mine = member_role_ids(app, guild, me);
-    let guild_roles = app.roles.get(&guild).map(Vec::as_slice).unwrap_or_default();
-    let top = guild_roles.iter().filter(|r| mine.contains(&r.id)).reduce(|b, r| if sorts_before(guild, r, b) { r } else { b });
-    top.is_some_and(|t| sorts_before(guild, t, role))
-}
-
-pub(crate) fn bio_block(bio: SharedString, clamp: bool, full: Option<(Id, gpui::Entity<PhoenixApp>)>) -> Div {
-    let long = clamp && crate::ui::profile_bio::bio_is_long(&bio);
-    let color = if full.is_some() { idx::TEXT_STRONG } else { idx::TEXT_DEFAULT };
-    div()
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .child(crate::ui::profile_bio::bio(&bio, clamp, c(tok(color)))),
-        )
-        .when(long, |d| {
-            d.child(
-                div()
-                    .id("profile-view-full-bio")
-                    .mt(z(18.))
-                    .text_size(z(12.))
-                    .line_height(z(16.))
-                    .text_color(c(tok(idx::TEXT_STRONG)))
-                    .when_some(full, |d, (uid, e)| {
-                        d.when(crate::ui::settings::effects::underline_links(), |d| d.underline())
-                            .cursor_pointer()
-                            .hover(|s| s.underline())
-                            .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_profile_modal(uid, cx)))
-                    })
-                    .child(crate::t!("profile.view_full_bio")),
-            )
-        })
-}
-
-pub(crate) fn mutual_guilds_in_rail_order<'a>(p: &Profile, app: &'a PhoenixApp) -> Vec<&'a crate::model::Guild> {
-    crate::ui::server_bar::flat_guild_order(app)
-        .into_iter()
-        .filter(|id| p.mutual_guild_ids.contains(id))
-        .filter_map(|id| app.guilds.iter().find(|g| g.id == id))
-        .collect()
-}
-
-pub(crate) fn mutuals_row(p: &Profile, uid: Id, app: &PhoenixApp, e: &gpui::Entity<PhoenixApp>) -> Option<Div> {
-    let friends = p.mutual_friends_count;
-    let servers = p.mutual_guilds;
-    if friends == 0 && servers == 0 {
-        return None;
-    }
-    let both = friends > 0 && servers > 0;
-    let (fs, lh) = if both { (12., 16.) } else { (14., 18.) };
-    let text = move |t: SharedString| {
-        div().text_size(z(fs)).line_height(z(lh)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).child(t)
-    };
-    let section = |tab: u8| {
-        let e = e.clone();
-        div()
-            .id(("profile-mutuals", uid.0.wrapping_mul(8).wrapping_add(tab as u64)))
-            .flex()
-            .items_center()
-            .gap(z(4.))
-            .py(z(4.))
-            .cursor_pointer()
-            .hover(|s| s.underline())
-            .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_profile_modal_at(uid, tab, cx)))
-    };
-    let guilds = mutual_guilds_in_rail_order(p, app);
-    let stack = div().flex().children(p.mutual_friends.iter().take(3).enumerate().map(|(n, u)| {
-        div().when(n < 2.min(p.mutual_friends.len().saturating_sub(1)), |d| d.mr(z(-3.))).child(crate::ui::avatar(Some(u), 16.))
-    }));
-    Some(
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap_x(z(6.))
-            .gap_y(z(2.))
-            .when(friends > 0, |d| {
-                d.child(section(TAB_FRIENDS).when(!p.mutual_friends.is_empty(), |s| s.child(stack)).child(text(if friends == 1 { crate::t!("profile.mutual_friends_one", n = friends) } else { crate::t!("profile.mutual_friends", n = friends) })))
-            })
-            .when(both, |d| d.child(div().size(z(4.)).rounded_full().bg(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))))
-            .when(servers > 0, |d| d.child(section(TAB_SERVERS).when(friends == 0, |s| s.children(mutual_guild_stack(&guilds))).child(text(if servers == 1 { crate::t!("profile.mutual_servers_one", n = servers) } else { crate::t!("profile.mutual_servers", n = servers) })))),
-    )
-}
-
-pub(crate) fn ensure_avatar_colour(app: &PhoenixApp, uid: Id, cx: &mut gpui::App) {
-    let prof = app.people.profiles.get(&uid);
-    if prof.is_some_and(|p| p.banner.is_some() || p.accent.is_some()) {
-        return;
-    }
-    if let Some(ImageRef::Url(u)) = app.users.get(&uid).map(|u| &u.avatar) {
-        crate::ui::avatar_color::ensure(u, cx);
-    }
-}
-
 pub(crate) fn banner_buttons(app: &PhoenixApp, uid: Id, guild: Option<Id>, end: f32, cx: &mut Context<PhoenixApp>) -> Div {
     let friend_btn = crate::ui::profile_toolbar::relationship_button(app, uid, cx);
     let more = (uid != app.me.id).then(|| {
@@ -560,15 +245,6 @@ pub(crate) fn banner_buttons(app: &PhoenixApp, uid: Id, guild: Option<Id>, end: 
             }))
     });
     div().absolute().right(z(end)).top(z(8.)).flex().gap(z(8.)).children(mod_view).children(friend_btn).children(more)
-}
-
-pub(crate) fn mod_view_allowed(app: &PhoenixApp, guild: Option<Id>) -> bool {
-    use crate::actions::{ADMINISTRATOR, MANAGE_GUILD, MANAGE_NICKNAMES, MANAGE_ROLES, MODERATE_MEMBERS};
-    const KICK_MEMBERS: u64 = 1 << 1;
-    const BAN_MEMBERS: u64 = 1 << 2;
-    let Some(g) = guild else { return false };
-    let perms = app.backend.guild_permissions(g);
-    perms & (ADMINISTRATOR | MANAGE_GUILD | BAN_MEMBERS | KICK_MEMBERS | MODERATE_MEMBERS | MANAGE_ROLES | MANAGE_NICKNAMES) != 0
 }
 
 fn popout_card(
@@ -599,7 +275,7 @@ fn popout_card_inner(
         .relative()
         .flex_none()
         .min_h(z(105. + 35.))
-        .child(banner(&i, 105., if theme.is_some() { 6. } else { 8. }))
+        .child(banner::<PhoenixApp>(&i, 105., if theme.is_some() { 6. } else { 8. }))
         .child(
             div()
                 .id(("profile-avatar", uid.0))
@@ -608,7 +284,7 @@ fn popout_card_inner(
                 .top(z(55.))
                 .cursor_pointer()
                 .on_click(card::open_profile_click(e.clone(), uid))
-                .child(avatar_block(&i, 80., 6., bg)),
+                .child(avatar_block::<PhoenixApp>(&i, 80., 6., bg)),
         )
         .children(
             crate::ui::profile_toolbar::status(app, uid, guild, crate::ui::profile_toolbar::Layout::Popout, theme.is_some(), i.custom.clone(), cx)
@@ -632,7 +308,7 @@ fn popout_card_inner(
                 .id(("profile-name", uid.0))
                 .cursor_pointer()
                 .on_click(card::open_profile_click(e.clone(), uid))
-                .child(name_block_clickable(
+                .child(name_block_clickable::<PhoenixApp>(
                     &i,
                     false,
                     (uid != app.me.id && !app.prefs.local.streamer_hides_info()).then(|| crate::ui::profile_note::note_button(uid, i.prof.map(|p| p.note.clone()), cx)),
@@ -655,7 +331,7 @@ fn popout_card_inner(
                 body = body.children(mutuals_row(p, uid, app, &cx.entity()));
             }
             if !p.bio.is_empty() {
-                body = body.child(bio_block(p.bio.clone(), true, Some((uid, e.clone()))));
+                body = body.child(bio_block::<PhoenixApp>(p.bio.clone(), true, Some((uid, e.clone()))));
             }
         }
     }
@@ -834,7 +510,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
     });
 
     let mut pbody = card::modal_body()
-        .child(name_block_clickable(&i, true, None, false, Some(cx.entity())))
+        .child(name_block_clickable::<PhoenixApp>(&i, true, None, false, Some(cx.entity())))
         .children(buttons);
     match i.prof {
         None => {
@@ -842,7 +518,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
         }
         Some(p) => {
             if !p.bio.is_empty() {
-                pbody = pbody.child(bio_block(p.bio.clone(), false, None));
+                pbody = pbody.child(bio_block::<PhoenixApp>(p.bio.clone(), false, None));
             }
             let since = member_since_row(app, p, guild);
             pbody = pbody.child(card::heading_group(section_heading(crate::t!("profile.member_since")), since));
@@ -860,8 +536,8 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
     }
 
     let profile = card::modal_profile_shell(pw, theme, card_bg)
-        .child(banner(&i, BANNER, 16.))
-        .child(card::modal_avatar_slot(avatar_block(&i, card::AV, card::RING, card_bg)))
+        .child(banner::<PhoenixApp>(&i, BANNER, 16.))
+        .child(card::modal_avatar_slot(avatar_block::<PhoenixApp>(&i, card::AV, card::RING, card_bg)))
         .children(
             crate::ui::profile_toolbar::status(app, uid, guild, crate::ui::profile_toolbar::Layout::Modal, theme.is_some(), i.custom.clone(), cx)
                 .map(card::modal_status_slot),
@@ -1074,5 +750,48 @@ impl SectionsHost for PhoenixApp {
 
     fn open_shop(&mut self, cx: &mut Context<Self>) {
         self.open_home_view(crate::ui::home::data::HomeView::Shop, cx)
+    }
+}
+
+impl HeaderHost for PhoenixApp {
+    fn member_roles(&self, guild: Id, user: Id) -> Option<&[Id]> {
+        self.members.get(&guild).and_then(|ms| ms.iter().find(|m| m.user == user)).map(|m| m.roles.as_slice())
+    }
+
+    fn guild_roles(&self, guild: Id) -> Option<&[crate::model::Role]> {
+        self.roles.get(&guild).map(Vec::as_slice)
+    }
+
+    fn list_nick(&self, guild: Id, user: Id) -> Option<SharedString> {
+        self.people.lists.get(&guild).and_then(|rows| {
+            rows.iter().find_map(|r| match r {
+                crate::presence::ListEntry::Member(m, n) if m.user == user => n.clone(),
+                _ => None,
+            })
+        })
+    }
+
+    fn guild_order(&self) -> Vec<Id> {
+        crate::ui::server_bar::flat_guild_order(self)
+    }
+
+    fn cached_user(&self, id: Id) -> Option<&crate::model::User> {
+        self.users.get(&id)
+    }
+
+    fn deco_ambient() -> bool {
+        crate::ui::avatar_deco::ambient()
+    }
+
+    fn name_text(text: SharedString, user: Option<&crate::model::User>, size: f32) -> AnyElement {
+        crate::fonts::name_text(text, user, size)
+    }
+
+    fn open_image_menu(url: SharedString, pos: Point<Pixels>, window: &mut Window) {
+        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::Image(url), pos, window)
+    }
+
+    fn open_tag_popout(&mut self, guild: Id, tag: SharedString, badge: Option<SharedString>, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        PhoenixApp::open_tag_popout(self, guild, tag, badge, pos, window, cx)
     }
 }

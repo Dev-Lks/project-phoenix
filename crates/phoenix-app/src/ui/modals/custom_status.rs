@@ -65,11 +65,11 @@ fn preview(app: &PhoenixApp, text: &str, emoji: Option<&StatusEmoji>) -> AnyElem
             div()
                 .relative()
                 .h(z(151.))
-                .child(banner(&i, 105., 6.))
-                .child(div().absolute().left(z(16.)).top(z(61.)).child(avatar_block(&i, 80., 6., tok(idx::BACKGROUND_SURFACE_HIGH))))
+                .child(banner::<PhoenixApp>(&i, 105., 6.))
+                .child(div().absolute().left(z(16.)).top(z(61.)).child(avatar_block::<PhoenixApp>(&i, 80., 6., tok(idx::BACKGROUND_SURFACE_HIGH))))
                 .child(bubble),
         )
-        .child(div().pt(z(8.)).px(z(16.)).pb(z(16.)).child(name_block(&i, false, None)))
+        .child(div().pt(z(8.)).px(z(16.)).pb(z(16.)).child(name_block::<PhoenixApp>(&i, false, None)))
         .into_any_element()
 }
 

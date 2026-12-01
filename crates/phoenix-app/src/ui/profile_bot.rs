@@ -10,11 +10,11 @@ impl BotHost for PhoenixApp {
     }
 
     fn bot_avatar(&self, uid: Id, guild: Option<Id>, size: f32, ring: f32, ring_color: u32) -> Div {
-        crate::ui::profile::avatar_block(&crate::ui::profile::info(self, uid, guild), size, ring, ring_color)
+        crate::ui::profile::avatar_block::<PhoenixApp>(&crate::ui::profile::info(self, uid, guild), size, ring, ring_color)
     }
 
     fn bot_banner(&self, uid: Id, guild: Option<Id>, h: f32, radius: f32) -> gpui::Stateful<Div> {
-        crate::ui::profile::banner(&crate::ui::profile::info(self, uid, guild), h, radius)
+        crate::ui::profile::banner::<PhoenixApp>(&crate::ui::profile::info(self, uid, guild), h, radius)
     }
 
     fn bot_tag(&self, uid: Id, guild: Option<Id>) -> Div {
@@ -26,7 +26,7 @@ impl BotHost for PhoenixApp {
     }
 
     fn bot_bio(bio: SharedString) -> Div {
-        crate::ui::profile::bio_block(bio, false, None)
+        crate::ui::profile::bio_block::<PhoenixApp>(bio, false, None)
     }
 
     fn bot_roles(&self, guild: Option<Id>, uid: Id, cx: &mut Context<Self>) -> Option<Div> {

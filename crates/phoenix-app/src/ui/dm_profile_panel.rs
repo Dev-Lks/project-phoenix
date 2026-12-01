@@ -767,8 +767,8 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
             .relative()
             .h(z(144.))
             .mb(z(8.))
-            .child(banner_gated(&i, 105., 6., !crate::ui::states::hovered(panel_hover)))
-            .child(div().absolute().left(z(avatar_x)).top(z(avatar_y)).child(avatar_block(&i, 80., 6., ring_bg)))
+            .child(banner_gated::<PhoenixApp>(&i, 105., 6., !crate::ui::states::hovered(panel_hover)))
+            .child(div().absolute().left(z(avatar_x)).top(z(avatar_y)).child(avatar_block::<PhoenixApp>(&i, 80., 6., ring_bg)))
             .children(
                 crate::ui::profile_toolbar::status(app, uid, None, crate::ui::profile_toolbar::Layout::Sidebar, theme.is_some(), i.custom.clone(), cx)
                     .map(|s| div().absolute().left(z(109.)).top(z(98.)).child(s)),
@@ -786,7 +786,7 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
                     .flex()
                     .flex_col()
                     .gap(z(8.))
-                    .child(name_block_clickable(
+                    .child(name_block_clickable::<PhoenixApp>(
                         &i, false,
                         (!hide_notes).then(|| crate::ui::profile_note::note_button(uid, i.prof.map(|p| p.note.clone()), cx)),
                         false, Some(e.clone()),

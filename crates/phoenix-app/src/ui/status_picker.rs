@@ -127,8 +127,8 @@ fn render_inner(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
         .relative()
         .flex_none()
         .h(z(151.))
-        .child(banner(&i, 105., 6.))
-        .child(div().absolute().left(z(8.)).top(z(53.)).child(avatar_block(&i, 80., 6., ring.unwrap_or(surface))));
+        .child(banner::<PhoenixApp>(&i, 105., 6.))
+        .child(div().absolute().left(z(8.)).top(z(53.)).child(avatar_block::<PhoenixApp>(&i, 80., 6., ring.unwrap_or(surface))));
     let bubble = crate::ui::profile_toolbar::status(app, me, None, crate::ui::profile_toolbar::Layout::Popout, theme.is_some(), i.custom.clone(), cx)
         .map(|s| div().absolute().left(z(105.)).top(z(98.)).child(s));
 
@@ -242,9 +242,9 @@ fn render_inner(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
         .flex()
         .flex_col()
         .gap(z(12.))
-        .child(div().mb(z(-4.)).child(name_block(&i, false, Some(copy_name))));
+        .child(div().mb(z(-4.)).child(name_block::<PhoenixApp>(&i, false, Some(copy_name))));
     if let Some(bio) = i.prof.map(|p| p.bio.clone()).filter(|b| !b.is_empty()) {
-        body = body.child(crate::ui::profile::bio_block(bio, true, None));
+        body = body.child(crate::ui::profile::bio_block::<PhoenixApp>(bio, true, None));
     }
     if let Some(w) = crate::ui::profile_board::get(app, me, cx).widgets.first() {
         let col = crate::ui::settings::profile_widgets::WidgetColors {

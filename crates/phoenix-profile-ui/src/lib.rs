@@ -10,6 +10,7 @@ pub mod fade_image;
 pub mod fx;
 pub mod game_draft;
 pub mod games;
+pub mod header;
 pub mod note;
 pub mod parts;
 pub mod widgets;
