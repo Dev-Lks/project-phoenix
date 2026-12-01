@@ -1,3 +1,4 @@
+pub use phoenix_chat_ui::invite_cards::when_label_at;
 use std::collections::HashSet;
 
 use gpui::{AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, Pixels, SharedString, Styled, Window, div, prelude::*, px};
@@ -421,12 +422,6 @@ fn event_menu<H: AppHost>(app: &H, guild: Id, e: &GuildEvent) -> Vec<phoenix_ui_
 
 fn when_label(e: &GuildEvent) -> String {
     when_label_at(e.start)
-}
-
-pub fn when_label_at(ts: i64) -> String {
-    let Some(d) = chrono::DateTime::from_timestamp(ts, 0) else { return String::new() };
-    let local = d.with_timezone(&chrono::Local);
-    format!("{} {}", phoenix_i18n::long_date(local.date_naive()), local.format("%H:%M"))
 }
 
 fn sm_button(id: impl Into<gpui::ElementId>, icon: Option<&'static str>, label: Option<SharedString>, kind: BtnKind) -> gpui::Stateful<gpui::Div> {

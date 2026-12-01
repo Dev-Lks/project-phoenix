@@ -1,12 +1,9 @@
-use std::rc::Rc;
-
 use gpui::{AnyElement, Context, Entity, SharedString};
 
 use crate::{
     app::PhoenixApp,
-    commands::GuildEvent,
-    model::{Channel, Id},
-    ui::home::data::{InvitePreview, NavRequest, RelationshipKind},
+    model::Id,
+    ui::home::data::{NavRequest, RelationshipKind},
 };
 
 pub use phoenix_chat_ui::{invite_embed::*, invite_kit::*};
@@ -65,20 +62,20 @@ impl InviteHost for PhoenixApp {
         self.nav.extras.get(&channel).map(|e| e.members.clone())
     }
 
-    fn invite_voice_channel(&self, p: &InvitePreview) -> Option<&Channel> {
-        super::invite_cards::visible_voice_channel(self, p)
+    fn invite_select_channel(&mut self, channel: Id, cx: &mut Context<Self>) {
+        self.select_channel(channel, cx);
     }
 
-    fn invite_voice_list_card(&self, entity: &Entity<Self>, ch: &Channel) -> AnyElement {
-        super::invite_cards::voice_list_card(self, entity, ch)
+    fn invite_voice_user_row(&self, entity: &Entity<Self>, user: Id) -> AnyElement {
+        crate::ui::voice_panel::voice_user_row(self, entity, user)
     }
 
-    fn invite_stream_card(&self, entity: &Entity<Self>, p: &Rc<InvitePreview>) -> AnyElement {
-        super::invite_cards::stream_card(self, entity, p)
+    fn invite_rsvped(event: Id) -> bool {
+        crate::ui::events::rsvped(event)
     }
 
-    fn invite_event_card(&self, entity: &Entity<Self>, p: &Rc<InvitePreview>, e: &GuildEvent) -> AnyElement {
-        super::invite_cards::event_card(self, entity, p, e)
+    fn invite_toggle_rsvp(&mut self, guild: Id, event: Id, cx: &mut Context<Self>) {
+        crate::ui::events::toggle_rsvp(self, guild, event, cx);
     }
 
     fn emoji_label(text: SharedString, font_px: f32) -> AnyElement {

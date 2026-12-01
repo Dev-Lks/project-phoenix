@@ -15,6 +15,7 @@ pub mod favorites;
 pub mod files;
 pub mod forward;
 pub mod game_mention;
+pub mod invite_cards;
 pub mod invite_embed;
 pub mod invite_kit;
 pub mod history;

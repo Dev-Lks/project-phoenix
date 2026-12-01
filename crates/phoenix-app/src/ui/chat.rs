@@ -23,7 +23,7 @@ pub mod gif_favorite;
 pub mod plaintext;
 pub mod composer;
 pub use phoenix_chat_ui::icons;
-pub mod invite_cards;
+pub use phoenix_chat_ui::invite_cards;
 pub mod invite_embed;
 pub mod mention;
 pub use phoenix_chat_ui::forward;

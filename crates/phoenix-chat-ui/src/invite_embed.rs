@@ -11,13 +11,12 @@ use gpui::{
     Styled, div, img, prelude::*,
 };
 use phoenix_backend::types::{
-    events::GuildEvent,
     guide::ProfileGame,
     home::{InviteKind, InvitePreview, NavReply, NavRequest},
 };
 use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
-use phoenix_model::{Channel, Id, ImageRef};
+use phoenix_model::{Id, ImageRef};
 use phoenix_theme::{generated::idx, tok, z};
 use phoenix_ui_kit::controls::{BtnKind, button_sm};
 
@@ -30,10 +29,10 @@ pub trait InviteHost: AppHost {
     fn invite_open_dm(&mut self, user: Id, cx: &mut Context<Self>);
     fn invite_is_friend(&self, user: Id) -> bool;
     fn invite_group_members(&self, channel: Id) -> Option<Vec<Id>>;
-    fn invite_voice_channel(&self, p: &InvitePreview) -> Option<&Channel>;
-    fn invite_voice_list_card(&self, entity: &Entity<Self>, ch: &Channel) -> AnyElement;
-    fn invite_stream_card(&self, entity: &Entity<Self>, p: &Rc<InvitePreview>) -> AnyElement;
-    fn invite_event_card(&self, entity: &Entity<Self>, p: &Rc<InvitePreview>, e: &GuildEvent) -> AnyElement;
+    fn invite_select_channel(&mut self, channel: Id, cx: &mut Context<Self>);
+    fn invite_voice_user_row(&self, entity: &Entity<Self>, user: Id) -> AnyElement;
+    fn invite_rsvped(event: Id) -> bool;
+    fn invite_toggle_rsvp(&mut self, guild: Id, event: Id, cx: &mut Context<Self>);
     fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
     fn lab_shift(rgb: u32, d: f32) -> u32;
 }
@@ -148,18 +147,18 @@ fn card<H: InviteHost>(
         InviteKind::Friend => friend_card(app, entity, p, own),
         InviteKind::Guild if p.guild.is_none() => invalid(own),
         InviteKind::Guild if p.target_type == Some(1) && p.target_user.is_some() => {
-            match app.invite_voice_channel(p) {
-                Some(ch) => app.invite_voice_list_card(entity, ch),
-                None => app.invite_stream_card(entity, p),
+            match crate::invite_cards::visible_voice_channel(app, p) {
+                Some(ch) => crate::invite_cards::voice_list_card(app, entity, ch),
+                None => crate::invite_cards::stream_card(app, entity, p),
             }
         }
         InviteKind::Guild if p.event.as_ref().is_some_and(|e| e.status < 3) => match &p.event {
-            Some(e) => app.invite_event_card(entity, p, e),
+            Some(e) => crate::invite_cards::event_card(app, entity, p, e),
             None => invalid(own),
         },
-        InviteKind::Guild if app.invite_voice_channel(p).is_some() => {
-            match app.invite_voice_channel(p) {
-                Some(ch) => app.invite_voice_list_card(entity, ch),
+        InviteKind::Guild if crate::invite_cards::visible_voice_channel(app, p).is_some() => {
+            match crate::invite_cards::visible_voice_channel(app, p) {
+                Some(ch) => crate::invite_cards::voice_list_card(app, entity, ch),
                 None => invalid(own),
             }
         }
