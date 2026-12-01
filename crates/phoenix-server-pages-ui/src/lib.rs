@@ -6,6 +6,7 @@ pub mod delete;
 pub mod expr_upload;
 pub mod guide_editors;
 pub mod integrations;
+pub mod onboarding;
 pub mod onboarding_data;
 pub mod presence;
 pub mod safety;
@@ -39,6 +40,7 @@ pub trait Host: phoenix_modals_ui::host::ModalsHost {
     fn tag_preview(lily_chip: AnyElement) -> gpui::Div;
     fn open_boost_layer(guild: Id);
     fn onboarding_wizard(&self, guild: Id, onboarding: &Value, cx: &mut Context<Self>) -> AnyElement;
+    fn open_onboarding_preview(&mut self, guild: Id, onboarding: Value, cx: &mut Context<Self>);
     fn field_label(label: SharedString, required: bool) -> gpui::Div;
     fn play_pcm(pcm: std::sync::Arc<phoenix_voice::audio::effects::Pcm>, volume: f32) -> Option<phoenix_voice::audio::effects::Handle>;
     fn open_expr_emoji_picker(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>);
