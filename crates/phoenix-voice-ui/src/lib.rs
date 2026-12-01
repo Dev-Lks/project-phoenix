@@ -7,5 +7,6 @@ pub mod effects;
 pub mod go_live;
 pub mod layout;
 pub mod panel;
+pub mod panel_view;
 pub mod pip;
 pub mod stage;

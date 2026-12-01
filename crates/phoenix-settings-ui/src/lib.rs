@@ -18,4 +18,5 @@ pub mod slider;
 pub mod state;
 pub mod subscriptions;
 pub mod widget_add;
+pub mod voice_video;
 pub mod widgets;

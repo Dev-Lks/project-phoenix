@@ -1,10 +1,10 @@
 # phoenix-voice-ui
 
-Voice and call UI components: call view layout, call toasts, activities, Go Live and voice effects.
+Voice and call UI components: call view layout, call toasts, activities, Go Live, voice effects and the voice panel pieces (icons, layout box, speaking rings, connection and privacy popout bodies).
 
 ## Contents
 
-`call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `effects.rs`.
+`call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`.
 
 ## Dependencies
 
