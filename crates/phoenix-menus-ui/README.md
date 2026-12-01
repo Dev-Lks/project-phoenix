@@ -8,12 +8,12 @@ Context menus and member list pieces that do not need `PhoenixApp`.
 - `builders.rs`, `simple.rs`: menus generic over `H: MenusHost` (image, friend row, channel and role mentions, image viewer, settings "more", DM "more", attachment links, profile role).
 - `nav.rs`: mute durations, permission bits and CDN links used by the server and channel menus.
 - `items.rs`, `links.rs`, `textarea.rs`, `announce.rs`: menu item helpers, link parsing, textarea menu layout, announcement options.
-- `member_list.rs`, `member_tags.rs`, `activity.rs`: member list rows, tags and activity summaries.
+- `member_list.rs`: member list group titles and row dimming. Tags and activity summaries live in `phoenix-members-ui`.
 
 ## Dependencies
 
 - Uses: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`.
-- Used by: `phoenix-app` (`ui/extra_menus.rs`, `ui/nav_menus.rs` and `ui/members.rs` keep the `PhoenixApp` glue and re-export these items).
+- Used by: `phoenix-app` (`ui/extra_menus.rs`, `ui/nav_menus.rs` keep the `PhoenixApp` glue and re-export these items).
 
 ## Testing
 
