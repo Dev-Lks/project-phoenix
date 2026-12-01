@@ -8,6 +8,7 @@ pub mod editor;
 pub mod editor_view;
 pub mod fade_image;
 pub mod fx;
+pub mod game_draft;
 pub mod games;
 pub mod note;
 pub mod parts;

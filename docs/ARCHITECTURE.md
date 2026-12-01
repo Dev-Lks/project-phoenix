@@ -497,7 +497,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`,
 
 ### `phoenix-profile-ui`
 
-Profile popouts, panels and editor pieces: bio, notes, games, cards, roles, sections, toolbar, voice card, profile backgrounds, effects and the profile editor. About 7,340 lines. Main modules: `editor_view.rs`, `toolbar.rs`, `app_directory.rs`, `parts.rs`, `fx.rs`, `voice.rs`, `card.rs`, `bot.rs`, `collectible_picker.rs`. Host traits: `AppProfileHost`, `BotHost`, `CardHost`, `EditorHost`, `PickerHost`, `RolesHost`, `SectionsHost`, `ToolbarHost`, `VoiceCardHost`.
+Profile popouts, panels and editor pieces: bio, notes, games, cards, roles, sections, toolbar, voice card, profile backgrounds, effects and the profile editor with its game widget drafts. About 7,680 lines. Main modules: `editor_view.rs`, `game_draft.rs`, `toolbar.rs`, `app_directory.rs`, `parts.rs`, `fx.rs`, `voice.rs`, `card.rs`, `bot.rs`, `collectible_picker.rs`. Host traits: `AppProfileHost`, `BotHost`, `CardHost`, `EditorHost`, `PickerHost`, `RolesHost`, `SectionsHost`, `ToolbarHost`, `VoiceCardHost`.
 
 Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-profile-ui/README.md)
 
