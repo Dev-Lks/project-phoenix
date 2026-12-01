@@ -152,4 +152,8 @@ pub trait AppHost: Sized + 'static {
     fn call_hangup_icon(&self) -> SharedString;
     fn call_hangup_label(&self) -> SharedString;
     fn run_call_hangup(&mut self, cx: &mut Context<Self>);
+    fn watch_call_stream(&mut self, key: String, cx: &mut Context<Self>);
+    fn toggle_call_stream_mute(&mut self, owner: Id);
+    fn open_call_tile_menu(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window);
+    fn call_tile_menu_open() -> bool;
 }

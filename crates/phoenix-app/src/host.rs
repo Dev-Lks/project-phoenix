@@ -243,6 +243,22 @@ impl AppHost for PhoenixApp {
         ui::go_live::HangupAction::current(self).run(self, cx);
     }
 
+    fn watch_call_stream(&mut self, key: String, _cx: &mut Context<Self>) {
+        drop(self.backend.voice_control(crate::voice::VoiceControl::WatchStream(key)));
+    }
+
+    fn toggle_call_stream_mute(&mut self, owner: Id) {
+        ui::call_view::toggle_stream_mute(owner);
+    }
+
+    fn open_call_tile_menu(user: Id, guild: Option<Id>, pos: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
+        ui::user_menu::open_tile(user, guild, pos, window);
+    }
+
+    fn call_tile_menu_open() -> bool {
+        ui::user_menu::is_open()
+    }
+
     fn action_toast(&mut self, req: ActionRequest, ok: Option<SharedString>, cx: &mut Context<Self>) {
         PhoenixApp::action_toast(self, req, ok, cx);
     }
