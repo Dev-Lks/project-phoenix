@@ -1,5 +1,4 @@
 use crate::ui::chat::state::ChatActionsHost;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use futures::{StreamExt, channel::mpsc};
 use gpui::{App, Context, Global, WeakEntity};
