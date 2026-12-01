@@ -2,6 +2,7 @@ pub mod embed_rules;
 pub mod files;
 pub mod icons;
 pub mod page_scroll;
+pub mod reactions;
 pub mod safety_notice;
 pub mod selection;
 pub mod skeleton;

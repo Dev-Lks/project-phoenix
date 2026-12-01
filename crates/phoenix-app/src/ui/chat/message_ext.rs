@@ -325,7 +325,6 @@ pub fn on_right_click(entity: &Entity<PhoenixApp>, msg: &Message) -> impl Fn(&Mo
 
 pub fn reactions(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, after_accessory: bool) -> AnyElement {
     let (ch, id) = (msg.channel, msg.id);
-    let hc = crate::theme::high_contrast();
     let mut row = div().tag(move || format!("message-reactions-{}", id.0)).pt(z(if after_accessory { 8. } else { 4. })).pb(z(10.)).mb(z(-8.)).flex().flex_wrap().gap(z(4.)).items_center();
     for (ix, r) in msg.reactions.iter().enumerate() {
         if r.burst_count > 0 {
@@ -336,100 +335,21 @@ pub fn reactions(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, a
         }
     }
     let e = entity.clone();
-    row.child(
-        div()
-            .id("reaction-add")
-            .py(z(5.))
-            .px(z(7.))
-            .rounded(z(8.))
-            .border_1()
-            .border_color(if hc { tk(idx::BORDER_SUBTLE) } else { gpui::transparent_black() })
-            .flex()
-            .items_center()
-            .bg(tk(idx::REACTION_BACKGROUND_DEFAULT))
-            .cursor_pointer()
-            .hover(move |s| {
-                s.bg(tk(idx::REACTION_BACKGROUND_HOVER))
-                    .border_color(tk(if hc { idx::BORDER_STRONG } else { idx::REACTION_BORDER_HOVER }))
-            })
-            .active(|s| s.bg(tk(idx::REACTION_BACKGROUND_ACTIVE)).border_color(tk(idx::REACTION_BORDER_ACTIVE)))
-            .child(icon(ChatIcon::AddReaction, 18., tk(idx::REACTION_TEXT_DEFAULT)))
-            .on_click(move |_, _, cx| {
-                e.update(cx, |a, cx| a.open_emoji_picker(EmojiTarget::Reaction { channel: ch, msg: id }, cx))
-            }),
-    )
+    row.child(phoenix_chat_ui::reactions::AddReaction::new(move |_, cx| {
+        e.update(cx, |a, cx| a.open_emoji_picker(EmojiTarget::Reaction { channel: ch, msg: id }, cx))
+    }))
     .into_any_element()
-}
-
-fn count_label(n: u32) -> gpui::Div {
-    div().text_size(z(16.)).line_height(z(16.)).font_weight(FontWeight::SEMIBOLD).w(z(12. * n.to_string().len() as f32)).text_center()
 }
 
 pub(super) fn normal_pill(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, ix: usize, r: &crate::model::Reaction) -> AnyElement {
     let (ch, id) = (msg.channel, msg.id);
-    let hc = crate::theme::high_contrast();
-    let e = entity.clone();
-    let rc = r.clone();
-    let emoji_el = div().my(z(2.)).child(crate::media::emoji::emoji_element(&r.emoji, 20.));
     let fade_key = super::burst_tip::pill_key(ch, id, r, false);
-    let tip = super::burst_tip::layer(app, entity, msg, r, false);
-    let e_hover = entity.clone();
-    let rh = r.clone();
-    div().id(("reaction", ix))
-        .map(|d| crate::ui::a11y::named(d, gpui::Role::Button, || crate::ui::a11y::reaction(&r.emoji, r.count, r.me)))
-        .relative()
-        .py(z(2.))
-        .px(z(6.))
-        .rounded(z(8.))
-        .flex()
-        .items_center()
-        .gap(z(6.))
-        .border_1()
-        .when(r.me, |d| {
-            if crate::theme::is_light() {
-                d.bg(tk(idx::BRAND_160)).border_color(tk(idx::BRAND_500))
-            } else {
-                d.bg(tk(idx::REACTION_BACKGROUND_REACTED_DEFAULT)).border_color(tk(idx::REACTION_BORDER_REACTED_DEFAULT))
-            }
-        })
-        .when(!r.me, |d| {
-            d.child(crate::ui::states::fade_layer_pressed(
-                fade_key,
-                tk(idx::REACTION_BACKGROUND_DEFAULT),
-                tk(idx::REACTION_BACKGROUND_HOVER),
-                Some(("reaction", tk(idx::REACTION_BACKGROUND_ACTIVE))),
-                100,
-                crate::ui::states::EASE,
-                8.,
-            ))
-            .border_color(if hc { tk(idx::BORDER_SUBTLE) } else { gpui::transparent_black() })
-            .hover(move |s| s.border_color(tk(if hc { idx::BORDER_STRONG } else { idx::REACTION_BORDER_HOVER })))
-        })
-        .active(|s| s.bg(tk(idx::REACTION_BACKGROUND_ACTIVE)).border_color(tk(idx::REACTION_BORDER_ACTIVE)))
-        .cursor_pointer()
-        .group("reaction")
-        .child(super::burst_tip::probe(fade_key))
-        .child(emoji_el)
-        .child(
-            count_label(r.count)
-                .text_color(tk(match (r.me, crate::theme::is_light()) {
-                    (true, true) => idx::BRAND_560,
-                    (true, false) => idx::REACTION_TEXT_REACTED_DEFAULT,
-                    _ => idx::TEXT_SUBTLE,
-                }))
-                .group_hover("reaction", |s| s.text_color(tk(idx::REACTION_TEXT_HOVER)))
-                .id("count")
-                .group_active("reaction", |s| s.text_color(tk(idx::REACTION_TEXT_ACTIVE)))
-                .child(SharedString::from(r.count.to_string())),
-        )
-        .children(tip)
-        .on_hover(move |on, window, cx| {
-            if crate::ui::states::set_hover(fade_key, *on) {
-                window.refresh();
-                super::burst_tip::on_pill_hover(&e_hover, ch, id, &rh, false, *on, cx);
-            }
-        })
-        .on_click(move |_, window, cx| {
+    let (e, e_hover) = (entity.clone(), entity.clone());
+    let (rc, rh) = (r.clone(), r.clone());
+    phoenix_chat_ui::reactions::ReactionPill::new(ix, r.clone(), fade_key, crate::ui::a11y::reaction(&r.emoji, r.count, r.me), super::burst_tip::probe(fade_key))
+        .tip(super::burst_tip::layer(app, entity, msg, r, false))
+        .on_hover(move |on, _, cx| super::burst_tip::on_pill_hover(&e_hover, ch, id, &rh, false, on, cx))
+        .on_click(move |window, cx| {
             super::burst_tip::dismiss(fade_key);
             window.refresh();
             e.update(cx, |a, cx| a.toggle_reaction(ch, id, &rc, cx));
@@ -501,7 +421,7 @@ pub(super) fn burst_pill(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Me
         })
         .child(emoji_el)
         .child(
-            count_label(r.burst_count)
+            phoenix_chat_ui::reactions::count_label(r.burst_count)
                 .map(|d| match pal {
                     Some(p) => d.text_color(p.accent_rgba(1.)),
                     None => d.text_color(tk(if me_burst { idx::REACTION_TEXT_REACTED_DEFAULT } else { idx::TEXT_SUBTLE })),
