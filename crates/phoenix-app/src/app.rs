@@ -28,6 +28,7 @@ mod frame;
 mod render;
 mod session;
 mod shell;
+mod shell_host;
 
 actions!(phoenix, [QuickSwitcher, Escape, EditLast, ToggleMembers]);
 

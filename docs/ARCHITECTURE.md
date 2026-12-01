@@ -253,6 +253,12 @@ A call as the app sees it: joins phoenix-voice to the backend, runs the audio/vi
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-model`, `phoenix-voice`. Used by: `phoenix-app`. Zone: Voice. [README](../crates/phoenix-voice-session/README.md)
 
+### `phoenix-shell-ui`
+
+Main window shell: title bar pieces, window chrome and resize handles, screen shake, and the main window layout (title, rail, sidebar, notice, user panels, pane) behind the `ShellHost: AppHost` trait.
+
+Depends on: `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Integrator / shell. [README](../crates/phoenix-shell-ui/README.md)
+
 ### `phoenix-profile-ui`
 
 Profile popouts, panels and editor pieces: bio, notes, games, profile backgrounds and effects. About 1,200 lines. Main modules: `bio.rs`, `note.rs`, `games.rs`, `profile_bg.rs`, `fx.rs`.

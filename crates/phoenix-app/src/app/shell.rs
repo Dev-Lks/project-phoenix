@@ -13,61 +13,7 @@ impl PhoenixApp {
         match self.screen {
             Screen::Login => ui::login::render(self, window, cx).into_any_element(),
             Screen::Main if self.login.account == Some(crate::backend::AccountStatus::Suspended) => ui::login_gate::suspended_page(self, cx),
-            Screen::Main => {
-                let title = ui::title_bar::render(self, window, cx).into_any_element();
-                let regions = self.regions.get_or_insert_with(|| ui::region::Regions::new(cx));
-                let rail = regions.rail();
-                let sidebar = regions.sidebar();
-                let pane = regions.pane();
-                let notice = crate::demo_account::notice(self, cx)
-                    .or_else(|| ui::join_flow::lurker_banner(self, cx))
-                    .or_else(|| ui::voice_elsewhere::notice(self, cx))
-                    .or_else(|| ui::no_input::notice(self, cx))
-                    .or_else(|| crate::streamer::notice(self, cx))
-                    .or_else(|| ui::view_as::notice(self, cx));
-                let shift = notice.is_some();
-                let below_notice = |el: gpui::AnyElement, grow: bool| {
-                    if !shift {
-                        return el;
-                    }
-                    div()
-                        .when(grow, |d| d.flex_1().min_w_0())
-                        .when(!grow, |d| d.flex_none())
-                        .h_full()
-                        .flex()
-                        .flex_col()
-                        .child(div().flex_none().h(crate::theme::z(crate::streamer::NOTICE_H)))
-                        .child(div().flex_1().min_h_0().flex().child(el))
-                        .into_any_element()
-                };
-                let sidebar = below_notice(sidebar, false);
-                let panels = ui::sidebar::panels(self, cx).into_any_element();
-                let pane = below_notice(pane, true);
-                let left_col = div()
-                    .flex_none()
-                    .h_full()
-                    .flex()
-                    .flex_col()
-                    .child(div().flex_1().min_h_0().flex().flex_row().child(rail).child(sidebar))
-                    .child(panels);
-                div()
-                    .size_full()
-                    .flex()
-                    .flex_col()
-                    .child(title)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_h_0()
-                            .flex()
-                            .flex_row()
-                            .relative()
-                            .child(left_col)
-                            .child(pane)
-                            .children(notice),
-                    )
-                    .into_any_element()
-            }
+            Screen::Main => phoenix_shell_ui::main_window::render(self, window, cx),
         }
     }
 

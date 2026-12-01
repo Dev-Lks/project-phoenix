@@ -1,4 +1,5 @@
 pub mod layout;
+pub mod main_window;
 pub mod shake;
 pub mod title_bar;
 pub mod widgets;
