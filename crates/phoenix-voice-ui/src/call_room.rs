@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 use phoenix_backend::types::voice::VoiceControl;
 use phoenix_i18n::t;
 use phoenix_model::{Id, VoiceFlags};
@@ -14,15 +14,34 @@ use crate::call::{CHAT_W, Focus, SPLIT_MIN_H, chat_open, current_split_height, s
 use crate::call_controls::{POPOUT, glyph, named, t as col};
 use crate::call_header::{header_stream_title, header_viewers, header_warning, live_indicator, lobby_bg, lobby_subtitle};
 use crate::call_tile::STREAM_MENU;
+use crate::panel_host::VoicePanelHost;
 use crate::stage_view::{StageHost, audience_toggle, header_summary, header_topic};
 
 fn c(i: usize) -> gpui::Hsla {
     phoenix_theme::c(tok(i))
 }
 
-pub trait CallRoomHost: StageHost {
+pub trait CallRoomHost: StageHost + VoicePanelHost {
     fn call_voice_control(&mut self, control: VoiceControl);
     fn channel_locked(&self, ch: Id) -> bool;
+    fn call_private_split(&self) -> bool;
+    fn call_lobby(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement>;
+    fn call_solo_tile_allowed(&self, ch: Id) -> bool;
+    fn call_chat(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement;
+    fn call_toasts(&self, ch: Id, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement>;
+    fn call_menus(&self, ch: Id, cx: &mut Context<Self>) -> Option<AnyElement>;
+    fn call_header_status(&self, ch: Id, cx: &mut Context<Self>) -> Option<gpui::Div>;
+    fn call_channel_activities(&self, ch: Id) -> Vec<(u64, Vec<u64>)>;
+    fn call_activity_tile(&self, app_id: u64, w: f32, h: f32, cx: &mut Context<Self>) -> AnyElement;
+    fn call_activity_badge(&self, user: Id, width: f32, cx: &mut App) -> Option<AnyElement>;
+    fn call_deco_avatar(&self, user: Id, size: f32, speaking: bool) -> AnyElement;
+    fn call_profile_theme(&self, user: Id, cx: &mut Context<Self>) -> Option<(u32, u32)>;
+    fn call_avatar_color(url: &str, cx: &mut Context<Self>) -> Option<u32>;
+    fn call_choose_activity(&mut self, cx: &mut Context<Self>);
+    fn close_call_popout(cx: &mut App);
+    fn call_sidebar_width() -> f32;
+    fn call_effects_active() -> bool;
+    fn call_effect_overlay(user: Id, w: f32, h: f32) -> Option<AnyElement>;
 }
 
 thread_local! {

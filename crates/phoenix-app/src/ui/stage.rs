@@ -6,7 +6,7 @@ use phoenix_api::rest::stage::{PRIVACY_GUILD_ONLY, StageCall};
 use crate::actions::ActionRequest;
 use crate::app::PhoenixApp;
 use crate::discord_backend::convert::sf;
-use crate::model::{Channel, ChannelKind, Id};
+use crate::model::{Channel, Id};
 pub use phoenix_voice_ui::stage::*;
 pub use phoenix_voice_ui::stage_view::*;
 
@@ -16,10 +16,6 @@ pub fn live(ch: &Channel) -> bool {
 
 pub fn topic(ch: &Channel) -> Option<String> {
     crate::guild_live::stage_topic(ch.guild?.0, ch.id.0).filter(|t| !t.is_empty())
-}
-
-pub fn tile_users(app: &PhoenixApp, ch: &Channel) -> Vec<Id> {
-    if ch.kind == ChannelKind::Stage { speakers(ch) } else { crate::ui::call_view::members(app, ch).to_vec() }
 }
 
 fn now_iso() -> String {

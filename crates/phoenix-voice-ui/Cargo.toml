@@ -28,3 +28,6 @@ phoenix-voice = { path = "../phoenix-voice" }
 phoenix-voice-session = { path = "../phoenix-voice-session" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 parking_lot = "0.13"
+
+[dev-dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.12", features = ["test-support"] }

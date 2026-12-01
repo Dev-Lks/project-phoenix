@@ -16,6 +16,8 @@ Voice and call UI components: call view layout, call toasts, activities, Go Live
 `voice_row.rs` holds the sidebar voice row pieces (hidden names, collapsed avatars, Stage audience, options button, stream preview cache and hover card, profile stream card) over `H: VoiceRowHost`. `pip.rs` is the picture-in-picture math and saved state; `pip_view.rs` renders the floating call card over `H: PipHost: VoiceRowHost`. Both traits are implemented by `PhoenixApp` in `ui/voice_row.rs` and `ui/pip.rs`.
 `call_room.rs` holds the voice lobby, the call top bar, the stream context menu (volume and attenuation sliders from `phoenix-settings-ui`), the private call avatars, the split resize handle and the popped-out placeholder. The app implements `CallRoomHost` (voice controls, locked channels) on top of `StageHost`.
 
+`call_screen.rs` renders the whole call screen: the guild call view with its grid or focused tiles, stage layers, overlays and chat column, and the split private call view. It builds the tile list, the stream and user tile bodies and the tile backgrounds, and reports drawn video sizes to the voice session. Everything app specific (lobby, chat, toasts, call menus, activities, header status, profile themes, avatar colors, voice effects) comes through `CallRoomHost`, which now also requires `VoicePanelHost`.
+
 `stage.rs` holds the Stage permission math. `stage_view.rs` renders the Stage channel (audience sidebar, start screen, header pieces, bottom tray, leave menu) generically over `H: StageHost`, a trait defined there and implemented by `PhoenixApp` in `ui/stage.rs`.
 
 ## Dependencies

@@ -236,3 +236,73 @@ pub fn tray_icon(id: &'static str, icon: gpui::Svg, tip: SharedString) -> gpui::
         .tip(tip)
         .child(icon)
 }
+
+#[cfg(test)]
+mod overlay_click_tests {
+    use super::{named, participants_pill, tray_icon};
+    use gpui::{Modifiers, div, point, prelude::*, px};
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    #[derive(Default)]
+    struct Hits {
+        tile: Cell<u32>,
+        tile_hover: Cell<bool>,
+        pill: Cell<u32>,
+        tray: Cell<u32>,
+    }
+
+    struct Scene(Rc<Hits>);
+
+    impl gpui::Render for Scene {
+        fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let (tile, hover, pill, tray) = (self.0.clone(), self.0.clone(), self.0.clone(), self.0.clone());
+            div()
+                .relative()
+                .size(px(400.))
+                .child(
+                    div()
+                        .id("tile")
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size(px(400.))
+                        .on_hover(move |h, _, _| hover.tile_hover.set(*h))
+                        .on_click(move |_, _, _| tile.tile.set(tile.tile.get() + 1)),
+                )
+                .child(
+                    div().absolute().left_0().right_0().top(px(100.)).flex().justify_center().child(
+                        div()
+                            .debug_selector(|| "pill".into())
+                            .child(participants_pill(false).on_click(move |_, _, _| pill.pill.set(pill.pill.get() + 1))),
+                    ),
+                )
+                .child(
+                    div().absolute().left(px(20.)).top(px(300.)).debug_selector(|| "tray".into()).child(
+                        tray_icon("tray", named("members", 24., gpui::white()), "tray".into()).on_click(move |_, _, _| tray.tray.set(tray.tray.get() + 1)),
+                    ),
+                )
+        }
+    }
+
+    #[gpui::test]
+    fn clicks_on_floating_call_buttons_never_reach_the_tile_behind(cx: &mut gpui::TestAppContext) {
+        let hits = Rc::new(Hits::default());
+        let h = hits.clone();
+        let (_, cx) = cx.add_window_view(move |_, _| Scene(h));
+        cx.run_until_parked();
+        let pill = cx.debug_bounds("pill").unwrap().center();
+        cx.simulate_mouse_move(point(px(380.), px(20.)), None, Modifiers::none());
+        assert!(hits.tile_hover.get());
+        cx.simulate_mouse_move(pill, None, Modifiers::none());
+        assert!(!hits.tile_hover.get());
+        cx.simulate_click(pill, Modifiers::none());
+        cx.simulate_click(pill, Modifiers::none());
+        assert_eq!((hits.pill.get(), hits.tile.get()), (2, 0));
+        let tray = cx.debug_bounds("tray").unwrap().center();
+        cx.simulate_click(tray, Modifiers::none());
+        assert_eq!((hits.tray.get(), hits.tile.get()), (1, 0));
+        cx.simulate_click(point(px(380.), px(20.)), Modifiers::none());
+        assert_eq!(hits.tile.get(), 1);
+    }
+}
