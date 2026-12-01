@@ -42,12 +42,7 @@ impl ScheduledHost for PhoenixApp {
     }
 }
 
-pub struct SchedEdit {
-    pub id: Id,
-    pub flags: u64,
-    pub input: gpui::Entity<gpui_component::input::InputState>,
-    _sub: gpui::Subscription,
-}
+pub use phoenix_inbox_ui::state::SchedEdit;
 
 impl PhoenixApp {
     pub fn open_schedule(&mut self, channel: Id, cx: &mut Context<Self>) {
