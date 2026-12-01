@@ -7,6 +7,10 @@ pub fn set_view_kept(f: fn(gpui::EntityId) -> bool) {
     let _ = VIEW_KEPT.set(f);
 }
 
+pub fn view_kept(view: gpui::EntityId) -> bool {
+    VIEW_KEPT.get().is_none_or(|kept| kept(view))
+}
+
 pub fn hovered_keys() -> Vec<u64> {
     HOVER.with(|h| h.borrow().iter().filter(|(_, s)| s.0).map(|(k, _)| *k).collect())
 }
@@ -97,7 +101,7 @@ thread_local! {
 }
 
 fn redraw(key: u64, window: &mut gpui::Window, cx: &mut gpui::App) {
-    match PAINTED_IN.with(|p| p.borrow().get(&key).copied()).filter(|v| VIEW_KEPT.get().is_none_or(|kept| kept(*v))) {
+    match PAINTED_IN.with(|p| p.borrow().get(&key).copied()).filter(|v| view_kept(*v)) {
         Some(view) => cx.notify(view),
         None => window.refresh(),
     }

@@ -1,4 +1,4 @@
-use crate::theme::z;
+use phoenix_theme::z;
 use gpui::{AnyElement, CubicBezier, ElementId, IntoElement, PresentTransitionExt, Transition, point, px};
 use std::time::{Duration, Instant};
 
@@ -60,7 +60,7 @@ pub fn transition(kind: Kind, side: Side, reduced: bool) -> Option<Transition> {
 }
 
 pub fn popout(id: impl Into<ElementId>, kind: Kind, side: Side, el: impl IntoElement + 'static) -> AnyElement {
-    let t = transition(kind, side, crate::ui::settings::effects::reduced_motion());
+    let t = transition(kind, side, phoenix_base::prefs::reduced_motion());
     el.present_transition(id, t).into_any_element()
 }
 
@@ -91,15 +91,15 @@ pub fn backdrop_exit() -> Transition {
 }
 
 pub fn modal_card(id: &'static str, el: impl IntoElement + 'static) -> AnyElement {
-    let reduced = crate::ui::settings::effects::reduced_motion();
-    el.present_transition(ElementId::NamedInteger("modal-card-pt".into(), crate::ui::states::key((id, "card"))), Some(modal_enter(reduced)))
-        .on_exit(crate::ui::states::key((id, "card")), modal_exit(reduced))
+    let reduced = phoenix_base::prefs::reduced_motion();
+    el.present_transition(ElementId::NamedInteger("modal-card-pt".into(), crate::hover::key((id, "card"))), Some(modal_enter(reduced)))
+        .on_exit(crate::hover::key((id, "card")), modal_exit(reduced))
         .into_any_element()
 }
 
 pub fn modal_backdrop(id: &'static str, el: impl IntoElement + 'static) -> AnyElement {
-    el.present_transition(ElementId::NamedInteger("modal-backdrop-pt".into(), crate::ui::states::key((id, "backdrop"))), Some(backdrop_enter()))
-        .on_exit(crate::ui::states::key((id, "backdrop")), backdrop_exit())
+    el.present_transition(ElementId::NamedInteger("modal-backdrop-pt".into(), crate::hover::key((id, "backdrop"))), Some(backdrop_enter()))
+        .on_exit(crate::hover::key((id, "backdrop")), backdrop_exit())
         .into_any_element()
 }
 
@@ -123,8 +123,14 @@ thread_local! {
     static LAYER: std::cell::Cell<Option<(bool, Instant)>> = const { std::cell::Cell::new(None) };
 }
 
+static FULL_LAYER_OPEN: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
+
+pub fn set_full_layer_open(f: fn() -> bool) {
+    let _ = FULL_LAYER_OPEN.set(f);
+}
+
 pub fn full_layer_open() -> bool {
-    crate::actions::with_modal(|m| matches!(m, Some(crate::actions::Modal::ServerSettings(_) | crate::actions::Modal::ChannelSettings(_))))
+    FULL_LAYER_OPEN.get().is_some_and(|f| f())
 }
 
 pub fn layer_change(open: bool) -> (bool, Instant) {
@@ -141,12 +147,12 @@ pub fn layer_change(open: bool) -> (bool, Instant) {
 
 pub fn base(el: impl IntoElement + 'static) -> AnyElement {
     let (open, at) = layer_change(full_layer_open());
-    el.present_transition("base-layer", base_layer(open, at, crate::ui::settings::effects::reduced_motion())).into_any_element()
+    el.present_transition("base-layer", base_layer(open, at, phoenix_base::prefs::reduced_motion())).into_any_element()
 }
 
 pub fn layer(id: &'static str, el: impl IntoElement + 'static) -> AnyElement {
-    let reduced = crate::ui::settings::effects::reduced_motion();
-    let key = crate::ui::states::key((id, "layer"));
+    let reduced = phoenix_base::prefs::reduced_motion();
+    let key = crate::hover::key((id, "layer"));
     el.present_transition(ElementId::NamedInteger("layer-pt".into(), key), Some(layer_enter(reduced))).on_exit(key, layer_exit(reduced)).into_any_element()
 }
 

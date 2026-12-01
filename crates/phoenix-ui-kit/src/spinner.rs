@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use gpui::{AnyElement, Bounds, Hsla, IntoElement, ParentElement, Pixels, Styled, TransformationMatrix, Window, canvas, div, point, radians, size};
 
-use crate::theme::{c, generated::idx, tok, z};
+use phoenix_theme::{c, generated::idx, tok, z};
 
 pub const CUBE_PERIOD: f32 = 1.8;
 pub const CUBE: f32 = 10.;
@@ -22,7 +22,7 @@ fn clock() -> f32 {
 pub fn cube_at(t: f32) -> (f32, f32, f32, f32) {
     let p = (t / CUBE_PERIOD).rem_euclid(1.) * 4.;
     let i = (p.floor() as usize).min(3);
-    let e = crate::ui::states::cubic_bezier(0.42, 0., 0.58, 1.)(p - i as f32);
+    let e = crate::hover::cubic_bezier(0.42, 0., 0.58, 1.)(p - i as f32);
     let (a, b) = (FRAMES[i], FRAMES[i + 1]);
     let l = |x: f32, y: f32| x + (y - x) * e;
     (l(a.0, b.0), l(a.1, b.1), l(a.2, b.2), l(a.3, b.3))
@@ -33,7 +33,7 @@ pub fn dot_opacity(t: f32, delay: f32) -> f32 {
         return 0.3;
     }
     let p = ((t - delay) / DOT_PERIOD).rem_euclid(1.);
-    let ease = crate::ui::states::cubic_bezier(0.42, 0., 0.58, 1.);
+    let ease = crate::hover::cubic_bezier(0.42, 0., 0.58, 1.);
     if p < 0.5 { 1. - 0.4 * ease(p * 2.) } else { 0.6 + 0.4 * ease(p * 2. - 1.) }
 }
 
@@ -93,7 +93,7 @@ pub fn low_motion() -> AnyElement {
 }
 
 pub fn spinner() -> AnyElement {
-    if crate::ui::settings::effects::reduced_motion() { low_motion() } else { wandering_cubes() }
+    if phoenix_base::prefs::reduced_motion() { low_motion() } else { wandering_cubes() }
 }
 
 pub fn centered(pad: f32) -> AnyElement {

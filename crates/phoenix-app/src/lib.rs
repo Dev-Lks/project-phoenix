@@ -155,6 +155,13 @@ fn init_base(cx: &mut App) {
     app::bind_keys(cx);
     app_menu::install(cx);
     media::lru::init(cx);
+    ui::chat::video_player::set_volume_hooks(ui::chat::video_player::VolumeHooks {
+        volume: ui::chat::voice_message::media_volume,
+        key_volume: ui::chat::voice_message::media_key_volume,
+        set_volume: ui::chat::voice_message::set_media_volume,
+        track_bubble: ui::chat::voice_message::track_bubble,
+        volume_control: ui::chat::voice_message::media_volume_control,
+    });
     theme::hot::watch(cx);
 }
 

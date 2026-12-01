@@ -9,10 +9,34 @@ use gpui::{
     Styled, Window, div, img, prelude::*, px, svg,
 };
 
-use crate::media::video_file::{self, Probe, Session, SessionSpec};
-use super::tk;
-use phoenix_chat_ui::frac_in;
-use crate::theme::{generated::global, generated::idx, z};
+use phoenix_media::video_file::{self, Probe, Session, SessionSpec};
+use crate::tk;
+use crate::frac_in;
+use phoenix_theme::{generated::global, generated::idx, z};
+
+pub struct VolumeHooks {
+    pub volume: fn(&App) -> f32,
+    pub key_volume: fn(&App, &SharedString) -> f32,
+    pub set_volume: fn(f32, &mut App),
+    pub track_bubble: fn(String, f32) -> AnyElement,
+    pub volume_control: fn(SharedString, String, f32, f32, &App) -> AnyElement,
+}
+
+static HOOKS: std::sync::OnceLock<VolumeHooks> = std::sync::OnceLock::new();
+
+pub fn set_volume_hooks(h: VolumeHooks) {
+    HOOKS.set(h).ok();
+}
+
+fn hooks() -> &'static VolumeHooks {
+    HOOKS.get_or_init(|| VolumeHooks {
+        volume: |_| 1.,
+        key_volume: |_, _| 1.,
+        set_volume: |_, _| {},
+        track_bubble: |_, _| div().into_any_element(),
+        volume_control: |_, _, _, _, _| div().into_any_element(),
+    })
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum State {
@@ -391,7 +415,7 @@ fn store(cx: &mut App) -> &mut Store {
 }
 
 fn volume(cx: &App) -> f32 {
-    cx.try_global::<Store>().and_then(|s| s.volume).unwrap_or_else(|| super::voice_message::media_volume(cx))
+    cx.try_global::<Store>().and_then(|s| s.volume).unwrap_or_else(|| (hooks().volume)(cx))
 }
 
 fn effective_volume(cx: &App, key: &SharedString) -> f32 {
@@ -400,7 +424,7 @@ fn effective_volume(cx: &App, key: &SharedString) -> f32 {
     if looped || st.is_some_and(|s| s.silent) {
         0.
     } else if !dvp_enabled() {
-        super::voice_message::media_key_volume(cx, &legacy_volume_key(key))
+        (hooks().key_volume)(cx, &legacy_volume_key(key))
     } else if st.is_some_and(|s| s.muted) {
         0.
     } else {
@@ -455,10 +479,10 @@ fn fetch(cx: &mut App, key: &SharedString) {
     let http = cx.http_client();
     cx.spawn(async move |cx| {
         let local = src.strip_prefix("local/").map(PathBuf::from);
-        let stream = crate::media::ytdlp::page(&src).map(str::to_owned);
+        let stream = phoenix_media::ytdlp::page(&src).map(str::to_owned);
         let path = match (local, stream) {
             (Some(p), _) => Some(p),
-            (None, Some(page)) => cx.background_spawn(async move { crate::media::ytdlp::stream_source(&page) }).await,
+            (None, Some(page)) => cx.background_spawn(async move { phoenix_media::ytdlp::stream_source(&page) }).await,
             (None, None) => {
                 use futures::AsyncReadExt;
                 let mut bytes = Vec::new();
@@ -491,7 +515,7 @@ fn fetch(cx: &mut App, key: &SharedString) {
                     p.state = State::Paused;
                 }
             }
-            if failed && let Some(page) = crate::media::ytdlp::page(&k).map(str::to_owned) {
+            if failed && let Some(page) = phoenix_media::ytdlp::page(&k).map(str::to_owned) {
                 if let Some(p) = store(cx).players.remove(&k) {
                     retire(cx, p.image);
                 }
@@ -645,7 +669,7 @@ fn set_volume(cx: &mut App, v: f32) {
     let st = store(cx);
     st.volume = Some(v);
     st.muted = v == 0.;
-    super::voice_message::set_media_volume(v, cx);
+    (hooks().set_volume)(v, cx);
     apply_volume(cx);
 }
 
@@ -768,7 +792,7 @@ fn frame_image(f: video_file::Frame) -> Option<Arc<RenderImage>> {
 
 fn tick(cx: &mut App) -> bool {
     let now = Instant::now();
-    let reduced = crate::ui::settings::effects::reduced_motion();
+    let reduced = phoenix_base::prefs::reduced_motion();
     let fullscreen = store(cx).fullscreen.clone();
     let keys: Vec<SharedString> = store(cx).players.keys().cloned().collect();
     let mut busy = fullscreen.is_some();
@@ -883,7 +907,7 @@ fn time_font(cx: &App) -> SharedString {
         ["Roboto", "Helvetica Neue", "Arial", "Arimo", "Liberation Sans"]
             .into_iter()
             .find(|f| names.iter().any(|n| n.as_str() == *f))
-            .map_or_else(|| SharedString::from(crate::fonts::ui_family()), SharedString::new_static)
+            .map_or_else(|| SharedString::from(phoenix_text::fonts::ui_family()), SharedString::new_static)
     })
     .clone()
 }
@@ -947,7 +971,7 @@ fn button(id: String, icon_path: SharedString, cfg: &Config, tip: SharedString) 
         .cursor_pointer()
         .hover(move |s| s.bg(Hsla { a: hover_bg.a * 0.55, ..hover_bg }).mt(z(-1.)).mb(z(1.)))
         .active(|s| s.mt(z(0.)).mb(z(0.)))
-        .tooltip(crate::ui::tooltip::tip(tip))
+        .tooltip(phoenix_ui_kit::tooltip::tip(tip))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(icon(icon_path, cfg.icon))
 }
@@ -1125,7 +1149,7 @@ fn time_tooltip(text: String, frac: f32, font: SharedString) -> AnyElement {
                         .bg(tk(idx::BACKGROUND_SCRIM_LIGHTBOX))
                         .border_1()
                         .border_color(tk(idx::OPACITY_BLURPLE_32))
-                        .shadow(crate::ui::inbox::shadow_high())
+                        .shadow(phoenix_ui_kit::shadow::shadow_high())
                         .font_family(font)
                         .text_size(z(12.))
                         .line_height(z(16.))
@@ -1208,7 +1232,7 @@ fn popout_surface() -> gpui::Div {
         .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
         .border_1()
         .border_color(tk(idx::OPACITY_BLURPLE_32))
-        .shadow(crate::ui::inbox::shadow_high())
+        .shadow(phoenix_ui_kit::shadow::shadow_high())
         .child(div().absolute().inset_0().rounded(z(global::RADIUS_MD)).bg(gpui::linear_gradient(
             135.,
             gpui::linear_color_stop(tk(idx::OPACITY_BLURPLE_16), 0.),
@@ -1244,14 +1268,14 @@ struct View {
     dragging: bool,
     fullscreen: bool,
     speed_open: bool,
-    viewer: Option<crate::media::ViewerImage>,
+    viewer: Option<phoenix_media::ViewerImage>,
     tiny: bool,
 }
 
 fn volume_group(v: &View, cx: &App) -> AnyElement {
     let key = v.key.clone();
     let vol = shown_volume(cx);
-    let tip = if vol == 0. { crate::t!("video.unmute") } else { crate::t!("video.mute") };
+    let tip = if vol == 0. { phoenix_i18n::t!("video.unmute") } else { phoenix_i18n::t!("video.mute") };
     let mute = button(format!("dvp-vol-{key}"), volume_icon_path(vol), &v.cfg, tip).on_click(|_, window, cx| {
         toggle_mute(cx);
         window.refresh();
@@ -1359,7 +1383,7 @@ fn speed_button(v: &View) -> AnyElement {
     let key = v.key.clone();
     let active = (v.rate - 1.).abs() > 1e-6;
     let badge = format!("{}x", v.rate);
-    let b = button(format!("dvp-speed-{key}"), crate::icons::path("media/speedometer"), &v.cfg, crate::t!("video.speed"))
+    let b = button(format!("dvp-speed-{key}"), phoenix_theme::icons::path("media/speedometer"), &v.cfg, phoenix_i18n::t!("video.speed"))
         .relative()
         .when(active, |d| {
             d.bg(tk(idx::OPACITY_BLURPLE_32)).child(
@@ -1462,7 +1486,7 @@ fn speed_popout(key: SharedString, rate: f64) -> AnyElement {
                         .line_height(z(20.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(tk(idx::TEXT_DEFAULT))
-                        .child(crate::t!("video.speed")),
+                        .child(phoenix_i18n::t!("video.speed")),
                 )
                 .child(div().relative().flex().children(marks)),
         )
@@ -1474,9 +1498,9 @@ fn controls(v: &View, cx: &App) -> AnyElement {
     let key = v.key.clone();
     let cfg = v.cfg;
     let (play_icon, tip) = match v.state {
-        State::Playing => (crate::icons::path("pause"), crate::t!("video.pause")),
-        State::Paused => (crate::icons::path("play"), crate::t!("video.play")),
-        State::Ended => (crate::icons::path("media/retry"), crate::t!("video.replay")),
+        State::Playing => (phoenix_theme::icons::path("pause"), phoenix_i18n::t!("video.pause")),
+        State::Paused => (phoenix_theme::icons::path("play"), phoenix_i18n::t!("video.play")),
+        State::Ended => (phoenix_theme::icons::path("media/retry"), phoenix_i18n::t!("video.replay")),
     };
     let k = key.clone();
     let play = button(format!("dvp-play-{key}"), play_icon, &cfg, tip).on_click(move |_, window, cx| {
@@ -1485,18 +1509,18 @@ fn controls(v: &View, cx: &App) -> AnyElement {
     });
     let (kb, kf) = (key.clone(), key.clone());
     let start = div().flex().items_center().gap(z(cfg.gap)).child(play).when(v.plan.skip, |d| {
-        d.child(button(format!("dvp-back-{key}"), "icons/dvp/seek-back.svg".into(), &cfg, crate::t!("video.rewind")).on_click(move |_, window, cx| {
+        d.child(button(format!("dvp-back-{key}"), "icons/dvp/seek-back.svg".into(), &cfg, phoenix_i18n::t!("video.rewind")).on_click(move |_, window, cx| {
             skip(cx, &kb, -10.);
             window.refresh();
         }))
-        .child(button(format!("dvp-fwd-{key}"), "icons/dvp/seek-forward.svg".into(), &cfg, crate::t!("video.skip")).on_click(move |_, window, cx| {
+        .child(button(format!("dvp-fwd-{key}"), "icons/dvp/seek-forward.svg".into(), &cfg, phoenix_i18n::t!("video.skip")).on_click(move |_, window, cx| {
             skip(cx, &kf, 10.);
             window.refresh();
         }))
     });
     let mid = div().flex_1().min_w_0().ml(z(cfg.gap)).flex().items_center().gap(z(cfg.mid_gap)).child(volume_group(v, cx)).child(duration_text(v, font));
     let kfs = key.clone();
-    let fs_icon = crate::icons::path(if v.fullscreen { "call/fullscreen-exit" } else { "call/fullscreen" });
+    let fs_icon = phoenix_theme::icons::path(if v.fullscreen { "call/fullscreen-exit" } else { "call/fullscreen" });
     let end = div()
         .ml_auto()
         .flex()
@@ -1507,12 +1531,12 @@ fn controls(v: &View, cx: &App) -> AnyElement {
         .when(v.plan.speed, |d| d.child(speed_button(v)))
         .when_some(v.viewer.clone().filter(|_| !v.tiny && !v.fullscreen), |d, viewer| {
             let k = key.clone();
-            d.child(button(format!("dvp-viewer-{key}"), crate::icons::path("media/window-top"), &cfg, crate::t!("video.open_viewer")).on_click(move |_, window, cx| {
+            d.child(button(format!("dvp-viewer-{key}"), phoenix_theme::icons::path("media/window-top"), &cfg, phoenix_i18n::t!("video.open_viewer")).on_click(move |_, window, cx| {
                 open_in_viewer(cx, &k, viewer.clone());
                 window.refresh();
             }))
         })
-        .child(button(format!("dvp-fs-{key}"), fs_icon, &cfg, crate::t!("video.fullscreen")).on_click(move |_, window, cx| {
+        .child(button(format!("dvp-fs-{key}"), fs_icon, &cfg, phoenix_i18n::t!("video.fullscreen")).on_click(move |_, window, cx| {
             let on = cx.try_global::<Store>().and_then(|s| s.fullscreen.clone()).is_none();
             set_fullscreen(cx, window, on.then(|| kfs.clone()));
         }));
@@ -1596,7 +1620,7 @@ fn play_pop(state: State, t: f32) -> AnyElement {
     let scale = if k < 0.1 { 1. } else { 1. + 0.5 * (k - 0.1) / 0.9 };
     let size = 48. * scale;
     let icon_px = 24. * scale;
-    let path = crate::icons::path(if state == State::Playing { "play" } else { "pause" });
+    let path = phoenix_theme::icons::path(if state == State::Playing { "play" } else { "pause" });
     div()
         .absolute()
         .inset_0()
@@ -1631,7 +1655,7 @@ fn inactive_button() -> AnyElement {
                 .bg(gpui::black())
                 .opacity(0.6)
                 .group_hover("dvp-inactive", |s| s.opacity(0.8))
-                .child(div().ml(z(1.)).mr(z(-1.)).child(icon(crate::icons::path("play"), 24.))),
+                .child(div().ml(z(1.)).mr(z(-1.)).child(icon(phoenix_theme::icons::path("play"), 24.))),
         )
         .into_any_element()
 }
@@ -1643,10 +1667,10 @@ fn spinner() -> AnyElement {
         .left(z(32.))
         .p(z(8.))
         .rounded(z(12.))
-        .bg(crate::theme::ca(0x00000073))
+        .bg(phoenix_theme::ca(0x00000073))
         .border_1()
-        .border_color(crate::theme::ca(0xffffff0d))
-        .child(crate::ui::spinner::wandering_cubes())
+        .border_color(phoenix_theme::ca(0xffffff0d))
+        .child(phoenix_ui_kit::spinner::wandering_cubes())
         .into_any_element()
 }
 
@@ -1702,7 +1726,7 @@ pub struct Spec {
     pub portrait: bool,
     pub width: f32,
     pub radius: f32,
-    pub viewer: Option<crate::media::ViewerImage>,
+    pub viewer: Option<phoenix_media::ViewerImage>,
 }
 
 fn view(cx: &App, key: &SharedString, cfg: Config, plan: Plan, fullscreen: bool) -> Option<View> {
@@ -1734,7 +1758,7 @@ fn frame_layer(cx: &App, key: &SharedString, poster: Option<SharedString>, activ
         (Some(i), _) if active => img(gpui::ImageSource::Render(i)).absolute().inset_0().size_full().rounded(z(radius)).object_fit(gpui::ObjectFit::Contain).into_any_element(),
         (_, Some(p)) => {
             let mut im = img(p);
-            if let Some(cache) = crate::media::lru::chat() {
+            if let Some(cache) = phoenix_media::lru::chat() {
                 im = im.image_cache(&cache);
             }
             im.absolute().inset_0().size_full().rounded(z(radius)).object_fit(gpui::ObjectFit::Cover).into_any_element()
@@ -1977,7 +2001,7 @@ fn legacy_button(id: String, icon_path: SharedString, tip: SharedString) -> gpui
         .p(z(4.))
         .cursor_pointer()
         .active(|s| s.mt(z(1.)).mb(z(-1.)))
-        .tooltip(crate::ui::tooltip::tip(tip))
+        .tooltip(phoenix_ui_kit::tooltip::tip(tip))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             svg()
@@ -2021,12 +2045,12 @@ struct LegacyBar {
 fn legacy_controls(b: LegacyBar, cx: &App) -> AnyElement {
     let key = b.key.clone();
     let (icon_name, tip) = match b.state {
-        State::Playing => ("pause", crate::t!("video.pause")),
-        State::Ended => ("media/replay", crate::t!("video.replay")),
-        State::Paused => ("play", crate::t!("video.play")),
+        State::Playing => ("pause", phoenix_i18n::t!("video.pause")),
+        State::Ended => ("media/replay", phoenix_i18n::t!("video.replay")),
+        State::Paused => ("play", phoenix_i18n::t!("video.play")),
     };
     let k = key.clone();
-    let play = legacy_button(format!("lvplay-{key}"), crate::icons::path(icon_name), tip).mr(z(8.)).on_click(move |_, window, cx| {
+    let play = legacy_button(format!("lvplay-{key}"), phoenix_theme::icons::path(icon_name), tip).mr(z(8.)).on_click(move |_, window, cx| {
         toggle(cx, &k);
         window.refresh();
     });
@@ -2037,7 +2061,7 @@ fn legacy_controls(b: LegacyBar, cx: &App) -> AnyElement {
         .m(z(4.))
         .h(z(12.))
         .flex()
-        .font_family(crate::theme::FONT_MONO())
+        .font_family(phoenix_text::fonts::mono_family())
         .text_size(z(12.))
         .line_height(z(12.))
         .font_weight(FontWeight::MEDIUM)
@@ -2050,7 +2074,7 @@ fn legacy_controls(b: LegacyBar, cx: &App) -> AnyElement {
         _ => 0.,
     };
     let bubble = match (if b.dragging { Some(frac) } else { b.hover }, b.duration) {
-        (Some(f), Some(d)) => Some(super::voice_message::track_bubble(legacy_time(Some(f64::from(f) * d)), f)),
+        (Some(f), Some(d)) => Some((hooks().track_bubble)(legacy_time(Some(f64::from(f) * d)), f)),
         _ => None,
     };
     let track = div()
@@ -2075,10 +2099,10 @@ fn legacy_controls(b: LegacyBar, cx: &App) -> AnyElement {
             .size_full(),
         )
         .child(div().absolute().left_0().right_0().top(z(13.)).children(bubble));
-    let volume = super::voice_message::media_volume_control(legacy_volume_key(&key), format!("lv{key}"), 32., 24., cx);
+    let volume = (hooks().volume_control)(legacy_volume_key(&key), format!("lv{key}"), 32., 24., cx);
     let kfs = key.clone();
-    let fs_icon = crate::icons::path(if b.fullscreen { "call/fullscreen-exit" } else { "call/fullscreen" });
-    let fullscreen = legacy_button(format!("lvfs-{key}"), fs_icon, crate::t!("video.fullscreen")).rounded(z(8.)).on_click(move |_, window, cx| {
+    let fs_icon = phoenix_theme::icons::path(if b.fullscreen { "call/fullscreen-exit" } else { "call/fullscreen" });
+    let fullscreen = legacy_button(format!("lvfs-{key}"), fs_icon, phoenix_i18n::t!("video.fullscreen")).rounded(z(8.)).on_click(move |_, window, cx| {
         let on = cx.try_global::<Store>().and_then(|s| s.fullscreen.clone()).is_none();
         set_fullscreen(cx, window, on.then(|| kfs.clone()));
     });
@@ -2104,7 +2128,7 @@ fn legacy_controls(b: LegacyBar, cx: &App) -> AnyElement {
 fn legacy_pop(state: State, t: f32) -> AnyElement {
     let opacity = 0.8 * (if t < 200. { t / 200. } else { (1. - (t - 200.) / 200.).max(0.) });
     let scale = 1. + 1.5 * Spring::free(200., 80., t / 1000.);
-    let path = crate::icons::path(if state == State::Playing { "play" } else { "pause" });
+    let path = phoenix_theme::icons::path(if state == State::Playing { "play" } else { "pause" });
     div()
         .absolute()
         .inset_0()
@@ -2241,7 +2265,7 @@ pub fn viewer_key(key: &str) -> SharedString {
     format!("viewer:{key}").into()
 }
 
-pub fn open_in_viewer(cx: &mut App, key: &SharedString, mut viewer: crate::media::ViewerImage) {
+pub fn open_in_viewer(cx: &mut App, key: &SharedString, mut viewer: phoenix_media::ViewerImage) {
     let Some(p) = cx.try_global::<Store>().and_then(|s| s.players.get(key)) else { return };
     let (src, at) = (p.src.clone(), if p.state == State::Ended { 0. } else { p.current() });
     if p.state == State::Playing {
@@ -2254,7 +2278,7 @@ pub fn open_in_viewer(cx: &mut App, key: &SharedString, mut viewer: crate::media
     player.clicked = true;
     store(cx).players.insert(vk.clone(), player);
     viewer.video = Some(key.clone());
-    crate::media::open_viewer(viewer, cx);
+    phoenix_media::open_viewer(viewer, cx);
     set_state(cx, &vk, State::Playing, false);
     fetch(cx, &vk);
 }

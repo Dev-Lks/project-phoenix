@@ -6572,12 +6572,16 @@ dependencies = [
 name = "phoenix-chat-ui"
 version = "0.1.0-beta.3"
 dependencies = [
+ "futures",
  "gpui-pre",
  "image",
+ "phoenix-base",
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-model",
+ "phoenix-text",
  "phoenix-theme",
+ "phoenix-ui-kit",
  "url",
 ]
 
@@ -6703,6 +6707,7 @@ dependencies = [
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-model",
+ "phoenix-text",
  "phoenix-theme",
  "serde_json",
  "unicode-bidi",

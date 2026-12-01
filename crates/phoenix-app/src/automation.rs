@@ -12,35 +12,7 @@ pub fn enabled() -> bool {
     phoenix_api::rest::guard::automation_session()
 }
 
-thread_local! {
-    static TAGS: std::cell::RefCell<Vec<(String, gpui::Bounds<gpui::Pixels>)>> = const { std::cell::RefCell::new(Vec::new()) };
-    static TEXTS: std::cell::RefCell<std::collections::HashMap<String, String>> = std::cell::RefCell::new(std::collections::HashMap::new());
-}
-
-pub trait Tag: gpui::ParentElement + Sized {
-    fn tag(self, id: impl FnOnce() -> String) -> Self {
-        if !enabled() {
-            return self;
-        }
-        use gpui::Styled as _;
-        let id = id();
-        self.child(gpui::canvas(move |b, _, _| TAGS.with(|t| t.borrow_mut().push((id, b))), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
-    }
-}
-
-impl<T: gpui::ParentElement> Tag for T {}
-
-pub fn note_text(id: &str, text: &str) {
-    TEXTS.with(|t| t.borrow_mut().insert(id.to_owned(), text.to_owned()));
-}
-
-pub fn text_of(id: &str) -> Option<String> {
-    TEXTS.with(|t| t.borrow().get(id).cloned())
-}
-
-pub fn tags() -> Vec<(String, gpui::Bounds<gpui::Pixels>)> {
-    TAGS.with(|t| t.borrow().clone())
-}
+pub use phoenix_ui_kit::tag::{Tag, note_text, tags, text_of};
 
 const FRAMES_KEPT: usize = 120;
 
@@ -50,8 +22,7 @@ pub fn frame() {
     if !enabled() {
         return;
     }
-    TAGS.with(|t| t.borrow_mut().clear());
-    TEXTS.with(|t| t.borrow_mut().clear());
+    phoenix_ui_kit::tag::clear();
     let mut f = FRAMES.lock().unwrap_or_else(|e| e.into_inner());
     if f.len() >= FRAMES_KEPT {
         f.remove(0);

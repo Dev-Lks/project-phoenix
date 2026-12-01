@@ -13,7 +13,7 @@ use crate::{
     model::{Id, Message},
     theme::{
         Palette, c,
-        generated::{Shadow, idx, shadow},
+        generated::idx,
         m, space, tok,
     },
     ui::{avatar, context_menu::MenuItem, home::data::RelationshipKind},
@@ -574,46 +574,7 @@ fn tk(i: usize) -> gpui::Hsla {
     c(tok(i))
 }
 
-fn shadow_tok(t: &[&[Shadow]; 4]) -> Vec<gpui::BoxShadow> {
-    let ix = match crate::theme::active() {
-        crate::ui::settings::AppTheme::Dark => 0,
-        crate::ui::settings::AppTheme::Light => 1,
-        crate::ui::settings::AppTheme::Ash => 2,
-        crate::ui::settings::AppTheme::Onyx => 3,
-    };
-    t[ix]
-        .iter()
-        .map(|s| gpui::BoxShadow {
-            color: gpui::rgba(s.color).into(),
-            offset: gpui::point(z(s.x), z(s.y)),
-            blur_radius: z(s.blur),
-            spread_radius: z(s.spread),
-            inset: s.inset,
-        })
-        .collect()
-}
-
-pub fn low_shadow() -> Vec<gpui::BoxShadow> {
-    shadow_tok(&shadow::SHADOW_LOW)
-}
-
-pub fn shadow_medium() -> Vec<gpui::BoxShadow> {
-    shadow_tok(&shadow::SHADOW_MEDIUM)
-}
-
-pub fn shadow_high() -> Vec<gpui::BoxShadow> {
-    shadow_tok(&shadow::SHADOW_HIGH)
-}
-
-pub fn shadow_border() -> Vec<gpui::BoxShadow> {
-    shadow_tok(&shadow::SHADOW_BORDER)
-}
-
-pub fn popout_shadow() -> Vec<gpui::BoxShadow> {
-    let mut v = shadow_tok(&shadow::SHADOW_BORDER);
-    v.extend(shadow_tok(&shadow::SHADOW_HIGH));
-    v
-}
+pub use phoenix_ui_kit::shadow::{low_shadow, popout_shadow, shadow_border, shadow_high, shadow_medium};
 
 fn named(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
     gpui::svg().path(crate::icons::path(name)).size(z(size)).flex_none().text_color(color)
@@ -788,7 +749,7 @@ fn demo_menu(rows: Vec<gpui::Div>) -> gpui::Div {
         .border_1()
         .border_color(tk(idx::BORDER_SUBTLE))
         .bg(tk(idx::BACKGROUND_SURFACE_HIGHEST))
-        .shadow(shadow_tok(&shadow::SHADOW_HIGH))
+        .shadow(shadow_high())
         .flex()
         .flex_col()
         .children(rows)
@@ -1492,7 +1453,7 @@ fn filter_menu(i: &crate::commands::state::InboxState, cx: &mut Context<PhoenixA
         .border_1()
         .border_color(tk(idx::BORDER_SUBTLE))
         .bg(tk(idx::BACKGROUND_SURFACE_HIGHER))
-        .shadow(shadow_tok(&shadow::SHADOW_HIGH))
+        .shadow(shadow_high())
         .occlude()
         .flex()
         .flex_col()

@@ -1,4 +1,4 @@
-use crate::theme::z;
+use phoenix_theme::z;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{App, Div, FocusHandle, InteractiveElement, KeyDownEvent, ParentElement, Stateful, Styled, Window, div, rgb};
 use std::cell::{Cell, RefCell};

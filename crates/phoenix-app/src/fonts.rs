@@ -107,8 +107,8 @@ mod tests {
         let mut bad = Vec::new();
         walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut bad);
         assert!(bad.is_empty(), "use fonts::ui_family / mono_family / display_family: {bad:?}");
-        let tip = include_str!("ui/tooltip.rs");
-        assert!(tip.contains("crate::fonts::ui_root(div())"), "window-level tooltips are laid out outside the app root");
+        let tip = include_str!("../../phoenix-ui-kit/src/tooltip.rs");
+        assert!(tip.contains("phoenix_text::fonts::ui_root(div())"), "window-level tooltips are laid out outside the app root");
         let popout = include_str!("ui/call_popout.rs");
         assert!(popout.contains("crate::fonts::ui_root(div())"), "the call popout is its own window");
     }
