@@ -660,6 +660,14 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         PhoenixApp::create_channel(self, guild, parent, kind, name, private, members, cx);
     }
 
+    fn save_nickname(&mut self, cx: &mut Context<Self>) {
+        PhoenixApp::save_nickname(self, cx);
+    }
+
+    fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::confirm_block(self, user, cx);
+    }
+
     fn open_emoji_field(&mut self, field: phoenix_modals_ui::host::Field, window: &mut Window, cx: &mut Context<Self>) {
         crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::Field(field), window, cx);
     }
