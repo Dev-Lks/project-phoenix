@@ -8,7 +8,7 @@ use crate::{
 };
 
 pub use phoenix_settings_ui::view::{
-    SettingsViewHost, go_to_page, profiles, render, reset_nav, select_page, slider, theme_card,
+    SettingsViewHost, go_to_page, render, reset_nav, select_page,
 };
 use phoenix_settings_ui::blocks::query;
 use phoenix_settings_ui::view::{divider, field_row, filtered, secondary};

@@ -17,6 +17,7 @@ pub mod host;
 pub mod keybinds_view;
 pub mod nested;
 pub mod nitro;
+pub mod pages;
 pub mod platforms;
 pub mod privacy_notifications;
 pub mod profile_activity;

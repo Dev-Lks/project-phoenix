@@ -62,9 +62,7 @@ pub fn sync(app: &PhoenixApp, cx: &mut App) {
     }
 }
 
-pub fn effective_reduced_motion(local: &crate::ui::settings::LocalPrefs, os: bool) -> bool {
-    if local.flag("motion-sync", true) { os } else { local.reduced_motion }
-}
+pub use phoenix_settings_ui::pages::effective_reduced_motion;
 
 #[cfg(test)]
 mod tests {
