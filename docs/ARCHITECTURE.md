@@ -213,9 +213,9 @@ Depends on: `phoenix-api`, `phoenix-base`, `phoenix-model`, `phoenix-text`, `pho
 
 ### `phoenix-home-ui`
 
-Home views (friends, DM home, shop, quests, Nitro, discovery). For now it holds the navigation state and the add-friend form; the views are still in phoenix-app. About 400 lines. Main modules: `state.rs` (`NavState`), `add_friend.rs`.
+Home views (friends, DM home, shop, quests, Nitro, discovery): navigation state, friends model and widgets, the Active Now column (`FriendsHost`), the Nitro page (`HomeHost`), discovery and app launcher views. About 3200 lines. Main modules: `state.rs`, `host.rs`, `friends/`, `nitro/`.
 
-Depends on: `phoenix-backend`, `phoenix-i18n`, `phoenix-model`. Used by: `phoenix-app`, `phoenix-discord`. Zone: Home. [README](../crates/phoenix-home-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-discord`. Zone: Home. [README](../crates/phoenix-home-ui/README.md)
 
 ### `phoenix-host`
 

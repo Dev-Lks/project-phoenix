@@ -1,7 +1,15 @@
 use gpui::{AnyElement, App, Context, SharedString};
-use phoenix_home_ui::{host::HomeHost, nitro::model::Cta, state::HomeView};
+use phoenix_home_ui::{
+    host::{FriendsHost, HomeHost},
+    nitro::model::Cta,
+    state::{HomeView, NavState},
+};
 
-use crate::app::PhoenixApp;
+use crate::{
+    app::PhoenixApp,
+    model::{ChannelKind, Id, User},
+    presence::Activity,
+};
 
 fn nitro_sku() -> u64 {
     crate::ui::extra_menus::NITRO_SKU.parse().unwrap_or_default()
@@ -47,5 +55,107 @@ impl HomeHost for PhoenixApp {
 
     fn gifv(key: SharedString, src: SharedString, plays: bool, cx: &App) -> AnyElement {
         crate::ui::chat::video_player::gifv(key, src, SharedString::default(), plays, cx)
+    }
+}
+
+impl FriendsHost for PhoenixApp {
+    fn home_nav(&self) -> &NavState {
+        &self.nav
+    }
+
+    fn known_user(&self, id: Id) -> Option<&User> {
+        self.users.get(&id)
+    }
+
+    fn all_activities(&self) -> Box<dyn Iterator<Item = (Id, &[Activity])> + '_> {
+        Box::new(self.people.activities.iter().map(|(u, a)| (*u, a.as_slice())))
+    }
+
+    fn voice_channel_of(&self, user: Id) -> Option<Id> {
+        self.channels
+            .values()
+            .filter(|c| {
+                matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage)
+                    && c.voice_users.contains(&user)
+                    && c.guild.and_then(|g| self.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.afk_channel != Some(c.id))
+            })
+            .map(|c| c.id)
+            .min_by_key(|i| i.0)
+    }
+
+    fn open_dm_with(&mut self, user: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_dm_with(self, user, cx);
+    }
+
+    fn select_guild(&mut self, guild: Option<Id>, cx: &mut Context<Self>) {
+        PhoenixApp::select_guild(self, guild, cx);
+    }
+
+    fn select_channel(&mut self, channel: Id, cx: &mut Context<Self>) {
+        PhoenixApp::select_channel(self, channel, cx);
+    }
+
+    fn stream_key_in(&self, owner: Id) -> Option<String> {
+        crate::ui::call_view::stream_key_in(self, owner)
+    }
+
+    fn fetch_stream_preview(&self, key: String, cx: &mut App) {
+        crate::ui::voice_row::fetch_preview(self, key, cx);
+    }
+
+    fn stream_preview_allowed(&self, key: &str) -> bool {
+        crate::ui::voice_row::preview_allowed(self, key)
+    }
+
+    fn watch_stream_from_sidebar(&mut self, key: String, cx: &mut Context<Self>) {
+        crate::ui::voice_row::watch_from_sidebar(self, key, cx);
+    }
+
+    fn stream_preview_url(key: &str) -> Option<SharedString> {
+        crate::ui::voice_row::preview_url(key)
+    }
+
+    fn stream_preview_loading(key: &str) -> bool {
+        crate::ui::voice_row::preview_loading(key)
+    }
+
+    fn watching_stream(key: &str) -> bool {
+        crate::voice::call::watching(key)
+    }
+
+    fn stream_empty_preview(light: bool) -> &'static str {
+        crate::ui::call_view::stream_empty_preview(light)
+    }
+
+    fn active_now_width() -> f32 {
+        let vw = crate::ui::title_bar::viewport_w_css();
+        if vw <= 0. {
+            return 360.;
+        }
+        crate::ui::title_bar::active_now_w(vw - crate::theme::m::SERVER_BAR_W - crate::ui::sidebar_resize::width())
+    }
+
+    fn deco_source(user: Option<&User>) -> Option<SharedString> {
+        crate::ui::avatar_deco::source(user, None)
+    }
+
+    fn now() -> i64 {
+        crate::mock::now()
+    }
+
+    fn since_short(start_ms: i64, now_s: i64) -> String {
+        crate::ui::members::since_short(start_ms, now_s)
+    }
+
+    fn elapsed(start_ms: i64, now_s: i64) -> String {
+        crate::ui::members::elapsed(start_ms, now_s)
+    }
+
+    fn connection_icon(kind: &str) -> Option<(String, bool)> {
+        crate::ui::settings::art::connection_icon(kind)
+    }
+
+    fn mana_button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>, primary: bool, md: bool) -> gpui::Stateful<gpui::Div> {
+        crate::ui::profile::mana_button(id, label, primary, md)
     }
 }

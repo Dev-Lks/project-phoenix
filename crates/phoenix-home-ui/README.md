@@ -1,19 +1,22 @@
 # phoenix-home-ui
 
-Home views (friends, DM home, shop, quests, Nitro, discovery). For now it holds the navigation state and the add-friend form; the views are still in phoenix-app.
+Home views: friends, DM home, shop, quests, Nitro, discovery. It holds the navigation state, the friends data model, the add-friend form, the Nitro page, the Active Now column and the discovery/app launcher views. The rest of the friends page (header, list, add-friend panel) and the message requests page are still in phoenix-app.
 
 ## Contents
 
-`state.rs` (`NavState`), `add_friend.rs`.
+- `state.rs`: `NavState`, tabs, overlays.
+- `host.rs`: `HomeHost` (Nitro page) and `FriendsHost` (Active Now column), both on top of `AppHost`, implemented by `PhoenixApp` in `ui/home/home_host.rs`.
+- `friends/`: `model` (filters, ordering, Active Now cards), `parts` (leaf widgets), `active_now` (the Active Now column, generic over `H: FriendsHost`), unit tests.
+- `nitro/`, `requests/`, `add_friend.rs`, `discovery*.rs`, `app_launcher*.rs`.
 
 ## Dependencies
 
-- Uses: `phoenix-backend`, `phoenix-i18n`, `phoenix-model`.
+- Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
 - Used by: `phoenix-app`, `phoenix-discord`.
 
 ## Testing
 
-Has unit tests next to the code. Builds and tests go through the integrator (`phoenix-submit`), not a local cargo run. The crate's own tests are `cargo test -p phoenix-home-ui`.
+Unit tests live next to the code (`friends/tests.rs`). Run `cargo test -p phoenix-home-ui`.
 
 ## Owner zone
 
