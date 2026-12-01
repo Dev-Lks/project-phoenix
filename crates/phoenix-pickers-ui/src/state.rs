@@ -127,3 +127,19 @@ impl Default for SoundboardState {
         }
     }
 }
+
+pub fn placeholder(tab: Tab, reaction: bool, burst: bool) -> SharedString {
+    match tab {
+        Tab::Gif => phoenix_i18n::t!("picker.search_klipy"),
+        Tab::Sticker => phoenix_i18n::t!("picker.search_stickers"),
+        Tab::Emoji => phoenix_i18n::t(placeholder_key(reaction, burst), &[]),
+    }
+}
+
+pub fn placeholder_key(reaction: bool, burst: bool) -> &'static str {
+    match (reaction, burst) {
+        (true, true) => "picker.search_super_reaction",
+        (true, false) => "picker.search_reaction",
+        _ => "picker.search_emoji",
+    }
+}

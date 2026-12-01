@@ -142,21 +142,7 @@ pub fn open(app: &mut PhoenixApp, tab: Tab, target: EmojiTarget, window: &mut Wi
     cx.notify();
 }
 
-pub(crate) fn placeholder(tab: Tab, reaction: bool, burst: bool) -> SharedString {
-    match tab {
-        Tab::Gif => crate::t!("picker.search_klipy"),
-        Tab::Sticker => crate::t!("picker.search_stickers"),
-        Tab::Emoji => crate::t!(placeholder_key(reaction, burst)),
-    }
-}
-
-fn placeholder_key(reaction: bool, burst: bool) -> &'static str {
-    match (reaction, burst) {
-        (true, true) => "picker.search_super_reaction",
-        (true, false) => "picker.search_reaction",
-        _ => "picker.search_emoji",
-    }
-}
+pub(crate) use phoenix_pickers_ui::state::{placeholder, placeholder_key};
 
 fn switch_tab(app: &mut PhoenixApp, tab: Tab, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     let Some(op) = cx.global_mut::<Pickers>().open.as_mut() else { return };

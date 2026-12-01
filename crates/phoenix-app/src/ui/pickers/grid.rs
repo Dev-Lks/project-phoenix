@@ -176,24 +176,11 @@ pub fn render_body(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElemen
 }
 
 
-const BURST_EDU_KEY: &str = "super_reaction_toggle_education";
-const BURST_EDU_DELAY: std::time::Duration = std::time::Duration::from_millis(200);
-
-thread_local! {
-    static BURST_SPIN: std::cell::Cell<Option<(std::time::Instant, bool)>> = const { std::cell::Cell::new(None) };
-    static BURST_EDU: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
-}
-
-pub fn reset_burst_education() {
-    BURST_EDU.with(|e| e.set(None));
-}
-
-
 fn start_burst_education(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    if !app.backend.has_premium() || app.prefs.local.flag(BURST_EDU_KEY, false) || BURST_EDU.with(|e| e.get()).is_some() {
+    if !app.backend.has_premium() || app.prefs.local.flag(BURST_EDU_KEY, false) || burst_education_started() {
         return;
     }
-    BURST_EDU.with(|e| e.set(Some(std::time::Instant::now())));
+    begin_burst_education();
     cx.spawn(async move |this, cx| {
         let _ = this.update(cx, |a, _| {
             a.prefs.local.ui.insert(BURST_EDU_KEY.into(), 1);
@@ -209,108 +196,8 @@ fn start_burst_education(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 pub fn burst_toggle(app: &PhoenixApp, on: bool, room_above: bool, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
     start_burst_education(app, cx);
     let premium = app.backend.has_premium();
-    let now = std::time::Instant::now();
-    let edu = BURST_EDU.with(|e| e.get()).is_some_and(|at| now.saturating_duration_since(at) >= BURST_EDU_DELAY);
-    let label = burst_label(on, premium, edu);
     let reduced = crate::ui::settings::effects::reduced_motion();
-    let (angle, moving) = if reduced { (0., false) } else { burst_angle(BURST_SPIN.with(|s| s.get()), now) };
-    if moving {
-        window.request_animation_frame();
-    }
-    let fg = if on { gpui::white() } else { tk(idx::TEXT_DEFAULT) };
-    let button = div()
-        .id("burst-toggle")
-        .flex_none()
-        .size(px(32.))
-        .p(px(6.))
-        .rounded(px(crate::theme::generated::global::RADIUS_LG))
-        .overflow_hidden()
-        .cursor_pointer()
-        .bg(tk(if on { idx::BRAND_500 } else { idx::BACKGROUND_BASE_LOWEST }))
-        .text_color(fg)
-        .when(!edu, |d| d.tooltip(crate::ui::tooltip::tip(label)))
-        .on_click(cx.listener(|_, _, window, cx| {
-            let mut was = None;
-            if let Some(op) = cx.global_mut::<Pickers>().open.as_mut() {
-                was = Some((op.burst, op.input.clone()));
-                op.burst = !op.burst;
-            }
-            if let Some((was, input)) = was {
-                BURST_SPIN.with(|s| s.set(Some((std::time::Instant::now(), !was))));
-                input.update(cx, |s, cx| s.set_placeholder(super::placeholder(super::Tab::Emoji, true, !was), window, cx));
-            }
-            reset_burst_education();
-            cx.notify();
-        }))
-        .child(
-            gpui::svg()
-                .path(crate::icons::path("super-reaction"))
-                .size(px(20.))
-                .text_color(fg)
-                .with_transformation(gpui::Transformation::rotate(gpui::radians(angle))),
-        );
-    div().relative().flex_none().child(button).when(edu, |d| d.child(education_tip(room_above))).into_any_element()
-}
-
-pub fn tone_button(cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let p = cx.global::<Pickers>();
-    let tone = p.prefs.tone;
-    let open = p.open.as_ref().is_some_and(|o| o.tone_open);
-    let mut el = div().relative().size(px(38.)).flex_none().child(
-        div()
-            .id("tone-button")
-            .size(px(38.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(4.))
-            .cursor_pointer()
-            .on_click(cx.listener(|_, _, _, cx| {
-                if let Some(op) = cx.global_mut::<Pickers>().open.as_mut() {
-                    op.tone_open = !op.tone_open;
-                }
-                cx.notify();
-            }))
-            .child(emoji_element(&emoji::with_tone(emoji::TONE_PREVIEW, tone), 24.)),
-    );
-    if open {
-        let mut menu = div()
-            .absolute()
-            .top(px(-1.))
-            .right(px(-1.))
-            .w(px(40.))
-            .rounded(px(4.))
-            .bg(tk(idx::BACKGROUND_SURFACE_HIGHER))
-            .border_1()
-            .border_color(tk(idx::BORDER_SUBTLE))
-            .flex()
-            .flex_col();
-        let order = std::iter::once(tone).chain((0..=5u8).filter(move |t| *t != tone));
-        for t in order {
-            menu = menu.child(
-                div()
-                    .id(("tone", t as usize))
-                    .size(px(38.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(4.))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        let p = cx.global_mut::<Pickers>();
-                        p.prefs.set_tone(t);
-                        if let Some(op) = p.open.as_mut() {
-                            op.tone_open = false;
-                        }
-                        cx.notify();
-                    }))
-                    .child(emoji_element(&emoji::with_tone(emoji::TONE_PREVIEW, t), 24.)),
-            );
-        }
-        el = el.child(gpui::deferred(menu).with_priority(1));
-    }
-    el.into_any_element()
+    phoenix_pickers_ui::grid::burst_toggle(premium, on, room_above, reduced, window, cx)
 }
 
 #[cfg(test)]
