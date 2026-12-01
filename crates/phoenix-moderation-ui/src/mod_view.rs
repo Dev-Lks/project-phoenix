@@ -211,3 +211,69 @@ pub fn tab_index(t: Tab) -> usize {
 pub fn history_pages(total: u32) -> u32 {
     total.div_ceil(HISTORY_PAGE).max(1)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn role(id: u64, position: i32, permissions: u64) -> RoleInfo {
+        RoleInfo { id: Id(id), name: SharedString::from(format!("r{id}")), color: None, position, permissions }
+    }
+
+    #[test]
+    fn member_and_roles_parse() {
+        let m = parse_member(&json!({
+            "nick": "Nyx", "joined_at": "2025-01-02T03:04:05.000000+00:00", "roles": ["5", "6"], "flags": 2, "pending": false,
+            "communication_disabled_until": "2030-01-01T00:00:00+00:00", "unusual_dm_activity_until": null
+        }));
+        assert_eq!(m.nick.as_deref(), Some("Nyx"));
+        assert_eq!(m.roles, vec![Id(5), Id(6)]);
+        assert_eq!(m.joined_at, Some(1_735_787_045));
+        assert_eq!(m.timeout_until, Some(1_893_456_000));
+        assert_eq!(m.unusual_dm_until, None);
+        let r = parse_roles(&json!([{ "id": "5", "name": "Mod", "color": 0, "colors": { "primary_color": 16711680 }, "position": 3, "permissions": "1099511627782" }]));
+        assert_eq!(r[0].color, Some(0xFF0000));
+        assert_eq!(r[0].permissions, (1 << 40) | 6);
+    }
+
+    #[test]
+    fn supplemental_join_source() {
+        let v = json!([{ "user_id": "7", "join_source_type": 0, "source_invite_code": "abc", "inviter_id": "9" }]);
+        assert_eq!(parse_supplemental(&v, Id(7)), Some(JoinInfo { source_type: Some(5), invite_code: Some("abc".into()), inviter: Some(Id(9)) }));
+        assert_eq!(parse_supplemental(&v, Id(8)), None);
+    }
+
+    #[test]
+    fn hierarchy_and_rules_gate() {
+        let roles = vec![role(5, 3, 0), role(6, 2, 0)];
+        assert!(outranks(&roles, &[Id(5)], false, &[Id(6)], false));
+        assert!(!outranks(&roles, &[Id(6)], false, &[Id(5)], false));
+        assert!(!outranks(&roles, &[Id(5)], true, &[], true));
+        assert!(outranks(&roles, &[], true, &[Id(5)], false));
+        let m = MemberInfo { pending: Some(true), ..Default::default() };
+        assert_eq!(rules_state(&[], &m), None);
+        let gate = vec!["MEMBER_VERIFICATION_GATE_ENABLED".to_string()];
+        assert_eq!(rules_state(&gate, &m), Some(false));
+        assert_eq!(rules_state(&gate, &MemberInfo { flags: 2, ..m.clone() }), Some(true));
+        assert_eq!(rules_state(&gate, &MemberInfo { pending: Some(false), ..m }), Some(true));
+    }
+
+    #[test]
+    fn panel_slide_follows_the_default_spring() {
+        assert!((spring(0.) - 1.).abs() < 1e-6);
+        assert!(spring(0.1) > 0. && spring(0.1) < 1.);
+        assert!(spring(0.2) < spring(0.1));
+        assert!(!spring_done(0.2));
+        assert!(spring_done(0.9));
+        assert!(spring_done(SPRING_MAX_SECS));
+        let d = AREA_W + SLIDE_GAP;
+        assert_eq!(slide_offsets(1., true), (d, 0.));
+        assert_eq!(slide_offsets(0., true), (0., -d));
+        assert_eq!(slide_offsets(1., false), (-d, 0.));
+        assert_eq!(slide_offsets(0., false), (0., d));
+        assert_eq!(history_pages(0), 1);
+        assert_eq!(history_pages(25), 1);
+        assert_eq!(history_pages(26), 2);
+    }
+}

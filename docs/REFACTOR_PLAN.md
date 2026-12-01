@@ -177,11 +177,10 @@ Tests that only exercise code already in another crate move next to that code (b
 | `ui/home/friends.rs` activity cards, affinity order | 20 | H1 (phoenix-home-ui) |
 | `ui/shop_page.rs` storefront feed, tabs, prices, countdown | 18 | H1 / shop |
 | `ui/channel_unread_bar.rs` unread pills walk | 15 | H1 (phoenix-nav-ui) |
-| `ui/chat/system.rs` system message texts | 15 | C3 (phoenix-chat-ui) |
 | `ui/modals/server_settings/{access,roles,people,mod}.rs` | 50 | M3 (phoenix-modals-ui) |
 | `voice/call.rs` call manager state machine | 23 | V (phoenix-voice-ui / backend voice) |
 | `commands/state.rs` gateway reducers (voice states, polls, unread bar) | 8 | B (phoenix-backend reducers) |
-| `ui/join_flow.rs` onboarding parse, steps, lurking | 10 | M2 |
+| `ui/join_flow.rs` lurking and NSFW acceptance state | 1 | M2 |
 | `ui/discovery.rs` parsers, request paths, layout widths | 12 | H1 |
 | `presence.rs` badge catalog, activities, list rows | 7 | phoenix-profile-ui / backend presence |
 | `ui/quests_page.rs`, `ui/quest_bar.rs` quest parse and bar state | 13 | H1 |
@@ -191,5 +190,7 @@ Tests that only exercise code already in another crate move next to that code (b
 | `ui/a11y.rs` label builders, `ui/settings/nested.rs`, `ui/settings/profile_editor.rs` | 19 | ui-kit / S1 |
 | `keybinds.rs`, `actions/pins.rs`, `ui/game_mention.rs`, `ui/settings/authorized_apps.rs` (app-side state helpers) | 9 | A1 |
 | `actions/guard.rs` exec tests (`request_with` through `phoenix-discord`) | 4 | phoenix-discord (needs tokio `net`/`io-util` dev-deps) |
+
+Moved in batch 3: `ui/chat/system.rs` (15) to phoenix-chat-ui, and `ui/join_flow.rs` (9), `ui/mod_view.rs` (4) and `ui/member_application.rs` (2) to phoenix-moderation-ui. `ui/mod_view.rs` keeps 2 tests on `mod_chips` and `search_request`.
 
 Tests that read the app tree (`fonts.rs`, `actions/guard.rs` examples scan, `ui/*_tests.rs`, `include_str!` checks) stay in phoenix-app.

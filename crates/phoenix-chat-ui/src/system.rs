@@ -473,3 +473,297 @@ pub fn poll_field<'a>(msg: &'a Message, name: &str) -> Option<&'a str> {
 pub fn truncate_question(q: &str) -> String {
     if q.chars().count() > 50 { q.chars().take(49).collect::<String>() + "\u{2026}" } else { q.to_string() }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plain(g: &Generic) -> String {
+        g.segs
+            .iter()
+            .map(|s| match s {
+                Seg::Text(t) => t.clone(),
+                Seg::Author => "@U".into(),
+                Seg::Strong(t) => format!("**{t}**"),
+                Seg::Name(t) => format!("<{t}>"),
+                Seg::Link(i, t) => format!("[{i}:{t}]"),
+            })
+            .collect::<String>()
+            .replace('\u{a0}', " ")
+    }
+
+    fn sys_gen(code: &str, type_id: u8, content: &str) -> Generic {
+        generic_in(code, &SysCtx { type_id, content, guild_name: Some("Aperture"), ..Default::default() }).unwrap()
+    }
+
+    #[test]
+    fn template_parser_keeps_user_text_literal() {
+        let v = vec![("c", "**{g}** [x] <y>".to_string()), ("g", "G".to_string())];
+        assert_eq!(
+            parse_template("{u} a: **{c}** [{g}] <{c}>", &v),
+            vec![
+                Seg::Author,
+                Seg::Text(" a: ".into()),
+                Seg::Strong("**{g}** [x] <y>".into()),
+                Seg::Text(" ".into()),
+                Seg::Link(0, "G".into()),
+                Seg::Text(" ".into()),
+                Seg::Name("**{g}** [x] <y>".into()),
+            ]
+        );
+        assert_eq!(split_words("a b\u{a0}: c"), vec!["a ", "b\u{a0}: ", "c"]);
+        assert_eq!(split_punct("الآن. ".into()), vec!["الآن", ".", " "]);
+        assert_eq!(split_punct(". ".into()), vec![".", " "]);
+        assert_eq!(split_punct("تتم".into()), vec!["تتم"]);
+    }
+
+    #[test]
+    fn channel_and_group_renames_follow_the_client() {
+        let g = sys_gen("fr", 4, "général");
+        assert_eq!(g.icon, SysIcon::Named("chat/edit", 12., None));
+        assert_eq!(plain(&g), "@U a changé le nom du salon : **général**");
+        assert_eq!(plain(&sys_gen("en", 4, "general")), "@U changed the channel name: **general**");
+        let post = generic_in("fr", &SysCtx { type_id: 4, content: "Idée", forum_post: true, ..Default::default() }).unwrap();
+        assert_eq!(plain(&post), "@U a changé le titre du post : **Idée**");
+        let group = generic_in("fr", &SysCtx { type_id: 4, content: "Les amis", group_dm: true, ..Default::default() }).unwrap();
+        assert_eq!(plain(&group), "@U a changé le nom du groupe : <Les amis>. [0:Modifier le groupe]");
+        assert_eq!(group.links, &[SysLink::EditGroup]);
+        let cleared = generic_in("en", &SysCtx { type_id: 4, content: "", group_dm: true, ..Default::default() }).unwrap();
+        assert_eq!(plain(&cleared), "@U removed the custom group name. [0:Edit Group]");
+        let icon = sys_gen("fr", 5, "");
+        assert_eq!(plain(&icon), "@U a changé l'icône du groupe. [0:Modifier le groupe]");
+        assert_eq!(icon.icon, SysIcon::Named("chat/edit", 12., None));
+    }
+
+    #[test]
+    fn boosts_follow_the_client() {
+        use phoenix_theme::generated::idx;
+        let b = sys_gen("fr", 8, "");
+        assert_eq!(b.icon, SysIcon::Named("chat/boost", 16., Some(idx::GUILD_BOOSTING_PINK)));
+        assert_eq!(plain(&b), "@U vient de booster le serveur !");
+        assert_eq!(plain(&sys_gen("fr", 8, "3")), "@U vient de booster le serveur **3** fois !");
+        assert_eq!(plain(&sys_gen("fr", 9, "")), "@U vient de booster le serveur ! Aperture a atteint **Niveau 1 !**");
+        assert_eq!(plain(&sys_gen("fr", 10, "2")), "@U vient de booster le serveur **2** fois ! Aperture a atteint le niveau **Niveau 2 !**");
+        assert_eq!(plain(&sys_gen("en", 11, "")), "@U just boosted the server! Aperture has achieved **Level 3!**");
+        let no_guild = generic_in("en", &SysCtx { type_id: 11, content: "", ..Default::default() }).unwrap();
+        assert_eq!(plain(&no_guild), "@U just boosted the server!");
+        assert_eq!(boost_count("0"), 1);
+        assert_eq!(boost_count("x"), 1);
+        assert_eq!(boost_count(" 4 "), 4);
+    }
+
+    #[test]
+    fn follow_and_discovery_follow_the_client() {
+        use phoenix_theme::generated::idx;
+        let f = sys_gen("fr", 12, "Phoenix #annonces");
+        assert_eq!(f.icon, SysIcon::Asset(ASSET_JOIN));
+        assert_eq!(plain(&f), "@U a ajouté [0:Phoenix #annonces] dans ce salon. Les mises à jour les plus importantes s'afficheront ici.");
+        let out = sys_gen("en", 14, "");
+        assert_eq!(out.icon, SysIcon::Asset(ASSET_DISCOVERY_OUT));
+        assert_eq!(out.links, &[SysLink::Guild, SysLink::GuildSettings]);
+        assert!(plain(&out).starts_with("[0:Aperture] has been removed from Server Discovery"));
+        assert!(plain(&out).contains("Check [1:Server Settings] for more details."));
+        let back = sys_gen("fr", 15, "");
+        assert_eq!(back.icon, SysIcon::Asset(ASSET_DISCOVERY_BACK));
+        assert!(!back.segs.contains(&Seg::Author));
+        let w = generic_in("en", &SysCtx { type_id: 16, ..Default::default() }).unwrap();
+        assert_eq!(w.icon, SysIcon::Named("settings/circle-error", 16., Some(idx::TEXT_FEEDBACK_WARNING)));
+        assert!(plain(&w).starts_with("[0:this server] has failed Discovery activity requirements for 1 week."));
+        assert!(plain(&sys_gen("fr", 17, "")).contains("pendant 3 semaines d'affilée"));
+    }
+
+    #[test]
+    fn stage_messages_follow_the_client() {
+        use phoenix_theme::generated::idx;
+        let s = sys_gen("fr", 27, "Réunion");
+        assert_eq!(s.icon, SysIcon::Named("stage", 24., Some(idx::GREEN_360)));
+        assert!(s.strong_text);
+        assert_eq!(plain(&s), "@U a commencé **Réunion**");
+        assert_eq!(plain(&sys_gen("fr", 28, "Réunion")), "@U a mis fin à **Réunion**");
+        assert_eq!(plain(&sys_gen("en", 29, "")), "@U is now a speaker.");
+        assert_eq!(sys_gen("en", 30, "").icon, SysIcon::Named("sys/hand-request-speak", 24., None));
+        assert_eq!(plain(&sys_gen("fr", 30, "")), "@U a demandé à prendre la parole.");
+        assert_eq!(plain(&sys_gen("fr", 31, "Sujet")), "@U a changé le sujet de la conférence : **Sujet**");
+    }
+
+    #[test]
+    fn role_subscription_app_and_purchase_messages_follow_the_client() {
+        let d = phoenix_model::SysData { app_name: Some("Bot".into()), tier_name: Some("Or".into()), months: 3, product: Some("Pack".into()), ..Default::default() };
+        let one = phoenix_model::SysData { months: 1, ..d.clone() };
+        let renew = phoenix_model::SysData { months: 0, renewal: true, ..d.clone() };
+        let bare = phoenix_model::SysData::default();
+        let g = |code: &str, type_id: u8, data: &phoenix_model::SysData| generic_in(code, &SysCtx { type_id, guild_name: Some("Aperture"), data: Some(data), ..Default::default() });
+        let sub = g("fr", 25, &d).unwrap();
+        assert_eq!(sub.icon, SysIcon::Asset(ASSET_JOIN));
+        assert_eq!(plain(&sub), "@U a un abonnement **Or** à [0:Aperture] depuis 3 mois !");
+        assert_eq!(plain(&g("en", 25, &one).unwrap()), "@U joined **Or** and has been a subscriber of [0:Aperture] for 1 month!");
+        assert_eq!(plain(&g("en", 25, &renew).unwrap()), "@U renewed **Or** in their [0:Aperture] membership!");
+        assert!(generic_in("fr", &SysCtx { type_id: 25, ..Default::default() }).is_none());
+        let premium = g("fr", 32, &d).unwrap();
+        assert_eq!(premium.icon, SysIcon::Named("sys/ticket", 24., None));
+        assert_eq!(plain(&premium), "@U a fait passer Bot à la version premium sur ce serveur ! 🎉");
+        assert_eq!(plain(&g("en", 32, &bare).unwrap()), "@U upgraded a deleted application to premium for this server! 🎉");
+        let added = g("en", 33, &d).unwrap();
+        assert_eq!(plain(&added), "@U added the [0:Bot] app. See our [1:help center] for more info.");
+        assert_eq!(added.links, &[SysLink::Inert, SysLink::HelpCenter]);
+        let removed = g("fr", 34, &bare).unwrap();
+        assert_eq!(removed.icon, SysIcon::Asset(ASSET_LEAVE));
+        assert_eq!(plain(&removed), "@U a enlevé une application supprimée. Visite notre [0:centre d'aide] pour plus d'informations.");
+        assert_eq!(removed.links, &[SysLink::HelpCenter]);
+        assert_eq!(plain(&g("fr", 44, &d).unwrap()), "@U a acheté [0:Pack] !");
+        assert!(g("fr", 44, &bare).is_none());
+    }
+
+    #[test]
+    fn join_requests_and_reports_follow_the_client() {
+        let ok = sys_gen("fr", 52, "");
+        assert_eq!(ok.icon, SysIcon::Asset(ASSET_JOIN));
+        assert_eq!(plain(&ok), "Cette candidature a été approuvée ! Bienvenue !");
+        assert_eq!(sys_gen("en", 53, "").icon, SysIcon::Asset(ASSET_LEAVE));
+        assert_eq!(plain(&sys_gen("en", 53, "")), "This application was rejected.");
+        assert_eq!(plain(&sys_gen("fr", 54, "")), "Cette candidature a été retirée.");
+        let r = |t: u8| generic_in("en", &SysCtx { type_id: t, other: Some("Bob".into()), ..Default::default() }).unwrap();
+        assert_eq!(plain(&r(61)), "@U banned <Bob>");
+        assert_eq!(r(61).icon, SysIcon::Named("mod/hammer", 20., None));
+        assert_eq!(plain(&r(60)), "@U kicked <Bob>");
+        assert_eq!(r(60).icon, SysIcon::Named("mod/user-minus", 20., None));
+        assert_eq!(plain(&r(59)), "@U timed out <Bob>");
+        assert_eq!(r(59).icon, SysIcon::Named("mod/clock-warning", 20., None));
+        assert_eq!(plain(&r(58)), "@U deleted the message");
+        assert_eq!(r(58).icon, SysIcon::Named("chat/trash", 20., None));
+        assert_eq!(plain(&r(62)), "@U resolved this flag");
+        assert_eq!(r(62).icon, SysIcon::Named("check-small", 20., None));
+    }
+
+    #[test]
+    fn streams_follow_the_client() {
+        assert!(generic_in("en", &SysCtx { type_id: 13, ..Default::default() }).is_none());
+        let live = StreamRef { channel: "Salon".into(), activity: None, ended_ms: None };
+        let g = generic_in("fr", &SysCtx { type_id: 13, stream: Some(live.clone()), ..Default::default() }).unwrap();
+        assert_eq!(g.icon, SysIcon::Live);
+        assert_eq!(plain(&g), "@U is live! Now streaming unknown. [0:Join Stream]");
+        assert_eq!(g.links, &[SysLink::JoinStream]);
+        let game = StreamRef { activity: Some("Portal 2".into()), ..live.clone() };
+        assert_eq!(plain(&generic_in("en", &SysCtx { type_id: 13, stream: Some(game), ..Default::default() }).unwrap()), "@U is live! Now streaming Portal 2. [0:Join Stream]");
+        let ended = StreamRef { ended_ms: Some(23 * 60_000), ..live };
+        let e = generic_in("en", &SysCtx { type_id: 13, stream: Some(ended), ..Default::default() }).unwrap();
+        assert_eq!(e.icon, SysIcon::Named("voice/screen-x", 20., None));
+        assert_eq!(plain(&e), "@U was live for 23 minutes in Salon");
+    }
+
+    #[test]
+    fn safety_alerts_and_friend_requests_follow_the_client() {
+        let on = generic_in("en", &SysCtx { type_id: 36, time: "11/25/2026, 9:30 PM".into(), ..Default::default() }).unwrap();
+        assert_eq!(plain(&on), "@U enabled security actions until 11/25/2026, 9:30 PM.");
+        assert_eq!(plain(&sys_gen("fr", 37, "")), "@U a désactivé les actions de cybersécurité.");
+        assert_eq!(plain(&sys_gen("en", 38, "")), "@U reported a raid in Aperture.");
+        assert_eq!(plain(&sys_gen("fr", 39, "")), "@U a résolu une alerte d'activité.");
+        for t in AUTOMOD_TYPES {
+            assert!(!FALLBACK_TYPES.contains(&t));
+        }
+        let t = chrono::NaiveDate::from_ymd_opt(2026, 11, 25).unwrap().and_hms_opt(21, 30, 0).unwrap();
+        assert_eq!(format_alert("fr", t), "25/11/2026 21:30");
+        assert_eq!(format_alert("en-US", t), "11/25/2026, 9:30 PM");
+        assert_eq!(alert_time("pas une date"), "");
+        let f = |code: &str, mine: bool, content: &str| generic_in(code, &SysCtx { type_id: 67, mine, content, other: Some("Bob".into()), ..Default::default() }).unwrap();
+        assert_eq!(plain(&f("fr", true, "salut")), "Tu as accepté la demande d'ami envoyée par <Bob>. Il/Elle a dit : <salut>");
+        assert_eq!(plain(&f("en", false, "")), "<Bob> accepted your friend request.");
+        assert_eq!(plain(&f("en", true, "")), "You accepted <Bob>'s friend request.");
+        assert_eq!(plain(&f("fr", false, "yo")), "<Bob> a accepté ta demande d'ami. Tu as dit : <yo>");
+        assert_eq!(f("fr", false, "").icon, SysIcon::Named("user-check", 18., Some(phoenix_theme::generated::idx::STATUS_POSITIVE)));
+        assert!(generic_in("fr", &SysCtx { type_id: 67, ..Default::default() }).is_none());
+    }
+
+    #[test]
+    fn voice_session_lobby_and_in_game_cards() {
+        let vs = |code: &str, names: &[&str], ms: Option<i64>| {
+            plain(&generic_in(code, &SysCtx { type_id: 65, names: names.iter().map(|n| n.to_string()).collect(), call_ms: ms, ..Default::default() }).unwrap())
+        };
+        assert_eq!(vs("fr", &[], None), "@U a lancé [0:une discussion vocale].");
+        assert_eq!(vs("en", &[], Some(120_000)), "@U was hanging out for 2 minutes.");
+        assert_eq!(vs("fr", &["Bob"], Some(3_600_000)), "@U et <Bob> étaient en discussion vocale pendant une heure.");
+        assert_eq!(vs("en", &["Bob", "Eve"], Some(30_000)), "@U, <Bob>, and <Eve> were hanging out for a few seconds.");
+        assert_eq!(vs("fr", &["Bob", "Eve", "Joe"], Some(30_000)), "@U, <Bob>, et <2 autres> étaient en discussion vocale pendant quelques secondes.");
+        let g = generic_in("fr", &SysCtx { type_id: 65, ..Default::default() }).unwrap();
+        assert_eq!(g.icon, SysIcon::Named("speaker", 24., Some(phoenix_theme::generated::idx::STATUS_POSITIVE)));
+        let app = phoenix_model::SysData { app_name: Some("Jeu".into()), ..Default::default() };
+        let lobby = generic_in("en", &SysCtx { type_id: 49, data: Some(&app), ..Default::default() }).unwrap();
+        assert_eq!(plain(&lobby), "@U has linked this channel to <Jeu>. Messages are now syncing. [0:Learn More]");
+        assert_eq!(lobby.links, &[SysLink::Learn]);
+        assert!(generic_in("en", &SysCtx { type_id: 49, ..Default::default() }).is_none());
+        let nux = generic_in("fr", &SysCtx { type_id: 51, data: Some(&app), ..Default::default() }).unwrap();
+        assert!(plain(&nux).starts_with("@U t'a envoyé un message depuis <Jeu>. "));
+        assert!(generic_in("fr", &SysCtx { type_id: 51, ..Default::default() }).is_none());
+        for t in [24u8, 48, 49, 51, 65] {
+            assert!(!FALLBACK_TYPES.contains(&t));
+        }
+    }
+
+    #[test]
+    fn hidden_and_user_types() {
+        for t in [0u8, 19, 20, 22, 40, 42, 55, 56, 57, 63] {
+            assert!(generic_in("fr", &SysCtx { type_id: t, ..Default::default() }).is_none(), "{t}");
+            assert!(!FALLBACK_TYPES.contains(&t));
+        }
+        let m = Message { kind: MessageKind::Boost(2), ..Default::default() };
+        assert_eq!(effective_type(&m), 10);
+        let m = Message { kind: MessageKind::OtherSystem, type_id: 30, ..Default::default() };
+        assert_eq!(effective_type(&m), 30);
+    }
+
+    #[test]
+    fn call_durations_follow_moment_humanize() {
+        let s = 1000;
+        let m = 60 * s;
+        let h = 60 * m;
+        let d = 24 * h;
+        assert_eq!(humanize(0), Humanized::Seconds);
+        assert_eq!(humanize(44 * s + 499), Humanized::Seconds);
+        assert_eq!(humanize(44 * s + 500), Humanized::Minute);
+        assert_eq!(humanize(89 * s), Humanized::Minute);
+        assert_eq!(humanize(90 * s), Humanized::Minutes(2));
+        assert_eq!(humanize(44 * m + 29 * s), Humanized::Minutes(44));
+        assert_eq!(humanize(44 * m + 30 * s), Humanized::Hour);
+        assert_eq!(humanize(89 * m), Humanized::Hour);
+        assert_eq!(humanize(90 * m), Humanized::Hours(2));
+        assert_eq!(humanize(21 * h + 29 * m), Humanized::Hours(21));
+        assert_eq!(humanize(21 * h + 30 * m), Humanized::Day);
+        assert_eq!(humanize(36 * h), Humanized::Days(2));
+        assert_eq!(humanize(25 * d + 11 * h), Humanized::Days(25));
+        assert_eq!(humanize(26 * d), Humanized::Month);
+        assert_eq!(humanize(46 * d), Humanized::Months(2));
+        assert_eq!(humanize(320 * d), Humanized::Year);
+        assert_eq!(humanize(600 * d), Humanized::Years(2));
+        assert_eq!(humanize(-5 * s), Humanized::Seconds);
+    }
+
+    #[test]
+    fn call_states_follow_the_client() {
+        use phoenix_model::{CallInfo, Id};
+        let me = Id(1);
+        let ended = CallInfo { participants: vec![Id(2)], duration_ms: Some(5000) };
+        assert_eq!(call_state(Some(&ended), false, me, false), CallState::Missed);
+        let joined = CallInfo { participants: vec![Id(2), me], duration_ms: Some(5000) };
+        assert_eq!(call_state(Some(&joined), false, me, false), CallState::Started);
+        assert_eq!(call_state(None, false, me, false), CallState::Started);
+        let ongoing = CallInfo { participants: vec![Id(2)], duration_ms: None };
+        assert_eq!(call_state(Some(&ongoing), true, me, false), CallState::Joinable);
+        assert_eq!(call_state(Some(&ongoing), true, me, true), CallState::Started);
+    }
+
+    #[test]
+    fn poll_result_title_is_cut_like_the_client() {
+        let q = "[Test Phoenix] envoyé depuis le client Rust (Phoenix) — sondage de test : quelle réponse ?";
+        assert_eq!(super::truncate_question(q), "[Test Phoenix] envoyé depuis le client Rust (Phoe\u{2026}");
+        assert_eq!(super::truncate_question("court"), "court");
+    }
+
+    #[test]
+    fn join_text_is_stable() {
+        assert_eq!(join_text(1 << 22), join_text(1 << 22));
+        assert!(is_system(MessageKind::Join));
+        assert!(!is_system(MessageKind::Reply));
+        assert_eq!(wave_sticker(0, 0).0, 749054660769218631);
+        assert_eq!(wave_sticker(3 << 22, 0), (781291131828699156, true));
+    }
+}

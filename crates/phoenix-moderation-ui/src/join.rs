@@ -346,3 +346,165 @@ pub fn splash_url(guild: Id, splash: &str, width: f32, scale: f32) -> SharedStri
     let size = ((width * scale).max(1.) as u32).next_power_of_two().clamp(16, 4096);
     format!("https://cdn.discordapp.com/splashes/{}/{splash}.jpg?size={size}", guild.0).into()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use phoenix_backend::rest::join_flow::{member_verification_submit_body, onboarding_response_body};
+    use serde_json::json;
+
+    #[test]
+    fn parses_onboarding_connections_like_the_client() {
+        let raw = json!({
+            "prompts": [],
+            "connections": [{"connection_type": 1, "provider_id": "twitch"}, {"connection_type": 0, "application_id": "9", "description": "Rank roles"}],
+            "additional_connections": [{"connection_type": 1, "provider_id": "youtube", "description": ""}, {"connection_type": 7}]
+        });
+        let d = parse_onboarding(&raw);
+        assert_eq!(d.connections.len(), 3);
+        assert!(d.connections[0].provider && d.connections[0].provider_id == "twitch");
+        assert!(!d.connections[1].provider && d.connections[1].application_id == "9");
+        assert_eq!(connection_description(&d.connections[1]).to_string(), "Rank roles");
+        assert!(!connection_description(&d.connections[0]).is_empty());
+        assert!(!connection_description(&d.connections[2]).is_empty());
+        let linked = vec![LinkedAccount { kind: "twitch".into(), ..Default::default() }];
+        assert!(provider_connected(&d.connections[0], &linked));
+        assert!(!provider_connected(&d.connections[1], &linked));
+        assert!(!provider_connected(&d.connections[2], &linked));
+        assert_eq!(connections_label(false, false), NextLabel::Skip);
+        assert_eq!(connections_label(true, false), NextLabel::Next);
+        assert_eq!(connections_label(false, true), NextLabel::Finish);
+    }
+
+    #[test]
+    fn parses_onboarding_and_builds_response() {
+        let raw = json!({
+            "guild_id": "123",
+            "enabled": true,
+            "default_channel_ids": ["10", "20"],
+            "prompts": [{
+                "id": "p1",
+                "title": "Pick your roles",
+                "single_select": false,
+                "required": true,
+                "options": [{
+                    "id": "o1",
+                    "title": "Rust",
+                    "description": "Rustaceans",
+                    "channel_ids": ["30"],
+                    "role_ids": ["40"]
+                }]
+            }]
+        });
+        let data = parse_onboarding(&raw);
+        assert!(data.enabled);
+        assert_eq!(data.prompts.len(), 1);
+        assert_eq!(data.prompts[0].options[0].role_ids, vec!["40"]);
+
+        let body = onboarding_response_body(&["o1".into()], &["p1".into()], 1700000000);
+        assert_eq!(body["onboarding_responses"], json!(["o1"]));
+        assert_eq!(body["onboarding_prompts_seen"]["p1"], json!(1700000000));
+        assert_eq!(body["onboarding_responses_seen"]["o1"], json!(1700000000));
+    }
+
+    #[test]
+    fn parses_member_verification_and_builds_submit() {
+        let raw = json!({
+            "version": "2026-01-01T00:00:00Z",
+            "description": "Welcome!",
+            "form_fields": [{
+                "field_type": "TERMS",
+                "values": ["Be nice", "No spam"]
+            }]
+        });
+        let mv = parse_member_verification(&raw);
+        assert_eq!(mv.version, "2026-01-01T00:00:00Z");
+        assert_eq!(mv.rules, vec!["Be nice", "No spam"]);
+
+        let body = member_verification_submit_body(&mv.version, &mv.rules);
+        assert_eq!(body["version"], "2026-01-01T00:00:00Z");
+        assert_eq!(body["form_fields"][0]["response"], json!(true));
+        assert_eq!(body["form_fields"][0]["values"], json!(["Be nice", "No spam"]));
+    }
+
+    #[test]
+    fn option_emoji_type_and_member_counts() {
+        let d = parse_onboarding(&json!({"prompts": [{"id": "1", "type": 1, "options": [
+            {"id": "a", "title": "A", "emoji": {"id": "42", "name": "blob", "animated": true}, "role_ids": ["7", "8"]},
+            {"id": "b", "title": "B", "emoji": {"id": null, "name": "\u{1F980}"}},
+            {"id": "c", "title": "C"}]}]}));
+        let p = &d.prompts[0];
+        assert!(p.dropdown);
+        assert_eq!(p.options[0].emoji, "<a:blob:42>");
+        assert_eq!(p.options[1].emoji, "\u{1F980}");
+        assert_eq!(p.options[2].emoji, "");
+        let counts = parse_role_member_counts(&json!({"7": 12, "8": 40}));
+        assert_eq!(option_member_count(&p.options[0].role_ids, &counts), 40);
+        assert_eq!(option_member_count(&["7".into(), "9".into()], &counts), 0);
+        assert_eq!(option_member_count(&[], &counts), 0);
+    }
+
+    #[test]
+    fn help_text_follows_roles_then_channels() {
+        assert_eq!(help_text(true, &[], &[]), "");
+        assert!(!help_text(false, &[], &[]).is_empty());
+        let r = help_text(false, &["Rust".into()], &[]);
+        assert_eq!(help_segments(&r).iter().filter(|(_, on)| *on).map(|(t, _)| t.as_str()).collect::<Vec<_>>(), ["@Rust"]);
+        let c = help_text(false, &["A".into(), "B".into(), "C".into()], &["#x".into(), "#y".into()]);
+        let hl: Vec<String> = help_segments(&c).into_iter().filter(|(_, on)| *on).map(|(t, _)| t).collect();
+        assert_eq!(hl, ["#x", "#y", "@A", "@B"]);
+        assert_eq!(help_segments("a\u{1}b\u{2}c"), vec![("a".into(), false), ("b".into(), true), ("c".into(), false)]);
+    }
+
+    #[test]
+    fn steps_follow_the_client_order() {
+        assert_eq!(next_step(Step::Cover, 2, true, false), Some(Step::Prompt(0)));
+        assert_eq!(next_step(Step::Cover, 0, true, false), None);
+        assert_eq!(next_step(Step::Prompt(0), 2, false, false), Some(Step::Prompt(1)));
+        assert_eq!(next_step(Step::Prompt(1), 2, true, false), Some(Step::Rules));
+        assert_eq!(next_step(Step::Prompt(1), 2, false, false), None);
+        assert_eq!(next_step(Step::Rules, 2, true, false), None);
+        assert_eq!(prev_step(Step::Prompt(1), 2, false), Some(Step::Prompt(0)));
+        assert_eq!(prev_step(Step::Prompt(0), 2, false), None);
+        assert_eq!(prev_step(Step::Rules, 2, false), Some(Step::Prompt(1)));
+        assert_eq!(prev_step(Step::Rules, 0, false), None);
+        assert_eq!(next_step(Step::Cover, 2, true, true), Some(Step::Connections));
+        assert_eq!(next_step(Step::Cover, 0, false, true), Some(Step::Connections));
+        assert_eq!(next_step(Step::Connections, 2, true, true), Some(Step::Prompt(0)));
+        assert_eq!(next_step(Step::Connections, 0, true, true), Some(Step::Rules));
+        assert_eq!(next_step(Step::Connections, 0, false, true), None);
+        assert_eq!(prev_step(Step::Prompt(0), 2, true), Some(Step::Connections));
+        assert_eq!(prev_step(Step::Rules, 0, true), Some(Step::Connections));
+        assert_eq!(prev_step(Step::Connections, 2, true), None);
+    }
+
+    #[test]
+    fn next_button_label_and_selection() {
+        assert_eq!(next_label(true, true), NextLabel::Finish);
+        assert_eq!(next_label(false, true), NextLabel::Skip);
+        assert_eq!(next_label(false, false), NextLabel::Next);
+        let mut set = HashSet::new();
+        toggle_option(&mut set, "a", true);
+        toggle_option(&mut set, "b", true);
+        assert_eq!(set.len(), 1);
+        assert!(set.contains("b"));
+        toggle_option(&mut set, "b", true);
+        assert!(set.is_empty());
+        toggle_option(&mut set, "a", false);
+        toggle_option(&mut set, "b", false);
+        assert_eq!(set.len(), 2);
+    }
+
+    #[test]
+    fn splash_url_matches_the_client_cdn_path() {
+        assert_eq!(super::splash_url(Id(7), "abc", 1920., 1.5).as_ref(), "https://cdn.discordapp.com/splashes/7/abc.jpg?size=4096");
+        assert_eq!(super::splash_url(Id(7), "abc", 1000., 1.).as_ref(), "https://cdn.discordapp.com/splashes/7/abc.jpg?size=1024");
+    }
+
+    #[test]
+    fn rules_count_as_read_once_the_last_row_is_visible() {
+        assert!(rules_read(0., 0., 50.));
+        assert!(!rules_read(0., 300., 50.));
+        assert!(rules_read(-250., 300., 50.));
+    }
+}
