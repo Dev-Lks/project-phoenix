@@ -20,7 +20,6 @@ use crate::{
     app::PhoenixApp,
     assets::Icon,
     model::Id,
-    theme::c,
     ui::{self, icon},
 };
 
