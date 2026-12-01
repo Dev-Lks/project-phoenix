@@ -390,3 +390,24 @@ pub fn loading_card(row: usize) -> AnyElement {
         .opacity(LOADING_OPACITY[row % 3])
         .into_any_element()
 }
+
+pub fn follow_button(on_click: impl Fn(&mut gpui::Window, &mut gpui::App) + 'static) -> gpui::Stateful<gpui::Div> {
+    div().id("announcement-follow").flex_none().py(z(4.)).px(z(8.)).mr(z(8.)).on_click(move |_, w, cx| on_click(w, cx)).child(
+        div()
+            .h(z(32.))
+            .px(z(12.))
+            .rounded(z(8.))
+            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
+            .border_1()
+            .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
+            .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
+            .cursor_pointer()
+            .flex()
+            .items_center()
+            .text_size(z(14.))
+            .line_height(z(18.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
+            .child(phoenix_i18n::t!("forum.follow")),
+    )
+}

@@ -48,6 +48,7 @@ pub mod plaintext;
 pub mod components_view;
 pub mod interaction_modal;
 pub mod intro;
+pub mod locale_inputs;
 pub mod poll_view;
 pub mod popout_host;
 pub mod reaction_emoji;

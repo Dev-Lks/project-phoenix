@@ -295,4 +295,15 @@ mod tests {
             assert!(super::slowmode_tip(7200).ends_with("every 2 hours  "));
         }
     }
+
+    #[test]
+    fn post_slowmode_tooltip_uses_the_post_strings() {
+        let tip = super::slowmode_tip_in(90, true);
+        if phoenix_i18n::locale() == "fr" {
+            assert!(tip.contains("créer un post"));
+            assert!(tip.ends_with("1\u{a0}minute et 30\u{a0}secondes"));
+        } else {
+            assert_eq!(tip, "Slowmode is enabled. Members can create one post every 1 minute 30 seconds");
+        }
+    }
 }

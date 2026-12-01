@@ -47,7 +47,14 @@ pub fn list_scroll() -> gpui::ScrollHandle {
 pub trait ForumViewHost: ForumHost {
     fn forums(&self) -> &HashMap<Id, ForumView>;
     fn forums_mut(&mut self) -> &mut HashMap<Id, ForumView>;
-    fn request_forum_compose(&mut self, forum: Id);
+    fn forum_compose_slot(&mut self) -> &mut Option<Id>;
+    fn forum_open_thread_slot(&mut self) -> &mut Option<phoenix_model::ThreadRef>;
+    fn session_pending(&self) -> bool;
+    fn thread_parent(&self, thread: Id) -> Option<Id>;
+    fn thread_parent_known(&self, thread: Id) -> bool;
+    fn cache_channel(&mut self, id: Id, channel: phoenix_model::Channel);
+    fn forum_select_channel(&mut self, id: Id, cx: &mut Context<Self>);
+    fn forum_select_thread(&mut self, id: Id, cx: &mut Context<Self>);
     fn markdown(&self, text: &str) -> AnyElement;
     fn markdown_body_sm(&self, text: &str) -> AnyElement;
     fn slowmode_label(&self, forum: Id) -> Option<SharedString>;
@@ -55,22 +62,49 @@ pub trait ForumViewHost: ForumHost {
     fn cooldown_left(&self, forum: Id) -> u64;
     fn emoji_picker_open(&self, forum: Id, cx: &App) -> bool;
     fn composer_button(id: &'static str, icon: Icon, glyph: f32, hover_bg: bool, active: bool) -> gpui::Stateful<gpui::Div>;
-
-    fn load_forum(&mut self, forum: Id, fresh: bool, cx: &mut Context<Self>);
-    fn load_archived(&mut self, forum: Id, cx: &mut Context<Self>);
-    fn toggle_forum_tag(&mut self, forum: Id, tag: Id, cx: &mut Context<Self>);
-    fn set_forum_sort(&mut self, forum: Id, sort: ForumSort, cx: &mut Context<Self>);
-    fn set_forum_layout(&mut self, forum: Id, gallery: bool, cx: &mut Context<Self>);
-    fn set_forum_match(&mut self, forum: Id, all: bool, cx: &mut Context<Self>);
-    fn reset_forum_view(&mut self, forum: Id, cx: &mut Context<Self>);
-    fn clear_forum_tags(&mut self, forum: Id, cx: &mut Context<Self>);
-    fn pick_compose_files(&mut self, forum: Id, cx: &mut Context<Self>);
-    fn toggle_compose_tag_menu(&mut self, forum: Id, window: &mut Window, cx: &mut Context<Self>);
-    fn toggle_post_spoiler(&mut self, forum: Id, ix: usize, cx: &mut Context<Self>);
     fn edit_post_file(&mut self, forum: Id, ix: usize, cx: &mut Context<Self>);
-    fn submit_post(&mut self, forum: Id, cx: &mut Context<Self>);
     fn edit_forum_guidelines(&mut self, forum: Id, cx: &mut Context<Self>);
     fn toggle_emoji_picker(&mut self, forum: Id, window: &mut Window, cx: &mut Context<Self>);
+
+    fn request_forum_compose(&mut self, forum: Id) {
+        *self.forum_compose_slot() = Some(forum);
+    }
+    fn load_forum(&mut self, forum: Id, fresh: bool, cx: &mut Context<Self>) {
+        crate::loader::load_forum(self, forum, fresh, cx)
+    }
+    fn load_archived(&mut self, forum: Id, cx: &mut Context<Self>) {
+        crate::loader::load_archived(self, forum, cx)
+    }
+    fn toggle_forum_tag(&mut self, forum: Id, tag: Id, cx: &mut Context<Self>) {
+        crate::loader::toggle_forum_tag(self, forum, tag, cx)
+    }
+    fn set_forum_sort(&mut self, forum: Id, sort: ForumSort, cx: &mut Context<Self>) {
+        crate::loader::set_forum_sort(self, forum, sort, cx)
+    }
+    fn set_forum_layout(&mut self, forum: Id, gallery: bool, cx: &mut Context<Self>) {
+        crate::loader::set_forum_layout(self, forum, gallery, cx)
+    }
+    fn set_forum_match(&mut self, forum: Id, all: bool, cx: &mut Context<Self>) {
+        crate::loader::set_forum_match(self, forum, all, cx)
+    }
+    fn reset_forum_view(&mut self, forum: Id, cx: &mut Context<Self>) {
+        crate::loader::reset_forum_view(self, forum, cx)
+    }
+    fn clear_forum_tags(&mut self, forum: Id, cx: &mut Context<Self>) {
+        crate::loader::clear_forum_tags(self, forum, cx)
+    }
+    fn pick_compose_files(&mut self, forum: Id, cx: &mut Context<Self>) {
+        crate::loader::pick_compose_files(self, forum, cx)
+    }
+    fn toggle_compose_tag_menu(&mut self, forum: Id, window: &mut Window, cx: &mut Context<Self>) {
+        crate::loader::toggle_compose_tag_menu(self, forum, window, cx)
+    }
+    fn toggle_post_spoiler(&mut self, forum: Id, ix: usize, cx: &mut Context<Self>) {
+        crate::loader::toggle_post_spoiler(self, forum, ix, cx)
+    }
+    fn submit_post(&mut self, forum: Id, cx: &mut Context<Self>) {
+        crate::loader::submit_post(self, forum, cx)
+    }
 }
 
 fn guide_button<H: ForumViewHost>(forum: Id, id: &'static str, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
