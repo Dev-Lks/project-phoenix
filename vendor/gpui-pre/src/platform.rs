@@ -3154,6 +3154,10 @@ pub enum CursorStyle {
     ContextualMenu,
 }
 
+// PHOENIX PATCH (clipboard-html): the text/html flavour rides in `metadata` behind this prefix,
+// so `ClipboardString { text, metadata }` literals in the platform crates stay valid.
+const CLIPBOARD_HTML_METADATA_PREFIX: &str = "\u{0}phoenix-html\u{0}";
+
 /// A clipboard item that should be copied to the clipboard
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClipboardItem {
@@ -3220,7 +3224,6 @@ impl ClipboardItem {
             entries: vec![ClipboardEntry::String(ClipboardString {
                 text,
                 metadata: Some(metadata),
-                html: None,
             })],
         }
     }
@@ -3231,8 +3234,7 @@ impl ClipboardItem {
         Self {
             entries: vec![ClipboardEntry::String(ClipboardString {
                 text,
-                metadata: None,
-                html: Some(html),
+                metadata: Some(format!("{CLIPBOARD_HTML_METADATA_PREFIX}{html}")),
             })],
         }
     }
@@ -3241,7 +3243,10 @@ impl ClipboardItem {
     /// Returns the HTML flavour of the first string entry that has one.
     pub fn html(&self) -> Option<&str> {
         self.entries.iter().find_map(|e| match e {
-            ClipboardEntry::String(s) => s.html.as_deref(),
+            ClipboardEntry::String(s) => s
+                .metadata
+                .as_deref()
+                .and_then(|m| m.strip_prefix(CLIPBOARD_HTML_METADATA_PREFIX)),
             _ => None,
         })
     }
@@ -3651,9 +3656,6 @@ pub struct ClipboardString {
     pub text: String,
     /// Optional metadata associated with this clipboard string.
     pub metadata: Option<String>,
-    // PHOENIX PATCH (clipboard-html): optional text/html flavour offered next to the text.
-    /// Optional HTML flavour of this clipboard string.
-    pub html: Option<String>,
 }
 
 impl ClipboardString {
@@ -3662,7 +3664,6 @@ impl ClipboardString {
         Self {
             text,
             metadata: None,
-            html: None,
         }
     }
 
@@ -3707,7 +3708,6 @@ impl From<String> for ClipboardString {
         Self {
             text: value,
             metadata: None,
-            html: None,
         }
     }
 }
