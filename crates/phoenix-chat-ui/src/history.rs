@@ -6,6 +6,7 @@ use std::{
 
 use gpui::Context;
 use phoenix_backend::backend::Backend;
+use phoenix_host::AppHost;
 use phoenix_i18n::stamps::{format_day, format_time_full, format_time_short};
 use phoenix_model::{ChannelKind, Id, Message, grouping};
 use phoenix_text::{
@@ -39,10 +40,8 @@ impl ChannelMessages {
     }
 }
 
-pub trait HistoryHost: Sized + 'static {
+pub trait HistoryHost: AppHost {
     fn history_backend(&self) -> &Arc<dyn Backend>;
-    fn selected_channel(&self) -> Option<Id>;
-    fn selected_guild(&self) -> Option<Id>;
     fn is_last_channel(&self, id: Id) -> bool;
     fn channel_kind(&self, id: Id) -> Option<ChannelKind>;
     fn guild_target(&self, guild: Option<Id>) -> Option<Id>;

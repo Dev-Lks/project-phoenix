@@ -23,12 +23,6 @@ impl HistoryHost for PhoenixApp {
     fn history_backend(&self) -> &std::sync::Arc<dyn crate::backend::Backend> {
         &self.backend
     }
-    fn selected_channel(&self) -> Option<Id> {
-        self.sel.channel
-    }
-    fn selected_guild(&self) -> Option<Id> {
-        self.sel.guild
-    }
     fn is_last_channel(&self, id: Id) -> bool {
         self.sel.last_channel.values().any(|c| *c == id)
     }
