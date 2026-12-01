@@ -27,6 +27,7 @@ pub mod squircle;
 pub mod status_svg;
 pub mod tag;
 pub mod toast;
+pub mod tokens;
 pub mod tooltip;
 pub mod unsaved;
 pub mod viewport;
