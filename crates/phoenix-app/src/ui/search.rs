@@ -76,7 +76,7 @@ pub fn dm_tag(app: &PhoenixApp, ch: Id) -> SharedString {
     dm_peer(app, ch).map(|u| u.name.clone()).or_else(|| app.channels.get(&ch).map(|c| c.name.clone())).unwrap_or_default()
 }
 
-fn dm_label(app: &PhoenixApp, ch: Id) -> SharedString {
+pub(crate) fn dm_label(app: &PhoenixApp, ch: Id) -> SharedString {
     dm_peer(app, ch).map(|u| u.display_name.clone()).or_else(|| app.channels.get(&ch).map(|c| c.name.clone())).unwrap_or_default()
 }
 
