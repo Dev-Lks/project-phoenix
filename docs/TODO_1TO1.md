@@ -14,7 +14,7 @@ There is one percentage. Never estimate it with your own weights: use the weight
    - item unchecked whose sub-boxes are all unchecked, or without sub-boxes: the estimate in parentheses on the item line (0% when there is none).
 3. **Score = Σ(weight × completion) / Σ(weight)**, rounded to the nearest integer. Area percentages use the same formula over the items of the area.
 4. A sub-box marked ➖ (behind an experiment that is not active for the reference account, so the official client does not show it either) counts as checked.
-5. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages) are tracked but not scored.
+5. Lines that are not in the weight table (the cross-settings unsaved changes bar, the reply preview placeholders, which belong to Messages, the "Gaps noted during the refactor" section) are tracked but not scored.
 
 Today: 96.58 / 104 = **93%**. Two agents applying these rules to the same file must get the same number.
 
@@ -324,5 +324,12 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟡 Login: password, 2FA, QR (90%). Files: `ui/login.rs`. Parity: [docs/parity/states.md](parity/states.md)
   - [x] Check the QR flow again
   - [x] Check the error states again (disabled / scheduled for deletion screen added; phone IP authorization and suspended page added, with flagged message, too late, COPPA, underage and DSA note cases, see parity/login.md)
+
+### Gaps noted during the refactor (not scored, rule 5)
+
+Found while docs/REFACTOR_PLAN.md runs; fixed after the refactor (2026-12-08).
+
+- [ ] DM profile panel: a profile effect or decoration that overflows the top (planets, clouds) overlaps the header and search bar in Phoenix; the client pushes the whole profile card down so the decoration fits inside the panel
+- [ ] DM profile panel: the ROOT server tag sits on the username line and the badge row wraps under it, like the client
 
 File paths are relative to `crates/phoenix-app/src/` unless they name another crate.
