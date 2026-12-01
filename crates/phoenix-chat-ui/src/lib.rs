@@ -24,6 +24,7 @@ pub mod icons;
 pub mod message_bits;
 pub mod message_components;
 pub mod page_scroll;
+pub mod message_view;
 pub mod menu_targets;
 pub mod message_menu;
 pub mod panels;

@@ -273,3 +273,160 @@ impl phoenix_chat_ui::header::ChatHeaderHost for PhoenixApp {
         crate::ui::call_view::set_chat_open(ch, false);
     }
 }
+
+impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
+    fn mv_messages(&self, ch: Id) -> Option<&crate::app::ChannelMessages> {
+        self.messages.get(&ch)
+    }
+    fn mv_blocked_row(&self, entity: &Entity<Self>, entry: &crate::app::ChannelMessages, i: usize) -> phoenix_chat_ui::message_view::BlockedRow {
+        use phoenix_chat_ui::message_view::BlockedRow as R;
+        match super::blocked::row(self, entity, entry, i) {
+            super::blocked::Row::Normal => R::Normal,
+            super::blocked::Row::Hidden => R::Hidden,
+            super::blocked::Row::Collapsed(bar) => R::Collapsed(bar),
+            super::blocked::Row::Expanded(bar) => R::Expanded(bar),
+        }
+    }
+    fn mv_wave_block(&self, entity: &Entity<Self>, ch: Id, entry: &crate::app::ChannelMessages) -> Option<AnyElement> {
+        crate::ui::wave::chat_block(self, entity, ch, entry)
+    }
+    fn mv_top_row_probe() -> AnyElement {
+        super::rows::top_row_probe()
+    }
+    fn mv_system(&self, entity: &Entity<Self>, msg: &crate::model::Message, r: &crate::richtext::RenderedMessage) -> Option<AnyElement> {
+        super::system::render(self, entity, msg, r)
+    }
+    fn mv_system_hidden(&self, msg: &crate::model::Message) -> bool {
+        super::system::hidden(self, msg)
+    }
+    fn mv_new_divider(before_group: bool) -> AnyElement {
+        message_ext::new_divider(before_group)
+    }
+    fn mv_ui_font() -> &'static str {
+        crate::theme::FONT_UI()
+    }
+    fn mv_hides_simple_embed_content(content: &str, embeds: &[crate::model::Embed]) -> bool {
+        crate::model::hides_simple_embed_content(content, embeds)
+    }
+    fn mv_harm_context(&self, msg: &crate::model::Message) -> crate::ui::settings::effects::HarmContext {
+        super::harm_context(self, msg)
+    }
+    fn mv_set_media_owner(msg: Option<&crate::model::Message>) {
+        media_actions::set_owner(msg.map(|m| media_actions::Owner {
+            channel: m.channel,
+            message: m.id,
+            attachments: m.attachments.clone(),
+            has_content: !m.content.is_empty(),
+        }));
+    }
+    fn mv_is_visual(a: &Attachment) -> bool {
+        mosaic::is_visual(a)
+    }
+    fn mv_mosaic(items: &[&Attachment], cx: &App) -> AnyElement {
+        mosaic::render(items, cx)
+    }
+    fn mv_reactions(&self, entity: &Entity<Self>, msg: &crate::model::Message, after_accessory: bool) -> AnyElement {
+        message_ext::reactions(self, entity, msg, after_accessory)
+    }
+    fn mv_thread_chip(&self, entity: &Entity<Self>, t: &crate::model::ThreadRef) -> AnyElement {
+        message_ext::thread_chip(self, entity, t, false)
+    }
+    fn mv_command_status(&self, entity: &Entity<Self>, msg: &crate::model::Message) -> Vec<AnyElement> {
+        let Some(st) = super::command_msg::status(self, msg) else { return Vec::new() };
+        let mut out = vec![super::command_msg::status_line(st)];
+        out.extend(super::command_msg::dismiss_button(entity, msg));
+        out
+    }
+    fn mv_ephemeral_footer(entity: &Entity<Self>, msg: &crate::model::Message) -> AnyElement {
+        super::pending::ephemeral_footer(entity, msg)
+    }
+    fn mv_edit_box(&self, entity: &Entity<Self>, msg: &crate::model::Message, cx: &App) -> Option<gpui::Div> {
+        message_ext::edit_box(self, entity, msg, cx)
+    }
+    fn mv_upload_card(&self, entity: &Entity<Self>, msg: &crate::model::Message) -> Option<AnyElement> {
+        attach::upload_progress_card(self, entity, msg)
+    }
+    fn mv_reply_preview(&self, text: &str) -> (SharedString, Vec<Range<usize>>) {
+        let (t, m) = crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &self.resolver()));
+        (SharedString::from(t), m)
+    }
+    fn mv_reply_placeholder(&self, referenced: Option<&crate::model::Message>, voice: bool, preview_empty: bool) -> (Option<&'static str>, Option<AnyElement>) {
+        let (k, t) = super::reply_placeholder(self, referenced, voice, preview_empty);
+        (k, t.map(crate::ui::call_toasts::themed_trailing_icon))
+    }
+    fn mv_command_header(&self, entity: &Entity<Self>, msg: &crate::model::Message, compact: bool, cx: &App) -> Option<AnyElement> {
+        msg.interaction.as_ref().map(|cu| gpui::IntoElement::into_any_element(super::command_msg::header(self, entity, msg, cu, compact, cx)))
+    }
+    fn mv_bot_tag(user: Option<&crate::model::User>) -> gpui::Div {
+        super::bot_tag(user)
+    }
+    fn mv_role_name(text: SharedString, user: Option<&crate::model::User>, size: f32, in_guild: bool, gradient: Option<[u32; 3]>, show_effect: bool, motion: crate::fonts::Motion) -> AnyElement {
+        crate::fonts::role_name_text_moving(text, user, size, in_guild, gradient, show_effect, motion)
+    }
+    fn mv_open_user(entity: &Entity<Self>, user: Id, channel: Id) -> phoenix_chat_ui::message_view::ClickFn {
+        Box::new(message_ext::open_user(entity, user, channel))
+    }
+    fn mv_open_user_menu(entity: &Entity<Self>, user: Id, channel: Id) -> phoenix_chat_ui::message_view::MouseFn {
+        Box::new(message_ext::open_user_menu(entity, user, channel))
+    }
+    fn mv_open_author(entity: &Entity<Self>, msg: &crate::model::Message) -> phoenix_chat_ui::message_view::ClickFn {
+        Box::new(message_ext::open_author(entity, msg))
+    }
+    fn mv_open_author_menu(entity: &Entity<Self>, msg: &crate::model::Message) -> phoenix_chat_ui::message_view::MouseFn {
+        Box::new(message_ext::open_author_menu(entity, msg))
+    }
+    fn mv_on_right_click(entity: &Entity<Self>, msg: &crate::model::Message) -> phoenix_chat_ui::message_view::MouseFn {
+        Box::new(message_ext::on_right_click(entity, msg))
+    }
+    fn mv_hovered(key: u64) -> bool {
+        crate::ui::avatar_deco::hovered(key)
+    }
+    fn mv_plays(key: u64) -> bool {
+        crate::ui::avatar_deco::plays(key)
+    }
+    fn mv_deco_src(deco: &SharedString, key: u64) -> SharedString {
+        crate::ui::avatar_deco::src_for(deco, key)
+    }
+    fn mv_focused() -> Option<Id> {
+        crate::shortcuts::message::focused().map(|f| f.1)
+    }
+    fn mv_notify_pane(entity: &Entity<Self>, cx: &mut App) {
+        crate::ui::region::notify_pane(entity, cx)
+    }
+    fn mv_mark_unread_from(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        self.mark_unread_from(channel, msg, cx)
+    }
+    fn mv_jump_to_reply(&mut self, channel: Id, msg: Id, from: Id, cx: &mut Context<Self>) {
+        self.jump_to_reply(channel, msg, from, cx)
+    }
+    fn mv_tag_chip(chip: gpui::Div, id: (&'static str, u64), guild: Option<Id>, tag: &(SharedString, Option<SharedString>), entity: Entity<Self>) -> AnyElement {
+        gpui::IntoElement::into_any_element(crate::ui::tag_popout::clickable(chip, id, guild, tag, entity))
+    }
+    fn mv_role_icon(&self, user: Id) -> Option<(SharedString, SharedString)> {
+        self.author_role_icon(user)
+    }
+    fn mv_is_new_member(&self, user: Id) -> bool {
+        self.is_new_member(user)
+    }
+    fn mv_is_op(&self, channel: Id, user: Id) -> bool {
+        crate::ui::forum::is_op(self, channel, user)
+    }
+    fn mv_op_tag() -> AnyElement {
+        gpui::IntoElement::into_any_element(crate::ui::forum::op_tag())
+    }
+    fn mv_thread_spine(top: f32) -> gpui::Div {
+        message_ext::thread_spine(top)
+    }
+    fn mv_toolbar(&self, entity: &Entity<Self>, msg: &crate::model::Message, shift: bool) -> AnyElement {
+        message_ext::toolbar(self, entity, msg, shift)
+    }
+    fn mv_a11y_on() -> bool {
+        crate::ui::a11y::on()
+    }
+    fn mv_a11y_attachment(a: &Attachment) -> SharedString {
+        crate::ui::a11y::attachment(a)
+    }
+    fn mv_a11y_message(author: &str, replied: Option<&str>, content: &str, edited: bool, accessories: &[SharedString], time: &str) -> SharedString {
+        crate::ui::a11y::message(&crate::ui::a11y::MessageParts { author, replied_author: replied, content, edited, accessories, time })
+    }
+}
