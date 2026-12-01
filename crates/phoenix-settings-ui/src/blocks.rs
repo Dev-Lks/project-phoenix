@@ -137,7 +137,7 @@ pub fn set_bool<H: SettingsHost>(app: &mut H, id: &'static str, b: Bind, v: bool
         Bind::Proto if phoenix_backend::types::synced_map::rest(id).is_some() => app.save_settings(SettingsPatch::Rest(id, v), cx),
         Bind::Proto => {
             let w = phoenix_backend::types::synced_map::bool_wire(&app.prefs().synced.proto, id, v);
-            save(app, SettingsPatch::Proto(id, w), cx)
+            app.save_settings(SettingsPatch::Proto(id, w), cx)
         }
         Bind::Pref(_) if id == HWACCEL_PREF => {
             if let Some(s) = app.settings_mut() {
@@ -346,7 +346,7 @@ pub fn related<H: SettingsHost>(app: &H, icon: &'static str, title: &'static str
         .into_any_element()
 }
 
-pub fn render_block<H: SettingsHost>(app: &H, b: &'static B<H><H>, out: &mut Vec<AnyElement>, cx: &mut Context<H>) {
+pub fn render_block<H: SettingsHost>(app: &H, b: &'static B<H>, out: &mut Vec<AnyElement>, cx: &mut Context<H>) {
     match b {
         B::Title(t) => out.push(controls::section_title(tr(t)).pb(z(15.)).into_any_element()),
         B::Lead(t) => out.push(div().mt(z(-21.)).pb(z(15.)).child(desc_text(tr(t))).into_any_element()),
@@ -539,7 +539,7 @@ pub fn render<H: SettingsHost>(app: &H, blocks: &'static [B<H>], cx: &mut Contex
     div().flex().flex_col().gap(z(10.)).children(out)
 }
 
-pub fn block_matches<H: SettingsHost>(b: &'static B<H><H>, q: &str) -> bool {
+pub fn block_matches<H: SettingsHost>(b: &'static B<H>, q: &str) -> bool {
     let mut keys = Vec::new();
     push_texts(std::slice::from_ref(b), &mut keys);
     keys.iter().filter(|k| !k.is_empty()).any(|k| tr(k).to_lowercase().contains(q))
