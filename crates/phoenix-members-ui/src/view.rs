@@ -329,6 +329,10 @@ fn voice_state<H: MembersHost>(app: &H, g: Option<Id>, uid: Id) -> (bool, bool) 
     (in_voice, in_voice && flags(uid).stream)
 }
 
+fn dim_member_row(offline: bool, user: Id, current_user: Id) -> bool {
+    offline && user != current_user
+}
+
 pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>, mem: &Member, nick: Option<&SharedString>, owner: bool) -> AnyElement {
     let user_cow = app.member_user(g, mem.user);
     let user = user_cow.as_deref();
@@ -390,7 +394,7 @@ pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>,
         .flex()
         .items_center()
         .cursor_pointer()
-        .when(offline && uid != app.me().id, |d| d.opacity(0.3))
+        .when(dim_member_row(offline, uid, app.me().id), |d| d.opacity(0.3))
         .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))).opacity(1.))
         .active(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_ACTIVE))))
         .relative()
@@ -561,4 +565,18 @@ pub fn self_sub_text<H: MembersHost>(app: &H) -> Option<gpui::Div> {
             .line_height(z(13.))
             .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_other_offline_members_are_dimmed() {
+        let current_user = Id(1);
+        let other_user = Id(2);
+        assert!(!dim_member_row(true, current_user, current_user));
+        assert!(dim_member_row(true, other_user, current_user));
+        assert!(!dim_member_row(false, other_user, current_user));
+    }
 }
