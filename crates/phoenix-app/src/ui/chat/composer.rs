@@ -1,15 +1,11 @@
 pub use phoenix_chat_ui::composer::*;
-use crate::automation::Tag as _;
-use gpui_component::Sizable as _;
-
-use gpui::{Context, IntoElement, KeyDownEvent, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{Context, IntoElement, SharedString, Window, prelude::*};
 
 use super::state::{EmojiTarget, Tray};
 use crate::{
     app::PhoenixApp,
-    model::Id,
     assets::Icon,
-    theme::{Palette, c, fz, generated::idx, z},
+    theme::{c, generated::idx},
     ui::icon_button,
 };
 
@@ -60,13 +56,8 @@ fn upload_tray(app: &PhoenixApp, which: Tray, cx: &mut Context<PhoenixApp>) -> O
     Some(phoenix_chat_ui::composer_bars::upload_tray(which, files.iter().enumerate().filter(|(_, f)| !super::announce::is_hero(hero_ch, f)), events, cx))
 }
 
-thread_local! {
-    static ATTACH_BTN: std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { std::cell::Cell::new(None) };
-}
-
 fn can_attach(app: &PhoenixApp) -> bool {
-    let guild = app.sel.channel.and_then(|ch| app.channels.get(&ch)).and_then(|c| c.guild);
-    guild.is_none() || (crate::actions::has(app, guild, 1 << 15) && crate::actions::has(app, guild, 1 << 11))
+    phoenix_chat_ui::composer_input::can_attach(app)
 }
 
 fn attach_click(a: &mut PhoenixApp, ev: &gpui::ClickEvent, cx: &mut Context<PhoenixApp>) {
@@ -82,90 +73,51 @@ fn attach_click(a: &mut PhoenixApp, ev: &gpui::ClickEvent, cx: &mut Context<Phoe
 }
 
 fn attach_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
-    use crate::ui::context_menu::{self, MenuItem};
+    use crate::ui::context_menu::MenuItem;
+    use phoenix_chat_ui::composer_input::{AttachMenu, can_poll, can_start_thread};
     if !app.chat.attach_menu {
         return None;
     }
     let ch = app.sel.channel?;
-    let b = ATTACH_BTN.with(|c| c.get())?;
-    let e = cx.entity().downgrade();
-    let act = |f: fn(&mut PhoenixApp, Id, &mut Window, &mut Context<PhoenixApp>)| {
-        let e = e.clone();
-        move |_: &gpui::ClickEvent, w: &mut Window, cx: &mut gpui::App| {
-            let _ = e.update(cx, |a, cx| {
-                a.chat.attach_menu = false;
-                f(a, ch, w, cx);
-                cx.notify();
-            });
-        }
-    };
-    let thread_ok = app
-        .channels
-        .get(&ch)
-        .is_some_and(|c| c.guild.is_some() && matches!(c.kind, crate::model::ChannelKind::Text | crate::model::ChannelKind::Announcement));
+    let menu = AttachMenu::new(
+        ch,
+        |a: &mut PhoenixApp| a.chat.attach_menu = false,
+        |a: &mut PhoenixApp, cx| {
+            if can_attach(a) {
+                a.prompt_attach(cx);
+            }
+        },
+        cx,
+    );
     let attach_ok = can_attach(app);
     let mut items = Vec::new();
     if attach_ok {
-        items.push(MenuItem::action(crate::t!("attach.upload"), Some(crate::icons::path("attach/file-up")), act(|a, _, _, cx| a.prompt_attach(cx))));
+        items.push(menu.item(crate::t!("attach.upload"), "attach/file-up", |a, _, _, cx| a.prompt_attach(cx)));
     }
     if attach_ok && !app.composer.read(cx).value().trim().is_empty() {
-        items.push(MenuItem::action(crate::t!("attach.text_file"), Some(crate::icons::path("attach/file-up")), act(|a, _, w, cx| a.upload_text_as_file(w, cx))));
+        items.push(menu.item(crate::t!("attach.text_file"), "attach/file-up", |a, _, w, cx| a.upload_text_as_file(w, cx)));
     }
-    if thread_ok {
-        items.push(MenuItem::action(crate::t!("attach.thread"), Some(crate::icons::path("attach/thread-plus")), act(|a, ch, w, cx| a.open_create_thread(ch, w, cx))));
+    if can_start_thread(app, ch) {
+        items.push(menu.item(crate::t!("attach.thread"), "attach/thread-plus", |a, ch, w, cx| a.open_create_thread(ch, w, cx)));
     }
-    let guild_permissions = app.channels.get(&ch).and_then(|c| c.guild).map(|id| app.backend.guild_permissions(id));
-    if can_create_poll(app.backend.channel_permissions(ch), guild_permissions) {
-        items.push(MenuItem::action(crate::t!("attach.poll"), Some(crate::icons::path("attach/poll")), act(|_, ch, w, _cx| {
+    if can_poll(app, ch) {
+        items.push(menu.item(crate::t!("attach.poll"), "attach/poll", |_, ch, w, _cx| {
             crate::actions::open_modal(crate::ui::modals::Modal::CreatePoll(crate::ui::modals::poll_create::State::new(ch)), Some(w));
-        })));
+        }));
     }
-    items.push(MenuItem::action(crate::t!("attach.apps"), Some(crate::icons::path("apps")), act(|a, _, w, cx| {
+    items.push(menu.item(crate::t!("attach.apps"), "apps", |a, _, w, cx| {
         a.composer.update(cx, |s, cx| {
             if s.value().is_empty() {
                 super::rich_input::set_value_at_end(s, "/".into(), w, cx);
             }
             s.focus(w, cx);
         });
-    })));
-    if let Some(me) = e.upgrade() {
+    }));
+    if let Some(me) = menu.entity.upgrade() {
         items.push(MenuItem::submenu_with_icon(crate::t!("attach.schedule"), "inbox/schedule", super::scheduled::menu_items(&me, ch)));
     }
-    items.push(MenuItem::action(crate::t!("attach.voice"), Some(crate::icons::path("mic")), act(|a, _, _, cx| super::voice_message::start(a, cx))));
-    let toggle = {
-        let e = e.clone();
-        move |ev: &gpui::MouseDownEvent, _: &mut Window, cx: &mut gpui::App| {
-            cx.stop_propagation();
-            let count = ev.click_count;
-            let _ = e.update(cx, |a, cx| {
-                a.chat.attach_menu = false;
-                context_menu::reset_state();
-                if count >= 2 && can_attach(a) {
-                    a.prompt_attach(cx);
-                }
-                cx.notify();
-            });
-        }
-    };
-    let dismiss: context_menu::Dismiss = std::rc::Rc::new(move |_, cx| {
-        let _ = e.update(cx, |a, cx| {
-            a.chat.attach_menu = false;
-            cx.notify();
-        });
-    });
-    let pos = gpui::point(b.origin.x, b.origin.y - z(8.));
-    let hit = gpui::deferred(
-        gpui::anchored()
-            .position(b.origin)
-            .child(div().id("attach-menu-toggle").w(b.size.width).h(b.size.height).occlude().on_mouse_down(gpui::MouseButton::Left, toggle)),
-    )
-    .with_priority(11);
-    Some(
-        div()
-            .child(context_menu::render_anchored(pos, gpui::Anchor::BottomLeft, items, dismiss))
-            .child(hit)
-            .into_any_element(),
-    )
+    items.push(menu.item(crate::t!("attach.voice"), "mic", |a, _, _, cx| super::voice_message::start(a, cx)));
+    menu.render(items)
 }
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> gpui::AnyElement {
@@ -230,8 +182,8 @@ fn blocked_dm_notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<g
 }
 
 fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
+    use phoenix_chat_ui::composer_input::{self as ci, Frame, Input};
     let placeholder = placeholder(app);
-    let ic = c(Palette::INTERACTIVE);
     let placeholder_empty = app.composer.read(cx).value().is_empty();
     let (remaining, show_count) = char_count(app.backend.premium_tier2(), app.composer.read(cx).value().chars().count() as i64);
     let reply = reply_bar(app, cx);
@@ -244,191 +196,63 @@ fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
     let placeholder = if blocked { crate::t!("chat.no_permission") } else { placeholder };
     let vbar = super::voice_message::bar(app, window, cx);
     let voice_on = vbar.is_some();
-    div()
-        .flex_none()
-        .relative()
-        .flex()
-        .flex_col()
-        .gap(z(8.))
-        .children(attach_menu(app, cx))
-        .children(super::slash::render(app, cx))
-        .child(
-            div().relative().px(z(crate::theme::space::xs())).mb(z(crate::theme::space::xs()))
-            .child(div().absolute().top(z(-24.)).left_0().right_0().child(typing(app, window)))
-            .child(
-                div()
-                    .tag(|| "composer".into())
-                    .flex()
-                    .flex_col()
-                    .rounded(z(8.))
-                    .border_1()
-                    .border_color(super::tk(idx::BORDER_MUTED))
-                    .bg(crate::theme::client_theme::fixed_bg(crate::theme::tok(idx::CHAT_BACKGROUND_DEFAULT)))
-                    .relative()
-                    .children(crate::theme::client_theme::fixed_layer(crate::theme::client_theme::Level::Highest, z(7.)))
-                    .when(crate::ui::focus_ring::tab_focused(&gpui::Focusable::focus_handle(app.composer.read(cx), cx), window), |d| {
-                        d.child(crate::ui::focus_ring::ring_box(8., 0., 0.))
-                    })
-                    .child(super::width_probe(&TEXT_AREA_W))
-                    .children(crate::ui::autocomplete::render(app, window, cx))
-                    .children(reply)
-                    .children(sched)
-                    .children(tray)
-                    .child(
-                        div()
-                            .id("composer")
-                            .min_h(z(56.))
-                            .when(has_banner, |d| d.rounded_b(z(8.)))
-                            .relative()
-                            .when(show_count, |d| d.child(phoenix_chat_ui::composer_bars::char_counter(remaining)))
-                            .flex()
-                            .items_start()
-                            .capture_key_down(cx.listener(|a, ev: &KeyDownEvent, w, cx| {
-                                let k = &ev.keystroke;
-                                if k.modifiers.number_of_modifiers() == 0 && super::slash::on_key(a, &k.key, w, cx) {
-                                    cx.stop_propagation();
-                                }
-                            }))
-                            .when_some(vbar, |d, bar| d.child(bar))
-                            .when(!voice_on, |d| d.child(
-                                div().pl(z(15.)).h(z(56.)).flex().items_center().when(blocked, |d| d.invisible()).child(div().px(z(14.)).child(
-                                    div()
-                                        .relative()
-                                        .ml(z(-16.))
-                                        .mr(z(10.))
-                                        .child(
-                                            crate::ui::states::composer_button("attach", Icon::Plus).on_click(cx.listener(|a, ev, _, cx| attach_click(a, ev, cx))),
-                                        )
-                                        .child(
-                                            gpui::canvas(|b, _, _| ATTACH_BTN.with(|c| c.set(Some(b))), |_, _, _, _| ())
-                                                .absolute()
-                                                .top_0()
-                                                .left_0()
-                                                .size_full(),
-                                        ),
-                                )),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .relative()
-                                    .pt(z(text_pad_y() - TEXT_LIFT))
-                                    .pb(z(text_pad_y() + TEXT_LIFT))
-                                    .text_size(fz(16.))
-                                    .line_height(fz(22.))
-                                    .text_color(c(Palette::TEXT_NORMAL))
-                                    .child(
-                                        div().mx(z(-4.)).key_context("Composer").child(
-                                            gpui_component::input::Textarea::new(&app.composer)
-                                                .aria_label(placeholder.clone())
-                                                .token(super::rich_input::render_token)
-                                                .context_menu({
-                                                    let area = app.composer.clone();
-                                                    move |_, w, _| {
-                                                        crate::ui::extra_menus::open_textarea(&area, w);
-                                                        gpui_component::native_menu::NativeMenu::new()
-                                                    }
-                                                })
-                                                .on_paste({
-                                                    let this = cx.entity().downgrade();
-                                                    move |item, _, cx| this.update(cx, |a, cx| a.paste_clipboard(item, cx)).unwrap_or(false)
-                                                })
-                                                .appearance(false)
-                                                .bordered(false)
-                                                .xsmall()
-                                                .text_size(fz(16.))
-                                                .line_height(fz(22.))
-                                                .disabled(blocked),
-                                        ),
-                                    )
-                                    .when(placeholder_empty, |d| {
-                                        d.child(
-                                            div()
-                                                .absolute()
-                                                .top(z(text_pad_y() - TEXT_LIFT))
-                                                .h(fz(22.))
-                                                .left_0()
-                                                .right(z(10.))
-                                                .flex()
-                                                .items_center()
-                                                .text_color(super::tk(idx::CHANNEL_TEXT_AREA_PLACEHOLDER))
-                                                .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(crate::ui::bidi::label(placeholder))),
-                                        )
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .when(blocked, |d| d.invisible())
-                                    .mr(z(12.))
-                                    .h(z(56.))
-                                    .flex()
-                                    .gap(z(8.))
-                                    .items_center()
-                                    .child(crate::ui::states::composer_button_ext("gift", Icon::Gift, 20., false).on_click(cx.listener(|a, _, _, cx| {
-                                        let recipient = crate::ui::dm_profile_panel::peer(a);
-                                        a.open_gift_nitro(recipient, cx);
-                                    })))
-                                    .when(full_buttons(), |d| {
-                                        d.child(crate::ui::states::composer_button("gif", Icon::Gif).on_click(cx.listener(|a, _, w, cx| crate::ui::pickers::toggle(a, crate::ui::pickers::Tab::Gif, crate::ui::pickers::EmojiTarget::Composer, w, cx))))
-                                            .child(crate::ui::states::composer_button("sticker", Icon::Sticker).on_click(cx.listener(|a, _, w, cx| crate::ui::pickers::toggle(a, crate::ui::pickers::Tab::Sticker, crate::ui::pickers::EmojiTarget::Composer, w, cx))))
-                                    })
-                                    .child({
-                                        let emoji_open = matches!(
-                                            crate::ui::pickers::open_tab(cx),
-                                            Some((crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::Composer))
-                                        );
-                                        crate::ui::states::composer_button_full("emoji", Icon::Emoji, 18., true, emoji_open)
-                                            .when(emoji_open, |d| d.bg(c(crate::theme::tok(idx::INTERACTIVE_BACKGROUND_SELECTED))))
-                                            .on_click(cx.listener(|a, _, _, cx| a.open_emoji_picker(EmojiTarget::Composer, cx)))
-                                    })
-                                    .child(crate::ui::focus_ring::ring_inset(
-                                        crate::ui::states::track(div().id("apps"), crate::ui::states::key(("composer-btn", "apps")))
-                                            .relative()
-                                            .size(z(32.))
-                                            .rounded(z(8.))
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .cursor_pointer()
-                                            .group("apps")
-                                            .hover(|s| s.bg(c(crate::theme::tok(idx::INTERACTIVE_BACKGROUND_SELECTED))))
-                                            .child(crate::ui::hover_icon::icon(
-                                                crate::ui::states::key(("composer-btn", "apps")),
-                                                crate::icons::lottie_icons::Lottie::Activities,
-                                                false,
-                                                20. * crate::theme::zoom(),
-                                                (ic, c(crate::theme::tok(idx::INTERACTIVE_TEXT_HOVER))),
-                                                || {
-                                                    gpui::svg()
-                                                        .path(crate::icons::path("apps"))
-                                                        .size(z(20.))
-                                                        .flex_none()
-                                                        .text_color(ic)
-                                                        .group_hover("apps", |s| s.text_color(c(crate::theme::tok(idx::INTERACTIVE_TEXT_HOVER))))
-                                                        .id("g")
-                                                        .group_active("apps", |s| s.text_color(c(crate::theme::tok(idx::INTERACTIVE_TEXT_ACTIVE))))
-                                                        .into_any_element()
-                                                },
-                                            ))
-                                            .child(super::app_launcher::anchor_probe())
-                                            .on_click(cx.listener(|a, _, w, cx| {
-                                                crate::ui::hover_icon::clicked(crate::ui::states::key(("composer-btn", "apps")));
-                                                super::app_launcher::toggle(a, w, cx)
-                                            })),
-                                        crate::ui::states::key(("composer-btn", "apps")),
-                                        8.,
-                                        -4.,
-                                        4.,
-                                    ))
-                                    .when(show_send_button, |d| {
-                                        d.child(div().w(z(1.)).h(fz(22.)).bg(super::tk(idx::BORDER_NORMAL)))
-                                            .child(phoenix_chat_ui::composer_bars::send_button(can_send, |a: &mut PhoenixApp, w, cx| a.submit_composer(w, cx), cx))
-                                    }),
-                            )),
-                    ),
-            ),
-        )
+    let mut above: Vec<gpui::AnyElement> = attach_menu(app, cx).into_iter().collect();
+    above.extend(super::slash::render(app, cx).map(IntoElement::into_any_element));
+    let mut banners: Vec<gpui::AnyElement> = crate::ui::autocomplete::render(app, window, cx).into_iter().map(IntoElement::into_any_element).collect();
+    banners.extend(reply.map(IntoElement::into_any_element));
+    banners.extend(sched.map(IntoElement::into_any_element));
+    banners.extend(tray.map(IntoElement::into_any_element));
+    let attach = (!voice_on).then(|| {
+        ci::attach_button(crate::ui::states::composer_button("attach", Icon::Plus).on_click(cx.listener(|a, ev, _, cx| attach_click(a, ev, cx))), blocked)
+    });
+    let mut buttons = vec![
+        crate::ui::states::composer_button_ext("gift", Icon::Gift, 20., false)
+            .on_click(cx.listener(|a, _, _, cx| {
+                let recipient = crate::ui::dm_profile_panel::peer(a);
+                a.open_gift_nitro(recipient, cx);
+            }))
+            .into_any_element(),
+    ];
+    if full_buttons() {
+        buttons.push(crate::ui::states::composer_button("gif", Icon::Gif).on_click(cx.listener(|a, _, w, cx| crate::ui::pickers::toggle(a, crate::ui::pickers::Tab::Gif, crate::ui::pickers::EmojiTarget::Composer, w, cx))).into_any_element());
+        buttons.push(crate::ui::states::composer_button("sticker", Icon::Sticker).on_click(cx.listener(|a, _, w, cx| crate::ui::pickers::toggle(a, crate::ui::pickers::Tab::Sticker, crate::ui::pickers::EmojiTarget::Composer, w, cx))).into_any_element());
+    }
+    buttons.push({
+        let emoji_open = matches!(crate::ui::pickers::open_tab(cx), Some((crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::Composer)));
+        crate::ui::states::composer_button_full("emoji", Icon::Emoji, 18., true, emoji_open)
+            .when(emoji_open, |d| d.bg(c(crate::theme::tok(idx::INTERACTIVE_BACKGROUND_SELECTED))))
+            .on_click(cx.listener(|a, _, _, cx| a.open_emoji_picker(EmojiTarget::Composer, cx)))
+            .into_any_element()
+    });
+    buttons.push(ci::apps_button(super::app_launcher::anchor_probe(), |a: &mut PhoenixApp, w, cx| super::app_launcher::toggle(a, w, cx), cx).into_any_element());
+    let send = show_send_button.then(|| phoenix_chat_ui::composer_bars::send_button(can_send, |a: &mut PhoenixApp, w, cx| a.submit_composer(w, cx), cx).into_any_element());
+    let input = ci::input(
+        Input {
+            area: app.composer.clone(),
+            label: placeholder,
+            blocked,
+            empty: placeholder_empty,
+            on_context: crate::ui::extra_menus::open_textarea,
+            on_paste: |a: &mut PhoenixApp, item, cx| a.paste_clipboard(item, cx),
+        },
+        cx,
+    );
+    ci::frame(
+        Frame {
+            focused: crate::ui::focus_ring::tab_focused(&gpui::Focusable::focus_handle(app.composer.read(cx), cx), window),
+            above,
+            typing: typing(app, window).into_any_element(),
+            banners,
+            has_banner,
+            counter: show_count.then_some(remaining),
+            on_key: |a: &mut PhoenixApp, key, w, cx| super::slash::on_key(a, key, w, cx),
+            voice_bar: vbar.map(IntoElement::into_any_element),
+            attach,
+            input,
+            actions: ci::actions::<PhoenixApp>(blocked, buttons, send),
+        },
+        cx,
+    )
 }
 
 fn open_upload_edit(app: &mut PhoenixApp, which: Tray, ix: usize, cx: &mut Context<PhoenixApp>) {
