@@ -471,7 +471,7 @@ impl AppHost for PhoenixApp {
         self.channels.get(&channel).or_else(|| self.nav.find_thread(channel))
     }
 
-    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString> {
+    fn guild_nick(&self, guild: Option<Id>, user: Id) -> Option<SharedString> {
         PhoenixApp::member_nick_in(self, guild, user)
     }
 
@@ -483,7 +483,7 @@ impl AppHost for PhoenixApp {
         ui::search::dm_label(self, channel)
     }
 
-    fn channel_icon(&self, kind: crate::model::ChannelKind) -> SharedString {
+    fn channel_kind_svg(&self, kind: crate::model::ChannelKind) -> SharedString {
         ui::sidebar::channel_icon(kind).path()
     }
 
@@ -509,7 +509,7 @@ impl AppHost for PhoenixApp {
         ui::components::markdown_highlighted(self, text, &cx.entity(), msg, &hl)
     }
 
-    fn role_name(&self, shown: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<crate::ui::role_gradient::RoleGradient>) -> AnyElement {
+    fn role_name_label(&self, shown: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<crate::ui::role_gradient::RoleGradient>) -> AnyElement {
         crate::fonts::role_name_text(shown, user, size, in_guild, gradient, false)
     }
 
@@ -630,7 +630,7 @@ impl AppHost for PhoenixApp {
         self.author_role_icon_in(guild, user).map(|icon| ui::chat::role_icon(icon).into_any_element())
     }
 
-    fn bot_tag(&self, user: Option<&User>, flush: bool) -> AnyElement {
+    fn bot_tag_chip(&self, user: Option<&User>, flush: bool) -> AnyElement {
         ui::chat::bot_tag(user).when(flush, |d| d.ml_0()).into_any_element()
     }
 

@@ -177,16 +177,16 @@ pub trait AppHost: Sized + 'static {
     fn call_tile_menu_open() -> bool;
     fn channel_guild(&self, channel: Id) -> Option<Id>;
     fn find_channel(&self, channel: Id) -> Option<&Channel>;
-    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
+    fn guild_nick(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
     fn author_role_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<RoleGradient>);
     fn dm_label(&self, channel: Id) -> SharedString;
-    fn channel_icon(&self, kind: ChannelKind) -> SharedString;
+    fn channel_kind_svg(&self, kind: ChannelKind) -> SharedString;
     fn format_timestamp_full(&self, ts: i64) -> SharedString;
     fn jump_to_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
     fn focus_chat_composer(&self, window: &mut Window, cx: &mut Context<Self>);
     fn message_extras(&self, msg: &Message, cx: &mut Context<Self>) -> Vec<AnyElement>;
     fn markdown_highlighted(&self, text: &str, msg: Id, query: &str, cx: &mut Context<Self>) -> AnyElement;
-    fn role_name(&self, shown: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<RoleGradient>) -> AnyElement;
+    fn role_name_label(&self, shown: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<RoleGradient>) -> AnyElement;
     fn author_badges(&self, guild: Option<Id>, user: Id, author: Option<&User>) -> Vec<AnyElement>;
     fn avatar_deco(&self, user: Option<&User>, size: f32) -> Option<AnyElement>;
     fn reply_placeholder(&self, msg: &Message, preview_empty: bool) -> (Option<&'static str>, Option<AnyElement>);
@@ -207,7 +207,7 @@ pub trait AppHost: Sized + 'static {
     fn role_dot(&self, id: ElementId, color: u32, gradient: Option<RoleGradient>) -> AnyElement;
     fn member_server_tag(&self, user: Id, author: Option<&User>) -> Option<AnyElement>;
     fn role_icon(&self, guild: Option<Id>, user: Id) -> Option<AnyElement>;
-    fn bot_tag(&self, user: Option<&User>, flush: bool) -> AnyElement;
+    fn bot_tag_chip(&self, user: Option<&User>, flush: bool) -> AnyElement;
     fn reply_server_tag(&self, tag: &(SharedString, Option<SharedString>)) -> AnyElement;
     fn reply_preview_text(&self, text: &str) -> SharedString;
     fn emoji_text_label(&self, text: SharedString, size: f32) -> AnyElement;

@@ -147,7 +147,7 @@ fn result_card<H: AppHost>(app: &H, ix: usize, m: &Message, query: &str, cx: &mu
     let shown: SharedString = m
         .author_nick
         .clone()
-        .or_else(|| app.member_nick_in(guild, m.author))
+        .or_else(|| app.guild_nick(guild, m.author))
         .or_else(|| author.map(|u| u.display_name.clone()))
         .unwrap_or_else(|| phoenix_i18n::t!("common.unknown"));
     let (role_color, role_gradient) = app.author_role_style_in(guild, m.author);
@@ -210,7 +210,7 @@ fn result_card<H: AppHost>(app: &H, ix: usize, m: &Message, query: &str, cx: &mu
                     .cursor_pointer()
                     .hover(|s| s.underline())
                     .on_click(open_author)
-                    .child(app.role_name(shown, author, 16., guild.is_some(), role_gradient)),
+                    .child(app.role_name_label(shown, author, 16., guild.is_some(), role_gradient)),
                 )
                 .children(badges)
                 .child(
@@ -269,7 +269,7 @@ fn reply_line<H: AppHost>(app: &H, m: &Message, cx: &mut Context<H>) -> gpui::Di
             let guild = app.channel_guild(m.channel).or(app.selected_guild());
             let ru_cow = app.member_user(guild, *a);
             let ru = ru_cow.as_deref();
-            let name: SharedString = nick.clone().or_else(|| app.member_nick_in(guild, *a)).or_else(|| ru.map(|u| u.display_name.clone())).unwrap_or_else(|| phoenix_i18n::t!("common.unknown"));
+            let name: SharedString = nick.clone().or_else(|| app.guild_nick(guild, *a)).or_else(|| ru.map(|u| u.display_name.clone())).unwrap_or_else(|| phoenix_i18n::t!("common.unknown"));
             let (reply_color, reply_gradient) = app.author_role_style_in(guild, *a);
             let preview: String = text.chars().take(200).collect::<String>().replace('\n', " ");
             let open_author = app.open_user_click(*a, m.channel, cx);
@@ -285,7 +285,7 @@ fn reply_line<H: AppHost>(app: &H, m: &Message, cx: &mut Context<H>) -> gpui::Di
                     .cursor_pointer()
                     .hover(|s| s.underline())
                     .on_click(open_author)
-                    .child(app.role_name(name, ru, 14., guild.is_some(), reply_gradient)),
+                    .child(app.role_name_label(name, ru, 14., guild.is_some(), reply_gradient)),
                 )
                 .map(|r| match placeholder {
                     Some(k) => r.child(div().flex_initial().min_w_0().truncate().italic().pr(z(2.)).child(phoenix_i18n::t!(k))).children(trailing),
@@ -522,7 +522,7 @@ fn channel_group_header<H: AppHost>(app: &H, ch: Id, hl: &Highlighter) -> gpui::
     };
     let glyph = match channel {
         Some(_) if private => phoenix_theme::icons::path("search/at"),
-        Some(c) => app.channel_icon(c.kind),
+        Some(c) => app.channel_kind_svg(c.kind),
         None => phoenix_ui_kit::icon::Icon::Hash.path(),
     };
     let parent = channel.and_then(|c| c.parent).and_then(|p| app.channel(p)).map(|p| p.name.clone());
