@@ -1,5 +1,5 @@
 use gpui::{
-    AnyElement, App, Div, Entity, FontWeight, IntoElement, MouseDownEvent, ParentElement,
+    AnyElement, App, Div, Entity, IntoElement, MouseDownEvent, ParentElement,
     SharedString, Styled, Window, div, prelude::*,
 };
 use crate::automation::Tag as _;
@@ -609,64 +609,11 @@ pub fn edit_frame(
 pub fn thread_chip(app: &PhoenixApp, entity: &Entity<PhoenixApp>, t: &ThreadRef, system: bool) -> AnyElement {
     let e = entity.clone();
     let t2 = t.clone();
-    let recent = crate::thread_recent::get(t.id);
-    let count = recent.as_ref().map_or(t.message_count, |_| t.message_count.max(1));
-    let group = SharedString::from(format!("thread-card-{}", t.id.0));
-    let one = if crate::i18n::locale() == "fr" { count < 2 } else { count == 1 };
-    let cta = if one { crate::t!("thread.one_message_cta", n = count) } else { crate::t!("thread.messages_cta", n = count) };
-    let bottom = recent.map(|r| {
-        let img = app.users.get(&r.author).map_or_else(|| r.avatar.clone(), |u| u.avatar.clone());
-        let now = chrono::Utc::now().timestamp();
-        div()
-            .mt(z(2.))
-            .h(z(18.))
-            .flex()
-            .items_center()
-            .text_size(z(14.))
-            .line_height(z(18.))
-            .text_color(tk(idx::TEXT_DEFAULT))
-            .child(
-                div()
-                    .flex_initial()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .flex()
-                    .items_center()
-                    .child(div().mr(z(8.)).child(ui::avatar_ref(img, 16.)))
-                    .child(div().flex_none().mr(z(4.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_STRONG)).opacity(0.64).child(r.name.clone()))
-                    .child(div().min_w_0().text_ellipsis().whitespace_nowrap().child(SharedString::from(r.content.replace('\n', " ")))),
-            )
-            .child(div().flex_none().ml(z(8.)).text_color(tk(idx::TEXT_MUTED)).child(crate::thread_recent::ago(now - r.ts)))
-    });
-    div()
-        .id(("thread-chip", t.id.0))
-        .group(group.clone())
-        .when(!system, |d| d.mt(z(8.)))
-        .max_w(z(480.))
-        .p(z(8.))
-        .rounded(z(4.))
-        .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-        .border_1()
-        .border_color(tk(idx::BORDER_SUBTLE))
-        .flex()
-        .flex_col()
-        .cursor_pointer()
-        .child(
-            div()
-                .flex()
-                .h(z(18.))
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(div().min_w_0().mr(z(8.)).text_ellipsis().whitespace_nowrap().text_color(tk(idx::TEXT_STRONG)).child(t.name.clone()))
-                .child(div().flex_none().text_color(tk(idx::TEXT_LINK)).group_hover(group, |s| s.underline()).child(cta)),
-        )
-        .children(bottom)
-        .on_click(move |_, w, cx| {
-            let t = t2.clone();
-            e.update(cx, |a, cx| a.open_thread_link(t, w, cx));
-        })
-        .into_any_element()
+    let avatar = crate::thread_recent::get(t.id).and_then(|r| app.users.get(&r.author).map(|u| u.avatar.clone()));
+    phoenix_chat_ui::thread_chip::thread_chip(t, system, avatar, move |w, cx| {
+        let t = t2.clone();
+        e.update(cx, |a, cx| a.open_thread_link(t, w, cx));
+    })
 }
 
 pub fn thread_spine(top: f32) -> Div {

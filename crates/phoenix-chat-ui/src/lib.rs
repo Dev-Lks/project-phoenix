@@ -14,6 +14,7 @@ pub mod selection;
 pub mod skeleton;
 pub mod spoiler;
 pub mod state;
+pub mod thread_chip;
 pub mod upload_preview;
 pub mod video_player;
 pub mod voice_message;
