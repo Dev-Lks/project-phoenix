@@ -40,12 +40,6 @@ pub trait ChatHost: AppHost {
     fn alt_badge(key: SharedString, text: SharedString) -> AnyElement;
     fn alt_video_badge(key: SharedString, text: SharedString, controls_group: SharedString) -> AnyElement;
     fn media_bar(a: &Attachment, group: SharedString, width: f32, visual: bool) -> Option<AnyElement>;
-    fn video_group(url: &str) -> SharedString;
-    fn video_card(a: &Attachment, size: (f32, f32), cx: &App) -> AnyElement;
-    fn audio_card(a: &Attachment, cx: &App) -> AnyElement;
-    fn file_card(a: &Attachment) -> AnyElement;
-    fn video_embed_actions(url: SharedString, stream: Option<SharedString>) -> AnyElement;
-    fn stream_open_button(url: SharedString) -> AnyElement;
     fn text_previewable(name: &str) -> bool;
     fn text_preview(a: &Attachment, cx: &App) -> Option<AnyElement>;
     fn mosaic(items: &[&Attachment], cx: &App) -> AnyElement;

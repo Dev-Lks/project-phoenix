@@ -5,7 +5,7 @@ use phoenix_api::rest::frecency::NewFavoriteGif;
 use phoenix_chat_ui::host::ChatHost;
 use phoenix_chat_ui::panels::MenuItemTarget;
 
-use super::{message_ext, alt_text, attach, gif_favorite, media_actions, mention, mosaic, panels, plaintext, sticker_popout};
+use super::{message_ext, alt_text, gif_favorite, media_actions, mention, mosaic, panels, plaintext, sticker_popout};
 use crate::app::PhoenixApp;
 use crate::media::StickerFormat;
 use crate::markdown::Mention;
@@ -115,24 +115,6 @@ impl ChatHost for PhoenixApp {
     }
     fn media_bar(a: &Attachment, group: SharedString, width: f32, visual: bool) -> Option<AnyElement> {
         media_actions::bar(a, group, width, visual)
-    }
-    fn video_group(url: &str) -> SharedString {
-        attach::video_group(url)
-    }
-    fn video_card(a: &Attachment, size: (f32, f32), cx: &App) -> AnyElement {
-        attach::video_card(a, size, cx)
-    }
-    fn audio_card(a: &Attachment, cx: &App) -> AnyElement {
-        attach::audio_card(a, cx)
-    }
-    fn file_card(a: &Attachment) -> AnyElement {
-        attach::file_card(a)
-    }
-    fn video_embed_actions(url: SharedString, stream: Option<SharedString>) -> AnyElement {
-        attach::video_embed_actions(url, stream)
-    }
-    fn stream_open_button(url: SharedString) -> AnyElement {
-        attach::stream_open_button(url)
     }
     fn text_previewable(name: &str) -> bool {
         plaintext::previewable(name)

@@ -274,3 +274,30 @@ pub fn toolbar(p: ToolbarProps, on_event: impl Fn(ToolbarEvent, &mut Window, &mu
     }
     bar.into_any_element()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toolbar_follows_the_client_hover_bar() {
+        use ToolbarButton::*;
+        let other = ToolbarCaps { can_pin: true, can_start_thread: true, can_reply: true, can_forward: true, ..Default::default() };
+        assert_eq!(toolbar_layout(other), [Quick, AddReaction, Reply, Forward, More]);
+        let own = ToolbarCaps { own: true, can_edit: true, can_delete: true, ..other };
+        assert_eq!(toolbar_layout(own), [Quick, AddReaction, Edit, Forward, More]);
+        let own_poll = ToolbarCaps { can_edit: false, ..own };
+        assert_eq!(toolbar_layout(own_poll), [Quick, AddReaction, Forward, More]);
+        let shift = ToolbarCaps { expanded: true, dev: true, ..own };
+        assert_eq!(toolbar_layout(shift), [CopyId, CopyLink, MarkUnread, Bookmark, Pin, Thread, ReplySelf, AddReaction, Edit, Forward, Delete]);
+        let threaded = ToolbarCaps { can_start_thread: false, can_view_thread: true, can_publish: true, ..other };
+        assert_eq!(toolbar_layout(threaded), [Quick, AddReaction, Reply, Forward, ViewThread, Publish, More]);
+        assert_eq!(toolbar_layout(ToolbarCaps { expanded: true, ..other }).last(), Some(&More));
+        let join = ToolbarCaps { expanded: true, can_configure_join: true, ..other };
+        assert_eq!(&toolbar_layout(join)[..3], [CopyLink, Configure, MarkUnread]);
+        assert!(!toolbar_layout(ToolbarCaps { can_configure_join: true, ..other }).contains(&Configure));
+        let welcome = ToolbarCaps { can_reply: true, ..Default::default() };
+        assert_eq!(toolbar_layout(welcome), [Quick, AddReaction, Reply, More]);
+        assert_eq!(toolbar_layout(ToolbarCaps::default()), [Quick, AddReaction, More]);
+    }
+}

@@ -37,6 +37,8 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 - `popout_host::PopoutHost: AppHost` lets the emoji and sticker popouts lurk or open a guild, open the Nitro upsell, load sticker packs and open the sticker picker.
 - `burst_tip::BurstTipHost: PopoutHost` backs the hover card of reaction and burst reaction pills (reactor names cache, delays, Nitro footer). The app implements it in `ui/chat/burst_tip.rs`.
 - `app_launcher::LauncherHost: AppHost` backs the app launcher and the voice activities shelf (search, recents, collections, commands). The app implements it in `ui/chat/app_launcher.rs`.
+- `attach::AttachHost: ChatHost` backs the upload progress card. `attach.rs` also holds the file, audio and video attachment cards and the embed play/open buttons, called directly by `embed.rs` and `components_view.rs`.
+- `rich_emoji::RichEmojiHost: ChatHost + PopoutHost` renders message text with inline emoji, mention pills, link icons and code spans (`rich_with_emoji_scaled`); the app supplies the mention pill hover state.
 - `voice_msg_view::VoiceMsgHost: AppHost` backs `voice_msg_view.rs`: voice message recording, sending and upload, the composer recording bar and the "unsent voice message" modal. The app implements it in `ui/chat/voice_message.rs`.
 - `message_menu::MenuHost: SysHost` builds the message context menu. The app supplies data it alone owns (emoji grid, app commands, interaction info, developer/media/link tail) and the action callbacks; the item order and visibility rules live in `message_menu.rs`.
 - `favorites::FavoritesHost` gives access to the frecency store and saves a favorite change; `favorites::ReactionPickerHost` lists the frequent reactions shown in the message menu's "Add Reaction" submenu.

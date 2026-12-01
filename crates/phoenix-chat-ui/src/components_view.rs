@@ -414,7 +414,7 @@ fn gallery<H: ComponentsHost>(items: &[api::GalleryItem], msg: Id, ix: usize, cx
                 return cover;
             }
             if a.kind == phoenix_model::AttachmentKind::Video {
-                return H::video_card(a, size, cx);
+                return crate::attach::video_card::<H>(a, size, cx);
             }
             div()
                 .id(("gallery", (msg.0 << 8) ^ ix as u64))
@@ -441,7 +441,7 @@ fn gallery<H: ComponentsHost>(items: &[api::GalleryItem], msg: Id, ix: usize, cx
 fn file<H: ComponentsHost>(f: &api::FileComponent, msg: Id, ix: usize, cx: &App) -> AnyElement {
     let a = as_attachment(&f.file, Some(f.file_name().as_str()), f.size.unwrap_or(0), false);
     let key: SharedString = format!("component-file-{}-{ix}", msg.0).into();
-    let card = H::file_card(&a);
+    let card = crate::attach::file_card::<H>(&a);
     if f.spoiler && !phoenix_media::is_revealed(&key, cx) {
         return div().relative().max_w_full().child(card).child(spoiler_overlay(key)).into_any_element();
     }

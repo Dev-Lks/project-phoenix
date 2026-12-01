@@ -78,9 +78,9 @@ fn attachment_inner<H: ChatHost>(a: &Attachment, cx: &App) -> AnyElement {
                     .max_w_full()
                     .relative()
                     .group(hover.clone())
-                    .child(H::video_card(a, size, cx))
+                    .child(crate::attach::video_card::<H>(a, size, cx))
                     .children(H::media_bar(a, hover, size.0, true))
-                    .children(alt.map(|t| H::alt_video_badge(a.url.clone(), t, H::video_group(&a.url))))
+                    .children(alt.map(|t| H::alt_video_badge(a.url.clone(), t, crate::attach::video_group(&a.url))))
                     .into_any_element();
             }
             let link = if a.original.is_empty() { a.url.clone() } else { a.original.clone() };
@@ -114,7 +114,7 @@ fn attachment_inner<H: ChatHost>(a: &Attachment, cx: &App) -> AnyElement {
                 .max_w_full()
                 .relative()
                 .group(hover.clone())
-                .child(H::audio_card(a, cx))
+                .child(crate::attach::audio_card(a, cx))
                 .children(H::media_bar(a, hover, 432., false))
                 .into_any_element();
         }
@@ -143,7 +143,7 @@ fn attachment_inner<H: ChatHost>(a: &Attachment, cx: &App) -> AnyElement {
             .child(div().text_size(z(12.)).text_color(c(Palette::TEXT_MUTED)).child(a.filename.clone()))
             .into_any_element();
     }
-    div().mt(z(4.)).child(H::file_card(a)).into_any_element()
+    div().mt(z(4.)).child(crate::attach::file_card::<H>(a)).into_any_element()
 }
 
 fn embed_blocks<H: ChatHost>(app: &H, src: &str) -> std::rc::Rc<[RBlock]> {
@@ -661,7 +661,7 @@ pub fn embed_for_msg<H: ChatHost>(app: &H, entity: &Entity<H>, e: &Embed, sel: O
                                             },
                                             cx,
                                         ))
-                                        .child(H::stream_open_button(page)),
+                                        .child(crate::attach::stream_open_button(page)),
                                 );
                             }
                             d.child(
@@ -672,7 +672,7 @@ pub fn embed_for_msg<H: ChatHost>(app: &H, entity: &Entity<H>, e: &Embed, sel: O
                                     .max_w_full()
                                     .aspect_ratio(size.0 / size.1.max(1.))
                                     .child(media_image(&m.url, original, "".into(), (m.width, m.height), size).size_full().rounded(z(4.)))
-                                    .children(video.map(|u| H::video_embed_actions(u, stream))),
+                                    .children(video.map(|u| crate::attach::video_embed_actions(u, stream))),
                             )
                         })
                         .when_some(direct_video(e).filter(|_| e.image.is_none() && e.thumbnail.is_none()), |d, v| {
