@@ -2572,7 +2572,7 @@ mod tests {
             let mut e = Editor::new(&b, false);
             e.hoist = true;
             s.role = Some(e);
-            let roles: Vec<u64> = super::pending_writes(&s, cx)
+            let roles: Vec<u64> = super::super::pending_writes(&s, cx)
                 .into_iter()
                 .filter_map(|w| match w {
                     AdminCall::EditRole { role, .. } => Some(role.0),
@@ -2602,9 +2602,9 @@ mod tests {
             s.role_order = Some(vec![3, 2]);
             assert!(s.dirty(cx));
             s.saving = 2;
-            assert_eq!(super::save_reply(&mut s, Ok(Some(super::super::SaveReply::Role(json!({ "id": "2", "icon": "abc" })))), cx), None);
+            assert_eq!(super::super::save_reply(&mut s, Ok(Some(super::super::SaveReply::Role(json!({ "id": "2", "icon": "abc" })))), cx), None);
             assert!(s.dirty(cx));
-            assert_eq!(super::save_reply(&mut s, Ok(None), cx), Some(true));
+            assert_eq!(super::super::save_reply(&mut s, Ok(None), cx), Some(true));
             assert!(!s.dirty(cx));
             assert!(s.save_error.is_none());
             let saved = s.list("roles").iter().find(|r| kit::n(r, "id") == 2).cloned().unwrap();
@@ -2627,8 +2627,8 @@ mod tests {
             e.perms = 8;
             s.role = Some(e);
             s.saving = 2;
-            assert_eq!(super::save_reply(&mut s, Err("Missing Permissions".into()), cx), None);
-            assert_eq!(super::save_reply(&mut s, Ok(None), cx), Some(false));
+            assert_eq!(super::super::save_reply(&mut s, Err("Missing Permissions".into()), cx), None);
+            assert_eq!(super::super::save_reply(&mut s, Ok(None), cx), Some(false));
             assert!(s.dirty(cx));
             assert_eq!(s.save_error.as_ref().map(|e| e.to_string()), Some("Missing Permissions".into()));
             assert_eq!(s.list("roles")[1]["permissions"], "0");
