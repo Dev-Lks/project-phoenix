@@ -1,5 +1,5 @@
 use std::{
-    alloc::{GlobalAlloc, Layout, System},
+    alloc::{GlobalAlloc, Layout},
     backtrace::Backtrace,
     cell::Cell,
     sync::{
@@ -51,15 +51,15 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         sample(ALLOCS.fetch_add(1, Ordering::Relaxed));
         BYTES.fetch_add(l.size() as u64, Ordering::Relaxed);
-        unsafe { System.alloc(l) }
+        unsafe { mimalloc::MiMalloc.alloc(l) }
     }
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
-        unsafe { System.dealloc(p, l) }
+        unsafe { mimalloc::MiMalloc.dealloc(p, l) }
     }
     unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
         sample(ALLOCS.fetch_add(1, Ordering::Relaxed));
         BYTES.fetch_add(n as u64, Ordering::Relaxed);
-        unsafe { System.realloc(p, l, n) }
+        unsafe { mimalloc::MiMalloc.realloc(p, l, n) }
     }
 }
 

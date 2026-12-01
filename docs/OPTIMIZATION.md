@@ -215,3 +215,9 @@ La liste des salons et la liste des membres sont des `list` GPUI (seules les lig
 - Les cellules de sélection et le menu contextuel actif sont étiquetés avec la vue qui les a peints : une région rejouée les garde, une région qui se redessine remplace seulement les siens.
 - Le contenu d'une région est rendu pendant le prepaint (pas pendant `PhoenixApp::render`) : un état écrit par le rendu d'une région n'est lu par le reste de la racine qu'à la frame suivante. Le panneau du bas (hauteur dépendant du contenu) et la barre de titre (elle publie la taille de la fenêtre pour le reste du rendu) restent dans la racine.
 - Un `cx.notify()` de l'app émis pendant le rendu ne réveille pas les observateurs (comportement GPUI). Pour redessiner après coup, passer par `cx.defer` comme `focus_ring::sync`.
+
+## Allocateur mimalloc (01/12, cible 5)
+
+- `discord-phoenix` et l'example `frames` utilisent `mimalloc::MiMalloc` (`default-features = false`, 2 crates de plus : `mimalloc`, `libmimalloc-sys`). Le réglage glibc `mallopt(M_ARENA_MAX, 2)` de `main.rs` est retiré, il ne s'applique plus.
+- Profils Cargo : déjà au maximum utile. `[profile.dev.package."*"]` opt-level 2 sans debug, `[profile.dev]` debug line-tables-only, `dev-fast` (Cranelift, voir DEV_LOOP.md), release LTO fat + codegen-units 1 + panic abort + strip. Rien d'autre retenu sans mesure.
+- Mesure A/B à faire au repos : `~/.cache/frames-system-1d3f20373` (System, int-bin 1d3f20373) contre `int-bin/frames` après merge, même commande hors écran (Xvfb), p50/p95 et RSS.
