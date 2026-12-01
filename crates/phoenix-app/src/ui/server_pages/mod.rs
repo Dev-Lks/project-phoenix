@@ -1,10 +1,6 @@
-pub mod community;
 pub mod expr_upload;
 pub mod guide_editors;
-pub mod mock;
 pub mod onboarding;
-pub mod tag;
-pub mod tag_colors;
 
 pub use phoenix_server_pages_ui::*;
 
@@ -24,6 +20,34 @@ impl Host for PhoenixApp {
 
     fn checkbox(on: bool) -> gpui::Div {
         crate::ui::community::checkbox(on)
+    }
+
+    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<gpui::SharedString> {
+        PhoenixApp::member_nick_in(self, guild, user)
+    }
+
+    fn tag_adopted(&self, guild: Id) -> bool {
+        crate::ui::modals::guild_tag::adopted(self, guild)
+    }
+
+    fn tag_chip(tag: &str, badge: Option<AnyElement>) -> gpui::Div {
+        crate::ui::modals::guild_tag::chip_with(tag, badge, &crate::ui::modals::guild_tag::PREVIEW_CHIP)
+    }
+
+    fn tag_message_row(face: AnyElement, name: gpui::SharedString, name_color: usize, message: gpui::SharedString, deco: Option<AnyElement>, focused: bool) -> gpui::Div {
+        crate::ui::modals::guild_tag::message_row(face, name, name_color, message, deco, focused)
+    }
+
+    fn tag_preview(lily_chip: AnyElement) -> gpui::Div {
+        crate::ui::modals::guild_tag::preview_with(lily_chip)
+    }
+
+    fn open_boost_layer(guild: Id) {
+        crate::ui::boost_layer::open(guild);
+    }
+
+    fn onboarding_wizard(&self, guild: Id, onboarding: &serde_json::Value, cx: &mut Context<Self>) -> AnyElement {
+        onboarding::wizard(self, guild, onboarding, cx)
     }
 }
 

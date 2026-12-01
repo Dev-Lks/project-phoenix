@@ -3,11 +3,8 @@ use std::cell::RefCell;
 use gpui::{AnyElement, Bounds, Context, DispatchPhase, Focusable, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, SharedString, Styled, Window, canvas, div, prelude::*};
 
 use super::{t, text};
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    theme::{generated::idx, z},
-};
+use phoenix_model::Id;
+use phoenix_theme::{generated::idx, z};
 
 pub const PICKER_W: f32 = 150.;
 pub const SATURATION_H: f32 = 150.;
@@ -109,7 +106,7 @@ pub fn toggle(guild: Id, primary: &str, secondary: &str) {
     });
 }
 
-fn close(cx: &mut Context<PhoenixApp>) {
+fn close<H: crate::Host>(cx: &mut Context<H>) {
     let (guild, dirty, colors) = POP.with_borrow_mut(|p| {
         let out = (p.guild, p.dirty, p.colors);
         p.open = false;
@@ -123,7 +120,7 @@ fn close(cx: &mut Context<PhoenixApp>) {
     }
 }
 
-fn commit(guild: Id, colors: [Option<Hsv>; 2], cx: &mut Context<PhoenixApp>) {
+fn commit<H: crate::Host>(guild: Id, colors: [Option<Hsv>; 2], cx: &mut Context<H>) {
     let hex = |c: Option<Hsv>| c.map(|c| rgb_to_hex(hsv_to_rgb(c)));
     super::tag::set_colors(guild, hex(colors[0]), hex(colors[1]));
     cx.notify();
@@ -230,10 +227,10 @@ pub fn parse_hex_input(v: &str) -> Option<[u8; 3]> {
 }
 
 fn current(i: usize, colors: [Option<Hsv>; 2]) -> Hsv {
-    colors[i].unwrap_or_else(|| rgb_to_hsv(hex_to_rgb(if i == 0 { crate::icons::clan_badges::PALETTES[0].0 } else { crate::icons::clan_badges::PALETTES[0].1 }).unwrap_or([0; 3])))
+    colors[i].unwrap_or_else(|| rgb_to_hsv(hex_to_rgb(if i == 0 { phoenix_theme::icons::clan_badges::PALETTES[0].0 } else { phoenix_theme::icons::clan_badges::PALETTES[0].1 }).unwrap_or([0; 3])))
 }
 
-pub fn sync_hex(window: &mut Window, cx: &mut Context<PhoenixApp>) {
+pub fn sync_hex<H: crate::Host>(window: &mut Window, cx: &mut Context<H>) {
     let Some((guild, colors)) = POP.with_borrow(|p| if p.open { p.guild.map(|g| (g, p.colors)) } else { None }) else { return };
     for i in 0..2 {
         let Some(e) = super::existing_input(guild, &hex_key(i)) else { continue };
@@ -300,7 +297,7 @@ async fn pick_screen_color() -> Option<[u8; 3]> {
     None
 }
 
-fn dropper(i: usize, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn dropper<H: crate::Host>(i: usize, cx: &mut Context<H>) -> AnyElement {
     div()
         .id(("tag-hex-dropper", i))
         .flex_none()
@@ -330,7 +327,7 @@ fn zbus_block<F: std::future::Future>(f: F) -> F::Output {
     futures::executor::block_on(f)
 }
 
-fn hex_field(guild: Id, i: usize, c: Hsv, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn hex_field<H: crate::Host>(guild: Id, i: usize, c: Hsv, cx: &mut Context<H>) -> AnyElement {
     let hex = rgb_to_hex(hsv_to_rgb(c));
     let value: AnyElement = match super::input(guild, &hex_key(i), &hex[1..], cx) {
         Some(e) => gpui_component::input::Input::new(&e).appearance(false).bordered(false).px(z(0.)).text_size(z(16.)).line_height(z(20.)).into_any_element(),
@@ -353,7 +350,7 @@ fn hex_field(guild: Id, i: usize, c: Hsv, cx: &mut Context<PhoenixApp>) -> AnyEl
         .into_any_element()
 }
 
-fn column(guild: Id, i: usize, c: Hsv, label: SharedString, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn column<H: crate::Host>(guild: Id, i: usize, c: Hsv, label: SharedString, cx: &mut Context<H>) -> AnyElement {
     div()
         .w(z(PICKER_W))
         .flex()
@@ -366,12 +363,12 @@ fn column(guild: Id, i: usize, c: Hsv, label: SharedString, cx: &mut Context<Pho
         .into_any_element()
 }
 
-pub fn render(guild: Id, badge: u32, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn render<H: crate::Host>(guild: Id, badge: u32, cx: &mut Context<H>) -> Option<AnyElement> {
     if !is_open(guild) {
         return None;
     }
     let colors = POP.with_borrow(|p| p.colors);
-    let two = crate::icons::clan_badges::colors(badge) >= 2;
+    let two = phoenix_theme::icons::clan_badges::colors(badge) >= 2;
     let fallback = |i: usize| current(i, colors);
     let weak = cx.entity().downgrade();
     let tracker = canvas(
@@ -402,8 +399,8 @@ pub fn render(guild: Id, badge: u32, cx: &mut Context<PhoenixApp>) -> Option<Any
         .items_center()
         .justify_center()
         .gap(z(16.))
-        .child(column(guild, 0, fallback(0), crate::t!("gs2.tag_color_primary"), cx))
-        .when(two, |d| d.child(column(guild, 1, fallback(1), crate::t!("gs2.tag_color_secondary"), cx)));
+        .child(column(guild, 0, fallback(0), phoenix_i18n::t!("gs2.tag_color_primary"), cx))
+        .when(two, |d| d.child(column(guild, 1, fallback(1), phoenix_i18n::t!("gs2.tag_color_secondary"), cx)));
     let pop = div()
         .id("tag-color-popout")
         .occlude()
@@ -417,7 +414,7 @@ pub fn render(guild: Id, badge: u32, cx: &mut Context<PhoenixApp>) -> Option<Any
         .flex_col()
         .gap(z(8.))
         .child(tracker)
-        .child(text(14., 18., gpui::FontWeight::MEDIUM, idx::TEXT_DEFAULT, crate::t!("gs2.tag_color_custom")))
+        .child(text(14., 18., gpui::FontWeight::MEDIUM, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.tag_color_custom")))
         .child(pickers)
         .on_mouse_down_out(cx.listener(|_, _, _, cx| {
             close(cx);

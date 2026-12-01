@@ -8,12 +8,10 @@ use phoenix_api::rest::{
 use serde_json::Value;
 
 use super::{description, features, fetch, icon, label, page, sf, str_of, t, text, title};
-use crate::{
-    app::PhoenixApp,
-    model::{ChannelKind, Id},
-    theme::{generated::idx, z},
-    ui::controls::{BtnKind, button, button_sm},
-};
+use phoenix_backend::backend::Backend as _;
+use phoenix_model::{ChannelKind, Id};
+use phoenix_theme::{generated::idx, z};
+use phoenix_ui_kit::controls::{BtnKind, button, button_sm};
 
 pub const RISKY: [(u64, &str); 14] = [
     (1 << 3, "com2.p_admin"),
@@ -37,12 +35,12 @@ pub fn risky_mask() -> u64 {
 }
 
 pub fn locale_name(code: &str) -> String {
-    let l = crate::i18n::languages::LANGUAGES.iter().find(|l| l.code == code);
+    let l = phoenix_i18n::languages::LANGUAGES.iter().find(|l| l.code == code);
     l.map(|l| l.native.to_owned()).unwrap_or_else(|| code.to_owned())
 }
 
 pub fn locale_options() -> Vec<(&'static str, &'static str)> {
-    crate::i18n::languages::LANGUAGES.iter().filter(|l| l.code != "en-GB").map(|l| (l.code, l.native)).collect()
+    phoenix_i18n::languages::LANGUAGES.iter().filter(|l| l.code != "en-GB").map(|l| (l.code, l.native)).collect()
 }
 
 pub fn disable_features(feats: &[String]) -> Vec<String> {
@@ -190,19 +188,18 @@ pub fn save_edit(e: &Edit, g: &Value, description: Option<String>) -> SafetyEdit
     }
 }
 
-fn perms(app: &PhoenixApp, guild: Id) -> (bool, bool) {
-    let owner = app.guilds.iter().any(|g| g.id == guild && g.owner == Some(app.me.id));
-    let p = app.backend.guild_permissions(guild);
-    let admin = owner || crate::ui::inbox::has_perm(p, crate::ui::inbox::ADMINISTRATOR);
-    (admin, admin || crate::ui::inbox::has_perm(p, 1 << 5))
+fn perms<H: crate::Host>(app: &H, guild: Id) -> (bool, bool) {
+    let owner = app.guilds().iter().any(|g| g.id == guild && g.owner == Some(app.me().id));
+    let p = app.backend().guild_permissions(guild);
+    let admin = owner || phoenix_backend::perms::has_perm(p, phoenix_backend::perms::ADMINISTRATOR);
+    (admin, admin || phoenix_backend::perms::has_perm(p, 1 << 5))
 }
 
-fn text_channels(app: &PhoenixApp, guild: Id) -> Vec<(String, SharedString)> {
-    app.guild_channels
-        .get(&guild)
+fn text_channels<H: crate::Host>(app: &H, guild: Id) -> Vec<(String, SharedString)> {
+    app.guild_channels(guild)
         .map(|l| {
             l.iter()
-                .filter_map(|id| app.channels.get(id).filter(|c| c.kind == ChannelKind::Text).map(|c| (id.0.to_string(), SharedString::from(format!("#{}", c.name)))))
+                .filter_map(|id| app.channel(*id).filter(|c| c.kind == ChannelKind::Text).map(|c| (id.0.to_string(), SharedString::from(format!("#{}", c.name)))))
                 .collect()
         })
         .unwrap_or_default()
@@ -263,36 +260,36 @@ fn row(head: SharedString, desc: SharedString, ctrl: AnyElement, hint: Option<Sh
 }
 
 fn bold_text(size: f32, lh: f32, col: usize, s: SharedString) -> AnyElement {
-    let (plain, ranges) = crate::ui::modals::strong_ranges(&s);
+    let (plain, ranges) = phoenix_modals_ui::card::strong_ranges(&s);
     let styled = gpui::StyledText::new(plain)
         .with_highlights(ranges.into_iter().map(|r| (r, gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() })));
     div().text_size(z(size)).line_height(z(lh)).text_color(t(col)).child(styled).into_any_element()
 }
 
-fn picker(
+fn picker<H: crate::Host>(
     key: &'static str,
     options: Vec<(String, SharedString)>,
     value: Option<&str>,
     disabled: bool,
     pick: impl Fn(String) + 'static,
-    cx: &mut Context<PhoenixApp>,
+    cx: &mut Context<H>,
 ) -> AnyElement {
     let at = value.and_then(|v| options.iter().position(|(id, _)| id == v)).unwrap_or(usize::MAX);
     let ids: Vec<String> = options.iter().map(|o| o.0.clone()).collect();
     let labels: Vec<SharedString> = options.into_iter().map(|o| o.1).collect();
-    let on_pick: crate::ui::modals::settings_form::OnPick = Rc::new(move |i: usize, _: &mut Window, _: &mut App| {
+    let on_pick: phoenix_modals_ui::settings_form::OnPick = Rc::new(move |i: usize, _: &mut Window, _: &mut App| {
         if let Some(id) = ids.get(i) {
             pick(id.clone());
         }
         OPEN.with(|o| *o.borrow_mut() = None);
     });
-    let el = crate::ui::modals::settings_form::dropdown(key, labels, at, !disabled && is_open(key), toggle(key), on_pick, cx);
+    let el = phoenix_modals_ui::settings_form::dropdown(key, labels, at, !disabled && is_open(key), toggle(key), on_pick, cx);
     if disabled { div().opacity(0.5).child(el).into_any_element() } else { el }
 }
 
-pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     if fetch(app, guild, guild_call(guild), cx).is_none() {
-        return page().child(title(crate::t!("com2.title"))).child(super::loading()).into_any_element();
+        return page().child(title(phoenix_i18n::t!("com2.title"))).child(super::loading()).into_any_element();
     }
     if PREVIEW_PLAIN.with(|p| p.borrow_mut().take_if(|g| *g == guild).is_some()) {
         patch_cache(guild, |v| v["features"] = serde_json::json!(disable_features(&features(v))));
@@ -365,9 +362,9 @@ fn intro_art() -> AnyElement {
         .into_any_element()
 }
 
-fn intro(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn intro<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let (admin, _) = perms(app, guild);
-    let enable = button("com2-enable", crate::t!("com2.enable"), BtnKind::Primary);
+    let enable = button("com2-enable", phoenix_i18n::t!("com2.enable"), BtnKind::Primary);
     let enable = if admin {
         enable
             .on_click(cx.listener(move |a, _, _, cx| {
@@ -378,26 +375,26 @@ fn intro(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElemen
             }))
             .into_any_element()
     } else {
-        div().flex().flex_col().gap(z(4.)).child(enable.opacity(0.5)).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("com2.admin_only"))).into_any_element()
+        div().flex().flex_col().gap(z(4.)).child(enable.opacity(0.5)).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, phoenix_i18n::t!("com2.admin_only"))).into_any_element()
     };
     page()
         .items_center()
         .child(intro_art())
-        .child(div().w_full().child(text(24., 30., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("com2.intro_title")).text_center()))
-        .child(div().mt(z(8.)).w_full().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("com2.intro_lead")).text_center()))
+        .child(div().w_full().child(text(24., 30., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("com2.intro_title")).text_center()))
+        .child(div().mt(z(8.)).w_full().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("com2.intro_lead")).text_center()))
         .child(div().mt(z(16.)).flex().justify_center().child(enable))
         .child(div().mt(z(32.)).mb(z(32.)).w_full().h(z(1.)).bg(t(idx::BORDER_SUBTLE)))
-        .child(div().w_full().child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("com2.intro_spaces"))))
-        .child(div().mt(z(8.)).w_full().child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("com2.intro_disc"))))
+        .child(div().w_full().child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("com2.intro_spaces"))))
+        .child(div().mt(z(8.)).w_full().child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("com2.intro_disc"))))
         .child(
             div()
                 .mt(z(24.))
                 .w_full()
                 .flex()
                 .gap(z(16.))
-                .child(feature_card("picker/trending", idx::STATUS_POSITIVE, crate::t!("com2.card1_h"), crate::t!("com2.card1_b")))
-                .child(feature_card("picker/trending", idx::TEXT_BRAND, crate::t!("com2.card2_h"), crate::t!("com2.card2_b")))
-                .child(feature_card("info", idx::TEXT_FEEDBACK_CRITICAL, crate::t!("com2.card3_h"), crate::t!("com2.card3_b"))),
+                .child(feature_card("picker/trending", idx::STATUS_POSITIVE, phoenix_i18n::t!("com2.card1_h"), phoenix_i18n::t!("com2.card1_b")))
+                .child(feature_card("picker/trending", idx::TEXT_BRAND, phoenix_i18n::t!("com2.card2_h"), phoenix_i18n::t!("com2.card2_b")))
+                .child(feature_card("info", idx::TEXT_FEEDBACK_CRITICAL, phoenix_i18n::t!("com2.card3_h"), phoenix_i18n::t!("com2.card3_b"))),
         )
         .into_any_element()
 }
@@ -408,42 +405,42 @@ pub fn admin_server_offer(community: bool, members: u32, eligible: bool, joined:
     community && members >= 1000 && eligible && !joined
 }
 
-fn admin_offer(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>) -> bool {
-    let members = app.guilds.iter().find(|x| x.id == guild).and_then(|x| x.member_count).unwrap_or(0);
+fn admin_offer<H: crate::Host>(app: &H, guild: Id, g: &Value, cx: &mut Context<H>) -> bool {
+    let members = app.guilds().iter().find(|x| x.id == guild).and_then(|x| x.member_count).unwrap_or(0);
     if !has(g, "COMMUNITY") || members < 1000 {
         return false;
     }
     let eligible = fetch(app, guild, ServerCall::AdminServerEligibility { guild: sf(guild) }, cx)
         .and_then(|v| v.get("eligible_for_admin_server").and_then(Value::as_bool))
         .unwrap_or(false);
-    admin_server_offer(true, members, eligible, app.guilds.iter().any(|x| x.id == ADMIN_SERVER))
+    admin_server_offer(true, members, eligible, app.guilds().iter().any(|x| x.id == ADMIN_SERVER))
 }
 
-fn banner(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+fn banner<H: crate::Host>(app: &H, guild: Id, g: &Value, cx: &mut Context<H>) -> Option<AnyElement> {
     let (disc, onboarding) = (has(g, "DISCOVERABLE"), has(g, "GUILD_ONBOARDING"));
     let admin = admin_offer(app, guild, g, cx);
     if !admin && ((disc && onboarding) || super::flag(Id(0), "community-upsell").unwrap_or(false)) {
         return None;
     }
     let goto = |key: &'static str| {
-        move |a: &mut PhoenixApp, _: &gpui::ClickEvent, _: &mut Window, cx: &mut Context<PhoenixApp>| {
-            crate::ui::modals::server_settings::pick(crate::ui::modals::server_settings::section_index(key), a, cx);
+        move |a: &mut H, _: &gpui::ClickEvent, _: &mut Window, cx: &mut Context<H>| {
+            phoenix_modals_ui::server_settings::pick(phoenix_modals_ui::server_settings::section_index(key), a, cx);
             cx.notify();
         }
     };
     let mut buttons = div().mt(z(16.)).flex().gap(z(8.));
     if admin {
-        buttons = buttons.child(button_sm("com2-admin", crate::t!("com2.admin_server"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| {
-            a.blocked_write(crate::actions::guard::GuardedWrite::join_admin_server(guild.0), cx);
+        buttons = buttons.child(button_sm("com2-admin", phoenix_i18n::t!("com2.admin_server"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| {
+            a.blocked_write(phoenix_backend::guard::GuardedWrite::join_admin_server(guild.0), cx);
         })));
     }
     if !onboarding {
-        buttons = buttons.child(button_sm("com2-ob", crate::t!("com2.setup_ob"), BtnKind::Primary).on_click(cx.listener(goto("menu.gs.onboarding"))));
+        buttons = buttons.child(button_sm("com2-ob", phoenix_i18n::t!("com2.setup_ob"), BtnKind::Primary).on_click(cx.listener(goto("menu.gs.onboarding"))));
     }
     if !disc {
-        buttons = buttons.child(button_sm("com2-disc", crate::t!("com2.apply_disc"), BtnKind::Secondary).on_click(cx.listener(goto("menu.gs.access"))));
+        buttons = buttons.child(button_sm("com2-disc", phoenix_i18n::t!("com2.apply_disc"), BtnKind::Secondary).on_click(cx.listener(goto("menu.gs.access"))));
     }
-    buttons = buttons.child(button_sm("com2-insights", crate::t!("com2.insights"), BtnKind::Secondary).on_click(cx.listener(goto("menu.gs.analytics"))));
+    buttons = buttons.child(button_sm("com2-insights", phoenix_i18n::t!("com2.insights"), BtnKind::Secondary).on_click(cx.listener(goto("menu.gs.analytics"))));
     Some(
         div()
             .relative()
@@ -454,8 +451,8 @@ fn banner(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>) 
             .border_color(t(idx::BORDER_SUBTLE))
             .flex()
             .flex_col()
-            .child(div().pr(z(40.)).child(text(14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("com2.now"))))
-            .child(div().mt(z(4.)).pr(z(40.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("com2.now_d"))))
+            .child(div().pr(z(40.)).child(text(14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("com2.now"))))
+            .child(div().mt(z(4.)).pr(z(40.)).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("com2.now_d"))))
             .child(buttons)
             .child(
                 div()
@@ -494,19 +491,19 @@ fn effective(guild: Id, g: &Value) -> (Option<String>, Option<String>, Option<St
     )
 }
 
-fn settings(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn settings<H: crate::Host>(app: &H, guild: Id, g: &Value, cx: &mut Context<H>) -> AnyElement {
     let (admin, manage) = perms(app, guild);
     let (rules, updates, safety, locale) = effective(guild, g);
     let chans = text_channels(app, guild);
     let with_none = |c: &[(String, SharedString)]| {
-        let mut v = vec![("null".to_owned(), crate::t!("com2.none"))];
+        let mut v = vec![("null".to_owned(), phoenix_i18n::t!("com2.none"))];
         v.extend(c.iter().cloned());
         v
     };
     let updates_hint = if updates.is_none() && safety.is_none() {
-        SharedString::from(format!("{} {}", crate::t!("com2.optional"), crate::t!("com2.no_mod_ch")))
+        SharedString::from(format!("{} {}", phoenix_i18n::t!("com2.optional"), phoenix_i18n::t!("com2.no_mod_ch")))
     } else {
-        crate::t!("com2.optional")
+        phoenix_i18n::t!("com2.optional")
     };
     let langs: Vec<(String, SharedString)> = locale_options().into_iter().map(|(c, n)| (c.to_owned(), SharedString::from(n))).collect();
     let desc0 = str_of(g, "description").to_owned();
@@ -516,13 +513,13 @@ fn settings(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>
         div()
             .relative()
             .child(desc_field)
-            .child(div().absolute().top(z(11.)).left(z(11.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("com2.desc_ph"))))
+            .child(div().absolute().top(z(11.)).left(z(11.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_MUTED, phoenix_i18n::t!("com2.desc_ph"))))
             .into_any_element()
     } else {
         desc_field.into_any_element()
     };
     let discoverable = has(g, "DISCOVERABLE");
-    let disable = button_sm("com2-disable", crate::t!("com2.disable"), BtnKind::Critical);
+    let disable = button_sm("com2-disable", phoenix_i18n::t!("com2.disable"), BtnKind::Critical);
     let disable = if admin {
         disable
             .on_click(cx.listener(move |_, _, _, cx| {
@@ -538,32 +535,32 @@ fn settings(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>
         disable.opacity(0.5).into_any_element()
     };
     page()
-        .child(title(crate::t!("com2.title")))
+        .child(title(phoenix_i18n::t!("com2.title")))
         .child(div().mt(z(24.)).children(banner(app, guild, g, cx)))
         .child(row(
-            crate::t!("com2.rules"),
-            crate::t!("com2.rules_d"),
+            phoenix_i18n::t!("com2.rules"),
+            phoenix_i18n::t!("com2.rules_d"),
             picker("com2-rules", with_none(&chans), Some(rules.as_deref().unwrap_or("null")), !manage, move |v| edit(guild, |e| e.rules = Some(Some(v).filter(|v| v != "null"))), cx),
             None,
             false,
         ))
         .child(row(
-            crate::t!("com2.updates"),
-            crate::t!("com2.updates_d"),
+            phoenix_i18n::t!("com2.updates"),
+            phoenix_i18n::t!("com2.updates_d"),
             picker("com2-updates", with_none(&chans), Some(updates.as_deref().unwrap_or("null")), !admin, move |v| edit(guild, |e| e.updates = Some(Some(v).filter(|v| v != "null"))), cx),
             Some(updates_hint),
             false,
         ))
         .child(row(
-            crate::t!("com2.safety"),
-            crate::t!("com2.safety_d"),
+            phoenix_i18n::t!("com2.safety"),
+            phoenix_i18n::t!("com2.safety_d"),
             picker("com2-safety", chans.clone(), safety.as_deref(), !manage, move |v| edit(guild, |e| e.safety = Some(v)), cx),
             None,
             false,
         ))
         .child(row(
-            crate::t!("com2.lang"),
-            crate::t!("com2.lang_d"),
+            phoenix_i18n::t!("com2.lang"),
+            phoenix_i18n::t!("com2.lang_d"),
             picker("com2-lang", langs, Some(locale.as_str()), !manage, move |v| edit(guild, |e| e.locale = Some(v)), cx),
             None,
             false,
@@ -576,8 +573,8 @@ fn settings(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>
                 .flex()
                 .flex_col()
                 .gap(z(4.))
-                .child(label(crate::t!("com2.desc")))
-                .child(description(crate::t!("com2.desc_d")))
+                .child(label(phoenix_i18n::t!("com2.desc")))
+                .child(description(phoenix_i18n::t!("com2.desc_d")))
                 .child(div().mt(z(8.)).child(desc_field)),
         )
         .child(
@@ -586,7 +583,7 @@ fn settings(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>
                 .flex()
                 .justify_between()
                 .gap(z(24.))
-                .child(div().w(z(451.)).flex().flex_col().gap(z(4.)).child(label(crate::t!("com2.disable"))).child(description(crate::t!("com2.disable_d"))))
+                .child(div().w(z(451.)).flex().flex_col().gap(z(4.)).child(label(phoenix_i18n::t!("com2.disable"))).child(description(phoenix_i18n::t!("com2.disable_d"))))
                 .child(disable),
         )
         .into_any_element()
@@ -596,7 +593,7 @@ fn pending_description(guild: Id, g: &Value, cx: &App) -> Option<String> {
     super::area_value(guild, "com2-desc", cx).filter(|v| v.as_str() != str_of(g, "description"))
 }
 
-pub fn notice(_app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn notice<H: crate::Host>(_app: &H, guild: Id, cx: &mut Context<H>) -> Option<AnyElement> {
     let g = super::cached(guild, &guild_call(guild))?;
     let e = edit(guild, |e| e.clone());
     let desc = pending_description(guild, &g, cx);
@@ -605,18 +602,18 @@ pub fn notice(_app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> Opt
     }
     let key = super::save_key(guild, "community");
     let reset_key = key.clone();
-    let reset: crate::ui::modals::settings_layout::Act = Rc::new(move |_, _, _| {
-        crate::ui::save_batch::clear(&reset_key);
+    let reset: phoenix_modals_ui::settings_layout::Act = Rc::new(move |_, _, _| {
+        phoenix_modals_ui::save_batch::clear(&reset_key);
         EDITS.with(|m| m.borrow_mut().remove(&guild));
         super::forget_prefix(guild, "com2-desc");
     });
     let save_key = key.clone();
-    let save: crate::ui::modals::settings_layout::Act = Rc::new(move |a, _, cx| {
+    let save: phoenix_modals_ui::settings_layout::Act = Rc::new(move |a, _, cx| {
         let Some(g) = super::cached(guild, &guild_call(guild)) else { return };
         let e = edit(guild, |e| e.clone());
         let body = save_edit(&e, &g, pending_description(guild, &g, cx));
         let call = AdminCall::Server(ServerCall::EditSafety { guild: sf(guild), edit: body.clone() });
-        crate::ui::save_batch::commit(
+        phoenix_modals_ui::save_batch::commit(
             a,
             &save_key,
             vec![call],
@@ -633,22 +630,22 @@ pub fn notice(_app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> Opt
             cx,
         );
     });
-    let mut text = crate::ui::save_batch::bar_text(&key);
+    let mut text = phoenix_modals_ui::save_batch::bar_text(&key);
     if let Some(err) = &text.error
         && err.contains("rules_channel_id")
     {
-        text.error = Some(crate::t!("com2.bad_rules"));
+        text.error = Some(phoenix_i18n::t!("com2.bad_rules"));
     }
-    Some(crate::ui::modals::settings_layout::unsaved_bar_with(text, reset, Some(save), cx))
+    Some(phoenix_modals_ui::settings_layout::unsaved_bar_with(text, reset, Some(save), cx))
 }
 
-pub fn disable_modal(guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn disable_modal<H: crate::Host>(guild: Id, cx: &mut Context<H>) -> AnyElement {
     let (e1, e2) = (cx.entity(), cx.entity());
-    crate::ui::modal::confirm_labeled(
-        crate::ui::modal::Confirm {
-            title: crate::t!("com2.sure"),
-            body: vec![div().child(crate::t!("com2.sure_d")).into_any_element()],
-            confirm_label: crate::t!("com2.confirm"),
+    phoenix_ui_kit::modal::confirm_labeled(
+        phoenix_ui_kit::modal::Confirm {
+            title: phoenix_i18n::t!("com2.sure"),
+            body: vec![div().child(phoenix_i18n::t!("com2.sure_d")).into_any_element()],
+            confirm_label: phoenix_i18n::t!("com2.confirm"),
             danger: true,
             on_confirm: Rc::new(move |_, cx| {
                 edit(guild, |e| e.disable = true);
@@ -660,7 +657,7 @@ pub fn disable_modal(guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 e2.update(cx, |_, cx| cx.notify());
             }),
         },
-        crate::t!("com2.never"),
+        phoenix_i18n::t!("com2.never"),
         {
             let e3 = cx.entity();
             Rc::new(move |_, cx| {
@@ -719,10 +716,10 @@ fn risky_list(g: &Value) -> AnyElement {
                     .items_center()
                     .gap(z(8.))
                     .child(div().size(z(6.)).rounded_full().bg(t(dot)))
-                    .child(text(14., 18., FontWeight::NORMAL, col, crate::t!(k)))
+                    .child(text(14., 18., FontWeight::NORMAL, col, phoenix_i18n::t!(k)))
             }))
     };
-    let off_head = if off.len() == RISKY.len() { crate::t!("com2.all_disabled") } else { crate::t!("com2.cur_disabled") };
+    let off_head = if off.len() == RISKY.len() { phoenix_i18n::t!("com2.all_disabled") } else { phoenix_i18n::t!("com2.cur_disabled") };
     div()
         .mt(z(16.))
         .p(z(16.))
@@ -731,28 +728,28 @@ fn risky_list(g: &Value) -> AnyElement {
         .flex()
         .flex_col()
         .gap(z(16.))
-        .when(!on.is_empty(), |d| d.child(list(crate::t!("com2.disabling"), &on, idx::TEXT_FEEDBACK_CRITICAL, idx::TEXT_DEFAULT)))
+        .when(!on.is_empty(), |d| d.child(list(phoenix_i18n::t!("com2.disabling"), &on, idx::TEXT_FEEDBACK_CRITICAL, idx::TEXT_DEFAULT)))
         .child(list(off_head, &off, idx::STATUS_POSITIVE, idx::TEXT_MUTED))
         .into_any_element()
 }
 
-fn wizard_body(app: &PhoenixApp, w: &Wizard, step: Step, g: &Value, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+fn wizard_body<H: crate::Host>(app: &H, w: &Wizard, step: Step, g: &Value, cx: &mut Context<H>) -> Option<AnyElement> {
     Some(match step {
         Step::Intro => return None,
         Step::Safety => div()
             .flex()
             .flex_col()
             .gap(z(12.))
-            .when(!w.verification_met, |d| d.child(check_row(crate::t!("com2.email"), crate::t!("com2.email_d"))))
-            .when(!w.filter_met, |d| d.child(check_row(crate::t!("com2.filter"), crate::t!("com2.filter_d"))))
+            .when(!w.verification_met, |d| d.child(check_row(phoenix_i18n::t!("com2.email"), phoenix_i18n::t!("com2.email_d"))))
+            .when(!w.filter_met, |d| d.child(check_row(phoenix_i18n::t!("com2.filter"), phoenix_i18n::t!("com2.filter_d"))))
             .into_any_element(),
         Step::Basics => {
-            let mut opts = vec![("null".to_owned(), crate::t!("com2.none")), ("1".to_owned(), crate::t!("com2.create_one"))];
+            let mut opts = vec![("null".to_owned(), phoenix_i18n::t!("com2.none")), ("1".to_owned(), phoenix_i18n::t!("com2.create_one"))];
             opts.extend(text_channels(app, w.guild));
             let hint = if w.updates.is_none() && g.get("safety_alerts_channel_id").and_then(Value::as_str).is_none() {
-                SharedString::from(format!("{} {}", crate::t!("com2.optional"), crate::t!("com2.no_mod_ch")))
+                SharedString::from(format!("{} {}", phoenix_i18n::t!("com2.optional"), phoenix_i18n::t!("com2.no_mod_ch")))
             } else {
-                crate::t!("com2.optional")
+                phoenix_i18n::t!("com2.optional")
             };
             let field = |head: SharedString, desc: SharedString, ctrl: AnyElement, hint: Option<SharedString>| {
                 div()
@@ -769,16 +766,16 @@ fn wizard_body(app: &PhoenixApp, w: &Wizard, step: Step, g: &Value, cx: &mut Con
                 .flex_col()
                 .gap(z(16.))
                 .child(field(
-                    crate::t!("com2.rules_wiz"),
-                    crate::t!("com2.rules_wiz_d"),
+                    phoenix_i18n::t!("com2.rules_wiz"),
+                    phoenix_i18n::t!("com2.rules_wiz_d"),
                     picker("com2-wiz-rules", opts.clone(), Some(w.rules.as_deref().unwrap_or("null")), false, |v| {
                         wizard(|w| w.rules = Some(v).filter(|v| v != "null"));
                     }, cx),
                     None,
                 ))
                 .child(field(
-                    crate::t!("com2.updates"),
-                    crate::t!("com2.updates_d"),
+                    phoenix_i18n::t!("com2.updates"),
+                    phoenix_i18n::t!("com2.updates_d"),
                     picker("com2-wiz-updates", opts, Some(w.updates.as_deref().unwrap_or("null")), false, |v| {
                         wizard(|w| w.updates = Some(v).filter(|v| v != "null"));
                     }, cx),
@@ -790,17 +787,17 @@ fn wizard_body(app: &PhoenixApp, w: &Wizard, step: Step, g: &Value, cx: &mut Con
             .flex()
             .flex_col()
             .gap(z(12.))
-            .when(!w.notifications_met, |d| d.child(check_row(crate::t!("com2.mentions"), crate::t!("com2.mentions_d"))))
-            .when(!w.everyone_met, |d| d.child(check_row(crate::t!("com2.risky"), crate::t!("com2.risky_d"))).child(risky_list(g)))
+            .when(!w.notifications_met, |d| d.child(check_row(phoenix_i18n::t!("com2.mentions"), phoenix_i18n::t!("com2.mentions_d"))))
+            .when(!w.everyone_met, |d| d.child(check_row(phoenix_i18n::t!("com2.risky"), phoenix_i18n::t!("com2.risky_d"))).child(risky_list(g)))
             .into_any_element(),
         Step::Rules => div()
             .flex()
             .flex_col()
             .gap(z(8.))
-            .child(label(crate::t!("com2.follow")))
-            .child(description(crate::t!("com2.follow_d")))
+            .child(label(phoenix_i18n::t!("com2.follow")))
+            .child(description(phoenix_i18n::t!("com2.follow_d")))
             .child(
-                crate::ui::controls::checkbox_option("com2-agree", crate::t!("com2.agree"), w.agreed).on_click(cx.listener(|_, _, _, cx| {
+                phoenix_ui_kit::controls::checkbox_option("com2-agree", phoenix_i18n::t!("com2.agree"), w.agreed).on_click(cx.listener(|_, _, _, cx| {
                     wizard(|w| w.agreed = !w.agreed);
                     cx.notify();
                 })),
@@ -809,7 +806,7 @@ fn wizard_body(app: &PhoenixApp, w: &Wizard, step: Step, g: &Value, cx: &mut Con
     })
 }
 
-fn finish_wizard(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+fn finish_wizard<H: crate::Host>(a: &mut H, cx: &mut Context<H>) {
     let Some(w) = WIZARD.with(|w| w.borrow().clone()) else { return };
     if !w.agreed || w.saving {
         return;
@@ -818,7 +815,7 @@ fn finish_wizard(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let Some(g) = super::cached(guild, &guild_call(guild)) else { return };
     wizard(|w| w.saving = true);
     let body = enable_edit(&w, &g);
-    let guild_patch = move |a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>| {
+    let guild_patch = move |a: &mut H, cx: &mut Context<H>| {
         let call = AdminCall::Server(ServerCall::EditSafety { guild: sf(guild), edit: body.clone() });
         a.admin(call, cx, move |a, r, cx| {
             match r {
@@ -851,17 +848,17 @@ fn finish_wizard(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     });
 }
 
-pub fn wizard_modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn wizard_modal<H: crate::Host>(app: &H, cx: &mut Context<H>) -> Option<AnyElement> {
     let w = WIZARD.with(|w| w.borrow().clone())?;
     let g = super::cached(w.guild, &guild_call(w.guild))?;
     let list = steps(&w);
     let step = list.get(w.step).copied().unwrap_or(Step::Rules);
     let (head, sub, next): (SharedString, Option<SharedString>, SharedString) = match step {
-        Step::Intro => (crate::t!("com2.enable"), Some(crate::t!("com2.wiz_sub")), crate::t!("com2.get_started")),
-        Step::Safety => (crate::t!("com2.safety_title"), Some(crate::t!("com2.safety_sub")), crate::t!("com2.enable_btn")),
-        Step::Basics => (crate::t!("com2.basics_title"), Some(crate::t!("com2.basics_sub")), crate::t!("common.next")),
-        Step::Finish => (crate::t!("com2.finish_title"), None, crate::t!("com2.enable_btn")),
-        Step::Rules => (crate::t!("com2.rules_title"), None, crate::t!("com2.finish_setup")),
+        Step::Intro => (phoenix_i18n::t!("com2.enable"), Some(phoenix_i18n::t!("com2.wiz_sub")), phoenix_i18n::t!("com2.get_started")),
+        Step::Safety => (phoenix_i18n::t!("com2.safety_title"), Some(phoenix_i18n::t!("com2.safety_sub")), phoenix_i18n::t!("com2.enable_btn")),
+        Step::Basics => (phoenix_i18n::t!("com2.basics_title"), Some(phoenix_i18n::t!("com2.basics_sub")), phoenix_i18n::t!("common.next")),
+        Step::Finish => (phoenix_i18n::t!("com2.finish_title"), None, phoenix_i18n::t!("com2.enable_btn")),
+        Step::Rules => (phoenix_i18n::t!("com2.rules_title"), None, phoenix_i18n::t!("com2.finish_setup")),
     };
     let last = w.step + 1 >= list.len();
     let enabled = !last || (w.agreed && !w.saving);
@@ -890,7 +887,7 @@ pub fn wizard_modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<An
         .gap(z(8.))
         .child(
             div().flex().items_center().gap(z(12.)).children((w.step > 0).then(|| {
-                button("com2-wiz-back", crate::t!("common.back"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
+                button("com2-wiz-back", phoenix_i18n::t!("common.back"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
                     wizard(|w| w.step = w.step.saturating_sub(1));
                     OPEN.with(|o| *o.borrow_mut() = None);
                     cx.notify();
@@ -900,19 +897,19 @@ pub fn wizard_modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<An
         .child(next_btn);
     let body = wizard_body(app, &w, step, &g, cx).unwrap_or_else(|| div().into_any_element());
     let e = cx.entity();
-    let close: crate::ui::modal::Action = Rc::new(move |_, cx| {
+    let close: phoenix_ui_kit::modal::Action = Rc::new(move |_, cx| {
         close_wizard();
         e.update(cx, |_, cx| cx.notify());
     });
     if step == Step::Intro {
         return Some(intro_card(head, sub.unwrap_or_default(), next, close, cx));
     }
-    Some(crate::ui::modals::card_with(440., head, sub, body, Some(footer.into_any_element()), close))
+    Some(phoenix_modals_ui::card::card_with(440., head, sub, body, Some(footer.into_any_element()), close))
 }
 
 pub const WIZARD_GRAPHIC: &str = "https://cdn.discordapp.com/assets/content/3956ff6cb15230c8f21653fee2a8cea719aebeb9dceda42ac326d0e4bccff159.svg";
 
-fn intro_card(head: SharedString, sub: SharedString, next: SharedString, close: crate::ui::modal::Action, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn intro_card<H: crate::Host>(head: SharedString, sub: SharedString, next: SharedString, close: phoenix_ui_kit::modal::Action, cx: &mut Context<H>) -> AnyElement {
     let backdrop = div()
         .absolute()
         .top_0()
@@ -936,30 +933,30 @@ fn intro_card(head: SharedString, sub: SharedString, next: SharedString, close: 
         .w_full()
         .flex()
         .gap(z(8.))
-        .child(div().flex_1().child(button("com2-wiz-cancel", crate::t!("common.cancel"), BtnKind::Secondary).w_full().on_click(move |_, w, cx| cancel(w, cx))))
+        .child(div().flex_1().child(button("com2-wiz-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).w_full().on_click(move |_, w, cx| cancel(w, cx))))
         .child(div().flex_1().child(button("com2-wiz-next", next, BtnKind::Primary).w_full().on_click(cx.listener(|_, _, _, cx| {
             wizard(|w| w.step += 1);
             OPEN.with(|o| *o.borrow_mut() = None);
             cx.notify();
         }))))
         .into_any_element();
-    crate::ui::modals::card_bare(440., backdrop, body, Some(footer), close)
+    phoenix_modals_ui::card::card_bare(440., backdrop, body, Some(footer), close)
 }
 
-pub fn onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn onboarding<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let ob = fetch(app, guild, ServerCall::Onboarding { guild: sf(guild) }, cx);
     let Some(ob) = ob else { return page().child(super::loading()).into_any_element() };
     let wizard = super::flag(guild, "onboarding-wizard").unwrap_or(false);
     if wizard {
-        return super::onboarding::wizard(app, guild, &ob, cx);
+        return H::onboarding_wizard(app, guild, &ob, cx);
     }
     let enabled = ob.get("enabled").and_then(Value::as_bool).unwrap_or(false);
     let mut p = page()
         .items_center()
         .child(div().w(z(288.)).h(z(192.)).rounded(z(8.)).bg(t(idx::BACKGROUND_MOD_SUBTLE)))
-        .child(div().mt(z(16.)).w_full().child(text(24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.ob_title")).text_center()))
-        .child(div().mt(z(8.)).w_full().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.ob_lead")).text_center()))
-        .child(div().mt(z(16.)).child(button("gs2-ob-start", crate::t!(if enabled { "gs2.ob_edit" } else { "gs2.ob_look" }), BtnKind::Primary).on_click(cx.listener(move |_, _, _, cx| {
+        .child(div().mt(z(16.)).w_full().child(text(24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.ob_title")).text_center()))
+        .child(div().mt(z(8.)).w_full().child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.ob_lead")).text_center()))
+        .child(div().mt(z(16.)).child(button("gs2-ob-start", phoenix_i18n::t!(if enabled { "gs2.ob_edit" } else { "gs2.ob_look" }), BtnKind::Primary).on_click(cx.listener(move |_, _, _, cx| {
             super::set_flag(guild, "onboarding-wizard", true);
             cx.notify();
         }))));
@@ -974,8 +971,8 @@ pub fn onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> 
             .flex_col()
             .items_center()
             .gap(z(8.))
-            .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT, crate::t!("gs2.ob_quote")).text_center())
-            .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT, crate::t!("gs2.ob_quote_by"))),
+            .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.ob_quote")).text_center())
+            .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.ob_quote_by"))),
     );
     let prompts = ob.get("prompts").and_then(Value::as_array).cloned().unwrap_or_default();
     let defaults = ob.get("default_channel_ids").and_then(Value::as_array).map_or(0, Vec::len);
@@ -985,8 +982,8 @@ pub fn onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> 
             .w_full()
             .flex()
             .gap(z(48.))
-            .child(div().flex_1().min_w_0().flex().flex_col().gap(z(12.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.ob_prompts_title"))).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.ob_prompts_desc"))).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("gs2.ob_n_prompts", n = prompts.len()))))
-            .child(div().flex_1().min_w_0().flex().flex_col().gap(z(12.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("gs2.ob_defaults_title"))).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, crate::t!("gs2.ob_defaults_desc"))).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, crate::t!("gs2.ob_n_defaults", n = defaults)))),
+            .child(div().flex_1().min_w_0().flex().flex_col().gap(z(12.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.ob_prompts_title"))).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.ob_prompts_desc"))).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, phoenix_i18n::t!("gs2.ob_n_prompts", n = prompts.len()))))
+            .child(div().flex_1().min_w_0().flex().flex_col().gap(z(12.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.ob_defaults_title"))).child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.ob_defaults_desc"))).child(text(12., 16., FontWeight::NORMAL, idx::TEXT_MUTED, phoenix_i18n::t!("gs2.ob_n_defaults", n = defaults)))),
     )
     .into_any_element()
 }

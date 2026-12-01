@@ -1,10 +1,14 @@
 pub mod analytics;
 pub mod automod;
 pub mod boost;
+pub mod community;
 pub mod delete;
 pub mod integrations;
+pub mod mock;
 pub mod presence;
 pub mod safety;
+pub mod tag;
+pub mod tag_colors;
 pub mod template;
 
 use std::{cell::RefCell, collections::HashMap};
@@ -26,6 +30,13 @@ pub trait Host: phoenix_modals_ui::host::ModalsHost {
     fn guild_deleted(&mut self, guild: Id, cx: &mut Context<Self>);
     fn profile_bio(bio: &str, clamp: bool, color: Hsla) -> gpui::Div;
     fn checkbox(on: bool) -> gpui::Div;
+    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
+    fn tag_adopted(&self, guild: Id) -> bool;
+    fn tag_chip(tag: &str, badge: Option<AnyElement>) -> gpui::Div;
+    fn tag_message_row(face: AnyElement, name: SharedString, name_color: usize, message: SharedString, deco: Option<AnyElement>, focused: bool) -> gpui::Div;
+    fn tag_preview(lily_chip: AnyElement) -> gpui::Div;
+    fn open_boost_layer(guild: Id);
+    fn onboarding_wizard(&self, guild: Id, onboarding: &Value, cx: &mut Context<Self>) -> AnyElement;
 }
 
 pub fn action<H: Host>(
