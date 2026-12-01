@@ -5,6 +5,7 @@ pub mod embed_rules;
 pub mod files;
 pub mod forward;
 pub mod icons;
+pub mod message_components;
 pub mod page_scroll;
 pub mod reactions;
 pub mod reply;
