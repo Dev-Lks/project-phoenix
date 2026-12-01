@@ -1,5 +1,5 @@
 use gpui::{AnyElement, App, Context, Entity, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, Window, div, list, prelude::*};
-use phoenix_backend::{sidebar_rules::keep_hidden_muted_category, state::lists::{ListsSlice, SidebarRow}, voice_flags::flags};
+use phoenix_backend::{backend::Backend as _, sidebar_rules::keep_hidden_muted_category, state::lists::{ListsSlice, SidebarRow}, voice_flags::flags};
 use phoenix_home_ui::state::NavState;
 use phoenix_model::{ChannelKind, Id};
 use phoenix_theme::{Palette, c, m, z};

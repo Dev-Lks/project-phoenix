@@ -2,7 +2,7 @@
 use crate::ui::tooltip::Tipped as _;
 use gpui::{
     AnyElement, App, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
-    div, list, prelude::*,
+    div, prelude::*,
 };
 
 use crate::{
