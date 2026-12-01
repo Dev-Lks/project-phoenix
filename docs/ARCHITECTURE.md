@@ -245,7 +245,7 @@ Depends on: `phoenix-backend`, `phoenix-i18n`. Used by: `phoenix-app`. Zone: Log
 
 Member list building blocks: time labels, server tag, bot tag, mobile avatar, activity sub-text and its counter rules. Main modules: `parts.rs`, `host.rs` (`MembersHost`).
 
-Depends on: `phoenix-backend`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Members. [README](../crates/phoenix-members-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-modals-ui`. Zone: Members. [README](../crates/phoenix-members-ui/README.md)
 
 ### `phoenix-nav-ui`
 
@@ -315,10 +315,9 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`,
 
 ### `phoenix-modals-ui`
 
-Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, and the shared settings form/layout. About 16,800 lines. Main modules: `server_settings/`, `channel_settings.rs`, `channel_perms*.rs`, `create_channel.rs`, `create_event.rs`, `report.rs`, `settings_form.rs`, `settings_layout.rs`, `save_batch.rs`, `webhooks.rs`, `host.rs`.
+Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, group DM and folder modals, account edit flows, the app install modal, and the shared settings form/layout. About 16,800 lines. Main modules: `server_settings/`, `channel_settings.rs`, `channel_perms*.rs`, `create_channel.rs`, `create_event.rs`, `report.rs`, `gdm.rs`, `account_edit.rs`, `app_install.rs`, `settings_form.rs`, `settings_layout.rs`, `save_batch.rs`, `webhooks.rs`, `host.rs`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-pickers-ui`. Zone: Modals. [README](../crates/phoenix-modals-ui/README.md)
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-home-ui`, `phoenix-pickers-ui`. Zone: Modals. [README](../crates/phoenix-modals-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-members-ui`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-home-ui`, `phoenix-pickers-ui`. Zone: Modals. [README](../crates/phoenix-modals-ui/README.md)
 
 ### `phoenix-mock`
 

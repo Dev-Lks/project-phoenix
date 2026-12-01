@@ -213,6 +213,18 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
         Some(Modal::VoiceSwitch(s)) => {
             f(s);
         }
+        Some(Modal::EditGroup(s)) => {
+            f(s);
+        }
+        Some(Modal::FolderSettings(s)) => {
+            f(s);
+        }
+        Some(Modal::Account(s)) => {
+            f(s);
+        }
+        Some(Modal::AppInstall(s)) => {
+            f(s.as_mut());
+        }
         Some(Modal::ChannelSettings(cs)) => {
             if let Some(s) = cs.security.as_mut()
                 && f(s)

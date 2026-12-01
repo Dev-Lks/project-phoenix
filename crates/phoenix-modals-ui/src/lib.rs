@@ -1,3 +1,5 @@
+pub mod account_edit;
+pub mod app_install;
 pub mod card;
 pub mod channel_overview;
 pub mod channel_perms;
@@ -8,6 +10,7 @@ pub mod create_event;
 pub mod create_channel;
 pub mod fields;
 pub mod file_pick;
+pub mod gdm;
 pub mod gift_nitro;
 pub mod guild_tag;
 pub mod host;
