@@ -1,17 +1,21 @@
 use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::*};
 
-use super::collectibles::{Collectible, Kind};
-use crate::{
-    app::PhoenixApp,
-    theme::{c, generated::idx, tok, z},
-    ui::controls::{self, BtnKind},
-};
+use phoenix_backend::backend::Backend as _;
+use phoenix_backend::types::collectibles::{Collectible, Kind};
+use phoenix_settings_ui::editor::EditorState;
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::{self, BtnKind};
 
-type Cx<'a> = Context<'a, PhoenixApp>;
+use crate::editor_view::EditorHost;
+use crate::status_picker::StatusHost;
+
+pub trait PickerHost: EditorHost + StatusHost {}
+
+impl<T: EditorHost + StatusHost> PickerHost for T {}
 
 const SHOP_CAP: usize = 60;
 
-pub use phoenix_settings_ui::editor::{Equipped, PickerState};
+use phoenix_settings_ui::editor::PickerState;
 
 fn keys(k: Kind) -> (&'static str, &'static str) {
     match k {
@@ -30,18 +34,18 @@ fn tile_size(k: Kind) -> (f32, f32) {
     }
 }
 
-pub fn open(app: &mut PhoenixApp, kind: Kind, cx: &mut Cx) {
-    let Some(e) = app.settings.as_mut().and_then(|s| s.profile.as_mut()) else { return };
+pub fn open<H: PickerHost>(app: &mut H, kind: Kind, cx: &mut Context<H>) {
+    let Some(e) = app.editor_mut() else { return };
     let (need, need_shop) = (e.collectibles.is_none(), e.shop.is_none());
     let sel = e.equipped.get(kind).flatten();
     e.picker = Some(PickerState { kind, sel });
     if need {
         e.collectibles = Some(Vec::new());
-        let fut = app.backend.owned_collectibles();
+        let fut = app.backend().owned_collectibles();
         cx.spawn(async move |this, cx| {
             let Ok(v) = fut.await else { return };
             let _ = this.update(cx, |this, cx| {
-                if let Some(e) = this.settings.as_mut().and_then(|s| s.profile.as_mut()) {
+                if let Some(e) = this.editor_mut() {
                     e.collectibles = Some(v);
                 }
                 cx.notify();
@@ -50,14 +54,14 @@ pub fn open(app: &mut PhoenixApp, kind: Kind, cx: &mut Cx) {
         .detach();
     }
     if need_shop {
-        if let Some(e) = app.settings.as_mut().and_then(|s| s.profile.as_mut()) {
+        if let Some(e) = app.editor_mut() {
             e.shop = Some(Default::default());
         }
-        let fut = app.backend.collectibles_shop();
+        let fut = app.backend().collectibles_shop();
         cx.spawn(async move |this, cx| {
             let Ok(v) = fut.await else { return };
             let _ = this.update(cx, |this, cx| {
-                if let Some(e) = this.settings.as_mut().and_then(|s| s.profile.as_mut()) {
+                if let Some(e) = this.editor_mut() {
                     e.shop = Some(v);
                 }
                 cx.notify();
@@ -68,8 +72,8 @@ pub fn open(app: &mut PhoenixApp, kind: Kind, cx: &mut Cx) {
     cx.notify();
 }
 
-fn with_picker(a: &mut PhoenixApp, f: impl FnOnce(&mut super::profile_editor::EditorState)) {
-    if let Some(e) = a.settings.as_mut().and_then(|s| s.profile.as_mut()) {
+fn with_picker<H: PickerHost>(a: &mut H, f: impl FnOnce(&mut EditorState)) {
+    if let Some(e) = a.editor_mut() {
         f(e);
     }
 }
@@ -93,7 +97,7 @@ fn tile(id: SharedString, (w, h): (f32, f32), selected: bool) -> gpui::Stateful<
 
 fn icon_tile(id: &str, size: (f32, f32), icon: &str, label: SharedString, selected: bool) -> gpui::Stateful<Div> {
     tile(SharedString::from(format!("pk-{id}")), size, selected)
-        .child(gpui::svg().path(crate::icons::path(icon)).size(z(24.)).mb(z(4.)).text_color(c(tok(idx::TEXT_STRONG))))
+        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(24.)).mb(z(4.)).text_color(c(tok(idx::TEXT_STRONG))))
         .child(div().text_size(z(12.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_STRONG))).child(label))
 }
 
@@ -116,9 +120,9 @@ fn sample_profile(w: f32, h: f32) -> Div {
         .child(bar(6., 75., 61.))
 }
 
-fn profile_card(app: &PhoenixApp, e: &super::profile_editor::EditorState, overlay: Option<SharedString>) -> Div {
-    use super::profile_editor::{badges_row, bio_markup, gradient_button_color, hex, mix, white};
-    let me = &app.me;
+fn profile_card<H: PickerHost>(app: &H, e: &EditorState, overlay: Option<SharedString>) -> Div {
+    use crate::editor::{badges_row, bio_markup, gradient_button_color, hex, mix, white};
+    let me = app.me();
     let theme = e.theme;
     let banner_col = theme.map(|t| t.0).or(e.profile.as_ref().and_then(|p| p.accent)).unwrap_or(0x5865F2);
     let banner: AnyElement = match (&e.banner, e.profile.as_ref().and_then(|p| p.banner.clone())) {
@@ -165,7 +169,7 @@ fn profile_card(app: &PhoenixApp, e: &super::profile_editor::EditorState, overla
             div()
                 .flex()
                 .flex_col()
-                .child(crate::fonts::styled_name(div().h(z(24.)).text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(strong), Some(me), true).child(crate::fonts::name_text(me.display_name.clone(), Some(me), 20.)))
+                .child(phoenix_text::fonts::styled_name(div().h(z(24.)).text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(strong), Some(me), true).child(app.editor_name_text(me.display_name.clone(), 20.)))
                 .child(
                     div()
                         .h(z(24.))
@@ -224,13 +228,13 @@ fn profile_card(app: &PhoenixApp, e: &super::profile_editor::EditorState, overla
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(crate::ui::avatar_with_status(Some(me), 80., app.presence_of(me.id), ring)),
+                                .child(phoenix_ui_kit::avatar::avatar_with_status(Some(me), 80., app.presence_of(me.id), ring)),
                         ),
                 )
                 .child(div().flex_1().min_h_0().child(body))
                 .child(
                     div().px(z(16.)).pb(z(12.)).child(
-                        controls::button("pk-card-btn", crate::t!("pk.example_button"), BtnKind::Primary)
+                        controls::button("pk-card-btn", phoenix_i18n::t!("pk.example_button"), BtnKind::Primary)
                             .w_full()
                             .h(z(31.))
                             .text_size(z(14.))
@@ -242,8 +246,8 @@ fn profile_card(app: &PhoenixApp, e: &super::profile_editor::EditorState, overla
         )
 }
 
-fn preview(app: &PhoenixApp, e: &super::profile_editor::EditorState, kind: Kind, item: Option<&Collectible>) -> Div {
-    let av = crate::ui::avatar(Some(&app.me), 120.);
+fn preview<H: PickerHost>(app: &H, e: &EditorState, kind: Kind, item: Option<&Collectible>) -> Div {
+    let av = phoenix_ui_kit::avatar::avatar(Some(app.me()), 120.);
     let overlay = item.and_then(|i| i.preview.clone());
     match kind {
         Kind::Effect | Kind::Frame => profile_card(app, e, item.filter(|_| kind == Kind::Effect).and_then(|i| i.full.clone().or(i.preview.clone()))),
@@ -278,7 +282,7 @@ fn preview(app: &PhoenixApp, e: &super::profile_editor::EditorState, kind: Kind,
                             div()
                                 .relative()
                                 .size(z(s))
-                                .child(crate::ui::avatar(Some(&app.me), s))
+                                .child(phoenix_ui_kit::avatar::avatar(Some(app.me()), s))
                                 .children(overlay.clone().map(|u| div().absolute().top(z(-s * 0.1)).left(z(-s * 0.1)).size(z(s * 1.2)).child(img(u).size(z(s * 1.2)))))
                         })),
                 )
@@ -303,13 +307,13 @@ fn preview(app: &PhoenixApp, e: &super::profile_editor::EditorState, kind: Kind,
                     .gap(z(8.))
                     .px(z(8.))
                     .children(overlay.map(|u| div().absolute().inset_0().child(img(u).size_full())))
-                    .child(crate::ui::avatar(Some(&app.me), 32.))
-                    .child(div().text_size(z(16.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(app.me.display_name.clone())),
+                    .child(phoenix_ui_kit::avatar::avatar(Some(app.me()), 32.))
+                    .child(div().text_size(z(16.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(app.me().display_name.clone())),
             ),
     }
 }
 
-pub fn render(app: &PhoenixApp, e: &super::profile_editor::EditorState, cx: &mut Cx) -> Option<AnyElement> {
+pub fn render<H: PickerHost>(app: &H, e: &EditorState, cx: &mut Context<H>) -> Option<AnyElement> {
     let p = e.picker.as_ref()?;
     let kind = p.kind;
     let (title, yours) = keys(kind);
@@ -322,10 +326,10 @@ pub fn render(app: &PhoenixApp, e: &super::profile_editor::EditorState, cx: &mut
     let nitro = of_kind(shop.map(|s| &s.nitro), kind, &owned);
     let store = of_kind(shop.map(|s| &s.shop), kind, &owned);
     let chosen = owned.iter().chain(&nitro).chain(&store).copied().find(|c| Some(c.sku) == p.sel);
-    let premium = app.backend.has_premium();
+    let premium = app.backend().has_premium();
     let owns_sel = p.sel.is_none_or(|s| owned.iter().any(|o| o.sku == s) || (premium && nitro.iter().any(|o| o.sku == s)));
     let changed = e.equipped.get(kind).flatten() != p.sel && owns_sel;
-    let pick = |sel: Option<u64>| move |a: &mut PhoenixApp, _: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut Cx| {
+    let pick = |sel: Option<u64>| move |a: &mut H, _: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut Context<H>| {
         with_picker(a, |e| {
             if let Some(p) = e.picker.as_mut() {
                 p.sel = sel;
@@ -334,7 +338,7 @@ pub fn render(app: &PhoenixApp, e: &super::profile_editor::EditorState, cx: &mut
         cx.notify();
     };
     let row = kind == Kind::Nameplate;
-    let item_tiles = |items: &[&Collectible], locked: bool, cx: &mut Cx| -> Vec<AnyElement> {
+    let item_tiles = |items: &[&Collectible], locked: bool, cx: &mut Context<H>| -> Vec<AnyElement> {
         items
             .iter()
             .map(|it| {
@@ -348,9 +352,9 @@ pub fn render(app: &PhoenixApp, e: &super::profile_editor::EditorState, cx: &mut
                         match &it.frame {
                             Some(f) => d.child(
                                 sample
-                                    .children(crate::ui::profile_fx::frame(f, 50., false, cx))
+                                    .children(crate::fx::frame(f, 50., false, cx))
                                     .child(sample_profile(50., 54.))
-                                    .children(crate::ui::profile_fx::frame(f, 50., true, cx)),
+                                    .children(crate::fx::frame(f, 50., true, cx)),
                             ),
                             None => d.child(sample.child(sample_profile(50., 54.))),
                         }
@@ -382,7 +386,7 @@ pub fn render(app: &PhoenixApp, e: &super::profile_editor::EditorState, cx: &mut
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(gpui::svg().path(crate::icons::path("lock")).size(z(12.)).text_color(gpui::white())),
+                                .child(gpui::svg().path(phoenix_theme::icons::path("lock")).size(z(12.)).text_color(gpui::white())),
                         )
                     })
                     .on_click(cx.listener(pick(Some(it.sku))))
@@ -391,11 +395,11 @@ pub fn render(app: &PhoenixApp, e: &super::profile_editor::EditorState, cx: &mut
             .collect()
     };
     let mut grid: Vec<AnyElement> = vec![
-        icon_tile("none", size, "deny", crate::t!("pk.none"), p.sel.is_none()).on_click(cx.listener(pick(None))).into_any_element(),
-        icon_tile("shop", size, "shop", crate::t!("pk.shop"), false)
+        icon_tile("none", size, "deny", phoenix_i18n::t!("pk.none"), p.sel.is_none()).on_click(cx.listener(pick(None))).into_any_element(),
+        icon_tile("shop", size, "shop", phoenix_i18n::t!("pk.shop"), false)
             .on_click(cx.listener(|a, _, _, cx| {
-                a.settings = None;
-                a.open_home_view(crate::ui::home::data::HomeView::Shop, cx);
+                a.close_settings();
+                a.open_shop_home(cx);
             }))
             .into_any_element(),
     ];
@@ -414,7 +418,7 @@ pub fn render(app: &PhoenixApp, e: &super::profile_editor::EditorState, cx: &mut
             .font_weight(if row { FontWeight::MEDIUM } else { FontWeight::SEMIBOLD })
             .text_color(c(tok(idx::TEXT_STRONG)))
             .mb(z(gap_below))
-            .child(crate::t!(key))
+            .child(phoenix_i18n::t!(key))
     };
     let section = |key: &'static str, tiles: Vec<AnyElement>| {
         div()
@@ -437,11 +441,11 @@ pub fn render(app: &PhoenixApp, e: &super::profile_editor::EditorState, cx: &mut
         .when(row, |d| d.child(div().mt(z(12.)).flex().flex_col().gap(z(12.)).children(rows)))
         .when(!nitro_tiles.is_empty(), |d| d.child(section("pk.nitro", nitro_tiles)))
         .when(!store_tiles.is_empty(), |d| d.child(section("pk.browse", store_tiles)));
-    let close = |a: &mut PhoenixApp, _: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut Cx| {
+    let close = |a: &mut H, _: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut Context<H>| {
         with_picker(a, |e| e.picker = None);
         cx.notify();
     };
-    let apply = move |a: &mut PhoenixApp, _: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut Cx| {
+    let apply = move |a: &mut H, _: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut Context<H>| {
         with_picker(a, |e| {
             if let Some(p) = e.picker.take() {
                 *e.equipped.get_mut(p.kind) = Some(p.sel);
@@ -469,13 +473,13 @@ pub fn render(app: &PhoenixApp, e: &super::profile_editor::EditorState, cx: &mut
                 .flex()
                 .items_center()
                 .justify_between()
-                .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(crate::t!(title)))
+                .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(phoenix_i18n::t!(title)))
                 .child(
                     div()
                         .id("pk-close")
                         .size(z(24.))
                         .cursor_pointer()
-                        .child(gpui::svg().path(crate::icons::path("close")).size(z(24.)).text_color(c(tok(idx::TEXT_STRONG))))
+                        .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(24.)).text_color(c(tok(idx::TEXT_STRONG))))
                         .on_click(cx.listener(close)),
                 ),
         )
@@ -487,8 +491,8 @@ pub fn render(app: &PhoenixApp, e: &super::profile_editor::EditorState, cx: &mut
                 .flex()
                 .flex_row_reverse()
                 .gap(z(8.))
-                .child(controls::button("pk-apply", crate::t!("pk.apply"), BtnKind::Primary).when(!changed, |b| b.opacity(0.5)).when(changed, |b| b.on_click(cx.listener(apply))))
-                .child(controls::button("pk-cancel", crate::t!("pk.cancel"), BtnKind::Secondary).on_click(cx.listener(close))),
+                .child(controls::button("pk-apply", phoenix_i18n::t!("pk.apply"), BtnKind::Primary).when(!changed, |b| b.opacity(0.5)).when(changed, |b| b.on_click(cx.listener(apply))))
+                .child(controls::button("pk-cancel", phoenix_i18n::t!("pk.cancel"), BtnKind::Secondary).on_click(cx.listener(close))),
         );
     Some(
         div()

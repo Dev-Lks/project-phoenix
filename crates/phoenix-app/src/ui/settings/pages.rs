@@ -139,18 +139,18 @@ static GAMES: &[B] = &[
 static NITRO: &[B] = &[B::Custom("sp.ni.title", phoenix_settings_ui::nitro::page::<crate::app::PhoenixApp>)];
 
 static BOOST: &[B] = &[B::Custom("sp.bo.title", super::boost::page)];
-static SUBSCRIPTIONS: &[B] = &[B::Custom("sp.su.title", super::gift::subscriptions)];
+static SUBSCRIPTIONS: &[B] = &[B::Custom("sp.su.title", phoenix_settings_ui::gift::subscriptions::<PhoenixApp>)];
 static GIFTS: &[B] = &[
-    B::Custom("sp.gi.buy", super::gift::promo),
+    B::Custom("sp.gi.buy", phoenix_settings_ui::gift::promo::<PhoenixApp>),
     B::Divider,
     B::Title("sp.gi.codes"),
-    B::Custom("sp.gi.code_label", super::gift::redeem),
+    B::Custom("sp.gi.code_label", phoenix_settings_ui::gift::redeem::<PhoenixApp>),
     B::Divider,
     B::Title("sp.gi.badge"),
-    B::Custom("sp.gi.footer", super::gift::badges),
+    B::Custom("sp.gi.footer", phoenix_settings_ui::gift::badges::<PhoenixApp>),
     B::Divider,
     B::Title("sp.gi.bought"),
-    B::Custom("sp.gi.none", super::gift::purchased),
+    B::Custom("sp.gi.none", phoenix_settings_ui::gift::purchased::<PhoenixApp>),
 ];
 static BILLING: &[B] = phoenix_settings_ui::billing_view::Billing::<PhoenixApp>::PAGE;
 

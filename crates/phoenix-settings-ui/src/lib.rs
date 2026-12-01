@@ -9,6 +9,7 @@ pub mod dropdown;
 pub mod editor;
 pub mod emoticons;
 pub mod games;
+pub mod gift;
 pub mod host;
 pub mod keybinds_view;
 pub mod nitro;
