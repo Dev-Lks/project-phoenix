@@ -124,4 +124,8 @@ pub trait AppHost: Sized + 'static {
     fn set_avatar_hover(key: u64, on: bool, cx: &mut App) -> bool;
     fn avatar_hover_key(kind: u8, id: u64) -> u64;
     fn hover_roll(&self, key: u64, line: f32, rest: AnyElement, hovered: AnyElement) -> Div;
+    fn stream_key(&self, owner: Id) -> Option<String>;
+    fn call_view_active(&self) -> bool;
+    fn call_popout_open(&self) -> bool;
+    fn user_video_disabled(&self, user: Id) -> bool;
 }

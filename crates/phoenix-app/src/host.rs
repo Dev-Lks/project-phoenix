@@ -338,6 +338,22 @@ impl AppHost for PhoenixApp {
     fn hover_roll(&self, key: u64, line: f32, rest: AnyElement, hovered: AnyElement) -> gpui::Div {
         ui::states::hover_roll(key, line, rest, hovered)
     }
+
+    fn stream_key(&self, owner: Id) -> Option<String> {
+        ui::call_view::stream_key(self, owner)
+    }
+
+    fn call_view_active(&self) -> bool {
+        ui::call_view::active(self)
+    }
+
+    fn call_popout_open(&self) -> bool {
+        ui::call_popout::is_open()
+    }
+
+    fn user_video_disabled(&self, user: Id) -> bool {
+        crate::voice::prefs::prefs().lock().user(user).video_disabled
+    }
 }
 
 impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
