@@ -15,7 +15,6 @@ use crate::{
         controls::{self, BtnKind},
     },
 };
-pub use phoenix_backend::types::profile_editor::{ProfilePatch};
 
 type Cx<'a> = Context<'a, PhoenixApp>;
 
@@ -1495,6 +1494,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> AnyElement 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use phoenix_backend::types::profile_editor::ProfilePatch;
 
     #[test]
     fn styles_panel_slides_for_300ms_with_css_ease_out() {
