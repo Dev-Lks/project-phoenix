@@ -219,9 +219,9 @@ Depends on: `phoenix-backend`, `phoenix-i18n`, `phoenix-model`. Used by: `phoeni
 
 ### `phoenix-shop-ui`
 
-The collectibles shop: storefront data and pricing, the shop page generic over `ShopHost: AppHost`, and quest video sizing. Catalog, collection, product and checkout views are still rendered in phoenix-app. About 2,600 lines. Main modules: `page.rs`, `host.rs`, `model.rs`, `catalog.rs`, `collection.rs`, `buy.rs`, `pdp.rs`, `look.rs`, `quest.rs`.
+The collectibles shop: storefront data and pricing, the shop page generic over `ShopHost: AppHost`, and the Quests page, quest bar and quest modals generic over `QuestHost: ShopHost`. Catalog, collection, product and checkout views are still rendered in phoenix-app. About 4,800 lines. Main modules: `page.rs`, `quests.rs`, `quest_bar.rs`, `quest_modals.rs`, `host.rs`, `model.rs`, `catalog.rs`, `collection.rs`, `buy.rs`, `pdp.rs`, `look.rs`, `quest.rs`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Shop. [README](../crates/phoenix-shop-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Shop. [README](../crates/phoenix-shop-ui/README.md)
 
 ### `phoenix-host`
 

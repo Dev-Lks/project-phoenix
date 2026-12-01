@@ -7,3 +7,6 @@ pub mod model;
 pub mod page;
 pub mod pdp;
 pub mod quest;
+pub mod quest_bar;
+pub mod quest_modals;
+pub mod quests;
