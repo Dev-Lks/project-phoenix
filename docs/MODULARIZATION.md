@@ -259,3 +259,5 @@ So far: clippy about -20 % (median 1 min 26 to 1 min 07), test build about -6 %,
 ## Feature UI crates (01/12)
 
 `phoenix-home-ui` holds the home area (friends, DM home, shop, quests, nitro, discovery), extracted one file at a time; phoenix-app keeps `pub use` re-exports so call sites do not change. First file: `add_friend` (request body, error mapping, form reducer).
+
+`phoenix-menus-ui` holds the context menus and the member list pieces that do not need `PhoenixApp`: link and attachment helpers, textarea menu layout, announcement options, generic menu builders over `AppHost` (`act`, `copy`, `copy_toast`, `native_link_items`, `grouped`), activity summaries (`SubText`, `activity_text`, `elapsed`, `since_short`) and member tags (server tag, app tag, verified check, streaming dot, group header). `ui/extra_menus.rs` and `ui/members.rs` keep `pub use` re-exports.
