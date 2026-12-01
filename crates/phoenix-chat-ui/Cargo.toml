@@ -1,0 +1,16 @@
+[package]
+name = "phoenix-chat-ui"
+version.workspace = true
+edition.workspace = true
+description = "Discord Phoenix - chat view components (message list, rendering, composer pieces)"
+
+[lib]
+name = "phoenix_chat_ui"
+path = "src/lib.rs"
+
+[dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.12" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+phoenix-media = { path = "../phoenix-media" }
+phoenix-model = { path = "../phoenix-model" }
+phoenix-theme = { path = "../phoenix-theme" }

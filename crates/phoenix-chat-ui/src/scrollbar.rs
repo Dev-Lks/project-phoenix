@@ -5,7 +5,7 @@ use gpui::{
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, ScrollHandle, Styled, Window, canvas, div, point, px,
 };
 
-use crate::theme::{c, generated::idx, tok, z};
+use phoenix_theme::{c, generated::idx, tok, z};
 
 const PAGE_FRACTION: f32 = 0.875;
 const REPEAT_DELAY: Duration = Duration::from_millis(250);

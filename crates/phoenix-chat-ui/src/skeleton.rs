@@ -1,6 +1,6 @@
 use gpui::{AnyElement, Div, IntoElement, ParentElement, Styled, div, prelude::*, px};
 
-use crate::theme::{font_scale, fz, generated::idx, z};
+use phoenix_theme::{c, font_scale, fz, generated::idx, tok, z};
 
 pub struct Rng(u64);
 
@@ -73,7 +73,7 @@ pub fn generate(seed: u64, window_height: f32, compact: bool, scale: f32, group_
 }
 
 fn fill(opacity: f32) -> gpui::Hsla {
-    let c = super::tk(idx::TEXT_DEFAULT);
+    let c = c(tok(idx::TEXT_DEFAULT));
     gpui::Hsla { a: c.a * opacity, ..c }
 }
 

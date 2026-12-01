@@ -6499,6 +6499,7 @@ dependencies = [
  "phoenix-api",
  "phoenix-backend",
  "phoenix-base",
+ "phoenix-chat-ui",
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",
@@ -6563,6 +6564,17 @@ dependencies = [
  "wayland-protocols",
  "windows-sys 0.61.2",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "phoenix-chat-ui"
+version = "0.1.0-beta.3"
+dependencies = [
+ "gpui-pre",
+ "image",
+ "phoenix-media",
+ "phoenix-model",
+ "phoenix-theme",
 ]
 
 [[package]]

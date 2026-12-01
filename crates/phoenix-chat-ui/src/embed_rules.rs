@@ -1,4 +1,4 @@
-use crate::model::{Embed, EmbedMedia};
+use phoenix_model::{Embed, EmbedMedia};
 
 pub fn provider_of(e: &Embed) -> Option<&str> {
     let name = e.provider.as_deref();
@@ -25,7 +25,7 @@ pub fn sizing_media(e: &Embed) -> Option<&EmbedMedia> {
 pub fn max_width(e: &Embed) -> Option<f32> {
     let o = sizing_media(e)?;
     let (mw, mh) = media_max(e);
-    let (w, _) = crate::media::fit(o.width, o.height, mw, mh);
+    let (w, _) = phoenix_media::fit(o.width, o.height, mw, mh);
     let kind = e.kind.as_deref();
     if kind == Some("video") || w >= 300. {
         Some(w + 32.)
