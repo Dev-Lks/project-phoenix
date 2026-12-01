@@ -245,7 +245,7 @@ Depends on: `phoenix-backend`, `phoenix-i18n`. Used by: `phoenix-app`. Zone: Log
 
 Member list building blocks: time labels, server tag, bot tag, mobile avatar, activity sub-text and its counter rules. Main modules: `parts.rs`, `host.rs` (`MembersHost`).
 
-Depends on: `phoenix-backend`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Members. [README](../crates/phoenix-members-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Members. [README](../crates/phoenix-members-ui/README.md)
 
 ### `phoenix-nav-ui`
 

@@ -10,6 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.12" }
+gpui-component = "0.10.0"
 serde_json = "1"
 phoenix-api = { path = "../phoenix-api" }
 phoenix-backend = { path = "../phoenix-backend" }
@@ -20,5 +21,6 @@ phoenix-host = { path = "../phoenix-host" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-model = { path = "../phoenix-model" }
+phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }

@@ -4,13 +4,14 @@ Member list building blocks: elapsed and "since" labels, server tag chip, group 
 
 ## Contents
 
-- `host.rs`: `MembersHost`, the two app hooks the sub-text needs (status label with markup, emoji tooltip text).
+- `host.rs`: `MembersHost: AppHost`, the app hooks of the list (member lookups, role style, typing, voice, activity feed, decorations, tag chip, names, profile and menu actions).
 - `parts.rs`: stateless views and the `SubText` model, with their unit tests.
+- `view.rs`: member list rows generic over `MembersHost`: activity section, group headers, member rows, thread member rows, empty thread view, DM and self sub-text.
 
 ## Dependencies
 
-- Uses: `phoenix-backend`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`.
-- Used by: `phoenix-app` (`ui/members.rs` implements `MembersHost` for `PhoenixApp` and re-exports `parts`).
+- Uses: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
+- Used by: `phoenix-app` (`ui/members/host.rs` implements `MembersHost` for `PhoenixApp`, `ui/members.rs` re-exports `parts` and `view`).
 
 ## Testing
 

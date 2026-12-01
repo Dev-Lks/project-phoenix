@@ -10,6 +10,8 @@ Navigation pieces: guild rail and channel list drag and drop, guild badges.
 
 `switcher_rank.rs`: quick switcher ranking (channels, guilds, users, group DMs, empty-query sections) over the `SwitcherSource` data trait, implemented by `PhoenixApp`.
 
+`switcher_view.rs`: the quick switcher overlay (results, rows, pro tip) generic over `SwitcherHost` (hover, activate, close).
+
 ## Dependencies
 
 - Uses: `phoenix-backend`, `phoenix-model`, `phoenix-theme`.
