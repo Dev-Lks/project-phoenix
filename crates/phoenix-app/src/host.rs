@@ -241,6 +241,14 @@ impl AppHost for PhoenixApp {
         crate::ui::settings::view::go_to_page(self, crate::ui::settings::Page::Nitro, cx);
     }
 
+    fn open_subscriptions_settings(&mut self, cx: &mut Context<Self>) {
+        crate::ui::settings::view::go_to_page(self, crate::ui::settings::Page::Subscriptions, cx);
+    }
+
+    fn open_gift_nitro(&mut self, recipient: Option<Id>, cx: &mut Context<Self>) {
+        PhoenixApp::open_gift_nitro(self, recipient, cx);
+    }
+
     fn connect_account(&mut self, kind: &str, cx: &mut Context<Self>) {
         crate::ui::settings::connections::connect(self, kind, cx);
     }

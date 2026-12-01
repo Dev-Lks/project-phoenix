@@ -98,6 +98,8 @@ pub trait AppHost: Sized + 'static {
     fn report_user(&mut self, user: Id, guild: Option<Id>, cx: &mut Context<Self>);
     fn open_nitro_home(&mut self, cx: &mut Context<Self>);
     fn open_nitro_settings(&mut self, cx: &mut Context<Self>);
+    fn open_subscriptions_settings(&mut self, cx: &mut Context<Self>);
+    fn open_gift_nitro(&mut self, recipient: Option<Id>, cx: &mut Context<Self>);
     fn connect_account(&mut self, kind: &str, cx: &mut Context<Self>);
     fn voice_channel(&self) -> Option<Id>;
     fn voice(&self) -> &phoenix_backend::types::voice::VoiceUi;
