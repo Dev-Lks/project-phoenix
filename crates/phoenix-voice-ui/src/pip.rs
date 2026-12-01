@@ -1,5 +1,9 @@
 use std::cell::Cell;
 
+use phoenix_backend::voice_flags::flags;
+use phoenix_host::AppHost;
+use phoenix_model::Id;
+
 pub const PIP_W: f32 = 320.;
 pub const PIP_H: f32 = 180.;
 pub const MIN_W: f32 = 200.;
@@ -304,3 +308,66 @@ pub fn release_corner(mouse: (f32, f32), velocity: (f32, f32), vw: f32, vh: f32)
     }
 }
 
+pub fn has_watched_stream<H: AppHost>(app: &H, ch_id: Id) -> bool {
+    app.channel(ch_id).is_some_and(|ch| {
+        ch.voice_users.iter().any(|&u| {
+            let f = flags(u);
+            f.stream && app.stream_key(u).is_some_and(|k| app.voice().watching.contains(&k))
+        })
+    })
+}
+
+pub fn has_active_video<H: AppHost>(app: &H, ch_id: Id) -> bool {
+    app.channel(ch_id).is_some_and(|ch| {
+        ch.voice_users.iter().any(|&u| {
+            flags(u).video && !app.user_video_disabled(u)
+        })
+    })
+}
+
+pub fn active<H: AppHost>(app: &H) -> bool {
+    app.voice_channel().is_some_and(|ch| has_watched_stream(app, ch) || has_active_video(app, ch))
+        && !app.call_view_active()
+        && !app.call_popout_open()
+}
+
+thread_local! {
+    static PREFERRED: std::cell::Cell<Option<Id>> = const { std::cell::Cell::new(None) };
+}
+
+pub fn watched_streams<H: AppHost>(app: &H, ch_id: Id) -> Vec<Id> {
+    let Some(ch) = app.channel(ch_id) else { return Vec::new() };
+    ch.voice_users
+        .iter()
+        .copied()
+        .filter(|&u| u != app.me().id && flags(u).stream && app.stream_key(u).is_some_and(|k| app.voice().watching.contains(&k)))
+        .collect()
+}
+
+pub fn prefer_stream(user: Id) {
+    PREFERRED.with(|p| p.set(Some(user)));
+}
+
+pub fn select_subject<H: AppHost>(app: &H, ch_id: Id) -> Option<(Id, bool)> {
+    let ch = app.channel(ch_id)?;
+    let users = &ch.voice_users;
+    if users.is_empty() {
+        return Some((app.me().id, false));
+    }
+    if let Some(u) = PREFERRED.with(std::cell::Cell::get).filter(|u| watched_streams(app, ch_id).contains(u)) {
+        return Some((u, true));
+    }
+    if let Some(&u) = users.iter().find(|&&u| flags(u).stream && app.stream_key(u).is_some_and(|k| app.voice().watching.contains(&k))) {
+        return Some((u, true));
+    }
+    if let Some(&u) = users.iter().find(|&&u| flags(u).video) {
+        return Some((u, false));
+    }
+    if let Some(&u) = users.iter().find(|&&u| app.voice().is_speaking(u)) {
+        return Some((u, false));
+    }
+    if let Some(&u) = users.iter().find(|&&u| u != app.me().id) {
+        return Some((u, false));
+    }
+    Some((users[0], false))
+}
