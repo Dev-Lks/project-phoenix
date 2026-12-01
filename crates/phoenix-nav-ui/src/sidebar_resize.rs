@@ -6,8 +6,7 @@ use gpui::{
     ParentElement, Pixels, Styled, canvas, div, prelude::*,
 };
 
-use crate::app::PhoenixApp;
-use crate::theme::{Palette, c, m, z, zoom};
+use phoenix_theme::{Palette, c, m, z, zoom};
 
 pub const MIN_W: f32 = 184.;
 pub const MAX_W: f32 = 352.;
@@ -24,7 +23,7 @@ pub fn clamp(w: f32) -> f32 {
 }
 
 fn path() -> Option<std::path::PathBuf> {
-    crate::paths::config_file("sidebar_width")
+    phoenix_base::paths::config_file("sidebar_width")
 }
 
 fn load() -> f32 {
@@ -58,7 +57,7 @@ pub fn set(w: f32, persist: bool) {
     }
 }
 
-pub fn handle(cx: &mut Context<PhoenixApp>) -> impl IntoElement {
+pub fn handle<T: 'static>(cx: &mut Context<T>) -> impl IntoElement {
     let weak = cx.entity().downgrade();
     let probe = canvas(
         |b: Bounds<Pixels>, _, _| LEFT.with(|l| l.set(f32::from(b.origin.x))),
