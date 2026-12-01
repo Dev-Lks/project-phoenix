@@ -1,6 +1,5 @@
 
 use crate::ui::tooltip::Tipped as _;
-use crate::automation::Tag as _;
 use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
     Transformation, div, list, prelude::*, px,
@@ -312,7 +311,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
     }
     match r {
         SidebarRow::Category(id) => reorderable(app, entity, id, phoenix_nav_ui::sidebar_rows::category_row(app, entity, id)),
-        SidebarRow::Channel(id) => reorderable(app, entity, id, channel_row(app, entity, id)),
+        SidebarRow::Channel(id) => reorderable(app, entity, id, phoenix_nav_ui::channel_row::channel_row(app, entity, id)),
         _ => other_row(app, entity, r, ix),
     }
 }
@@ -475,7 +474,7 @@ pub fn sync_prompt(app: &PhoenixApp, cx: &mut gpui::Context<PhoenixApp>) -> Opti
 
 fn other_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, r: SidebarRow, ix: usize) -> AnyElement {
     match r {
-        SidebarRow::Category(id) | SidebarRow::Channel(id) => channel_row(app, entity, id),
+        SidebarRow::Category(id) | SidebarRow::Channel(id) => phoenix_nav_ui::channel_row::channel_row(app, entity, id),
         SidebarRow::Thread(id) => phoenix_nav_ui::sidebar_rows::thread_row(app, entity, id),
         SidebarRow::StageAudience(id) => crate::ui::voice_row::stage_audience(app, id),
         SidebarRow::VoiceUser { user } => {
@@ -505,8 +504,8 @@ pub(crate) fn is_rules_channel(app: &PhoenixApp, ch: &crate::model::Channel) -> 
 }
 
 
-fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElement {
-    let Some(ch) = app.channels.get(&id) else { return div().into_any_element() };
+pub fn channel_row_parts(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> Option<phoenix_nav_ui::channel_row::ChannelRowParts> {
+    let ch = app.channels.get(&id)?;
     let selected = app.sel.channel == Some(id);
     let is_dm = ch.guild.is_none();
     let connected = !is_dm && app.vc.voice_channel == Some(id);
@@ -524,7 +523,6 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
     } else {
         tok(idx::CHANNELS_DEFAULT)
     };
-    let e = entity.clone();
     let lead: AnyElement = if is_dm && is_group {
         let ex = extra.cloned().unwrap_or_default();
         match ex.group_icon {
@@ -672,315 +670,100 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
     let can_edit = ch.guild.is_some_and(|g| {
         crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 4)
     });
-    let action = |i: Icon, path: Option<&'static str>| {
-        let col = t(if selected { idx::ICON_STRONG } else { idx::INTERACTIVE_TEXT_DEFAULT });
-        let hov = move |s: gpui::StyleRefinement| s.text_color(t(if selected { idx::ICON_STRONG } else { idx::INTERACTIVE_TEXT_HOVER }));
-        let act = |s: gpui::StyleRefinement| s.text_color(t(idx::INTERACTIVE_TEXT_ACTIVE)).mt(z(0.5));
-        div().id(gpui::ElementId::Name(format!("ch-act-{}", path.unwrap_or("gear")).into())).size(z(24.)).p(z(4.)).flex_none().group("ch-action").child(match path {
-            Some(p) => gpui::svg().path(crate::icons::path(p)).size(z(16.)).text_color(col).group_hover("ch-action", hov).id("g").group_active("ch-action", act).into_any_element(),
-            None => icon(i, 16., col).group_hover("ch-action", hov).id("g").group_active("ch-action", act).into_any_element(),
-        })
-    };
     let vc_status = (ch.kind == ChannelKind::Voice).then(|| crate::voice::start_time::status(id.0)).flatten();
     let can_set_status = connected && app.backend.channel_permissions(id).is_none_or(|p| p & (1 << 48) != 0);
-    let status_line = vc_status.is_some() || can_set_status;
-    let timer = (matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage) && !ch.voice_users.is_empty())
-        .then(|| crate::voice::start_time::get(id.0))
-        .flatten()
-        .map(|st| {
-            div()
-                .flex_none()
-                .group_hover(group.clone(), |s| s.hidden())
-                .ml(z(12.))
-                .pr(z(4.))
-                .whitespace_nowrap()
-                .font_features(gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])))
-                .text_size(z(12.))
-                .line_height(z(16.))
-                .font_weight(FontWeight::NORMAL)
-                .text_color(t(idx::TEXT_FEEDBACK_POSITIVE))
-                .child(crate::voice::start_time::format(crate::voice::start_time::now_s() - st))
-        });
-    let limit_pill = (timer.is_none() && ch.kind == ChannelKind::Voice)
-        .then(|| app.backend.channel_user_limit(id))
-        .flatten()
-        .map(|limit| div().flex_none().group_hover(group.clone(), |s| s.hidden()).child(user_limit_pill(ch.voice_users.len() as u32, limit)));
-    let has_info = timer.is_some() || limit_pill.is_some();
-    let is_voice = matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage);
-    let chat_entity = entity.clone();
-    let invite_entity = entity.clone();
-    let guild = ch.guild;
-    let invite_hover = (!is_dm).then(|| {
-        div()
-            .flex()
-            .flex_none()
-            .my(z(-4.))
-            .mr(z(-4.))
-            .when(!selected || has_info, |d| d.hidden().group_hover(group.clone(), |s| s.flex()))
-            .when(is_voice, |d| {
-                d.child(
-                    div()
-                        .id(("vc-chat", id.0))
-                        .cursor_pointer()
-                        .on_click(move |_, _, cx| {
-                            cx.stop_propagation();
-                            chat_entity.update(cx, |a, cx| a.open_voice_chat(id, cx));
-                        })
-                        .tooltip(crate::ui::tooltip::tip(crate::t!("channel.open_chat")))
-                        .child(action(Icon::Members, Some("chat"))),
-                )
-            })
-            .child(
-                action(Icon::Members, Some("invite"))
-                    .cursor_pointer()
-                    .on_click({
-                        let e = invite_entity.clone();
-                        move |_, _, cx| {
-                            cx.stop_propagation();
-                            if let Some(g) = guild {
-                                e.update(cx, |a, cx| a.open_invite_to(g, Some(id), cx));
-                            }
-                        }
-                    })
-                    .tooltip(crate::ui::tooltip::tip(crate::t!("perm.create_invite"))),
-            )
-            .when(can_edit, |d| {
-                d.child(
-                    action(Icon::Gear, None)
-                        .cursor_pointer()
-                        .on_click({
-                            let e = invite_entity.clone();
-                            move |_, _, cx| {
-                                cx.stop_propagation();
-                                e.update(cx, |a, cx| a.open_channel_settings(id, cx));
-                            }
-                        })
-                        .tooltip(crate::ui::tooltip::tip(crate::t!("menu.edit_channel"))),
-                )
-            })
-    });
-    div()
-        .id(("ch", id.0))
-        .relative()
-        .pl(z(if is_dm { 8. } else { 10. }))
-        .pr(z(8.))
-        .py(z(1.))
-        .child(
+    let a11y_label = if crate::ui::a11y::on() {
+        let info = crate::ui::a11y::ChannelInfo {
+            unread,
+            mentions: ch.mentions,
+            locked: extra.is_some_and(|e| e.locked),
+            nsfw: extra.is_some_and(|e| e.nsfw),
+            voice_users: if is_dm { Vec::new() } else { ch.voice_users.iter().map(|u| voice_user_name(app, *u)).collect() },
+            members: extra.map(|e| e.recipients as u32 + 1).unwrap_or(1),
+            user_limit: (ch.kind == ChannelKind::Voice).then(|| app.backend.channel_user_limit(id)).flatten(),
+            call_secs: (matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage) && !ch.voice_users.is_empty())
+                .then(|| crate::voice::start_time::get(id.0))
+                .flatten()
+                .map(|st| crate::voice::start_time::now_s() - st),
+            activities: if ch.kind == ChannelKind::Voice {
+                crate::ui::call_activity::channel_activities(app, id).iter().filter_map(|(a, _)| crate::ui::call_activity::info(*a).name).collect()
+            } else {
+                Vec::new()
+            },
+        };
+        crate::ui::a11y::channel(crate::ui::a11y::Kind::of(ch.kind, is_dm, is_group), &name, &info)
+    } else {
+        SharedString::default()
+    };
+    let dm_user = (is_dm && !is_group).then(|| ch.voice_users.first().and_then(|u| app.users.get(u))).flatten();
+    let name_el = {
+        let hovered = crate::ui::avatar_deco::hovered(crate::ui::avatar_deco::hover_key(4, id.0));
+        let effect = selected || hovered;
+        let motion = if hovered {
+            crate::fonts::Motion::Loop
+        } else if selected {
+            crate::fonts::Motion::Once
+        } else {
+            crate::fonts::Motion::Still
+        };
+        crate::fonts::styled_name(div().min_w_0().text_ellipsis(), dm_user, false)
+            .child(crate::fonts::role_name_text_moving(name.clone(), dm_user, 16., false, None, effect, motion))
+            .into_any_element()
+    };
+    let nameplate = dm_user
+        .and_then(|u| {
+            let fade = crate::ui::nameplate::Fade::Measured {
+                place: crate::ui::nameplate::Place::Channel,
+                id: id.0,
+                offset: 32. + 12. - 5.,
+                fallback: 220.,
+            };
+            crate::ui::nameplate::layer_with_fade(u, dm_row_h(), crate::ui::nameplate::Place::Channel, !selected, selected, fade)
+        })
+        .map(|l| {
             div()
                 .absolute()
-                .left(z(1.))
-                .top(z(if is_dm { dm_row_h() / 2. - 3. } else { 15. }))
-                .w(z(4.))
-                .h(z(8.))
-                .rounded_r(z(4.))
-                .when(unread && !selected, |d| d.bg(t(idx::INTERACTIVE_TEXT_ACTIVE))),
-        )
-        .child(
-            crate::ui::a11y::named(div().id(("chrow", id.0)).tag(move || if is_dm { format!("private-channels___{}", id.0) } else { format!("channels___{}", id.0) }), if matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage) { gpui::Role::Button } else { gpui::Role::Link }, || {
-                let info = crate::ui::a11y::ChannelInfo {
-                    unread,
-                    mentions: ch.mentions,
-                    locked: extra.is_some_and(|e| e.locked),
-                    nsfw: extra.is_some_and(|e| e.nsfw),
-                    voice_users: if is_dm { Vec::new() } else { ch.voice_users.iter().map(|u| voice_user_name(app, *u)).collect() },
-                    members: extra.map(|e| e.recipients as u32 + 1).unwrap_or(1),
-                    user_limit: (ch.kind == ChannelKind::Voice).then(|| app.backend.channel_user_limit(id)).flatten(),
-                    call_secs: (matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage) && !ch.voice_users.is_empty())
-                        .then(|| crate::voice::start_time::get(id.0))
-                        .flatten()
-                        .map(|st| crate::voice::start_time::now_s() - st),
-                    activities: if ch.kind == ChannelKind::Voice {
-                        crate::ui::call_activity::channel_activities(app, id).iter().filter_map(|(a, _)| crate::ui::call_activity::info(*a).name).collect()
-                    } else {
-                        Vec::new()
-                    },
-                };
-                crate::ui::a11y::channel(crate::ui::a11y::Kind::of(ch.kind, is_dm, is_group), &name, &info)
-            })
-                .when(crate::ui::a11y::on(), |d| d.aria_selected(selected))
-                .group(group)
-                .h(z(if is_dm { dm_row_h() } else if status_line { space::channels_name_lh() + 24. } else { space::channels_name_lh() + 8. }))
-                .pl(z(10.))
-                .pr(z(if is_dm { 0. } else { 10. }))
-                .rounded(z(ROW_RADIUS))
-                .flex()
-                .items_center()
-                .gap(z(if is_dm { 12. } else { 10. }))
-                .cursor_pointer()
-                .text_color(c(fg))
-                .when(selected, |d| d.bg(t(idx::INTERACTIVE_BACKGROUND_SELECTED)))
-                .when(!selected, |d| {
-                    d.hover(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER)).text_color(t(idx::INTERACTIVE_TEXT_HOVER)))
-                    .active(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
-                })
-                .when(is_dm, |d| d.child(crate::ui::avatar_deco::guard(crate::ui::avatar_deco::hover_key(4, id.0))))
-                .on_hover({
-                    let e = e.clone();
-                    move |hovered: &bool, _, cx| {
-                        if *hovered {
-                            e.update(cx, |a, cx| crate::history_ui::hover_channel(a, id, cx));
-                        }
-                        if is_dm && crate::ui::avatar_deco::set_hover(crate::ui::avatar_deco::hover_key(4, id.0), *hovered, cx) {
-                            e.update(cx, |_, cx| cx.notify());
-                        }
-                    }
-                })
-                .on_mouse_down(gpui::MouseButton::Left, {
-                    let e = e.clone();
-                    move |_, _, cx| e.update(cx, |a, cx| crate::history_ui::preload(a, id, cx))
-                })
-                .on_click(move |_, _, cx| e.update(cx, |a, cx| a.select_channel(id, cx)))
-                .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
-                    cx.stop_propagation();
-                    crate::ui::nav_menus::open(crate::ui::nav_menus::Target::Channel(id), ev.position, w)
-                })
-                .relative()
-                .when_some(
-                    (is_dm && !is_group)
-                        .then(|| ch.voice_users.first().and_then(|u| app.users.get(u)))
-                        .flatten()
-                        .and_then(|u| {
-                            let fade = crate::ui::nameplate::Fade::Measured {
-                                place: crate::ui::nameplate::Place::Channel,
-                                id: id.0,
-                                offset: 32. + 12. - 5.,
-                                fallback: 220.,
-                            };
-                            crate::ui::nameplate::layer_with_fade(u, dm_row_h(), crate::ui::nameplate::Place::Channel, !selected, selected, fade)
-                        }),
-                    |d, l| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .left_0()
-                                .size_full()
-                                .when(!selected, |w| w.opacity(0.).group_hover(SharedString::from(format!("chrow{}", id.0)), |s| s.opacity(1.)))
-                                .child(l),
-                        )
-                    },
-                )
-                .child(
-                    if guild_dim {
-                        div().flex_none().opacity(0.5).child(top_line(lead, status_line)).into_any_element()
-                    } else if dm_dim {
-                        div()
-                            .flex_none()
-                            .opacity(0.3)
-                            .group_hover(SharedString::from(format!("chrow{}", id.0)), |s| s.opacity(1.))
-                            .child(top_line(lead, status_line))
-                            .into_any_element()
-                    } else {
-                        top_line(lead, status_line)
-                    },
-                )
-                .child(
-                    div()
-                        .when(guild_dim, |d| d.opacity(0.5))
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .text_size(z(16.))
-                                .line_height(z(if is_dm { 20. } else { space::channels_name_lh() }))
-                                .font_weight(FontWeight::MEDIUM)
-                                .flex()
-                                .items_center()
-                                .child(
-                                    div()
-                                        .relative()
-                                        .min_w_0()
-                                        .flex()
-                                        .items_center()
-                                        .child(
-                                            {
-                                                let dm_user = (is_dm && !is_group).then(|| ch.voice_users.first().and_then(|u| app.users.get(u))).flatten();
-                                                let hovered = crate::ui::avatar_deco::hovered(crate::ui::avatar_deco::hover_key(4, id.0));
-                                                let effect = selected || hovered;
-                                                let motion = if hovered {
-                                                    crate::fonts::Motion::Loop
-                                                } else if selected {
-                                                    crate::fonts::Motion::Once
-                                                } else {
-                                                    crate::fonts::Motion::Still
-                                                };
-                                                crate::fonts::styled_name(div().min_w_0().text_ellipsis(), dm_user, false)
-                                                    .child(crate::fonts::role_name_text_moving(name, dm_user, 16., false, None, effect, motion))
-                                            },
-                                        )
-                                        .when(dm_system, |d| d.child(crate::ui::chat::bot_tag_label(true, crate::t!("sys.official")).mt_0()))
-                                        .when_some(dm_tag, |d, t| {
-                                            d.child(crate::ui::members::server_tag(&t).ml(z(4.)).when(dm_dim, |d| {
-                                                d.opacity(0.3).group_hover(SharedString::from(format!("chrow{}", id.0)), |s| s.opacity(1.))
-                                            }))
-                                        })
-                                        .when(plated, |d| {
-                                            d.child(crate::ui::nameplate::width_probe(crate::ui::nameplate::Place::Channel, id.0))
-                                        }),
-                                ),
-                        )
-                        .when(status_line, |d| {
-                            let status_entity = entity.clone();
-                            let text = vc_status.clone();
-                            d.child(
-                                div()
-                                    .id(("vc-status", id.0))
-                                    .group("vc-status")
-                                    .flex()
-                                    .items_center()
-                                    .min_w_0()
-                                    .overflow_hidden()
-                                    .text_size(z(12.))
-                                    .line_height(z(16.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(t(idx::CHANNELS_DEFAULT))
-                                    .when(can_set_status, |d| {
-                                        d.hover(|s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER))).on_click(move |_, _, cx| {
-                                            cx.stop_propagation();
-                                            status_entity.update(cx, |a, cx| a.open_voice_status(id, cx));
-                                        })
-                                    })
-                                    .map(|d| match text {
-                                        Some(st) => d.child(
-                                            div().min_w_0().text_ellipsis().whitespace_nowrap().child(crate::ui::emoji_text::voice_status(app, entity, id, &st, 12.)),
-                                        ),
-                                        None => d
-                                            .child(div().min_w_0().text_ellipsis().whitespace_nowrap().child(crate::t!("voice.set_status")))
-                                            .child(
-                                                gpui::svg()
-                                                    .path(crate::icons::path("pen"))
-                                                    .ml(z(4.))
-                                                    .size(z(12.))
-                                                    .flex_none()
-                                                    .text_color(t(idx::CHANNELS_DEFAULT))
-                                                    .group_hover("vc-status", |s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER))),
-                                            ),
-                                    }),
-                            )
-                        })
-                        .when_some(dm_sub, |d, s| d.child(s))
-                        .when_some(members, |d, m| {
-                            d.child(
-                                div()
-                                    .text_size(z(12.))
-                                    .line_height(z(14.))
-                                    .text_color(c(Palette::TEXT_MUTED))
-                                    .child(m),
-                            )
-                        }),
-                )
-                .when(ch.mentions > 0, |d| d.child(badge(ch.mentions).bg(c(Palette::NOTIFICATION))))
-                .when(ch.mentions == 0, |d| d.children(invite_hover.map(|h| top_line(h, status_line))))
-                .children(timer.map(|t| top_line(t, status_line)))
-                .children(limit_pill)
-                .children(close)
-                .map(|d| crate::ui::focus_ring::ring_inset_edges(d, crate::ui::states::key(("chrow", id.0)), ROW_RADIUS, 0., 2., 4., 2.)),
-        )
-        .into_any_element()
+                .top_0()
+                .left_0()
+                .size_full()
+                .when(!selected, |w| w.opacity(0.).group_hover(SharedString::from(format!("chrow{}", id.0)), |s| s.opacity(1.)))
+                .child(l)
+                .into_any_element()
+        });
+    Some(phoenix_nav_ui::channel_row::ChannelRowParts {
+        kind: ch.kind,
+        guild: ch.guild,
+        mentions: ch.mentions,
+        voice_users: ch.voice_users.len() as u32,
+        selected,
+        is_dm,
+        unread,
+        guild_dim,
+        dm_dim,
+        fg: c(fg),
+        lead,
+        name: name_el,
+        system_tag: dm_system.then(|| crate::ui::chat::bot_tag_label(true, crate::t!("sys.official")).mt_0().into_any_element()),
+        server_tag: dm_tag.map(|t| {
+            crate::ui::members::server_tag(&t)
+                .ml(z(4.))
+                .when(dm_dim, |d| d.opacity(0.3).group_hover(SharedString::from(format!("chrow{}", id.0)), |s| s.opacity(1.)))
+                .into_any_element()
+        }),
+        width_probe: plated.then(|| crate::ui::nameplate::width_probe(crate::ui::nameplate::Place::Channel, id.0).into_any_element()),
+        nameplate,
+        deco_guard: is_dm.then(|| crate::ui::avatar_deco::guard(crate::ui::avatar_deco::hover_key(4, id.0))),
+        dm_sub: dm_sub.map(|s| s.into_any_element()),
+        members,
+        close: close.map(|c| c.into_any_element()),
+        status_text: vc_status.as_ref().map(|st| crate::ui::emoji_text::voice_status(app, entity, id, st, 12.).into_any_element()),
+        has_status: vc_status.is_some(),
+        can_set_status,
+        can_edit,
+        user_limit: (ch.kind == ChannelKind::Voice).then(|| app.backend.channel_user_limit(id)).flatten(),
+        a11y_label,
+    })
 }
-
 
 pub fn thread_unread(app: &PhoenixApp, id: Id) -> (bool, u32) {
     let live = app.channels.get(&id);

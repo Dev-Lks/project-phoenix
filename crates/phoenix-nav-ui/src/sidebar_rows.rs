@@ -5,7 +5,7 @@ use phoenix_ui_kit::{
     a11y,
     icon::{Icon, icon},
     tag::Tag as _,
-    tooltip::{self, Tipped as _},
+    tooltip,
 };
 
 use crate::{

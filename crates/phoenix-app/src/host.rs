@@ -524,6 +524,38 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::open_create_channel(self, guild, parent, kind, cx)
     }
 
+    fn channel_row_parts(&self, entity: &gpui::Entity<Self>, id: Id) -> Option<phoenix_nav_ui::channel_row::ChannelRowParts> {
+        ui::sidebar::channel_row_parts(self, entity, id)
+    }
+
+    fn set_row_avatar_hover(id: Id, hovered: bool, cx: &mut gpui::App) -> bool {
+        ui::avatar_deco::set_hover(ui::avatar_deco::hover_key(4, id.0), hovered, cx)
+    }
+
+    fn hover_channel(&mut self, id: Id, cx: &mut Context<Self>) {
+        crate::history_ui::hover_channel(self, id, cx)
+    }
+
+    fn preload_channel(&mut self, id: Id, cx: &mut Context<Self>) {
+        crate::history_ui::preload(self, id, cx)
+    }
+
+    fn select_channel(&mut self, id: Id, cx: &mut Context<Self>) {
+        PhoenixApp::select_channel(self, id, cx)
+    }
+
+    fn open_invite_to(&mut self, guild: Id, channel: Option<Id>, cx: &mut Context<Self>) {
+        PhoenixApp::open_invite_to(self, guild, channel, cx)
+    }
+
+    fn open_channel_settings(&mut self, id: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_channel_settings(self, id, cx)
+    }
+
+    fn open_voice_status(&mut self, id: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_voice_status(self, id, cx)
+    }
+
     fn open_rail_menu(target: phoenix_nav_ui::rail_host::RailMenu, pos: gpui::Point<gpui::Pixels>, window: &mut Window) {
         use phoenix_nav_ui::rail_host::RailMenu;
         let t = match target {

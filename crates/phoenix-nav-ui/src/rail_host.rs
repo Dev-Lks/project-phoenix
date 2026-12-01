@@ -67,5 +67,13 @@ pub trait RailHost: AppHost {
     fn toggle_category(&mut self, id: Id, cx: &mut Context<Self>);
     fn select_thread(&mut self, id: Id, cx: &mut Context<Self>);
     fn open_create_channel(&mut self, guild: Id, parent: Option<Id>, kind: phoenix_model::ChannelKind, cx: &mut Context<Self>);
+    fn channel_row_parts(&self, entity: &gpui::Entity<Self>, id: Id) -> Option<crate::channel_row::ChannelRowParts>;
+    fn set_row_avatar_hover(id: Id, hovered: bool, cx: &mut gpui::App) -> bool;
+    fn hover_channel(&mut self, id: Id, cx: &mut Context<Self>);
+    fn preload_channel(&mut self, id: Id, cx: &mut Context<Self>);
+    fn select_channel(&mut self, id: Id, cx: &mut Context<Self>);
+    fn open_invite_to(&mut self, guild: Id, channel: Option<Id>, cx: &mut Context<Self>);
+    fn open_channel_settings(&mut self, id: Id, cx: &mut Context<Self>);
+    fn open_voice_status(&mut self, id: Id, cx: &mut Context<Self>);
     fn open_rail_menu(target: RailMenu, pos: Point<Pixels>, window: &mut Window);
 }
