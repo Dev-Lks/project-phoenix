@@ -205,7 +205,7 @@ fn answer_lead<H: SearchHost>(app: &H, lead: &AnswerLead) -> Option<AnyElement> 
         AnswerLead::User(id) => avatar(app.user(*id), 20.),
         AnswerLead::Dm(ch) => avatar(app.dm_peer(*ch), 20.),
         AnswerLead::Channel(kind) => {
-            gpui::svg().path(app.channel_icon(*kind)).flex_none().size(z(20.)).text_color(tk(idx::TEXT_MUTED)).into_any_element()
+            gpui::svg().path(app.channel_kind_svg(*kind)).flex_none().size(z(20.)).text_color(tk(idx::TEXT_MUTED)).into_any_element()
         }
         AnswerLead::Glyph(g) => named(g, 20., tk(idx::TEXT_MUTED)).into_any_element(),
         AnswerLead::None => return None,
@@ -417,7 +417,7 @@ fn cross_row<H: SearchHost>(app: &H, key: FilterKey, a: &Answer) -> Vec<AnyEleme
         lead => {
             let icon = match lead {
                 AnswerLead::Channel(kind) => {
-                    gpui::svg().path(app.channel_icon(*kind)).flex_none().size(z(14.)).mr(z(4.)).text_color(tk(idx::TEXT_DEFAULT)).into_any_element()
+                    gpui::svg().path(app.channel_kind_svg(*kind)).flex_none().size(z(14.)).mr(z(4.)).text_color(tk(idx::TEXT_DEFAULT)).into_any_element()
                 }
                 AnswerLead::Dm(ch) => div().flex_none().mr(z(4.)).child(avatar(app.dm_peer(*ch), 16.)).into_any_element(),
                 _ => div().into_any_element(),
