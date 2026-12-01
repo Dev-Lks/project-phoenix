@@ -32,6 +32,7 @@ pub mod types {
     pub mod authorized_apps;
     pub mod auth;
     pub mod billing;
+    pub mod clips;
     pub mod collectibles;
     pub mod commands;
     pub mod commands_state;

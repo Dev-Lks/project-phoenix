@@ -104,3 +104,31 @@ impl Nested {
         }
     }
 }
+
+#[derive(Default)]
+pub struct SettingsState {
+    pub page: Page,
+    pub confirm_logout: bool,
+    pub show_changelog: bool,
+    pub confirm_hwaccel: Option<bool>,
+    pub error: Option<SharedString>,
+    pub reveal_email: bool,
+    pub reveal_phone: bool,
+    pub toggles: std::collections::HashMap<&'static str, bool>,
+    pub picks: std::collections::HashMap<&'static str, usize>,
+    pub expanded: std::collections::HashSet<&'static str>,
+    pub open_select: Option<&'static str>,
+    pub search: Option<gpui::Entity<gpui_component::input::InputState>>,
+    pub search_sub: Option<gpui::Subscription>,
+    pub profile: Option<crate::editor::EditorState>,
+    pub scroll: gpui::ScrollHandle,
+    pub nested: Option<Nested>,
+    pub active_section: usize,
+    pub soundboard_volume_preview: Option<f32>,
+    pub soundboard_target: u64,
+    pub running_game_apps: Option<Result<Vec<String>, ()>>,
+    pub scanning_games: bool,
+    pub game_picker_open: bool,
+    pub clips_sources: Option<Result<Vec<phoenix_backend::types::clips::Source>, String>>,
+    pub clips_scanning: bool,
+}

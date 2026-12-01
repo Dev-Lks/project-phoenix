@@ -8,12 +8,7 @@ pub const ENABLED: &str = "clips-enabled";
 pub const LENGTH: &str = "clips-length";
 pub const SECONDS: [u64; 3] = [30, 60, 120];
 
-#[derive(Clone)]
-pub struct Source {
-    pub title: String,
-    #[cfg(windows)]
-    target: phoenix_voice::media::desktop::Target,
-}
+pub use phoenix_backend::types::clips::Source;
 
 pub fn sources() -> Result<Vec<Source>, String> {
     #[cfg(windows)]
