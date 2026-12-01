@@ -259,3 +259,5 @@ So far: clippy about -20 % (median 1 min 26 to 1 min 07), test build about -6 %,
 ## Feature UI crates (01/12)
 
 `phoenix-home-ui` holds the home area (friends, DM home, shop, quests, nitro, discovery), extracted one file at a time; phoenix-app keeps `pub use` re-exports so call sites do not change. First file: `add_friend` (request body, error mapping, form reducer).
+
+Quests (page, bar, video and disclosure modals) moved to `phoenix_home_ui::quests::{page,bar,modals}`, generic over `H: HomeHost`. `HomeHost` (`phoenix_home_ui::host`) extends `AppHost` with the home-only glue (`blocked_write`, `open_home_view`, `open_orbs_shop`, `open_quest_video`, `open_quest_menu`, `quest_bar_menu_open`, `verified_check_badge`, `sidebar_width`, `viewport_w_css`/`viewport_h_css`), same pattern as `ModalsHost`; phoenix-app implements it in `ui/home/home_host.rs`. `ui/{quests_page,quest_bar,quest_modals}.rs` keep `pub use` re-exports.
