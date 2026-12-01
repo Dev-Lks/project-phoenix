@@ -1,6 +1,7 @@
 use gpui::{AnyElement, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 
 pub use phoenix_chat_ui::system::*;
+use super::icons::ChatIcon;
 use crate::{
     app::PhoenixApp,
     model::{Message, MessageKind},
