@@ -1,5 +1,7 @@
+pub mod appearance;
 pub mod art;
 pub mod billing;
+pub mod billing_view;
 pub mod blocks;
 pub mod boost;
 pub mod devices;

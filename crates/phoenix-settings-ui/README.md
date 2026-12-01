@@ -4,7 +4,7 @@ User settings pages built on `AppHost`: devices, sessions, billing, boosts, subs
 
 ## Contents
 
-`state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, one file per page.
+`state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, one file per page. `billing_view.rs` renders the billing page (`Billing::<H>::PAGE`); `appearance.rs` holds the limited theme countdown and the Nitro app icon picker.
 
 ## Dependencies
 
