@@ -6,5 +6,6 @@ pub mod call_toasts;
 pub mod effects;
 pub mod go_live;
 pub mod layout;
+pub mod panel;
 pub mod pip;
 pub mod stage;
