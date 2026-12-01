@@ -154,7 +154,7 @@ use crate::{
 pub use phoenix_ui_kit::icon::icon;
 
 pub use phoenix_ui_kit::avatar::{
-    avatar, avatar_cdn, avatar_hover, avatar_ref, avatar_with_status, avatar_with_status_deco, avatar_with_status_deco_hover, avatar_with_status_overlay, avatar_with_status_speaking, status_dot,
+    avatar, avatar_cdn, avatar_hover, avatar_ref, avatar_with_status, avatar_with_status_deco, avatar_with_status_deco_hover, avatar_with_status_overlay, avatar_with_status_speaking, status_dot, TypingGeometry,
 };
 
 pub fn typing_geometry(size: f32) -> TypingGeometry {

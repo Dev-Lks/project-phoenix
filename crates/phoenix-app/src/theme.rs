@@ -1,6 +1,6 @@
 use std::sync::atomic::Ordering;
 
-use gpui::{App, Hsla, Window, px};
+use gpui::{App, Window, px};
 use gpui_component::theme::{Theme, ThemeMode};
 
 pub use phoenix_theme::*;
