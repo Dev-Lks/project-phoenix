@@ -8,6 +8,7 @@ pub mod create_channel;
 pub mod fields;
 pub mod file_pick;
 pub mod gift_nitro;
+pub mod guild_tag;
 pub mod host;
 pub mod ignore;
 pub mod member;
