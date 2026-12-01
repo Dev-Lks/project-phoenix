@@ -1,6 +1,8 @@
 use std::rc::Rc;
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::Entity;
+use gpui_component::input::{Input, InputState};
 use phoenix_host::AppHost;
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::modal::Action;
@@ -183,6 +185,20 @@ pub fn sub_frame(id: &'static str, width: f32, title: SharedString, body: AnyEle
         .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| c2(w, cx))
         .child(div().id(SharedString::from(format!("{id}-card"))).occlude().on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(card))
         .into_any_element()
+}
+
+pub fn input_box(i: &Entity<InputState>) -> gpui::Div {
+    div()
+        .h(z(40.))
+        .px(z(12.))
+        .rounded(z(8.))
+        .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
+        .border_1()
+        .border_color(c(tok(idx::INPUT_BORDER_DEFAULT)))
+        .flex()
+        .items_center()
+        .text_size(z(16.))
+        .child(Input::new(i).appearance(false).bordered(false).px(z(0.)).text_size(z(16.)).line_height(z(20.)))
 }
 
 #[cfg(test)]

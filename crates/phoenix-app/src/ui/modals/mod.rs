@@ -5,8 +5,8 @@ pub mod accounts;
 pub mod app_install;
 pub mod burst_upsell;
 pub mod active_threads;
-pub mod channel_overview;
-pub mod channel_perms;
+pub use phoenix_modals_ui::channel_overview;
+pub use phoenix_modals_ui::channel_perms;
 pub use phoenix_modals_ui::channel_perms_data;
 pub mod channel_settings;
 pub mod create_channel;
@@ -49,14 +49,14 @@ pub mod stream_feedback {
 pub mod update;
 pub mod voice_pick;
 pub mod voice_status;
-pub mod webhooks;
+pub use phoenix_modals_ui::webhooks;
 
 use std::rc::Rc;
 
 use gpui::{AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
-use gpui_component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_component::input::{InputState, Textarea, TextareaState};
 
-pub use phoenix_modals_ui::card::{card, card_bare, card_max, card_rich, card_with, close_action, strong_ranges};
+pub use phoenix_modals_ui::card::{card, card_bare, card_max, card_rich, card_with, close_action, input_box, strong_ranges};
 
 use crate::{
     actions::{close_modal, with_modal},
@@ -195,9 +195,12 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
             f(s);
         }
         Some(Modal::ChannelSettings(cs)) => {
-            if let Some(s) = cs.security.as_mut() {
-                f(s);
+            if let Some(s) = cs.security.as_mut()
+                && f(s)
+            {
+                return;
             }
+            f(cs);
         }
         Some(Modal::ServerSettings(ss)) => {
             if let Some(s) = ss.security.as_mut() {
@@ -415,19 +418,6 @@ pub(crate) fn clamp_insert(old: &str, new: &str, max: usize) -> Option<(String, 
     Some((text, prefix + fit.len()))
 }
 
-pub fn input_box(i: &Entity<InputState>) -> gpui::Div {
-    div()
-        .h(z(40.))
-        .px(z(12.))
-        .rounded(z(8.))
-        .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
-        .border_1()
-        .border_color(c(tok(idx::INPUT_BORDER_DEFAULT)))
-        .flex()
-        .items_center()
-        .text_size(z(16.))
-        .child(Input::new(i).appearance(false).bordered(false).px(z(0.)).text_size(z(16.)).line_height(z(20.)))
-}
 
 fn disabled_input_box(i: &Entity<InputState>) -> gpui::Div {
     input_box(i).opacity(0.5).child(div().absolute().inset_0().cursor(gpui::CursorStyle::OperationNotAllowed).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())).relative()
@@ -537,6 +527,42 @@ fn form(f: &Form, cx: &mut Context<PhoenixApp>) -> AnyElement {
 }
 
 impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
+    fn roles(&self, guild: Id) -> Option<&[crate::model::Role]> {
+        self.roles.get(&guild).map(Vec::as_slice)
+    }
+
+    fn members(&self, guild: Id) -> Option<&[crate::model::Member]> {
+        self.members.get(&guild).map(Vec::as_slice)
+    }
+
+    fn guild_channels(&self, guild: Id) -> Option<&[Id]> {
+        self.guild_channels.get(&guild).map(Vec::as_slice)
+    }
+
+    fn parity_toast(&mut self, msg: impl Into<SharedString>, cx: &mut Context<Self>) {
+        PhoenixApp::parity_toast(self, msg, cx);
+    }
+
+    fn confirm_delete_thread(&mut self, thread: Id, post: bool, cx: &mut Context<Self>) {
+        PhoenixApp::confirm_delete_thread(self, thread, post, cx);
+    }
+
+    fn apply_channel_overview(&mut self, channel: Id, name: &str, topic: &str) {
+        PhoenixApp::apply_channel_overview(self, channel, name, topic);
+    }
+
+    fn delete_channel(&mut self, channel: Id, cx: &mut Context<Self>) {
+        PhoenixApp::delete_channel(self, channel, cx);
+    }
+
+    fn security_state(&self, guild: Id) -> privacy::Security {
+        PhoenixApp::security_state(self, guild)
+    }
+
+    fn open_emoji_field(&mut self, field: phoenix_modals_ui::host::Field, window: &mut Window, cx: &mut Context<Self>) {
+        crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::Field(field), window, cx);
+    }
+
     fn viewport_w_css() -> f32 {
         crate::ui::title_bar::viewport_w_css()
     }

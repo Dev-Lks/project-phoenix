@@ -3,23 +3,22 @@ use gpui_component::input::InputState;
 use phoenix_api::rest::guild_manage::AdminCall;
 use serde_json::{Value, json};
 
-use super::{
-    channel_settings::{Section, State, pick_section, short_duration, with_state},
-    input_box,
-    settings_form::{label, text},
-};
+use phoenix_backend::backend::Backend as _;
+use phoenix_model::{Id, ImageRef};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::{BtnKind, button_sm};
+
 use crate::{
-    actions::admin::sf,
-    app::PhoenixApp,
-    model::{Id, ImageRef},
-    theme::{c, generated::idx, tok, z},
-    ui::controls::{BtnKind, button_sm},
+    card::input_box,
+    channel_settings::{Section, State, pick_section, short_duration, with_state},
+    host::{ModalsHost, sf},
+    settings_form::{label, text},
 };
 
 pub const DEFAULT_NAMES: [&str; 2] = ["Captain Hook", "Spidey Bot"];
 
 fn icon(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
-    gpui::svg().path(crate::icons::path(name)).flex_none().size(z(size)).text_color(color)
+    gpui::svg().path(phoenix_theme::icons::path(name)).flex_none().size(z(size)).text_color(color)
 }
 
 fn link_text(before: SharedString, link: SharedString, after: SharedString) -> gpui::Div {
@@ -44,7 +43,7 @@ fn divider(m: f32) -> gpui::Div {
 
 pub fn snowflake_date(id: u64) -> String {
     let ms = (id >> 22) as i64 + 1_420_070_400_000;
-    chrono::DateTime::from_timestamp_millis(ms).map(|d| crate::i18n::medium_date(d.with_timezone(&chrono::Local).date_naive())).unwrap_or_default()
+    chrono::DateTime::from_timestamp_millis(ms).map(|d| phoenix_i18n::medium_date(d.with_timezone(&chrono::Local).date_naive())).unwrap_or_default()
 }
 
 pub fn webhook_id(w: &Value) -> Option<u64> {
@@ -57,14 +56,14 @@ pub fn webhook_avatar(w: &Value, size: f32) -> AnyElement {
         Some(h) => ImageRef::Url(format!("https://cdn.discordapp.com/avatars/{id}/{h}.png?size=128").into()),
         None => ImageRef::Default(((id >> 22) % 6) as u8),
     };
-    crate::ui::avatar_ref(img, size)
+    phoenix_ui_kit::avatar::avatar_ref(img, size)
 }
 
 pub fn webhook_row(w: &Value, open: bool, on_toggle: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static, body: Option<AnyElement>) -> AnyElement {
     let id = webhook_id(w).unwrap_or(0);
     let name = w.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
     let who = w.pointer("/user/global_name").and_then(Value::as_str).or_else(|| w.pointer("/user/username").and_then(Value::as_str)).unwrap_or_default().to_owned();
-    let created = crate::t!("cs.webhook_created", date = snowflake_date(id), user = who);
+    let created = phoenix_i18n::t!("cs.webhook_created", date = snowflake_date(id), user = who);
     div()
         .mb(z(16.))
         .rounded(z(8.))
@@ -108,7 +107,7 @@ pub fn webhook_list(list: &[Value], open: Option<u64>, mut row: impl FnMut(&Valu
     d.into_any_element()
 }
 
-fn card(id: &'static str, icon_name: &'static str, title: SharedString, sub: SharedString, action: AnyElement, cx: &mut Context<PhoenixApp>, sec: Option<Section>) -> AnyElement {
+fn card<H: ModalsHost>(id: &'static str, icon_name: &'static str, title: SharedString, sub: SharedString, action: AnyElement, cx: &mut Context<H>, sec: Option<Section>) -> AnyElement {
     div()
         .id(id)
         .mb(z(16.))
@@ -142,7 +141,7 @@ fn card(id: &'static str, icon_name: &'static str, title: SharedString, sub: Sha
         .into_any_element()
 }
 
-pub fn create_webhook(a: &mut PhoenixApp, channel: Id, cx: &mut Context<PhoenixApp>) {
+pub fn create_webhook<H: ModalsHost>(a: &mut H, channel: Id, cx: &mut Context<H>) {
     let n = with_count();
     let name = DEFAULT_NAMES[n % DEFAULT_NAMES.len()].to_owned();
     a.admin(AdminCall::CreateWebhook { channel: sf(channel), name }, cx, move |a, r, cx| {
@@ -165,32 +164,32 @@ fn with_count() -> usize {
     n
 }
 
-pub fn integrations(s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn integrations<H: ModalsHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
     let hooks = s.webhooks.as_deref().unwrap_or_default();
     let nh = hooks.iter().filter(|w| w.get("type").and_then(Value::as_u64) == Some(1)).count();
     let nf = hooks.iter().filter(|w| w.get("type").and_then(Value::as_u64) == Some(2)).count();
-    let (a, l, b) = split3(crate::t!("cs.integrations_desc"));
+    let (a, l, b) = split3(phoenix_i18n::t!("cs.integrations_desc"));
     let channel = s.channel;
-    let create = button_sm("cs-create-hook", crate::t!("cs.create_webhook"), BtnKind::Primary)
+    let create = button_sm("cs-create-hook", phoenix_i18n::t!("cs.create_webhook"), BtnKind::Primary)
         .on_click(cx.listener(move |a, _, _, cx| {
             cx.stop_propagation();
             create_webhook(a, channel, cx);
         }))
         .into_any_element();
     let view = icon("chevron-right", 24., c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).into_any_element();
-    let learn = button_sm("cs-followed-more", crate::t!("cs.learn_more"), BtnKind::Primary).into_any_element();
+    let learn = button_sm("cs-followed-more", phoenix_i18n::t!("cs.learn_more"), BtnKind::Primary).into_any_element();
     div()
         .flex()
         .flex_col()
         .mt(z(-4.))
         .child(link_text(a, l, b))
         .child(divider(32.))
-        .child(card("cs-hooks-card", "settings/webhook", crate::t!("cs.webhooks"), crate::t!("cs.n_webhooks", n = nh), if nh > 0 { view } else { create }, cx, (nh > 0).then_some(Section::Webhooks)))
-        .child(card("cs-followed-card", "settings/followed", crate::t!("cs.followed"), crate::t!("cs.n_channels", n = nf), learn, cx, (nf > 0).then_some(Section::Followed)))
+        .child(card("cs-hooks-card", "settings/webhook", phoenix_i18n::t!("cs.webhooks"), phoenix_i18n::t!("cs.n_webhooks", n = nh), if nh > 0 { view } else { create }, cx, (nh > 0).then_some(Section::Webhooks)))
+        .child(card("cs-followed-card", "settings/followed", phoenix_i18n::t!("cs.followed"), phoenix_i18n::t!("cs.n_channels", n = nf), learn, cx, (nf > 0).then_some(Section::Followed)))
         .into_any_element()
 }
 
-fn breadcrumb(last: SharedString, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn breadcrumb<H: ModalsHost>(last: SharedString, cx: &mut Context<H>) -> AnyElement {
     div()
         .mb(z(20.))
         .flex()
@@ -203,19 +202,19 @@ fn breadcrumb(last: SharedString, cx: &mut Context<PhoenixApp>) -> AnyElement {
                     pick_section(a, Section::Integrations, cx);
                     cx.notify();
                 }))
-                .child(text(crate::t!("admin.cs_integrations"), 20., 24., idx::TEXT_DEFAULT).font_weight(FontWeight::SEMIBOLD)),
+                .child(text(phoenix_i18n::t!("admin.cs_integrations"), 20., 24., idx::TEXT_DEFAULT).font_weight(FontWeight::SEMIBOLD)),
         )
         .child(icon("chevron-right", 18., c(tok(idx::TEXT_MUTED))))
         .child(text(last, 20., 24., idx::TEXT_STRONG).font_weight(FontWeight::SEMIBOLD))
         .into_any_element()
 }
 
-fn expanded(app: &PhoenixApp, s: &State, w: &Value, name: Option<&Entity<InputState>>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn expanded<H: ModalsHost>(app: &H, s: &State, w: &Value, name: Option<&Entity<InputState>>, cx: &mut Context<H>) -> AnyElement {
     let id = webhook_id(w).unwrap_or(0);
     let url = w.get("url").and_then(Value::as_str).map(str::to_owned).or_else(|| w.get("token").and_then(Value::as_str).map(|t| format!("https://discord.com/api/webhooks/{id}/{t}")));
     let mut options = webhook_channels(app, s.guild);
     if options.is_empty() {
-        options.push((s.channel, SharedString::from(format!("#{}", app.channels.get(&s.channel).map(|c| c.name.to_string()).unwrap_or_default()))));
+        options.push((s.channel, SharedString::from(format!("#{}", app.channel(s.channel).map(|c| c.name.to_string()).unwrap_or_default()))));
     }
     let current = s.webhook_channel.or_else(|| hook_channel(w)).unwrap_or(s.channel);
     let selected = options.iter().position(|(id, _)| *id == current).unwrap_or(0);
@@ -223,7 +222,7 @@ fn expanded(app: &PhoenixApp, s: &State, w: &Value, name: Option<&Entity<InputSt
     let ids: Vec<Id> = options.iter().map(|(id, _)| *id).collect();
     let e = cx.entity();
     let toggle: std::rc::Rc<dyn Fn(&mut gpui::App)> = std::rc::Rc::new(|_| with_state(|s| s.open_select = if s.open_select == Some(HOOK_CHANNEL_SELECT) { None } else { Some(HOOK_CHANNEL_SELECT) }));
-    let pick: super::settings_form::OnPick = std::rc::Rc::new(move |k, _, cx| {
+    let pick: crate::settings_form::OnPick = std::rc::Rc::new(move |k, _, cx| {
         with_state(|s| {
             s.webhook_channel = ids.get(k).copied();
             s.open_select = None;
@@ -243,7 +242,7 @@ fn expanded(app: &PhoenixApp, s: &State, w: &Value, name: Option<&Entity<InputSt
                 .items_center()
                 .child(avatar_uploader(w, s.webhook_avatar.as_deref(), cx))
                 .child({
-                    let t = crate::t!("cs.min_size");
+                    let t = phoenix_i18n::t!("cs.min_size");
                     let r = t.find("128").map(|i| i..t.len());
                     div().mt(z(10.)).text_size(z(10.)).line_height(z(10.)).text_color(c(tok(idx::TEXT_MUTED))).child(gpui::StyledText::new(t.clone()).with_highlights(r.map(|r| (r, gpui::HighlightStyle { font_weight: Some(FontWeight::BOLD), ..Default::default() }))))
                 }),
@@ -259,21 +258,21 @@ fn expanded(app: &PhoenixApp, s: &State, w: &Value, name: Option<&Entity<InputSt
                     div()
                         .flex()
                         .gap(z(20.))
-                        .child(div().flex_1().flex().flex_col().child(label(crate::t!("cs.webhook_name")).mb(z(8.))).children(name.map(input_box)))
-                        .child(div().flex_1().flex().flex_col().child(label(crate::t!("cs.webhook_channel")).mb(z(8.))).child(super::settings_form::dropdown("cs-hook-chan", labels, selected, open, toggle, pick, cx))),
+                        .child(div().flex_1().flex().flex_col().child(label(phoenix_i18n::t!("cs.webhook_name")).mb(z(8.))).children(name.map(input_box)))
+                        .child(div().flex_1().flex().flex_col().child(label(phoenix_i18n::t!("cs.webhook_channel")).mb(z(8.))).child(crate::settings_form::dropdown("cs-hook-chan", labels, selected, open, toggle, pick, cx))),
                 )
                 .child(divider(24.))
                 .child(
                     div()
                         .flex()
                         .gap(z(16.))
-                        .child(button_sm("cs-hook-copy", crate::t!("cs.copy_webhook_url"), BtnKind::Secondary).on_click(move |_, _, cx| {
+                        .child(button_sm("cs-hook-copy", phoenix_i18n::t!("cs.copy_webhook_url"), BtnKind::Secondary).on_click(move |_, _, cx| {
                             if let Some(u) = &url {
                                 cx.write_to_clipboard(ClipboardItem::new_string(u.clone()));
                             }
                         }))
                         .child(
-                            button_sm("cs-hook-delete", crate::t!("cs.delete_webhook"), BtnKind::Secondary)
+                            button_sm("cs-hook-delete", phoenix_i18n::t!("cs.delete_webhook"), BtnKind::Secondary)
                                 .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
                                 .on_click(cx.listener(move |a, _, _, cx| {
                                     with_state(|s| {
@@ -292,12 +291,12 @@ fn expanded(app: &PhoenixApp, s: &State, w: &Value, name: Option<&Entity<InputSt
         .into_any_element()
 }
 
-pub fn webhooks_page(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let (a, l, b) = split3(crate::t!("cs.webhooks_desc"));
+pub fn webhooks_page<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElement {
+    let (a, l, b) = split3(phoenix_i18n::t!("cs.webhooks_desc"));
     let hooks: Vec<Value> = s.webhooks.iter().flatten().filter(|w| w.get("type").and_then(Value::as_u64) == Some(1)).cloned().collect();
     let open = s.open_webhook.as_deref().and_then(|x| x.parse().ok());
     let channel = s.channel;
-    let chan = app.channels.get(&s.channel).map(|c| c.name.to_string()).unwrap_or_default();
+    let chan = app.channel(s.channel).map(|c| c.name.to_string()).unwrap_or_default();
     let e = cx.entity();
     let list = webhook_list(&hooks, open, |w, is_open| {
         let id = webhook_id(w).map(|x| x.to_string());
@@ -316,30 +315,30 @@ pub fn webhooks_page(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) 
     div()
         .flex()
         .flex_col()
-        .child(breadcrumb(crate::t!("cs.webhooks"), cx))
+        .child(breadcrumb(phoenix_i18n::t!("cs.webhooks"), cx))
         .child(link_text(a, l, b))
         .child(divider(32.))
-        .child(div().mb(z(24.)).flex().child(button_sm("cs-new-hook", crate::t!("cs.new_webhook"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| create_webhook(a, channel, cx)))))
-        .when(!hooks.is_empty(), |d| d.child(text(crate::t!("cs.posts_to", channel = format!("#{chan}")), 16., 20., idx::TEXT_DEFAULT).font_weight(FontWeight::MEDIUM).mt(z(24.)).mb(z(16.))))
+        .child(div().mb(z(24.)).flex().child(button_sm("cs-new-hook", phoenix_i18n::t!("cs.new_webhook"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| create_webhook(a, channel, cx)))))
+        .when(!hooks.is_empty(), |d| d.child(text(phoenix_i18n::t!("cs.posts_to", channel = format!("#{chan}")), 16., 20., idx::TEXT_DEFAULT).font_weight(FontWeight::MEDIUM).mt(z(24.)).mb(z(16.))))
         .child(list)
         .into_any_element()
 }
 
-pub fn followed_page(_app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn followed_page<H: ModalsHost>(_app: &H, s: &State, cx: &mut Context<H>) -> AnyElement {
     let hooks: Vec<Value> = s.webhooks.iter().flatten().filter(|w| w.get("type").and_then(Value::as_u64) == Some(2)).cloned().collect();
     let list = webhook_list(&hooks, None, |w, _| webhook_row(w, false, |_, _, _| {}, None));
-    div().flex().flex_col().child(breadcrumb(crate::t!("cs.followed"), cx)).child(text(crate::t!("cs.followed_desc"), 14., 18., idx::TEXT_DEFAULT)).child(divider(32.)).child(list).into_any_element()
+    div().flex().flex_col().child(breadcrumb(phoenix_i18n::t!("cs.followed"), cx)).child(text(phoenix_i18n::t!("cs.followed_desc"), 14., 18., idx::TEXT_DEFAULT)).child(divider(32.)).child(list).into_any_element()
 }
 
 pub const HOOK_CHANNEL_SELECT: u8 = 40;
 
-pub fn webhook_channels(app: &PhoenixApp, guild: Option<Id>) -> Vec<(Id, SharedString)> {
-    use crate::model::ChannelKind;
+pub fn webhook_channels<H: ModalsHost>(app: &H, guild: Option<Id>) -> Vec<(Id, SharedString)> {
+    use phoenix_model::ChannelKind;
     let Some(g) = guild else { return Vec::new() };
-    if !crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 29) {
+    if !phoenix_backend::perms::has_perm(app.backend().guild_permissions(g), 1 << 29) {
         return Vec::new();
     }
-    let list: Vec<&crate::model::Channel> = app.guild_channels.get(&g).into_iter().flatten().filter_map(|id| app.channels.get(id)).collect();
+    let list: Vec<&phoenix_model::Channel> = app.guild_channels(g).into_iter().flatten().filter_map(|id| app.channel(*id)).collect();
     let selectable = list.iter().filter(|c| matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum)).map(|c| (c.id, SharedString::from(format!("#{}", c.name))));
     let vocal = list.iter().filter(|c| matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage)).map(|c| (c.id, c.name.clone()));
     selectable.chain(vocal).collect()
@@ -369,26 +368,26 @@ pub fn webhook_body(name: &str, avatar: Option<String>, channel: Option<Id>) -> 
     b
 }
 
-pub fn pick_webhook_avatar(cx: &mut Context<PhoenixApp>) {
-    crate::ui::file_pick::pick(&crate::ui::file_pick::IMAGES, cx, |_, path, _| with_state(|s| s.webhook_avatar = Some(path)));
+pub fn pick_webhook_avatar<H: ModalsHost>(cx: &mut Context<H>) {
+    crate::file_pick::pick(&crate::file_pick::IMAGES, cx, |_, path, _| with_state(|s| s.webhook_avatar = Some(path)));
 }
 
 pub fn save_key(channel: Id) -> String {
     format!("cs-hook:{}", channel.0)
 }
 
-pub fn save_webhook(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
+pub fn save_webhook<H: ModalsHost>(a: &mut H, cx: &mut Context<H>) {
     let mut out = None;
     with_state(|s| {
         if let Some((id, name)) = webhook_dirty(s, cx) {
-            let avatar = s.webhook_avatar.as_deref().and_then(crate::ui::file_pick::data_uri);
+            let avatar = s.webhook_avatar.as_deref().and_then(crate::file_pick::data_uri);
             let moved = s.webhooks.iter().flatten().find(|w| webhook_id(w) == Some(id)).and_then(|w| s.webhook_channel.filter(|c| Some(*c) != hook_channel(w)));
             let body = webhook_body(&name, avatar, moved);
             out = Some((s.channel, id, name, moved, body));
         }
     });
     let Some((here, id, name, moved, body)) = out else { return };
-    crate::ui::save_batch::commit(
+    crate::save_batch::commit(
         a,
         &save_key(here),
         vec![AdminCall::EditWebhook { webhook: phoenix_api::models::Snowflake(id), body }],
@@ -423,7 +422,7 @@ pub fn save_webhook(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     );
 }
 
-fn avatar_uploader(w: &Value, local: Option<&std::path::Path>, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn avatar_uploader<H: ModalsHost>(w: &Value, local: Option<&std::path::Path>, cx: &mut Context<H>) -> AnyElement {
     let id = webhook_id(w).unwrap_or(0);
     let src: gpui::ImageSource = match (local, w.get("avatar").and_then(Value::as_str)) {
         (Some(p), _) => p.to_path_buf().into(),
@@ -458,7 +457,7 @@ fn avatar_uploader(w: &Value, local: Option<&std::path::Path>, cx: &mut Context<
                         .items_center()
                         .justify_center()
                         .text_center()
-                        .child(text(crate::t!("cs.change_avatar"), 12., 12., idx::WHITE)),
+                        .child(text(phoenix_i18n::t!("cs.change_avatar"), 12., 12., idx::WHITE)),
                 ),
         )
         .child(
@@ -477,15 +476,15 @@ fn avatar_uploader(w: &Value, local: Option<&std::path::Path>, cx: &mut Context<
         .into_any_element()
 }
 
-pub fn invites(s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn invites<H: ModalsHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
     let guild = s.guild;
-    let (a, l, b) = split3(crate::t!("cs.invites_desc"));
+    let (a, l, b) = split3(phoenix_i18n::t!("cs.invites_desc"));
     let mut d = div()
         .flex()
         .flex_col()
         .mt(z(-4.))
         .child(link_text(a, l, b).mb(z(16.)))
-        .child(div().flex().child(button_sm("cs-pause-invites", crate::t!("cs.pause_invites"), BtnKind::Critical).on_click(cx.listener(move |a, _, _, cx| {
+        .child(div().flex().child(button_sm("cs-pause-invites", phoenix_i18n::t!("cs.pause_invites"), BtnKind::Critical).on_click(cx.listener(move |a, _, _, cx| {
             if let Some(g) = guild {
                 let sec = a.security_state(g);
                 with_state(|s| s.security = Some(sec));
@@ -494,13 +493,13 @@ pub fn invites(s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
         }))))
         .child(divider(24.));
     let Some(list) = s.invites.as_deref() else {
-        return d.child(text(crate::t!("common.loading"), 14., 18., idx::TEXT_SUBTLE)).into_any_element();
+        return d.child(text(phoenix_i18n::t!("common.loading"), 14., 18., idx::TEXT_SUBTLE)).into_any_element();
     };
     if list.is_empty() {
         return d.into_any_element();
     }
     let head = |t: &str, w: Option<f32>| {
-        let h = text(crate::t!(t).to_uppercase(), 12., 16., idx::TEXT_SUBTLE).font_weight(FontWeight::SEMIBOLD);
+        let h = text(phoenix_i18n::t!(t).to_uppercase(), 12., 16., idx::TEXT_SUBTLE).font_weight(FontWeight::SEMIBOLD);
         match w {
             Some(w) => h.w(z(w)),
             None => h.flex_1(),
@@ -526,7 +525,7 @@ pub fn invites(s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 .child(div().w(z(120.)).child(text(code, 14., 18., idx::TEXT_DEFAULT)))
                 .child(div().w(z(60.)).child(text(if max == 0 { uses.to_string() } else { format!("{uses}/{max}") }, 14., 18., idx::TEXT_DEFAULT)))
                 .child(div().w(z(90.)).child(text(expires, 14., 18., idx::TEXT_DEFAULT)))
-                .child(div().w(z(70.)).child(super::settings_layout::link_btn(("cs-inv", n), crate::t!("admin.revoke"), true).on_click(cx.listener(move |a, _, _, cx| {
+                .child(div().w(z(70.)).child(crate::settings_layout::link_btn(("cs-inv", n), phoenix_i18n::t!("admin.revoke"), true).on_click(cx.listener(move |a, _, _, cx| {
                     with_state(|s| {
                         if let Some(l) = &mut s.invites {
                             l.retain(|i| i.get("code").and_then(Value::as_str) != Some(c2.as_str()))
@@ -554,9 +553,9 @@ mod tests {
     #[test]
     fn webhook_patch_carries_the_avatar_as_a_data_uri() {
         assert_eq!(super::webhook_body("Hook", None, None), serde_json::json!({ "name": "Hook" }));
-        let b = super::webhook_body("Hook", Some(crate::ui::file_pick::encode(b"abc", "image/png")), None);
+        let b = super::webhook_body("Hook", Some(crate::file_pick::encode(b"abc", "image/png")), None);
         assert_eq!(b["avatar"], "data:image/png;base64,YWJj");
-        let m = super::webhook_body("Hook", None, Some(crate::model::Id(1_403_447_573_389_381_652)));
+        let m = super::webhook_body("Hook", None, Some(phoenix_model::Id(1_403_447_573_389_381_652)));
         assert_eq!(m, serde_json::json!({ "name": "Hook", "channel_id": "1403447573389381652" }));
     }
 }

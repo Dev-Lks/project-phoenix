@@ -24,25 +24,7 @@ pub fn new_kind(k: ChannelKind) -> NewChannelKind {
     }
 }
 
-pub fn channel_name(kind: ChannelKind, raw: &str) -> String {
-    let t = raw.trim();
-    match kind {
-        ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum => {
-            let mut out = String::new();
-            for ch in t.chars().flat_map(char::to_lowercase) {
-                if ch.is_whitespace() || ch == '-' {
-                    if !out.ends_with('-') && !out.is_empty() {
-                        out.push('-');
-                    }
-                } else {
-                    out.push(ch);
-                }
-            }
-            out.trim_end_matches('-').to_owned()
-        }
-        _ => t.to_owned(),
-    }
-}
+pub use phoenix_modals_ui::channel_settings::channel_name;
 
 fn id_of(v: &Value) -> Option<Id> {
     v.get("id")?.as_str()?.parse().ok().map(Id)

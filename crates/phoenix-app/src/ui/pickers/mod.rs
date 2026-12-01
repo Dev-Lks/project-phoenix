@@ -43,14 +43,7 @@ pub enum EmojiTarget {
     ForumPost(Id),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Field {
-    ChannelName,
-    ChannelTopic,
-    ForumReaction,
-    TagEmoji,
-    VoiceStatus,
-}
+pub use phoenix_modals_ui::host::Field;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
