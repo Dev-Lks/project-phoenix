@@ -64,7 +64,6 @@ pub fn begin_frame() {
     phoenix_ui_kit::hover::set_view_kept(crate::ui::region::kept);
     phoenix_ui_kit::popout_motion::set_full_layer_open(full_layer_open);
     phoenix_ui_kit::tag::set_enabled(crate::automation::enabled);
-    phoenix_ui_kit::modal::set_deferred(crate::media::lru::deferred_full);
     phoenix_ui_kit::hover::begin_frame();
     crate::ui::avatar_deco::sweep(frame());
 }

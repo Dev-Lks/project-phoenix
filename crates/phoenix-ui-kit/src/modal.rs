@@ -20,25 +20,12 @@ pub struct Confirm {
     pub on_cancel: Action,
 }
 
-static DEFERRED: std::sync::OnceLock<fn(AnyElement) -> gpui::Deferred> = std::sync::OnceLock::new();
-
-pub fn set_deferred(f: fn(AnyElement) -> gpui::Deferred) {
-    let _ = DEFERRED.set(f);
-}
-
-fn deferred(el: AnyElement) -> gpui::Deferred {
-    match DEFERRED.get() {
-        Some(f) => f(el),
-        None => gpui::deferred(el),
-    }
-}
-
 pub fn frame(id: &'static str, on_cancel: Action, card: impl IntoElement) -> AnyElement {
     frame_named(id, None, on_cancel, card)
 }
 
 pub fn frame_named(id: &'static str, label: Option<SharedString>, on_cancel: Action, card: impl IntoElement) -> AnyElement {
-    deferred(
+    phoenix_media::lru::deferred_full(
         div()
             .id(id)
             .absolute()
@@ -60,8 +47,7 @@ pub fn frame_named(id: &'static str, label: Option<SharedString>, on_cancel: Act
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
                 )
                 .child(card),
-            ))
-            .into_any_element(),
+            )),
     )
     .with_priority(20)
     .into_any_element()

@@ -6744,6 +6744,7 @@ dependencies = [
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-model",
+ "phoenix-text",
  "phoenix-theme",
  "serde_json",
  "unicode-bidi",
