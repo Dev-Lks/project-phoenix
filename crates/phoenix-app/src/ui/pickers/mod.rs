@@ -2,18 +2,20 @@ pub use phoenix_text::emoji_data;
 pub use phoenix_text::emoji_table as emoji;
 mod gif;
 pub use gif::{GifState, is_picked_gif, pin_favorite_tile};
-pub mod grid;
+pub mod grid {
+    pub use phoenix_pickers_ui::grid::*;
+}
 pub use phoenix_pickers_ui::prefs;
 pub mod soundboard;
-pub(crate) mod sticker;
+pub(crate) mod sticker {
+    pub use phoenix_pickers_ui::parts::sticker_graphic;
+    pub use phoenix_pickers_ui::sticker_view::load_packs;
+}
 pub mod types;
 
 use std::time::Duration;
 
-use gpui::{
-    AnyElement, App, Context, Entity, FontWeight, Keystroke, ListState, ParentElement, Pixels,
-    SharedString, Styled, Subscription, Window, div, prelude::*, px,
-};
+use gpui::{AnyElement, App, Context, Entity, Keystroke, ListState, Subscription, Window, prelude::*, px};
 use gpui_component::input::{InputEvent, InputState};
 
 use crate::{app::PhoenixApp, ui};
@@ -23,6 +25,8 @@ pub use prefs::Prefs;
 
 pub use phoenix_modals_ui::host::Field;
 pub use phoenix_pickers_ui::state::{EmojiTarget, OpenPicker, Pickers, StickerState, Tab};
+pub use phoenix_pickers_ui::frame::{PICKER_H, PICKER_H_NO_TABS, PICKER_W, cacheable, detach, embed_anchor_probe, is_open, open_tab, status_anchor_probe, status_picker_origin, switch_tab};
+use phoenix_pickers_ui::frame::{picker_key, pick_selected, query, render_picker};
 
 
 pub fn install(composer: &Entity<gpui_component::input::TextareaState>, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<Subscription> {
@@ -84,14 +88,6 @@ fn route_key(app: &mut PhoenixApp, ks: &Keystroke, window: &mut Window, cx: &mut
     plain && ui::autocomplete::on_key(app, &ks.key, m.shift, window, cx)
 }
 
-pub fn is_open(cx: &App) -> bool {
-    cx.try_global::<Pickers>().is_some_and(|p| p.open.is_some())
-}
-
-pub fn open_tab(cx: &App) -> Option<(Tab, EmojiTarget)> {
-    cx.try_global::<Pickers>()?.open.as_ref().map(|o| (o.tab, o.target))
-}
-
 pub fn open_emoji_picker(app: &mut PhoenixApp, target: EmojiTarget, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     open(app, Tab::Emoji, target, window, cx);
 }
@@ -140,22 +136,6 @@ pub fn open(app: &mut PhoenixApp, tab: Tab, target: EmojiTarget, window: &mut Wi
 
 pub(crate) use phoenix_pickers_ui::state::placeholder;
 
-fn switch_tab(app: &mut PhoenixApp, tab: Tab, window: &mut Window, cx: &mut Context<PhoenixApp>) {
-    let Some(op) = cx.global_mut::<Pickers>().open.as_mut() else { return };
-    op.tab = tab;
-    op.selected = 0;
-    op.hovered = None;
-    op.tone_open = false;
-    let input = op.input.clone();
-    input.update(cx, |s, cx| {
-        s.set_value("", window, cx);
-        s.set_placeholder(placeholder(tab, false, false), window, cx);
-        s.focus(window, cx);
-    });
-    ensure_tab_data(app, tab, cx);
-    cx.notify();
-}
-
 pub fn close(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     app.chat.emoji_target = None;
     grid::reset_burst_education();
@@ -175,10 +155,6 @@ pub fn close(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoenix
         }
         cx.notify();
     }
-}
-
-fn query(cx: &App) -> String {
-    cx.global::<Pickers>().open.as_ref().map(|o| o.input.read(cx).value().to_string()).unwrap_or_default()
 }
 
 fn on_query(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
@@ -316,49 +292,6 @@ fn ensure_tab_data(app: &mut PhoenixApp, tab: Tab, cx: &mut Context<PhoenixApp>)
     }
 }
 
-fn picker_key(app: &mut PhoenixApp, key: &str, shift: bool, window: &mut Window, cx: &mut Context<PhoenixApp>) -> bool {
-    if key == "escape" {
-        close(app, window, cx);
-        return true;
-    }
-    let Some(op) = cx.global_mut::<Pickers>().open.as_mut() else { return false };
-    if op.tab != Tab::Emoji {
-        return false;
-    }
-    let n = op.grid.items.len();
-    if n == 0 {
-        return false;
-    }
-    let next = match key {
-        "left" => op.selected.saturating_sub(1),
-        "right" => (op.selected + 1).min(n - 1),
-        "up" => op.grid.vertical(op.selected, false),
-        "down" => op.grid.vertical(op.selected, true),
-        "enter" => {
-            pick_selected(app, shift, window, cx);
-            return true;
-        }
-        _ => return false,
-    };
-    op.selected = next;
-    op.hovered = None;
-    if let Some(row) = op.grid.row_of(next) {
-        op.list.scroll_to_reveal_item(row);
-    }
-    cx.notify();
-    true
-}
-
-fn pick_selected(app: &mut PhoenixApp, keep_open: bool, window: &mut Window, cx: &mut Context<PhoenixApp>) {
-    let Some(op) = cx.global::<Pickers>().open.as_ref() else { return };
-    if op.tab != Tab::Emoji {
-        return;
-    }
-    if let Some(item) = op.grid.items.get(op.selected).cloned() {
-        pick(app, item, keep_open, window, cx);
-    }
-}
-
 pub fn pick(app: &mut PhoenixApp, item: PickItem, keep_open: bool, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     let Some((_, target)) = open_tab(cx) else { return };
     let tone = cx.global::<Pickers>().prefs.tone;
@@ -472,19 +405,8 @@ pub fn pick(app: &mut PhoenixApp, item: PickItem, keep_open: bool, window: &mut 
     cx.notify();
 }
 
-pub(crate) fn detach<T: Send + 'static>(fut: crate::backend::BoxFuture<T>, cx: &mut App) {
-    cx.background_spawn(async move {
-        let _ = fut.await;
-    })
-    .detach();
-}
-
 pub(crate) fn with_app(cx: &mut App, window: &mut Window, f: impl FnOnce(&mut PhoenixApp, &mut Window, &mut Context<PhoenixApp>)) {
     phoenix_pickers_ui::host::with_host(cx, window, f);
-}
-
-fn cacheable(t: EmojiTarget) -> bool {
-    matches!(t, EmojiTarget::Composer | EmojiTarget::Edit | EmojiTarget::Reaction { .. })
 }
 
 pub(crate) fn notify_picker(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
@@ -543,34 +465,6 @@ pub fn render_overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<P
     out
 }
 
-thread_local! {
-    static STATUS_ANCHOR: std::cell::Cell<Option<gpui::Bounds<Pixels>>> = const { std::cell::Cell::new(None) };
-    static EMBED_ANCHOR: std::cell::Cell<Option<gpui::Bounds<Pixels>>> = const { std::cell::Cell::new(None) };
-}
-
-pub fn embed_anchor_probe() -> impl IntoElement {
-    gpui::canvas(
-        |b, window, _| {
-            if EMBED_ANCHOR.with(|a| a.replace(Some(b))) != Some(b) {
-                window.refresh();
-            }
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .inset_0()
-}
-
-pub fn status_anchor_probe() -> impl IntoElement {
-    gpui::canvas(|b, _, _| STATUS_ANCHOR.with(|a| a.set(Some(b))), |_, _, _, _| {}).absolute().inset_0()
-}
-
-pub fn status_picker_origin(button: gpui::Bounds<Pixels>, vw: f32, vh: f32, ph: f32) -> (f32, f32) {
-    let x = (f32::from(button.origin.x) - PICKER_W - 8.).clamp(8., (vw - PICKER_W - 8.).max(8.));
-    let y = f32::from(button.origin.y).clamp(8., (vh - ph - 8.).max(8.));
-    (x, y)
-}
-
 pub fn render_status_picker(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     if open_tab(cx)?.1 != EmojiTarget::Status {
         return None;
@@ -578,204 +472,43 @@ pub fn render_status_picker(app: &PhoenixApp, window: &mut Window, cx: &mut Cont
     render_picker(app, window, cx)
 }
 
-pub const PICKER_W: f32 = 498.;
-pub const PICKER_H: f32 = 486.;
-pub const PICKER_H_NO_TABS: f32 = 440.;
+pub(crate) use phoenix_pickers_ui::parts::{search_box, svg_asset};
 
-pub(crate) use crate::theme::generated::idx;
-pub(crate) use phoenix_pickers_ui::parts::{empty_state, search_box, section_header, svg_asset, tk};
-
-fn render_picker(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let op = cx.global::<Pickers>().open.as_ref()?;
-    let (tab, target, anchor, input, burst) = (op.tab, op.target, op.anchor, op.input.clone(), op.burst);
-    let has_tabs = matches!(target, EmojiTarget::Composer);
-    let ph = if has_tabs { PICKER_H } else { PICKER_H_NO_TABS };
-    let vp = window.viewport_size();
-    let (vw, vh) = (f32::from(vp.width), f32::from(vp.height));
-    let status_anchor = (target == EmojiTarget::Status).then(|| STATUS_ANCHOR.with(|a| a.get())).flatten();
-    let embed = (target == EmojiTarget::RoleIcon).then(|| EMBED_ANCHOR.with(|a| a.get())).flatten();
-    let (left, top) = match (embed.or(status_anchor), anchor) {
-        (Some(b), _) if embed.is_some() => (f32::from(b.origin.x), f32::from(b.origin.y)),
-        (Some(b), _) => status_picker_origin(b, vw, vh, ph),
-        (None, Some(p)) => {
-            let x = (f32::from(p.x) - PICKER_W - 8.).clamp(8., (vw - PICKER_W - 8.).max(8.));
-            let y = (f32::from(p.y) - 40.).clamp(8., (vh - ph - 8.).max(8.));
-            (x, y)
-        }
-        (None, None) => {
-            let side = if !app.view.show_members {
-                0.
-            } else if crate::ui::dm_profile_panel::peer(app).is_some() {
-                320.
-            } else if app.sel.guild.is_some()
-                || app.sel.channel.is_some_and(|c| crate::ui::dm_profile_panel::is_group_dm(app, c))
-            {
-                crate::theme::m::member_list_w()
-            } else {
-                0.
-            };
-            let right = 34. + side;
-            ((vw - right - PICKER_W).max(8.), (vh - 75. - ph).max(8.))
-        }
-    };
-    let nav = has_tabs.then(|| {
-        div()
-            .flex_none()
-            .h(px(30.))
-            .px(px(16.))
-            .flex()
-            .gap(px(8.))
-            .child(tab_button(crate::t!("picker.gifs"), Tab::Gif, tab, cx))
-            .child(tab_button(crate::t!("picker.stickers"), Tab::Sticker, tab, cx))
-            .child(tab_button(crate::t!("picker.emoji"), Tab::Emoji, tab, cx))
-    });
-    let mut header = div()
-        .flex_none()
-        .px(px(16.))
-        .pb(px(12.))
-        .border_b_1()
-        .border_color(tk(idx::BORDER_SUBTLE))
-        .flex()
-        .items_center()
-        .gap(px(12.))
-        .child(search_box(&input));
-    if tab == Tab::Emoji {
-        if matches!(target, EmojiTarget::Reaction { .. }) {
-            header = header.child(grid::burst_toggle(app, burst, top > 120., window, cx));
-        }
-        header = header.child(grid::tone_button(cx));
-        if has_tabs {
-            header = header.child(add_emoji_button());
-        }
-    }
-    let body = match tab {
-        Tab::Emoji => grid::render_body(app, cx),
-        Tab::Gif => gif::render_body(app, cx),
-        Tab::Sticker => sticker::render_body(app, cx),
-    };
-    Some(
-        div()
-            .id("picker-layer")
-            .absolute()
-            .inset_0()
-            .occlude()
-            .on_mouse_down(gpui::MouseButton::Left, cx.listener(|a, _, w, cx| close(a, w, cx)))
-            .child(
-                div()
-                    .id("picker")
-                    .absolute()
-                    .left(px(left))
-                    .top(px(top))
-                    .w(px(PICKER_W))
-                    .h(px(ph))
-                    .rounded(px(8.))
-                    .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-                    .border_1()
-                    .border_color(tk(if nav.is_none() && crate::theme::high_contrast() {
-                        idx::BORDER_NORMAL
-                    } else {
-                        idx::BORDER_SUBTLE
-                    }))
-                    .shadow(vec![gpui::BoxShadow {
-                        color: gpui::hsla(0., 0., 0., 0.24),
-                        offset: gpui::point(px(0.), px(12.)),
-                        blur_radius: px(24.),
-                        spread_radius: px(0.),
-                        inset: false,
-                    }])
-                    .when(burst, |d| {
-                        d.shadow(vec![
-                            gpui::BoxShadow { color: tk(idx::BACKGROUND_BRAND), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(2.), inset: false },
-                            gpui::BoxShadow { color: tk(idx::BACKGROUND_BRAND).opacity(0.5), offset: gpui::point(px(0.), px(0.)), blur_radius: px(100.), spread_radius: px(0.), inset: false },
-                        ])
-                    })
-                    .when(embed.is_some(), |d| d.rounded(px(0.)).border_0().shadow(Vec::new()).bg(tk(idx::BACKGROUND_BASE_LOWER)))
-                    .overflow_hidden()
-                    .pt(px(16.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(12.))
-                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .children(nav)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_h_0()
-                            .flex()
-                            .flex_col()
-                            .child(header)
-                            .child(div().flex_1().min_h_0().flex().child(body)),
-                    ),
-            )
-            .into_any_element(),
-    )
-}
-
-fn add_emoji_button() -> impl IntoElement {
-    div()
-        .id("picker-add-emoji")
-        .flex_none()
-        .h(px(40.))
-        .px(px(15.))
-        .rounded(px(8.))
-        .bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
-        .border_1()
-        .border_color(tk(idx::CONTROL_SECONDARY_BORDER_DEFAULT))
-        .hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
-        .cursor_pointer()
-        .flex()
-        .items_center()
-        .text_size(px(16.))
-        .line_height(px(20.))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(tk(idx::TEXT_STRONG))
-        .child(crate::t!("picker.add_emoji"))
-}
-
-fn tab_button(label: SharedString, tab: Tab, current: Tab, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let active = tab == current;
-    div()
-        .id(label.clone())
-        .h(px(30.))
-        .px(px(12.))
-        .rounded(px(8.))
-        .flex()
-        .items_center()
-        .cursor_pointer()
-        .text_size(px(14.))
-        .line_height(px(14.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tk(if active { idx::TEXT_STRONG } else { idx::TEXT_DEFAULT }))
-        .when(active, |d| d.bg(tk(idx::BACKGROUND_MOD_NORMAL)).hover(|s| s.bg(tk(idx::BACKGROUND_MOD_STRONG))))
-        .when(crate::theme::high_contrast(), |d| {
-            d.border_1().border_color(tk(if active { idx::BORDER_NORMAL } else { idx::BORDER_SUBTLE }))
-        })
-        .when(!active, |d| {
-            d.hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)).text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
-        })
-        .on_click(cx.listener(move |a, _, w, cx| switch_tab(a, tab, w, cx)))
-        .child(label)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use phoenix_pickers_ui::state::placeholder_key;
-
-    #[test]
-    fn reaction_pickers_use_the_client_search_placeholders() {
-        assert_eq!(placeholder_key(false, false), "picker.search_emoji");
-        assert_eq!(placeholder_key(true, false), "picker.search_reaction");
-        assert_eq!(placeholder_key(true, true), "picker.search_super_reaction");
-        assert_eq!(placeholder_key(false, true), "picker.search_emoji");
+impl phoenix_pickers_ui::host::PickerHost for PhoenixApp {
+    fn picker_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        close(self, window, cx);
     }
 
-    #[test]
-    fn status_picker_sits_left_of_the_emoji_button() {
-        let b = gpui::Bounds::new(gpui::point(px(700.), px(460.)), gpui::size(px(42.), px(46.)));
-        assert_eq!(status_picker_origin(b, 1536., 840., PICKER_H_NO_TABS), (700. - PICKER_W - 8., 840. - PICKER_H_NO_TABS - 8.));
-        let top = gpui::Bounds::new(gpui::point(px(700.), px(100.)), gpui::size(px(42.), px(46.)));
-        assert_eq!(status_picker_origin(top, 1536., 840., PICKER_H_NO_TABS).1, 100.);
-        assert_eq!(status_picker_origin(gpui::Bounds::new(gpui::point(px(100.), px(100.)), gpui::size(px(42.), px(46.))), 1536., 840., 440.).0, 8.);
+    fn picker_pick(&mut self, item: PickItem, keep_open: bool, window: &mut Window, cx: &mut Context<Self>) {
+        pick(self, item, keep_open, window, cx);
+    }
+
+    fn picker_notify(&self, cx: &mut Context<Self>) {
+        notify_picker(self, cx);
+    }
+
+    fn picker_tab_data(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        ensure_tab_data(self, tab, cx);
+    }
+
+    fn picker_side_width(&self) -> f32 {
+        if !self.view.show_members {
+            0.
+        } else if crate::ui::dm_profile_panel::peer(self).is_some() {
+            320.
+        } else if self.sel.guild.is_some() || self.sel.channel.is_some_and(|c| crate::ui::dm_profile_panel::is_group_dm(self, c)) {
+            crate::theme::m::member_list_w()
+        } else {
+            0.
+        }
+    }
+
+    fn picker_gif_body(&self, cx: &mut Context<Self>) -> AnyElement {
+        gif::render_body(self, cx)
+    }
+
+    fn picker_mark_burst_education(&mut self) {
+        self.prefs.local.ui.insert(grid::BURST_EDU_KEY.into(), 1);
+        self.prefs.local.save();
     }
 }
