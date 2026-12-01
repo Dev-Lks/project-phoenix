@@ -2,9 +2,11 @@
 pub mod activation;
 pub mod autostart;
 pub mod deeplink;
+pub mod host;
 pub mod local_update;
 pub mod notify;
 pub mod sound_assets;
+pub mod sounds;
 #[cfg(target_os = "linux")]
 pub mod tray;
 pub mod updater;

@@ -4,7 +4,12 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
+use std::time::Duration;
+
 use futures::{StreamExt, channel::mpsc};
+use gpui::{App, Global, WeakEntity};
+
+use crate::host::DesktopHost;
 use zbus::object_server::SignalEmitter;
 
 pub use crate::activation;
@@ -427,6 +432,148 @@ impl Menu {
     #[zbus(property)]
     fn text_direction(&self) -> String {
         "ltr".into()
+    }
+}
+
+pub struct Target<H: 'static>(pub WeakEntity<H>);
+
+impl<H: 'static> Global for Target<H> {}
+
+pub fn set_target<H: DesktopHost>(cx: &mut App, app: WeakEntity<H>) {
+    cx.set_global(Target(app.clone()));
+    if let Some(e) = app.upgrade() {
+        cx.observe(&e, |_, cx| schedule::<H>(cx)).detach();
+    }
+    schedule::<H>(cx);
+}
+
+struct Feed {
+    tx: mpsc::UnboundedSender<TrayState>,
+    last: Option<TrayState>,
+    queued: bool,
+    polling: bool,
+}
+
+impl Global for Feed {}
+
+fn schedule<H: DesktopHost>(cx: &mut App) {
+    let Some(f) = cx.try_global::<Feed>() else { return };
+    if f.queued {
+        return;
+    }
+    cx.global_mut::<Feed>().queued = true;
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_millis(250)).await;
+        cx.update(push::<H>);
+    })
+    .detach();
+}
+
+fn push<H: DesktopHost>(cx: &mut App) {
+    let st = cx.try_global::<Target<H>>().and_then(|t| t.0.upgrade()).map(|t| t.read(cx).tray_state());
+    let Some(f) = cx.try_global::<Feed>() else { return };
+    let changed = st.is_some() && f.last != st;
+    let poll = st.is_some_and(|s| s.connected) && !f.polling;
+    let f = cx.global_mut::<Feed>();
+    f.queued = false;
+    if changed {
+        f.last = st;
+        if let Some(st) = st {
+            let _ = f.tx.unbounded_send(st);
+        }
+    }
+    if poll {
+        f.polling = true;
+        cx.spawn(async move |cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(500)).await;
+                let on = cx.update(|cx| {
+                    push::<H>(cx);
+                    cx.try_global::<Feed>().and_then(|f| f.last).is_some_and(|s| s.connected)
+                });
+                if !on {
+                    break;
+                }
+            }
+            cx.update(|cx| {
+                if cx.has_global::<Feed>() {
+                    cx.global_mut::<Feed>().polling = false;
+                }
+            });
+        })
+        .detach();
+    }
+}
+
+pub fn spawn<H: DesktopHost>(cx: &mut App) {
+    if !cfg!(target_os = "linux") || std::env::var_os("PHOENIX_NO_TRAY").is_some() {
+        return;
+    }
+    let (tx, mut rx) = mpsc::unbounded::<Cmd>();
+    let (state_tx, state_rx) = mpsc::unbounded::<TrayState>();
+    let labels = Labels {
+        open: phoenix_i18n::t!("tray.open").to_string(),
+        mute: phoenix_i18n::t!("tray.mute").to_string(),
+        deafen: phoenix_i18n::t!("tray.deafen").to_string(),
+        suppressed: phoenix_i18n::t!("tray.suppressed").to_string(),
+        server_muted: phoenix_i18n::t!("tray.server_muted").to_string(),
+        server_deafened: phoenix_i18n::t!("tray.server_deafened").to_string(),
+        voice_settings: phoenix_i18n::t!("tray.voice_settings").to_string(),
+        check_updates: phoenix_i18n::t!("tray.check_updates").to_string(),
+        acknowledgements: phoenix_i18n::t!("tray.acknowledgements").to_string(),
+        quit: phoenix_i18n::t!("tray.quit").to_string(),
+    };
+    let spawned = std::thread::Builder::new().name("phoenix-tray".into()).spawn(move || {
+        let icons = icons();
+        if let Err(e) = zbus::block_on(serve(tx, state_rx, labels, icons)) {
+            tracing::warn!("tray icon unavailable: {e}");
+        }
+        RUNNING.store(false, Ordering::Relaxed);
+    });
+    if spawned.is_err() {
+        return;
+    }
+    cx.spawn(async move |cx| {
+        while let Some(cmd) = rx.next().await {
+            cx.update(|cx| handle::<H>(cmd, cx));
+            if cmd == Cmd::Quit {
+                break;
+            }
+        }
+    })
+    .detach();
+    cx.set_global(Feed { tx: state_tx, last: None, queued: false, polling: false });
+    schedule::<H>(cx);
+}
+
+pub fn activate(cx: &mut App) {
+    let mut token = activation::take();
+    for w in cx.windows() {
+        let _ = w.update(cx, |_, window, _| {
+            let granted = token.as_deref().is_some_and(|t| activation::activate(window, t));
+            if granted {
+                token = None;
+            } else {
+                window.activate_window();
+            }
+        });
+    }
+}
+
+fn handle<H: DesktopHost>(cmd: Cmd, cx: &mut App) {
+    let target = cx.try_global::<Target<H>>().and_then(|t| t.0.upgrade());
+    match cmd {
+        Cmd::Quit => H::quit(cx),
+        Cmd::Open => activate(cx),
+        Cmd::Acknowledgements => cx.open_url("https://discord.com/acknowledgements"),
+        Cmd::CheckUpdates | Cmd::ToggleMute | Cmd::ToggleDeafen | Cmd::VoiceSettings => {
+            if cmd == Cmd::VoiceSettings {
+                activate(cx);
+            }
+            if let Some(t) = target {
+                t.update(cx, |a, cx| a.tray_command(cmd, cx));
+            }
+        }
     }
 }
 

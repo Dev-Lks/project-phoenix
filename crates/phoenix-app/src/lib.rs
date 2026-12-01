@@ -8,6 +8,7 @@ pub mod automation;
 pub mod backend;
 pub mod commands;
 pub mod deeplink;
+mod desktop_host;
 pub mod diagnostics;
 pub use phoenix_base::discord_cache;
 pub use phoenix_discord as discord_backend;

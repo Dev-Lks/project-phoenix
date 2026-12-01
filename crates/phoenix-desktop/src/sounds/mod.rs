@@ -1,4 +1,4 @@
-pub use phoenix_desktop::sound_assets as assets;
+pub use crate::sound_assets as assets;
 pub mod watch;
 
 use std::collections::HashMap;
@@ -8,11 +8,11 @@ use std::time::{Duration, Instant};
 
 use phoenix_voice::audio::effects::{self, Handle, Pcm};
 
-use crate::ui::settings::LocalPrefs;
+use phoenix_backend::types::local_prefs::LocalPrefs;
 
 pub const VOLUME: f32 = 0.4;
 
-pub use phoenix_desktop::sound_assets::VOICE_LIST;
+pub use crate::sound_assets::VOICE_LIST;
 
 pub fn setting_id(name: &str) -> String {
     match name {
@@ -53,11 +53,11 @@ fn streamer_mutes() -> bool {
 }
 
 fn scaled(output_volume: u32, volume: f32) -> f32 {
-    (crate::voice::prefs::amplitude(output_volume as f32) * volume).min(1.)
+    (phoenix_voice_session::prefs::amplitude(output_volume as f32) * volume).min(1.)
 }
 
 fn effective_volume(volume: f32) -> f32 {
-    scaled(crate::voice::prefs::prefs().lock().output_volume, volume)
+    scaled(phoenix_voice_session::prefs::prefs().lock().output_volume, volume)
 }
 
 static MUTED: AtomicBool = AtomicBool::new(true);
@@ -191,7 +191,7 @@ fn ctx() -> MutexGuard<'static, MessageCtx> {
 
 pub fn message_ctx() -> MessageCtx {
     let mut c = *ctx();
-    c.quiet |= crate::notifications::restricted::active_now();
+    c.quiet |= crate::notify::restricted::active_now();
     c
 }
 
@@ -201,7 +201,7 @@ pub fn set_focused(on: bool) {
 
 const SUPPRESS_NOTIFICATIONS: u64 = 1 << 12;
 
-pub fn message_sounds(c: &MessageCtx, f: &crate::notifications::MessageFacts, flags: u64, blocked: bool, notify: bool, allow_any: bool) -> Vec<&'static str> {
+pub fn message_sounds(c: &MessageCtx, f: &crate::notify::MessageFacts, flags: u64, blocked: bool, notify: bool, allow_any: bool) -> Vec<&'static str> {
     let base = !f.from_me && !blocked && !c.dnd && !c.quiet;
     let selected = c.selected == Some(f.channel);
     let p = base && flags & SUPPRESS_NOTIFICATIONS == 0 && notify && (!c.focused || !c.viewing(f.channel));
@@ -225,9 +225,9 @@ pub fn message_sounds(c: &MessageCtx, f: &crate::notifications::MessageFacts, fl
     out
 }
 
-pub fn on_message(prefs: &crate::notifications::NotifyPrefs, cache: &phoenix_api::Cache, me: phoenix_api::models::Snowflake, m: &phoenix_api::models::Message) {
-    let f = crate::notifications::facts(cache, me, m);
-    let notify = crate::notifications::should_notify(prefs, &f);
+pub fn on_message(prefs: &crate::notify::NotifyPrefs, cache: &phoenix_api::Cache, me: phoenix_api::models::Snowflake, m: &phoenix_api::models::Message) {
+    let f = crate::notify::facts(cache, me, m);
+    let notify = crate::notify::should_notify(prefs, &f);
     let allow_any = !prefs.allow_no_messages(f.guild, f.channel, f.parent);
     let c = message_ctx();
     for s in message_sounds(&c, &f, m.flags, f.blocked, notify, allow_any) {
@@ -244,7 +244,7 @@ mod tests {
         assert!(!audible());
         assert!(play("message1", 1.0).is_none());
     }
-    use crate::notifications::MessageFacts;
+    use crate::notify::MessageFacts;
     use std::cell::RefCell;
 
     thread_local! {

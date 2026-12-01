@@ -5,9 +5,8 @@ use std::sync::Mutex;
 use phoenix_voice::audio::effects::Handle;
 
 use super::{VOLUME, is_disabled, play, play_loop};
-use crate::app::PhoenixApp;
-use crate::model::{ChannelKind, Id, Presence};
-use crate::voice::VoiceStatus;
+use crate::host::DesktopHost;
+use phoenix_model::Id;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snap {
@@ -90,39 +89,14 @@ pub fn on_join_requested(channel: Option<Id>) {
     *EXPECTED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(channel);
 }
 
-pub fn snapshot(app: &PhoenixApp) -> Snap {
-    let channel = app.vc.voice_channel;
-    let ch = channel.and_then(|c| app.channels.get(&c));
-    let guild_voice = ch.is_some_and(|c| c.guild.is_some());
-    let in_call: &[Id] = channel.and_then(|c| app.parity.call_users.get(&c)).map(Vec::as_slice).unwrap_or_default();
-    let others: Vec<Id> = if guild_voice {
-        ch.map(|c| c.voice_users.iter().copied().filter(|u| *u != app.me.id).collect()).unwrap_or_default()
-    } else {
-        in_call.iter().copied().filter(|u| *u != app.me.id).collect()
-    };
-    let mut all = others.clone();
-    all.push(app.me.id);
-    let streamers = if channel.is_some() { all.into_iter().filter(|u| crate::ui::voice_panel::flags(*u).stream).collect() } else { Vec::new() };
-    let outgoing = channel.is_some_and(|c| {
-        ch.is_some_and(|x| x.guild.is_none())
-            && in_call.len() < 2
-            && CALLS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().and_then(|m| m.get(&c).copied()).unwrap_or(false)
-    });
-    Snap {
-        deaf: app.vc.deafened,
-        mute: app.vc.mic_muted,
-        channel,
-        stage: ch.is_some_and(|c| c.kind == ChannelKind::Stage),
-        afk: ch.and_then(|c| c.guild).and_then(|g| app.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.afk_channel == channel),
-        connected: channel.is_some() && app.voice.status == VoiceStatus::Connected,
-        reconnecting: channel.is_some() && app.voice.status == VoiceStatus::Reconnecting,
-        video: channel.is_some() && crate::ui::voice_panel::flags(app.me.id).video,
-        others,
-        streamers,
-        me: app.me.id,
-        incoming: app.parity.incoming_call.is_some(),
-        outgoing,
-    }
+pub fn snapshot<H: DesktopHost>(app: &H) -> Snap {
+    snap_of(app.voice_view())
+}
+
+fn snap_of(v: crate::host::VoiceView) -> Snap {
+    let mut s = v.snap;
+    s.outgoing = s.channel.is_some_and(|c| v.dm_alone && CALLS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().and_then(|m| m.get(&c).copied()).unwrap_or(false));
+    s
 }
 
 fn set_loop(cell: &'static std::thread::LocalKey<RefCell<Option<Handle>>>, on: bool, start: impl FnOnce() -> Option<Handle>) {
@@ -146,16 +120,17 @@ fn ringtone() -> &'static str {
     }
 }
 
-pub fn watch(app: &PhoenixApp) {
-    let quiet = app.prefs.synced.flag("quiet-mode");
+pub fn watch<H: DesktopHost>(app: &H) {
+    let v = app.voice_view();
+    let (quiet, dnd) = (v.quiet, v.dnd);
     {
         let mut c = super::ctx();
-        c.selected = app.sel.channel.map(|i| i.0);
-        c.sidebar = app.chat.thread.as_ref().map(|t| t.thread.id.0);
-        c.dnd = app.presence == Presence::Dnd;
+        c.selected = v.selected;
+        c.sidebar = v.sidebar;
+        c.dnd = dnd;
         c.quiet = quiet;
     }
-    let b = snapshot(app);
+    let b = snap_of(v);
     let pending = EXPECTED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
     if pending.is_some_and(|w| w != b.channel) {
         *EXPECTED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = pending;
@@ -170,12 +145,11 @@ pub fn watch(app: &PhoenixApp) {
             }
         }
     }
-    let dnd = app.presence == Presence::Dnd;
     set_loop(&RING_IN, b.incoming && !dnd && !quiet && !is_disabled("call_ringing"), || play_loop(ringtone(), VOLUME));
     set_loop(&RING_OUT, b.outgoing && !is_disabled("call_calling"), || play_loop("call_calling", VOLUME));
 }
 
-pub fn on_self_toggle(app: &PhoenixApp) {
+pub fn on_self_toggle<H: DesktopHost>(app: &H) {
     let b = snapshot(app);
     let prev = PREV.with(|p| p.borrow().clone());
     if let Some(a) = prev
@@ -187,8 +161,8 @@ pub fn on_self_toggle(app: &PhoenixApp) {
     watch(app);
 }
 
-pub fn on_ptt(app: &PhoenixApp, pressed: bool) {
-    if app.vc.voice_channel.is_none() || app.vc.mic_muted || app.vc.deafened {
+pub fn on_ptt<H: DesktopHost>(app: &H, pressed: bool) {
+    if !app.ptt_cue_allowed() {
         return;
     }
     let s = if pressed { "ptt_start" } else { "ptt_stop" };
