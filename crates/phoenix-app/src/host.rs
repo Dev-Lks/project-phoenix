@@ -339,3 +339,100 @@ impl AppHost for PhoenixApp {
         ui::states::hover_roll(key, line, rest, hovered)
     }
 }
+
+impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
+    fn rail_entries(&self) -> Vec<phoenix_nav_ui::rail_host::RailEntry> {
+        ui::server_bar::rail_entries(self)
+    }
+
+    fn guild_media(&self, guild: Id) -> ui::server_bar::MediaState {
+        self.guilds.iter().find(|g| g.id == guild).map(|g| ui::server_bar::guild_media(self, g)).unwrap_or_default()
+    }
+
+    fn folder_media(&self, guilds: &[Id]) -> ui::server_bar::MediaState {
+        let gs: Vec<&Guild> = guilds.iter().filter_map(|id| self.guilds.iter().find(|g| g.id == *id)).collect();
+        ui::server_bar::folder_media(self, &gs)
+    }
+
+    fn dm_media(&self, dm: Id) -> ui::server_bar::MediaState {
+        ui::server_bar::dm_media(self, dm)
+    }
+
+    fn guild_tooltip(&self, guild: Id) -> ui::server_bar::GuildTooltipState {
+        self.guilds.iter().find(|g| g.id == guild).map(|g| ui::server_bar::collect_guild_tooltip(self, g)).unwrap_or_default()
+    }
+
+    fn guild_features(&self, guild: Id) -> Vec<String> {
+        self.backend.guild_features(guild)
+    }
+
+    fn rail_dms(&self) -> Vec<Id> {
+        ui::server_bar::unread_dm_ids(self)
+    }
+
+    fn dm_a11y_label(&self, name: &str, mentions: u32, unread: bool) -> SharedString {
+        ui::a11y::channel(ui::a11y::Kind::Dm, name, &ui::a11y::ChannelInfo { mentions, unread, ..Default::default() })
+    }
+
+    fn home_pending(&self) -> u32 {
+        self.nav.pending_requests() + self.nav.message_requests.len() as u32
+    }
+
+    fn home_label(&self) -> SharedString {
+        ui::server_bar::home_label(self)
+    }
+
+    fn home_click(&mut self, cx: &mut Context<Self>) {
+        ui::server_bar::on_home_click(self, cx)
+    }
+
+    fn favorites_enabled(&self) -> bool {
+        ui::favorites::enabled(self)
+    }
+
+    fn favorites_badge(&self) -> (bool, u32) {
+        ui::favorites::badge(self)
+    }
+
+    fn favorites_voice_users(&self) -> Vec<Id> {
+        ui::favorites::voice_users(self)
+    }
+
+    fn open_favorites(&mut self, cx: &mut Context<Self>) {
+        ui::favorites::open(self, cx)
+    }
+
+    fn discovery_open(&self) -> bool {
+        ui::discovery::current().is_some()
+    }
+
+    fn open_discovery(&mut self, _: &mut Context<Self>) {
+        ui::discovery::open(ui::discovery::Tab::Servers)
+    }
+
+    fn hover_guild(&mut self, guild: Id, cx: &mut Context<Self>) {
+        crate::history_ui::hover_guild(self, guild, cx)
+    }
+
+    fn toggle_folder(&mut self, id: u64, cx: &mut Context<Self>) {
+        PhoenixApp::toggle_folder(self, id, cx)
+    }
+
+    fn open_join_server(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        PhoenixApp::open_join_server(self, window, cx)
+    }
+
+    fn drop_on_rail(&mut self, src: ui::rail_dnd::RailNode, at: Option<ui::rail_dnd::RailDrop>, cx: &mut Context<Self>) {
+        PhoenixApp::drop_on_rail(self, src, at, cx)
+    }
+
+    fn open_rail_menu(target: phoenix_nav_ui::rail_host::RailMenu, pos: gpui::Point<gpui::Pixels>, window: &mut Window) {
+        use phoenix_nav_ui::rail_host::RailMenu;
+        let t = match target {
+            RailMenu::Guild(g) => ui::nav_menus::Target::Guild(g),
+            RailMenu::Folder(f) => ui::nav_menus::Target::Folder(f),
+            RailMenu::Favorites => ui::nav_menus::Target::Favorites,
+        };
+        ui::nav_menus::open(t, pos, window)
+    }
+}
