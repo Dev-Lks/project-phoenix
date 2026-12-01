@@ -294,7 +294,7 @@ Depends on: no Phoenix crate. Used by: `phoenix-app`, `phoenix-backend`, `phoeni
 
 Low-level services shared by every other crate: data paths, logging, perf probes, memory and idle tracking, and the effective preferences (`prefs`) read across the UI. About 1,111 lines. Main modules: `logging.rs`, `idle.rs`, `discord_cache.rs`, `prefs.rs`, `perf.rs`, `memory.rs`, `paths.rs`.
 
-Depends on: `phoenix-api`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-base/README.md)
+Depends on: `phoenix-api`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-base/README.md)
 
 ### `phoenix-i18n`
 
@@ -331,7 +331,7 @@ Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `pho
 
 Loading and caching media: images, animated GIF and Lottie stickers, emoji images, video and audio files, frame timing and an LRU cache. Also the yt-dlp bridge for embeds. About 2,911 lines. Main modules: `lottie.rs`, `video_file.rs`, `lru.rs`, `cache.rs`, `audio_file.rs`, `frame_delay.rs`, `emoji.rs`, `ytdlp.rs`.
 
-Depends on: `phoenix-api`, `phoenix-base`, `phoenix-model`, `phoenix-text`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-ui-kit`, `phoenix-voice-ui`. [README](../crates/phoenix-media/README.md)
+Depends on: `phoenix-api`, `phoenix-base`, `phoenix-model`, `phoenix-text`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-members-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-ui-kit`, `phoenix-voice-ui`. [README](../crates/phoenix-media/README.md)
 
 ### `phoenix-discord`
 
@@ -396,9 +396,9 @@ Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, 
 
 ### `phoenix-settings-ui`
 
-User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 5,398 lines. Main modules: `blocks.rs`, `nitro.rs`, `appearance.rs`, `rewards.rs`, `boost.rs`, `keybinds_view.rs`, `billing_view.rs`, `widget_add.rs`. Host traits: `KeybindsHost`, `SettingsHost`.
+User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets. About 5,876 lines. Main modules: `blocks.rs`, `nitro.rs`, `appearance.rs`, `rewards.rs`, `boost.rs`, `keybinds_view.rs`, `billing_view.rs`, `widget_add.rs`, `gift.rs`. Host traits: `KeybindsHost`, `SettingsHost`.
 
-Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-profile-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-settings-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-profile-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-settings-ui/README.md)
 
 ### `phoenix-modals-ui`
 ### `phoenix-server-pages-ui`
@@ -484,7 +484,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`,
 
 ### `phoenix-profile-ui`
 
-Profile popouts, panels and editor pieces: bio, notes, games, cards, roles, sections, toolbar, voice card, profile backgrounds, effects and the profile editor. About 6,834 lines. Main modules: `editor_view.rs`, `toolbar.rs`, `app_directory.rs`, `parts.rs`, `fx.rs`, `voice.rs`, `card.rs`, `bot.rs`. Host traits: `AppProfileHost`, `BotHost`, `CardHost`, `EditorHost`, `RolesHost`, `SectionsHost`, `ToolbarHost`, `VoiceCardHost`.
+Profile popouts, panels and editor pieces: bio, notes, games, cards, roles, sections, toolbar, voice card, profile backgrounds, effects and the profile editor. About 7,340 lines. Main modules: `editor_view.rs`, `toolbar.rs`, `app_directory.rs`, `parts.rs`, `fx.rs`, `voice.rs`, `card.rs`, `bot.rs`, `collectible_picker.rs`. Host traits: `AppProfileHost`, `BotHost`, `CardHost`, `EditorHost`, `PickerHost`, `RolesHost`, `SectionsHost`, `ToolbarHost`, `VoiceCardHost`.
 
 Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-profile-ui/README.md)
 

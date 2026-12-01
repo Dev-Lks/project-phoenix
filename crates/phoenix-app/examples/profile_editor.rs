@@ -281,7 +281,7 @@ fn main() -> anyhow::Result<()> {
                     _ => None,
                 };
                 if let Some(k) = kind {
-                    phoenix_app::ui::settings::collectible_picker::open(app, k, cx);
+                    phoenix_profile_ui::collectible_picker::open(app, k, cx);
                 }
                 cx.notify();
             });

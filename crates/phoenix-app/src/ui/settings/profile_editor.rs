@@ -241,11 +241,11 @@ impl EditorHost for PhoenixApp {
         crate::fonts::name_text(text, Some(&self.me), size)
     }
     fn open_collectibles(&mut self, kind: super::collectibles::Kind, cx: &mut Cx) {
-        super::collectible_picker::open(self, kind, cx)
+        phoenix_profile_ui::collectible_picker::open(self, kind, cx)
     }
     fn editor_collectible_picker(&self, cx: &mut Cx) -> Option<AnyElement> {
         let e = self.editor()?;
-        super::collectible_picker::render(self, e, cx)
+        phoenix_profile_ui::collectible_picker::render(self, e, cx)
     }
     fn editor_widget_add(&self, viewport_h: f32, cx: &mut Cx) -> Option<AnyElement> {
         let e = self.editor()?;

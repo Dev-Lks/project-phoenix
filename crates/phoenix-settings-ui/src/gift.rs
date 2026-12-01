@@ -1,18 +1,10 @@
-use gpui::{AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, StyledImage, div, prelude::FluentBuilder as _};
+use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, StyledImage, div, prelude::FluentBuilder as _};
 
-use crate::{
-    app::PhoenixApp,
-    theme::{c, generated::idx, tok, z},
-    ui::controls::{self, BtnKind},
-};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::{self, BtnKind};
 
-fn tr(k: &str) -> SharedString {
-    crate::t!(k)
-}
-
-fn eid(s: impl Into<String>) -> ElementId {
-    ElementId::Name(SharedString::from(s.into()))
-}
+use crate::blocks::{eid, tr};
+use crate::host::SettingsHost;
 
 fn text(size: f32, line: f32, weight: FontWeight, color: usize, s: SharedString) -> Div {
     div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(s)
@@ -20,16 +12,16 @@ fn text(size: f32, line: f32, weight: FontWeight, color: usize, s: SharedString)
 
 const GIFT_BANNER_LOTTIE: &str = "https://cdn.discordapp.com/assets/content/96c9c7a8574bdf47c51fa14ce5ebdf8caf88bfbb71597a60a1d80d8973180649.lottiejson";
 
-pub(super) fn promo(_: &PhoenixApp, _: &mut Context<'_, PhoenixApp>) -> AnyElement {
+pub fn promo<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
     let item = |ic: &'static str, k: &'static str| {
         let link = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
-        let (plain, hl) = super::account::bracket_runs(&tr(k), link);
+        let (plain, hl) = crate::widgets::bracket_runs(&tr(k), link);
         div()
             .flex()
             .items_center()
             .gap(z(6.))
             .pl(z(2.))
-            .child(gpui::svg().path(crate::icons::path(ic)).flex_none().size(z(10.)).text_color(c(tok(idx::TEXT_DEFAULT))))
+            .child(gpui::svg().path(phoenix_theme::icons::path(ic)).flex_none().size(z(10.)).text_color(c(tok(idx::TEXT_DEFAULT))))
             .child(
                 div()
                     .flex_1()
@@ -102,17 +94,17 @@ pub(super) fn promo(_: &PhoenixApp, _: &mut Context<'_, PhoenixApp>) -> AnyEleme
                 .items_center()
                 .justify_center()
                 .child(
-                    crate::media::lottie::image(
+                    phoenix_media::lottie::image(
                         SharedString::from(GIFT_BANNER_LOTTIE),
                         423,
-                        crate::ui::settings::effects::reduced_motion(),
+                        phoenix_base::prefs::reduced_motion(),
                     )
                     .w(z(282.))
                     .h(z(188.))
                     .object_fit(gpui::ObjectFit::Contain)
                     .with_fallback(|| {
                         gpui::svg()
-                            .path(crate::icons::path("gift"))
+                            .path(phoenix_theme::icons::path("gift"))
                             .size(z(96.))
                             .text_color(gpui::white().opacity(0.8))
                             .into_any_element()
@@ -122,7 +114,7 @@ pub(super) fn promo(_: &PhoenixApp, _: &mut Context<'_, PhoenixApp>) -> AnyEleme
     div().mt(z(11.)).rounded(z(16.)).bg(c(tok(idx::BACKGROUND_SURFACE_HIGH))).child(card).into_any_element()
 }
 
-pub(super) fn redeem(_: &PhoenixApp, _: &mut Context<'_, PhoenixApp>) -> AnyElement {
+pub fn redeem<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
     div()
         .py(z(10.))
         .flex()
@@ -168,7 +160,7 @@ const BADGES: &[(&str, u32)] = &[
     ("sp.gi.t6", 20),
 ];
 
-pub(super) fn badges(_: &PhoenixApp, cx: &mut Context<'_, PhoenixApp>) -> AnyElement {
+pub fn badges<H: SettingsHost>(_: &H, cx: &mut Context<H>) -> AnyElement {
     let grid = div()
         .mx_auto()
         .w_full()
@@ -186,7 +178,7 @@ pub(super) fn badges(_: &PhoenixApp, cx: &mut Context<'_, PhoenixApp>) -> AnyEle
                 .flex_col()
                 .items_center()
                 .gap(z(12.))
-                .child(gpui::svg().path(crate::icons::path("gift")).size(z(36.)).text_color(c(tok(idx::ICON_MUTED))))
+                .child(gpui::svg().path(phoenix_theme::icons::path("gift")).size(z(36.)).text_color(c(tok(idx::ICON_MUTED))))
                 .child(
                     div()
                         .flex()
@@ -194,7 +186,7 @@ pub(super) fn badges(_: &PhoenixApp, cx: &mut Context<'_, PhoenixApp>) -> AnyEle
                         .items_center()
                         .text_center()
                         .child(text(14., 18., FontWeight::BOLD, idx::TEXT_MUTED, tr(key)))
-                        .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE, crate::t!("sp.gi.gifted", n = count))),
+                        .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE, phoenix_i18n::t!("sp.gi.gifted", n = count))),
                 )
         }));
     div()
@@ -227,16 +219,15 @@ pub(super) fn badges(_: &PhoenixApp, cx: &mut Context<'_, PhoenixApp>) -> AnyEle
         .into_any_element()
 }
 
-pub(super) fn purchased(_: &PhoenixApp, cx: &mut Context<'_, PhoenixApp>) -> AnyElement {
+pub fn purchased<H: SettingsHost>(_: &H, cx: &mut Context<H>) -> AnyElement {
     let highlight = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
-    let (description, highlights) = super::account::bracket_runs(&tr("sp.gi.none_desc"), highlight);
+    let (description, highlights) = crate::widgets::bracket_runs(&tr("sp.gi.none_desc"), highlight);
     let ranges = highlights.iter().map(|(range, _)| range.clone()).collect();
     let entity = cx.entity();
     let link = gpui::InteractiveText::new("gift-purchased-nitro", gpui::StyledText::new(description).with_highlights(highlights))
         .on_click(ranges, move |_, _, cx| {
             entity.update(cx, |app, cx| {
-                app.settings = None;
-                app.open_home_view(crate::ui::home::data::HomeView::Nitro, cx);
+                app.open_nitro_home(cx);
             });
         });
     div()
@@ -252,8 +243,8 @@ pub(super) fn purchased(_: &PhoenixApp, cx: &mut Context<'_, PhoenixApp>) -> Any
         .into_any_element()
 }
 
-pub(super) fn subscriptions(_: &PhoenixApp, _: &mut Context<'_, PhoenixApp>) -> AnyElement {
-    let loaded = super::subscriptions::get();
+pub fn subscriptions<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
+    let loaded = crate::subscriptions::get();
     let data = loaded.clone().unwrap_or_default();
     let personal = data.personal.as_deref().unwrap_or_default();
     let mut head = div()
@@ -283,7 +274,7 @@ pub(super) fn subscriptions(_: &PhoenixApp, _: &mut Context<'_, PhoenixApp>) -> 
                 .when(loaded.is_some() && data.credits.is_empty(), |d| {
                     d.child(div().mt(z(24.)).min_h(z(62.)).px(z(20.)).rounded(z(8.))
                         .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))).flex().items_center().gap(z(10.))
-                        .child(gpui::svg().path(crate::icons::path("help")).size(z(24.)).text_color(c(tok(idx::TEXT_STRONG))))
+                        .child(gpui::svg().path(phoenix_theme::icons::path("help")).size(z(24.)).text_color(c(tok(idx::TEXT_STRONG))))
                         .child(text(14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG, tr("sp.su.no_credit"))))
                 })
                 .children(data.credits.iter().map(|cr| credit_row(cr, data.squad.is_some()))),
@@ -291,27 +282,27 @@ pub(super) fn subscriptions(_: &PhoenixApp, _: &mut Context<'_, PhoenixApp>) -> 
         .into_any_element()
 }
 
-fn subscription_card(i: usize, sub: &super::subscriptions::Subscription) -> Div {
+fn subscription_card(i: usize, sub: &crate::subscriptions::Subscription) -> Div {
     let basic = sub.tier == 0;
     let (a, b) = if basic { (0x3559a0, 0x597fa6) } else { (0x8447bd, 0xa75d88) };
     let manage = controls::button_sm(("subscription-manage", i), tr("sp.su.manage"), BtnKind::Secondary)
         .bg(gpui::white()).text_color(gpui::black())
-        .on_click(|_, _, cx| cx.open_url(super::subscriptions::DISCORD_SUBSCRIPTIONS));
+        .on_click(|_, _, cx| cx.open_url(crate::subscriptions::DISCORD_SUBSCRIPTIONS));
     let cancel = controls::button_sm(("subscription-cancel", i), tr("common.cancel"), BtnKind::Secondary)
         .bg(gpui::transparent_black()).text_color(gpui::white())
-        .on_click(|_, _, cx| cx.open_url(super::subscriptions::DISCORD_SUBSCRIPTIONS));
+        .on_click(|_, _, cx| cx.open_url(crate::subscriptions::DISCORD_SUBSCRIPTIONS));
     div().min_h(z(112.)).rounded(z(4.)).p(z(16.)).flex().items_center().gap(z(8.))
         .bg(gpui::linear_gradient(90., gpui::linear_color_stop(gpui::rgb(a), 0.), gpui::linear_color_stop(gpui::rgb(b), 1.)))
         .child(gpui::img(super::art::nitro_tier()).w(z(96.)).h(z(80.)).object_fit(gpui::ObjectFit::Contain).flex_none())
         .child(div().flex_1().min_w_0().flex().flex_col().gap(z(4.)).text_color(gpui::white())
             .child(div().flex().items_center().justify_between().flex_wrap().gap(z(8.))
-                .child(crate::fonts::nitro(div().text_size(z(28.)).line_height(z(32.)), true).child(if basic { "NITRO BASIC" } else { "NITRO" }))
+                .child(phoenix_text::fonts::nitro(div().text_size(z(28.)).line_height(z(32.)), true).child(if basic { "NITRO BASIC" } else { "NITRO" }))
                 .child(div().flex().flex_wrap().items_center().gap(z(8.)).child(cancel).child(manage)))
             .child(div().text_size(z(16.)).line_height(z(20.)).child(tr(sub.plan)))
             .when(sub.canceled, |d| d.child(div().text_size(z(14.)).line_height(z(18.)).child(tr("sp.su.pending_cancel")))))
 }
 
-fn payment_section(personal: &[super::subscriptions::Subscription]) -> Div {
+fn payment_section(personal: &[crate::subscriptions::Subscription]) -> Div {
     let panel = || div().flex_1().min_w_0().p(z(16.)).rounded(z(8.)).bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
         .flex().flex_col().gap(z(8.));
     div().flex().flex_col().gap(z(12.))
@@ -321,18 +312,18 @@ fn payment_section(personal: &[super::subscriptions::Subscription]) -> Div {
                 .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, tr("sp.su.payment_info")))
                 .children(personal.iter().map(|sub| {
                     let value = sub.period_end.map(|end| {
-                        let date = crate::i18n::medium_date(end.with_timezone(&chrono::Local).date_naive());
-                        crate::t!(if sub.canceled { "sp.su.ends_on" } else { "sp.su.renews_on" }, date = date)
+                        let date = phoenix_i18n::medium_date(end.with_timezone(&chrono::Local).date_naive());
+                        phoenix_i18n::t!(if sub.canceled { "sp.su.ends_on" } else { "sp.su.renews_on" }, date = date)
                     }).unwrap_or_else(|| tr("sp.su.no_period"));
                     text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, value)
                 })))
             .child(panel()
                 .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, tr("sp.su.pay_with")))
                 .child(controls::button("subscription-payment", tr("sp.su.open_discord"), BtnKind::Secondary)
-                    .on_click(|_, _, cx| cx.open_url(super::subscriptions::DISCORD_SUBSCRIPTIONS)))))
+                    .on_click(|_, _, cx| cx.open_url(crate::subscriptions::DISCORD_SUBSCRIPTIONS)))))
 }
 
-fn squad_card(sq: &super::subscriptions::Squad) -> AnyElement {
+fn squad_card(sq: &crate::subscriptions::Squad) -> AnyElement {
     use gpui::{hsla, linear_color_stop, linear_gradient};
     let start = hsla(305.455 / 360., 0.761, 0.3118, 0.3);
     let end = hsla(240. / 360., 0.8206, 0.4373, 0.3);
@@ -344,7 +335,7 @@ fn squad_card(sq: &super::subscriptions::Squad) -> AnyElement {
     }));
     let owner = sq.owner().map(|m| m.user.display_name.clone()).unwrap_or_default();
     let product = tr("sp.su.squad");
-    let desc_plain = crate::t!("sp.su.member_desc", product = product, owner = owner);
+    let desc_plain = phoenix_i18n::t!("sp.su.member_desc", product = product, owner = owner);
     let learn = tr("sp.su.learn");
     let full = format!("{desc_plain}{learn}.");
     let link = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
@@ -357,7 +348,7 @@ fn squad_card(sq: &super::subscriptions::Squad) -> AnyElement {
         .pb(z(12.))
         .border_b_1()
         .border_color(c(tok(idx::BORDER_MUTED)))
-        .child(crate::fonts::nitro(div().text_size(z(16.)).line_height(z(18.)), true).text_color(c(tok(idx::TEXT_STRONG))).child(tr("sp.su.squad").to_uppercase()))
+        .child(phoenix_text::fonts::nitro(div().text_size(z(16.)).line_height(z(18.)), true).text_color(c(tok(idx::TEXT_STRONG))).child(tr("sp.su.squad").to_uppercase()))
         .child(
             div()
                 .h(z(16.))
@@ -383,7 +374,7 @@ fn squad_card(sq: &super::subscriptions::Squad) -> AnyElement {
         .py(z(24.))
         .border_r_1()
         .border_color(c(tok(idx::BORDER_MUTED)))
-        .child(text(24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("sp.su.member_title", product = product)))
+        .child(text(24., 32., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("sp.su.member_title", product = product)))
         .child(
             div()
                 .mt(z(8.))
@@ -407,7 +398,7 @@ fn squad_card(sq: &super::subscriptions::Squad) -> AnyElement {
             .rounded(z(8.))
             .flex()
             .items_center()
-            .child(div().flex_none().mr(z(12.)).child(crate::ui::avatar(Some(&m.user), 24.)))
+            .child(div().flex_none().mr(z(12.)).child(phoenix_ui_kit::avatar::avatar(Some(&m.user), 24.)))
             .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, name.into()).truncate())
             .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_SUBTLE, "·".into()).mx(z(4.)))
             .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_SUBTLE, tr(if m.owner { "sp.su.owner" } else { "sp.su.member" })).flex_none())
@@ -437,7 +428,7 @@ fn squad_card(sq: &super::subscriptions::Squad) -> AnyElement {
         .into_any_element()
 }
 
-fn credit_row(cr: &super::subscriptions::Credit, paused: bool) -> AnyElement {
+fn credit_row(cr: &crate::subscriptions::Credit, paused: bool) -> AnyElement {
     use gpui::{linear_color_stop, linear_gradient};
     let (a, b) = if cr.tier == 0 {
         (idx::PREMIUM_TIER_0_PURPLE_FOR_GRADIENTS, idx::PREMIUM_TIER_0_BLUE_FOR_GRADIENTS)
@@ -460,7 +451,7 @@ fn credit_row(cr: &super::subscriptions::Credit, paused: bool) -> AnyElement {
                 .items_center()
                 .justify_center()
                 .bg(linear_gradient(90., linear_color_stop(c(tok(a)), 0.), linear_color_stop(c(tok(b)), 1.)))
-                .child(gpui::svg().path(crate::icons::path("nitro")).size(z(24.)).text_color(gpui::white())),
+                .child(gpui::svg().path(phoenix_theme::icons::path("nitro")).size(z(24.)).text_color(gpui::white())),
         )
         .child(
             div()
@@ -470,9 +461,9 @@ fn credit_row(cr: &super::subscriptions::Credit, paused: bool) -> AnyElement {
                 .flex()
                 .flex_col()
                 .justify_center()
-                .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, crate::t!("sp.su.credit_title", plan = tr(cr.plan))))
+                .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("sp.su.credit_title", plan = tr(cr.plan))))
                 .when(paused, |d| d.child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, tr("sp.su.paused")))),
         )
-        .child(text(16., 20., FontWeight::SEMIBOLD, idx::INTERACTIVE_TEXT_DEFAULT, super::subscriptions::months_label(cr.months)).flex_none())
+        .child(text(16., 20., FontWeight::SEMIBOLD, idx::INTERACTIVE_TEXT_DEFAULT, crate::subscriptions::months_label(cr.months)).flex_none())
         .into_any_element()
 }
