@@ -1,6 +1,6 @@
 use std::{borrow::Cow, sync::Arc};
 
-use gpui::{AnyElement, App, Context, Div, Pixels, Point, SharedString, Window};
+use gpui::{AnyElement, App, ClickEvent, Context, Div, ElementId, Pixels, Point, SharedString, Window};
 use phoenix_backend::{
     reducers::channel_order::Dest,
     role_gradient::RoleGradient,
@@ -11,7 +11,7 @@ use phoenix_backend::{
         synced::{SettingsPatch, SyncedSettings},
     },
 };
-use phoenix_model::{Channel, Guild, Id, Presence, User};
+use phoenix_model::{Channel, ChannelKind, Guild, Id, Message, Presence, User};
 
 mod shared;
 pub use shared::SharedHost;
@@ -26,12 +26,15 @@ pub enum Nav {
     ProfileSettings,
 }
 
+pub type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
 pub trait AppHost: Sized + 'static {
     type Backend: ?Sized + phoenix_backend::backend::Backend + Send + Sync + 'static;
     type Prefs: 'static;
     type Settings: 'static;
     type Modal: 'static;
     type Chat: 'static;
+    type Inbox: 'static;
 
     fn backend(&self) -> &Arc<Self::Backend>;
 
@@ -172,4 +175,40 @@ pub trait AppHost: Sized + 'static {
     fn toggle_call_stream_mute(&mut self, owner: Id);
     fn open_call_tile_menu(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window);
     fn call_tile_menu_open() -> bool;
+    fn channel_guild(&self, channel: Id) -> Option<Id>;
+    fn find_channel(&self, channel: Id) -> Option<&Channel>;
+    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
+    fn author_role_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<RoleGradient>);
+    fn dm_label(&self, channel: Id) -> SharedString;
+    fn channel_icon(&self, kind: ChannelKind) -> SharedString;
+    fn format_time_full(&self, ts: i64) -> SharedString;
+    fn jump_to_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+    fn focus_chat_composer(&self, window: &mut Window, cx: &mut Context<Self>);
+    fn message_extras(&self, msg: &Message, cx: &mut Context<Self>) -> Vec<AnyElement>;
+    fn markdown_highlighted(&self, text: &str, msg: Id, query: &str, cx: &mut Context<Self>) -> AnyElement;
+    fn role_name(&self, shown: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<RoleGradient>) -> AnyElement;
+    fn author_badges(&self, guild: Option<Id>, user: Id, author: Option<&User>) -> Vec<AnyElement>;
+    fn avatar_deco(&self, user: Option<&User>, size: f32) -> Option<AnyElement>;
+    fn reply_placeholder(&self, msg: &Message, preview_empty: bool) -> (Option<&'static str>, Option<AnyElement>);
+    fn open_user_click(&self, user: Id, channel: Id, cx: &mut Context<Self>) -> ClickHandler;
+    fn open_search_result_menu(&mut self, msg: &Message, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>);
+    fn adopt_search_threads(&mut self, page: &phoenix_backend::types::search::SearchPage, cx: &mut Context<Self>);
+    fn open_search_filters(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    fn search_filters_modal(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement>;
+
+    fn inbox(&self) -> &Self::Inbox;
+    fn inbox_mut(&mut self) -> &mut Self::Inbox;
+    fn jump_from_inbox(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+    fn channel_glyph(&self, channel: Id) -> &'static str;
+    fn unread_badge(&self, count: u32) -> AnyElement;
+    fn system_message(&self, msg: &Message, cx: &mut Context<Self>) -> Option<AnyElement>;
+    fn message_body(&self, msg: &Message, cx: &mut Context<Self>) -> Vec<AnyElement>;
+    fn author_role_dot_in(&self, guild: Option<Id>, user: Id) -> Option<(u32, Option<RoleGradient>)>;
+    fn role_dot(&self, id: ElementId, color: u32, gradient: Option<RoleGradient>) -> AnyElement;
+    fn member_server_tag(&self, user: Id, author: Option<&User>) -> Option<AnyElement>;
+    fn role_icon(&self, guild: Option<Id>, user: Id) -> Option<AnyElement>;
+    fn bot_tag(&self, user: Option<&User>, flush: bool) -> AnyElement;
+    fn reply_server_tag(&self, tag: &(SharedString, Option<SharedString>)) -> AnyElement;
+    fn reply_preview_text(&self, text: &str) -> SharedString;
+    fn emoji_label(&self, text: SharedString, size: f32) -> AnyElement;
 }

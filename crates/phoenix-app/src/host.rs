@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, prelude::FluentBuilder};
 pub use phoenix_host::{AppHost, Nav};
 
 use crate::{
@@ -23,6 +23,7 @@ impl AppHost for PhoenixApp {
     type Settings = ui::settings::SettingsState;
     type Modal = crate::actions::Modal;
     type Chat = ui::chat::ChatState;
+    type Inbox = phoenix_inbox_ui::state::InboxState;
 
     fn backend(&self) -> &Arc<dyn Backend> {
         &self.backend
@@ -460,6 +461,189 @@ impl AppHost for PhoenixApp {
 
     fn user_video_disabled(&self, user: Id) -> bool {
         crate::voice::prefs::prefs().lock().user(user).video_disabled
+    }
+
+    fn channel_guild(&self, channel: Id) -> Option<Id> {
+        PhoenixApp::channel_guild(self, channel)
+    }
+
+    fn find_channel(&self, channel: Id) -> Option<&Channel> {
+        self.channels.get(&channel).or_else(|| self.nav.find_thread(channel))
+    }
+
+    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString> {
+        PhoenixApp::member_nick_in(self, guild, user)
+    }
+
+    fn author_role_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<crate::ui::role_gradient::RoleGradient>) {
+        PhoenixApp::author_role_style_in(self, guild, user)
+    }
+
+    fn dm_label(&self, channel: Id) -> SharedString {
+        ui::search::dm_label(self, channel)
+    }
+
+    fn channel_icon(&self, kind: crate::model::ChannelKind) -> SharedString {
+        ui::sidebar::channel_icon(kind).path()
+    }
+
+    fn format_time_full(&self, ts: i64) -> SharedString {
+        crate::app::format_time_full(ts)
+    }
+
+    fn jump_to_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        PhoenixApp::jump_to_message(self, channel, msg, cx);
+    }
+
+    fn focus_chat_composer(&self, window: &mut Window, cx: &mut Context<Self>) {
+        PhoenixApp::focus_chat_composer(self, window, cx);
+    }
+
+    fn message_extras(&self, msg: &crate::model::Message, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let entity = cx.entity();
+        ui::chat::list_message::body(self, &entity, msg, None, cx)
+    }
+
+    fn markdown_highlighted(&self, text: &str, msg: Id, query: &str, cx: &mut Context<Self>) -> AnyElement {
+        let hl = crate::search_highlight::Highlighter::new(query, false);
+        ui::components::markdown_highlighted(self, text, &cx.entity(), msg, &hl)
+    }
+
+    fn role_name(&self, shown: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<crate::ui::role_gradient::RoleGradient>) -> AnyElement {
+        crate::fonts::role_name_text(shown, user, size, in_guild, gradient, false)
+    }
+
+    fn author_badges(&self, guild: Option<Id>, user: Id, author: Option<&User>) -> Vec<AnyElement> {
+        let mut out = Vec::new();
+        if let Some(tg) = author.and_then(|u| u.tag.clone()) {
+            out.push(ui::chat::server_tag_chip(&tg, false).into_any_element());
+        }
+        if let Some(icon) = self.author_role_icon_in(guild, user) {
+            out.push(ui::chat::role_icon(icon).into_any_element());
+        }
+        if author.is_some_and(|u| u.bot) {
+            out.push(ui::chat::bot_tag(author).into_any_element());
+        }
+        out
+    }
+
+    fn avatar_deco(&self, user: Option<&User>, size: f32) -> Option<AnyElement> {
+        ui::avatar_deco::source(user, None).map(|src| ui::avatar_deco::layer(src, size).into_any_element())
+    }
+
+    fn reply_placeholder(&self, msg: &crate::model::Message, preview_empty: bool) -> (Option<&'static str>, Option<AnyElement>) {
+        let (key, trailing) = ui::chat::reply_placeholder(self, msg.reply_ref.as_deref(), msg.reply_voice, preview_empty);
+        (key, trailing.map(ui::call_toasts::themed_trailing_icon))
+    }
+
+    fn open_user_click(&self, user: Id, channel: Id, cx: &mut Context<Self>) -> phoenix_host::ClickHandler {
+        Box::new(ui::chat::message_ext::open_user(&cx.entity(), user, channel))
+    }
+
+    fn open_search_result_menu(&mut self, msg: &crate::model::Message, pos: gpui::Point<gpui::Pixels>, window: &mut Window, _cx: &mut Context<Self>) {
+        self.chat.search_menu_msg = Some(msg.clone());
+        let link = ui::chat::mention::any_hovered_link(msg.id);
+        let target = ui::extra_menus::Target::SearchResult {
+            channel: msg.channel,
+            msg: msg.id,
+            author: msg.author,
+            pinned: msg.pinned,
+            kind: ui::chat::panels::wire_type(msg),
+            link,
+        };
+        ui::extra_menus::open(target, pos, window);
+    }
+
+    fn adopt_search_threads(&mut self, page: &crate::ui::search::SearchPage, cx: &mut Context<Self>) {
+        ui::search::adopt_threads(self, page, cx);
+    }
+
+    fn open_search_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        ui::search_filters::open(self, window, cx);
+    }
+
+    fn search_filters_modal(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        ui::search_filters::render(self, window, cx)
+    }
+
+    fn inbox(&self) -> &Self::Inbox {
+        &self.parity.inbox
+    }
+
+    fn inbox_mut(&mut self) -> &mut Self::Inbox {
+        &mut self.parity.inbox
+    }
+
+    fn jump_from_inbox(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        PhoenixApp::jump_from_inbox(self, channel, msg, cx);
+    }
+
+    fn channel_glyph(&self, channel: Id) -> &'static str {
+        let ch = AppHost::find_channel(self, channel);
+        let kind = ch.map_or(crate::model::ChannelKind::Text, |c| c.kind);
+        let locked = self.nav.extras.get(&channel).is_some_and(|e| e.locked);
+        let rules = ch.is_some_and(|c| ui::sidebar::is_rules_channel(self, c));
+        ui::sidebar::channel_icon_override(kind, rules, locked).unwrap_or(match kind {
+            crate::model::ChannelKind::Voice => "speaker",
+            crate::model::ChannelKind::Announcement => "megaphone",
+            crate::model::ChannelKind::Forum => "forum",
+            crate::model::ChannelKind::Stage => "stage",
+            _ => "hash",
+        })
+    }
+
+    fn unread_badge(&self, count: u32) -> AnyElement {
+        ui::badge(count).into_any_element()
+    }
+
+    fn system_message(&self, msg: &crate::model::Message, cx: &mut Context<Self>) -> Option<AnyElement> {
+        ui::chat::list_message::system(self, &cx.entity(), msg)
+    }
+
+    fn message_body(&self, msg: &crate::model::Message, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let entity = cx.entity();
+        let text = (!ui::chat::list_message::hides_text(self, msg)).then(|| {
+            gpui::div()
+                .text_size(crate::theme::z(16.))
+                .line_height(crate::theme::z(22.))
+                .text_color(crate::theme::c(crate::theme::tok(crate::theme::generated::idx::TEXT_DEFAULT)))
+                .child(ui::components::markdown_in(self, &msg.content, &entity, msg.id))
+                .into_any_element()
+        });
+        ui::chat::list_message::body(self, &entity, msg, text, cx)
+    }
+
+    fn author_role_dot_in(&self, guild: Option<Id>, user: Id) -> Option<(u32, Option<crate::ui::role_gradient::RoleGradient>)> {
+        PhoenixApp::author_role_dot_in(self, guild, user)
+    }
+
+    fn role_dot(&self, id: gpui::ElementId, color: u32, gradient: Option<crate::ui::role_gradient::RoleGradient>) -> AnyElement {
+        ui::role_dot::role_dot(id, color, gradient, false, crate::theme::z(20.)).into_any_element()
+    }
+
+    fn member_server_tag(&self, user: Id, author: Option<&User>) -> Option<AnyElement> {
+        let tag = if user == self.me.id { self.me.tag.clone() } else { author.and_then(|u| u.tag.clone()) };
+        tag.map(|t| ui::members::server_tag(&t).ml(crate::theme::z(2.)).mr(crate::theme::z(4.)).into_any_element())
+    }
+
+    fn role_icon(&self, guild: Option<Id>, user: Id) -> Option<AnyElement> {
+        self.author_role_icon_in(guild, user).map(|icon| ui::chat::role_icon(icon).into_any_element())
+    }
+
+    fn bot_tag(&self, user: Option<&User>, flush: bool) -> AnyElement {
+        ui::chat::bot_tag(user).when(flush, |d| d.ml_0()).into_any_element()
+    }
+
+    fn reply_server_tag(&self, tag: &(SharedString, Option<SharedString>)) -> AnyElement {
+        ui::chat::server_tag_chip(tag, true).opacity(0.64).into_any_element()
+    }
+
+    fn reply_preview_text(&self, text: &str) -> SharedString {
+        crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &self.resolver())).0.into()
+    }
+
+    fn emoji_label(&self, text: SharedString, size: f32) -> AnyElement {
+        ui::emoji_text::label_with_custom(text, size).into_any_element()
     }
 }
 
