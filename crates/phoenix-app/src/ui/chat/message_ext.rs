@@ -18,6 +18,7 @@ use crate::{
 };
 
 use super::tk;
+use phoenix_chat_ui::row::unread_end_cap;
 
 fn bar_button(id: impl Into<gpui::ElementId>) -> gpui::Stateful<Div> {
     div()
@@ -690,28 +691,6 @@ pub fn new_divider(before_group: bool) -> AnyElement {
     } else {
         line.my(z(4.)).into_any_element()
     }
-}
-
-pub fn unread_end_cap() -> gpui::Div {
-    let red = tk(idx::BACKGROUND_FEEDBACK_NOTIFICATION);
-    div()
-        .absolute()
-        .right_0()
-        .top(z(-7.))
-        .h(z(13.))
-        .pl(z(1.))
-        .pr(z(4.))
-        .rounded_r(z(4.))
-        .bg(red)
-        .text_size(z(10.))
-        .line_height(z(9.))
-        .font_weight(FontWeight::BOLD)
-        .text_color(tk(idx::WHITE))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(gpui::svg().path(crate::icons::path("chat/unread-cap")).absolute().left(z(-8.)).top_0().w(z(8.)).h(z(13.)).text_color(red))
-        .child(crate::t!("chat.new").to_uppercase())
 }
 
 pub fn open_author(entity: &Entity<PhoenixApp>, msg: &Message) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static {

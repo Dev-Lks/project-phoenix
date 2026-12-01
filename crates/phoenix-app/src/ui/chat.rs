@@ -63,6 +63,7 @@ pub use phoenix_chat_ui::skeleton;
 pub use state::ChatState;
 
 pub(crate) use phoenix_chat_ui::tk;
+pub use phoenix_chat_ui::row::*;
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) -> impl IntoElement {
     let entity = cx.entity();
@@ -215,8 +216,6 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     }
 }
 
-const THREAD_SIDEBAR_RESERVED_W: f32 = 315.;
-
 pub(crate) fn thread_sidebar_layout(in_voice_panel: bool, chat_width: gpui::Pixels, saved: f32) -> (gpui::Pixels, bool) {
     if in_voice_panel {
         return (z(480.), false);
@@ -231,61 +230,6 @@ pub(crate) fn thread_sidebar_layout(in_voice_panel: bool, chat_width: gpui::Pixe
 
 fn guild_discoverable(app: &PhoenixApp) -> bool {
     app.selected_guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.discoverable)
-}
-
-static NOTICE_CLOSED: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new());
-
-static LABEL_CX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
-fn discovery_label_probe() -> impl IntoElement {
-    gpui::canvas(
-        |b, _, _| {
-            let cx = f32::from(b.origin.x) + f32::from(b.size.width) / 2.;
-            LABEL_CX.store(cx.to_bits(), std::sync::atomic::Ordering::Relaxed);
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full()
-}
-
-fn discovery_arrow() -> impl IntoElement {
-    gpui::canvas(
-        |_, _, _| {},
-        |b, _, window, _| {
-            let lcx = f32::from_bits(LABEL_CX.load(std::sync::atomic::Ordering::Relaxed));
-            if lcx <= 0. {
-                return;
-            }
-            let k = crate::theme::zoom();
-            let (x0, y0) = (lcx - 8. * k, f32::from(b.origin.y) - 9. * k);
-            let p = |x: f32, y: f32| gpui::point(gpui::px(x0 + x * k), gpui::px(y0 + y * k));
-            let shape = |mut pb: gpui::PathBuilder, close: bool| {
-                pb.move_to(p(0., 10.));
-                pb.line_to(p(6., 2.9));
-                pb.curve_to(p(10., 2.9), p(8., 0.7));
-                pb.line_to(p(16., 10.));
-                if close {
-                    pb.close();
-                }
-                pb.build().ok()
-            };
-            for col in [tk(idx::BACKGROUND_BASE_LOWER), tk(idx::BACKGROUND_FEEDBACK_MOD_INFO)] {
-                if let Some(path) = shape(gpui::PathBuilder::fill(), true) {
-                    window.paint_path(path, col);
-                }
-            }
-            if let Some(path) = shape(gpui::PathBuilder::stroke(gpui::px(k)), false) {
-                window.paint_path(path, tk(idx::INLINENOTICE_BORDER_INFO));
-            }
-        },
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full()
 }
 
 fn discovery_notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
@@ -378,20 +322,6 @@ fn discovery_notice_text() -> gpui::AnyElement {
     StyledText::new(text).with_highlights([(start..end, underline)]).into_any_element()
 }
 
-const HDR_ICON: f32 = 20.;
-
-pub(crate) fn msg_left() -> f32 {
-    if crate::theme::font_scaled_down() { 72. * crate::theme::font_scale() } else { m::AVATAR + 2. * space::md() }
-}
-
-pub(crate) fn msg_avatar_size() -> f32 {
-    msg_avatar()
-}
-
-fn msg_avatar() -> f32 {
-    if crate::theme::font_scaled_down() { 40. * crate::theme::font_scale() } else { m::AVATAR }
-}
-
 fn hdr_button(id: &'static str, i: Icon, color: gpui::Hsla, size: f32) -> gpui::Stateful<gpui::Div> {
     let _ = size;
     hdr(id, i.path(), color)
@@ -446,29 +376,6 @@ fn hdr(id: &'static str, path: SharedString, color: gpui::Hsla) -> gpui::Statefu
         _ => crate::t!("header.more"),
     };
     crate::ui::states::header_button(id, path, selected, label).debug_selector(move || format!("hdr-{id}")).tag(move || format!("hdr-{id}"))
-}
-
-thread_local! {
-    static HEADER_W: std::cell::Cell<f32> = const { std::cell::Cell::new(0.) };
-}
-
-pub(crate) fn width_probe(cell: &'static std::thread::LocalKey<std::cell::Cell<f32>>) -> impl IntoElement {
-    gpui::canvas(
-        move |b, w, _| {
-            let nw = f32::from(b.size.width);
-            if (cell.with(|c| c.replace(nw)) - nw).abs() > 0.5 {
-                w.on_next_frame(|w, _| w.refresh());
-            }
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .inset_0()
-}
-
-fn header_search_w(pad_start: f32) -> f32 {
-    let w = HEADER_W.with(std::cell::Cell::get);
-    if w <= 0. { 244. } else { (w - pad_start - 8. - 320.).clamp(64., 244.) }
 }
 
 fn call_chat_header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div {
@@ -1080,39 +987,6 @@ fn dm_intro_actions(app: &PhoenixApp, entity: &Entity<PhoenixApp>, uid: Id) -> g
     )
 }
 
-fn day_divider(label: SharedString) -> gpui::Div {
-    dated_divider(label, false)
-}
-
-fn dated_divider(label: SharedString, unread: bool) -> gpui::Div {
-    let line = if unread { idx::BACKGROUND_FEEDBACK_NOTIFICATION } else { idx::BORDER_SUBTLE };
-    div()
-        .ml(z(16.))
-        .mr(z(14.))
-        .mt(z(24.))
-        .mb(z(8.))
-        .h(z(1.))
-        .bg(tk(line))
-        .relative()
-        .flex()
-        .justify_center()
-        .items_center()
-        .when(unread, |d| d.child(message_ext::unread_end_cap()))
-        .child(
-            div()
-                .bg(tk(idx::BACKGROUND_BASE_LOWER))
-                .rounded(z(8.))
-                .mt(z(-1.))
-                .px(z(4.))
-                .py(z(2.))
-                .text_size(z(12.))
-                .line_height(z(13.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(tk(if unread { idx::BACKGROUND_FEEDBACK_NOTIFICATION } else { idx::TEXT_MUTED }))
-                .child(label),
-        )
-}
-
 pub fn format_time_tooltip(ts: i64) -> SharedString {
     use chrono::{Local, TimeZone};
     Local
@@ -1124,42 +998,6 @@ pub fn format_time_tooltip(ts: i64) -> SharedString {
 
 fn time_tooltip(ts: i64) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView + 'static {
     move |window, cx| crate::ui::tooltip::tip(format_time_tooltip(ts))(window, cx)
-}
-
-pub(crate) fn server_tag_chip(tag: &(SharedString, Option<SharedString>), in_reply: bool) -> gpui::Div {
-    div()
-        .flex_none()
-        .ml(z(if in_reply { 2. } else { 6. }))
-        .when(in_reply, |d| d.mr(z(4.)))
-        .h(z(15.))
-        .px(z(4.))
-        .rounded(z(4.))
-        .bg(tk(idx::BACKGROUND_MOD_STRONG))
-        .flex()
-        .items_center()
-        .gap(z(2.))
-        .text_size(fz(11.52))
-        .line_height(z(16.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tk(idx::TEXT_DEFAULT))
-        .when_some(tag.1.clone(), |d, u| d.child(img(u).size(z(if in_reply { 12. } else { 14. })).flex_none()))
-        .child(tag.0.clone())
-}
-
-pub(crate) fn role_icon((url, name): (SharedString, SharedString)) -> gpui::Div {
-    div().flex_none().size(z(20.)).ml(z(4.)).child(img(url).size_full().object_fit(gpui::ObjectFit::Contain)).tip(name)
-}
-
-fn new_member_badge(id: Id) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(("new-member", id.0))
-        .flex_none()
-        .size(z(20.))
-        .ml(z(4.))
-        .mt(z(1.))
-        .cursor_pointer()
-        .child(gpui::svg().path(crate::icons::path("new-user")).size_full().text_color(tk(idx::TEXT_FEEDBACK_POSITIVE)))
-        .tip(crate::t!("chat.new_member"))
 }
 
 pub(crate) fn bot_tag(user: Option<&crate::model::User>) -> gpui::Div {
@@ -1826,111 +1664,6 @@ fn system_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, sys:
         .into_any_element()
 }
 
-fn row_wrapper() -> gpui::Div {
-    div().w_full().flex().flex_col()
-}
-
-fn text_width(cx: &App, font: &gpui::Font, size: gpui::Pixels, s: &str) -> f32 {
-    let ts = cx.text_system();
-    let id = ts.resolve_font(font);
-    s.chars().map(|ch| ts.advance(id, size, ch).map(|a| f32::from(a.width)).unwrap_or(0.)).sum()
-}
-
-thread_local! {
-    static COMPACT_HEADER_W: std::cell::RefCell<std::collections::HashMap<u64, f32>> = std::cell::RefCell::new(Default::default());
-}
-
-fn compact_header_probe(id: Id) -> impl IntoElement {
-    gpui::canvas(
-        move |b, w, _| {
-            let nw = f32::from(b.size.width);
-            let old = COMPACT_HEADER_W.with_borrow_mut(|m| m.insert(id.0, nw));
-            if old.is_none_or(|o| (o - nw).abs() > 0.5) {
-                w.on_next_frame(|w, _| w.refresh());
-            }
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full()
-}
-
-fn compact_header_measured(id: Id, left: f32) -> Option<f32> {
-    let w = COMPACT_HEADER_W.with_borrow(|m| m.get(&id.0).copied())?;
-    Some((f32::from(z(left)) + w + f32::from(z(4.)) - f32::from(fz(80.))).max(0.))
-}
-
-fn compact_header_overflow(time: &str, name: &str, compact_avatars: bool, bot: bool, tag: Option<&str>, left: f32, cx: &App) -> f32 {
-    let mut name_font = crate::richtext::ui_font();
-    name_font.weight = FontWeight::MEDIUM;
-    let mut w = text_width(cx, &crate::richtext::ui_font(), fz(11.), time) + f32::from(fz(4.));
-    if compact_avatars {
-        w += f32::from(fz(16. + 1.6 + 4.));
-    }
-    w += text_width(cx, &name_font, fz(16.), name);
-    if bot {
-        let mut f = name_font.clone();
-        f.weight = FontWeight::SEMIBOLD;
-        w += text_width(cx, &f, z(12.8), "APP") + f32::from(z(12.8));
-    }
-    if let Some(tg) = tag {
-        let mut f = name_font.clone();
-        f.weight = FontWeight::SEMIBOLD;
-        w += text_width(cx, &f, fz(11.52), tg) + f32::from(z(14.));
-    }
-    w += f32::from(z(4.));
-    (f32::from(z(left)) + w - f32::from(fz(80.))).max(0.)
-}
-
-fn indent_rich(t: &RichText, width: f32, cx: &App) -> RichText {
-    if width <= 0. {
-        return t.clone();
-    }
-    const SP: char = '\u{a0}';
-    let font = crate::richtext::ui_font();
-    let mut wide = font.clone();
-    wide.style = gpui::FontStyle::Italic;
-    let a = text_width(cx, &font, fz(16.), "\u{a0}");
-    let b = text_width(cx, &wide, fz(16.), "\u{a0}");
-    if a <= 0. {
-        return t.clone();
-    }
-    let (regular, italic) = indent_split(width, a, b);
-    let prefix: String = std::iter::repeat_n(SP, regular + italic).collect();
-    let shift = prefix.len();
-    let cut = regular * SP.len_utf8();
-    let run = |len: usize, font: gpui::Font| gpui::TextRun { len, font, color: gpui::transparent_black(), background_color: None, underline: None, strikethrough: None };
-    let mut out = t.clone();
-    out.text = format!("{prefix}{}", t.text).into();
-    if italic > 0 {
-        out.runs.insert(0, run(shift - cut, wide));
-    }
-    if regular > 0 {
-        out.runs.insert(0, run(cut, font));
-    }
-    for r in &mut out.click_ranges {
-        *r = r.start + shift..r.end + shift;
-    }
-    for (r, _) in &mut out.emoji {
-        *r = r.start + shift..r.end + shift;
-    }
-    out
-}
-
-fn indent_split(width: f32, a: f32, b: f32) -> (usize, usize) {
-    let n = (width / a).floor().max(0.);
-    let rem = width - n * a;
-    let d = b - a;
-    let k = if d > 0.01 { (rem / d).round().min(n) } else { 0. };
-    let err = (rem - k * d).abs();
-    if err > (a - rem).abs() {
-        return ((n as usize) + 1, 0);
-    }
-    ((n - k) as usize, k as usize)
-}
-
 fn edited_marker(ts: i64) -> impl IntoElement {
     div()
         .id(("edited", ts as u64))
@@ -1940,32 +1673,6 @@ fn edited_marker(ts: i64) -> impl IntoElement {
         .font_weight(FontWeight::NORMAL)
         .text_color(tk(idx::TEXT_MUTED))
         .child(crate::ui::bidi::label(crate::t!("chat.edited")))
-}
-
-fn with_edited(t: &RichText) -> (SharedString, Vec<gpui::TextRun>) {
-    let mut text = t.text.to_string();
-    text.push_str(&crate::t!("chat.edited_suffix"));
-    let mut runs = t.runs.clone();
-    runs.push(gpui::TextRun {
-        len: crate::t!("chat.edited_suffix").len(),
-        font: edited_font(),
-        color: gpui::transparent_black(),
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    });
-    (text.into(), runs)
-}
-
-fn edited_font() -> gpui::Font {
-    let mut f = crate::richtext::ui_font();
-    f.weight = FontWeight::NORMAL;
-    f
-}
-
-fn edited_gap() -> usize {
-    let s = crate::t!("chat.edited_suffix");
-    s.len() - s.trim_start().len()
 }
 
 fn edited_overlay(layout: gpui::TextLayout, at: usize) -> impl IntoElement {
@@ -2199,72 +1906,6 @@ fn block(entity: &Entity<PhoenixApp>, msg: Id, bi: usize, b: &RBlock, edited: Op
     }
 }
 
-fn media_image(url: &str, original: SharedString, filename: SharedString, size_o: (u32, u32), size: (f32, f32)) -> gpui::Stateful<gpui::Img> {
-    media_image_with(url, original, filename, size_o, size, false)
-}
-
-pub(crate) fn media_image_with(
-    url: &str,
-    original: SharedString,
-    filename: SharedString,
-    (ow, oh): (u32, u32),
-    (w, h): (f32, f32),
-    still: bool,
-) -> gpui::Stateful<gpui::Img> {
-    let animated = media::is_animated(url) || media::is_animated(&filename) || media::is_animated(&original);
-    let (width, height) = ((w * 2.) as u32, (h * 2.) as u32);
-    let (src, fallbacks) = if animated {
-        let mut sources = media::gif_image_sources(url, &original, width, height, !still).into_iter();
-        (sources.next().expect("GIF preview source"), sources.collect())
-    } else {
-        (media::resized(url, width, height), Vec::new())
-    };
-    let viewer = media::ViewerImage {
-        url: if animated { media::gif_preview(url, ow.min(2048), oh.min(2048), true) } else { media::resized(url, ow.min(2048), oh.min(2048)) },
-        original: if original.is_empty() { url.to_owned().into() } else { original },
-        filename,
-        width: ow,
-        height: oh,
-        author: media::current_author(),
-        video: None,
-    };
-    let mut im = img(src.clone());
-    if let Some(cache) = media::lru::chat() {
-        im = im.image_cache(&cache);
-    }
-    im.id(gpui::ElementId::Name(src))
-        .w(z(w))
-        .max_w_full()
-        .aspect_ratio(w / h.max(1.))
-        .rounded(z(8.))
-        .object_fit(if ow == 0 || oh == 0 { gpui::ObjectFit::Contain } else { gpui::ObjectFit::Cover })
-        .cursor_pointer()
-        .with_loading(|| div().size_full().rounded(z(8.)).bg(tk(idx::BACKGROUND_MOD_NORMAL)).into_any_element())
-        .with_fallback(move || gif_image_fallback(&fallbacks, animated))
-        .on_click(move |_, _, cx| media::open_viewer(viewer.clone(), cx))
-}
-
-fn gif_image_fallback(sources: &[SharedString], animated: bool) -> AnyElement {
-    let Some((src, remaining)) = sources.split_first() else {
-        return div()
-            .size_full()
-            .rounded(z(8.))
-            .bg(tk(idx::BACKGROUND_MOD_NORMAL))
-            .when(animated, |d| d.flex().items_center().justify_center().text_size(z(13.)).text_color(tk(idx::TEXT_MUTED)).child(crate::t!("picker.gifs_unavailable")))
-            .into_any_element();
-    };
-    let mut image = img(src.clone());
-    if let Some(cache) = media::lru::chat() {
-        image = image.image_cache(&cache);
-    }
-    let remaining = remaining.to_vec();
-    image.id(media::anim_id(src))
-        .size_full()
-        .rounded(z(8.))
-        .with_fallback(move || gif_image_fallback(&remaining, animated))
-        .into_any_element()
-}
-
 pub(crate) fn harm_context(app: &PhoenixApp, msg: &Message) -> crate::ui::settings::effects::HarmContext {
     use crate::ui::settings::effects::HarmContext as H;
     if msg.author == app.me.id {
@@ -2276,101 +1917,6 @@ pub(crate) fn harm_context(app: &PhoenixApp, msg: &Message) -> crate::ui::settin
     } else {
         H::NonFriendDm
     }
-}
-
-pub(crate) fn spoiler_pill(group: SharedString) -> gpui::Div {
-    div()
-        .px(z(12.))
-        .py(z(8.))
-        .rounded(z(20.))
-        .bg(tk(idx::SPOILER_WARNING_BACKGROUND_COLOR))
-        .text_size(z(15.))
-        .line_height(z(15.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tk(idx::SPOILER_WARNING_TEXT_COLOR))
-        .group_hover(group, |s| s.bg(tk(idx::SPOILER_WARNING_BACKGROUND_COLOR_HOVER)).text_color(tk(idx::SPOILER_WARNING_TEXT_COLOR_HOVER)))
-        .child(letter_spaced(&crate::t!("chat.spoiler").to_uppercase(), 0.5))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Obscure {
-    Spoiler,
-    Harm,
-    Pending,
-}
-
-impl Obscure {
-    pub(crate) fn of(harm: bool, pending: bool) -> Self {
-        if harm {
-            Obscure::Harm
-        } else if pending {
-            Obscure::Pending
-        } else {
-            Obscure::Spoiler
-        }
-    }
-}
-
-pub(crate) fn obscure_label(group: SharedString, kind: Obscure, single: bool) -> AnyElement {
-    match kind {
-        Obscure::Spoiler => return spoiler_pill(group).into_any_element(),
-        Obscure::Pending => return div().into_any_element(),
-        Obscure::Harm => {}
-    }
-    div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(z(8.))
-        .child(gpui::svg().path(crate::icons::path("media-nsfw")).size(z(24.)).flex_none().text_color(gpui::white()))
-        .when(single, |d| d.child(div().text_size(z(14.)).line_height(z(18.)).text_color(tk(idx::TEXT_OVERLAY_LIGHT)).child(crate::t!("chat.sensitive_content"))))
-        .into_any_element()
-}
-
-pub(crate) fn letter_spaced(text: &str, spacing: f32) -> gpui::Div {
-    div().flex_none().letter_spacing(z(spacing)).child(SharedString::from(text.to_owned()))
-}
-
-pub(crate) const SPOILER_BLUR: f32 = 44.;
-
-pub(crate) fn spoiler_blur(url: &str, video: bool, (w, h): (f32, f32)) -> SharedString {
-    let (tw, th) = (((w / 24.) as u32).max(2), ((h / 24.) as u32).max(2));
-    if video { media::video_poster(url, tw, th) } else { media::resized(url, tw, th) }
-}
-
-pub(crate) fn spoiler_cover(key: SharedString, url: &str, video: bool, (w, h): (f32, f32), kind: Obscure, cx: &App) -> Option<AnyElement> {
-    if media::is_revealed(&key, cx) {
-        return None;
-    }
-    let tiny = spoiler_blur(url, video, (w, h));
-    Some(
-        div()
-            .id(gpui::ElementId::Name(format!("spoiler-{key}").into()))
-            .relative()
-            .w(z(w))
-            .h(z(h))
-            .rounded(z(8.))
-            .overflow_hidden()
-            .cursor_pointer()
-            .bg(tk(idx::SPOILER_BACKGROUND_COLOR_HIDDEN))
-            .group("spoiler-cover")
-            .child(img(tiny).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover).filter_blur(z(SPOILER_BLUR)))
-            .child(div().absolute().inset_0().flex().items_center().justify_center().child(obscure_label("spoiler-cover".into(), kind, true)))
-            .on_click(move |_, _, cx| media::reveal(key.clone(), cx))
-            .into_any_element(),
-    )
-}
-
-fn still_sticker(u: SharedString, fmt: media::StickerFormat) -> SharedString {
-    let animated = matches!(fmt, media::StickerFormat::Apng | media::StickerFormat::Gif);
-    if !animated || media::sticker_plays(&u) || !u.contains("media.discordapp.net") {
-        return u;
-    }
-    if u.contains("&animated=true") {
-        return u.replace("&animated=true", "").into();
-    }
-    let sep = if u.contains('?') { '&' } else { '?' };
-    format!("{u}{sep}passthrough=false").into()
 }
 
 fn message_attachment(a: &Attachment, entity: &Entity<PhoenixApp>, msg: crate::model::Id, i: usize, cx: &App) -> AnyElement {
@@ -2505,18 +2051,6 @@ fn attachment_inner(a: &Attachment, cx: &App) -> AnyElement {
             .into_any_element();
     }
     div().mt(z(4.)).child(attach::file_card(a)).into_any_element()
-}
-
-fn sticker_name(name: SharedString) -> AnyElement {
-    div()
-        .px(z(8.))
-        .py(z(4.))
-        .rounded(z(4.))
-        .bg(c(Palette::BG_SECONDARY))
-        .text_size(z(14.))
-        .text_color(c(Palette::TEXT_MUTED))
-        .child(crate::t!("chat.sticker", name = name))
-        .into_any_element()
 }
 
 fn embed_blocks(app: &PhoenixApp, src: &str) -> std::rc::Rc<[RBlock]> {
@@ -2659,20 +2193,6 @@ fn embed_link_text(entity: &Entity<PhoenixApp>, key: Id, bi: usize, t: &RichText
     div().relative().child(mention::leave_guard(("embed-rt-leave", id), key, bi, None, scope, text_el)).children(probe).into_any_element()
 }
 
-const EMBED_EMOJI: f32 = 18.;
-
-fn embed_emoji_px(heading: bool, size: f32) -> f32 {
-    if heading { (size + 2.) * 1.375 } else { EMBED_EMOJI }
-}
-
-fn embed_key(src: &str, salt: u64) -> Id {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    src.hash(&mut h);
-    salt.hash(&mut h);
-    Id(h.finish() | (1 << 63))
-}
-
 pub(crate) fn embed_title_rich(app: &PhoenixApp, src: &str, links: bool, base: gpui::Hsla) -> RichText {
     crate::ui::emoji_text::inline_rich(app, src, base, links, FontWeight::SEMIBOLD)
 }
@@ -2723,15 +2243,6 @@ fn embed_text(entity: &Entity<PhoenixApp>, key: Id, bi: usize, t: &RichText, emo
     push(row, last..t.text.len())
 }
 
-pub fn is_direct_video(url: &str) -> bool {
-    let path = url.split(['?', '#']).next().unwrap_or(url).to_ascii_lowercase();
-    url.starts_with("https://") && [".mp4", ".webm", ".mov", ".m4v"].iter().any(|x| path.ends_with(x))
-}
-
-fn direct_video(e: &Embed) -> Option<crate::model::EmbedMedia> {
-    e.video.clone().filter(|v| e.kind.as_deref() == Some("video") && is_direct_video(&v.url) && video_player::supported())
-}
-
 fn embed_player(v: &crate::model::EmbedMedia, poster: SharedString, size: (f32, f32), cx: &App) -> AnyElement {
     div()
         .mt(z(8.))
@@ -2752,23 +2263,6 @@ fn embed_player(v: &crate::model::EmbedMedia, poster: SharedString, size: (f32, 
             cx,
         ))
         .into_any_element()
-}
-
-fn embed_favorite(e: &Embed) -> Option<phoenix_api::rest::frecency::NewFavoriteGif> {
-    let m = e.image.as_ref().or(e.video.as_ref())?;
-    let animated = e.kind.as_deref() == Some("gifv") || gif_favorite::animated_attachment(&m.url);
-    if !animated || m.width == 0 || m.height == 0 {
-        return None;
-    }
-    let gif_src = e.thumbnail.as_ref().filter(|_| e.provider.as_deref() == Some("Klipy")).map(|t| t.url.to_string());
-    Some(phoenix_api::rest::frecency::NewFavoriteGif {
-        url: e.url.as_ref().filter(|u| !u.is_empty()).unwrap_or(&m.url).to_string(),
-        src: m.url.to_string(),
-        gif_src,
-        width: m.width,
-        height: m.height,
-        format: if e.video.is_some() { phoenix_api::rest::frecency::GIF_FORMAT_VIDEO } else { phoenix_api::rest::frecency::GIF_FORMAT_IMAGE },
-    })
 }
 
 fn with_gif_favorite(fav: Option<phoenix_api::rest::frecency::NewFavoriteGif>, width: f32, child: impl IntoElement, cx: &App) -> AnyElement {
@@ -3171,39 +2665,6 @@ pub(crate) fn reply_placeholder(app: &PhoenixApp, referenced: Option<&crate::mod
 pub(crate) fn reply_preview_text(app: &PhoenixApp, content: &SharedString) -> SharedString {
     let m = crate::model::Message { content: content.clone(), ..Default::default() };
     app.render_msg(&m, None).preview
-}
-
-fn flash_overlay(id: Id) -> AnyElement {
-    use gpui::AnimationExt;
-    const IN: f32 = 600.;
-    const OUT_AT: f32 = 2000.;
-    const TOTAL: f32 = 2600.;
-    let ease = crate::ui::states::cubic_bezier(0.25, 0.1, 0.25, 1.0);
-    div()
-        .absolute()
-        .inset_0()
-        .bg(tk(idx::MESSAGE_HIGHLIGHT_BACKGROUND_DEFAULT))
-        .child(div().absolute().left_0().top_0().bottom_0().w(z(2.)).bg(tk(idx::TEXT_BRAND)))
-        .with_animation(
-            ("msg-flash", id.0),
-            gpui::Animation::new(std::time::Duration::from_millis(TOTAL as u64)),
-            move |d, t| {
-                let ms = t * TOTAL;
-                let o = if ms < IN {
-                    let p = ms / IN;
-                    let k = ((p % 0.4) / 0.2).min(2.);
-                    let x = if k <= 1. { 1. - k } else { k - 1. };
-                    let eio = crate::ui::states::cubic_bezier(0.42, 0., 0.58, 1.);
-                    if p >= 0.8 { 1. } else { eio(x) }
-                } else if ms < OUT_AT {
-                    1.
-                } else {
-                    1. - ease((ms - OUT_AT) / (TOTAL - OUT_AT))
-                };
-                d.opacity(o)
-            },
-        )
-        .into_any_element()
 }
 
 #[cfg(test)]

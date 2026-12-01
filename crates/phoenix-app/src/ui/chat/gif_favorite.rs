@@ -42,10 +42,7 @@ pub fn format_of(src: &str) -> i32 {
     if p.ends_with(".mp4") || p.ends_with(".webm") { GIF_FORMAT_VIDEO } else { GIF_FORMAT_IMAGE }
 }
 
-pub fn animated_attachment(url: &str) -> bool {
-    let p = url.split(['?', '#']).next().unwrap_or(url).to_ascii_lowercase();
-    p.ends_with(".gif") || (url.contains("animated=true") && (p.ends_with(".webp") || p.ends_with(".avif")))
-}
+pub use phoenix_chat_ui::row::animated_attachment;
 
 fn pulse(key: &str) -> Option<usize> {
     PULSE.with(|p| {
