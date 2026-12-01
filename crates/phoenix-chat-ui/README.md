@@ -4,7 +4,7 @@ Chat view components: message rows, reactions and burst reactions, replies, forw
 
 ## Contents
 
-`row.rs`, `message_bits.rs` (time tooltip, edited marker, header labels, discovery notice text, embed video player), `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
+`host.rs` (`ChatHost: AppHost`, what the chat view asks of the app: link handling, mention anchors, attachment cards, alt text, media bars, sticker popouts), `embed.rs` (attachments and link embeds, generic over `H: ChatHost`), `text_runs.rs` (run slicing and word splitting), `row.rs`, `message_bits.rs` (time tooltip, edited marker, header labels, discovery notice text, embed video player), `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
 
 ## Dependencies
 

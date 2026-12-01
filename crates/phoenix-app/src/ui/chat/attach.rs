@@ -322,7 +322,7 @@ pub fn stream_open_button(url: SharedString) -> AnyElement {
         .into_any_element()
 }
 
-pub const EMBED_STREAM_GROUP: &str = "embed-stream";
+pub use phoenix_chat_ui::embed::EMBED_STREAM_GROUP;
 
 pub fn upload_progress_card(
     app: &crate::app::PhoenixApp,

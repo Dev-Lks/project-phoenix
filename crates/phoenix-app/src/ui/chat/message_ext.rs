@@ -1,3 +1,4 @@
+pub(crate) use phoenix_chat_ui::text_runs::{slice_runs, words};
 use gpui::{
     AnyElement, App, Div, Entity, IntoElement, MouseDownEvent, ParentElement,
     SharedString, Styled, Window, div, prelude::*,
@@ -413,25 +414,6 @@ pub fn open_user_menu(
     }
 }
 
-pub(crate) fn words(text: &str, range: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
-    let mut out = Vec::new();
-    let mut start = range.start;
-    let mut in_space = false;
-    for (i, ch) in text[range.clone()].char_indices() {
-        let i = range.start + i;
-        if ch.is_whitespace() {
-            in_space = true;
-        } else if in_space {
-            out.push(start..i);
-            start = i;
-            in_space = false;
-        }
-    }
-    if start < range.end {
-        out.push(start..range.end);
-    }
-    out
-}
 
 pub(crate) fn has_code(t: &crate::richtext::RichText) -> bool {
     let mono = gpui::font(crate::theme::FONT_MONO()).family;
@@ -495,21 +477,6 @@ fn code_box(open: bool, close: bool, k: f32, child: AnyElement) -> Div {
     div().flex_none().max_w_full().h(z(22. * k)).flex().items_center().child(b)
 }
 
-pub(crate) fn slice_runs(runs: &[gpui::TextRun], range: std::ops::Range<usize>) -> Vec<gpui::TextRun> {
-    let mut out = Vec::new();
-    let mut pos = 0;
-    for r in runs {
-        let (s, e) = (pos, pos + r.len);
-        pos = e;
-        let (a, b) = (s.max(range.start), e.min(range.end));
-        if a < b {
-            let mut n = r.clone();
-            n.len = b - a;
-            out.push(n);
-        }
-    }
-    out
-}
 
 pub fn rich_with_emoji_scaled(
     entity: &Entity<PhoenixApp>,
