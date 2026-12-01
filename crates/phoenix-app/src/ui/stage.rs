@@ -5,20 +5,14 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, Context, FontWeight, Hsla, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, Window, div, prelude::*};
 use phoenix_api::rest::stage::{PRIVACY_GUILD_ONLY, StageCall};
 
-use crate::actions::{ADMINISTRATOR, ActionRequest, MANAGE_CHANNELS, MANAGE_ROLES, MOVE_MEMBERS, MUTE_MEMBERS};
+use crate::actions::{ADMINISTRATOR, ActionRequest, MANAGE_CHANNELS, MANAGE_ROLES, MUTE_MEMBERS};
 use crate::app::PhoenixApp;
 use crate::discord_backend::convert::sf;
 use crate::model::{Channel, ChannelKind, Id, VoiceFlags};
 use crate::theme::{generated::idx, z};
 use crate::ui::call_view::{FULLSCREEN, Look, POPOUT, center_button, center_button_ex, glyph, named, section, t, tray_icon};
 use crate::ui::context_menu::{self, MenuItem};
-
-pub const REQUEST_TO_SPEAK: u64 = 1 << 32;
-pub const STAGE_MODERATOR: u64 = MANAGE_CHANNELS | MUTE_MEMBERS | MOVE_MEMBERS;
-pub const SIDEBAR_W: f32 = 320.;
-pub const TOPIC_MAX: usize = 120;
-pub const MENTION_EVERYONE: u64 = 1 << 17;
-pub const NOTIFY_MEMBER_LIMIT: u32 = 50_000;
+pub use phoenix_voice_ui::stage::*;
 
 thread_local! {
     static SIDEBAR: Cell<Option<Id>> = const { Cell::new(None) };
@@ -58,23 +52,6 @@ pub fn filter_audience<'a>(query: &str, people: impl IntoIterator<Item = (Id, [&
         .collect()
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Rts {
-    None,
-    Requested,
-    Awaiting,
-    OnStage,
-}
-
-pub fn rts(f: VoiceFlags) -> Rts {
-    match (f.suppress, f.hand.is_some()) {
-        (true, true) => Rts::Requested,
-        (false, true) => Rts::Awaiting,
-        (false, false) => Rts::OnStage,
-        (true, false) => Rts::None,
-    }
-}
-
 fn flags(u: Id) -> VoiceFlags {
     crate::ui::voice_panel::flags(u)
 }
@@ -87,32 +64,12 @@ fn perms(app: &PhoenixApp, ch: &Channel) -> u64 {
     app.backend.channel_permissions(ch.id).unwrap_or_else(|| ch.guild.map_or(0, |g| app.backend.guild_permissions(g)))
 }
 
-pub fn has_all(perms: u64, bits: u64) -> bool {
-    perms & ADMINISTRATOR != 0 || perms & bits == bits
-}
-
 pub fn can_mute(app: &PhoenixApp, ch: &Channel) -> bool {
     has_all(perms(app, ch), MUTE_MEMBERS)
 }
 
 pub fn is_moderator(app: &PhoenixApp, ch: &Channel) -> bool {
     has_all(perms(app, ch), STAGE_MODERATOR)
-}
-
-pub fn can_manage_requests(perms: u64) -> bool {
-    perms & ADMINISTRATOR != 0 || perms & (MANAGE_CHANNELS | MANAGE_ROLES) != 0
-}
-
-pub fn everyone_can_request(everyone: u64) -> bool {
-    everyone & REQUEST_TO_SPEAK == REQUEST_TO_SPEAK
-}
-
-pub fn toggled_overwrite(allow: u64, deny: u64, perm: u64, on: bool) -> (u64, u64) {
-    if on { (allow | perm, deny & !perm) } else { (allow & !perm, deny | perm) }
-}
-
-pub fn notify_by_default(member_count: Option<u32>) -> bool {
-    member_count.is_some_and(|n| n <= NOTIFY_MEMBER_LIMIT)
 }
 
 fn can_request(app: &PhoenixApp, ch: &Channel) -> bool {
@@ -130,16 +87,6 @@ pub fn audience(app: &PhoenixApp, ch: &Channel) -> Vec<Id> {
         .copied()
         .filter(|u| rts(flags(*u)) != Rts::OnStage)
         .map(|u| (crate::ui::call_view::name_key(&crate::ui::sidebar::voice_user_name(app, u), u), u.0))
-        .collect();
-    v.sort();
-    v.into_iter().map(|(_, u)| Id(u)).collect()
-}
-
-pub fn request_order(users: &[(Id, VoiceFlags)]) -> Vec<Id> {
-    let mut v: Vec<(i64, u64)> = users
-        .iter()
-        .filter(|(_, f)| matches!(rts(*f), Rts::Requested | Rts::Awaiting))
-        .map(|(u, f)| (f.hand.unwrap_or_default(), u.0))
         .collect();
     v.sort();
     v.into_iter().map(|(_, u)| Id(u)).collect()
