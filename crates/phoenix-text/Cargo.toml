@@ -11,7 +11,7 @@ path = "src/lib.rs"
 [dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.12" }
 gpui-component = "0.10.0"
-brotli-decompressor = "4"
+brotli-decompressor = "6"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 flate2 = "1"
 futures = "0.3"

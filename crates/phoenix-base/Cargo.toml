@@ -11,7 +11,7 @@ path = "src/lib.rs"
 [dependencies]
 phoenix-api = { path = "../phoenix-api" }
 memchr = "2"
-brotli-decompressor = "4"
+brotli-decompressor = "6"
 flate2 = "1"
 parking_lot = "0.13"
 regex = "1"
