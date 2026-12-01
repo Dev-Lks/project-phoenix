@@ -15,24 +15,7 @@ use crate::{
 
 pub const PINNED: u64 = 1 << 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Place {
-    ContextMenu,
-    Toolbar,
-    Sidebar,
-    ForumToolbar,
-}
-
-impl Place {
-    pub fn location(self) -> &'static str {
-        match self {
-            Place::ContextMenu => "Context Menu",
-            Place::Toolbar => "Toolbar Overflow",
-            Place::Sidebar => "Sidebar Overflow",
-            Place::ForumToolbar => "Forum Toolbar",
-        }
-    }
-}
+pub use phoenix_forum_ui::thread_menu::Place;
 
 pub fn archive_edit(lock: bool) -> ThreadEdit {
     ThreadEdit { archived: Some(true), locked: lock.then_some(true), ..Default::default() }
@@ -59,11 +42,6 @@ pub fn pin_edit(flags: u64, archived: bool, pin: bool) -> ThreadEdit {
 pub fn mute_patch(window: i64, now: chrono::DateTime<chrono::Utc>) -> ThreadMemberPatch {
     let end_time = (window > 0).then(|| (now + chrono::Duration::seconds(window)).to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
     ThreadMemberPatch::MuteFor { window, end_time }
-}
-
-pub fn can_manage(app: &PhoenixApp, thread: Id) -> bool {
-    let guild = app.channels.get(&thread).and_then(|c| c.guild).or_else(|| app.nav.find_thread(thread).and_then(|c| c.guild)).or(app.sel.guild);
-    guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 34))
 }
 
 impl PhoenixApp {
