@@ -277,7 +277,7 @@ pub fn group_header<H: MembersHost>(app: &H, g: Id, id: &str, count: u32) -> Any
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(c(Palette::TEXT_MUTED))
                 .when_some(icon, |d, url| d.child(gpui::img(url).flex_none().size(z(16.)).mr(z(4.))))
-                .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(SharedString::from(name.trim().to_string())))
+                .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child({ let t = name.trim(); if t.len() == name.len() { SharedString::from(name) } else { SharedString::from(t.to_owned()) } }))
                 .child(div().flex_none().whitespace_nowrap().child(SharedString::from(format!("\u{a0}— {count}")))),
         )
         .id(SharedString::from(format!("member-group-{id}")))

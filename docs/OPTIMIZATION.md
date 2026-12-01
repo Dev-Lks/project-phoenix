@@ -221,3 +221,33 @@ La liste des salons et la liste des membres sont des `list` GPUI (seules les lig
 - `discord-phoenix` et l'example `frames` utilisent `mimalloc::MiMalloc` (`default-features = false`, 2 crates de plus : `mimalloc`, `libmimalloc-sys`). Le réglage glibc `mallopt(M_ARENA_MAX, 2)` de `main.rs` est retiré, il ne s'applique plus.
 - Profils Cargo : déjà au maximum utile. `[profile.dev.package."*"]` opt-level 2 sans debug, `[profile.dev]` debug line-tables-only, `dev-fast` (Cranelift, voir DEV_LOOP.md), release LTO fat + codegen-units 1 + panic abort + strip. Rien d'autre retenu sans mesure.
 - Mesure A/B à faire au repos : `~/.cache/frames-system-1d3f20373` (System, int-bin 1d3f20373) contre `int-bin/frames` après merge, même commande hors écran (Xvfb), p50/p95 et RSS.
+
+## Dépendances lourdes et coûts par frame (01/12)
+
+Mesure : `cargo check -p phoenix-app --bin discord-phoenix --timings` sur une cible vide dédiée (`phoenix-nice`, 2 jobs) : 993 unités, 17 min 09 s, 2 027 s cumulées. `check` plutôt que `build` faute de place sur /home (6 Go libres, la cible a pris 2,5 Go).
+
+| Unité | Temps | Origine | Allègement possible |
+|---|---|---|---|
+| audiopus_sys 0.1.8 (build script) | 90 s | phoenix-voice → audiopus | compile libopus depuis les sources car `libopus-dev` (.pc) n'est pas installé ; avec le paquet, pkg-config lie la lib système. Changement d'empaquetage, pas de code |
+| syn 2 + syn 3 | 50 + 49 s | syn 3 tiré par async-recursion (zbus 5, fork gpui) | aucun côté Phoenix |
+| zbus_macros 4 / 5 / 6 | 26 + 47 + 23 s | 4 : keyring (async-secret-service) ; 5 : gpui (ashpd, accesskit) ; 6 : notify-rust | 3 versions de zbus. Passer keyring sur zbus 5 demande keyring 4 (API différente, stockage du jeton : à tester à part) |
+| zstd-sys (build script) | 46 s | phoenix-api → zstd-safe (`default-features = false` déjà) | même cas que libopus : `libzstd-dev` + feature `pkg-config` |
+| derive_more, strum, schemars, gpui-pre-macros, html5ever | 17 à 39 s chacun | fork gpui / gpui-component | à traiter dans le fork, pas ici |
+| serde-saphyr | 22 s | rust-i18n (macro, lecture des YAML à la compilation) | aucun |
+
+Dépendances directes : déjà réduites par le lot deps-trim (reqwest, chrono, image, tokio-tungstenite, zstd-safe en `default-features = false`). Les dernières sans réglage (`futures`, `regex`, `serde_json`, `notify-rust`) n'économisent rien : les mêmes features sont déjà tirées par gpui ou phoenix-voice. Aucun changement Cargo retenu.
+
+Coûts par frame relevés dans le rendu (environ 30 lignes de message, 40 membres) :
+
+| Fichier:ligne | Coût | État |
+|---|---|---|
+| `phoenix-app/src/ui/chat.rs` (auteur de la réponse) | `format!` + 2 `to_string()` par ligne de réponse | corrigé : allocation seulement pour le préfixe « @ » |
+| `phoenix-members-ui/src/view.rs` (en-tête de groupe) | `trim().to_string()` par en-tête | corrigé : nom déplacé sans copie s'il n'a pas d'espaces |
+| `phoenix-app/src/ui/chat.rs:1155` | `markdown::parse` + `preview_with_mentions` chaque frame quand la cible de la réponse n'est pas chargée | à faire : cache par id de message (comme `HEIGHTS` de `chat/rows.rs`) |
+| `phoenix-app/src/ui/chat.rs:1048`, `phoenix-chat-ui/src/row.rs:230` | mode compact : clone de tout le `RichText`, 2 mesures de texte, `format!` | à faire : cache par (id, débordement) |
+| `phoenix-app/src/app/members.rs:180` | `member_user` clone un `User` complet, 1 à 2 fois par ligne | à faire |
+| `phoenix-app/src/ui/chat.rs:1003` | `author_role_style` / `author_role_dot` : 3 à 4 parcours des rôles par ligne | à faire : cache (guild, user) |
+| `phoenix-app/src/ui/chat.rs:1149` | parcours des 64 derniers messages pour le pseudo de l'auteur cité | à faire |
+| `phoenix-app/src/ui/server_bar.rs:20` | rail reconstruit à chaque rendu (HashSet, Vec par dossier, `find` O(serveurs × dossiers)) | à faire : invalider sur changement de serveurs ou de dossiers |
+| `phoenix-nav-ui/src/sidebar_list.rs:36` | tri des utilisateurs vocaux : `to_lowercase` + `id.to_string()` par clé | non fait : clé numérique possible, mais l'ordre change si deux noms égaux ont des ids de longueurs différentes |
+| `phoenix-members-ui/src/view.rs:262` | `group_name` parcourt deux fois les rôles par en-tête | à faire |
