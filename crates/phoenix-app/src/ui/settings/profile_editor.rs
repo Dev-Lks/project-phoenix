@@ -1,25 +1,18 @@
-use gpui::{
-    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
-    div, img, prelude::*, px,
-};
-use gpui_component::input::{Input, InputState, Textarea, TextareaState};
+use gpui::{AnyElement, Context, Div, FontWeight, ParentElement, SharedString, Styled, Window, div};
 
 use super::Page;
 use crate::{
     app::PhoenixApp,
     model::Id,
     presence::Profile,
-    theme::{c, generated::idx, tok, z},
-    ui::{
-        avatar,
-        controls::{self, BtnKind},
-    },
+    theme::z,
 };
 
 type Cx<'a> = Context<'a, PhoenixApp>;
 
 pub use phoenix_settings_ui::editor::{Draft, EditorState, diff};
 pub use phoenix_profile_ui::editor::*;
+pub use phoenix_profile_ui::editor_view::EditorHost;
 
 pub fn on_escape(s: &mut super::SettingsState) -> bool {
     if let Some(e) = s.profile.as_mut()
@@ -216,725 +209,80 @@ fn save(app: &mut PhoenixApp, cx: &mut Cx) {
     .detach();
 }
 
-fn pick_image(banner: bool, cx: &mut Cx) {
-    let rx = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
-    cx.spawn(async move |this, cx| {
-        if let Ok(Ok(Some(mut paths))) = rx.await
-            && let Some(p) = paths.pop()
+impl EditorHost for PhoenixApp {
+    fn editor(&self) -> Option<&EditorState> {
+        self.settings.as_ref()?.profile.as_ref()
+    }
+    fn editor_mut(&mut self) -> Option<&mut EditorState> {
+        ed(self)
+    }
+    fn editor_init(&mut self, cx: &mut Cx) {
+        let orig = original_for(self, None, None);
+        if let Some(s) = self.settings.as_mut()
+            && s.profile.is_none()
         {
-            let _ = this.update(cx, |this, cx| {
-                if let Some(e) = ed(this) {
-                    if banner {
-                        e.banner = Some(p);
-                    } else {
-                        e.avatar = Some(p);
-                    }
-                }
-                cx.notify();
-            });
+            let mut e = EditorState::new(None);
+            e.original = orig;
+            s.profile = Some(e);
         }
-    })
-    .detach();
-}
-
-fn ensure_inputs(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) {
-    let Some(e) = app.settings.as_ref().and_then(|s| s.profile.as_ref()) else { return };
-    if !e.rebuild {
-        return;
-    }
-    cx.defer_in(window, |a, window, cx| {
-        let Some(e) = ed(a) else { return };
-        if !e.rebuild {
-            return;
-        }
-        let o = e.original.clone();
-        let name = cx.new(|cx| InputState::new(window, cx).default_value(o.name.clone()));
-        let hint = if e.scope.is_some() { crate::t!("pe.server_pronouns") } else { crate::t!("pe.add_pronouns") };
-        let pronouns = cx.new(|cx| InputState::new(window, cx).placeholder(hint).default_value(o.pronouns.clone()));
-        let bio = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 10).default_value(o.bio.clone()));
-        let subs = vec![cx.observe(&name, |_, _, cx| cx.notify()), cx.observe(&pronouns, |_, _, cx| cx.notify()), cx.observe(&bio, |_, _, cx| cx.notify())];
-        let Some(e) = ed(a) else { return };
-        e.name = Some(name);
-        e.pronouns = Some(pronouns);
-        e.bio = Some(bio);
-        e.subs = subs;
-        e.rebuild = false;
+        fetch(self, cx);
         cx.notify();
-    });
-}
-
-fn scope_name(app: &PhoenixApp, scope: Option<Id>) -> SharedString {
-    match scope.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
-        Some(g) => g.name.clone(),
-        None => crate::t!("sp.pf.main"),
     }
-}
-
-fn styles_panel(app: &PhoenixApp, e: &EditorState, modal: Option<crate::ui::profile::ModalBox>, cx: &mut Cx) -> Div {
-    let nitro = app.backend.has_premium();
-    let locked = !nitro;
-    let me = &app.me;
-    let header = div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .px(z(8.))
-        .py(z(4.))
-        .gap(z(4.))
-        .border_b_1()
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .when(modal.is_some(), |d| d.flex_row_reverse())
-        .when(modal.is_some(), |d| {
-            d.child(
-                div()
-                    .id("pe-hide-styles")
-                    .size(z(32.))
-                    .flex_none()
-                    .rounded(z(8.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
-                    .child(gpui::svg().path(crate::icons::path("double-chevron-right")).size(z(16.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))))
-                    .tooltip(crate::ui::tooltip::tip(crate::t!("pe.hide_styles")))
-                    .on_click(cx.listener(|a, _, _, cx| {
-                        if let Some(e) = ed(a) {
-                            e.collapsed = true;
-                            e.slide = Some(std::time::Instant::now());
-                            e.switcher_open = false;
-                        }
-                        cx.notify();
-                    })),
-            )
-        })
-        .child(
-            div().py(z(4.)).child(
-                div()
-                    .id("pe-scope")
-                    .flex()
-                    .items_center()
-                    .gap(z(4.))
-                    .pt(z(8.))
-                    .pr(z(4.))
-                    .pb(z(4.))
-                    .pl(z(8.))
-                    .rounded(z(8.))
-                    .cursor_pointer()
-                    .when(e.switcher_open, |d| d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-                    .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
-                    .text_size(z(16.))
-                    .line_height(z(20.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(c(tok(idx::TEXT_STRONG)))
-                    .children(e.scope.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| {
-                        div().flex_none().rounded(z(4.)).overflow_hidden().child(crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 20.))
-                    }))
-                    .child(div().max_w(z(150.)).truncate().child(scope_name(app, e.scope)))
-                    .child(
-                        gpui::svg()
-                            .path(crate::icons::path("chevron"))
-                            .size(z(16.))
-                            .text_color(c(tok(idx::ICON_STRONG)))
-                            .when(e.switcher_open, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI)))),
-                    )
-                    .on_click(cx.listener(|a, _, _, cx| {
-                        if let Some(e) = ed(a) {
-                            e.switcher_open = !e.switcher_open;
-                        }
-                        cx.notify();
-                    })),
-            ),
-        );
-
-    let group = |label: Div, body: AnyElement| div().flex().flex_col().gap(z(8.)).child(label).child(body);
-    let avatar_preview: AnyElement = match &e.avatar {
-        Some(p) => img(p.clone()).size(px(72.)).rounded_full().into_any_element(),
-        None => avatar(Some(me), 72.),
-    };
-    let banner_bg = e.theme.map(|t| t.0).or(e.profile.as_ref().and_then(|p| p.accent)).unwrap_or(0x5865F2);
-    let banner_tile: AnyElement = match (&e.banner, e.profile.as_ref().and_then(|p| p.banner.clone())) {
-        (Some(p), _) => img(p.clone()).size_full().into_any_element(),
-        (None, Some(url)) => img(url).size_full().object_fit(gpui::ObjectFit::Cover).into_any_element(),
-        (None, None) => plus_icon(24.).into_any_element(),
-    };
-    let swatch = |i: u8, col: u32| {
-        div()
-            .id(SharedString::from(format!("pe-sw-{i}")))
-            .size(z(24.))
-            .rounded(z(8.))
-            .border_2()
-            .border_color(gpui::white())
-            .bg(hex(col))
-            .cursor_pointer()
-            .on_click(cx.listener(move |a, _, _, cx| {
-                if !a.backend.has_premium() {
-                    return;
-                }
-                if let Some(e) = ed(a) {
-                    e.palette = if e.palette == Some(i) { None } else { Some(i) };
-                }
-                cx.notify();
-            }))
-    };
-    let theme = e.theme.unwrap_or((banner_bg, banner_bg));
-    let theme_tile = div()
-        .relative()
-        .w(z(100.))
-        .h(z(100.))
-        .flex_none()
-        .rounded(z(8.))
-        .overflow_hidden()
-        .bg(gpui::linear_gradient(180., gpui::linear_color_stop(hex(theme.0), 0.), gpui::linear_color_stop(hex(theme.1), 1.)))
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_between()
-        .py(z(4.))
-        .child(swatch(0, theme.0))
-        .child(swatch(1, theme.1))
-        .when(locked, |d| d.opacity(0.5));
-    let palette = e.palette.map(|which| {
-        div().flex().flex_wrap().gap(z(6.)).children(SWATCHES.iter().map(|&col| {
-            div()
-                .id(SharedString::from(format!("pe-pal-{col:06x}")))
-                .size(z(24.))
-                .rounded(z(8.))
-                .bg(hex(col))
-                .cursor_pointer()
-                .when((if which == 0 { theme.0 } else { theme.1 }) == col, |d| d.border_2().border_color(gpui::white()))
-                .on_click(cx.listener(move |a, _, _, cx| {
-                    if let Some(e) = ed(a) {
-                        let (mut p, mut s) = e.theme.unwrap_or((col, col));
-                        if which == 0 {
-                            p = col
-                        } else {
-                            s = col
-                        }
-                        e.theme = Some((p, s));
-                    }
-                    cx.notify();
-                }))
-        }))
-    });
-    let plate = nameplate_url(app, e).map(|u| {
-        div().absolute().top_0().left_0().size_full().rounded(z(8.)).overflow_hidden().child(img(u).absolute().top_0().right_0().h_full().w(z(48. * 213. / 40.)).opacity(0.6))
-    });
-    let nameplate = div().relative().flex().items_center().justify_between().w_full().px(z(8.)).children(plate).child(
-        div().flex().items_center().gap(z(8.)).child(avatar(Some(me), 32.)).child(div().w(z(110.)).h(z(10.)).rounded_full().bg(c(tok(idx::BACKGROUND_MOD_STRONG)))),
-    );
-    let content = div()
-        .flex()
-        .flex_col()
-        .gap(z(24.))
-        .p(z(16.))
-        .child(group(group_label("sp.pf.nameplate", false), tile("nameplate", 208., 42., false).child(nameplate.child(plus_icon(20.))).on_click(cx.listener(|a, _, _, cx| super::collectible_picker::open(a, super::collectibles::Kind::Nameplate, cx))).into_any_element()))
-        .child(group(
-            group_label("sp.pf.avatar", false),
-            div()
-                .flex()
-                .gap(z(8.))
-                .child(tile("avatar", 100., 100., false).child(avatar_preview).on_click(cx.listener(|_, _, _, cx| pick_image(false, cx))))
-                .child(tile("decoration", 100., 100., false).map(|t| match decoration_url(e) {
-                    Some(d) => t.child(div().relative().size(z(72.)).child(avatar(Some(me), 72.)).child(img(d).absolute().size(z(86.4)).left(z(-7.2)).top(z(-7.2)))),
-                    None => t.child(plus_icon(24.)),
-                }).on_click(cx.listener(|a, _, _, cx| super::collectible_picker::open(a, super::collectibles::Kind::Decoration, cx))))
-                .into_any_element(),
-        ))
-        .child(group(
-            group_label("sp.pf.name_style", true),
-            tile("name-style", 208., 42., locked)
-                .child(crate::fonts::styled_name(div().text_size(z(24.)).line_height(z(32.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))), Some(me), true).child(crate::fonts::name_text(if e.original.name.is_empty() { me.display_name.clone() } else { SharedString::from(e.original.name.clone()) }, Some(me), 24.)))
-                .into_any_element(),
-        ))
-        .child(group(
-            group_label("sp.pf.theme", true),
-            div()
-                .flex()
-                .flex_col()
-                .gap(z(8.))
-                .child(
-                    div().flex().gap(z(8.)).child(theme_tile).child(tile("banner", 100., 100., locked).child(banner_tile).on_click(cx.listener(|a, _, _, cx| {
-                        if a.backend.has_premium() {
-                            pick_image(true, cx)
-                        }
-                    }))),
-                )
-                .children(palette)
-                .into_any_element(),
-        ))
-        .child(group(
-            group_label("sp.pf.effect", false),
-            div()
-                .flex()
-                .gap(z(8.))
-                .child(tile("effect", 100., 100., false).child(plus_icon(24.)).on_click(cx.listener(|a, _, _, cx| super::collectible_picker::open(a, super::collectibles::Kind::Effect, cx))))
-                .child(tile("frame", 100., 100., false).child(plus_icon(24.)).on_click(cx.listener(|a, _, _, cx| super::collectible_picker::open(a, super::collectibles::Kind::Frame, cx))))
-                .into_any_element(),
-        ));
-    let panel = match modal {
-        Some(mb) => div()
-            .w(px(mb.panel))
-            .pt(z(mb.system_bar))
-            .bg(c(tok(idx::MODAL_BACKGROUND)))
-            .rounded_l(z((mb.radius - 1.).max(0.)))
-            .when(mb.border_block, |d| d.border_t_1().border_b_1())
-            .border_l_1()
-            .border_color(c(tok(idx::BORDER_NORMAL)))
-            .child(div().absolute().top_0().bottom_0().right_0().w(px(1.)).bg(c(tok(idx::BORDER_SUBTLE)))),
-        None => div().w(z(242.)).pt(z(32.)).bg(c(tok(idx::BACKGROUND_BASE_LOWEST))).border_l_1().border_r_1().border_color(c(tok(idx::BORDER_SUBTLE))),
-    };
-    panel
-        .relative()
-        .h_full()
-        .flex_none()
-        .flex()
-        .flex_col()
-        .overflow_hidden()
-        .child(header)
-        .child(div().id("pe-styles").flex_1().min_h_0().overflow_y_scroll().children((e.scope.is_some() && !e.notice_hidden).then(|| {
-            let notice = div()
-                .flex()
-                .p(z(8.))
-                .rounded(z(8.))
-                .border_1()
-                .border_color(c(tok(idx::ICON_FEEDBACK_INFO)))
-                .bg(c(tok(idx::BACKGROUND_FEEDBACK_MOD_INFO)))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .whitespace_normal()
-                        .text_size(z(14.))
-                        .line_height(z(18.))
-                        .text_color(c(tok(idx::TEXT_DEFAULT)))
-                        .child(crate::t!("sp.pf.server_notice")),
-                )
-                .child(
-                    div()
-                        .id("pe-notice-x")
-                        .flex_none()
-                        .size(z(24.))
-                        .mt(z(-2.))
-                        .mr(z(-2.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .cursor_pointer()
-                        .text_color(c(tok(idx::ICON_SUBTLE)))
-                        .hover(|s| s.text_color(c(tok(idx::ICON_STRONG))))
-                        .child(gpui::svg().path(crate::icons::path("close")).size(z(20.)).text_color(c(tok(idx::ICON_SUBTLE))))
-                        .on_click(cx.listener(|a, _, _, cx| {
-                            if let Some(e) = ed(a) {
-                                e.notice_hidden = true;
-                            }
-                            cx.notify();
-                        })),
-                );
-            div().px(z(16.)).pt(z(16.)).child(notice)
-        })).child(content))
-}
-
-fn switcher(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Div {
-    let row = |id: SharedString, icon: AnyElement, name: SharedString, sub: Option<SharedString>, sel: bool| {
-        div()
-            .id(id)
-            .flex()
-            .items_center()
-            .flex_none()
-            .min_h(z(40.))
-            .p(z(4.))
-            .pl(z(8.))
-            .rounded(z(4.))
-            .cursor_pointer()
-            .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-            .child(div().flex_none().size(z(32.)).ml(z(-8.)).flex().items_center().justify_center().child(icon))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(div().truncate().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).child(name))
-                    .children(sub.map(|s| div().truncate().text_size(z(12.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_MUTED))).child(s))),
-            )
-            .when(sel, |d| d.child(div().flex_none().px(z(4.)).child(gpui::svg().path(crate::icons::path("check")).size(z(20.)).text_color(c(tok(idx::ICON_STRONG))))))
-    };
-    let main = row(
-        "pe-scope-main".into(),
-        gpui::svg().path(crate::icons::path("discord-logo")).size(z(20.)).text_color(c(tok(idx::ICON_STRONG))).into_any_element(),
-        crate::t!("sp.pf.main"),
-        None,
-        e.scope.is_none(),
-    )
-    .on_click(cx.listener(|a, _, _, cx| switch_scope(a, None, cx)));
-    let guilds = app.guilds.iter().map(|g| {
-        let gid = g.id;
-        row(
-            format!("pe-scope-{}", g.id.0).into(),
-            crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 20.).into_any_element(),
-            g.name.clone(),
-            Some(app.me.display_name.clone()),
-            e.scope == Some(gid),
-        )
-        .on_click(cx.listener(move |a, _, _, cx| switch_scope(a, Some(gid), cx)))
-    });
-    div()
-        .absolute()
-        .top(z(80.))
-        .left(z(9.))
-        .w(z(264.))
-        .max_h(z(221.))
-        .p(z(4.))
-        .rounded(z(8.))
-        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGHER)))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .shadow(vec![gpui::BoxShadow { color: c(tok(idx::OPACITY_BLACK_16)), offset: gpui::point(z(0.), z(2.)), blur_radius: z(8.), spread_radius: z(0.), inset: false }])
-        .child(div().id("pe-scope-list").max_h(z(212.)).overflow_y_scroll().flex().flex_col().child(main).children(guilds))
-}
-
-fn card(app: &PhoenixApp, e: &EditorState, bio_focused: bool, cx: &mut Cx) -> Div {
-    let me = &app.me;
-    let banner_col = e.theme.map(|t| t.0).or(e.profile.as_ref().and_then(|p| p.accent)).unwrap_or(0x5865F2);
-    let banner: AnyElement = match (&e.banner, e.profile.as_ref().and_then(|p| p.banner.clone())) {
-        (Some(p), _) => img(p.clone()).w_full().h(z(140.)).into_any_element(),
-        (None, Some(url)) => img(url).w_full().h(z(140.)).into_any_element(),
-        _ => div().w_full().h(z(140.)).bg(hex(banner_col)).into_any_element(),
-    };
-    let ring = match e.theme {
-        Some(t) => hex(mix(t.0, 0, 0.6)),
-        None => c(tok(idx::BACKGROUND_SURFACE_HIGH)),
-    };
-    let av: AnyElement = match &e.avatar {
-        Some(p) => img(p.clone()).size(px(112.)).rounded_full().into_any_element(),
-        None => crate::ui::avatar_with_status(Some(me), 112., app.presence_of(me.id), ring).into_any_element(),
-    };
-    let themed = e.theme.is_some();
-    let card_layers: Vec<Div> = match e.theme {
-        Some(t) => vec![
-            div().absolute().top_0().left_0().right_0().h(z(140.)).bg(hex(t.0)),
-            div()
-                .absolute()
-                .top(z(140.))
-                .left_0()
-                .right_0()
-                .bottom_0()
-                .bg(gpui::linear_gradient(180., gpui::linear_color_stop(hex(t.0), 0.), gpui::linear_color_stop(hex(t.1), 1.))),
-            div().absolute().inset_0().bg(gpui::hsla(0., 0., 0., 0.6)),
-        ],
-        None => vec![div().absolute().inset_0().bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))],
-    };
-    let strong = if themed { white(0.96) } else { c(tok(idx::TEXT_STRONG)) };
-    let heading = if themed { white(0.88) } else { c(tok(idx::TEXT_SUBTLE)) };
-    let name: AnyElement = match &e.name {
-        Some(i) => Input::new(i).appearance(false).bordered(false).text_size(z(24.)).font_weight(FontWeight::SEMIBOLD).into_any_element(),
-        None => SharedString::from(e.original.name.clone()).into_any_element(),
-    };
-    let pronouns: AnyElement = match &e.pronouns {
-        Some(i) => div().w(z(if e.scope.is_some() { 201. } else { 134. })).child(Input::new(i).appearance(false).bordered(false).px(z(5.)).text_size(z(14.)).line_height(z(18.))).into_any_element(),
-        None => SharedString::from(e.original.pronouns.clone()).into_any_element(),
-    };
-    let bio_text: SharedString = e.bio.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_else(|| e.original.bio.clone()).into();
-    let bio: AnyElement = match &e.bio {
-        Some(i) if bio_focused || bio_text.is_empty() => Textarea::new(i).appearance(false).bordered(false).into_any_element(),
-        Some(i) => {
-            let fh = gpui::Focusable::focus_handle(i.read(cx), cx);
-            div()
-                .id("pe-bio-preview")
-                .cursor_text()
-                .on_click(move |_, window, cx| window.focus(&fh, cx))
-                .child(bio_markup(bio_text))
-                .into_any_element()
-        }
-        None => bio_markup(bio_text).into_any_element(),
-    };
-    let created = e.profile.as_ref().map(|p| p.created).unwrap_or_else(|| crate::presence::snowflake_time(me.id.0));
-    let sec_btn = |id: &str, icon: &str| {
-        div()
-            .id(SharedString::from(format!("pe-btn-{id}")))
-            .size(z(31.))
-            .rounded(z(8.))
-            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(gpui::svg().path(crate::icons::path(icon)).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-    };
-    let body = div()
-        .flex()
-        .flex_col()
-        .gap(z(24.))
-        .pt(z(4.))
-        .pr(z(24.))
-        .pb(z(32.))
-        .pl(z(32.))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(inline_field(
-                    crate::fonts::styled_name(div().text_size(z(24.)).line_height(z(32.)).font_weight(FontWeight::SEMIBOLD).text_color(strong), Some(me), true)
-                        .child(name)
-                        .into_any_element(),
-                ))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(z(6.))
-                        .h(z(32.))
-                        .mt(z(4.))
-                        .text_size(z(14.))
-                        .line_height(z(18.))
-                        .text_color(strong)
-                        .child(me.name.clone())
-                        .child(div().size(z(4.)).mx(z(1.)).rounded_full().bg(strong))
-                        .child(div().flex_none().rounded(z(8.)).hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))).italic().child(pronouns)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(z(6.))
-                        .mt(z(11.))
-                        .when_some(me.tag.clone(), |d, t| d.child(tag_select(t, strong)))
-                        .when_some(badges_row(e.profile.as_ref()), |d, b| d.child(b)),
-                ),
-        )
-        .child(
-            div()
-                .flex()
-                .gap(z(8.))
-                .child(
-                    controls::button_icon("pe-msg", "chat", crate::t!("pe.send_message"), BtnKind::Primary)
-                        .h(z(31.))
-                        .min_w(z(0.))
-                        .px(z(11.))
-                        .text_size(z(14.))
-                        .line_height(z(18.))
-                        .opacity(0.5)
-                        .when_some(e.theme, |b, t| b.bg(hex(gradient_button_color(t.0)))),
-                )
-                .child(sec_btn("shop", "shop"))
-                .child(sec_btn("more", "chat/more")),
-        )
-        .child(bio_section(e.scope.is_some(), heading, inline_field(div().mt(z(-8.)).pt(z(5.)).pb(z(4.)).text_size(z(14.)).line_height(z(18.)).text_color(strong).child(bio).into_any_element())))
-        .map(|d| match e.profile.as_ref() {
-            Some(p) => d.child(crate::ui::profile::member_since_section(app, p, e.scope)),
-            None => d.child(section(
-                "pe.member_since",
-                heading,
-                div().text_size(z(14.)).line_height(z(18.)).text_color(strong).child(crate::presence::format_date(created)),
-            )),
-        })
-        .children(crate::ui::profile::roles_section(app, e.scope, me.id, cx))
-        .child(section(
-            "pe.connections",
-            heading,
-            div()
-                .flex()
-                .items_center()
-                .gap(z(2.))
-                .text_size(z(12.))
-                .line_height(z(16.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(if themed { white(0.76) } else { c(tok(idx::TEXT_MUTED)) })
-                .child(gpui::svg().path(crate::icons::path("plus")).size(z(18.)).text_color(if themed { white(0.76) } else { c(tok(idx::TEXT_MUTED)) }))
-                .child(crate::t!("pe.add_connection")),
-        ))
-        .when(crate::ui::profile_note::shown(crate::ui::profile_note::Surface::FullProfile, true, false, app.prefs.local.streamer_hides_info()), |d| {
-            d.child(section(
-            "pe.note",
-            heading,
-            div()
-                .mt(z(-4.))
-                .ml(z(-7.))
-                .px(z(7.))
-                .rounded(z(8.))
-                .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
-                .text_size(z(14.))
-                .line_height(z(18.))
-                .map(|d| match e.profile.as_ref().map(|p| p.note.clone()).filter(|n| !n.is_empty()) {
-                    Some(n) => d.text_color(strong).child(n),
-                    None => d.text_color(if themed { white(0.6) } else { c(tok(idx::TEXT_MUTED)) }).child(crate::t!("profile.note_placeholder")),
-                }),
-            ))
-        });
-    let effect = applied(app, e, super::collectibles::Kind::Effect, cx).and_then(|c| crate::ui::profile_fx::effect(app, &c, 400., cx));
-    let frame = applied(app, e, super::collectibles::Kind::Frame, cx).and_then(|c| c.frame);
-    let inner = div()
-        .w(z(400.))
-        .h_full()
-        .flex_none()
-        .flex()
-        .flex_col()
-        .rounded_tl(z(16.))
-        .rounded_tr(z(16.))
-        .relative()
-        .overflow_hidden()
-        .children(card_layers)
-        .shadow_md()
-        .child(
-            div()
-                .relative()
-                .h(z(220.))
-                .flex_none()
-                .child(div().id("pe-banner").group("pe-banner").relative().child(banner).child(
-                    div().absolute().top(z(8.)).right(z(8.)).opacity(0.).group_hover("pe-banner", |s| s.opacity(1.)).child(overlay_button("banner", "pen").on_click(cx.listener(|a, _, _, cx| {
-                        if a.backend.has_premium() {
-                            pick_image(true, cx)
-                        }
-                    }))),
-                ))
-                .child(
-                    div()
-                        .absolute()
-                        .left(z(32.))
-                        .top(z(80.))
-                        .size(z(120.))
-                        .rounded_full()
-                        .bg(ring)
-                        .group("pe-avatar")
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(av)
-                        .children(decoration_url(e).map(|d| img(d).absolute().size(z(134.4)).left(z(-7.2)).top(z(-7.2))))
-                        .child(
-                            div().absolute().top(z(44.)).left(z(44.)).opacity(0.).group_hover("pe-avatar", |s| s.opacity(1.)).child(overlay_button("avatar", "pen").on_click(cx.listener(|_, _, _, cx| pick_image(false, cx)))),
-                        ),
-                ),
-        )
-        .children(
-            crate::ui::profile_toolbar::status(app, me.id, e.scope, crate::ui::profile_toolbar::Layout::Modal, themed, crate::ui::profile::info(app, me.id, e.scope).custom, cx)
-                .map(|s| div().absolute().left(z(172.)).top(z(132.)).child(s)),
-        )
-        .child(div().id("pe-card-body").flex_1().min_h_0().overflow_y_scroll().child(body))
-        .children(effect);
-    div()
-        .relative()
-        .w(z(400.))
-        .h_full()
-        .flex_none()
-        .flex()
-        .children(frame.as_ref().and_then(|f| crate::ui::profile_fx::frame(f, 400., false, cx)))
-        .child(inner)
-        .children(frame.as_ref().and_then(|f| crate::ui::profile_fx::frame(f, 400., true, cx)))
-}
-
-fn applied(app: &PhoenixApp, e: &EditorState, kind: super::collectibles::Kind, cx: &mut Cx) -> Option<super::collectibles::Collectible> {
-    use super::collectibles::Kind;
-    let sku = match e.equipped.get(kind) {
-        Some(s) => s?,
-        None => match kind {
-            Kind::Effect => e.profile.as_ref()?.effect_sku?,
-            Kind::Frame => e.profile.as_ref()?.frame_sku?,
-            _ => return None,
-        },
-    };
-    applied_item(e, kind, sku).cloned().or_else(|| crate::ui::profile_fx::product(app, sku, cx))
-}
-
-fn nameplate_url(app: &PhoenixApp, e: &EditorState) -> Option<SharedString> {
-    use super::collectibles::Kind;
-    match e.equipped.get(Kind::Nameplate) {
-        Some(Some(sku)) => applied_item(e, Kind::Nameplate, sku)?.preview.clone(),
-        Some(None) => None,
-        None => app.me.nameplate.as_ref().map(|n| n.0.clone()),
+    fn editor_switch_scope(&mut self, scope: Option<Id>, cx: &mut Cx) {
+        switch_scope(self, scope, cx)
     }
-}
-
-fn applied_item(e: &EditorState, kind: super::collectibles::Kind, sku: u64) -> Option<&super::collectibles::Collectible> {
-    let shop = e.shop.as_ref().into_iter().flat_map(|s| s.nitro.iter().chain(&s.shop));
-    e.collectibles.iter().flatten().chain(shop).find(|c| c.sku == sku && c.kind == kind)
-}
-
-fn decoration_url(e: &EditorState) -> Option<SharedString> {
-    use super::collectibles::Kind;
-    match e.equipped.get(Kind::Decoration) {
-        Some(Some(sku)) => applied_item(e, Kind::Decoration, sku)?.preview.clone(),
-        Some(None) => None,
-        None => e.profile.as_ref()?.decoration.clone(),
+    fn editor_reset(&mut self, cx: &mut Cx) {
+        reset(self, cx)
     }
-}
-
-fn tabs(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Div {
-    let themed = e.theme.is_some();
-    let strong = if themed { white(0.96) } else { c(tok(idx::TEXT_STRONG)) };
-    let dim = if themed { white(0.88) } else { c(tok(idx::TEXT_SUBTLE)) };
-    let labels = ["pe.tab.board", "pe.tab.activity", "pe.tab.wishlist"];
-    let bar = div().flex().gap(z(30.)).border_b_1().border_color(c(tok(idx::BORDER_SUBTLE))).children(labels.iter().enumerate().map(|(i, k)| {
-        let sel = e.tab == i;
-        div()
-            .id(SharedString::from(format!("pe-tab-{i}")))
-            .pb(z(16.))
-            .border_b_2()
-            .border_color(if sel { c(tok(idx::INTERACTIVE_TEXT_ACTIVE)) } else { gpui::transparent_black() })
-            .text_size(z(14.))
-            .line_height(z(14.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(if sel { strong } else { dim })
-            .cursor_pointer()
-            .child(crate::t!(*k))
-            .on_click(cx.listener(move |a, _, _, cx| {
-                if let Some(e) = ed(a) {
-                    e.tab = i;
-                }
-                cx.notify();
-            }))
-    }));
-    let wcol = super::profile_widgets::WidgetColors {
-        strong,
-        muted: dim,
-        card: if themed { gpui::hsla(240. / 360., 0.04, 0.61, 0.16) } else { c(tok(idx::BACKGROUND_MOD_SUBTLE)) },
-        more: false,
-    };
-    let board: Vec<Div> = if e.tab == 0 {
-        let gcol = super::game_draft::Colors { strong, muted: dim, card: wcol.card };
-        super::game_draft::render(&e.game_drafts, &gcol, cx).into_iter().chain(e.widgets.iter().map(|w| super::profile_widgets::render(w, &wcol))).collect()
-    } else {
-        Vec::new()
-    };
-    let panel = match e.tab {
-        0 => div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::SEMIBOLD).text_color(dim).child(crate::t!("pe.widgets")))
-            .child(controls::button_icon("pe-add-widget", "plus", crate::t!("pe.add_widget"), BtnKind::Secondary).h(z(31.)).min_w(z(0.)).px(z(11.)).text_size(z(14.)).line_height(z(18.)).on_click(cx.listener(|a, _, _, cx| {
-                super::widget_add::open(a, cx);
-                cx.notify();
-            }))),
-        1 => {
-            let current = current_activity(app, e, crate::ui::profile_voice::Colors { header: strong, strong, subtle: dim, card: wcol.card, themed, popout: false, header_size: 12. }, cx);
-            let recent = (!e.recent.is_empty()).then(|| {
-                super::profile_activity::render(
-                    &e.recent,
-                    true,
-                    &super::profile_activity::Colors { strong, muted: dim, card: wcol.card, link: c(tok(idx::TEXT_LINK)) },
-                )
-            });
-            if current.is_none() && recent.is_none() {
-                div().text_size(z(14.)).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("pe.no_activity"))
-            } else {
-                div().flex().flex_col().gap(z(24.)).children(current).children(recent)
-            }
+    fn editor_save(&mut self, cx: &mut Cx) {
+        save(self, cx)
+    }
+    fn editor_name_text(&self, text: SharedString, size: f32) -> AnyElement {
+        crate::fonts::name_text(text, Some(&self.me), size)
+    }
+    fn open_collectibles(&mut self, kind: super::collectibles::Kind, cx: &mut Cx) {
+        super::collectible_picker::open(self, kind, cx)
+    }
+    fn editor_collectible_picker(&self, cx: &mut Cx) -> Option<AnyElement> {
+        let e = self.editor()?;
+        super::collectible_picker::render(self, e, cx)
+    }
+    fn editor_widget_add(&self, viewport_h: f32, cx: &mut Cx) -> Option<AnyElement> {
+        let e = self.editor()?;
+        super::widget_add::modal(taken_kinds(self, e, cx), viewport_h, super::widget_add::add_draft, cx)
+    }
+    fn editor_game_drafts(&self, strong: gpui::Hsla, muted: gpui::Hsla, card: gpui::Hsla, cx: &mut Cx) -> Vec<Div> {
+        let Some(e) = self.editor() else { return Vec::new() };
+        super::game_draft::render(&e.game_drafts, &super::game_draft::Colors { strong, muted, card }, cx)
+    }
+    fn editor_effect(&self, c: &super::collectibles::Collectible, w: f32, cx: &mut Cx) -> Option<AnyElement> {
+        crate::ui::profile_fx::effect(self, c, w, cx)
+    }
+    fn editor_roles(&self, scope: Option<Id>, cx: &mut Cx) -> Option<Div> {
+        crate::ui::profile::roles_section(self, scope, self.me.id, cx)
+    }
+    fn editor_status(&self, scope: Option<Id>, themed: bool, cx: &mut Cx) -> Option<AnyElement> {
+        let me = self.me.id;
+        crate::ui::profile_toolbar::status(self, me, scope, crate::ui::profile_toolbar::Layout::Modal, themed, crate::ui::profile::info(self, me, scope).custom, cx)
+    }
+    fn editor_current_activity(&self, scope: Option<Id>, col: crate::ui::profile_voice::Colors, cx: &mut Cx) -> Option<Div> {
+        current_activity(self, scope, col, cx)
+    }
+    fn streamer_hides_info(&self) -> bool {
+        self.prefs.local.streamer_hides_info()
+    }
+    fn close_settings(&mut self) {
+        self.settings = None;
+    }
+    fn close_profile_page(&mut self) {
+        if let Some(s) = self.settings.as_mut() {
+            s.profile = None;
+            s.page = Page::MyAccount;
         }
-        _ => {
-            let board = crate::ui::profile_board::get(app, app.me.id, cx);
-            crate::ui::profile::wishlist_panel(app, app.me.id, &board.wishlist, cx)
-        }
-    };
-    div()
-        .flex_1()
-        .min_w_0()
-        .flex()
-        .flex_col()
-        .pt(z(20.))
-        .child(div().pl(z(32.)).pr(z(16.)).child(bar))
-        .child(div().pt(z(17.)).pl(z(32.)).pr(z(16.)).flex().flex_col().gap(z(12.)).child(panel).children(board))
+    }
+    fn unsaved_block() -> bool {
+        crate::ui::unsaved::block()
+    }
 }
 
 fn taken_kinds(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Vec<&'static str> {
@@ -942,9 +290,9 @@ fn taken_kinds(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Vec<&'static s
     e.game_drafts.iter().map(|d| d.kind).chain(board.games.iter().filter(|g| !g.games.is_empty()).map(|g| super::game_draft::kind_str(g.kind))).collect()
 }
 
-fn current_activity(app: &PhoenixApp, e: &EditorState, col: crate::ui::profile_voice::Colors, cx: &mut Cx) -> Option<Div> {
+fn current_activity(app: &PhoenixApp, scope: Option<Id>, col: crate::ui::profile_voice::Colors, cx: &mut Cx) -> Option<Div> {
     let me = app.me.id;
-    let i = crate::ui::profile::info(app, me, e.scope);
+    let i = crate::ui::profile::info(app, me, scope);
     let offline = matches!(i.presence, crate::model::Presence::Offline);
     if offline {
         return None;
@@ -965,266 +313,8 @@ fn current_activity(app: &PhoenixApp, e: &EditorState, col: crate::ui::profile_v
     })
 }
 
-fn unsaved_bar(e: &EditorState, cx: &mut Cx) -> Div {
-    phoenix_profile_ui::editor::unsaved_bar(
-        e.error.clone(),
-        e.saving,
-        std::rc::Rc::new(cx.listener(|a, _, _, cx| reset(a, cx))),
-        std::rc::Rc::new(cx.listener(|a, _, _, cx| save(a, cx))),
-    )
-}
-
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> AnyElement {
-    let Some(s) = app.settings.as_ref() else { return div().into_any_element() };
-    let Some(e) = s.profile.as_ref() else {
-        cx.defer_in(window, |a, _, cx| {
-            let orig = original_for(a, None, None);
-            if let Some(s) = a.settings.as_mut()
-                && s.profile.is_none()
-            {
-                let mut e = EditorState::new(None);
-                e.original = orig;
-                s.profile = Some(e);
-            }
-            fetch(a, cx);
-            cx.notify();
-        });
-        return div().absolute().inset_0().bg(c(tok(idx::BACKGROUND_SCRIM))).into_any_element();
-    };
-    ensure_inputs(app, window, cx);
-    let dirty = e.dirty(cx);
-    let bio_focused = e.bio.as_ref().is_some_and(|i| gpui::Focusable::focus_handle(i.read(cx), cx).is_focused(window));
-    let close = div()
-        .id("pe-close")
-        .absolute()
-        .top(z(40.))
-        .right(z(8.))
-        .size(z(31.))
-        .rounded(z(8.))
-        .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-        .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .child(gpui::svg().path(crate::icons::path("close")).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-        .on_click(cx.listener(|a, _, _, cx| {
-            if let Some(s) = a.settings.as_mut() {
-                s.profile = None;
-                s.page = Page::MyAccount;
-            }
-            cx.notify();
-        }));
-    let backdrop: Vec<AnyElement> = match e.theme {
-        Some(t) => {
-            let m = hex(modal_bg(t));
-            let banner = e.profile.as_ref().and_then(|p| p.banner.clone()).map(|u| SharedString::from(u.replace("size=600", "size=1536")));
-            let mut v: Vec<AnyElement> = vec![div().absolute().inset_0().bg(m).into_any_element()];
-            if let Some(u) = banner {
-                v.push(div().absolute().top_0().left_0().right_0().h(z(376.)).opacity(0.3).child(img(u).w_full().h(z(376.)).grayscale(false)).into_any_element());
-                v.push(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .right_0()
-                        .h(z(376.))
-                        .bg(gpui::linear_gradient(180., gpui::linear_color_stop(m.opacity(0.), 0.), gpui::linear_color_stop(m, 280. / 376.)))
-                        .into_any_element(),
-                );
-            }
-            v.push(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .h(z(300.))
-                    .bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::hsla(0., 0., 0., 0.48), 0.), gpui::linear_color_stop(gpui::hsla(0., 0., 0., 0.12), 1.)))
-                    .into_any_element(),
-            );
-            v.push(div().absolute().top(z(300.)).left_0().right_0().bottom_0().bg(gpui::hsla(0., 0., 0., 0.12)).into_any_element());
-            v
-        }
-        None => vec![div().absolute().inset_0().bg(c(tok(idx::BACKGROUND_BASE_LOW))).child(div().size_full().bg(c(tok(idx::BACKGROUND_SCRIM)))).into_any_element()],
-    };
-    if e.modal {
-        let vp = window.viewport_size();
-        let (vw, vh) = (f32::from(vp.width), f32::from(vp.height));
-        let editing = !e.collapsed && vw > 928.;
-        let open_box = crate::ui::profile::modal_box(vw, vh, true);
-        let closed_box = crate::ui::profile::modal_box(vw, vh, false);
-        let (frac, animating) = if vw > 928. { panel_open(e.collapsed, e.slide.map(|t| t.elapsed())) } else { (0., false) };
-        if animating {
-            window.request_animation_frame();
-        }
-        let panel_shown = frac > 0.;
-        let mut mb = crate::ui::profile::modal_box(vw, vh, editing);
-        mb.w = closed_box.w + (open_box.w - closed_box.w) * frac;
-        let pad = if vw >= 1025. { 48. } else { 32. };
-        let r = (mb.radius - 1.).max(0.);
-        let close = div()
-            .id("pe-close")
-            .absolute()
-            .top(z(8. + mb.system_bar))
-            .right(z(8.))
-            .size(z(32.))
-            .rounded(z(8.))
-            .border_1()
-            .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
-            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-            .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-            .flex()
-            .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .child(gpui::svg().path(crate::icons::path("close")).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-            .on_click(cx.listener(|a, _, _, cx| {
-                if !crate::ui::unsaved::block() {
-                    a.settings = None;
-                }
-                cx.notify();
-            }));
-        let right = div()
-            .relative()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .overflow_hidden()
-            .rounded_r(z(r))
-            .when(!panel_shown, |d| d.rounded_l(z(r)).when(mb.border_inline, |d| d.border_l_1()))
-            .when(mb.border_block, |d| d.border_t_1().border_b_1())
-            .when(mb.border_inline, |d| d.border_r_1())
-            .border_color(c(tok(idx::BORDER_NORMAL)))
-            .children(backdrop)
-            .child(
-                div()
-                    .relative()
-                    .size_full()
-                    .pt(z(pad + mb.system_bar))
-                    .pr(z(32.))
-                    .pl(z(pad))
-                    .flex()
-                    .child(card(app, e, bio_focused, cx))
-                    .child(tabs(app, e, cx)),
-            )
-            .when(dirty || e.error.is_some(), |d| d.child(unsaved_bar(e, cx)))
-            .child(close);
-        let show_styles = (!editing && !panel_shown && vw > 928.).then(|| {
-            div()
-                .id("pe-show-styles")
-                .absolute()
-                .top(z(40.))
-                .left(z(-30.))
-                .w(z(40.))
-                .h(z(40.))
-                .pr(z(10.))
-                .rounded_l(z(8.))
-                .border_1()
-                .border_color(c(tok(idx::BORDER_NORMAL)))
-                .bg(c(tok(idx::MODAL_BACKGROUND)))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .child(gpui::svg().path(crate::icons::path("paintbrush-thin")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
-                .tooltip(crate::ui::tooltip::tip(crate::t!("pe.show_styles")))
-                .on_click(cx.listener(|a, _, _, cx| {
-                    if let Some(e) = ed(a) {
-                        e.collapsed = false;
-                        e.slide = Some(std::time::Instant::now());
-                    }
-                    cx.notify();
-                }))
-        });
-        return div()
-            .id("profile-editor")
-            .absolute()
-            .inset_0()
-            .bg(c(tok(idx::BACKGROUND_SCRIM)))
-            .occlude()
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                cx.listener(|a, _, _, cx| {
-                    if !crate::ui::unsaved::block() {
-                        a.settings = None;
-                    }
-                    cx.notify();
-                }),
-            )
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .id("profile-editor-modal")
-                    .relative()
-                    .w(px(mb.w))
-                    .h(px(mb.h))
-                    .flex()
-                    .occlude()
-                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .shadow_lg()
-                    .children(show_styles)
-                    .when(panel_shown, |d| {
-                        d.child(
-                            div()
-                                .relative()
-                                .flex_none()
-                                .h_full()
-                                .w(px(open_box.panel * frac))
-                                .overflow_hidden()
-                                .child(div().absolute().top_0().bottom_0().right_0().w(px(open_box.panel)).child(styles_panel(app, e, Some(open_box), cx))),
-                        )
-                    })
-                    .child(right)
-                    .when(e.switcher_open, |d| d.child(switcher(app, e, cx))),
-            )
-            .children(super::collectible_picker::render(app, e, cx))
-            .into_any_element();
-    }
-    let right = div()
-        .relative()
-        .flex_1()
-        .min_w_0()
-        .h_full()
-        .overflow_hidden()
-        .children(backdrop)
-        .child(
-            div()
-                .relative()
-                .size_full()
-                .pt(z(80.))
-                .pr(z(32.))
-                .pl(z(48.))
-                .flex()
-                .child(card(app, e, bio_focused, cx))
-                .child(tabs(app, e, cx)),
-        )
-        .when(dirty || e.error.is_some(), |d| d.child(unsaved_bar(e, cx)));
-    div()
-        .id("profile-editor")
-        .absolute()
-        .inset_0()
-        .bg(c(tok(idx::BACKGROUND_SCRIM)))
-        .occlude()
-        .flex()
-        .justify_center()
-        .child(
-            div()
-                .relative()
-                .size_full()
-                .max_w(z(1184.))
-                .mx(z(48.))
-                .flex()
-                .child(styles_panel(app, e, None, cx))
-                .child(right)
-                .child(close)
-                .when(e.switcher_open, |d| d.child(switcher(app, e, cx))),
-        )
-        .children(super::collectible_picker::render(app, e, cx))
-        .children(super::widget_add::modal(taken_kinds(app, e, cx), f32::from(window.viewport_size().height), super::widget_add::add_draft, cx))
-        .into_any_element()
+    phoenix_profile_ui::editor_view::render(app, window, cx)
 }
 
 #[cfg(test)]

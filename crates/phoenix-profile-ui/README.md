@@ -4,11 +4,11 @@ Profile popouts, panels and editor pieces: bio, notes, games, profile background
 
 ## Contents
 
-`bio.rs`, `note.rs`, `games.rs`, `profile_bg.rs`, `fx.rs`, `toolbar.rs` (custom status bubble, react/reply toolbar and toast, generic over `ToolbarHost`), `voice.rs` (voice channel card, generic over `VoiceCardHost`), `roles.rs` (role pills, role dot, add/remove role buttons, generic over `RolesHost`), `sections.rs` (member since, connections, wishlist and mutual rows, generic over `SectionsHost`), `card.rs` (popout and full profile modal shells, tabs, tab bar and panel scrollers, close and message buttons, generic over `CardHost`), `editor.rs` (profile editor leaves: swatches, colour maths for the themed gradient button, tiles, overlay and section labels, bio link markup, badges row, styles panel slide timing, unsaved changes bar).
+`bio.rs`, `note.rs`, `games.rs`, `profile_bg.rs`, `fx.rs`, `toolbar.rs` (custom status bubble, react/reply toolbar and toast, generic over `ToolbarHost`), `voice.rs` (voice channel card, generic over `VoiceCardHost`), `roles.rs` (role pills, role dot, add/remove role buttons, generic over `RolesHost`), `sections.rs` (member since, connections, wishlist and mutual rows, generic over `SectionsHost`), `card.rs` (popout and full profile modal shells, tabs, tab bar and panel scrollers, close and message buttons, generic over `CardHost`), `editor.rs` (profile editor leaves: swatches, colour maths for the themed gradient button, tiles, overlay and section labels, bio link markup, badges row, styles panel slide timing, unsaved changes bar), `editor_view.rs` (profile editor styles panel, scope switcher, preview card, tabs and page or modal layout, generic over `EditorHost`; saving and fetching stay in the app).
 
 ## Dependencies
 
-- Uses: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
+- Uses: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-settings-ui`.
 - Used by: `phoenix-app`.
 
 ## Testing

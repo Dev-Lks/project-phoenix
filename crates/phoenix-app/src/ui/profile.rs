@@ -9,7 +9,7 @@ use gpui_component::input::{InputEvent, InputState};
 pub use phoenix_profile_ui::parts::*;
 pub use phoenix_profile_ui::roles::role_dot;
 use phoenix_profile_ui::roles::{RolesHost as _, roles_block};
-pub(crate) use phoenix_profile_ui::sections::{member_since_row, member_since_section, wishlist_panel};
+pub(crate) use phoenix_profile_ui::sections::{member_since_row, wishlist_panel};
 use phoenix_profile_ui::card::{self, CardHost};
 use phoenix_profile_ui::sections::{SectionsHost, connections_section, mutual_row};
 

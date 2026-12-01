@@ -3,6 +3,7 @@ pub mod board;
 pub mod bot;
 pub mod card;
 pub mod editor;
+pub mod editor_view;
 pub mod fade_image;
 pub mod fx;
 pub mod games;
