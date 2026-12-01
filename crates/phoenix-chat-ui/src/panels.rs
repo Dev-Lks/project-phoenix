@@ -1,4 +1,4 @@
-use gpui::{AnyElement, App, Div, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*};
+use gpui::{AnyElement, App, Div, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div};
 use phoenix_theme::z;
 
 use crate::icons::{ChatIcon, icon};
