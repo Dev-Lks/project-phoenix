@@ -1,5 +1,6 @@
 pub mod autocomplete;
 pub mod autocomplete_view;
+pub mod autocomplete_state;
 pub mod avatar_color;
 pub mod bars;
 pub mod burst;

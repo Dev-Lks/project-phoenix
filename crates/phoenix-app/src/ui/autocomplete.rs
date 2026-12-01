@@ -1,69 +1,18 @@
 pub use phoenix_chat_ui::autocomplete::{COMPOSER_MIN_H, Kind, max_height, token_at, with_stickers};
-use gpui::{
-    AnyElement, App, Context, Entity, Focusable, ParentElement, SharedString, Styled, Window,
-    div, prelude::*,
-};
-
-fn tk(i: usize) -> gpui::Hsla {
-    c(tok(i))
-}
-
+pub use phoenix_chat_ui::autocomplete_state::{Active, Autocomplete, Item, MAX, dismiss, edit_box_probe, game_items, games_arrived, insertion, render, render_for_edit};
+use gpui::{App, Context, Entity, Focusable, SharedString, Window};
 use gpui_component::input::TextareaState;
 
 use crate::{
     app::PhoenixApp,
     model::{ChannelKind, Id},
-    theme::{c, generated::idx, tok, z},
-    ui::{
-        icon,
-        pickers::{
-            Pickers,
-            emoji::{self, name_score},
-            grid::{PickItem, item_element},
-            types::{GuildEmoji, StickerData},
-        },
-        sidebar::channel_icon,
+    ui::pickers::{
+        Pickers,
+        emoji::{self, name_score},
+        grid::PickItem,
+        types::{GuildEmoji, StickerData},
     },
 };
-
-const MAX: usize = 10;
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Item {
-    Emoji(PickItem),
-    User(Id),
-    Role { id: Id, name: SharedString, color: Option<u32> },
-    Everyone(&'static str),
-    GameEntry,
-    Game(crate::ui::game_mention::GameHit),
-    Channel(Id),
-    Sticker { data: StickerData, source: Option<SharedString>, similar: Option<SharedString> },
-}
-
-#[derive(Default)]
-pub struct Autocomplete {
-    pub active: Option<Active>,
-}
-
-pub struct Active {
-    pub kind: Kind,
-    pub query: String,
-    pub start: usize,
-    pub end: usize,
-    pub items: Vec<Item>,
-    pub selected: usize,
-    pub edit: bool,
-}
-
-impl gpui::Global for Autocomplete {}
-
-pub fn dismiss(cx: &mut App) {
-    if let Some(a) = cx.try_global::<Autocomplete>()
-        && a.active.is_some()
-    {
-        cx.global_mut::<Autocomplete>().active = None;
-    }
-}
 
 fn custom_emojis(app: &PhoenixApp) -> Vec<GuildEmoji> {
     let mut guilds: Vec<Id> = app.guilds.iter().map(|g| g.id).collect();
@@ -158,23 +107,6 @@ pub fn suggestions(app: &PhoenixApp, kind: Kind, q: &str) -> Vec<Item> {
     }
 }
 
-fn game_items(hits: Vec<crate::ui::game_mention::GameHit>) -> Vec<Item> {
-    hits.into_iter().map(Item::Game).collect()
-}
-
-pub fn games_arrived(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let Some(a) = cx.try_global::<Autocomplete>().and_then(|a| a.active.as_ref()) else { return };
-    if a.kind != Kind::Game {
-        return;
-    }
-    let items = game_items(crate::ui::game_mention::closest(&a.query).map(|(_, r)| r).unwrap_or_default());
-    if let Some(a) = cx.global_mut::<Autocomplete>().active.as_mut() {
-        a.selected = a.selected.min(items.len().saturating_sub(1));
-        a.items = items;
-    }
-    cx.notify();
-}
-
 fn sticker_matches(app: &PhoenixApp, q: &str, cx: &App) -> Vec<Item> {
     let q = q.to_lowercase();
     let premium = app.backend.has_premium();
@@ -243,23 +175,6 @@ pub fn refresh(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoen
     }
 }
 
-pub fn insertion(app: &PhoenixApp, item: &Item, tone: u8) -> String {
-    match item {
-        Item::Emoji(PickItem::Unicode(ix)) => emoji::toned(*ix, tone),
-        Item::Emoji(PickItem::Custom(e)) => e.token(),
-        Item::User(id) => format!("<@{}>", id.0),
-        Item::Role { id, .. } => format!("<@&{}>", id.0),
-        Item::Everyone(e) => format!("@{e}"),
-        Item::GameEntry => crate::ui::game_mention::SENTINEL.to_owned(),
-        Item::Game(g) => crate::ui::game_mention::token(g.id),
-        Item::Channel(id) => {
-            let _ = app;
-            format!("<#{}>", id.0)
-        }
-        Item::Sticker { .. } => String::new(),
-    }
-}
-
 pub fn accept(app: &mut PhoenixApp, index: usize, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     let Some(a) = cx.try_global::<Autocomplete>().and_then(|a| a.active.as_ref()) else { return };
     let Some(item) = a.items.get(index).cloned() else { return };
@@ -274,7 +189,7 @@ pub fn accept(app: &mut PhoenixApp, index: usize, window: &mut Window, cx: &mut 
     }
     let text = match &item {
         Item::Sticker { .. } => String::new(),
-        _ => format!("{} ", crate::ui::chat::rich_input::insertion(app, insertion(app, &item, tone))),
+        _ => format!("{} ", crate::ui::chat::rich_input::insertion(app, insertion(&item, tone))),
     };
     cx.global_mut::<Autocomplete>().active = None;
     area.update(cx, |s, cx| {
@@ -316,133 +231,16 @@ pub fn on_key(app: &mut PhoenixApp, key: &str, _shift: bool, window: &mut Window
     }
 }
 
-thread_local! {
-    static EDIT_BOX: std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>> = const { std::cell::Cell::new(None) };
-}
-
-pub fn edit_box_probe() -> impl IntoElement {
-    gpui::canvas(|b, _, _| EDIT_BOX.with(|c| c.set(Some(b))), |_, _, _, _| {}).absolute().inset_0()
-}
-
-pub fn render_for_edit(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let edit = cx.try_global::<Autocomplete>()?.active.as_ref()?.edit;
-    let b = EDIT_BOX.with(std::cell::Cell::get).filter(|_| edit && app.chat.edit.is_some())?;
-    let zoom = crate::theme::zoom();
-    let max = max_height(true, true, false, f32::from(window.viewport_size().height) / zoom, f32::from(b.size.height) / zoom);
-    let list = popup(app, max, cx)?;
-    Some(
-        crate::media::lru::deferred(
-            div()
-                .absolute()
-                .left(b.origin.x)
-                .top(b.origin.y)
-                .w(b.size.width)
-                .h(b.size.height)
-                .child(list),
-        )
-        .with_priority(20)
-        .into_any_element(),
-    )
-}
-
-pub fn render(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    if cx.try_global::<Autocomplete>()?.active.as_ref()?.edit {
-        return None;
+impl phoenix_chat_ui::autocomplete_state::AutocompleteHost for PhoenixApp {
+    fn editing_message(&self) -> bool {
+        self.chat.edit.is_some()
     }
-    let zoom = crate::theme::zoom();
-    let max = max_height(false, false, false, f32::from(window.viewport_size().height) / zoom, COMPOSER_MIN_H);
-    popup(app, max, cx)
-}
 
-fn popup(app: &PhoenixApp, max_h: f32, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let a = cx.try_global::<Autocomplete>()?.active.as_ref().filter(|a| !a.items.is_empty())?;
-    let tone = cx.try_global::<Pickers>().map(|p| p.prefs.tone).unwrap_or(0);
-    let title: SharedString = match a.kind {
-        Kind::Emoji => crate::t!("ac.emoji", q = a.query),
-        Kind::Mention => if a.query.is_empty() { crate::t!("members.members") } else { crate::t!("ac.members", q = a.query) },
-        Kind::Channel => if a.query.is_empty() { crate::t!("ac.text_channels") } else { crate::t!("ac.channels", q = a.query) },
-        Kind::Game => if a.query.trim().is_empty() { crate::t!("ac.games") } else { crate::t!("ac.games_matching", q = a.query) },
-    };
-    let mut rows = Vec::with_capacity(a.items.len());
-    for (i, item) in a.items.iter().enumerate() {
-        let selected = i == a.selected;
-        let mut similar: Option<SharedString> = None;
-        let small = matches!(item, Item::Emoji(_) | Item::Sticker { .. });
-        let (lead, main, hint): (AnyElement, SharedString, Option<SharedString>) = match item {
-            Item::Sticker { data, source, similar: sim } => {
-                similar = sim.clone();
-                (crate::ui::pickers::sticker::sticker_graphic(data, 40.), data.name.clone(), source.clone())
-            }
-            Item::Emoji(pi) => (item_element(pi, tone, 20.), format!(":{}:", pi.name()).into(), None),
-            Item::User(id) => {
-                let u = app.users.get(id);
-                (
-                    crate::ui::avatar_with_status_overlay(u, 24., app.presence_of(*id), tk(idx::BACKGROUND_SURFACE_HIGH), move |d| {
-                        d.when(selected, |d| d.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
-                    })
-                    .into_any_element(),
-                    u.map(|u| u.display_name.clone()).unwrap_or_else(|| crate::t!("common.unknown")),
-                    u.map(|u| u.name.clone()),
-                )
-            }
-            Item::Role { name, color, .. } => (
-                div().w(z(16.)).text_color(color.map(c).unwrap_or_else(|| tk(idx::INTERACTIVE_TEXT_DEFAULT))).child("@").into_any_element(),
-                format!("@{name}").into(),
-                Some(crate::t!("ac.role")),
-            ),
-            Item::Everyone(e) => (
-                div().w(z(16.)).child("@").into_any_element(),
-                format!("@{e}").into(),
-                Some(if *e == "here" { crate::t!("ac.here") } else { crate::t!("ac.everyone") }),
-            ),
-            Item::GameEntry => (div().w(z(16.)).child("@").into_any_element(), "@game".into(), Some(crate::t!("ac.game_entry"))),
-            Item::Game(g) => (
-                match &g.icon {
-                    Some(u) => gpui::img(u.clone()).size(z(16.)).into_any_element(),
-                    None => div().size(z(16.)).into_any_element(),
-                },
-                g.name.clone(),
-                None,
-            ),
-            Item::Channel(id) => {
-                let ch = app.channels.get(id);
-                let parent = ch.and_then(|c| c.parent).and_then(|p| app.channels.get(&p)).map(|p| p.name.clone());
-                (
-                    icon(channel_icon(ch.map_or(ChannelKind::Text, |c| c.kind)), 16., tk(idx::INTERACTIVE_TEXT_DEFAULT)).into_any_element(),
-                    ch.map(|c| c.name.clone()).unwrap_or_default(),
-                    parent,
-                )
-            }
-        };
-        rows.push(phoenix_chat_ui::autocomplete_view::Row { lead, main, hint, similar, small, sticker: matches!(item, Item::Sticker { .. }) });
+    fn autocomplete_channel_icon(kind: ChannelKind) -> phoenix_ui_kit::icon::Icon {
+        crate::ui::sidebar::channel_icon(kind)
     }
-    let (query, selected) = (a.query.clone(), a.selected);
-    Some(phoenix_chat_ui::autocomplete_view::popup(title, &query, rows, selected, max_h, accept, cx))
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sticker_and_emoji_counts() {
-        let st = |n: u64| Item::Sticker {
-            data: StickerData {
-                id: Id(n),
-                name: "s".into(),
-                description: "".into(),
-                tags: "".into(),
-                format: crate::media::StickerFormat::Png,
-                guild: None,
-            },
-            source: None,
-            similar: None,
-        };
-        let em = |n: u64| Item::Channel(Id(n));
-        let count = |v: &[Item]| v.iter().filter(|i| matches!(i, Item::Sticker { .. })).count();
-        let v = with_stickers((0..10).map(em).collect(), (0..6).map(st).collect());
-        assert_eq!((v.len() - count(&v), count(&v)), (6, 4));
-        let v = with_stickers((0..2).map(em).collect(), (0..9).map(st).collect());
-        assert_eq!((v.len() - count(&v), count(&v)), (2, 6));
+    fn accept_autocomplete(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        accept(self, index, window, cx);
     }
 }

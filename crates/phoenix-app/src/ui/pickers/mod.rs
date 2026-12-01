@@ -7,7 +7,6 @@ pub mod grid {
 pub use phoenix_pickers_ui::prefs;
 pub mod soundboard;
 pub(crate) mod sticker {
-    pub use phoenix_pickers_ui::parts::sticker_graphic;
     pub use phoenix_pickers_ui::sticker_view::load_packs;
 }
 pub mod types;
