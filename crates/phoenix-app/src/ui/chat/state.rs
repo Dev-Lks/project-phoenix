@@ -2,7 +2,7 @@ use phoenix_chat_ui::history::HistoryHost as _;
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use gpui::{
-    AppContext, ClipboardEntry, ClipboardItem, Context, ListScrollEvent, PathPromptOptions, Pixels,
+    AppContext, ClipboardItem, Context, ListScrollEvent, PathPromptOptions, Pixels,
     Point, SharedString, Window,
 };
 use gpui_component::input::{InputEvent, InputState};
@@ -12,7 +12,8 @@ use crate::{
     backend::Upload,
     model::{Id, Message, Reaction, ThreadRef},
 };
-pub use phoenix_backend::rest::messages::{reaction_name};
+pub use phoenix_backend::rest::messages::reaction_name;
+pub use phoenix_chat_ui::uploads::ChatStateHost;
 pub use phoenix_chat_ui::state::*;
 
 impl PhoenixApp {
@@ -145,7 +146,7 @@ impl PhoenixApp {
     pub fn can_edit(&self, m: &Message) -> bool {
         m.author == self.me.id
             && !super::pending::is_local(m)
-            && matches!(m.type_id, 0 | 19 | 20 | 23 | 26 | 41 | 45 | 47 | 68)
+            && phoenix_backend::rest::messages::editable_type(m.type_id)
             && m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE == 0
             && m.forward.is_none()
             && crate::commands::store::get(m.id).is_none_or(|p| p.poll.is_none())
@@ -354,13 +355,7 @@ impl PhoenixApp {
     }
 
     pub fn copy_message_link(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
-        let guild = self.channels.get(&channel).and_then(|c| c.guild).map(|g| g.0.to_string());
-        let url = format!(
-            "https://discord.com/channels/{}/{}/{}",
-            guild.unwrap_or_else(|| "@me".into()),
-            channel.0,
-            id.0
-        );
+        let url = phoenix_backend::rest::messages::message_link(self.channels.get(&channel).and_then(|c| c.guild).map(|g| g.0), channel.0, id.0);
         cx.write_to_clipboard(ClipboardItem::new_string(url));
     }
 
@@ -681,45 +676,6 @@ impl PhoenixApp {
         .detach();
     }
 
-    pub fn upload_progress(&mut self, key: u64, cx: &mut Context<Self>) -> Option<crate::backend::UploadProgress> {
-        let s = self.chat.sending.iter().find(|s| s.key == key)?;
-        let (sent, cancel) = (s.sent.clone(), s.cancel.clone());
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(std::time::Duration::from_millis(100)).await;
-            let alive = this
-                .update(cx, |this, cx| {
-                    let alive = this.chat.sending.iter().any(|s| s.key == key);
-                    if alive {
-                        cx.notify();
-                    }
-                    alive
-                })
-                .unwrap_or(false);
-            if !alive {
-                break;
-            }
-        })
-        .detach();
-        Some(Arc::new(move |n: u64, _total: u64| {
-            sent.store(n, std::sync::atomic::Ordering::Relaxed);
-            !cancel.load(std::sync::atomic::Ordering::Relaxed)
-        }))
-    }
-
-    pub fn cancel_upload(&mut self, key: u64, cx: &mut Context<Self>) {
-        let Some(ix) = self.chat.sending.iter().position(|s| s.key == key) else { return };
-        let s = self.chat.sending.remove(ix);
-        s.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
-        if let Some(n) = s.nonce {
-            self.discard_local(s.channel, Id(n), cx);
-        }
-        cx.notify();
-    }
-
-    pub fn upload_limit(&self) -> u64 {
-        self.sel.channel.map_or(20 << 20, |ch| self.backend.max_upload_size(ch))
-    }
-
     pub fn upload_text_as_file(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let text = self.composer.read(cx).value().to_string();
         if text.trim().is_empty() {
@@ -729,101 +685,6 @@ impl PhoenixApp {
             self.composer.update(cx, |s, cx| s.set_value("", window, cx));
         }
         cx.notify();
-    }
-
-    pub fn drop_thread_panel(&mut self) {
-        if let Some(t) = self.chat.thread.take() {
-            for f in t.uploads {
-                self.chat.stale_previews.get_mut().extend([f.thumb.clone(), f.blurred.clone()].into_iter().flatten());
-                if let Some(k) = f.pre {
-                    self.backend.drop_preupload(k);
-                }
-            }
-        }
-    }
-
-    pub fn tray(&self, tray: Tray) -> &[PendingFile] {
-        match tray {
-            Tray::Chat => &self.chat.uploads,
-            Tray::Thread => self.chat.thread.as_ref().map_or(&[], |t| t.uploads.as_slice()),
-        }
-    }
-
-    pub fn tray_mut(&mut self, tray: Tray) -> Option<&mut Vec<PendingFile>> {
-        match tray {
-            Tray::Chat => Some(&mut self.chat.uploads),
-            Tray::Thread => self.chat.thread.as_mut().map(|t| &mut t.uploads),
-        }
-    }
-
-    fn tray_channel(&self, tray: Tray) -> Option<Id> {
-        match tray {
-            Tray::Chat => self.sel.channel,
-            Tray::Thread => self.chat.thread.as_ref().map(|t| t.thread.id),
-        }
-    }
-
-    pub fn push_upload(&mut self, name: String, bytes: Vec<u8>) -> bool {
-        self.push_upload_in(Tray::Chat, name, bytes)
-    }
-
-    pub fn push_upload_in(&mut self, tray: Tray, name: String, bytes: Vec<u8>) -> bool {
-        let Some(ch) = self.tray_channel(tray) else { return false };
-        let limit = self.backend.max_upload_size(ch);
-        if self.tray(tray).len() >= MAX_FILES {
-            self.chat.error = Some(crate::t!("chat.max_files", n = MAX_FILES));
-            return false;
-        }
-        if bytes.is_empty() {
-            self.chat.error = Some(crate::t!("chat.empty_file", name = name));
-            return false;
-        }
-        if bytes.len() as u64 > limit {
-            self.chat.error = Some(crate::t!("chat.too_large", name = name, max = limit >> 20));
-            return false;
-        }
-        let total: u64 = self.tray(tray).iter().map(|u| u.bytes.len() as u64).sum::<u64>() + bytes.len() as u64;
-        if total > phoenix_api::rest::uploads::MAX_TOTAL_SIZE {
-            self.chat.error =
-                Some(crate::t!("chat.total_too_large", max = phoenix_api::rest::uploads::MAX_TOTAL_SIZE >> 20));
-            return false;
-        }
-        let mut file = pending_file(name, bytes);
-        let key = self.chat.next_key;
-        self.chat.next_key += 1;
-        self.backend.preupload(ch, key, file.name.to_string(), file.bytes.clone());
-        file.pre = Some(key);
-        if let Some(t) = self.tray_mut(tray) {
-            t.push(file);
-        }
-        true
-    }
-
-    pub fn add_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
-        self.add_paths_in(Tray::Chat, paths, cx);
-    }
-
-    pub fn add_paths_in(&mut self, tray: Tray, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
-        let Some(ch) = self.tray_channel(tray) else { return };
-        let max = self.backend.max_upload_size(ch);
-        let task = cx.background_spawn(async move { read_paths(paths, max) });
-        cx.spawn(async move |this, cx| {
-            let files = task.await;
-            let _ = this.update(cx, |this, cx| {
-                for f in files {
-                    match f {
-                        Ok((name, bytes)) => {
-                            if this.tray_channel(tray) == Some(ch) {
-                                this.push_upload_in(tray, name, bytes);
-                            }
-                        }
-                        Err(e) => this.chat.error = Some(e.into()),
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
     }
 
     pub fn drop_files(&mut self, paths: Vec<PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -891,119 +752,6 @@ impl PhoenixApp {
             });
         })
         .detach();
-    }
-
-    pub fn paste_clipboard(&mut self, item: &ClipboardItem, cx: &mut Context<Self>) -> bool {
-        if self.sel.channel.is_none() {
-            return false;
-        }
-        let mut took = false;
-        for e in item.entries() {
-            match e {
-                ClipboardEntry::Image(img) => {
-                    let ext = match img.format {
-                        gpui::ImageFormat::Jpeg => "jpg",
-                        gpui::ImageFormat::Gif => "gif",
-                        gpui::ImageFormat::Webp => "webp",
-                        gpui::ImageFormat::Bmp => "bmp",
-                        gpui::ImageFormat::Svg => "svg",
-                        _ => "png",
-                    };
-                    self.push_upload(format!("image.{ext}"), img.bytes.clone());
-                    took = true;
-                }
-                ClipboardEntry::ExternalPaths(p) => {
-                    self.add_paths(p.paths().to_vec(), cx);
-                    took = true;
-                }
-                ClipboardEntry::String(t) => {
-                    if let Some(paths) = file_uris(t.text()) {
-                        self.add_paths(paths, cx);
-                        took = true;
-                    }
-                }
-            }
-        }
-        if took {
-            cx.notify();
-        }
-        took
-    }
-
-    pub fn remove_upload(&mut self, tray: Tray, ix: usize, cx: &mut Context<Self>) {
-        if let Some(t) = self.tray_mut(tray).filter(|t| ix < t.len()) {
-            let f = t.remove(ix);
-            f.release(cx);
-            if let Some(k) = f.pre {
-                self.backend.drop_preupload(k);
-            }
-        }
-        cx.notify();
-    }
-
-    pub fn toggle_upload_spoiler(&mut self, tray: Tray, ix: usize, cx: &mut Context<Self>) {
-        if let Some(u) = self.tray_mut(tray).and_then(|t| t.get_mut(ix)) {
-            u.spoiler = !u.spoiler;
-            if u.spoiler
-                && u.blurred.is_none()
-                && let Some(thumb) = u.thumb.clone()
-            {
-                let key = u.bytes.clone();
-                let task = cx.background_spawn(async move { super::upload_preview::blur_render(&thumb) });
-                cx.spawn(async move |this, cx| {
-                    let img = task.await;
-                    let _ = this.update(cx, |this, cx| {
-                        if let Some(u) = this.upload_by_key(&key) {
-                            u.blurred = img;
-                        }
-                        cx.notify();
-                    });
-                })
-                .detach();
-            }
-        }
-        cx.notify();
-    }
-
-    pub fn upload_by_key(&mut self, key: &Arc<Vec<u8>>) -> Option<&mut PendingFile> {
-        let thread = self.chat.thread.as_mut().map(|t| t.uploads.iter_mut()).into_iter().flatten();
-        self.chat.uploads.iter_mut().chain(thread).find(|u| Arc::ptr_eq(&u.bytes, key))
-    }
-
-    pub fn start_upload_previews(&self, cx: &mut Context<Self>) {
-        for i in self.chat.stale_previews.take() {
-            cx.drop_image(i, None);
-        }
-        for f in self.tray(Tray::Chat).iter().chain(self.tray(Tray::Thread)).filter(|f| f.decode.get() == PreviewState::Idle) {
-            f.decode.set(PreviewState::Running);
-            let (kind, name, bytes, spoiler) = (f.kind, f.name.to_string(), f.bytes.clone(), f.spoiler);
-            let task = cx.background_spawn(async move { super::upload_preview::decode(kind, &name, &bytes, spoiler) });
-            let key = f.bytes.clone();
-            cx.spawn(async move |this, cx| {
-                let out = task.await;
-                let _ = this.update(cx, |this, cx| {
-                    let Some(u) = this.upload_by_key(&key) else {
-                        if let Some(d) = out {
-                            cx.drop_image(d.image, None);
-                        }
-                        return;
-                    };
-                    u.decode.set(PreviewState::Done);
-                    if let Some(d) = out {
-                        if u.spoiler && d.blurred.is_none() {
-                            u.blurred = super::upload_preview::blur_render(&d.image);
-                        } else {
-                            u.blurred = d.blurred;
-                        }
-                        u.thumb = Some(d.image);
-                        u.source = Some(d.source);
-                        u.under = d.under;
-                    }
-                    cx.notify();
-                });
-            })
-            .detach();
-        }
     }
 
     pub fn chat_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -1083,6 +831,29 @@ impl PhoenixApp {
     }
 }
 
+impl PhoenixApp {
+    pub fn tray(&self, t: Tray) -> &[PendingFile] { ChatStateHost::tray(self, t) }
+    pub fn tray_mut(&mut self, t: Tray) -> Option<&mut Vec<PendingFile>> { ChatStateHost::tray_mut(self, t) }
+    pub fn upload_limit(&self) -> u64 { ChatStateHost::upload_limit(self) }
+    pub fn push_upload(&mut self, name: String, bytes: Vec<u8>) -> bool { ChatStateHost::push_upload(self, name, bytes) }
+    pub fn push_upload_in(&mut self, t: Tray, name: String, bytes: Vec<u8>) -> bool { ChatStateHost::push_upload_in(self, t, name, bytes) }
+    pub fn add_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) { ChatStateHost::add_paths(self, paths, cx) }
+    pub fn add_paths_in(&mut self, t: Tray, paths: Vec<PathBuf>, cx: &mut Context<Self>) { ChatStateHost::add_paths_in(self, t, paths, cx) }
+    pub fn paste_clipboard(&mut self, item: &ClipboardItem, cx: &mut Context<Self>) -> bool { ChatStateHost::paste_clipboard(self, item, cx) }
+    pub fn remove_upload(&mut self, t: Tray, ix: usize, cx: &mut Context<Self>) { ChatStateHost::remove_upload(self, t, ix, cx) }
+    pub fn toggle_upload_spoiler(&mut self, t: Tray, ix: usize, cx: &mut Context<Self>) { ChatStateHost::toggle_upload_spoiler(self, t, ix, cx) }
+    pub fn start_upload_previews(&self, cx: &mut Context<Self>) { ChatStateHost::start_upload_previews(self, cx) }
+    pub fn drop_thread_panel(&mut self) { ChatStateHost::drop_thread_panel(self) }
+    pub fn upload_progress(&mut self, key: u64, cx: &mut Context<Self>) -> Option<crate::backend::UploadProgress> { ChatStateHost::upload_progress(self, key, cx) }
+    pub fn cancel_upload(&mut self, key: u64, cx: &mut Context<Self>) { ChatStateHost::cancel_upload(self, key, cx) }
+}
+
+impl ChatStateHost for PhoenixApp {
+    fn cs_discard_local(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
+        self.discard_local(channel, id, cx);
+    }
+}
+
 pub(crate) trait DetachChat {
     fn detach_ok_chat(self);
 }
@@ -1125,7 +896,7 @@ mod tests {
                     image::RgbaImage::new(2, 2).write_to(&mut out, image::ImageFormat::Png).unwrap();
                     out.into_inner()
                 };
-                let item = ClipboardItem { entries: vec![ClipboardEntry::Image(gpui::Image::from_bytes(gpui::ImageFormat::Png, png.clone()))] };
+                let item = ClipboardItem { entries: vec![gpui::ClipboardEntry::Image(gpui::Image::from_bytes(gpui::ImageFormat::Png, png.clone()))] };
                 assert!(app.paste_clipboard(&item, cx));
                 assert!(!app.paste_clipboard(&ClipboardItem::new_string("just text".into()), cx));
                 assert!(app.push_upload("notes.txt".into(), b"hello".to_vec()));
