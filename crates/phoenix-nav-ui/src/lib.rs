@@ -4,3 +4,4 @@ pub mod guild_badge;
 pub mod rail;
 pub mod channel_list;
 pub mod sidebar_resize;
+pub mod favorites;
