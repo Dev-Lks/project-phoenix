@@ -1130,7 +1130,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
     let Some(ch) = app.channels.get(&id) else { return div().into_any_element() };
     let selected = app.selected_channel == Some(id);
     let is_dm = ch.guild.is_none();
-    let connected = !is_dm && app.voice_channel == Some(id);
+    let connected = !is_dm && app.vc.voice_channel == Some(id);
     let extra = app.nav.extras.get(&id);
     let is_group = extra.is_some_and(|e| e.recipients > 1 || e.group_icon.is_some());
     let unread = ch.unread && !ch.muted && (is_dm || app.backend.unreads_all(id));
@@ -1203,7 +1203,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
             .into_any_element()
         }
     } else {
-        let col = t(if app.voice_channel == Some(id) {
+        let col = t(if app.vc.voice_channel == Some(id) {
             idx::TEXT_FEEDBACK_POSITIVE
         } else if selected {
             idx::ICON_STRONG
@@ -1227,7 +1227,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
             extra.is_some_and(|e| e.locked),
             extra.is_some_and(|e| e.nsfw),
             if selected { t(idx::INTERACTIVE_BACKGROUND_SELECTED) } else { c(Palette::BG_TERTIARY) },
-            (!selected && !ch.muted && app.voice_channel != Some(id)).then(|| SharedString::from(format!("chrow{}", id.0))),
+            (!selected && !ch.muted && app.vc.voice_channel != Some(id)).then(|| SharedString::from(format!("chrow{}", id.0))),
         )
     };
     let name: SharedString = extra
@@ -1720,7 +1720,7 @@ fn panels_card(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoEleme
         .flex_col()
         .children(crate::theme::client_theme::fixed_layer(crate::theme::client_theme::Level::Highest, z(7.)))
         .children(crate::ui::quest_bar::render(app, cx))
-        .when(app.voice_channel.is_some(), |d| d.child(crate::ui::voice_panel::voice_panel(app, cx)))
+        .when(app.vc.voice_channel.is_some(), |d| d.child(crate::ui::voice_panel::voice_panel(app, cx)))
         .when(app.clips.active(), |d| d.child(crate::clips::activity(app, cx)))
         .child(user_panel(app, cx))
 }
@@ -1733,7 +1733,7 @@ fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
         crate::model::Presence::Dnd => crate::t!("status.dnd"),
         crate::model::Presence::Offline => crate::t!("status.invisible"),
     };
-    let muted = app.mic_muted || app.deafened;
+    let muted = app.vc.mic_muted || app.vc.deafened;
     div()
         .tag(|| "user-panel".into())
         .relative()
@@ -1848,7 +1848,7 @@ fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
                     muted,
                     if muted { crate::t!("voice.unmute") } else { crate::t!("voice.mute") },
                     |a, cx| {
-                        a.mic_muted = !a.mic_muted;
+                        a.vc.mic_muted = !a.vc.mic_muted;
                         crate::voice::sync_self_state(a);
                         cx.notify();
                     },
@@ -1856,11 +1856,11 @@ fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
                 ))
                 .child(audio_button(
                     Audio::Deafen,
-                    if app.deafened { Icon::HeadphonesOff } else { Icon::Headphones },
-                    app.deafened,
-                    if app.deafened { crate::t!("voice.undeafen") } else { crate::t!("voice.deafen") },
+                    if app.vc.deafened { Icon::HeadphonesOff } else { Icon::Headphones },
+                    app.vc.deafened,
+                    if app.vc.deafened { crate::t!("voice.undeafen") } else { crate::t!("voice.deafen") },
                     |a, cx| {
-                        a.deafened = !a.deafened;
+                        a.vc.deafened = !a.vc.deafened;
                         crate::voice::sync_self_state(a);
                         cx.notify();
                     },

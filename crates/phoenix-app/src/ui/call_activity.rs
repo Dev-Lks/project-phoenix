@@ -98,7 +98,7 @@ fn summary(app: &PhoenixApp, users: &[u64], size: f32) -> gpui::Div {
 pub fn tile(app: &PhoenixApp, app_id: u64, w: f32, h: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
     ensure(app, app_id, cx);
     let users = app
-        .voice_channel
+        .vc.voice_channel
         .and_then(|ch| channel_activities(app, ch).into_iter().find(|(a, _)| *a == app_id).map(|(_, u)| u))
         .unwrap_or_default();
     let names: Vec<SharedString> = users
@@ -144,7 +144,7 @@ pub fn tile(app: &PhoenixApp, app_id: u64, w: f32, h: f32, cx: &mut Context<Phoe
         .child(label)
         .on_click(cx.listener(move |a, _, _, cx| {
             cx.stop_propagation();
-            if let Some(url) = a.voice_channel.map(|ch| join_url(a.channel_guild(ch), ch)) {
+            if let Some(url) = a.vc.voice_channel.map(|ch| join_url(a.channel_guild(ch), ch)) {
                 cx.open_url(&url);
             }
         }));

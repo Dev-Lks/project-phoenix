@@ -113,9 +113,6 @@ pub struct PhoenixApp {
     pub dms: Vec<Id>,
     pub roles: HashMap<Id, Vec<Role>>,
     pub members: HashMap<Id, Vec<Member>>,
-    pub pending_voice: HashMap<Id, Id>,
-    pub pending_own_voice: Option<Id>,
-    pub voice_taken_elsewhere: Option<Id>,
     pub presences: HashMap<Id, Presence>,
     pub messages: HashMap<Id, ChannelMessages>,
 
@@ -138,10 +135,7 @@ pub struct PhoenixApp {
     pub composing: phoenix_backend::state::compose::ComposeState,
 
     pub presence: Presence,
-    pub mic_muted: bool,
-    pub deafened: bool,
-    pub voice_channel: Option<Id>,
-    pending_entrance_sound: Option<Id>,
+    pub vc: phoenix_backend::state::voice::VoiceSlice,
     pub clips: crate::clips::Clips,
     pub voice: crate::voice::VoiceUi,
     pub show_members: bool,
@@ -486,9 +480,6 @@ impl PhoenixApp {
             dms: Vec::new(),
             roles: HashMap::new(),
             members: HashMap::new(),
-            pending_voice: HashMap::new(),
-            pending_own_voice: None,
-            voice_taken_elsewhere: None,
             presences: HashMap::new(),
             messages: HashMap::new(),
             selected_guild: None,
@@ -506,10 +497,7 @@ impl PhoenixApp {
             composer,
             composing: Default::default(),
             presence: Presence::Online,
-            mic_muted: self_mute,
-            deafened: self_deaf,
-            voice_channel: None,
-            pending_entrance_sound: None,
+            vc: phoenix_backend::state::voice::VoiceSlice { mic_muted: self_mute, deafened: self_deaf, ..Default::default() },
             clips: Default::default(),
             voice: Default::default(),
             show_members: true,
@@ -542,7 +530,7 @@ impl PhoenixApp {
             .filter(|c| c.guild.is_some() && !c.voice_users.is_empty())
             .map(|c| (c.id, c.voice_users.clone()))
             .collect();
-        let in_call = self.voice_channel;
+        let in_call = self.vc.voice_channel;
         self.clear_session();
         if let Some(a) = mine {
             self.people.custom_status = a.iter().find(|x| x.kind == crate::presence::ActivityKind::Custom).and_then(|x| x.state.clone());
@@ -574,7 +562,7 @@ impl PhoenixApp {
                 ch.voice_users = old.clone();
             }
             if ch.guild.is_some() {
-                for (u, _) in self.pending_voice.iter().filter(|(_, c)| **c == ch.id) {
+                for (u, _) in self.vc.pending_voice.iter().filter(|(_, c)| **c == ch.id) {
                     if !ch.voice_users.contains(u) {
                         ch.voice_users.push(*u);
                     }
@@ -585,9 +573,9 @@ impl PhoenixApp {
         for list in self.guild_channels.values_mut() {
             list.sort_by_key(|id| self.channels[id].position);
         }
-        self.voice_channel = self.pending_own_voice.take().or(in_call);
+        self.vc.voice_channel = self.vc.pending_own_voice.take().or(in_call);
         crate::voice::roster::reapply(self);
-        if self.voice_channel.is_some() {
+        if self.vc.voice_channel.is_some() {
             crate::ui::voice_effects::prewarm();
         }
         for ch in r.dm_channels {
@@ -700,7 +688,7 @@ impl PhoenixApp {
     }
 
     pub fn voice_switch_needs_confirm(&self, target: Id) -> bool {
-        let Some(cur) = self.voice_channel else { return false };
+        let Some(cur) = self.vc.voice_channel else { return false };
         if cur == target || !self.prefs.local.flag("vo-switch-warn", true) {
             return false;
         }
@@ -1274,7 +1262,7 @@ impl PhoenixApp {
 
     pub fn apply_voice_state(&mut self, guild: Option<Id>, channel: Option<Id>, user: Id, own: bool) {
         let guild = guild.or_else(|| channel.and_then(|c| self.channels.get(&c)).and_then(|c| c.guild));
-        let call_guild = self.voice_channel.and_then(|c| self.channels.get(&c)).map(|c| c.guild);
+        let call_guild = self.vc.voice_channel.and_then(|c| self.channels.get(&c)).map(|c| c.guild);
         if guild.is_none() {
             let dm = channel.filter(|c| self.channels.get(c).is_some_and(|x| x.guild.is_none()));
             crate::commands::state::call_voice_state(&mut self.parity.call_users, dm, user);
@@ -1287,37 +1275,37 @@ impl PhoenixApp {
                 for ch in self.channels.values_mut().filter(|c| c.guild == Some(g)) {
                     ch.voice_users.retain(|u| *u != user);
                 }
-                self.pending_voice.remove(&user);
+                self.vc.pending_voice.remove(&user);
                 if let Some(c) = channel.and_then(|c| self.channels.get_mut(&c)) {
                     c.voice_users.push(user);
                 } else if let Some(c) = channel {
-                    self.pending_voice.insert(user, c);
+                    self.vc.pending_voice.insert(user, c);
                 }
             }
             (None, Some(c)) if !self.channels.contains_key(&c) => {
-                self.pending_voice.insert(user, c);
+                self.vc.pending_voice.insert(user, c);
             }
             _ => {}
         }
         if user == self.me.id && !own && channel.is_some() && call_guild == Some(guild) {
             crate::voice::roster::reset(self);
-            self.voice_taken_elsewhere = self.voice_channel;
-            self.voice_channel = None;
-            self.pending_own_voice = None;
+            self.vc.voice_taken_elsewhere = self.vc.voice_channel;
+            self.vc.voice_channel = None;
+            self.vc.pending_own_voice = None;
         }
         if user == self.me.id && own {
             let stale_leave = channel.is_none() && guild.is_some() && call_guild.is_some_and(|g| g != guild);
             if !stale_leave {
-                let prev = self.voice_channel;
+                let prev = self.vc.voice_channel;
                 if channel != prev {
                     crate::voice::roster::reset(self);
                 }
                 if channel.is_some() {
                     crate::ui::voice_effects::prewarm();
-                    self.voice_taken_elsewhere = None;
+                    self.vc.voice_taken_elsewhere = None;
                 }
-                self.voice_channel = channel;
-                self.pending_own_voice = channel.filter(|c| !self.channels.contains_key(c));
+                self.vc.voice_channel = channel;
+                self.vc.pending_own_voice = channel.filter(|c| !self.channels.contains_key(c));
             }
         }
     }

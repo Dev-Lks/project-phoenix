@@ -817,7 +817,7 @@ pub fn render(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: &
     };
     let call = (msg.kind == MessageKind::Call).then(|| {
         let active = app.parity.call_messages.get(&msg.channel) == Some(&msg.id);
-        call_state(msg.call.as_ref(), active, app.me.id, app.voice_channel == Some(msg.channel))
+        call_state(msg.call.as_ref(), active, app.me.id, app.vc.voice_channel == Some(msg.channel))
     });
     let (icon, color, before, after): (ChatIcon, u32, SharedString, SharedString) = match msg.kind {
         MessageKind::Join => {

@@ -173,7 +173,7 @@ pub fn disabled(app: &PhoenixApp) -> bool {
 
 pub fn disabled_reason(app: &PhoenixApp) -> Option<SharedString> {
     let f = crate::ui::voice_panel::flags(app.me.id);
-    if app.deafened || f.server_deaf {
+    if app.vc.deafened || f.server_deaf {
         Some(crate::t!("soundboard.disabled_deaf"))
     } else if f.server_mute {
         Some(crate::t!("soundboard.disabled_server_mute"))
@@ -190,7 +190,7 @@ pub fn toggle(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoeni
         cx.notify();
         return;
     }
-    if app.voice_channel.is_none() || disabled(app) {
+    if app.vc.voice_channel.is_none() || disabled(app) {
         return;
     }
     let input = cx.new(|cx| InputState::new(window, cx).placeholder(crate::t!("soundboard.search")));
@@ -255,7 +255,7 @@ pub fn refresh(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 fn voice_guild(app: &PhoenixApp) -> Option<Id> {
-    app.voice_channel.and_then(|c| app.channels.get(&c)).and_then(|c| c.guild)
+    app.vc.voice_channel.and_then(|c| app.channels.get(&c)).and_then(|c| c.guild)
 }
 
 pub(crate) fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
@@ -798,7 +798,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     if !is_open(cx) {
         return None;
     }
-    if app.voice_channel.is_none() {
+    if app.vc.voice_channel.is_none() {
         close(cx);
         return None;
     }

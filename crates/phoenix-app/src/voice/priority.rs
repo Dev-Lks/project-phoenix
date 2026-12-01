@@ -16,7 +16,7 @@ pub fn can_have_priority(permissions: Option<u64>) -> bool {
 }
 
 pub fn on_flags(app: &PhoenixApp, user: Id, flags: u32) {
-    let on = wants_priority(flags) && app.voice_channel.is_some_and(|c| can_have_priority(app.backend.member_permissions(c, user)));
+    let on = wants_priority(flags) && app.vc.voice_channel.is_some_and(|c| can_have_priority(app.backend.member_permissions(c, user)));
     super::call::manager().apply_control(None, VoiceControl::SetPrioritySpeaker(user, on));
 }
 

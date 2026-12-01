@@ -271,8 +271,8 @@ fn hold(app: &PhoenixApp, a: Action, down: bool) {
         Action::VadPriority if mode == InputMode::VoiceActivity => {
             crate::voice::call::manager().apply_control(None, VoiceControl::SetPriority(down));
         }
-        Action::PushToMute if mode == InputMode::VoiceActivity && app.voice_channel.is_some() => {
-            drop(app.backend.voice_control(VoiceControl::SetMute(down || app.mic_muted || app.deafened)));
+        Action::PushToMute if mode == InputMode::VoiceActivity && app.vc.voice_channel.is_some() => {
+            drop(app.backend.voice_control(VoiceControl::SetMute(down || app.vc.mic_muted || app.vc.deafened)));
         }
         _ => {}
     }
@@ -281,11 +281,11 @@ fn hold(app: &PhoenixApp, a: Action, down: bool) {
 fn trigger(app: &mut PhoenixApp, b: &Keybind, cx: &mut Context<PhoenixApp>) {
     match b.action {
         Action::ToggleMute => {
-            app.mic_muted = !app.mic_muted;
+            app.vc.mic_muted = !app.vc.mic_muted;
             crate::voice::sync_self_state(app);
         }
         Action::ToggleDeafen => {
-            app.deafened = !app.deafened;
+            app.vc.deafened = !app.vc.deafened;
             crate::voice::sync_self_state(app);
         }
         Action::ToggleVoiceMode => crate::voice::prefs::update(
@@ -298,21 +298,21 @@ fn trigger(app: &mut PhoenixApp, b: &Keybind, cx: &mut Context<PhoenixApp>) {
                 p.ui.insert("streamer".into(), u64::from(!on));
             }, cx);
         }
-        Action::ToggleVoiceChannelChat if app.voice_channel.is_some() => {
-            crate::ui::call_view::toggle_chat(app.voice_channel.unwrap_or_default());
+        Action::ToggleVoiceChannelChat if app.vc.voice_channel.is_some() => {
+            crate::ui::call_view::toggle_chat(app.vc.voice_channel.unwrap_or_default());
         }
-        Action::ToggleCamera if app.voice_channel.is_some() => {
+        Action::ToggleCamera if app.vc.voice_channel.is_some() => {
             let on = !crate::ui::voice_panel::flags(app.me.id).video;
             crate::ui::camera_preview::set_camera(app, on, cx);
         }
         Action::NavigateBack => app.history_step(true, cx),
         Action::NavigateForward => app.history_step(false, cx),
         Action::SwitchToVoiceChannel => {
-            if let Some(ch) = b.channel.map(Id).filter(|c| app.channels.contains_key(c) && app.voice_channel != Some(*c)) {
+            if let Some(ch) = b.channel.map(Id).filter(|c| app.channels.contains_key(c) && app.vc.voice_channel != Some(*c)) {
                 app.select_channel(ch, cx);
             }
         }
-        Action::DisconnectFromVoiceChannel if app.voice_channel.is_some() => app.join_voice(None, cx),
+        Action::DisconnectFromVoiceChannel if app.vc.voice_channel.is_some() => app.join_voice(None, cx),
         Action::SaveClip if app.clips.active() => crate::clips::save(app, cx),
         Action::ToggleOverlay if app.screen == crate::app::Screen::Main => crate::ui::game_overlay::toggle(app, cx),
         _ => return,

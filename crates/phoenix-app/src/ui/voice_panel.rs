@@ -534,7 +534,7 @@ fn audio_menu(kind: Audio, pos: Point<Pixels>, devices: Vec<String>, deafened: b
         let d = cx.entity();
         items.push(MenuItem::check(crate::t!("voice.deafen"), deafened, move |_, _, cx: &mut App| {
             d.update(cx, |a, cx| {
-                a.deafened = !a.deafened;
+                a.vc.deafened = !a.vc.deafened;
                 crate::voice::sync_self_state(a);
                 cx.notify();
             })
@@ -740,7 +740,7 @@ pub fn self_speaking_overlay(inset: f32, soundboard: bool) -> AnyElement {
 }
 
 pub fn self_speaking_ring(app: &PhoenixApp) -> Option<AnyElement> {
-    app.voice_channel?;
+    app.vc.voice_channel?;
     let me = app.me.id;
     let soundboard = crate::voice::soundboard::is_user_playing(me);
     self_ring_inset(app.voice.is_speaking(me), soundboard).map(|inset| self_speaking_overlay(inset, soundboard))
@@ -749,7 +749,7 @@ pub fn self_speaking_ring(app: &PhoenixApp) -> Option<AnyElement> {
 pub const SHOW_VOICE_STATES: &str = "rtc-panel-show-voice-states";
 
 pub fn voice_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let ch = app.voice_channel.and_then(|v| app.channels.get(&v));
+    let ch = app.vc.voice_channel.and_then(|v| app.channels.get(&v));
     let guild = ch
         .and_then(|c| c.guild)
         .and_then(|g| app.guilds.iter().find(|x| x.id == g))
@@ -783,7 +783,7 @@ pub fn voice_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoE
     let noise_open = noise_popout_open(app);
     let enlarge = enlarge_targets(app, cx);
     let bx = panel_box(enlarge);
-    let rtc_channel = app.voice_channel;
+    let rtc_channel = app.vc.voice_channel;
     let entity = cx.entity();
     let states: Vec<AnyElement> = if app.prefs.local.flag(SHOW_VOICE_STATES, false) {
         ch.map(|c| c.voice_users.clone()).unwrap_or_default().into_iter().map(|u| voice_user_row(app, &entity, u)).collect()
@@ -907,7 +907,7 @@ pub fn voice_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoE
                                     .on_click(cx.listener(|app, _, _, cx| {
                                         if !close_noise_popout() && voice_status_has_noise_popout(app) {
                                             POPOUT.with(|open| open.set(None));
-                                            NOISE_POPOUT.with(|open| open.set(app.voice_channel));
+                                            NOISE_POPOUT.with(|open| open.set(app.vc.voice_channel));
                                         }
                                         cx.notify();
                                     }))
@@ -967,13 +967,13 @@ pub fn server_tag(tag: &(SharedString, Option<SharedString>), size: f32) -> AnyE
 pub fn voice_user_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, user: Id) -> AnyElement {
     let u = app.users.get(&user);
     let me = user == app.me.id;
-    let in_call = app.voice_channel.is_some_and(|ch| app.channels.get(&ch).is_some_and(|c| crate::ui::call_view::members(app, c).contains(&user)));
+    let in_call = app.vc.voice_channel.is_some_and(|ch| app.channels.get(&ch).is_some_and(|c| crate::ui::call_view::members(app, c).contains(&user)));
     let local_muted = !me && prefs().lock().user(user).muted;
     let speaking = app.voice.is_speaking(user) && !local_muted;
     let mut f = flags(user);
     if me && app.voice.status != crate::voice::VoiceStatus::Idle {
-        f.self_mute = app.mic_muted;
-        f.self_deaf = app.deafened;
+        f.self_mute = app.vc.mic_muted;
+        f.self_deaf = app.vc.deafened;
     }
     let state = t(idx::CHANNELS_DEFAULT);
     let red = t(idx::ICON_FEEDBACK_CRITICAL);
@@ -1113,18 +1113,18 @@ pub fn user_menu_items(app: &PhoenixApp, user: Id, tile: bool, cx: &mut Context<
     if user == app.me.id {
         items.push(check_row(
             crate::t!("voice.mute"),
-            app.mic_muted,
+            app.vc.mic_muted,
             |a| {
-                a.mic_muted = !a.mic_muted;
+                a.vc.mic_muted = !a.vc.mic_muted;
                 crate::voice::sync_self_state(a);
             },
             cx,
         ));
         items.push(check_row(
             crate::t!("voice.deafen"),
-            app.deafened,
+            app.vc.deafened,
             |a| {
-                a.deafened = !a.deafened;
+                a.vc.deafened = !a.vc.deafened;
                 crate::voice::sync_self_state(a);
             },
             cx,
@@ -1208,7 +1208,7 @@ pub fn user_menu_items(app: &PhoenixApp, user: Id, tile: bool, cx: &mut Context<
         },
         cx,
     ));
-    if let Some(channel) = app.voice_channel
+    if let Some(channel) = app.vc.voice_channel
         && app.channels.get(&channel).is_some_and(|ch| ch.voice_users.contains(&user))
     {
         if app.voice.e2ee && app.voice.privacy_code.is_some() {
@@ -1222,7 +1222,7 @@ pub fn user_menu_items(app: &PhoenixApp, user: Id, tile: bool, cx: &mut Context<
             let entity = cx.entity();
             items.push(MenuItem::action(crate::t!("voice.focus_participant"), None, move |_, _, cx| {
                 entity.update(cx, |app, cx| {
-                    if app.voice_channel == Some(channel) {
+                    if app.vc.voice_channel == Some(channel) {
                         app.select_channel(channel, cx);
                         crate::ui::call_view::show(channel);
                         crate::ui::call_view::set_focus(crate::ui::call_view::Focus::Tile(user, false));
@@ -1350,11 +1350,11 @@ fn connection_body(v: &crate::voice::VoiceUi) -> AnyElement {
 }
 
 fn voice_status_has_noise_popout(app: &PhoenixApp) -> bool {
-    app.voice_channel.is_some() && app.voice.status == VoiceStatus::Connected && app.settings.is_none()
+    app.vc.voice_channel.is_some() && app.voice.status == VoiceStatus::Connected && app.settings.is_none()
 }
 
 pub(crate) fn noise_popout_open(app: &PhoenixApp) -> bool {
-    voice_status_has_noise_popout(app) && NOISE_POPOUT.with(Cell::get) == app.voice_channel
+    voice_status_has_noise_popout(app) && NOISE_POPOUT.with(Cell::get) == app.vc.voice_channel
 }
 
 fn close_noise_popout() -> bool {
@@ -1576,7 +1576,7 @@ fn popout(app: &PhoenixApp, tab: Tab, cx: &mut Context<PhoenixApp>) -> AnyElemen
 pub fn overlays(app: &PhoenixApp, _window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
     let mut out = Vec::new();
     if let Some((kind, pos, devices)) = AUDIO_MENU.with(|m| m.borrow().clone()) {
-        out.push(audio_menu(kind, pos, devices, app.deafened, app.voice_channel.is_some(), cx));
+        out.push(audio_menu(kind, pos, devices, app.vc.deafened, app.vc.voice_channel.is_some(), cx));
     }
     if let Some((pos, cams)) = CAMERA_MENU.with(|m| m.borrow().clone()) {
         out.push(camera_menu(pos, cams, cx));
@@ -1588,7 +1588,7 @@ pub fn overlays(app: &PhoenixApp, _window: &mut Window, cx: &mut Context<Phoenix
     } else {
         close_noise_popout();
     }
-    if app.voice_channel.is_none() {
+    if app.vc.voice_channel.is_none() {
         USER_MENU.with(|m| m.set(None));
         POPOUT.with(|p| p.set(None));
         return out;

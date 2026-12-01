@@ -19,9 +19,9 @@ pub fn on_join_clicked(app: &mut crate::app::PhoenixApp, channel: Option<Id>) {
 }
 
 pub fn sync_self_state(app: &crate::app::PhoenixApp) {
-    drop(app.backend.voice_control(VoiceControl::SetMute(app.mic_muted || app.deafened)));
-    drop(app.backend.voice_control(VoiceControl::SetDeaf(app.deafened)));
-    let (m, d) = (app.mic_muted, app.deafened);
+    drop(app.backend.voice_control(VoiceControl::SetMute(app.vc.mic_muted || app.vc.deafened)));
+    drop(app.backend.voice_control(VoiceControl::SetDeaf(app.vc.deafened)));
+    let (m, d) = (app.vc.mic_muted, app.vc.deafened);
     prefs::update(|p| (p.self_mute, p.self_deaf) = (m, d), true);
     crate::sounds::watch::on_self_toggle(app);
 }

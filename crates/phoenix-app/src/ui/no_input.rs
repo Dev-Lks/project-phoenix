@@ -22,7 +22,7 @@ pub fn article(id: &str) -> String {
 }
 
 pub fn active(app: &PhoenixApp) -> bool {
-    let Some(ch) = app.voice_channel else { return false };
+    let Some(ch) = app.vc.voice_channel else { return false };
     let Some(chan) = app.channels.get(&ch) else { return false };
     let suppressed = chan.kind == ChannelKind::Stage && crate::ui::voice_panel::flags(app.me.id).suppress;
     app.voice.status == VoiceStatus::Connected
@@ -31,7 +31,7 @@ pub fn active(app: &PhoenixApp) -> bool {
         && app.prefs.local.flag(PREF, true)
         && app.voice.input_detected == Some(false)
         && !suppressed
-        && !app.mic_muted
+        && !app.vc.mic_muted
 }
 
 pub fn shown(app: &PhoenixApp) -> bool {
@@ -164,16 +164,16 @@ mod tests {
                 app.apply_ready(ready, cx);
                 super::reset_dismissed();
                 let voice = app.guilds.iter().find_map(|g| app.guild_channels.get(&g.id)?.iter().copied().find(|c| app.channels[c].kind == ChannelKind::Voice)).unwrap();
-                app.voice_channel = Some(voice);
-                app.mic_muted = false;
+                app.vc.voice_channel = Some(voice);
+                app.vc.mic_muted = false;
                 app.voice.apply(VoiceUiEvent::Status(VoiceStatus::Connected));
                 assert!(!super::active(app));
                 app.voice.apply(VoiceUiEvent::InputDetected(false));
                 assert!(super::active(app));
                 assert!(super::notice(app, cx).is_some());
-                app.mic_muted = true;
+                app.vc.mic_muted = true;
                 assert!(!super::active(app));
-                app.mic_muted = false;
+                app.vc.mic_muted = false;
                 app.prefs.local.ui.insert(super::PREF.to_owned(), 0);
                 assert!(!super::active(app));
                 app.prefs.local.ui.remove(super::PREF);

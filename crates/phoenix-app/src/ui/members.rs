@@ -981,7 +981,7 @@ pub(crate) fn dm_sub_text(app: &PhoenixApp, uid: Id, selected: bool) -> Option<g
 pub(crate) fn self_sub_text(app: &PhoenixApp) -> Option<gpui::Div> {
     let uid = app.me.id;
     let acts = app.people.activities.get(&uid).map(Vec::as_slice).unwrap_or(&[]);
-    let in_voice = app.voice_channel.is_some();
+    let in_voice = app.vc.voice_channel.is_some();
     let go_live = in_voice && crate::ui::voice_panel::flags(uid).stream;
     let sub = SubText::of(acts, go_live);
     if !in_voice && sub.as_ref().is_none_or(|s| s.main.is_none()) {

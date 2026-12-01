@@ -536,10 +536,10 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                     if voice {
                         items.push(MenuItem::Separator);
                         items.push(act(&e, crate::t!("menu.open_voice_chat"), move |a, _, cx| a.open_channel_chat(id, cx)));
-                        if app.voice_channel != Some(id) && app.entrance_sound_for(id).is_some() {
+                        if app.vc.voice_channel != Some(id) && app.entrance_sound_for(id).is_some() {
                             items.push(act(&e, crate::t!("menu.join_without_sound"), move |a, _, cx| a.join_voice_without_sound(id, cx)));
                         }
-                        if app.voice_channel == Some(id) {
+                        if app.vc.voice_channel == Some(id) {
                             items.push(act(&e, crate::t!("menu.set_voice_status"), move |a, _, cx| a.open_voice_status(id, cx)));
                         }
                         let hidden = crate::ui::voice_row::names_hidden(id);

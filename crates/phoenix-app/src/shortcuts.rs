@@ -391,7 +391,7 @@ impl PhoenixApp {
     fn shortcut_channels(&self) -> Vec<Id> {
         let Some(g) = self.selected_guild else { return self.dms.clone() };
         let ok = |id: &Id| {
-            self.channels.get(id).is_some_and(|c| c.guild == Some(g) && (texty(c.kind) || self.voice_channel == Some(*id)))
+            self.channels.get(id).is_some_and(|c| c.guild == Some(g) && (texty(c.kind) || self.vc.voice_channel == Some(*id)))
         };
         let rows: Vec<Id> = self
             .sidebar_rows
@@ -501,7 +501,7 @@ impl PhoenixApp {
     }
 
     fn jump_to_voice_guild(&mut self, cx: &mut Context<Self>) {
-        let Some(v) = self.voice_channel else { return };
+        let Some(v) = self.vc.voice_channel else { return };
         let guild = self.channels.get(&v).and_then(|c| c.guild);
         if self.selected_guild != guild || self.side.favorites_view {
             self.select_guild(guild, cx);
@@ -589,12 +589,12 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
     }))
     .on_action(cx.listener(|a, _: &FocusSearch, w, cx| ui::search::open(a, w, cx)))
     .on_action(cx.listener(|a, _: &ToggleMute, _, cx| {
-        a.mic_muted = !a.mic_muted;
+        a.vc.mic_muted = !a.vc.mic_muted;
         crate::voice::sync_self_state(a);
         cx.notify();
     }))
     .on_action(cx.listener(|a, _: &ToggleDeafen, _, cx| {
-        a.deafened = !a.deafened;
+        a.vc.deafened = !a.vc.deafened;
         crate::voice::sync_self_state(a);
         cx.notify();
     }))
@@ -636,7 +636,7 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
     .on_action(cx.listener(|_, _: &ToggleFullscreen, w, _| w.toggle_fullscreen()))
     .on_action(cx.listener(|a, _: &RecordVoiceMessage, _, cx| crate::ui::chat::voice_message::start(a, cx)))
     .on_action(cx.listener(|a, _: &ToggleSoundboard, w, cx| {
-        if a.voice_channel.is_some() {
+        if a.vc.voice_channel.is_some() {
             crate::ui::pickers::soundboard::toggle(a, w, cx);
         }
     }))

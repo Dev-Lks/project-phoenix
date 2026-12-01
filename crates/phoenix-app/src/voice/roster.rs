@@ -17,7 +17,7 @@ pub fn forget(user: Id) {
 }
 
 fn call_guild(app: &PhoenixApp) -> Option<(Id, Id)> {
-    let ch = app.voice_channel?;
+    let ch = app.vc.voice_channel?;
     Some((ch, app.channels.get(&ch)?.guild?))
 }
 
@@ -37,7 +37,7 @@ pub fn on_clients(app: &mut PhoenixApp, users: &[Id], connected: bool) -> bool {
             if let Some(c) = app.channels.get_mut(&ch) {
                 c.voice_users.push(u);
             }
-            app.pending_voice.remove(&u);
+            app.vc.pending_voice.remove(&u);
             NET.with(|n| n.borrow_mut().insert(u));
             if !app.users.contains_key(&u) {
                 fetch.push(u);
@@ -57,7 +57,7 @@ pub fn on_clients(app: &mut PhoenixApp, users: &[Id], connected: bool) -> bool {
 }
 
 pub fn reapply(app: &mut PhoenixApp) {
-    let Some(ch) = app.voice_channel else { return };
+    let Some(ch) = app.vc.voice_channel else { return };
     let net: Vec<Id> = NET.with(|n| n.borrow().iter().copied().collect());
     if let Some(c) = app.channels.get_mut(&ch) {
         for u in net {
@@ -70,7 +70,7 @@ pub fn reapply(app: &mut PhoenixApp) {
 
 pub fn reset(app: &mut PhoenixApp) {
     let net: Vec<Id> = NET.with(|n| n.borrow_mut().drain().collect());
-    if let Some(c) = app.voice_channel.and_then(|ch| app.channels.get_mut(&ch)) {
+    if let Some(c) = app.vc.voice_channel.and_then(|ch| app.channels.get_mut(&ch)) {
         c.voice_users.retain(|u| !net.contains(u));
     }
 }

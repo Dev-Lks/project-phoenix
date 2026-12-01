@@ -125,7 +125,7 @@ fn log(what: &str, sound: Id, user: Id, volume: f32) {
 }
 
 pub fn play(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &mut Context<PhoenixApp>) {
-    if app.voice_channel.is_none() || crate::voice::prefs::prefs().lock().user(user).soundboard_muted {
+    if app.vc.voice_channel.is_none() || crate::voice::prefs::prefs().lock().user(user).soundboard_muted {
         return;
     }
     play_locally(app, sound, sound_volume, user, cx);
@@ -136,7 +136,7 @@ pub fn preview(app: &PhoenixApp, sound: &SoundboardSound, cx: &mut Context<Phoen
 }
 
 fn play_locally(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &mut Context<PhoenixApp>) {
-    if app.deafened {
+    if app.vc.deafened {
         return;
     }
     let volume = playback_volume(sound_volume, setting_volume(app), crate::voice::prefs::prefs().lock().output_volume);
@@ -176,9 +176,9 @@ fn play_locally(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &m
 }
 
 pub fn can_play(app: &PhoenixApp, sound: &SoundboardSound) -> bool {
-    let Some(ch) = app.voice_channel else { return false };
+    let Some(ch) = app.vc.voice_channel else { return false };
     let f = crate::ui::voice_panel::flags(app.me.id);
-    if app.deafened || f.server_mute || f.server_deaf || f.suppress {
+    if app.vc.deafened || f.server_mute || f.server_deaf || f.suppress {
         return false;
     }
     let voice_guild = app.channels.get(&ch).and_then(|c| c.guild);
@@ -187,7 +187,7 @@ pub fn can_play(app: &PhoenixApp, sound: &SoundboardSound) -> bool {
 }
 
 pub fn play_own(app: &mut PhoenixApp, sound: SoundboardSound, cx: &mut Context<PhoenixApp>) {
-    let Some(ch) = app.voice_channel else { return };
+    let Some(ch) = app.vc.voice_channel else { return };
     if !can_play(app, &sound) {
         return;
     }
@@ -202,7 +202,7 @@ pub fn play_own(app: &mut PhoenixApp, sound: SoundboardSound, cx: &mut Context<P
 }
 
 pub fn on_effect(app: &mut PhoenixApp, e: Effect, cx: &mut Context<PhoenixApp>) {
-    if Some(e.channel) != app.voice_channel {
+    if Some(e.channel) != app.vc.voice_channel {
         return;
     }
     if std::env::var_os("PHOENIX_SOUND_LOG").is_some() {

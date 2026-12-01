@@ -68,10 +68,10 @@ fn reads_messages_in_the_viewed_channel_only(cx: &mut TestAppContext) {
     crate::tts::record();
     let (here, there) = (h.channels[0], h.channels[1]);
     h.act(|a, _, cx| {
-        a.deafened = false;
+        a.vc.deafened = false;
         a.prefs.local.ui.insert("read-all".into(), 1);
         a.selected_channel = Some(here);
-        a.deafened = false;
+        a.vc.deafened = false;
         let mut users: Vec<_> = a.users.keys().copied().filter(|u| *u != a.me.id && !a.nav.is_blocked(*u) && !a.nav.is_ignored(*u)).collect();
         users.sort_by_key(|u| u.0);
         let author = users[0];
@@ -242,12 +242,12 @@ fn voice_switch_warning_follows_the_setting(cx: &mut TestAppContext) {
             .unwrap()
     });
     let (here, there) = (voice[0], voice[1]);
-    h.act(|a, _, _| a.voice_channel = Some(here));
+    h.act(|a, _, _| a.vc.voice_channel = Some(here));
     assert!(h.act(|a, _, _| a.voice_switch_needs_confirm(there)));
     assert!(!h.act(|a, _, _| a.voice_switch_needs_confirm(here)));
     h.act(|a, _, cx| a.select_channel(there, cx));
     assert!(crate::actions::with_modal(|m| matches!(m, Some(crate::ui::modals::Modal::VoiceSwitch(_)))));
-    assert_eq!(h.act(|a, _, _| a.voice_channel), Some(here));
+    assert_eq!(h.act(|a, _, _| a.vc.voice_channel), Some(here));
     crate::actions::close_modal();
     h.act(|a, _, _| {
         a.prefs.local.ui.insert("vo-switch-warn".into(), 0);

@@ -91,7 +91,7 @@ pub fn on_join_requested(channel: Option<Id>) {
 }
 
 pub fn snapshot(app: &PhoenixApp) -> Snap {
-    let channel = app.voice_channel;
+    let channel = app.vc.voice_channel;
     let ch = channel.and_then(|c| app.channels.get(&c));
     let guild_voice = ch.is_some_and(|c| c.guild.is_some());
     let in_call: &[Id] = channel.and_then(|c| app.parity.call_users.get(&c)).map(Vec::as_slice).unwrap_or_default();
@@ -109,8 +109,8 @@ pub fn snapshot(app: &PhoenixApp) -> Snap {
             && CALLS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().and_then(|m| m.get(&c).copied()).unwrap_or(false)
     });
     Snap {
-        deaf: app.deafened,
-        mute: app.mic_muted,
+        deaf: app.vc.deafened,
+        mute: app.vc.mic_muted,
         channel,
         stage: ch.is_some_and(|c| c.kind == ChannelKind::Stage),
         afk: ch.and_then(|c| c.guild).and_then(|g| app.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.afk_channel == channel),
@@ -188,7 +188,7 @@ pub fn on_self_toggle(app: &PhoenixApp) {
 }
 
 pub fn on_ptt(app: &PhoenixApp, pressed: bool) {
-    if app.voice_channel.is_none() || app.mic_muted || app.deafened {
+    if app.vc.voice_channel.is_none() || app.vc.mic_muted || app.vc.deafened {
         return;
     }
     let s = if pressed { "ptt_start" } else { "ptt_stop" };

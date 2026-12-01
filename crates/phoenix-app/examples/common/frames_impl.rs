@@ -507,13 +507,13 @@ pub fn run() -> anyhow::Result<()> {
     if let Some(ch) = voice {
         p.cx.update(|cx| v.update(cx, |app, cx| app.join_voice_without_sound(ch, cx)));
         let t = Instant::now();
-        while p.cx.update(|cx| v.read(cx).voice_channel.is_none()) && t.elapsed() < Duration::from_secs(5) {
+        while p.cx.update(|cx| v.read(cx).vc.voice_channel.is_none()) && t.elapsed() < Duration::from_secs(5) {
             std::thread::sleep(Duration::from_millis(10));
             p.frame();
         }
         p.cx.update(|cx| {
             v.update(cx, |app, cx| {
-                app.deafened = false;
+                app.vc.deafened = false;
                 cx.notify();
             })
         });

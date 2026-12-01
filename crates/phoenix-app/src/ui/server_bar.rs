@@ -575,7 +575,7 @@ fn collect_guild_tooltip(app: &PhoenixApp, g: &Guild) -> GuildTooltipState {
     let Some(chans) = app.guild_channels.get(&g.id) else {
         return GuildTooltipState { muted: guild_muted, ..Default::default() };
     };
-    let connected = app.voice_channel.is_some_and(|v| chans.contains(&v));
+    let connected = app.vc.voice_channel.is_some_and(|v| chans.contains(&v));
     let flags = crate::ui::voice_panel::flags;
     let me = app.me.id;
     let self_stream = connected && (crate::ui::go_live::live(app) || flags(me).stream);
@@ -855,7 +855,7 @@ pub fn media_state(here: Option<Here>, guild_muted: bool, presences: &[Presence]
 pub fn guild_media(app: &PhoenixApp, g: &Guild) -> MediaState {
     let Some(chans) = app.guild_channels.get(&g.id) else { return MediaState::default() };
     let flags = crate::ui::voice_panel::flags;
-    if let Some(v) = app.voice_channel.filter(|v| chans.contains(v)) {
+    if let Some(v) = app.vc.voice_channel.filter(|v| chans.contains(v)) {
         let users = app.channels.get(&v).map(|c| c.voice_users.as_slice()).unwrap_or_default();
         let me = app.me.id;
         let here = Here {
@@ -973,7 +973,7 @@ pub fn dm_media_state(here: bool, tracked: bool, self_stream: bool, users: &[cra
 }
 
 pub fn dm_media(app: &PhoenixApp, id: Id) -> MediaState {
-    let here = app.voice_channel == Some(id);
+    let here = app.vc.voice_channel == Some(id);
     let tracked = here || app.selected_channel == Some(id);
     let users: Vec<crate::model::VoiceFlags> =
         app.parity.call_users.get(&id).into_iter().flatten().map(|u| crate::ui::voice_panel::flags(*u)).collect();
@@ -981,7 +981,7 @@ pub fn dm_media(app: &PhoenixApp, id: Id) -> MediaState {
 }
 
 fn unread_dm_items(app: &PhoenixApp, entity: &Entity<PhoenixApp>) -> Vec<AnyElement> {
-    let call_dm = app.voice_channel.filter(|v| app.channels.get(v).is_some_and(|c| c.guild.is_none()));
+    let call_dm = app.vc.voice_channel.filter(|v| app.channels.get(v).is_some_and(|c| c.guild.is_none()));
     let requests = |d: Id| app.nav.message_requests.contains(&d) || app.nav.spam_requests.contains(&d);
     let prefs = app.backend.notify_prefs();
     let favorite = |d: Id| prefs.as_ref().is_some_and(|p| p.is_messages_favorite(d.0));

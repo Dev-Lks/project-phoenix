@@ -209,7 +209,7 @@ impl PhoenixApp {
         }
         let Some(sink) = fresh_sink() else { return };
         let real = self.backend.clone();
-        let leave = self.voice_channel.is_some().then(|| real.join_voice(None));
+        let leave = self.vc.voice_channel.is_some().then(|| real.join_voice(None));
         let suspend = leave.is_none().then(|| real.suspend());
         self.reset_for_switch(cx);
         let http = cx.http_client();

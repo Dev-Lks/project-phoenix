@@ -1128,8 +1128,8 @@ fn main() -> anyhow::Result<()> {
             app.prefs.synced.compact = compact;
             app.prefs.synced.density = density;
             app.prefs.local.font_size = font_px;
-            app.mic_muted = self_mute || self_deaf;
-            app.deafened = self_deaf;
+            app.vc.mic_muted = self_mute || self_deaf;
+            app.vc.deafened = self_deaf;
             app.nav.expanded_folders.clear();
             app.nav.expanded_folders.extend(open_folders.iter().copied());
             if let Some(only) = std::env::var("PHX_ONLY_GUILD").ok().and_then(|v| parse_id(&v)) {
@@ -1139,12 +1139,12 @@ fn main() -> anyhow::Result<()> {
             }
             app.show_members = show_members;
             if in_voice {
-                app.voice_channel = app
+                app.vc.voice_channel = app
                     .channels
                     .values()
                     .find(|c| c.guild.is_some() && c.voice_users.contains(&app.me.id))
                     .map(|c| c.id);
-                if app.voice_channel.is_some() {
+                if app.vc.voice_channel.is_some() {
                     app.voice.apply(phoenix_app::voice::VoiceUiEvent::Status(phoenix_app::voice::VoiceStatus::Connected));
                     app.voice.apply(phoenix_app::voice::VoiceUiEvent::Ping(40));
                 }
@@ -2680,7 +2680,7 @@ fn main() -> anyhow::Result<()> {
                 let mut users = vec![peer];
                 if here {
                     users.push(app.me.id);
-                    app.voice_channel = Some(dm);
+                    app.vc.voice_channel = Some(dm);
                 }
                 app.parity.call_users.insert(dm, users);
                 cx.notify();
@@ -2763,8 +2763,8 @@ fn main() -> anyhow::Result<()> {
                 }
                 drop(app.backend.voice_control(V::SetMute(!talk)));
                 drop(app.backend.voice_control(V::SetDeaf(deaf)));
-                app.mic_muted = !talk;
-                app.deafened = deaf;
+                app.vc.mic_muted = !talk;
+                app.vc.deafened = deaf;
                 app.select_channel(Id(VOICE_TEST_CHANNEL), cx);
             })
         })?;
@@ -2793,7 +2793,7 @@ fn main() -> anyhow::Result<()> {
                 vs.stats.packets_received,
                 vs.stats.packets_lost,
                 vs.last_error,
-                a.voice_channel.map(|c| c.0)
+                a.vc.voice_channel.map(|c| c.0)
             );
         });
         let hold = std::env::var("PHX_VOICE_HOLD").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(0).min(120_000);

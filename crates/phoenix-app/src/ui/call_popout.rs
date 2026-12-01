@@ -224,7 +224,7 @@ impl gpui::Render for CallPopoutView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::ui::call_view::release_video_images(window, cx);
         let app = self.app.read(cx);
-        let Some(ch_id) = app.voice_channel else {
+        let Some(ch_id) = app.vc.voice_channel else {
             clear_handle();
             window.remove_window();
             return div().size_full().bg(t(idx::BLACK)).into_any_element();
@@ -254,8 +254,8 @@ impl gpui::Render for CallPopoutView {
         let (_cols, tw) = crate::ui::call_view::grid(tiles.len(), w, h, 8.);
         let th = tw * 9. / 16.;
         let rendered_tiles: Vec<AnyElement> = tiles.iter().map(|&(u, s)| render_popout_tile(app, u, s, tw, th)).collect();
-        let muted = app.mic_muted || app.deafened;
-        let deafened = app.deafened;
+        let muted = app.vc.mic_muted || app.vc.deafened;
+        let deafened = app.vc.deafened;
         let app_ent = self.app.clone();
         let app_ent_deaf = self.app.clone();
         let app_ent_hang = self.app.clone();
@@ -378,7 +378,7 @@ impl gpui::Render for CallPopoutView {
                         )
                         .on_click(cx.listener(move |_, _, _, cx| {
                             app_ent.update(cx, |a, cx| {
-                                a.mic_muted = !a.mic_muted;
+                                a.vc.mic_muted = !a.vc.mic_muted;
                                 crate::voice::sync_self_state(a);
                                 cx.notify();
                             });
@@ -394,7 +394,7 @@ impl gpui::Render for CallPopoutView {
                         )
                         .on_click(cx.listener(move |_, _, _, cx| {
                             app_ent_deaf.update(cx, |a, cx| {
-                                a.deafened = !a.deafened;
+                                a.vc.deafened = !a.vc.deafened;
                                 crate::voice::sync_self_state(a);
                                 cx.notify();
                             });

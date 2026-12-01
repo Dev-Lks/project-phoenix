@@ -283,7 +283,7 @@ pub fn can_fetch_preview(in_channel: bool, perms: Option<u64>) -> bool {
 pub fn preview_allowed(app: &crate::app::PhoenixApp, key: &str) -> bool {
     let Some(k) = crate::voice::stream::parse_key(key) else { return false };
     let ch = Id(k.channel);
-    can_fetch_preview(app.voice_channel == Some(ch), app.backend.channel_permissions(ch))
+    can_fetch_preview(app.vc.voice_channel == Some(ch), app.backend.channel_permissions(ch))
 }
 
 pub fn fetch_preview(app: &crate::app::PhoenixApp, key: String, cx: &mut gpui::App) {
@@ -459,7 +459,7 @@ pub fn watch_from_sidebar(app: &mut crate::app::PhoenixApp, key: String, cx: &mu
     let Some(k) = crate::voice::stream::parse_key(&key) else { return };
     set_stream_hover(Id(k.owner), false);
     crate::ui::call_view::set_focus(crate::ui::call_view::Focus::Tile(Id(k.owner), true));
-    if app.voice_channel != Some(Id(k.channel)) {
+    if app.vc.voice_channel != Some(Id(k.channel)) {
         drop(app.backend.voice_control(crate::voice::VoiceControl::WatchAfterJoin(key)));
         app.join_voice(Some(Id(k.channel)), cx);
     } else {

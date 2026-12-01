@@ -523,7 +523,7 @@ fn main() -> anyhow::Result<()> {
                         app.parity.incoming_call = app.dms.first().copied();
                     }
                     "voice-elsewhere" => {
-                        if let Some(id) = app.voice_channel {
+                        if let Some(id) = app.vc.voice_channel {
                             let guild = app.channels.get(&id).and_then(|c| c.guild);
                             let me = app.me.id;
                             app.apply_voice_state(guild, Some(id), me, false);
@@ -624,9 +624,9 @@ fn main() -> anyhow::Result<()> {
         if scene == "voice-elsewhere" {
             cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, cx| {
-                    eprintln!("voice-elsewhere: taken={:?} voice={:?} selected={:?}", app.voice_taken_elsewhere, app.voice_channel, app.selected_channel);
-                    if app.voice_taken_elsewhere.is_none() && app.voice_channel.is_none() {
-                        app.voice_taken_elsewhere = app.selected_channel;
+                    eprintln!("voice-elsewhere: taken={:?} voice={:?} selected={:?}", app.vc.voice_taken_elsewhere, app.vc.voice_channel, app.selected_channel);
+                    if app.vc.voice_taken_elsewhere.is_none() && app.vc.voice_channel.is_none() {
+                        app.vc.voice_taken_elsewhere = app.selected_channel;
                     }
                     cx.notify();
                 });

@@ -95,7 +95,7 @@ thread_local! {
 }
 
 pub fn start(app: &PhoenixApp, e: &Effect, cx: &mut Context<PhoenixApp>) {
-    if cx.reduce_motion() || Some(e.channel) != app.voice_channel {
+    if cx.reduce_motion() || Some(e.channel) != app.vc.voice_channel {
         return;
     }
     let Some((kind, id)) = e.animation else { return };

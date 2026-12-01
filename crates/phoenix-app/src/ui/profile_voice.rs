@@ -156,7 +156,7 @@ pub fn voice_channel_of(app: &PhoenixApp, user: Id) -> Option<&crate::model::Cha
     app.channels
         .values()
         .find(|c| c.guild.is_some() && c.voice_users.contains(&user))
-        .or_else(|| app.voice_channel.and_then(|v| app.channels.get(&v)).filter(|c| c.guild.is_none() && c.voice_users.contains(&user)))
+        .or_else(|| app.vc.voice_channel.and_then(|v| app.channels.get(&v)).filter(|c| c.guild.is_none() && c.voice_users.contains(&user)))
 }
 
 pub fn card(app: &PhoenixApp, user: Id, col: Colors, entity: Entity<PhoenixApp>) -> Option<AnyElement> {
@@ -166,7 +166,7 @@ pub fn card(app: &PhoenixApp, user: Id, col: Colors, entity: Entity<PhoenixApp>)
     let gname = gid.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone());
     let perms = app.backend.channel_permissions(cid);
     let can_connect = perms.is_none_or(|p| p & CONNECT != 0);
-    let joined = app.voice_channel == Some(cid);
+    let joined = app.vc.voice_channel == Some(cid);
     let own = user == app.me.id;
     let status = crate::voice::start_time::status(cid.0).filter(|s| !s.trim().is_empty());
     let can_set_status = joined && perms.is_none_or(|p| p & SET_VOICE_CHANNEL_STATUS != 0);
@@ -359,7 +359,7 @@ pub fn card(app: &PhoenixApp, user: Id, col: Colors, entity: Entity<PhoenixApp>)
 
 pub fn open_voice(app: &mut PhoenixApp, channel: Id, cx: &mut gpui::Context<PhoenixApp>) {
     app.people.close_overlays();
-    if app.voice_channel == Some(channel) {
+    if app.vc.voice_channel == Some(channel) {
         app.open_channel_chat(channel, cx);
         crate::ui::call_view::show(channel);
         cx.notify();

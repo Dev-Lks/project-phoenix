@@ -99,7 +99,7 @@ pub fn ignored(app: &PhoenixApp, name: &str) -> bool {
 }
 
 fn connected(app: &PhoenixApp) -> bool {
-    app.voice_channel.is_some() && app.voice.status == VoiceStatus::Connected
+    app.vc.voice_channel.is_some() && app.voice.status == VoiceStatus::Connected
 }
 
 pub fn on_devices(app: &PhoenixApp, inputs: Vec<String>, outputs: Vec<String>) -> Option<Suggest> {

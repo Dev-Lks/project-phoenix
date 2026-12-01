@@ -100,8 +100,8 @@ impl PhoenixApp {
         self.composing.typing_label = None;
         self.composing.replying_to = None;
         self.composing.editing = None;
-        self.voice_channel = None;
-        self.voice_taken_elsewhere = None;
+        self.vc.voice_channel = None;
+        self.vc.voice_taken_elsewhere = None;
         self.switcher = None;
         self.chat = Default::default();
         self.guild_list.reset(0);

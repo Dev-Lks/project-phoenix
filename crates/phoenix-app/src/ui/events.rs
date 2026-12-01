@@ -458,7 +458,7 @@ fn actions(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &En
     if live {
         if let Some((ch, stage)) = event_channel(app, e) {
             let can = app.backend.channel_permissions(ch).is_none_or(|p| crate::ui::inbox::has_perm(p, 1 << 20));
-            let joined = app.voice_channel == Some(ch);
+            let joined = app.vc.voice_channel == Some(ch);
             let label = match join_label(joined, can, stage) {
                 JoinLabel::GoToChannel => crate::t!("events.go_to_channel"),
                 JoinLabel::Join => crate::t!("events.join"),

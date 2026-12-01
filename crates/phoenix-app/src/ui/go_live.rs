@@ -21,7 +21,7 @@ impl HangupAction {
             return Self::StopWatching(vec![key]);
         }
         let others: Vec<String> = app
-            .voice_channel
+            .vc.voice_channel
             .map(|channel| {
                 app.voice
                     .watching

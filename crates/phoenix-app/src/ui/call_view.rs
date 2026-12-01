@@ -90,7 +90,7 @@ pub fn members<'a>(app: &'a PhoenixApp, ch: &'a crate::model::Channel) -> &'a [I
 }
 
 pub fn private_split(app: &PhoenixApp) -> bool {
-    active(app) && app.voice_channel.and_then(|c| app.channels.get(&c)).is_some_and(|c| c.guild.is_none())
+    active(app) && app.vc.voice_channel.and_then(|c| app.channels.get(&c)).is_some_and(|c| c.guild.is_none())
 }
 
 fn split_path() -> Option<std::path::PathBuf> {
@@ -218,7 +218,7 @@ pub fn toggle_chat(channel: Id) {
 }
 
 pub fn active(app: &PhoenixApp) -> bool {
-    let Some(ch) = app.selected_channel.filter(|c| app.voice_channel == Some(*c)) else { return false };
+    let Some(ch) = app.selected_channel.filter(|c| app.vc.voice_channel == Some(*c)) else { return false };
     match app.channels.get(&ch) {
         Some(c) if c.guild.is_some() => matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage),
         Some(_) => SHOWN.with(|s| s.get()) == Some(ch),
@@ -228,7 +228,7 @@ pub fn active(app: &PhoenixApp) -> bool {
 
 fn lobby_channel(app: &PhoenixApp) -> Option<Id> {
     let ch = app.selected_channel?;
-    if app.voice_channel == Some(ch) {
+    if app.vc.voice_channel == Some(ch) {
         return None;
     }
     app.channels.get(&ch).filter(|c| c.guild.is_some() && c.kind == ChannelKind::Voice).map(|_| ch)
@@ -598,7 +598,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     if private_split(app) {
         return None;
     }
-    let ch_id = app.voice_channel?;
+    let ch_id = app.vc.voice_channel?;
     let ch = app.channels.get(&ch_id)?;
     if crate::ui::call_popout::is_open() {
         return Some(popped_out(cx).flex_1().min_w_0().h_full().into_any_element());
@@ -715,7 +715,7 @@ pub fn render_private(app: &PhoenixApp, header: gpui::Div, window: &mut Window, 
     if !private_split(app) {
         return None;
     }
-    let ch_id = app.voice_channel?;
+    let ch_id = app.vc.voice_channel?;
     let ch = app.channels.get(&ch_id)?;
     let zoom = crate::theme::zoom();
     let vp = window.viewport_size();
@@ -814,8 +814,8 @@ fn voice_avatar(app: &PhoenixApp, user: Id, size: f32) -> AnyElement {
     let me = user == app.me.id;
     let mut f = crate::ui::voice_panel::flags(user);
     if me {
-        f.self_mute = app.mic_muted;
-        f.self_deaf = app.deafened;
+        f.self_mute = app.vc.mic_muted;
+        f.self_deaf = app.vc.deafened;
     }
     let local_muted = !me && crate::voice::prefs::prefs().lock().user(user).muted;
     let muted = f.self_mute || f.server_mute;
@@ -1397,10 +1397,10 @@ fn header_icon(app: &PhoenixApp, ch: Id, stage: bool) -> &'static str {
 }
 
 fn top_bar(app: &PhoenixApp, name: SharedString, selected: Option<(Id, bool)>, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let chat_ch = app.voice_channel.unwrap_or(Id(0));
+    let chat_ch = app.vc.voice_channel.unwrap_or(Id(0));
     let open = chat_open(chat_ch);
     let streamer = selected.filter(|s| s.1).map(|s| s.0);
-    let stage = app.voice_channel.filter(|c| crate::ui::stage::stage_channel(app, *c).is_some());
+    let stage = app.vc.voice_channel.filter(|c| crate::ui::stage::stage_channel(app, *c).is_some());
     div()
         .h(z(33.))
         .flex_none()
@@ -1408,7 +1408,7 @@ fn top_bar(app: &PhoenixApp, name: SharedString, selected: Option<(Id, bool)>, c
         .flex()
         .items_center()
         .gap(z(10.))
-        .children(app.voice_channel.map(|ch| named(header_icon(app, ch, stage.is_some()), 20., t(idx::CHANNEL_ICON))))
+        .children(app.vc.voice_channel.map(|ch| named(header_icon(app, ch, stage.is_some()), 20., t(idx::CHANNEL_ICON))))
         .child(
             div()
                 .when(stage.is_none() && streamer.is_none(), |d| d.flex_1())
@@ -2010,7 +2010,7 @@ pub fn stream_key_in(app: &PhoenixApp, owner: Id) -> Option<String> {
 }
 
 pub fn stream_key(app: &PhoenixApp, owner: Id) -> Option<String> {
-    let ch = app.voice_channel?;
+    let ch = app.vc.voice_channel?;
     let guild = app.channels.get(&ch).and_then(|c| c.guild);
     Some(crate::voice::stream::key(guild.map(|g| g.0), ch.0, owner.0))
 }
@@ -2028,8 +2028,8 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
     DRAWN.with(|d| d.borrow_mut().push((tile.user, tile.stream, w, h)));
     let mut f = crate::ui::voice_panel::flags(tile.user);
     if me {
-        f.self_mute = app.mic_muted;
-        f.self_deaf = app.deafened;
+        f.self_mute = app.vc.mic_muted;
+        f.self_deaf = app.vc.deafened;
     }
     let speaking = !tile.stream && app.voice.is_speaking(tile.user);
     let sb = !tile.stream && crate::voice::soundboard::is_user_playing(tile.user);
@@ -2469,7 +2469,7 @@ pub(crate) fn section() -> gpui::Div {
 }
 
 fn invite(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let Some(ch) = a.voice_channel else { return };
+    let Some(ch) = a.vc.voice_channel else { return };
     match a.channels.get(&ch).and_then(|c| c.guild) {
         Some(g) => a.open_invite_to(g, Some(ch), cx),
         None => a.open_add_to_dm(ch, cx),
@@ -2493,7 +2493,7 @@ pub(crate) fn tray_icon(id: &'static str, icon: gpui::Svg, tip: SharedString) ->
 fn bottom_controls(app: &PhoenixApp, level: Collapse, fullscreen: bool, selected: Option<(Id, bool)>, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     let white = t(idx::WHITE);
     let tray = t(idx::WHITE);
-    let muted = app.mic_muted || app.deafened;
+    let muted = app.vc.mic_muted || app.vc.deafened;
     let me = crate::ui::voice_panel::flags(app.me.id);
     let (mic_i, mic_look) = if muted { (crate::assets::Icon::MicOff, Look::Red) } else { (crate::assets::Icon::Mic, Look::Dark) };
     let icon_color = |l: Look| match l {
@@ -2546,7 +2546,7 @@ fn bottom_controls(app: &PhoenixApp, level: Collapse, fullscreen: bool, selected
                             crate::ui::voice_panel::audio_menu_open(crate::ui::voice_panel::Audio::Mic),
                             if muted { crate::t!("voice.unmute") } else { crate::t!("voice.mute") },
                             |a, cx| {
-                                a.mic_muted = !a.mic_muted;
+                                a.vc.mic_muted = !a.vc.mic_muted;
                                 crate::voice::sync_self_state(a);
                                 cx.notify();
                             },

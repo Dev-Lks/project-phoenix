@@ -199,7 +199,7 @@ pub fn open_activities(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     }
     OPEN.with(|o| o.borrow_mut().take());
     PENDING_VOICE.set(true);
-    let guild = app.voice_channel.and_then(|ch| app.channel_guild(ch)).map(|g| g.0);
+    let guild = app.vc.voice_channel.and_then(|ch| app.channel_guild(ch)).map(|g| g.0);
     if SHELF_GUILD.get() != Some(guild) {
         SHELF_GUILD.set(Some(guild));
         SHELF.with(|s| *s.borrow_mut() = None);

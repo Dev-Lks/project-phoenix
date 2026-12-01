@@ -94,7 +94,7 @@ fn set_frozen(on: bool) {
 }
 
 pub fn on_message(app: &PhoenixApp, m: &Message, cx: &mut Context<PhoenixApp>) {
-    if !accepts(m, app.voice_channel) {
+    if !accepts(m, app.vc.voice_channel) {
         return;
     }
     push(m.channel, m.id, Instant::now());

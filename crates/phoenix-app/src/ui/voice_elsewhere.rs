@@ -7,11 +7,11 @@ use crate::{
 };
 
 pub fn reconnect_target(app: &PhoenixApp) -> Option<Id> {
-    app.voice_taken_elsewhere.filter(|ch| app.channels.contains_key(ch))
+    app.vc.voice_taken_elsewhere.filter(|ch| app.channels.contains_key(ch))
 }
 
 pub fn dismiss(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    app.voice_taken_elsewhere = None;
+    app.vc.voice_taken_elsewhere = None;
     cx.notify();
 }
 
@@ -22,7 +22,7 @@ fn reconnect(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 pub fn notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    app.voice_taken_elsewhere?;
+    app.vc.voice_taken_elsewhere?;
     let text = c(tok(idx::NOTICE_TEXT_WARNING));
     let close = div()
         .id("voice-elsewhere-close")
@@ -101,31 +101,31 @@ mod tests {
                     .unwrap();
                 let me = app.me.id;
                 app.apply_voice_state(Some(g), Some(voice), me, true);
-                assert_eq!(app.voice_channel, Some(voice));
-                assert!(app.voice_taken_elsewhere.is_none());
+                assert_eq!(app.vc.voice_channel, Some(voice));
+                assert!(app.vc.voice_taken_elsewhere.is_none());
                 app.apply_voice_state(Some(g), Some(voice), me, false);
-                assert_eq!(app.voice_channel, None);
-                assert_eq!(app.voice_taken_elsewhere, Some(voice));
+                assert_eq!(app.vc.voice_channel, None);
+                assert_eq!(app.vc.voice_taken_elsewhere, Some(voice));
                 assert_eq!(super::reconnect_target(app), Some(voice));
                 assert!(super::notice(app, cx).is_some());
                 app.apply_voice_state(Some(g), None, me, false);
-                assert_eq!(app.voice_taken_elsewhere, Some(voice));
+                assert_eq!(app.vc.voice_taken_elsewhere, Some(voice));
                 app.apply_voice_state(Some(g), Some(voice), me, true);
-                assert!(app.voice_taken_elsewhere.is_none());
+                assert!(app.vc.voice_taken_elsewhere.is_none());
                 assert!(super::notice(app, cx).is_none());
                 app.apply_voice_state(Some(g), Some(voice), me, false);
                 super::dismiss(app, cx);
-                assert!(app.voice_taken_elsewhere.is_none());
+                assert!(app.vc.voice_taken_elsewhere.is_none());
                 app.apply_voice_state(Some(g), Some(voice), me, false);
-                assert!(app.voice_taken_elsewhere.is_none());
+                assert!(app.vc.voice_taken_elsewhere.is_none());
                 let dm = app.dms[0];
                 app.apply_voice_state(None, Some(dm), me, true);
-                assert_eq!(app.voice_channel, Some(dm));
+                assert_eq!(app.vc.voice_channel, Some(dm));
                 app.apply_voice_state(Some(g), Some(voice), me, false);
-                assert_eq!(app.voice_channel, Some(dm));
+                assert_eq!(app.vc.voice_channel, Some(dm));
                 app.apply_voice_state(None, Some(dm), me, false);
-                assert_eq!(app.voice_channel, None);
-                assert_eq!(app.voice_taken_elsewhere, Some(dm));
+                assert_eq!(app.vc.voice_channel, None);
+                assert_eq!(app.vc.voice_taken_elsewhere, Some(dm));
             })
             .unwrap();
     }

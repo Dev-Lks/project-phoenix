@@ -48,7 +48,7 @@ impl PhoenixApp {
     }
 
     pub fn open_voice_channel(&mut self, cx: &mut Context<Self>) {
-        let Some(ch) = self.voice_channel else { return };
+        let Some(ch) = self.vc.voice_channel else { return };
         let guild = self.channels.get(&ch).and_then(|c| c.guild);
         if self.selected_guild != guild || self.side.favorites_view {
             self.select_guild(guild, cx);
@@ -61,7 +61,7 @@ impl PhoenixApp {
     }
 
     pub fn open_voice_chat(&mut self, channel: Id, cx: &mut Context<Self>) {
-        if self.voice_channel == Some(channel) {
+        if self.vc.voice_channel == Some(channel) {
             self.open_voice_channel(cx);
         } else {
             self.open_channel_chat(channel, cx);

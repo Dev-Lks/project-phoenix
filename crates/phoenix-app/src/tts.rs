@@ -326,7 +326,7 @@ pub fn on_message(app: &PhoenixApp, m: &Message) {
         in_view: in_view(app, ch),
         own: m.author == app.me.id,
         tts_flag: m.tts,
-        self_deaf: app.deafened,
+        self_deaf: app.vc.deafened,
         blocked: app.nav.is_blocked(m.author) || app.nav.is_ignored(m.author),
         muted: false,
     };
@@ -377,7 +377,7 @@ static DEAF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
 static VIEW: Mutex<Option<Option<Id>>> = Mutex::new(None);
 
 pub fn sync(app: &PhoenixApp) {
-    let deaf = app.deafened;
+    let deaf = app.vc.deafened;
     if DEAF.swap(deaf, std::sync::atomic::Ordering::Relaxed) != deaf && deaf {
         stop();
     }

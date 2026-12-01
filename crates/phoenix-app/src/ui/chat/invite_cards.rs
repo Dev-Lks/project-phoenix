@@ -34,7 +34,7 @@ pub fn voice_users_in_order(ch: &Channel) -> Vec<Id> {
 
 pub fn voice_list_card(app: &PhoenixApp, entity: &Entity<PhoenixApp>, ch: &Channel) -> AnyElement {
     let users = voice_users_in_order(ch);
-    let in_channel = app.voice_channel == Some(ch.id);
+    let in_channel = app.vc.voice_channel == Some(ch.id);
     let guild_name = ch
         .guild
         .and_then(|g| app.guilds.iter().find(|x| x.id == g))
@@ -396,7 +396,7 @@ pub fn event_card(app: &PhoenixApp, entity: &Entity<PhoenixApp>, p: &Rc<InvitePr
     let time = event_time(e, now);
     let channel = e.channel.or(p.channel_id);
     let ch = channel.and_then(|c| app.channels.get(&c));
-    let in_channel = channel.is_some() && app.voice_channel == channel;
+    let in_channel = channel.is_some() && app.vc.voice_channel == channel;
     let external = e.location.is_some();
     let place: Option<(&'static str, SharedString)> = match (&e.location, ch) {
         (Some(l), _) => Some(("event/location", l.clone().into())),

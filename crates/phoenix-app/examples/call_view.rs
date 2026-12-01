@@ -132,7 +132,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 phoenix_app::voice::start_time::set_channel_status(lounge.0, vc_status.as_deref());
-                app.voice_channel = Some(lounge);
+                app.vc.voice_channel = Some(lounge);
                 app.voice.apply(phoenix_app::voice::VoiceUiEvent::Status(phoenix_app::voice::VoiceStatus::Connected));
                 app.open_channel_chat(lounge, cx);
                 phoenix_app::ui::call_view::show(lounge);

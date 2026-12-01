@@ -108,7 +108,7 @@ impl gpui::Render for Overlay {
         let show_voice = app.prefs.local.flag(VOICE, true);
         let speaking_only = app.prefs.local.flag(SPEAKERS, false);
         let notify = app.prefs.local.flag(NOTIFICATIONS, true);
-        let channel = app.voice_channel.and_then(|channel| app.channels.get(&channel));
+        let channel = app.vc.voice_channel.and_then(|channel| app.channels.get(&channel));
         let mut people = channel.map(|channel| channel.voice_users.clone()).unwrap_or_default();
         if channel.is_some() && !people.contains(&app.me.id) {
             people.push(app.me.id);

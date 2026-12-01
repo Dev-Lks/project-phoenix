@@ -174,7 +174,7 @@ impl AppHost for PhoenixApp {
     }
 
     fn voice_channel(&self) -> Option<Id> {
-        self.voice_channel
+        self.vc.voice_channel
     }
 
     fn voice(&self) -> &crate::voice::VoiceUi {

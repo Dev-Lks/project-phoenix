@@ -330,7 +330,7 @@ pub fn has_active_video(app: &PhoenixApp, ch_id: Id) -> bool {
 }
 
 pub fn active(app: &PhoenixApp) -> bool {
-    app.voice_channel.is_some_and(|ch| has_watched_stream(app, ch) || has_active_video(app, ch))
+    app.vc.voice_channel.is_some_and(|ch| has_watched_stream(app, ch) || has_active_video(app, ch))
         && !crate::ui::call_view::active(app)
         && !crate::ui::call_popout::is_open()
 }
@@ -474,7 +474,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         MOTION.with(|m| m.set(Motion::new()));
         return None;
     }
-    let ch_id = app.voice_channel?;
+    let ch_id = app.vc.voice_channel?;
     let ch = app.channels.get(&ch_id)?;
     let (user_id, is_stream) = select_subject(app, ch_id)?;
     let k = zoom();

@@ -189,7 +189,7 @@ mod tests {
                 let me = app.me.id;
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: Some(dm), user: peer, own: false }, cx);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: Some(dm), user: me, own: true }, cx);
-                assert_eq!(app.voice_channel, Some(dm));
+                assert_eq!(app.vc.voice_channel, Some(dm));
                 assert_eq!(crate::ui::call_view::members(app, &app.channels[&dm]), [peer, me]);
                 assert_eq!(app.channels[&dm].voice_users, [peer], "the DM recipient was overwritten");
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: None, user: me, own: true }, cx);
@@ -217,11 +217,11 @@ mod tests {
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(Id(999_001)), channel: Some(Id(999_002)), user: me, own: false }, cx);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(Id(999_001)), channel: None, user: me, own: true }, cx);
                 assert!(app.channels[&vc].voice_users.contains(&me), "our other session in another guild hid us");
-                assert_eq!(app.voice_channel, Some(vc), "a stale leave from another guild ended our call");
+                assert_eq!(app.vc.voice_channel, Some(vc), "a stale leave from another guild ended our call");
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user, own: false }, cx);
                 assert!(!app.channels[&vc].voice_users.contains(&user));
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user: me, own: true }, cx);
-                assert_eq!(app.voice_channel, None);
+                assert_eq!(app.vc.voice_channel, None);
             })
             .unwrap();
     }
@@ -235,11 +235,11 @@ mod tests {
                 let (vc, g) = guild_voice(app);
                 let me = app.me.id;
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: me, own: true }, cx);
-                assert_eq!(app.voice_channel, Some(vc));
+                assert_eq!(app.vc.voice_channel, Some(vc));
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user: me, own: false }, cx);
-                assert_eq!(app.voice_channel, Some(vc), "a leave of another client ended our call");
+                assert_eq!(app.vc.voice_channel, Some(vc), "a leave of another client ended our call");
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: me, own: false }, cx);
-                assert_eq!(app.voice_channel, None, "another client took our voice and we stayed in the call");
+                assert_eq!(app.vc.voice_channel, None, "another client took our voice and we stayed in the call");
             })
             .unwrap();
     }

@@ -50,7 +50,7 @@ impl TrayState {
     }
 
     fn from_app(a: &crate::app::PhoenixApp) -> Self {
-        let connected = a.voice_channel.is_some();
+        let connected = a.vc.voice_channel.is_some();
         let dms = || a.channels.values().filter(|c| c.guild.is_none());
         let mentions = a.guilds.iter().map(|g| g.mentions).sum::<u32>() + dms().map(|c| c.mentions).sum::<u32>();
         let pending = a.nav.pending_requests();
@@ -58,8 +58,8 @@ impl TrayState {
         let f = if connected { crate::ui::voice_panel::flags(a.me.id) } else { Default::default() };
         Self {
             connected,
-            muted: a.mic_muted || a.deafened,
-            deafened: a.deafened,
+            muted: a.vc.mic_muted || a.vc.deafened,
+            deafened: a.vc.deafened,
             speaking: connected && crate::voice::call::manager().control().transmitting(),
             server_mute: f.server_mute,
             suppress: f.suppress,
@@ -312,9 +312,9 @@ fn handle(cmd: Cmd, cx: &mut App) {
             if let Some(t) = target {
                 t.update(cx, |a, cx| {
                     if cmd == Cmd::ToggleMute {
-                        a.mic_muted = !a.mic_muted;
+                        a.vc.mic_muted = !a.vc.mic_muted;
                     } else {
-                        a.deafened = !a.deafened;
+                        a.vc.deafened = !a.vc.deafened;
                     }
                     crate::voice::sync_self_state(a);
                     cx.notify();

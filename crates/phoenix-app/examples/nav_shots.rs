@@ -64,7 +64,7 @@ fn main() -> anyhow::Result<()> {
                 phoenix_app::ui::voice_panel::set_flags(Id(3), VoiceFlags { stream: true, video: true, ..Default::default() });
                 phoenix_app::ui::voice_panel::set_flags(Id(4), VoiceFlags { self_mute: true, ..Default::default() });
                 phoenix_app::ui::voice_panel::set_flags(Id(7), VoiceFlags { server_mute: true, self_deaf: true, ..Default::default() });
-                app.mic_muted = true;
+                app.vc.mic_muted = true;
                 cx.notify();
             });
         })?;

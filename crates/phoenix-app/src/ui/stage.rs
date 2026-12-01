@@ -167,7 +167,7 @@ pub fn tile_users(app: &PhoenixApp, ch: &Channel) -> Vec<Id> {
 }
 
 pub fn show_start(app: &PhoenixApp, ch: &Channel) -> bool {
-    app.voice_channel == Some(ch.id) && is_moderator(app, ch) && !live(ch) && START_SKIPPED.with(|s| s.get()) != Some(ch.id)
+    app.vc.voice_channel == Some(ch.id) && is_moderator(app, ch) && !live(ch) && START_SKIPPED.with(|s| s.get()) != Some(ch.id)
 }
 
 pub fn sidebar_open(ch: Id) -> bool {
@@ -680,7 +680,7 @@ pub fn start_screen(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> O
 }
 
 fn mic_button(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let muted = app.mic_muted || app.deafened;
+    let muted = app.vc.mic_muted || app.vc.deafened;
     let (icon, look, color) = if muted {
         (crate::assets::Icon::MicOff, Look::Red, t(idx::RED_400))
     } else {
@@ -698,7 +698,7 @@ fn mic_button(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
         crate::ui::voice_panel::audio_menu_open(crate::ui::voice_panel::Audio::Mic),
         if muted { crate::t!("voice.unmute") } else { crate::t!("voice.mute") },
         |a, cx| {
-            a.mic_muted = !a.mic_muted;
+            a.vc.mic_muted = !a.vc.mic_muted;
             crate::voice::sync_self_state(a);
             cx.notify();
         },
@@ -824,7 +824,7 @@ pub fn leave_menu(ch: Id, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
 pub fn tray(app: &PhoenixApp, chan: &Channel, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let ch = chan.id;
     let me = flags(app.me.id);
-    let connected = app.voice_channel == Some(ch);
+    let connected = app.vc.voice_channel == Some(ch);
     let state = rts(me);
     let mute = can_mute(app, chan);
     let row = div().flex().items_center().gap(z(12.));

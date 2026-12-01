@@ -560,11 +560,11 @@ fn quit_shortcut_leaves_voice_and_quits(cx: &mut TestAppContext) {
     let base = h.acks();
     crate::shortcuts::escape::reset_quitting();
     h.act(crate::ui::search::open);
-    h.act(|a, _, _| a.voice_channel = Some(Id(424_242)));
+    h.act(|a, _, _| a.vc.voice_channel = Some(Id(424_242)));
     h.keys(crate::shortcuts::QUIT_KEY);
     assert!(crate::shortcuts::escape::quitting(), "{} was eaten by the search field", crate::shortcuts::QUIT_KEY);
     assert_eq!(h.probe.leaves.load(Ordering::SeqCst), 1, "quitting did not leave the voice channel");
-    assert!(h.read(|a| a.voice_channel.is_none()));
+    assert!(h.read(|a| a.vc.voice_channel.is_none()));
     assert_eq!(h.acks(), base);
     crate::shortcuts::escape::reset_quitting();
 }

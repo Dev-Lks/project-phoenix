@@ -298,7 +298,7 @@ impl PhoenixApp {
     }
 
     pub fn jump_to_call(&mut self, cx: &mut Context<Self>) {
-        if let Some(v) = self.voice_channel {
+        if let Some(v) = self.vc.voice_channel {
             self.open_channel_chat(v, cx);
             crate::ui::call_view::show(v);
             cx.notify();

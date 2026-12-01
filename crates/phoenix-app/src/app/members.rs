@@ -10,7 +10,7 @@ impl PhoenixApp {
     }
 
     pub(crate) fn join_voice_with_sound(&mut self, ch: Option<Id>, play_sound: bool, cx: &mut Context<Self>) {
-        self.pending_entrance_sound = ch.filter(|ch| play_sound && Some(*ch) != self.voice_channel);
+        self.vc.pending_entrance_sound = ch.filter(|ch| play_sound && Some(*ch) != self.vc.voice_channel);
         crate::voice::soundboard::stop_all();
         if ch.is_some() {
             crate::ui::voice_effects::prewarm();
@@ -38,11 +38,11 @@ impl PhoenixApp {
     }
 
     pub(crate) fn maybe_play_entrance_sound(&mut self, cx: &mut Context<Self>) {
-        let Some(channel) = self.pending_entrance_sound else { return };
-        if self.voice.status != crate::voice::VoiceStatus::Connected || self.voice_channel != Some(channel) {
+        let Some(channel) = self.vc.pending_entrance_sound else { return };
+        if self.voice.status != crate::voice::VoiceStatus::Connected || self.vc.voice_channel != Some(channel) {
             return;
         }
-        self.pending_entrance_sound = None;
+        self.vc.pending_entrance_sound = None;
         let Some(sound) = self.entrance_sound_for(channel) else { return };
         if crate::ui::pickers::soundboard::disabled(self) {
             return;
@@ -57,7 +57,7 @@ impl PhoenixApp {
                 return;
             }
             let _ = this.update(cx, |app, cx| {
-                if app.voice_channel == Some(channel) {
+                if app.vc.voice_channel == Some(channel) {
                     crate::voice::soundboard::play(app, Id(sound.sound), volume, app.me.id, cx);
                 }
             });
