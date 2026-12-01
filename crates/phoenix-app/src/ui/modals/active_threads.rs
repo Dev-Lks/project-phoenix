@@ -1,13 +1,11 @@
-use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{Context, SharedString};
+
+pub use phoenix_modals_ui::active_threads::{ActiveThreadsHost, render};
 
 use crate::{
     app::PhoenixApp,
     model::{Channel, Id},
-    theme::z,
-    ui::{
-        controls::{BtnKind, button},
-        modals::{Modal, card, close_action},
-    },
+    ui::modals::Modal,
 };
 
 pub fn active_threads(app: &PhoenixApp, guild: Id) -> Vec<Channel> {
@@ -25,19 +23,19 @@ pub fn active_threads(app: &PhoenixApp, guild: Id) -> Vec<Channel> {
     out
 }
 
-pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let mut list = div().id("active-threads").max_h(z(560.)).overflow_y_scroll().flex().flex_col().pb(z(8.));
-    for t in active_threads(app, guild) {
-        let tid = t.id;
-        let parent = t.parent.and_then(|p| app.channels.get(&p)).map(|p| SharedString::from(format!("#{}", p.name)));
-        list = list.child(crate::ui::inbox::thread_browser_row(app, &t, parent).on_click(cx.listener(move |a, _, _, cx| {
-            crate::actions::close_modal();
-            a.open_thread_full(tid, cx);
-        })));
+impl ActiveThreadsHost for PhoenixApp {
+    fn active_threads(&self, guild: Id) -> Vec<Channel> {
+        active_threads(self, guild)
     }
-    let close = close_action(cx);
-    let footer = div().w_full().flex().child(button("active-threads-close", crate::t!("common.close"), BtnKind::Primary).flex_1().on_click(move |_, w, cx| close(w, cx)));
-    card(480., crate::t!("threads.all_active"), None, list.into_any_element(), Some(footer.into_any_element()), cx)
+
+    fn thread_browser_row(&self, thread: &Channel, parent: Option<SharedString>) -> gpui::Stateful<gpui::Div> {
+        crate::ui::inbox::thread_browser_row(self, thread, parent)
+    }
+
+    fn open_active_thread(&mut self, thread: Id, cx: &mut Context<Self>) {
+        crate::actions::close_modal();
+        self.open_thread_full(thread, cx);
+    }
 }
 
 impl PhoenixApp {
