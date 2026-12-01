@@ -6692,6 +6692,7 @@ dependencies = [
  "phoenix-media",
  "phoenix-modals-ui",
  "phoenix-model",
+ "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
  "serde_json",

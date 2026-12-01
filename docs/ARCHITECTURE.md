@@ -241,6 +241,12 @@ Login, MFA, suspension and appeal screens. For now it holds the login texts; the
 
 Depends on: `phoenix-backend`, `phoenix-i18n`. Used by: `phoenix-app`. Zone: Login. [README](../crates/phoenix-login-ui/README.md)
 
+### `phoenix-forum-ui`
+
+Forums, media channels, threads, pins and scheduled events, generic over `ForumHost`. Main modules: `events.rs`, `forum_kit.rs`, `cards.rs`, `thread_menu.rs`, `thread_resize.rs`.
+
+Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Forums and threads. [README](../crates/phoenix-forum-ui/README.md)
+
 ### `phoenix-members-ui`
 
 Member list building blocks: time labels, server tag, bot tag, mobile avatar, activity sub-text and its counter rules. Main modules: `parts.rs`, `host.rs` (`MembersHost`).

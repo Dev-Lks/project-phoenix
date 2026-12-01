@@ -844,8 +844,20 @@ impl phoenix_forum_ui::ForumHost for PhoenixApp {
         ui::sidebar::thread_unread(self, thread).0
     }
 
-    fn post_unread(&self, post: &crate::commands::ForumPost) -> bool {
-        ui::forum::is_unread(self, post)
+    fn author_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<ui::role_gradient::RoleGradient>) {
+        self.author_role_style_in(guild, user)
+    }
+
+    fn role_name(&self, name: gpui::SharedString, user: Option<&crate::model::User>, size: f32, in_guild: bool, gradient: Option<ui::role_gradient::RoleGradient>) -> gpui::AnyElement {
+        crate::fonts::role_name_text(name, user, size, in_guild, gradient, false)
+    }
+
+    fn unread_label(&self, thread: u64, message_count: u32, unread: bool) -> Option<String> {
+        crate::discord_backend::forum_unreads::label(thread, message_count, unread)
+    }
+
+    fn reply_preview(&self, text: &gpui::SharedString) -> gpui::SharedString {
+        ui::chat::reply_preview_text(self, text)
     }
 
     fn favorite_item(&self, entity: &gpui::Entity<Self>, channel: Id) -> ui::context_menu::MenuItem {
@@ -914,6 +926,14 @@ impl phoenix_forum_ui::ForumHost for PhoenixApp {
 
     fn jump_thread_top(&mut self, thread: Id, cx: &mut Context<Self>) {
         PhoenixApp::jump_thread_top(self, thread, cx);
+    }
+
+    fn toggle_reaction(&mut self, channel: Id, msg: Id, reaction: &crate::model::Reaction, cx: &mut Context<Self>) {
+        PhoenixApp::toggle_reaction(self, channel, msg, reaction, cx);
+    }
+
+    fn open_thread(&mut self, thread: crate::model::ThreadRef, window: &mut Window, cx: &mut Context<Self>) {
+        PhoenixApp::open_thread(self, thread, window, cx);
     }
 
     fn toggle_pins(&mut self, cx: &mut Context<Self>) {

@@ -235,7 +235,7 @@ fn render_post<H: ForumHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement>
     let owner = p.owner == Some(app.me().id);
     let followed = app.backend().is_thread_joined(t);
     let mut items = Vec::new();
-    if app.post_unread(&p) {
+    if crate::cards::is_unread(app, &p) {
         items.push(act(&e, phoenix_i18n::t!("menu.mark_read"), move |a, _, cx| a.mark_channel_read(t, cx)));
     } else {
         items.push(MenuItem::disabled(phoenix_i18n::t!("menu.mark_read"), None));
