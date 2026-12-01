@@ -161,12 +161,4 @@ pub trait AppHost: Sized + 'static {
     fn toggle_call_stream_mute(&mut self, owner: Id);
     fn open_call_tile_menu(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window);
     fn call_tile_menu_open() -> bool;
-    fn channel_guild(&self, channel: Id) -> Option<Id>;
-    fn copy_image(&mut self, url: SharedString, cx: &mut Context<Self>);
-    fn save_image(&mut self, url: SharedString, cx: &mut Context<Self>);
-    fn save_file_as(&mut self, url: SharedString, name: String, cx: &mut Context<Self>);
-    fn confirm_remove_friend(&mut self, user: Id, cx: &mut Context<Self>);
-    fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>);
-    fn insert_mention(&mut self, raw: String, window: &mut Window, cx: &mut Context<Self>);
-    fn open_role_settings(&mut self, guild: Id, role: u64, cx: &mut Context<Self>);
 }

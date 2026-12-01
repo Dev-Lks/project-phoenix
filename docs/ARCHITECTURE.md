@@ -313,6 +313,12 @@ The real Discord implementation of `Backend`: drives phoenix-api and phoenix-voi
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-inbox-ui`, `phoenix-media`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-mock`. Zone: Backend. [README](../crates/phoenix-discord/README.md)
 
+### `phoenix-menus-ui`
+
+Context menus and member list pieces, generic over `H: MenusHost` (extends `AppHost`). About 1 100 lines. Main modules: `host.rs`, `builders.rs`, `simple.rs`, `nav.rs`, `member_list.rs`, `textarea.rs`.
+
+Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Menus. [README](../crates/phoenix-menus-ui/README.md)
+
 ### `phoenix-modals-ui`
 
 Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, and the shared settings form/layout. About 16,800 lines. Main modules: `server_settings/`, `channel_settings.rs`, `channel_perms*.rs`, `create_channel.rs`, `create_event.rs`, `report.rs`, `settings_form.rs`, `settings_layout.rs`, `save_batch.rs`, `webhooks.rs`, `host.rs`.

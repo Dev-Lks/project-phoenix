@@ -12,6 +12,7 @@ use crate::{
 };
 
 pub use phoenix_menus_ui::{
+    simple::{ACKNOWLEDGEMENTS_URL, PRIVACY_URL, SUPPORT_URL, TERMS_URL, attachment_link_items, dm_more_items, profile_role_items, settings_more_items, viewer_items},
     builders::{channel_mention_items, friend_row_items, image_items, insert_mention, role_mention_items},
     announce::{announce_flags, announcement_items, set_announce, wishlist_public},
     items::{act, copy, native_link_items},
@@ -331,35 +332,6 @@ pub fn profile_items(app: &PhoenixApp, e: &Ent, user: Id, guild: Option<Id>) -> 
     items
 }
 
-pub fn viewer_items(e: &Ent, v: &crate::media::ViewerImage, dev: bool) -> Vec<MenuItem> {
-    let mut items = Vec::new();
-    let (img, link) = (v.original.clone(), v.original.clone());
-    let ei = e.clone();
-    items.push(MenuItem::action(crate::t!("msg.copy_image"), Some(crate::icons::path("chat/copy")), move |_, _, cx: &mut App| {
-        let url = img.clone();
-        ei.update(cx, |a, cx| a.copy_image(url, cx))
-    }));
-    let el = e.clone();
-    items.push(MenuItem::action(crate::t!("viewer.copy_link"), Some(crate::icons::path("chat/link")), move |_, _, cx: &mut App| {
-        cx.write_to_clipboard(ClipboardItem::new_string(link.to_string()));
-        el.update(cx, |a, cx| a.parity_toast(crate::t!("viewer.link_copied"), cx))
-    }));
-    if let Some(att) = attachment_id(&v.original) {
-        items.push(MenuItem::Separator);
-        let mut details = vec![copy(crate::t!("viewer.file_name"), v.filename.to_string()).with_subtext(v.filename.clone())];
-        if v.width > 0 && v.height > 0 {
-            let dims = format!("{} x {}", v.width, v.height);
-            details.push(copy(crate::t!("viewer.size"), dims.clone()).with_subtext(dims));
-        }
-        items.push(MenuItem::submenu(crate::t!("viewer.details"), details));
-        if dev {
-            items.push(MenuItem::Separator);
-            items.push(copy(crate::t!("viewer.copy_attachment_id"), att.to_string()).with_icon("id"));
-        }
-    }
-    items
-}
-
 thread_local! {
     static SB_VOLUME_DRAG: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
 }
@@ -469,7 +441,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             viewer_items(&e, &v, app.prefs.synced.developer_mode)
         }
         Target::SettingsMore => settings_more_items(&e),
-        Target::DmMore => vec![act(&e, crate::t!("gdm.cleanup.menu"), |a, _, cx| a.open_gdm_cleanup(cx))],
+        Target::DmMore => dm_more_items(&e),
         Target::Image(url) => image_items(&e, url.clone()),
         Target::WishlistAdd => wishlist_add_items(&e),
         Target::WishlistMore(w) => wishlist_more_items(&e, w.clone()),
@@ -495,18 +467,10 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
                 })
             })
             .collect(),
-        Target::AttachmentLink { url, name } => vec![
-            copy(crate::t!("viewer.copy_link"), url.to_string()),
-            copy(crate::t!("msg.copy_text"), name.to_string()),
-        ],
+        Target::AttachmentLink { url, name } => attachment_link_items(url, name),
         Target::ChannelMention(ch) => channel_mention_items(app, &e, *ch),
         Target::RoleMention { guild, role } => role_mention_items(app, &e, *guild, *role),
-        Target::ProfileRole(role) => {
-            let id = role.0.to_string();
-            vec![MenuItem::action(crate::t!("gs.role.copy_id"), Some(crate::icons::path("id")), move |_, _, cx: &mut App| {
-                cx.write_to_clipboard(ClipboardItem::new_string(id.clone()))
-            })]
-        }
+        Target::ProfileRole(role) => profile_role_items(role.0),
         Target::Role { guild, role } => {
             let items = crate::ui::modals::server_settings::roles::menu_items(app, &e, *guild, *role);
             if items.is_empty() {
@@ -696,26 +660,6 @@ pub fn boost_bar_items(app: &PhoenixApp, e: &Ent, guild: Id) -> Vec<MenuItem> {
             crate::ui::server_pages::write(a, phoenix_api::rest::guild_server::ServerCall::EditSafety { guild: crate::ui::server_pages::sf(guild), edit }, None, cx);
         })
     })]
-}
-
-pub const ACKNOWLEDGEMENTS_URL: &str = "https://discord.com/acknowledgements";
-pub const SUPPORT_URL: &str = "https://support.discord.com";
-pub const PRIVACY_URL: &str = "https://discord.com/privacy";
-pub const TERMS_URL: &str = "https://discord.com/terms";
-
-pub fn settings_more_items(e: &Ent) -> Vec<MenuItem> {
-    let url = |label: SharedString, url: &'static str| MenuItem::action(label, None, move |_, _, cx: &mut App| cx.open_url(url));
-    vec![
-        act(e, crate::t!("settings.more.changelog"), |a, _, cx| {
-            if let Some(s) = a.settings.as_mut() {
-                s.show_changelog = true;
-            }
-            crate::updater::spawn_changelog(cx);
-            cx.notify();
-        }),
-        url(crate::t!("settings.more.acknowledgements"), ACKNOWLEDGEMENTS_URL),
-        url(crate::t!("settings.more.support"), SUPPORT_URL),
-    ]
 }
 
 impl PhoenixApp {

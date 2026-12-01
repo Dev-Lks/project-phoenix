@@ -6,3 +6,6 @@ pub mod links;
 pub mod member_list;
 pub mod member_tags;
 pub mod textarea;
+pub mod host;
+pub mod nav;
+pub mod simple;
