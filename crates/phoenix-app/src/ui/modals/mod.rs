@@ -403,7 +403,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             Modal::ClearPending(n) => friend_requests::render_clear(*n, cx),
             Modal::AcceptStranger(u) => friend_requests::render_stranger(*u, cx),
             Modal::GiftNitro(s) => gift_nitro::render(app, s, cx),
-            Modal::Update => update::render(app, cx),
+            Modal::Update => update::render(cx),
             Modal::Account(s) => account_edit::render(app, s, cx),
             Modal::ShopProduct(l) => crate::ui::shop_pdp::render(app, l, cx),
             Modal::ShopPurchase(s) => crate::ui::shop_buy::render(app, s, cx),

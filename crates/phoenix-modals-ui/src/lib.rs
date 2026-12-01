@@ -29,6 +29,7 @@ pub mod server_settings;
 pub mod settings_form;
 pub mod settings_layout;
 pub mod slot;
+pub mod update;
 pub mod stream_feedback;
 pub mod voice_pick;
 pub mod webhooks;
