@@ -496,11 +496,11 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `p
 
 Inbox: unreads, mentions and "for you". For now it holds the unreads tab logic.
 
-About 416 lines.
+About 445 lines.
 
 **Contents**
 
-`inbox_unreads.rs`.
+`inbox_unreads.rs`, `parts.rs`, and `state.rs` (inbox tab, moderation dialog `ModDialog`/`ModKind`, group DM picker `GroupDmPicker`).
 
 Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-inbox-ui/README.md)
 
@@ -721,7 +721,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `p
 
 Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, composer pieces, skeletons, the chat state and the unread and mention pills of the channel list (`channel_unread_bar.rs`, generic over `host::UnreadBarHost`).
 
-About 31,902 lines.
+About 32,201 lines.
 
 **Contents**
 
@@ -760,7 +760,7 @@ About 31,902 lines.
 - `favorites::FavoritesHost` gives access to the frecency store and saves a favorite change; `favorites::ReactionPickerHost` lists the frequent reactions shown in the message menu's "Add Reaction" submenu.
 - `thread_panel::ThreadHost` drives the thread side panel: the forum post toolbar (reactions, follow, copy link, back to top), the thread intro and the panel frame (header, composer box). The app builds the message list, reaction pills and drop target and passes them in.
 - `bars::BarsHost` drives the new messages bar and the jump bar (time formatting, jump to unread, mark read, jump to message or present).
-- `history::HistoryHost` owns the per-channel message cache seen by the history code. `history.rs` holds `ChannelMessages`, the page mention resolver, `render_page` and the hover/preload policy (`preload`, `hover_channel`, `hover_guild`, `warm_recent`). The app keeps the async page loading and list scrolling in `history_ui.rs`.
+- `history::HistoryHost` owns the per-channel message cache seen by the history code. `history.rs` holds `ChannelMessages`, the page mention resolver, `render_page` and the hover/preload policy (`preload`, `hover_channel`, `hover_guild`, `warm_recent`). It also runs the async page loading (`load_first_page`, `load_older`, `on_refresh`), the off-thread layout, the scroll anchoring of refreshed and prepended pages and `page_resolver`. The host gives the message list, the selection, the revealed spoilers, channel, member and role lookups, thread fetches and the read mark; the app keeps only the `HistoryHost` impl in `history_ui.rs`. `state::unread_since` counts the new messages bar.
 - `welcome::WelcomeHost: AppHost` backs the new server checklist above the first message of a server you own: step state, saved progress in the local prefs, and the step actions (invite, app directory, boost, composer focus).
 - `scheduled.rs` holds the scheduled message logic and widgets: drafts, presets and limits, request bodies, the calendar and the time list. Both widgets are generic over the host; the app keeps the modal glue and the `PhoenixApp` actions in `ui/chat/scheduled.rs`.
 - `automod.rs` parses AutoMod system messages (header, footer, alert actions, raid cards, keyword highlight) and holds the card widgets; the app keeps the parts that read users, roles and channels in `ui/chat/automod.rs`.
@@ -859,7 +859,7 @@ Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`
 
 The desktop application and the only binary: `PhoenixApp`, the window, `AppHost` implementation, event handling and render root, plus every UI module not yet moved to a feature crate (see docs/REFACTOR_PLAN.md).
 
-About 41,342 lines.
+About 41,084 lines.
 
 **Contents**
 
