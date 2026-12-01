@@ -64,12 +64,12 @@ fn main() -> anyhow::Result<()> {
                     "threads" => app.toggle_threads_popout(cx),
                     "groupdm" => app.open_group_dm_picker(cx),
                     "privacy" => {
-                        if let Some(g) = app.guilds.first().map(|g| g.id) {
+                        if let Some(g) = app.store.guilds.first().map(|g| g.id) {
                             app.open_privacy_settings(g, cx)
                         }
                     }
                     "server_settings" => {
-                        if let Some(g) = app.guilds.first().map(|g| g.id) {
+                        if let Some(g) = app.store.guilds.first().map(|g| g.id) {
                             let arg = what.split_once(':').map_or("", |w| w.1);
                             let (section, sub) = arg.split_once('/').unwrap_or((arg, ""));
                             app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index(&format!("menu.gs.{section}")), cx);
@@ -80,7 +80,7 @@ fn main() -> anyhow::Result<()> {
                         }
                     }
                     "server_profile" => {
-                        if let Some(g) = app.guilds.first().map(|g| g.id) {
+                        if let Some(g) = app.store.guilds.first().map(|g| g.id) {
                             app.open_server_profile(g, cx)
                         }
                     }
@@ -100,8 +100,8 @@ fn main() -> anyhow::Result<()> {
             cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, cx| {
                     let Some(ch) = app.sel.channel else { return };
-                    let me = app.me.id;
-                    let mut ids: Vec<_> = app.users.keys().copied().filter(|u| *u != me).collect();
+                    let me = app.store.me.id;
+                    let mut ids: Vec<_> = app.store.users.keys().copied().filter(|u| *u != me).collect();
                     ids.sort_by_key(|u| u.0);
                     ids.truncate(n);
                     if let Some(first) = ids.first() {

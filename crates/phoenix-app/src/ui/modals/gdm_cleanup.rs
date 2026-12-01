@@ -88,7 +88,7 @@ fn check(selected: bool, disabled: bool) -> gpui::Div {
 }
 
 fn row(app: &PhoenixApp, ch: Id, selected: bool, disabled: bool, n: usize, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let name = app.channels.get(&ch).map(|c| c.name.clone()).unwrap_or_default();
+    let name = app.store.channels.get(&ch).map(|c| c.name.clone()).unwrap_or_default();
     let members = app.nav.extras.get(&ch).map_or(1, |e| e.recipients + 1);
     div()
         .id(("gdm-clean", n))

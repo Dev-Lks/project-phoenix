@@ -50,7 +50,7 @@ pub fn open_tile(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut W
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let o = OPEN.with(|o| *o.borrow())?;
     let e = cx.entity();
-    let me = o.user == app.me.id;
+    let me = o.user == app.store.me.id;
     let act = |label: gpui::SharedString, f: Act| {
         let e = e.clone();
         MenuItem::action(label, None, move |ev, w, cx: &mut App| e.update(cx, |a, cx| f(a, ev, w, cx)))
@@ -60,7 +60,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         OPEN.with(|o| *o.borrow_mut() = None);
         w.refresh();
     });
-    if !me && !app.users.contains_key(&u) {
+    if !me && !app.store.users.contains_key(&u) {
         let copy = MenuItem::action(crate::t!("common.copy_user_id"), Some(crate::icons::path("id")), move |_, _, cx: &mut App| {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(u.0.to_string()))
         });
@@ -85,7 +85,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     let rel = app.nav.relationship(u).map(|r| r.kind);
     let friend = rel == Some(crate::ui::home::data::RelationshipKind::Friend);
     let blocked = rel == Some(crate::ui::home::data::RelationshipKind::Blocked);
-    let bot = app.users.get(&u).is_some_and(|x| x.bot);
+    let bot = app.store.users.get(&u).is_some_and(|x| x.bot);
     if !me && !bot && !blocked {
         items.push(act(crate::t!("menu.call"), Rc::new(move |a, _, _, cx| a.open_call_ui(u, cx))));
     }
@@ -99,7 +99,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         let has = app.nav.relationship(u).is_some_and(|r| r.nickname.is_some());
         items.push(act(crate::ui::modals::nickname::friend_title(has), Rc::new(move |a, _, _, cx| a.open_friend_nickname(u, cx))));
     }
-    let in_voice = app.channels.values().any(|c| c.kind != crate::model::ChannelKind::Category && c.voice_users.contains(&u));
+    let in_voice = app.store.channels.values().any(|c| c.kind != crate::model::ChannelKind::Category && c.voice_users.contains(&u));
     items.push(MenuItem::Separator);
     if in_voice {
         let local = crate::ui::voice_panel::user_menu_items(app, u, o.tile, cx);
@@ -117,7 +117,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         }
     }
     if g.is_some() {
-        let ch = app.sel.channel.filter(|c| app.channels.get(c).is_some_and(|c| c.guild == g));
+        let ch = app.sel.channel.filter(|c| app.store.channels.get(c).is_some_and(|c| c.guild == g));
         if ch.is_some() {
             crate::ui::chat::slash::ensure_loaded(app, cx);
         }
@@ -184,8 +184,8 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     if let Some(gid) = g {
         let manage = crate::ui::inbox::has_perm(app.backend.guild_permissions(gid), MANAGE_ROLES);
         let has: Vec<crate::model::Id> =
-            app.members.get(&gid).and_then(|m| m.iter().find(|m| m.user == u)).map(|m| m.roles.clone()).unwrap_or_default();
-        let mut roles: Vec<&crate::model::Role> = app.roles.get(&gid).into_iter().flatten().filter(|r| r.id != gid && (manage || has.contains(&r.id))).collect();
+            app.store.members.get(&gid).and_then(|m| m.iter().find(|m| m.user == u)).map(|m| m.roles.clone()).unwrap_or_default();
+        let mut roles: Vec<&crate::model::Role> = app.store.roles.get(&gid).into_iter().flatten().filter(|r| r.id != gid && (manage || has.contains(&r.id))).collect();
         roles.sort_by_key(|r| -r.position);
         let rows: Vec<MenuItem> = roles
             .into_iter()
@@ -236,16 +236,16 @@ fn act_owned(e: &gpui::Entity<PhoenixApp>, label: gpui::SharedString, f: Act) ->
 
 impl PhoenixApp {
     pub(crate) fn friend_menu_action(&mut self, user: Id, cx: &mut Context<Self>) {
-        if user == self.me.id || self.users.get(&user).is_some_and(|u| u.bot) {
+        if user == self.store.me.id || self.store.users.get(&user).is_some_and(|u| u.bot) {
             return;
         }
         let previous = self.nav.relationship(user).map(|r| r.kind).unwrap_or(RelationshipKind::None);
         if matches!(previous, RelationshipKind::Friend | RelationshipKind::Blocked) || !self.nav.pending_friend_actions.insert(user) {
             return;
         }
-        let account = self.me.id;
+        let account = self.store.me.id;
         self.nav_request(NavRequest::Relationship { user, action: RelAction::Accept }, cx, move |app, result, cx| {
-            if app.me.id != account || !app.nav.pending_friend_actions.remove(&user) {
+            if app.store.me.id != account || !app.nav.pending_friend_actions.remove(&user) {
                 return;
             }
             match result {
@@ -261,7 +261,7 @@ impl PhoenixApp {
                     app.refresh_relationships(cx);
                 }
                 Err(error) => {
-                    let tag = app.users.get(&user).map_or("", |u| u.name.as_ref());
+                    let tag = app.store.users.get(&user).map_or("", |u| u.name.as_ref());
                     let msg = crate::ui::home::add_friend::Failure::decode(&error.0)
                         .map_or_else(|| error.0.into(), |failure| crate::ui::home::add_friend::inline_error(&failure, tag));
                     app.parity_toast(msg, cx);

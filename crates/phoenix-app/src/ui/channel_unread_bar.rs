@@ -188,7 +188,7 @@ fn rows(app: &PhoenixApp, hide_muted: bool) -> Vec<Row> {
             SidebarRow::Thread(id) => (id, true),
             _ => continue,
         };
-        let Some(ch) = app.channels.get(&id) else {
+        let Some(ch) = app.store.channels.get(&id) else {
             continue;
         };
         let ix = r + 1;
@@ -202,7 +202,7 @@ fn rows(app: &PhoenixApp, hide_muted: bool) -> Vec<Row> {
         };
         let category_hidden = !thread
             && category.is_some_and(|cat| {
-                app.side.collapsed.contains(&cat) && app.channels.get(&cat).is_some_and(|c| c.muted)
+                app.side.collapsed.contains(&cat) && app.store.channels.get(&cat).is_some_and(|c| c.muted)
             });
         out.push(Row {
             ix,
@@ -225,7 +225,7 @@ fn rows(app: &PhoenixApp, hide_muted: bool) -> Vec<Row> {
 fn bars(app: &PhoenixApp) -> Option<(Bar, Bar)> {
     let g = app
         .sel.guild
-        .and_then(|g| app.guilds.iter().find(|x| x.id == g))?;
+        .and_then(|g| app.store.guilds.iter().find(|x| x.id == g))?;
     app.lists.sidebar_list.item_is_above_viewport(0)?;
     let hide_muted = app.nav.hide_muted.contains(&g.id);
     let rows = rows(app, hide_muted);
@@ -263,7 +263,7 @@ fn voice_section(app: &PhoenixApp, guild: Id, rows: &[Row]) -> Option<(usize, u3
         .get(&guild)
         .into_iter()
         .flatten()
-        .filter_map(|id| app.channels.get(id))
+        .filter_map(|id| app.store.channels.get(id))
         .filter(|ch| vocal(ch.kind) && !prefs.is_channel_or_parent_opted_in(Some(guild.0), ch.id.0, ch.parent.map(|p| p.0)))
         .collect();
     let seen = rows
@@ -373,7 +373,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Vec<gpui::AnyEl
     let want = bars(app);
     let guild = app.sel.guild;
     let legacy = guild
-        .and_then(|g| app.guilds.iter().find(|x| x.id == g))
+        .and_then(|g| app.store.guilds.iter().find(|x| x.id == g))
         .is_some_and(|g| !g.community);
     let (top, bottom, wake) = SLOTS.with_borrow_mut(|(g, top, bottom)| {
         if *g != guild || top.legacy != legacy {
@@ -490,11 +490,11 @@ fn voice_faces(app: &PhoenixApp) -> Vec<Id> {
     let Some(prefs) = app.backend.notify_prefs() else {
         return Vec::new();
     };
-    app.guild_channels
+    app.store.guild_channels
         .get(&g)
         .into_iter()
         .flatten()
-        .filter_map(|id| app.channels.get(id))
+        .filter_map(|id| app.store.channels.get(id))
         .filter(|ch| {
             vocal(ch.kind)
                 && !ch.muted
@@ -572,7 +572,7 @@ fn store_el(app: &PhoenixApp, s: Shown, view: gpui::EntityId) -> gpui::AnyElemen
         .when(!faces.is_empty(), |d| {
             let n = faces.len();
             d.child(div().ml(z(4.)).flex().flex_none().items_center().children(faces.iter().enumerate().map(|(k, u)| {
-                div().when(k + 1 < n, |d| d.mr(z(-3.))).child(crate::ui::avatar(app.users.get(u), 16.))
+                div().when(k + 1 < n, |d| d.mr(z(-3.))).child(crate::ui::avatar(app.store.users.get(u), 16.))
             })))
         })
         .when_some(s.bar, |d, (ix, mode)| {

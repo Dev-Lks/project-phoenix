@@ -207,7 +207,7 @@ fn section_title(t: SharedString) -> gpui::Div {
 }
 
 fn message_preview(app: &PhoenixApp, channel: Id, message: Id) -> Option<gpui::Div> {
-    let m = app.messages.get(&channel)?.msgs.iter().find(|m| m.id == message)?;
+    let m = app.store.messages.get(&channel)?.msgs.iter().find(|m| m.id == message)?;
     let author = app.member_user(app.sel.guild, m.author);
     let u = author.as_deref();
     let name: SharedString = m
@@ -275,7 +275,7 @@ fn message_preview(app: &PhoenixApp, channel: Id, message: Id) -> Option<gpui::D
 }
 
 fn user_preview(app: &PhoenixApp, user: Id) -> gpui::Div {
-    let u = app.users.get(&user);
+    let u = app.store.users.get(&user);
     div().flex().flex_col().child(section_title(crate::t!("report.selected_user"))).child(
         div()
             .p(z(16.))
@@ -299,7 +299,7 @@ fn user_preview(app: &PhoenixApp, user: Id) -> gpui::Div {
 }
 
 fn guild_preview(app: &PhoenixApp, guild: Id) -> gpui::Div {
-    let name = app.guilds.iter().find(|g| g.id == guild).map(|g| g.name.clone()).unwrap_or_default();
+    let name = app.store.guilds.iter().find(|g| g.id == guild).map(|g| g.name.clone()).unwrap_or_default();
     div().flex().flex_col().child(section_title(crate::t!("report.selected_server"))).child(
         div()
             .p(z(16.))
@@ -454,7 +454,7 @@ fn reported_user(app: &PhoenixApp, target: &ReportTarget) -> Option<(Id, Option<
     match *target {
         ReportTarget::Message { channel, message } => {
             let ch = Id(channel.0);
-            let m = app.messages.get(&ch)?.msgs.iter().find(|m| m.id == Id(message.0))?;
+            let m = app.store.messages.get(&ch)?.msgs.iter().find(|m| m.id == Id(message.0))?;
             Some((m.author, Some(ch)))
         }
         ReportTarget::User { user, .. } => Some((Id(user.0), None)),
@@ -463,15 +463,15 @@ fn reported_user(app: &PhoenixApp, target: &ReportTarget) -> Option<(Id, Option<
 }
 
 fn user_name(app: &PhoenixApp, user: Id, channel: Option<Id>) -> String {
-    let guild = channel.and_then(|c| app.channels.get(&c)).and_then(|c| c.guild).or(app.sel.guild);
+    let guild = channel.and_then(|c| app.store.channels.get(&c)).and_then(|c| c.guild).or(app.sel.guild);
     app.member_nick_in(guild, user)
-        .or_else(|| app.users.get(&user).map(|u| if u.display_name.is_empty() { u.name.clone() } else { u.display_name.clone() }))
+        .or_else(|| app.store.users.get(&user).map(|u| if u.display_name.is_empty() { u.name.clone() } else { u.display_name.clone() }))
         .map(|s| s.to_string())
         .unwrap_or_default()
 }
 
 fn dm_with(app: &PhoenixApp, user: Id) -> Option<Id> {
-    app.dms.iter().copied().find(|d| app.channels.get(d).is_some_and(|c| c.guild.is_none() && c.voice_users.len() == 1 && c.voice_users[0] == user))
+    app.store.dms.iter().copied().find(|d| app.store.channels.get(d).is_some_and(|c| c.guild.is_none() && c.voice_users.len() == 1 && c.voice_users[0] == user))
 }
 
 fn mark_done(key: &'static str) {
@@ -548,11 +548,11 @@ fn more_you_can_do(app: &PhoenixApp, r: &Report, n: &ReportNode, cx: &mut Contex
     }
     let dm = dm_with(app, user);
     if !ignore && n.has("mute_users") {
-        let off = done("mute") || dm.and_then(|d| app.channels.get(&d)).is_some_and(|c| c.muted);
+        let off = done("mute") || dm.and_then(|d| app.store.channels.get(&d)).is_some_and(|c| c.muted);
         rows.push(MoreRow { key: "mute", title: crate::t!("report.more_mute", username = name).to_string(), description: crate::t!("report.more_mute_desc"), label: crate::t!(if off { "report.muted" } else { "report.mute" }), kind: BtnKind::Secondary, disabled: off });
     }
     if msg_target && n.has("delete_message") {
-        let guild = channel.and_then(|c| app.channels.get(&c)).and_then(|c| c.guild);
+        let guild = channel.and_then(|c| app.store.channels.get(&c)).and_then(|c| c.guild);
         let can = guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 13));
         if can {
             let off = done("delete");
@@ -665,7 +665,7 @@ fn recommended_settings(app: &PhoenixApp, r: &Report, n: &ReportNode, cx: &mut C
     if !n.has("settings_upsells") {
         return None;
     }
-    let dm = app.channels.get(&Id(channel.0)).is_none_or(|c| c.guild.is_none());
+    let dm = app.store.channels.get(&Id(channel.0)).is_none_or(|c| c.guild.is_none());
     let proto = &app.prefs.synced.proto;
     let upsells = settings_upsells(report_subtype(r).as_deref(), dm, proto);
     if upsells.is_empty() {

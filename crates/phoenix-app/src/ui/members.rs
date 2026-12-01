@@ -23,7 +23,7 @@ pub fn on_event(app: &mut PhoenixApp, ev: AppEvent, cx: &mut Context<PhoenixApp>
         }
         AppEvent::Activities { user, mut activities } => {
             use crate::presence::ActivityKind as K;
-            if user == app.me.id
+            if user == app.store.me.id
                 && app.people.custom_status.is_some()
                 && !activities.iter().any(|a| a.kind == K::Custom)
                 && let Some(c) = app.people.activities.get(&user).and_then(|a| a.iter().find(|a| a.kind == K::Custom)).cloned()
@@ -85,7 +85,7 @@ fn rows_for(app: &PhoenixApp, g: Id) -> Option<&Vec<ListEntry>> {
 }
 
 fn thread_rows(app: &PhoenixApp, g: Id, mut members: Vec<Member>) -> Vec<ListEntry> {
-    let roles = app.roles.get(&g).cloned().unwrap_or_default();
+    let roles = app.store.roles.get(&g).cloned().unwrap_or_default();
     let mut hoisted: Vec<_> = roles.iter().filter(|r| r.hoist).collect();
     hoisted.sort_by_key(|r| std::cmp::Reverse(r.position));
     for m in &mut members {
@@ -94,7 +94,7 @@ fn thread_rows(app: &PhoenixApp, g: Id, mut members: Vec<Member>) -> Vec<ListEnt
         }
     }
     let name = |m: &Member| {
-        m.nick.clone().or_else(|| app.users.get(&m.user).map(|u| u.display_name.clone())).unwrap_or_default().to_lowercase()
+        m.nick.clone().or_else(|| app.store.users.get(&m.user).map(|u| u.display_name.clone())).unwrap_or_default().to_lowercase()
     };
     members.sort_by_key(name);
     let group_of = |m: &Member| -> String {
@@ -229,7 +229,7 @@ pub fn since_short(start_ms: i64, now_s: i64) -> String {
 
 fn feed_cards(app: &PhoenixApp, g: Id) -> Vec<crate::commands::InventoryEntry> {
     let is_member = |u: Id| {
-        app.members.get(&g).is_some_and(|ms| ms.iter().any(|m| m.user == u))
+        app.store.members.get(&g).is_some_and(|ms| ms.iter().any(|m| m.user == u))
             || rows_for(app, g).is_some_and(|rows| rows.iter().any(|r| matches!(r, ListEntry::Member(m, _) if m.user == u)))
     };
     let entries = crate::ui::activity_traits::entries();
@@ -264,7 +264,7 @@ fn activity_section(app: &PhoenixApp, entity: &Entity<PhoenixApp>, g: Id) -> Any
     let expanded = ACTIVITY_EXPANDED.load(std::sync::atomic::Ordering::Relaxed);
     let forum = app
         .sel.channel
-        .and_then(|id| app.channels.get(&id))
+        .and_then(|id| app.store.channels.get(&id))
         .is_some_and(|ch| ch.kind == crate::model::ChannelKind::Forum && !app.backend.is_media_channel(ch.id));
     if acts.is_empty() || forum || !app.backend.activity_feed_enabled(g) {
         return div().into_any_element();
@@ -329,7 +329,7 @@ fn activity_section(app: &PhoenixApp, entity: &Entity<PhoenixApp>, g: Id) -> Any
         let uid = e.author;
         let user_cow = app.member_user(Some(g), uid);
         let user = user_cow.as_deref();
-        let mem = app.members.get(&g).and_then(|ms| crate::member_index::find(ms, g, uid));
+        let mem = app.store.members.get(&g).and_then(|ms| crate::member_index::find(ms, g, uid));
         let (role_col, role_grad) = mem.map_or((None, None), |m| app.member_role_style(g, m));
         let name = mem
             .and_then(|m| m.nick.clone())
@@ -514,7 +514,7 @@ fn group_header(app: &PhoenixApp, g: Id, id: &str, count: u32) -> AnyElement {
     let icon = id
         .parse::<u64>()
         .ok()
-        .and_then(|r| app.roles.get(&g)?.iter().find(|x| x.id == Id(r))?.icon.clone());
+        .and_then(|r| app.store.roles.get(&g)?.iter().find(|x| x.id == Id(r))?.icon.clone());
     div()
         .pt(z(space::lg()))
         .pb(z(space::xxs()))
@@ -544,7 +544,7 @@ fn group_name(app: &PhoenixApp, g: Id, id: &str) -> String {
         _ => id
             .parse::<u64>()
             .ok()
-            .and_then(|r| app.roles.get(&g)?.iter().find(|x| x.id == Id(r)).map(|x| x.name.to_string()))
+            .and_then(|r| app.store.roles.get(&g)?.iter().find(|x| x.id == Id(r)).map(|x| x.name.to_string()))
             .unwrap_or_else(|| crate::t!("members.members").to_string()),
     }
 }
@@ -590,7 +590,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
     }
     match app.lists.member_rows.get(ix) {
         Some(MemberRow::Header(t)) => header(t.clone()),
-        Some(MemberRow::Member(i)) => match app.members.get(&g).and_then(|ms| ms.get(*i)) {
+        Some(MemberRow::Member(i)) => match app.store.members.get(&g).and_then(|ms| ms.get(*i)) {
             Some(mem) => member_row(app, entity, g, mem, None),
             None => div().into_any_element(),
         },
@@ -606,8 +606,8 @@ fn member_row(
     nick: Option<&SharedString>,
 ) -> AnyElement {
     let hoisted = mem.presence != Presence::Offline
-        && app.roles.get(&g).is_some_and(|rs| rs.iter().any(|r| r.hoist && mem.roles.contains(&r.id)));
-    let owner = !hoisted && app.guilds.iter().find(|x| x.id == g).and_then(|x| x.owner) == Some(mem.user);
+        && app.store.roles.get(&g).is_some_and(|rs| rs.iter().any(|r| r.hoist && mem.roles.contains(&r.id)));
+    let owner = !hoisted && app.store.guilds.iter().find(|x| x.id == g).and_then(|x| x.owner) == Some(mem.user);
     member_row_in(app, entity, Some(g), mem, nick, owner)
 }
 
@@ -634,8 +634,8 @@ pub fn member_row_in(
         Some(g) => app
             .guild_channels
             .get(&g)
-            .is_some_and(|ids| ids.iter().filter_map(|i| app.channels.get(i)).any(|ch| ch.voice_users.contains(&uid))),
-        None => app.channels.values().any(|ch| ch.guild.is_some() && ch.voice_users.contains(&uid)),
+            .is_some_and(|ids| ids.iter().filter_map(|i| app.store.channels.get(i)).any(|ch| ch.voice_users.contains(&uid))),
+        None => app.store.channels.values().any(|ch| ch.guild.is_some() && ch.voice_users.contains(&uid)),
     } && !crate::ui::voice_panel::flags(uid).undiscoverable;
     let go_live = in_voice && crate::ui::voice_panel::flags(uid).stream;
     let sub = SubText::of(acts, go_live);
@@ -949,7 +949,7 @@ pub(crate) fn mobile_avatar_at(content: impl IntoElement, size: f32) -> gpui::Di
 }
 
 pub(crate) fn dm_sub_text(app: &PhoenixApp, uid: Id, selected: bool) -> Option<gpui::Div> {
-    if app.users.get(&uid).is_some_and(crate::model::User::is_system) {
+    if app.store.users.get(&uid).is_some_and(crate::model::User::is_system) {
         return Some(
             div()
                 .min_w_0()
@@ -965,7 +965,7 @@ pub(crate) fn dm_sub_text(app: &PhoenixApp, uid: Id, selected: bool) -> Option<g
         return None;
     }
     let acts = app.people.activities.get(&uid).map(Vec::as_slice).unwrap_or(&[]);
-    let in_voice = app.channels.values().any(|ch| ch.guild.is_some() && ch.voice_users.contains(&uid))
+    let in_voice = app.store.channels.values().any(|ch| ch.guild.is_some() && ch.voice_users.contains(&uid))
         && !crate::ui::voice_panel::flags(uid).undiscoverable;
     let go_live = in_voice && crate::ui::voice_panel::flags(uid).stream;
     let sub = SubText::of(acts, go_live);
@@ -973,13 +973,13 @@ pub(crate) fn dm_sub_text(app: &PhoenixApp, uid: Id, selected: bool) -> Option<g
     if !in_voice && sub.is_none() && fallback.is_none() {
         return None;
     }
-    let bot = app.users.get(&uid).is_some_and(|u| u.bot);
+    let bot = app.store.users.get(&uid).is_some_and(|u| u.bot);
     let row = sub_text(in_voice, if go_live { "golive/screen" } else { "speaker" }, bot, sub, fallback);
     Some(if selected { row.text_color(c(tok(idx::TEXT_DEFAULT))) } else { row })
 }
 
 pub(crate) fn self_sub_text(app: &PhoenixApp) -> Option<gpui::Div> {
-    let uid = app.me.id;
+    let uid = app.store.me.id;
     let acts = app.people.activities.get(&uid).map(Vec::as_slice).unwrap_or(&[]);
     let in_voice = app.vc.voice_channel.is_some();
     let go_live = in_voice && crate::ui::voice_panel::flags(uid).stream;

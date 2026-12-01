@@ -614,18 +614,18 @@ pub fn open_target(a: &mut crate::app::PhoenixApp, t: Target, cx: &mut gpui::Con
     use crate::model::Id;
     match t {
         Target::Channel(ch) => {
-            if a.channels.contains_key(&Id(ch)) {
+            if a.store.channels.contains_key(&Id(ch)) {
                 a.open_channel_chat(Id(ch), cx);
             }
         }
         Target::Message(ch, msg) => {
-            if a.channels.contains_key(&Id(ch)) {
+            if a.store.channels.contains_key(&Id(ch)) {
                 a.open_channel_chat(Id(ch), cx);
                 a.jump_to_message(Id(ch), Id(msg), cx);
             }
         }
         Target::Voice(ch) => {
-            if a.channels.contains_key(&Id(ch)) {
+            if a.store.channels.contains_key(&Id(ch)) {
                 a.join_voice(Some(Id(ch)), cx);
             }
         }

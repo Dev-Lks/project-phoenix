@@ -79,9 +79,9 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 app.prefs.synced.theme = theme;
-                let g = app.guilds.first().map(|g| g.id);
+                let g = app.store.guilds.first().map(|g| g.id);
                 app.select_guild(g, cx);
-                let id = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "showcase").map(|c| c.id);
+                let id = app.store.channels.values().find(|c| c.guild == g && c.name.as_ref() == "showcase").map(|c| c.id);
                 if let Some(id) = id {
                     app.select_channel(id, cx);
                 }
@@ -95,7 +95,7 @@ fn main() -> anyhow::Result<()> {
             cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, cx| {
                     let Some(ch) = app.sel.channel else { return };
-                    let Some(e) = app.messages.get(&ch) else { return };
+                    let Some(e) = app.store.messages.get(&ch) else { return };
                     let hit = |m: &phoenix_app::model::Message| match needle.strip_prefix("type:") {
                         Some(t) => t.parse::<u8>().is_ok_and(|t| t == m.type_id),
                         None => {

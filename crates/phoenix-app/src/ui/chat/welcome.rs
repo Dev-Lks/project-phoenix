@@ -64,7 +64,7 @@ fn primary_channel(app: &PhoenixApp, guild: &Guild) -> Option<Id> {
         .iter()
         .copied()
         .filter_map(|id| {
-            let channel = app.channels.get(&id)?;
+            let channel = app.store.channels.get(&id)?;
             (channel.kind == ChannelKind::Text
                 && app.nav.thread_parent(id).is_none()
                 && app.backend.thread_info(id).is_none())
@@ -95,11 +95,11 @@ fn primary_channel(app: &PhoenixApp, guild: &Guild) -> Option<Id> {
 }
 
 fn owner_guild(app: &PhoenixApp, channel: Id) -> Option<&Guild> {
-    let guild = app.channels.get(&channel)?.guild?;
+    let guild = app.store.channels.get(&channel)?.guild?;
     let guild = app
         .guilds
         .iter()
-        .find(|g| g.id == guild && g.owner == Some(app.me.id))?;
+        .find(|g| g.id == guild && g.owner == Some(app.store.me.id))?;
     (primary_channel(app, guild) == Some(channel)).then_some(guild)
 }
 
@@ -128,7 +128,7 @@ pub fn record_creation(app: &mut PhoenixApp, guild: Id) {
 }
 
 fn own_message(app: &PhoenixApp, message: &Message) -> bool {
-    message.author == app.me.id
+    message.author == app.store.me.id
         && message.send_state == SendState::Sent
         && matches!(message.kind, MessageKind::Default | MessageKind::Reply)
 }
@@ -180,8 +180,8 @@ pub fn render(app: &PhoenixApp, entity: &Entity<PhoenixApp>, ch: Id) -> Option<D
         .into_iter()
         .flatten()
         .filter_map(|member| {
-            (member.user != app.me.id)
-                .then(|| app.users.get(&member.user))
+            (member.user != app.store.me.id)
+                .then(|| app.store.users.get(&member.user))
                 .flatten()
         });
     let invited =
@@ -457,7 +457,7 @@ mod tests {
                 app.apply_ready(ready, cx);
                 let message = Message {
                     channel: general,
-                    author: app.me.id,
+                    author: app.store.me.id,
                     ..Default::default()
                 };
                 observe_history(app, general, &[message]);
@@ -507,7 +507,7 @@ mod tests {
 
                 let mut message = Message {
                     channel: general,
-                    author: app.me.id,
+                    author: app.store.me.id,
                     send_state: SendState::Sending,
                     ..Default::default()
                 };

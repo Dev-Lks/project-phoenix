@@ -198,7 +198,7 @@ pub fn card(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixels>
                 panel = panel.child(div().p(z(4.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("profile.bot_no_mutual_servers")));
             }
             for gid in ids {
-                let Some(g) = app.guilds.iter().find(|g| g.id == gid) else { continue };
+                let Some(g) = app.store.guilds.iter().find(|g| g.id == gid) else { continue };
                 let e3 = e.clone();
                 panel = panel.child(
                     div()

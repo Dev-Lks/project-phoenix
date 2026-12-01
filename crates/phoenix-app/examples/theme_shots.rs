@@ -69,7 +69,7 @@ fn main() -> anyhow::Result<()> {
                 app.prefs.local.zoom = zoom;
                 app.prefs.synced.compact = std::env::var_os("PHX_COMPACT").is_some();
                 if std::env::var_os("PHX_DM").is_some()
-                    && let Some(dm) = app.channels.values().filter(|c| c.guild.is_none()).map(|c| c.id).min()
+                    && let Some(dm) = app.store.channels.values().filter(|c| c.guild.is_none()).map(|c| c.id).min()
                 {
                     app.select_guild(None, cx);
                     app.select_channel(dm, cx);

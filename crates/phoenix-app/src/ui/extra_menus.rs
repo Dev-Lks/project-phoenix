@@ -458,8 +458,8 @@ pub fn sized(url: &str, size: u32) -> String {
 }
 
 pub fn mod_view_role_items(app: &PhoenixApp, e: &Ent, user: Id, guild: Id) -> Vec<MenuItem> {
-    let has: Vec<Id> = app.members.get(&guild).and_then(|m| m.iter().find(|m| m.user == user)).map(|m| m.roles.clone()).unwrap_or_default();
-    let mut roles: Vec<&crate::model::Role> = app.roles.get(&guild).into_iter().flatten().filter(|r| r.id != guild && !r.managed).collect();
+    let has: Vec<Id> = app.store.members.get(&guild).and_then(|m| m.iter().find(|m| m.user == user)).map(|m| m.roles.clone()).unwrap_or_default();
+    let mut roles: Vec<&crate::model::Role> = app.store.roles.get(&guild).into_iter().flatten().filter(|r| r.id != guild && !r.managed).collect();
     roles.sort_by_key(|r| -r.position);
     roles
         .into_iter()
@@ -472,10 +472,10 @@ pub fn mod_view_role_items(app: &PhoenixApp, e: &Ent, user: Id, guild: Id) -> Ve
 }
 
 pub fn profile_items(app: &PhoenixApp, e: &Ent, user: Id, guild: Option<Id>) -> Vec<MenuItem> {
-    let me = user == app.me.id;
+    let me = user == app.store.me.id;
     let mut items = Vec::new();
     items.push(act(e, crate::t!("profile.view_full"), move |a, _, cx| a.open_profile_modal(user, cx)));
-    let bot = app.users.get(&user).is_some_and(|u| u.bot);
+    let bot = app.store.users.get(&user).is_some_and(|u| u.bot);
     if !me && !bot {
         let invites: Vec<MenuItem> = app
             .guilds
@@ -513,7 +513,7 @@ pub fn profile_items(app: &PhoenixApp, e: &Ent, user: Id, guild: Option<Id>) -> 
         items.push(MenuItem::Separator);
         let mut copies = vec![copy(crate::t!("common.copy_user_id"), user.0.to_string())];
         copies.push(copy(crate::t!("profile.copy_profile_link"), format!("https://discord.com/users/{}", user.0)));
-        if let Some(ImageRef::Url(u)) = app.users.get(&user).map(|u| &u.avatar) {
+        if let Some(ImageRef::Url(u)) = app.store.users.get(&user).map(|u| &u.avatar) {
             copies.push(copy(crate::t!("profile.copy_avatar_link"), sized(u, 1024)));
         }
         if let Some(b) = app.people.profiles.get(&user).and_then(|p| p.banner.clone()) {
@@ -736,7 +736,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             .into_iter()
             .filter(|u| u != shown)
             .map(|u| {
-                let name = app.users.get(&u).map(|x| x.display_name.to_string()).unwrap_or_default();
+                let name = app.store.users.get(&u).map(|x| x.display_name.to_string()).unwrap_or_default();
                 MenuItem::action(crate::t!("pip.switch_stream", username = name), None, move |_, w, _| {
                     crate::ui::pip::prefer_stream(u);
                     w.refresh();
@@ -812,7 +812,7 @@ pub fn search_result_items(
         groups.push(vec![MenuItem::action(crate::t!("msg.search_google"), Some(crate::icons::path("search")), move |_, _, cx: &mut App| cx.open_url(&url))]);
     }
     let rules = crate::ui::chat::panels::type_rules(kind);
-    let guild = app.channels.get(&channel).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&channel).and_then(|c| c.guild);
     let manage = crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES);
     let mut acts = Vec::new();
     if rules.pin && (guild.is_none() || crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES | (1 << 51))) {
@@ -840,7 +840,7 @@ pub fn search_result_items(
     acts.push(MenuItem::action(crate::t!("msg.copy_link"), Some(crate::icons::path("link")), move |_, _, cx: &mut App| {
         el.update(cx, |a, cx| a.copy_message_link(channel, msg, cx))
     }));
-    if rules.delete && (author == app.me.id || manage) {
+    if rules.delete && (author == app.store.me.id || manage) {
         let ed = e.clone();
         acts.push(MenuItem::danger(crate::t!("msg.delete"), Some(crate::icons::path("delete")), move |ev, _, cx: &mut App| {
             let skip = ev.modifiers().shift;
@@ -981,7 +981,7 @@ impl PhoenixApp {
     }
 
     pub fn confirm_remove_friend(&mut self, user: Id, cx: &mut Context<Self>) {
-        let name = self.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
+        let name = self.store.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
         crate::actions::open_modal(
             crate::ui::modals::Modal::Form(crate::ui::modals::Form {
                 title: crate::t!("friends.remove_title", name = name.clone()),
@@ -1002,7 +1002,7 @@ impl PhoenixApp {
     }
 
     pub fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>) {
-        let name = self.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
+        let name = self.store.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
         crate::actions::open_modal(
             crate::ui::modals::Modal::Form(crate::ui::modals::Form {
                 title: crate::t!("block.title", name = name.clone()),

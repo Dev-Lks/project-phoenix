@@ -188,13 +188,13 @@ fn set_state(f: impl FnOnce(&mut Nickname)) {
 
 impl PhoenixApp {
     pub fn open_nickname(&mut self, guild: Id, user: Option<Id>, cx: &mut Context<Self>) {
-        let who = user.unwrap_or(self.me.id);
-        if who == self.me.id {
+        let who = user.unwrap_or(self.store.me.id);
+        if who == self.store.me.id {
             self.open_server_profile(guild, cx);
             return;
         }
-        let initial = self.members.get(&guild).and_then(|m| m.iter().find(|m| m.user == who)).and_then(|m| m.nick.as_ref()).map(|n| n.to_string());
-        let placeholder = self.users.get(&who).map(|u| u.display_name.clone()).unwrap_or_default();
+        let initial = self.store.members.get(&guild).and_then(|m| m.iter().find(|m| m.user == who)).and_then(|m| m.nick.as_ref()).map(|n| n.to_string());
+        let placeholder = self.store.users.get(&who).map(|u| u.display_name.clone()).unwrap_or_default();
         let manage = crate::ui::inbox::has_perm(self.backend.guild_permissions(guild), crate::actions::MANAGE_NICKNAMES);
         open_modal(Modal::Nickname(Nickname::new(Target::Member { guild, user: who }, initial, placeholder, !manage)), None);
         cx.notify();
@@ -202,7 +202,7 @@ impl PhoenixApp {
 
     pub fn open_friend_nickname(&mut self, user: Id, cx: &mut Context<Self>) {
         let initial = self.nav.relationship(user).and_then(|r| r.nickname.clone()).map(|s| s.to_string());
-        let placeholder = self.users.get(&user).map(|u| u.display_name.clone()).unwrap_or_default();
+        let placeholder = self.store.users.get(&user).map(|u| u.display_name.clone()).unwrap_or_default();
         open_modal(Modal::Nickname(Nickname::new(Target::Friend { user }, initial, placeholder, false)), None);
         cx.notify();
     }
@@ -235,7 +235,7 @@ impl PhoenixApp {
                         r.nickname = (!value.trim().is_empty()).then(|| value.trim().to_owned().into());
                     }
                     if let Target::Member { guild, user } = target
-                        && let Some(m) = a.members.get_mut(&guild).and_then(|m| m.iter_mut().find(|m| m.user == user))
+                        && let Some(m) = a.store.members.get_mut(&guild).and_then(|m| m.iter_mut().find(|m| m.user == user))
                     {
                         m.nick = (!value.trim().is_empty()).then(|| value.trim().to_owned().into());
                     }

@@ -74,7 +74,7 @@ pub fn render_spam(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement
 
 fn spam_row(app: &PhoenixApp, r: &Relationship, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let user = r.user;
-    let u = app.users.get(&user);
+    let u = app.store.users.get(&user);
     let p = app.presence_of(user);
     let name = r.nickname.clone().or_else(|| u.map(|u| u.display_name.clone())).unwrap_or_else(|| SharedString::from(user.0.to_string()));
     let sub = if r.ignored { crate::t!("friends.ignored") } else { crate::t!("friends.potential_spam") };

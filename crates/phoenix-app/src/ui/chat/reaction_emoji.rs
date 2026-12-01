@@ -84,7 +84,7 @@ pub fn other_emojis(guild: &Value, current: u64) -> Vec<String> {
 }
 
 fn joined(app: &PhoenixApp, id: u64) -> bool {
-    app.guilds.iter().any(|g| app.backend.guild_emojis(g.id).iter().any(|e| e.id.0 == id))
+    app.store.guilds.iter().any(|g| app.backend.guild_emojis(g.id).iter().any(|e| e.id.0 == id))
 }
 
 fn fetch(a: &mut PhoenixApp, id: u64, cx: &mut gpui::Context<PhoenixApp>) {

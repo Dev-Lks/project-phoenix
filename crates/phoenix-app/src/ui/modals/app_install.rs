@@ -372,7 +372,7 @@ pub fn channel_type(kind: &crate::model::ChannelKind, guild: bool) -> i64 {
 }
 
 fn location(app: &PhoenixApp) -> (Option<u64>, Option<u64>, i64) {
-    let ch = app.sel.channel.and_then(|c| app.channels.get(&c));
+    let ch = app.sel.channel.and_then(|c| app.store.channels.get(&c));
     (ch.and_then(|c| c.guild).map(|g| g.0), ch.map(|c| c.id.0), ch.map_or(-1, |c| channel_type(&c.kind, c.guild.is_some())))
 }
 
@@ -436,7 +436,7 @@ fn header(app: &PhoenixApp, auth: &Auth, account: bool) -> AnyElement {
         .items_center()
         .justify_center()
         .gap(z(8.))
-        .child(div().mb(z(16.)).flex().items_center().justify_between().child(ring(app_icon)).child(dots).child(ring(crate::ui::avatar(Some(&app.me), 64.))))
+        .child(div().mb(z(16.)).flex().items_center().justify_between().child(ring(app_icon)).child(dots).child(ring(crate::ui::avatar(Some(&app.store.me), 64.))))
         .child(name)
         .child(text(if account { crate::t!("oauth.header_account") } else { crate::t!("oauth.header_connect") }, 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT))
         .into_any_element()
@@ -841,7 +841,7 @@ mod tests {
         let a = parse_auth(&v).unwrap();
         assert_eq!(a.icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/42/abc.png?size=80"));
         assert_eq!(a.bot, Some(true));
-        assert_eq!(a.guilds.iter().map(|g| g.id).collect::<Vec<_>>(), vec![1, 2]);
+        assert_eq!(a.store.guilds.iter().map(|g| g.id).collect::<Vec<_>>(), vec![1, 2]);
         assert_eq!(a.guild_count, Some(12));
         assert!(a.privacy && !a.terms);
         assert_eq!(created_at(175928847299117063), 1462015105);

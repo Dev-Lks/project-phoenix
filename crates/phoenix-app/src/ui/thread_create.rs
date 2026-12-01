@@ -68,7 +68,7 @@ impl PhoenixApp {
 
     pub fn open_create_thread(&mut self, channel: Id, window: &mut Window, cx: &mut Context<Self>) {
         if self.sel.channel != Some(channel)
-            || !self.channels.get(&channel).is_some_and(|c| c.guild.is_some() && matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement))
+            || !self.store.channels.get(&channel).is_some_and(|c| c.guild.is_some() && matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement))
         {
             return;
         }
@@ -91,7 +91,7 @@ impl PhoenixApp {
 
     pub fn open_create_thread_from(&mut self, channel: Id, msg: Id, window: &mut Window, cx: &mut Context<Self>) {
         self.chat.menu = None;
-        let Some(m) = self.messages.get(&channel).and_then(|x| x.msgs.iter().find(|m| m.id == msg)) else { return };
+        let Some(m) = self.store.messages.get(&channel).and_then(|x| x.msgs.iter().find(|m| m.id == msg)) else { return };
         let poll = crate::commands::store::get(m.id).and_then(|x| x.poll.as_ref().map(|p| p.question.clone()));
         let default = default_thread_name(&m.content, m.embeds.first().and_then(|e| e.title.as_deref()), poll.as_deref());
         self.open_create_thread(channel, window, cx);
@@ -144,7 +144,7 @@ impl PhoenixApp {
         if name.is_empty() {
             return;
         }
-        let announcement = self.channels.get(&channel).is_some_and(|c| c.kind == ChannelKind::Announcement);
+        let announcement = self.store.channels.get(&channel).is_some_and(|c| c.kind == ChannelKind::Announcement);
         let handle = window.window_handle();
         let thread_name = name.clone();
         self.action(ActionRequest::CreateStandaloneThread { channel, name, private, announcement }, cx, move |a, r, cx| match r {
@@ -186,7 +186,7 @@ pub fn panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<PhoenixApp>
     let (name, starter) = (s.name.clone(), s.starter.clone());
     let source = s.source.as_ref().map(|(m, _)| *m);
     let preview = source.and_then(|mid| {
-        let entry = app.messages.get(&s.channel)?;
+        let entry = app.store.messages.get(&s.channel)?;
         let i = entry.index_of(mid)?;
         let entity = cx.entity();
         Some(div().pb(z(24.)).child(crate::ui::chat::message(app, &entity, &entry.msgs[i], &entry.rendered[i], entry, cx)))

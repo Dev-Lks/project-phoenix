@@ -256,14 +256,14 @@ pub fn can_dm(app: &PhoenixApp, uid: Id, guild: Option<Id>) -> bool {
     let friend = app.nav.relationship(uid).is_some_and(|r| r.kind == RelationshipKind::Friend);
     let lurking = guild.is_some_and(crate::ui::join_flow::is_lurking);
     let mutual = app.people.profiles.get(&uid).map(|p| p.mutual_guild_ids.clone()).unwrap_or_default();
-    let cached = app.members.iter().filter(|(_, ms)| ms.iter().any(|m| m.user == uid)).map(|(g, _)| *g);
+    let cached = app.store.members.iter().filter(|(_, ms)| ms.iter().any(|m| m.user == uid)).map(|(g, _)| *g);
     let restricted = crate::ui::settings::account::dm_restricted();
-    dm_allowed(uid == app.me.id, lurking, friend, mutual.into_iter().chain(cached), &restricted)
+    dm_allowed(uid == app.store.me.id, lurking, friend, mutual.into_iter().chain(cached), &restricted)
 }
 
 pub fn others_toolbar_shown(app: &PhoenixApp, uid: Id, guild: Option<Id>) -> bool {
-    let bot = app.users.get(&uid).is_some_and(|u| u.bot);
-    !bot && uid != app.me.id && can_dm(app, uid, guild)
+    let bot = app.store.users.get(&uid).is_some_and(|u| u.bot);
+    !bot && uid != app.store.me.id && can_dm(app, uid, guild)
 }
 
 pub fn status_details(app: &PhoenixApp, uid: Id) -> Option<String> {
@@ -322,7 +322,7 @@ impl PhoenixApp {
 
     pub fn profile_react(&mut self, emoji: String, cx: &mut Context<Self>) {
         let Some(user) = react_target() else { return };
-        let username = self.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
+        let username = self.store.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
         let details = status_details(self, user);
         reset();
         self.send_profile_interaction(user, Interaction::React, react_content(&username, details.as_deref(), &emoji), cx);
@@ -338,7 +338,7 @@ impl PhoenixApp {
                 crate::ui::pickers::open_emoji_picker(self, crate::ui::pickers::EmojiTarget::ProfileReact, window, cx);
             }
             Interaction::Reply => {
-                let name = self.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
+                let name = self.store.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
                 let max_rows = ((f32::from(window.viewport_size().height) * 0.5 / 22.).floor() as usize).max(REPLY_ROWS);
                 let input = cx.new(|cx| {
                     TextareaState::new(window, cx)
@@ -352,7 +352,7 @@ impl PhoenixApp {
                         if text.trim().is_empty() {
                             return;
                         }
-                        let username = this.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
+                        let username = this.store.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
                         let details = status_details(this, user);
                         reset();
                         this.send_profile_interaction(user, Interaction::Reply, reply_content(&username, details.as_deref(), &text), cx);
@@ -670,7 +670,7 @@ pub fn status(
     text: Option<SharedString>,
     cx: &mut Context<PhoenixApp>,
 ) -> Option<AnyElement> {
-    let me = uid == app.me.id;
+    let me = uid == app.store.me.id;
     let lk = layout as u64;
     let ck = crate::ui::states::key(("ptb-status", uid.0, lk));
     let bk = crate::ui::states::key(("ptb-status-bar", uid.0, lk));
@@ -863,8 +863,8 @@ fn expand_button(uid: Id, layout: Layout, open: bool, hover: bool, cx: &mut Cont
 }
 
 pub fn relationship_button(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> Option<gpui::Stateful<Div>> {
-    let bot = app.users.get(&uid).is_some_and(|u| u.bot);
-    if bot || uid == app.me.id {
+    let bot = app.store.users.get(&uid).is_some_and(|u| u.bot);
+    if bot || uid == app.store.me.id {
         return None;
     }
     let rel = app.nav.relationship(uid).map(|r| r.kind).unwrap_or(RelationshipKind::None);

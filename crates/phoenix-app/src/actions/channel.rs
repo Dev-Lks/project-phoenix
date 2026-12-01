@@ -13,13 +13,13 @@ use crate::{
 };
 
 pub fn move_entries(app: &PhoenixApp, guild: Id, channel: Id, dest: Dest) -> Vec<(Id, i32, Option<Option<Id>>)> {
-    let Some(ch) = app.channels.get(&channel) else { return Vec::new() };
+    let Some(ch) = app.store.channels.get(&channel) else { return Vec::new() };
     let siblings = |parent: Option<Id>| -> Vec<i32> {
-        app.guild_channels
+        app.store.guild_channels
             .get(&guild)
             .into_iter()
             .flatten()
-            .filter_map(|id| app.channels.get(id))
+            .filter_map(|id| app.store.channels.get(id))
             .filter(|c| c.parent == parent && c.id != channel && c.kind != ChannelKind::Category)
             .map(|c| c.position)
             .collect()
@@ -34,7 +34,7 @@ pub fn move_entries(app: &PhoenixApp, guild: Id, channel: Id, dest: Dest) -> Vec
 pub use phoenix_backend::reducers::channel_order::{ChannelSlot, Dest, category_move, category_order};
 
 pub fn guild_slots(app: &PhoenixApp, guild: Id) -> Vec<ChannelSlot> {
-    app.guild_channels.get(&guild).into_iter().flatten().filter_map(|id| app.channels.get(id)).map(|c| (c.id, c.kind, c.parent, c.position)).collect()
+    app.store.guild_channels.get(&guild).into_iter().flatten().filter_map(|id| app.store.channels.get(id)).map(|c| (c.id, c.kind, c.parent, c.position)).collect()
 }
 
 pub fn category_move_item(app: &PhoenixApp, e: &Ent, guild: Id, cat: Id) -> Option<MenuItem> {
@@ -61,7 +61,7 @@ impl PhoenixApp {
             return;
         }
         for (id, pos) in &updates {
-            if let Some(c) = self.channels.get_mut(id) {
+            if let Some(c) = self.store.channels.get_mut(id) {
                 c.position = *pos;
             }
         }
@@ -70,7 +70,7 @@ impl PhoenixApp {
     }
 
     pub fn open_clone_channel(&mut self, guild: Id, channel: Id, cx: &mut Context<Self>) {
-        let name = self.channels.get(&channel).map(|c| c.name.to_string()).unwrap_or_default();
+        let name = self.store.channels.get(&channel).map(|c| c.name.to_string()).unwrap_or_default();
         open_modal(
             Modal::Form(Form {
                 title: crate::t!("menu.clone_channel"),
@@ -98,7 +98,7 @@ impl PhoenixApp {
 
     pub fn move_channel(&mut self, guild: Id, channel: Id, dest: Dest, cx: &mut Context<Self>) {
         let entries = move_entries(self, guild, channel, dest);
-        if let (Some(c), Some((_, pos, parent))) = (self.channels.get_mut(&channel), entries.first().copied()) {
+        if let (Some(c), Some((_, pos, parent))) = (self.store.channels.get_mut(&channel), entries.first().copied()) {
             c.position = pos;
             if let Some(p) = parent {
                 c.parent = p;
@@ -108,7 +108,7 @@ impl PhoenixApp {
     }
 
     pub fn open_server_settings(&mut self, guild: Id, section: usize, cx: &mut Context<Self>) {
-        if !self.guilds.iter().any(|g| g.id == guild) {
+        if !self.store.guilds.iter().any(|g| g.id == guild) {
             return;
         }
         self.nav.guild_menu = false;
@@ -139,13 +139,13 @@ fn item(e: &Ent, label: gpui::SharedString, f: impl Fn(&mut PhoenixApp, &mut Con
 }
 
 pub fn move_to_item(app: &PhoenixApp, e: &Ent, guild: Id, channel: Id) -> MenuItem {
-    let cur = app.channels.get(&channel).and_then(|c| c.parent);
+    let cur = app.store.channels.get(&channel).and_then(|c| c.parent);
     let mut cats: Vec<MenuItem> = app
         .guild_channels
         .get(&guild)
         .into_iter()
         .flatten()
-        .filter_map(|id| app.channels.get(id))
+        .filter_map(|id| app.store.channels.get(id))
         .filter(|c| c.kind == ChannelKind::Category && Some(c.id) != cur)
         .map(|c| {
             let cat = c.id;

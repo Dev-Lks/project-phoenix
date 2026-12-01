@@ -89,7 +89,7 @@ fn kind_of(app: &PhoenixApp, ch: &crate::model::Channel) -> Kind {
     if ch.guild.is_none() {
         return if crate::ui::dm_profile_panel::is_group_dm(app, ch.id) { Kind::Group } else { Kind::Dm };
     }
-    if app.nav.thread_parent(ch.id).is_some() || !app.channels.contains_key(&ch.id) {
+    if app.nav.thread_parent(ch.id).is_some() || !app.store.channels.contains_key(&ch.id) {
         return Kind::Thread;
     }
     match ch.kind {
@@ -99,7 +99,7 @@ fn kind_of(app: &PhoenixApp, ch: &crate::model::Channel) -> Kind {
 }
 
 pub fn accepts(app: &PhoenixApp, channel: Id) -> bool {
-    let Some(ch) = app.channels.get(&channel).or_else(|| app.nav.find_thread(channel)) else { return false };
+    let Some(ch) = app.store.channels.get(&channel).or_else(|| app.nav.find_thread(channel)) else { return false };
     if ch.guild.is_some_and(crate::ui::join_flow::is_lurking) {
         return false;
     }
@@ -136,7 +136,7 @@ pub fn title(app: &PhoenixApp, channel: Id, zone: Zone, cx: &gpui::App) -> Optio
     if !accepts(app, channel) || hidden_by_layers(app, zone, cx) {
         return None;
     }
-    let ch = app.channels.get(&channel).or_else(|| app.nav.find_thread(channel))?;
+    let ch = app.store.channels.get(&channel).or_else(|| app.nav.find_thread(channel))?;
     let kind = kind_of(app, ch);
     let name = match kind {
         Kind::Dm | Kind::Group => crate::ui::dm_profile_panel::channel_name(app, ch),

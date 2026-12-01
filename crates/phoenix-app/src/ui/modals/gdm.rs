@@ -110,7 +110,7 @@ fn clamp(input: &Entity<InputState>, max: usize, cx: &gpui::App) -> String {
 impl PhoenixApp {
     pub fn open_edit_group(&mut self, channel: Id, cx: &mut Context<Self>) {
         let ex = self.nav.extras.get(&channel);
-        let placeholder = self.channels.get(&channel).map(|c| c.name.clone()).unwrap_or_default();
+        let placeholder = self.store.channels.get(&channel).map(|c| c.name.clone()).unwrap_or_default();
         let initial = if ex.is_some_and(|e| e.group_named) {
             ex.and_then(|e| e.group_name.clone()).unwrap_or_else(|| placeholder.clone()).to_string()
         } else {

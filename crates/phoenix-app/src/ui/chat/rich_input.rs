@@ -456,9 +456,9 @@ thread_local! {
 
 pub fn plain_text(k: &Kind, app: &PhoenixApp) -> Option<String> {
     Some(match k {
-        Kind::User(id) => format!("@{}", app.users.get(&crate::model::Id(*id))?.name),
-        Kind::Role(id) => format!("@{}", app.roles.values().flatten().find(|r| r.id.0 == *id)?.name),
-        Kind::Channel(id) => format!("#{}", app.channels.get(&crate::model::Id(*id))?.name),
+        Kind::User(id) => format!("@{}", app.store.users.get(&crate::model::Id(*id))?.name),
+        Kind::Role(id) => format!("@{}", app.store.roles.values().flatten().find(|r| r.id.0 == *id)?.name),
+        Kind::Channel(id) => format!("#{}", app.store.channels.get(&crate::model::Id(*id))?.name),
         Kind::Game(id) => format!("@{}", crate::ui::game_mention::name(*id)?),
         Kind::Emoji { name, .. } => format!(":{name}:"),
     })

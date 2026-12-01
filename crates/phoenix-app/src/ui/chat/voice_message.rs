@@ -29,7 +29,7 @@ pub fn start(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         .map(|d| (d.channel, matches!(d.phase, Phase::Recorded(_)), matches!(d.phase, Phase::Recording(_))));
     if let Some((other, recorded, recording)) = existing {
         if other != channel && recorded {
-            if app.channels.contains_key(&other) {
+            if app.store.channels.contains_key(&other) {
                 store(cx).modal = Some((other, channel));
             } else {
                 discard(cx, other);
@@ -446,7 +446,7 @@ pub fn bar(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) 
 
 pub fn shot_state(app: &PhoenixApp, spec: &str, cx: &mut App) {
     let Some(channel) = app.sel.channel else { return };
-    let found = app.messages.get(&channel).and_then(|e| {
+    let found = app.store.messages.get(&channel).and_then(|e| {
         e.msgs.iter().rev().find_map(|m| m.attachments.iter().find_map(|a| a.voice.as_ref().map(|v| (a.url.clone(), v.duration_secs as f32))))
     });
     for part in spec.split(',').map(str::trim) {
@@ -481,11 +481,11 @@ pub fn shot_state(app: &PhoenixApp, spec: &str, cx: &mut App) {
 pub fn draft_modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     use crate::ui::controls::{BtnKind, button};
     let (from, target) = cx.try_global::<Store>()?.modal?;
-    let ch = app.channels.get(&from)?;
-    let tgt_guild = app.channels.get(&target).and_then(|c| c.guild);
+    let ch = app.store.channels.get(&from)?;
+    let tgt_guild = app.store.channels.get(&target).and_then(|c| c.guild);
     let is_dm = ch.guild.is_none();
     let group = is_dm && crate::ui::dm_profile_panel::is_group_dm(app, from);
-    let recipients: Vec<&crate::model::User> = ch.voice_users.iter().filter_map(|u| app.users.get(u)).collect();
+    let recipients: Vec<&crate::model::User> = ch.voice_users.iter().filter_map(|u| app.store.users.get(u)).collect();
     let peer = recipients.first().copied();
     let strong = c(tok(idx::TEXT_STRONG));
     let mut sub = div().flex().flex_wrap().items_center();
@@ -544,7 +544,7 @@ pub fn draft_modal(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<Any
     };
     let card_el = show_card.then(|| {
         let (icon, primary, secondary): (AnyElement, SharedString, Option<(bool, SharedString)>) = if let Some(gid) = ch.guild {
-            let g = app.guilds.iter().find(|g| g.id == gid);
+            let g = app.store.guilds.iter().find(|g| g.id == gid);
             (
                 div()
                     .size(z(32.))

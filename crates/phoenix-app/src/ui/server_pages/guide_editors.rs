@@ -540,7 +540,7 @@ fn author_options(app: &PhoenixApp, d: &Data) -> Vec<(String, SharedString, Opti
         }
     };
     if let Some(g) = gid
-        && let Some(members) = app.members.get(&g)
+        && let Some(members) = app.store.members.get(&g)
     {
         for m in members {
             let uid = m.user.0.to_string();
@@ -548,7 +548,7 @@ fn author_options(app: &PhoenixApp, d: &Data) -> Vec<(String, SharedString, Opti
                 let label = m
                     .nick
                     .clone()
-                    .or_else(|| if m.user == app.me.id { Some(app.me.display_name.clone()) } else { app.users.get(&m.user).map(|u| u.display_name.clone()) })
+                    .or_else(|| if m.user == app.store.me.id { Some(app.store.me.display_name.clone()) } else { app.store.users.get(&m.user).map(|u| u.display_name.clone()) })
                     .unwrap_or_else(|| SharedString::from(uid.clone()));
                 push(&mut out, &mut seen, uid, label);
             }
@@ -559,13 +559,13 @@ fn author_options(app: &PhoenixApp, d: &Data) -> Vec<(String, SharedString, Opti
         let name = owner
             .parse::<u64>()
             .ok()
-            .and_then(|n| if n == app.me.id.0 { Some(app.me.display_name.clone()) } else { app.users.get(&Id(n)).map(|u| u.display_name.clone()) })
+            .and_then(|n| if n == app.store.me.id.0 { Some(app.store.me.display_name.clone()) } else { app.store.users.get(&Id(n)).map(|u| u.display_name.clone()) })
             .unwrap_or_else(|| SharedString::from(owner.clone()));
         push(&mut out, &mut seen, owner, name);
     }
-    let me = app.me.id.0.to_string();
+    let me = app.store.me.id.0.to_string();
     if !seen.contains(&me) && ob::can_manage(app, &d.guild) {
-        push(&mut out, &mut seen, me, app.me.display_name.clone());
+        push(&mut out, &mut seen, me, app.store.me.display_name.clone());
     }
     out
 }

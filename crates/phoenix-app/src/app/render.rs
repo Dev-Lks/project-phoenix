@@ -15,7 +15,7 @@ impl Render for PhoenixApp {
         }
         crate::perf::frame_painted();
         crate::automation::frame();
-        crate::perf::on_render(self.sel.channel.map(|c| c.0), self.sel.channel.and_then(|c| self.messages.get(&c)).is_some_and(|e| e.loaded_once));
+        crate::perf::on_render(self.sel.channel.map(|c| c.0), self.sel.channel.and_then(|c| self.store.messages.get(&c)).is_some_and(|e| e.loaded_once));
         ui::context_menu::begin_frame();
         if full {
             ui::states::begin_frame();

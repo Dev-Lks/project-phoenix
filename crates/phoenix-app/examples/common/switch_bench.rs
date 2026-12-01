@@ -23,7 +23,7 @@ fn draw(cx: &mut HeadlessAppContext, win: AnyWindowHandle) {
 fn loaded(cx: &mut HeadlessAppContext, v: &Entity<PhoenixApp>) -> bool {
     cx.update(|cx| {
         let a = v.read(cx);
-        a.sel.channel.and_then(|c| a.messages.get(&c)).is_some_and(|e| e.loaded_once && !e.rendered.is_empty())
+        a.sel.channel.and_then(|c| a.store.messages.get(&c)).is_some_and(|e| e.loaded_once && !e.rendered.is_empty())
     })
 }
 
@@ -88,18 +88,18 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
     let hover_ms: u64 = std::env::var("PHX_SWITCH_HOVER").ok().and_then(|x| x.parse().ok()).unwrap_or(0);
     let (guilds, channels, dms) = cx.update(|cx| {
         let a = v.read(cx);
-        let guilds: Vec<Id> = a.guilds.iter().map(|g| g.id).filter(|g| Some(*g) != a.sel.guild && a.guild_channels.contains_key(g)).take(n).collect();
+        let guilds: Vec<Id> = a.store.guilds.iter().map(|g| g.id).filter(|g| Some(*g) != a.sel.guild && a.store.guild_channels.contains_key(g)).take(n).collect();
         let home = guilds.first().copied();
         let channels: Vec<Id> = home
-            .and_then(|g| a.guild_channels.get(&g))
+            .and_then(|g| a.store.guild_channels.get(&g))
             .into_iter()
             .flatten()
             .copied()
-            .filter(|c| !a.is_trap_channel(*c) && a.channels.get(c).is_some_and(|ch| matches!(ch.kind, ChannelKind::Text | ChannelKind::Announcement)))
+            .filter(|c| !a.is_trap_channel(*c) && a.store.channels.get(c).is_some_and(|ch| matches!(ch.kind, ChannelKind::Text | ChannelKind::Announcement)))
             .skip(1)
             .take(n)
             .collect();
-        let dms: Vec<Id> = a.dms.iter().copied().filter(|d| a.channels.contains_key(d)).take(n).collect();
+        let dms: Vec<Id> = a.store.dms.iter().copied().filter(|d| a.store.channels.contains_key(d)).take(n).collect();
         (guilds, channels, dms)
     });
     let mut plan: Vec<(&str, Target)> = guilds.iter().map(|g| ("guild", Target::Guild(*g))).collect();

@@ -57,21 +57,21 @@ pub fn device_pixels(w: f32, h: f32, scale: f32) -> (u32, u32) {
 fn report_video_view(app: &PhoenixApp, voice_users: &[Id], focus: Option<&Tile>, scale: f32) {
     let drawn = DRAWN.with(|d| std::mem::take(&mut *d.borrow_mut()));
     let mut view = phoenix_voice::sink_wants::CallView { incoming_video: true, ..Default::default() };
-    view.others = voice_users.iter().filter(|u| **u != app.me.id).count();
-    view.selected = focus.filter(|t| !t.stream && t.activity.is_none() && t.user != app.me.id).map(|t| t.user.0);
+    view.others = voice_users.iter().filter(|u| **u != app.store.me.id).count();
+    view.selected = focus.filter(|t| !t.stream && t.activity.is_none() && t.user != app.store.me.id).map(|t| t.user.0);
     {
         let prefs = crate::voice::prefs::prefs().lock();
-        view.local_mutes = voice_users.iter().filter(|u| **u != app.me.id && prefs.user(**u).muted).map(|u| u.0).collect();
+        view.local_mutes = voice_users.iter().filter(|u| **u != app.store.me.id && prefs.user(**u).muted).map(|u| u.0).collect();
     }
     for (user, stream, w, h) in drawn {
         let (pw, ph) = device_pixels(w, h, scale);
         if stream {
-            if user != app.me.id
+            if user != app.store.me.id
                 && let Some(key) = stream_key(app, user)
             {
                 crate::voice::call::set_stream_view(&key, pw, ph);
             }
-        } else if user != app.me.id {
+        } else if user != app.store.me.id {
             let px = pw as u64 * ph as u64;
             let e = view.pixels.entry(user.0).or_insert(0);
             *e = (*e).max(px);
@@ -90,7 +90,7 @@ pub fn members<'a>(app: &'a PhoenixApp, ch: &'a crate::model::Channel) -> &'a [I
 }
 
 pub fn private_split(app: &PhoenixApp) -> bool {
-    active(app) && app.vc.voice_channel.and_then(|c| app.channels.get(&c)).is_some_and(|c| c.guild.is_none())
+    active(app) && app.vc.voice_channel.and_then(|c| app.store.channels.get(&c)).is_some_and(|c| c.guild.is_none())
 }
 
 fn split_path() -> Option<std::path::PathBuf> {
@@ -219,7 +219,7 @@ pub fn toggle_chat(channel: Id) {
 
 pub fn active(app: &PhoenixApp) -> bool {
     let Some(ch) = app.sel.channel.filter(|c| app.vc.voice_channel == Some(*c)) else { return false };
-    match app.channels.get(&ch) {
+    match app.store.channels.get(&ch) {
         Some(c) if c.guild.is_some() => matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage),
         Some(_) => SHOWN.with(|s| s.get()) == Some(ch),
         None => false,
@@ -231,7 +231,7 @@ fn lobby_channel(app: &PhoenixApp) -> Option<Id> {
     if app.vc.voice_channel == Some(ch) {
         return None;
     }
-    app.channels.get(&ch).filter(|c| c.guild.is_some() && c.kind == ChannelKind::Voice).map(|_| ch)
+    app.store.channels.get(&ch).filter(|c| c.guild.is_some() && c.kind == ChannelKind::Voice).map(|_| ch)
 }
 
 pub fn lobby_bg_rgb(x: f32, y: f32) -> [u8; 3] {
@@ -280,7 +280,7 @@ fn lobby_can_connect(app: &PhoenixApp, ch: Id) -> bool {
 }
 
 pub fn channel_full(app: &PhoenixApp, ch_id: Id) -> bool {
-    let Some(ch) = app.channels.get(&ch_id) else { return false };
+    let Some(ch) = app.store.channels.get(&ch_id) else { return false };
     let Some(limit) = app.backend.channel_user_limit(ch_id) else { return false };
     let mover = app.backend.channel_permissions(ch_id).is_some_and(|p| p & crate::actions::MOVE_MEMBERS != 0 && p & CONNECT != 0);
     ch.voice_users.len() >= limit as usize && !mover
@@ -311,8 +311,8 @@ fn lobby_join(a: &mut PhoenixApp, ch_id: Id, cx: &mut Context<PhoenixApp>) {
 }
 
 fn solo_tile_allowed(app: &PhoenixApp, ch_id: Id) -> bool {
-    let Some(ch) = app.channels.get(&ch_id) else { return false };
-    let Some(guild) = ch.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) else { return false };
+    let Some(ch) = app.store.channels.get(&ch_id) else { return false };
+    let Some(guild) = ch.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)) else { return false };
     let limit_ok = app.backend.channel_user_limit(ch_id).is_none_or(|n| n != 1);
     let can_invite = app.backend.channel_permissions(ch_id).is_none_or(|p| p & CREATE_INSTANT_INVITE != 0);
     guild.afk_channel != Some(ch_id) && ch.kind != ChannelKind::Stage && limit_ok && can_invite
@@ -330,12 +330,12 @@ fn lobby_tile(app: &PhoenixApp, user: Id, zoom: f32, cx: &mut Context<PhoenixApp
         .flex()
         .items_center()
         .justify_center()
-        .child(crate::ui::voice_panel::speaking_deco_avatar(app.users.get(&user), 48. * zoom, false))
+        .child(crate::ui::voice_panel::speaking_deco_avatar(app.store.users.get(&user), 48. * zoom, false))
         .into_any_element()
 }
 
 fn render_lobby(app: &PhoenixApp, ch_id: Id, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let ch = app.channels.get(&ch_id)?;
+    let ch = app.store.channels.get(&ch_id)?;
     let zoom = crate::theme::zoom();
     let name = crate::ui::dm_profile_panel::channel_name(app, ch);
     let names: Vec<String> = members(app, ch).iter().map(|&u| crate::ui::sidebar::voice_user_name(app, u).to_string()).collect();
@@ -599,7 +599,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         return None;
     }
     let ch_id = app.vc.voice_channel?;
-    let ch = app.channels.get(&ch_id)?;
+    let ch = app.store.channels.get(&ch_id)?;
     if crate::ui::call_popout::is_open() {
         return Some(popped_out(cx).flex_1().min_w_0().h_full().into_any_element());
     }
@@ -716,7 +716,7 @@ pub fn render_private(app: &PhoenixApp, header: gpui::Div, window: &mut Window, 
         return None;
     }
     let ch_id = app.vc.voice_channel?;
-    let ch = app.channels.get(&ch_id)?;
+    let ch = app.store.channels.get(&ch_id)?;
     let zoom = crate::theme::zoom();
     let vp = window.viewport_size();
     let column_h = f32::from(vp.height) / zoom - 32.;
@@ -811,7 +811,7 @@ fn voice_status_icon(f: crate::model::VoiceFlags, local_muted: bool) -> Option<(
 }
 
 fn voice_avatar(app: &PhoenixApp, user: Id, size: f32) -> AnyElement {
-    let me = user == app.me.id;
+    let me = user == app.store.me.id;
     let mut f = crate::ui::voice_panel::flags(user);
     if me {
         f.self_mute = app.vc.mic_muted;
@@ -835,7 +835,7 @@ fn voice_avatar(app: &PhoenixApp, user: Id, size: f32) -> AnyElement {
         .size(z(size))
         .flex_none()
         .rounded_full()
-        .child(crate::ui::voice_panel::speaking_avatar(app.users.get(&user), size * crate::theme::zoom(), None, crate::ui::voice_panel::speaking_plays(active)))
+        .child(crate::ui::voice_panel::speaking_avatar(app.store.users.get(&user), size * crate::theme::zoom(), None, crate::ui::voice_panel::speaking_plays(active)))
         .when(ring_alpha > 0.001, |d| {
             d.child(
                 div()
@@ -1147,7 +1147,7 @@ fn stream_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElem
     let (owner, pos) = STREAM_MENU.with(Cell::get)?;
     let key = stream_key(app, owner)?;
     let watching = app.voice.watching.contains(&key);
-    let own = owner == app.me.id;
+    let own = owner == app.store.me.id;
     let e = cx.entity();
     let dismiss: Dismiss = std::rc::Rc::new(move |_, cx| {
         STREAM_MENU.with(|m| m.set(None));
@@ -1316,7 +1316,7 @@ fn focused_layer(app: &PhoenixApp, tiles: &[Tile], fi: usize, gw: f32, gh: f32, 
     let rest: Vec<&Tile> = tiles.iter().enumerate().filter(|(i, _)| *i != fi).map(|(_, t)| t).collect();
     let ft = &tiles[fi];
     let aspect = if ft.stream {
-        let frame = if ft.user == app.me.id { crate::voice::call::own_stream_frame() } else { crate::voice::call::stream_frame(ft.user.0) };
+        let frame = if ft.user == app.store.me.id { crate::voice::call::own_stream_frame() } else { crate::voice::call::stream_frame(ft.user.0) };
         frame.filter(|f| f.width > 0 && f.height > 0).map_or(16. / 9., |f| f.width as f32 / f.height as f32)
     } else {
         16. / 9.
@@ -1483,7 +1483,7 @@ fn header_stream_title(app: &PhoenixApp, owner: Id) -> impl IntoElement {
                 .bg(t(idx::PRIMARY_700))
                 .child(div().size_full().rounded_full().bg(gpui::rgba(HEADER_DOT))),
         )
-        .child(div().flex_none().child(avatar(app.users.get(&owner), 24. * crate::theme::zoom())))
+        .child(div().flex_none().child(avatar(app.store.users.get(&owner), 24. * crate::theme::zoom())))
         .child(
             div()
                 .min_w_0()
@@ -1506,7 +1506,7 @@ pub fn visible_viewers(viewers: usize) -> (usize, Option<usize>) {
 
 fn header_viewers(app: &PhoenixApp, owner: Id) -> Option<AnyElement> {
     let key = stream_key(app, owner)?;
-    let users: Vec<&crate::model::User> = crate::voice::call::stream_meta(&key)?.viewers.iter().filter_map(|v| app.users.get(&Id(*v))).collect();
+    let users: Vec<&crate::model::User> = crate::voice::call::stream_meta(&key)?.viewers.iter().filter_map(|v| app.store.users.get(&Id(*v))).collect();
     if users.is_empty() {
         return None;
     }
@@ -1548,7 +1548,7 @@ fn header_viewers(app: &PhoenixApp, owner: Id) -> Option<AnyElement> {
 }
 
 fn header_warning(app: &PhoenixApp, owner: Id) -> Option<AnyElement> {
-    if owner == app.me.id || !crate::voice::call::stream_view_low_fps(owner.0) {
+    if owner == app.store.me.id || !crate::voice::call::stream_view_low_fps(owner.0) {
         return None;
     }
     let text = format!("{} {}", crate::t!("call.warn_view_quality"), crate::t!("call.warn_code", n = STREAM_VIEW_LOW_FPS_CODE));
@@ -1570,8 +1570,8 @@ pub fn quality_label(q: crate::voice::call::StreamQuality) -> (SharedString, Sha
 }
 
 fn live_indicator(app: &PhoenixApp, owner: Id) -> AnyElement {
-    let quality = crate::voice::call::stream_quality(owner.0, app.me.id.0);
-    let reduced = owner != app.me.id && crate::voice::call::stream_view_low_fps(owner.0);
+    let quality = crate::voice::call::stream_quality(owner.0, app.store.me.id.0);
+    let reduced = owner != app.store.me.id && crate::voice::call::stream_view_low_fps(owner.0);
     let pill = |d: gpui::Div| d.h(z(16.)).px(z(6.)).flex().items_center().text_size(z(14.)).line_height(z(15.)).font_weight(FontWeight::SEMIBOLD).text_color(t(idx::WHITE));
     let live = pill(div()).bg(t(idx::STATUS_DANGER)).map(|d| if quality.is_some() { d.rounded_r(z(16.)) } else { d.rounded(z(16.)) }).child(crate::t!("voice.live").to_uppercase());
     div()
@@ -1622,7 +1622,7 @@ fn tile_fill(theme: Option<(u32, u32)>, dominant: Option<Hsla>) -> TileFill {
 fn tile_background(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> gpui::Background {
     crate::ui::dm_profile_panel::ensure_profile(app, user, cx);
     let theme = app.people.profiles.get(&user).and_then(|p| p.theme);
-    let dominant = match app.users.get(&user).map(|u| &u.avatar) {
+    let dominant = match app.store.users.get(&user).map(|u| &u.avatar) {
         Some(crate::model::ImageRef::Url(url)) => {
             crate::ui::avatar_color::ensure(url, cx);
             crate::ui::avatar_color::get(url).map(c)
@@ -2005,13 +2005,13 @@ pub fn stream_image(owner: Id, own: bool) -> Option<std::sync::Arc<gpui::RenderI
 }
 
 pub fn stream_key_in(app: &PhoenixApp, owner: Id) -> Option<String> {
-    let (id, ch) = app.channels.iter().find(|(_, c)| members(app, c).contains(&owner))?;
+    let (id, ch) = app.store.channels.iter().find(|(_, c)| members(app, c).contains(&owner))?;
     Some(crate::voice::stream::key(ch.guild.map(|g| g.0), id.0, owner.0))
 }
 
 pub fn stream_key(app: &PhoenixApp, owner: Id) -> Option<String> {
     let ch = app.vc.voice_channel?;
-    let guild = app.channels.get(&ch).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&ch).and_then(|c| c.guild);
     Some(crate::voice::stream::key(guild.map(|g| g.0), ch.0, owner.0))
 }
 
@@ -2022,8 +2022,8 @@ fn render_tile(app: &PhoenixApp, tile: &Tile, w: f32, h: f32, rule_w: f32, fade:
     if let Some(app_id) = tile.activity {
         return crate::ui::call_activity::tile(app, app_id, w, h, cx);
     }
-    let u = app.users.get(&tile.user);
-    let me = tile.user == app.me.id;
+    let u = app.store.users.get(&tile.user);
+    let me = tile.user == app.store.me.id;
     let in_strip = IN_STRIP.with(|c| c.get());
     DRAWN.with(|d| d.borrow_mut().push((tile.user, tile.stream, w, h)));
     let mut f = crate::ui::voice_panel::flags(tile.user);
@@ -2470,7 +2470,7 @@ pub(crate) fn section() -> gpui::Div {
 
 fn invite(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let Some(ch) = a.vc.voice_channel else { return };
-    match a.channels.get(&ch).and_then(|c| c.guild) {
+    match a.store.channels.get(&ch).and_then(|c| c.guild) {
         Some(g) => a.open_invite_to(g, Some(ch), cx),
         None => a.open_add_to_dm(ch, cx),
     }
@@ -2494,7 +2494,7 @@ fn bottom_controls(app: &PhoenixApp, level: Collapse, fullscreen: bool, selected
     let white = t(idx::WHITE);
     let tray = t(idx::WHITE);
     let muted = app.vc.mic_muted || app.vc.deafened;
-    let me = crate::ui::voice_panel::flags(app.me.id);
+    let me = crate::ui::voice_panel::flags(app.store.me.id);
     let (mic_i, mic_look) = if muted { (crate::assets::Icon::MicOff, Look::Red) } else { (crate::assets::Icon::Mic, Look::Dark) };
     let icon_color = |l: Look| match l {
         Look::Red => t(idx::RED_400),
@@ -2571,7 +2571,7 @@ fn bottom_controls(app: &PhoenixApp, level: Collapse, fullscreen: bool, selected
                             crate::ui::voice_panel::camera_menu_open(),
                             if me.video { crate::t!("voice.camera_off") } else { crate::t!("voice.camera_on") },
                             |a, cx| {
-                                let on = !crate::ui::voice_panel::flags(a.me.id).video;
+                                let on = !crate::ui::voice_panel::flags(a.store.me.id).video;
                                 crate::ui::camera_preview::set_camera(a, on, cx);
                             },
                             cx,
@@ -2666,7 +2666,7 @@ fn bottom_controls(app: &PhoenixApp, level: Collapse, fullscreen: bool, selected
                 .flex()
                 .justify_end()
                 .gap(z(24.))
-                .children(selected.filter(|(u, _)| *u != app.me.id).map(|(u, stream)| crate::ui::chat::voice_message::call_volume(u, stream, cx)))
+                .children(selected.filter(|(u, _)| *u != app.store.me.id).map(|(u, stream)| crate::ui::chat::voice_message::call_volume(u, stream, cx)))
                 .child(
                     tray_icon("call-popout", glyph(POPOUT, 24., tray), crate::t!("call.popout")).on_click(cx.listener(|_, _, _, cx| {
                         let app_entity = cx.entity();

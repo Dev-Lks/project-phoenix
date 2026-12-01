@@ -71,7 +71,7 @@ impl PhoenixApp {
 
     pub fn remove_reactions(&mut self, channel: Id, msg: Id, emoji: Option<Reaction>, cx: &mut Context<Self>) {
         self.chat.menu = None;
-        if let Some(m) = self.messages.get_mut(&channel).and_then(|x| x.msgs.iter_mut().find(|m| m.id == msg)) {
+        if let Some(m) = self.store.messages.get_mut(&channel).and_then(|x| x.msgs.iter_mut().find(|m| m.id == msg)) {
             match &emoji {
                 Some(e) => m.reactions.retain(|r| r.emoji != e.emoji || r.emoji_id != e.emoji_id),
                 None => m.reactions.clear(),

@@ -7,7 +7,7 @@ use crate::{
 };
 
 pub fn reconnect_target(app: &PhoenixApp) -> Option<Id> {
-    app.vc.voice_taken_elsewhere.filter(|ch| app.channels.contains_key(ch))
+    app.vc.voice_taken_elsewhere.filter(|ch| app.store.channels.contains_key(ch))
 }
 
 pub fn dismiss(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
@@ -97,9 +97,9 @@ mod tests {
                 let (g, voice) = app
                     .guilds
                     .iter()
-                    .find_map(|g| app.guild_channels.get(&g.id)?.iter().copied().find(|c| app.channels[c].kind == ChannelKind::Voice).map(|c| (g.id, c)))
+                    .find_map(|g| app.store.guild_channels.get(&g.id)?.iter().copied().find(|c| app.store.channels[c].kind == ChannelKind::Voice).map(|c| (g.id, c)))
                     .unwrap();
-                let me = app.me.id;
+                let me = app.store.me.id;
                 app.apply_voice_state(Some(g), Some(voice), me, true);
                 assert_eq!(app.vc.voice_channel, Some(voice));
                 assert!(app.vc.voice_taken_elsewhere.is_none());
@@ -118,7 +118,7 @@ mod tests {
                 assert!(app.vc.voice_taken_elsewhere.is_none());
                 app.apply_voice_state(Some(g), Some(voice), me, false);
                 assert!(app.vc.voice_taken_elsewhere.is_none());
-                let dm = app.dms[0];
+                let dm = app.store.dms[0];
                 app.apply_voice_state(None, Some(dm), me, true);
                 assert_eq!(app.vc.voice_channel, Some(dm));
                 app.apply_voice_state(Some(g), Some(voice), me, false);

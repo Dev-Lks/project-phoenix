@@ -124,7 +124,7 @@ fn thumbnail(app: &PhoenixApp, users: &[Id], themed: bool, popout: bool) -> AnyE
                 .text_color(c(tok(idx::TEXT_STRONG)))
                 .child(overflow_label(more))
                 .into_any_element(),
-            _ => crate::ui::avatar(app.users.get(&u), slot.size),
+            _ => crate::ui::avatar(app.store.users.get(&u), slot.size),
         };
         Some(
             div()
@@ -153,21 +153,21 @@ fn thumbnail(app: &PhoenixApp, users: &[Id], themed: bool, popout: bool) -> AnyE
 }
 
 pub fn voice_channel_of(app: &PhoenixApp, user: Id) -> Option<&crate::model::Channel> {
-    app.channels
+    app.store.channels
         .values()
         .find(|c| c.guild.is_some() && c.voice_users.contains(&user))
-        .or_else(|| app.vc.voice_channel.and_then(|v| app.channels.get(&v)).filter(|c| c.guild.is_none() && c.voice_users.contains(&user)))
+        .or_else(|| app.vc.voice_channel.and_then(|v| app.store.channels.get(&v)).filter(|c| c.guild.is_none() && c.voice_users.contains(&user)))
 }
 
 pub fn card(app: &PhoenixApp, user: Id, col: Colors, entity: Entity<PhoenixApp>) -> Option<AnyElement> {
     let ch = voice_channel_of(app, user)?;
     let (cid, cname, gid) = (ch.id, ch.name.clone(), ch.guild);
     let users = ch.voice_users.clone();
-    let gname = gid.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone());
+    let gname = gid.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone());
     let perms = app.backend.channel_permissions(cid);
     let can_connect = perms.is_none_or(|p| p & CONNECT != 0);
     let joined = app.vc.voice_channel == Some(cid);
-    let own = user == app.me.id;
+    let own = user == app.store.me.id;
     let status = crate::voice::start_time::status(cid.0).filter(|s| !s.trim().is_empty());
     let can_set_status = joined && perms.is_none_or(|p| p & SET_VOICE_CHANNEL_STATUS != 0);
     let light = crate::ui::profile_theme::is_light();
@@ -195,7 +195,7 @@ pub fn card(app: &PhoenixApp, user: Id, col: Colors, entity: Entity<PhoenixApp>)
         .justify_between()
         .gap(z(4.))
         .child(header_text)
-        .when(!app.users.get(&user).is_some_and(|u| u.bot), |d| d.child(
+        .when(!app.store.users.get(&user).is_some_and(|u| u.bot), |d| d.child(
             div()
                 .id(("profile-voice-more", user.0))
                 .mr(z(4.))

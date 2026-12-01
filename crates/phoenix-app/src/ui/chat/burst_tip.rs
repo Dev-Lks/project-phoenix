@@ -185,7 +185,7 @@ fn request_names(a: &mut PhoenixApp, channel: Id, id: Id, r: &Reaction, burst: b
 }
 
 fn names(app: &PhoenixApp, msg: &Message, users: &ReactorNames) -> Vec<String> {
-    let guild = app.channels.get(&msg.channel).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&msg.channel).and_then(|c| c.guild);
     users.iter()
         .filter(|(id, _)| !app.nav.is_blocked(*id) && !app.nav.is_ignored(*id))
         .take(3)

@@ -259,8 +259,8 @@ fn message_menu(app: &PhoenixApp, m: super::state::MenuState, cx: &mut Context<P
     use context_menu::MenuItem;
     let e = cx.entity();
     let (ch, id) = (m.channel, m.msg);
-    let msg = app.messages.get(&ch).and_then(|x| x.msgs.iter().find(|x| x.id == id));
-    let own = msg.is_some_and(|x| x.author == app.me.id);
+    let msg = app.store.messages.get(&ch).and_then(|x| x.msgs.iter().find(|x| x.id == id));
+    let own = msg.is_some_and(|x| x.author == app.store.me.id);
     let pinned = msg.is_some_and(|x| x.pinned);
     let has_text = msg.is_some_and(|x| !x.content.is_empty());
     let ic = |i: ChatIcon| Some(i.path());
@@ -302,9 +302,9 @@ fn message_menu(app: &PhoenixApp, m: super::state::MenuState, cx: &mut Context<P
     }
 
     let has_reactions = msg.is_some_and(|x| !x.reactions.is_empty());
-    let in_guild = app.channels.get(&ch).is_some_and(|c| c.guild.is_some());
+    let in_guild = app.store.channels.get(&ch).is_some_and(|c| c.guild.is_some());
     let mut strip = div().flex().items_center().gap(z(4.)).p(z(8.));
-    let guild = app.channels.get(&ch).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&ch).and_then(|c| c.guild);
     for (i, q) in app.chat.quick_reactions_for(guild, app.backend.has_premium(), 4).into_iter().enumerate() {
         let e = e.clone();
         strip = strip.child(div().flex_1().min_w_0().flex().justify_center().child(
@@ -421,7 +421,7 @@ fn message_menu(app: &PhoenixApp, m: super::state::MenuState, cx: &mut Context<P
             ee.update(cx, |a, cx| a.copy_message_text(ch, id, cx))
         }));
     }
-    let guild = app.channels.get(&ch).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&ch).and_then(|c| c.guild);
     let manage = crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES);
     if rules.pin && (guild.is_none() || crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES | (1 << 51))) {
         let ee = e.clone();
@@ -550,14 +550,14 @@ fn message_menu(app: &PhoenixApp, m: super::state::MenuState, cx: &mut Context<P
             Rc::new(move |_, _, cx| ee.update(cx, |a, cx| a.open_profile_modal(u, cx)))
         };
         let mut sub = Vec::new();
-        if let Some(g) = info.guild_owner.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
+        if let Some(g) = info.guild_owner.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)) {
             let icon = crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 18.);
             sub.push(MenuItem::leading(g.name.clone(), icon, Some(installed), None));
-        } else if let Some(u) = info.user_owner.and_then(|u| app.users.get(&u)) {
+        } else if let Some(u) = info.user_owner.and_then(|u| app.store.users.get(&u)) {
             sub.push(MenuItem::leading(u.name.clone(), crate::ui::avatar(Some(u), 18.), Some(installed), Some(profile(u.id))));
         }
         if let Some(u) = info.user.as_ref() {
-            let known = app.users.get(&u.id).unwrap_or(u);
+            let known = app.store.users.get(&u.id).unwrap_or(u);
             sub.push(MenuItem::leading(known.name.clone(), crate::ui::avatar(Some(known), 18.), Some(crate::t!("msg.interaction_triggered")), Some(profile(u.id))));
         }
         items.push(MenuItem::submenu_with_icon(crate::t!("msg.view_interaction_info"), "info", sub));
@@ -609,7 +609,7 @@ fn message_menu(app: &PhoenixApp, m: super::state::MenuState, cx: &mut Context<P
 
 fn message_card(app: &PhoenixApp, m: &Message, cx: &mut Context<PhoenixApp>) -> gpui::Div {
     let e = cx.entity();
-    let u = app.users.get(&m.author);
+    let u = app.store.users.get(&m.author);
     div()
         .p(z(12.))
         .rounded(z(4.))
@@ -670,7 +670,7 @@ fn message_card(app: &PhoenixApp, m: &Message, cx: &mut Context<PhoenixApp>) -> 
 fn delete_modal(app: &PhoenixApp, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let e = cx.entity();
     let e2 = e.clone();
-    let msg = app.messages.get(&ch).and_then(|x| x.msgs.iter().find(|x| x.id == id));
+    let msg = app.store.messages.get(&ch).and_then(|x| x.msgs.iter().find(|x| x.id == id));
     let mut body: Vec<AnyElement> = vec![
         div()
             .text_size(z(16.))
@@ -699,7 +699,7 @@ fn pin_modal(app: &PhoenixApp, ch: crate::model::Id, msg: &Message, cx: &mut Con
     let e = cx.entity();
     let e2 = e.clone();
     let unpin = msg.pinned;
-    let channel = app.channels.get(&ch);
+    let channel = app.store.channels.get(&ch);
     let subtitle = if unpin {
         crate::t!("msg.unpin_confirm")
     } else if let Some(c) = channel.filter(|c| c.guild.is_some()) {
@@ -772,16 +772,16 @@ fn copy_post_link(thread: crate::model::Id, link: String, cx: &mut gpui::App) {
 
 fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, width: gpui::Pixels, scroll: &gpui::ScrollHandle, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     use crate::theme::{generated::idx, tok};
-    let ch = app.channels.get(&thread).or_else(|| app.nav.find_thread(thread));
+    let ch = app.store.channels.get(&thread).or_else(|| app.nav.find_thread(thread));
     let forum = ch.and_then(|c| c.parent).or(app.sel.channel)?;
-    let f = app.channels.get(&forum)?;
+    let f = app.store.channels.get(&forum)?;
     if f.kind != crate::model::ChannelKind::Forum {
         return None;
     }
     let entity: Entity<PhoenixApp> = cx.entity();
     let link = format!("https://discord.com/channels/{}/{}", f.guild.map_or(0, |g| g.0), thread.0);
     let followed = app.backend.is_thread_joined(thread);
-    let starter = app.messages.get(&thread).and_then(|e| e.msgs.first()).filter(|m| m.id == thread);
+    let starter = app.store.messages.get(&thread).and_then(|e| e.msgs.first()).filter(|m| m.id == thread);
     let max = forum_bar_max_reactions(f32::from(width) / crate::theme::zoom());
 
     let mut reacts = div().flex_1().min_w_0().flex().items_center().overflow_hidden().mr(z(20.));
@@ -949,11 +949,11 @@ fn reaction_token(r: &crate::model::Reaction) -> String {
 }
 
 fn forum_post_bar_absent(app: &PhoenixApp, id: crate::model::Id) -> bool {
-    !app.channels
+    !app.store.channels
         .get(&id)
         .or_else(|| app.nav.find_thread(id))
         .and_then(|ch| ch.parent)
-        .and_then(|f| app.channels.get(&f))
+        .and_then(|f| app.store.channels.get(&f))
         .is_some_and(|f| f.kind == crate::model::ChannelKind::Forum)
 }
 
@@ -961,7 +961,7 @@ fn thread_intro(app: &PhoenixApp, id: crate::model::Id, name: SharedString, entr
     use crate::theme::generated::idx;
     let tk = |i: usize| c(crate::theme::tok(i));
     let owner = app.nav.extras.get(&id).and_then(|x| x.owner).or_else(|| entry.msgs.first().map(|m| m.author));
-    let owner_name = owner.map(|u| app.member_nick(u).or_else(|| app.users.get(&u).map(|x| x.display_name.clone())).unwrap_or_else(|| crate::t!("common.unknown")));
+    let owner_name = owner.map(|u| app.member_nick(u).or_else(|| app.store.users.get(&u).map(|x| x.display_name.clone())).unwrap_or_else(|| crate::t!("common.unknown")));
     let mut d = div()
         .m(z(20.))
         .flex_none()
@@ -994,7 +994,7 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
         body = body.child(bar);
     }
     let tname = t.thread.name.clone();
-    match app.messages.get(&id) {
+    match app.store.messages.get(&id) {
         Some(entry) if entry.loaded_once => {
             if entry.reached_start && forum_post_bar_absent(app, id) {
                 body = body.child(thread_intro(app, id, tname, entry));
@@ -1014,7 +1014,7 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
         .or_else(|| app.nav.find_thread(id))
         .and_then(|ch| ch.parent)
         .or(app.sel.channel)
-        .and_then(|f| app.channels.get(&f))
+        .and_then(|f| app.store.channels.get(&f))
         .is_some_and(|f| f.kind == crate::model::ChannelKind::Forum);
     let tk = |i: usize| c(crate::theme::tok(i));
     use crate::theme::generated::idx;

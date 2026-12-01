@@ -44,7 +44,7 @@ pub fn article_url() -> String {
 pub fn visible(app: &PhoenixApp, guild: Id) -> bool {
     use crate::actions::{MANAGE_GUILD, MODERATE_MEMBERS};
     use crate::ui::modals::server_settings::{BAN_MEMBERS, KICK_MEMBERS};
-    let community = app.guilds.iter().any(|g| g.id == guild && g.community);
+    let community = app.store.guilds.iter().any(|g| g.id == guild && g.community);
     community && crate::ui::inbox::has_perm(app.backend.guild_permissions(guild), BAN_MEMBERS | KICK_MEMBERS | MODERATE_MEMBERS | MANAGE_GUILD)
 }
 

@@ -14,7 +14,7 @@ impl HangupAction {
         use crate::ui::call_view::{self, Focus};
 
         if let Focus::Tile(owner, true) = call_view::focus()
-            && owner != app.me.id
+            && owner != app.store.me.id
             && let Some(key) = call_view::stream_key(app, owner)
             && app.voice.watching.contains(&key)
         {
@@ -26,7 +26,7 @@ impl HangupAction {
                 app.voice
                     .watching
                     .iter()
-                    .filter(|key| crate::voice::stream::parse_key(key).is_some_and(|stream| stream.channel == channel.0 && stream.owner != app.me.id.0))
+                    .filter(|key| crate::voice::stream::parse_key(key).is_some_and(|stream| stream.channel == channel.0 && stream.owner != app.store.me.id.0))
                     .cloned()
                     .collect()
             })

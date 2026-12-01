@@ -20,7 +20,7 @@ thread_local! {
 }
 
 pub fn build(app: &PhoenixApp, query: &str, reaction: bool, cx: &App) -> Grid {
-    let mut guilds: Vec<&Guild> = app.guilds.iter().collect();
+    let mut guilds: Vec<&Guild> = app.store.guilds.iter().collect();
     if let Some(sel) = app.sel.guild {
         guilds.sort_by_key(|g| g.id != sel);
     }
@@ -47,7 +47,7 @@ pub fn build(app: &PhoenixApp, query: &str, reaction: bool, cx: &App) -> Grid {
             let now_ms = chrono::Utc::now().timestamp_millis();
             let (mut items, n_top) = top_section(&ids, own, &all, now_ms);
             if !items.is_empty() {
-                let name = app.guilds.iter().find(|x| x.id == g).map(|x| x.name.clone()).unwrap_or_default();
+                let name = app.store.guilds.iter().find(|x| x.id == g).map(|x| x.name.clone()).unwrap_or_default();
                 let newly: Vec<PickItem> = items.split_off(n_top);
                 grid.newly_newest = newly.first().and_then(|it| if let PickItem::Custom(e) = it { Some(e.id) } else { None });
                 let prefs = cx.try_global::<Pickers>().map(|p| &p.prefs);

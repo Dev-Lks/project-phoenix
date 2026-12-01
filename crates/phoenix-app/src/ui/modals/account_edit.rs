@@ -281,7 +281,7 @@ fn fields(s: &State, app: &PhoenixApp, cx: &gpui::App) -> gpui::Div {
             f = f.child(error_row(e));
         } else if s.flow == Flow::Username && n == 0 {
             let name = i.read(cx).value().to_string();
-            f = match username_error(&name, &app.me.name) {
+            f = match username_error(&name, &app.store.me.name) {
                 Some(k) => f.child(error_row(crate::t!(k))),
                 None => f.child(helper(crate::t!("acct.username_chars"))),
             };
@@ -707,7 +707,7 @@ fn resend_phone(app: &mut PhoenixApp, cx: &mut Cx) {
 
 impl PhoenixApp {
     pub fn open_account_edit(&mut self, flow: Flow, window: &mut Window, cx: &mut Cx) {
-        open(flow, self.me.name.to_string(), Some(window));
+        open(flow, self.store.me.name.to_string(), Some(window));
         cx.notify();
     }
 }

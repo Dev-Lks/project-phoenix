@@ -62,10 +62,10 @@ pub fn row_shows(peer: &Peer, last_message: Option<Id>, loaded: Option<&[Message
 }
 
 fn peer_of(app: &PhoenixApp, ch: Id) -> Option<(Peer, gpui::SharedString)> {
-    let chan = app.channels.get(&ch).filter(|c| c.guild.is_none())?;
+    let chan = app.store.channels.get(&ch).filter(|c| c.guild.is_none())?;
     let group = crate::ui::dm_profile_panel::is_group_dm(app, ch);
     let uid = *chan.voice_users.first()?;
-    let user = app.users.get(&uid);
+    let user = app.store.users.get(&uid);
     let rel = app.nav.relationships.iter().find(|r| r.user == uid);
     let name = user.map(|u| u.display_name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| chan.name.clone());
     Some((
@@ -88,14 +88,14 @@ fn now_ms() -> i64 {
 
 pub fn row_visible(app: &PhoenixApp, ch: Id) -> Option<gpui::SharedString> {
     let (peer, name) = peer_of(app, ch)?;
-    let loaded = app.messages.get(&ch).filter(|e| e.loaded_once).map(|e| e.msgs.as_slice());
-    row_shows(&peer, app.backend.channel_last_message(ch), loaded, app.me.id, ch, now_ms()).then_some(name)
+    let loaded = app.store.messages.get(&ch).filter(|e| e.loaded_once).map(|e| e.msgs.as_slice());
+    row_shows(&peer, app.backend.channel_last_message(ch), loaded, app.store.me.id, ch, now_ms()).then_some(name)
 }
 
 fn chat_state(app: &PhoenixApp, ch: Id, entry: &ChannelMessages) -> Option<(bool, gpui::SharedString)> {
     let (peer, name) = peer_of(app, ch)?;
-    chat_shows(&peer, &entry.msgs, entry.loaded_once, entry.reached_start && !entry.detached, app.me.id)
-        .then(|| (peer_has_spoken(&entry.msgs, app.me.id), name))
+    chat_shows(&peer, &entry.msgs, entry.loaded_once, entry.reached_start && !entry.detached, app.store.me.id)
+        .then(|| (peer_has_spoken(&entry.msgs, app.store.me.id), name))
 }
 
 impl PhoenixApp {

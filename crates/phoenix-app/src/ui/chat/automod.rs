@@ -378,7 +378,7 @@ fn channel_chip(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, ch
 }
 
 fn username(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, uid: Id, key: &'static str) -> AnyElement {
-    let user = app.users.get(&uid);
+    let user = app.store.users.get(&uid);
     let (name_color, gradient) = app.author_role_style(uid);
     let name_color = name_color.map(c).unwrap_or_else(|| c(Palette::TEXT_HEADER));
     let name: SharedString = msg
@@ -397,7 +397,7 @@ fn username(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, uid: I
 
 fn header_text(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, d: &Data) -> Vec<AnyElement> {
     let ch = d.get("channel_id").and_then(|v| v.parse::<u64>().ok()).map(Id);
-    let iu = interaction_user(d).filter(|u| app.users.contains_key(u));
+    let iu = interaction_user(d).filter(|u| app.store.users.contains_key(u));
     let h = header(d, iu.is_some());
     let (key, with_channel) = match h {
         Header::Plain(k) => (k, false),
@@ -426,7 +426,7 @@ fn header_text(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, d: 
 }
 
 fn flagged_message(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, d: &Data, footer_row: Vec<Foot>, reason: Option<String>) -> AnyElement {
-    let user = app.users.get(&msg.author);
+    let user = app.store.users.get(&msg.author);
     let author = username(app, entity, msg, msg.author, "automod-author");
     let revealed = |i: usize| app.view.revealed.contains(&(msg.id, i));
     let segments = highlight(&d.content, d.get("keyword_matched_content"));
@@ -634,7 +634,7 @@ fn notification_card(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Messag
             card(card_header("settings/circle-error", idx::TEXT_FEEDBACK_CRITICAL, crate::t!("sys.am_mention_raid")), sub, Some(muted_body(crate::t!("sys.am_mention_body"))), Some(footer))
         }
         Notice::AlertsEnabled => {
-            let by = d.get("action_by_user_id").and_then(|v| v.parse::<u64>().ok()).map(Id).and_then(|u| app.users.get(&u).map(|x| (u, x)));
+            let by = d.get("action_by_user_id").and_then(|v| v.parse::<u64>().ok()).map(Id).and_then(|u| app.store.users.get(&u).map(|x| (u, x)));
             let mut sub: Vec<AnyElement> = Vec::new();
             if let Some((uid, user)) = by {
                 let color = app.author_role_style(uid).0.map(c).unwrap_or_else(|| tk(idx::TEXT_DEFAULT));

@@ -153,7 +153,7 @@ impl PhoenixApp {
     pub fn open_profile_modal_at(&mut self, user: Id, tab: u8, cx: &mut Context<Self>) {
         crate::ui::profile_toolbar::reset();
         self.people.popout = None;
-        if user == self.me.id {
+        if user == self.store.me.id {
             self.people.close_overlays();
             let tab = match tab {
                 TAB_BOARD => 0,
@@ -232,7 +232,7 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
                 .into_any_element(),
         );
     }
-    if let Some(u) = app.people.modal.filter(|u| app.users.get(u).is_some_and(|u| u.bot)) {
+    if let Some(u) = app.people.modal.filter(|u| app.store.users.get(u).is_some_and(|u| u.bot)) {
         let w = px(crate::ui::profile_bot::W).min(vp.width);
         let h = px(crate::ui::profile_bot::height(f32::from(vp.height)));
         out.push(crate::ui::popout_motion::modal_card(
@@ -396,7 +396,7 @@ pub(crate) fn member_since_row(app: &PhoenixApp, p: &Profile, guild: Option<Id>)
                 .child(format_date(p.created)),
         )
         .when_some(p.joined, |d, j| {
-            let gicon = guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| {
+            let gicon = guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).map(|g| {
                 div().flex_none().child(crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 16.)).tip(g.name.clone())
             });
             d.child(div().size(z(4.)).rounded_full().bg(c(tok(idx::TEXT_DEFAULT))))
@@ -506,9 +506,9 @@ pub(crate) fn info<'a>(app: &'a PhoenixApp, uid: Id, guild: Option<Id>) -> Info<
     let prof: Option<&Profile> = app.people.profiles.get(&uid);
     let presence = app.presence_of(uid);
     let acts = app.people.activities.get(&uid).map(Vec::as_slice).unwrap_or_default();
-    let custom = if uid == app.me.id { app.people.custom_status.clone() } else { None }
+    let custom = if uid == app.store.me.id { app.people.custom_status.clone() } else { None }
         .or_else(|| acts.iter().find(|a| a.kind == ActivityKind::Custom).map(Activity::headline));
-    let member = guild.and_then(|g| app.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == uid));
+    let member = guild.and_then(|g| app.store.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == uid));
     let nick = prof.and_then(|p| p.nick.clone()).or_else(|| {
         guild.and_then(|g| app.people.lists.get(&g)).and_then(|rows| {
             rows.iter().find_map(|r| match r {
@@ -530,7 +530,7 @@ pub(crate) fn info<'a>(app: &'a PhoenixApp, uid: Id, guild: Option<Id>) -> Info<
     let accent = prof.and_then(|p| p.accent).or(avatar_colour).unwrap_or(fallback_accent);
     let mut role_ids: Vec<Id> =
         prof.map(|p| p.roles.clone()).filter(|r| !r.is_empty()).or_else(|| member.map(|m| m.roles.clone())).unwrap_or_default();
-    let guild_roles = guild.and_then(|g| app.roles.get(&g));
+    let guild_roles = guild.and_then(|g| app.store.roles.get(&g));
     if let Some(gr) = guild_roles {
         role_ids.sort_by_key(|r| -gr.iter().find(|x| x.id == *r).map(|x| x.position).unwrap_or(0));
     }
@@ -973,7 +973,7 @@ fn can_manage_roles(app: &PhoenixApp, guild: Id) -> bool {
 }
 
 pub(crate) fn member_role_ids(app: &PhoenixApp, guild: Id, user: Id) -> Vec<Id> {
-    app.members
+    app.store.members
         .get(&guild)
         .and_then(|ms| ms.iter().find(|m| m.user == user))
         .map(|m| m.roles.clone())
@@ -993,18 +993,18 @@ pub(crate) fn sorts_before(guild: Id, a: &crate::model::Role, b: &crate::model::
 
 pub(crate) fn role_removable(app: &PhoenixApp, guild: Id, target: Id, role: &crate::model::Role) -> bool {
     use crate::actions::{ADMINISTRATOR, MANAGE_ROLES};
-    let me = app.me.id;
+    let me = app.store.me.id;
     if role.connection {
         return target == me;
     }
     if role.managed || app.backend.guild_permissions(guild) & (ADMINISTRATOR | MANAGE_ROLES) == 0 {
         return false;
     }
-    if app.guilds.iter().any(|g| g.id == guild && g.owner == Some(me)) {
+    if app.store.guilds.iter().any(|g| g.id == guild && g.owner == Some(me)) {
         return true;
     }
     let mine = member_role_ids(app, guild, me);
-    let guild_roles = app.roles.get(&guild).map(Vec::as_slice).unwrap_or_default();
+    let guild_roles = app.store.roles.get(&guild).map(Vec::as_slice).unwrap_or_default();
     let top = guild_roles.iter().filter(|r| mine.contains(&r.id)).reduce(|b, r| if sorts_before(guild, r, b) { r } else { b });
     top.is_some_and(|t| sorts_before(guild, t, role))
 }
@@ -1072,7 +1072,7 @@ pub(crate) fn mutual_guilds_in_rail_order<'a>(p: &Profile, app: &'a PhoenixApp) 
     crate::ui::server_bar::flat_guild_order(app)
         .into_iter()
         .filter(|id| p.mutual_guild_ids.contains(id))
-        .filter_map(|id| app.guilds.iter().find(|g| g.id == id))
+        .filter_map(|id| app.store.guilds.iter().find(|g| g.id == id))
         .collect()
 }
 
@@ -1233,14 +1233,14 @@ pub(crate) fn ensure_avatar_colour(app: &PhoenixApp, uid: Id, cx: &mut gpui::App
     if prof.is_some_and(|p| p.banner.is_some() || p.accent.is_some()) {
         return;
     }
-    if let Some(ImageRef::Url(u)) = app.users.get(&uid).map(|u| &u.avatar) {
+    if let Some(ImageRef::Url(u)) = app.store.users.get(&uid).map(|u| &u.avatar) {
         crate::ui::avatar_color::ensure(u, cx);
     }
 }
 
 pub(crate) fn banner_buttons(app: &PhoenixApp, uid: Id, guild: Option<Id>, end: f32, cx: &mut Context<PhoenixApp>) -> Div {
     let friend_btn = crate::ui::profile_toolbar::relationship_button(app, uid, cx);
-    let more = (uid != app.me.id).then(|| {
+    let more = (uid != app.store.me.id).then(|| {
         banner_button(("profile-more", uid.0), "chat/more").tooltip(crate::ui::tooltip::tip(crate::t!("profile.more"))).on_click(cx.listener(
             move |_, ev: &gpui::ClickEvent, w, cx| {
                 crate::ui::extra_menus::open(crate::ui::extra_menus::Target::ProfileOverflow { user: uid, guild }, ev.position(), w);
@@ -1248,7 +1248,7 @@ pub(crate) fn banner_buttons(app: &PhoenixApp, uid: Id, guild: Option<Id>, end: 
             },
         ))
     });
-    let mod_view = (uid != app.me.id && mod_view_allowed(app, guild)).then(|| {
+    let mod_view = (uid != app.store.me.id && mod_view_allowed(app, guild)).then(|| {
         banner_button(("profile-mod-view", uid.0), "moderation")
             .tooltip(crate::ui::tooltip::tip(crate::t!("profile.open_mod_view")))
             .on_click(cx.listener(move |a, _, _, cx| {
@@ -1335,15 +1335,15 @@ fn popout_card_inner(
                 .child(name_block_clickable(
                     &i,
                     false,
-                    (uid != app.me.id && !app.prefs.local.streamer_hides_info()).then(|| crate::ui::profile_note::note_button(uid, i.prof.map(|p| p.note.clone()), cx)),
+                    (uid != app.store.me.id && !app.prefs.local.streamer_hides_info()).then(|| crate::ui::profile_note::note_button(uid, i.prof.map(|p| p.note.clone()), cx)),
                     true,
                     Some(cx.entity()),
                 )),
         );
-    if uid == app.me.id {
+    if uid == app.store.me.id {
         body = body.child(div().text_size(z(12.)).text_color(c(tok(idx::TEXT_MUTED))).child(status_label(i.presence)));
     }
-    if crate::ui::profile_note::shown(crate::ui::profile_note::Surface::Popout, uid == app.me.id, crate::ui::profile_note::editing(uid).is_some(), app.prefs.local.streamer_hides_info()) {
+    if crate::ui::profile_note::shown(crate::ui::profile_note::Surface::Popout, uid == app.store.me.id, crate::ui::profile_note::editing(uid).is_some(), app.prefs.local.streamer_hides_info()) {
         body = body.children(crate::ui::profile_note::note_section(i.prof.map(|p| p.note.clone()), uid, cx));
     }
     match i.prof {
@@ -1351,7 +1351,7 @@ fn popout_card_inner(
             body = body.child(div().text_size(z(12.)).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("profile.loading")));
         }
         Some(p) => {
-            if uid != app.me.id {
+            if uid != app.store.me.id {
                 body = body.children(mutuals_row(p, uid, app, &cx.entity()));
             }
             if !p.bio.is_empty() {
@@ -1360,7 +1360,7 @@ fn popout_card_inner(
         }
     }
     let board = crate::ui::profile_board::get(app, uid, cx);
-    if uid != app.me.id
+    if uid != app.store.me.id
         && let Some(row) = crate::ui::profile_board::new_wishlist_row(board.new_wishlist_items())
     {
         let e_wish = e.clone();
@@ -1382,7 +1382,7 @@ fn popout_card_inner(
         body = body.child(crate::ui::settings::profile_widgets::render_compact(w, &col));
     }
     let offline = matches!(i.presence, crate::model::Presence::Offline);
-    let voice_here = guild.is_none_or(|g| app.channels.values().any(|c| c.guild == Some(g) && c.voice_users.contains(&uid)));
+    let voice_here = guild.is_none_or(|g| app.store.channels.values().any(|c| c.guild == Some(g) && c.voice_users.contains(&uid)));
     let mut cards: Vec<AnyElement> = Vec::new();
     if !offline {
         let live = voice_here.then(|| crate::ui::voice_row::stream_activity_card(app, uid, cx.entity(), cx)).flatten();
@@ -1404,7 +1404,7 @@ fn popout_card_inner(
         body = body.child(roles_block(app, guild, uid, i.roles.clone(), false, cx));
     }
 
-    let footer = if uid == app.me.id {
+    let footer = if uid == app.store.me.id {
         Some(div().flex().flex_col().px(z(16.)).pb(z(12.)).child(crate::ui::profile_toolbar::edit_profile_button(uid, guild, cx)))
     } else {
         None
@@ -1474,7 +1474,7 @@ fn popout_card_inner(
         let pad = if theme.is_some() { 2. } else { 0. };
         div().absolute().top(z(pad)).left(z(pad)).right(z(pad)).bottom(z(pad)).child(e)
     }))
-    .children((uid != app.me.id).then(|| banner_buttons(app, uid, guild, 12., cx)))
+    .children((uid != app.store.me.id).then(|| banner_buttons(app, uid, guild, 12., cx)))
     .children(crate::ui::profile_toolbar::scrim(uid, crate::ui::profile_toolbar::Layout::Popout))
     .children(crate::ui::profile_toolbar::toast(uid, 105.));
     let frame_w = if theme.is_some() { 304. } else { 300. };
@@ -1567,7 +1567,7 @@ pub(crate) fn wishlist_panel(app: &PhoenixApp, uid: Id, items: &[crate::ui::prof
                     .items_center()
                     .justify_between()
                     .child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_SUBTLE))).child(crate::t!("profile.wishlist_items", n = items.len())))
-                    .child(wishlist_controls(uid == app.me.id, cx)),
+                    .child(wishlist_controls(uid == app.store.me.id, cx)),
             )
             .child(div().py(z(12.)).flex().flex_wrap().gap(z(16.)).children(items.iter().map(|it| {
                 div()
@@ -1695,8 +1695,8 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
             .child(gpui::svg().path(crate::icons::path(icon)).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
     };
     let rel = app.nav.relationship(uid).map(|r| r.kind).unwrap_or(crate::ui::home::data::RelationshipKind::None);
-    let bot = app.users.get(&uid).is_some_and(|u| u.bot);
-    let me = uid == app.me.id;
+    let bot = app.store.users.get(&uid).is_some_and(|u| u.bot);
+    let me = uid == app.store.me.id;
     let shop_look = (!me && rel != crate::ui::home::data::RelationshipKind::Blocked && crate::ui::shop_look::button_experiment(app, cx)).then(|| {
         crate::ui::shop_look::prefetch(app, uid, cx);
         crate::ui::shop_look::state(&crate::ui::shop_look::skus(app, uid))

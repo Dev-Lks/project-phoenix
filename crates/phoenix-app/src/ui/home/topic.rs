@@ -8,7 +8,7 @@ use crate::{
 };
 
 pub fn render(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let Some(channel) = app.channels.get(&ch) else { return div().into_any_element() };
+    let Some(channel) = app.store.channels.get(&ch) else { return div().into_any_element() };
     let topic = channel.topic.clone().unwrap_or_default();
     let e = cx.entity();
     let close: crate::ui::modal::Action = std::rc::Rc::new(move |_, cx| e.update(cx, |a, cx| a.close_overlay(cx)));

@@ -68,7 +68,7 @@ pub use phoenix_chat_ui::row::*;
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) -> impl IntoElement {
     let entity = cx.entity();
     skeleton::set_window_height(f32::from(window.viewport_size().height));
-    if let Some(channel) = app.sel.channel.and_then(|id| app.channels.get(&id))
+    if let Some(channel) = app.sel.channel.and_then(|id| app.store.channels.get(&id))
         && channel.guild.is_none()
         && !crate::ui::dm_profile_panel::is_group_dm(app, channel.id)
         && let Some(&peer) = channel.voice_users.first()
@@ -95,7 +95,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         other => (other, None),
     };
     let has_split = mod_view.is_some() || thread_sidebar.is_some();
-    let a11y_channel = || app.sel.channel.and_then(|c| app.channels.get(&c)).map(|c| c.name.clone()).unwrap_or_default();
+    let a11y_channel = || app.sel.channel.and_then(|c| app.store.channels.get(&c)).map(|c| c.name.clone()).unwrap_or_default();
     let main = crate::ui::a11y::named(div().id("chat-main"), gpui::Role::Main, || crate::t!("a11y.channel_main", name = a11y_channel()))
         .flex_1()
         .min_w_0()
@@ -229,12 +229,12 @@ pub(crate) fn thread_sidebar_layout(in_voice_panel: bool, chat_width: gpui::Pixe
 }
 
 fn guild_discoverable(app: &PhoenixApp) -> bool {
-    app.sel.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.discoverable)
+    app.sel.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.discoverable)
 }
 
 fn discovery_notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
     let gid = app.sel.guild?;
-    let ch = app.sel.channel.and_then(|c| app.channels.get(&c))?;
+    let ch = app.sel.channel.and_then(|c| app.store.channels.get(&c))?;
     let locked = app.nav.extras.get(&ch.id).is_some_and(|e| e.locked);
     let thread = app.nav.thread_parent(ch.id).is_some();
     if ch.guild.is_none() || locked || thread || !guild_discoverable(app) || NOTICE_CLOSED.lock().ok()?.contains(&gid.0) {
@@ -379,7 +379,7 @@ fn hdr(id: &'static str, path: SharedString, color: gpui::Hsla) -> gpui::Statefu
 }
 
 fn call_chat_header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let ch = app.sel.channel.and_then(|c| app.channels.get(&c));
+    let ch = app.sel.channel.and_then(|c| app.store.channels.get(&c));
     let name = ch.map(|c| crate::ui::dm_profile_panel::channel_name(app, c)).unwrap_or_default();
     let ic = tk(idx::ICON_MUTED);
     div()
@@ -424,7 +424,7 @@ fn call_chat_header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div
 
 fn dm_peer_in_voice(app: &PhoenixApp) -> bool {
     crate::ui::dm_profile_panel::peer(app).is_some_and(|uid| {
-        !crate::ui::voice_panel::flags(uid).undiscoverable && app.channels.values().any(|ch| ch.guild.is_some() && ch.voice_users.contains(&uid))
+        !crate::ui::voice_panel::flags(uid).undiscoverable && app.store.channels.values().any(|ch| ch.guild.is_some() && ch.voice_users.contains(&uid))
     })
 }
 
@@ -432,7 +432,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
     if in_voice_panel {
         return call_chat_header(app, cx);
     }
-    let ch = app.sel.channel.and_then(|c| app.channels.get(&c));
+    let ch = app.sel.channel.and_then(|c| app.store.channels.get(&c));
     let is_dm = ch.is_some_and(|c| c.guild.is_none());
     let name = ch.map(|c| crate::ui::dm_profile_panel::channel_name(app, c)).unwrap_or_default();
     let topic = ch.and_then(|c| c.topic.clone());
@@ -440,7 +440,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
     let topic = topic.filter(|_| !is_forum);
     let thread_parent = ch
         .and_then(|c| app.nav.thread_parent(c.id).or_else(|| app.backend.thread_info(c.id).and_then(|i| i.parent)))
-        .and_then(|p| app.channels.get(&p));
+        .and_then(|p| app.store.channels.get(&p));
     let thread_info = thread_parent.and(ch).and_then(|c| app.backend.thread_info(c.id));
     let parent_is_forum = thread_parent.is_some_and(|p| p.kind == ChannelKind::Forum);
     let kind = thread_parent.or(ch).map(|c| c.kind).unwrap_or(ChannelKind::Text);
@@ -449,12 +449,12 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
     let ic = tk(idx::ICON_MUTED);
     let on = tk(idx::ICON_STRONG);
     let is_group_dm = ch.is_some_and(|c| crate::ui::dm_profile_panel::is_group_dm(app, c.id));
-    let peer = ch.filter(|c| !crate::ui::dm_profile_panel::is_group_dm(app, c.id)).and_then(|c| c.voice_users.first()).and_then(|u| app.users.get(u));
+    let peer = ch.filter(|c| !crate::ui::dm_profile_panel::is_group_dm(app, c.id)).and_then(|c| c.voice_users.first()).and_then(|u| app.store.users.get(u));
     let system_dm = is_dm && peer.is_some_and(crate::model::User::is_system);
     let scope: SharedString = if is_dm {
         peer.map(|u| u.name.clone()).unwrap_or_else(|| name.clone())
     } else {
-        app.sel.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone()).unwrap_or_default()
+        app.sel.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone()).unwrap_or_default()
     };
     let search_ph = if is_dm && crate::ui::search::cross_dm(app) {
         crate::t!("search.in_dms")
@@ -773,7 +773,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>, in_voice_panel: bool) 
 fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
     let app = entity.read(cx);
     let Some(ch_id) = app.sel.channel else { return div().into_any_element() };
-    let Some(entry) = app.messages.get(&ch_id) else { return div().into_any_element() };
+    let Some(entry) = app.store.messages.get(&ch_id) else { return div().into_any_element() };
     if ix == 0 {
         return row_wrapper()
             .relative()
@@ -803,7 +803,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
 }
 
 fn intro(app: &PhoenixApp, entity: &Entity<PhoenixApp>, ch: Id, reached_start: bool) -> gpui::Div {
-    let channel = app.channels.get(&ch);
+    let channel = app.store.channels.get(&ch);
     let name = channel.map(|c| c.name.clone()).unwrap_or_default();
     if !reached_start {
         return skeleton::for_channel(ch.0, app.prefs.synced.compact);
@@ -813,7 +813,7 @@ fn intro(app: &PhoenixApp, entity: &Entity<PhoenixApp>, ch: Id, reached_start: b
     }
     if let Some(chan) = channel.filter(|c| c.guild.is_none()) {
         let group = crate::ui::dm_profile_panel::is_group_dm(app, chan.id);
-        let peer = chan.voice_users.first().filter(|_| !group).and_then(|u| app.users.get(u));
+        let peer = chan.voice_users.first().filter(|_| !group).and_then(|u| app.store.users.get(u));
         let strong = name.clone();
         let desc = if group { crate::t!("chat.group_start", name = strong) } else { crate::t!("chat.dm_start", name = strong) };
         let bold = desc.find(&*name).filter(|_| !name.is_empty()).map(|i| i..i + name.len());
@@ -929,7 +929,7 @@ fn dm_intro_actions(app: &PhoenixApp, entity: &Entity<PhoenixApp>, uid: Id) -> g
         };
         let icons = mutual
             .iter()
-            .filter_map(|g| app.guilds.iter().find(|x| x.id == *g))
+            .filter_map(|g| app.store.guilds.iter().find(|x| x.id == *g))
             .take(3)
             .map(|g| crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 24. * crate::theme::zoom()))
             .collect::<Vec<_>>();
@@ -1059,8 +1059,8 @@ pub(crate) fn message(
     let editing = app.chat.edit.as_ref().is_some_and(|e| e.id == id);
     let replying = app.composing.replying_to == Some(id);
     let reply_pings_me = msg.reply_mentions_author
-        && msg.reply_to.and_then(|rid| entry.index_of(rid)).is_some_and(|p| entry.msgs[p].author == app.me.id);
-    let mentioned = r.mentions_me || msg.mention_everyone || reply_pings_me || (msg.author != app.me.id && msg.mention_users.contains(&app.me.id));
+        && msg.reply_to.and_then(|rid| entry.index_of(rid)).is_some_and(|p| entry.msgs[p].author == app.store.me.id);
+    let mentioned = r.mentions_me || msg.mention_everyone || reply_pings_me || (msg.author != app.store.me.id && msg.mention_users.contains(&app.store.me.id));
     let ts = msg.timestamp;
     let edited_at = if msg.edited_at > 0 { msg.edited_at } else { ts };
 
@@ -1125,7 +1125,7 @@ pub(crate) fn message(
     let mut content = div().flex().flex_col().min_w_0().tag(move || format!("message-accessories-{}", id.0));
     if !msg.attachments.is_empty() {
         crate::ui::settings::effects::set_harm_context(harm_context(app, msg));
-        media_actions::set_owner((msg.author == app.me.id).then(|| media_actions::Owner {
+        media_actions::set_owner((msg.author == app.store.me.id).then(|| media_actions::Owner {
             channel: msg.channel,
             message: msg.id,
             attachments: msg.attachments.clone(),
@@ -1838,7 +1838,7 @@ fn block(entity: &Entity<PhoenixApp>, msg: Id, bi: usize, b: &RBlock, edited: Op
 
 pub(crate) fn harm_context(app: &PhoenixApp, msg: &Message) -> crate::ui::settings::effects::HarmContext {
     use crate::ui::settings::effects::HarmContext as H;
-    if msg.author == app.me.id {
+    if msg.author == app.store.me.id {
         H::Own
     } else if app.channel_guild(msg.channel).is_some() {
         H::Guild

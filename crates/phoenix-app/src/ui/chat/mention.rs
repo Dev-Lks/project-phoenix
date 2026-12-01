@@ -253,7 +253,7 @@ pub fn click(entity: &Entity<PhoenixApp>, m: &Mention, window: &mut Window, cx: 
             });
         }
         Mention::Channel(ch) => entity.update(cx, |a, cx| {
-            if a.channels.contains_key(&Id(ch)) {
+            if a.store.channels.contains_key(&Id(ch)) {
                 a.open_channel_chat(Id(ch), cx);
             }
         }),

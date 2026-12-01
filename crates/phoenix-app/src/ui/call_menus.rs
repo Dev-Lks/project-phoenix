@@ -244,7 +244,7 @@ fn stream_selected(app: &PhoenixApp, channel: Id) -> bool {
 }
 
 fn context(app: &PhoenixApp, channel: Id) -> MoreCtx {
-    let ch = app.channels.get(&channel);
+    let ch = app.store.channels.get(&channel);
     let guild = ch.and_then(|c| c.guild);
     let perms = guild.map_or(0, |g| app.backend.guild_permissions(g));
     MoreCtx {
@@ -264,7 +264,7 @@ fn refresh(e: &gpui::Entity<PhoenixApp>, cx: &mut App) {
 fn more_items(app: &PhoenixApp, channel: Id, cx: &mut Context<PhoenixApp>) -> Vec<MenuItem> {
     use MoreEntry as M;
     let e = cx.entity();
-    let guild = app.channels.get(&channel).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&channel).and_then(|c| c.guild);
     if guild.is_none() {
         ensure_regions(app, cx);
     }
@@ -388,7 +388,7 @@ fn streams_items(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Vec<MenuItem
 }
 
 pub fn stream_live(app: &PhoenixApp) -> bool {
-    crate::ui::go_live::live(app) || crate::ui::voice_panel::flags(app.me.id).stream
+    crate::ui::go_live::live(app) || crate::ui::voice_panel::flags(app.store.me.id).stream
 }
 
 pub fn render(app: &PhoenixApp, channel: Id, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {

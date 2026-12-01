@@ -19,7 +19,7 @@ pub(crate) fn unknown_channel_mentions(app: &PhoenixApp, msgs: &[Message]) -> Ve
     for m in msgs {
         mention_ids(&m.content, &mut u, &mut r, &mut c);
     }
-    let mut out: Vec<u64> = c.into_iter().filter(|id| !app.channels.contains_key(&Id(*id)) && app.nav.find_thread(Id(*id)).is_none()).collect();
+    let mut out: Vec<u64> = c.into_iter().filter(|id| !app.store.channels.contains_key(&Id(*id)) && app.nav.find_thread(Id(*id)).is_none()).collect();
     out.sort_unstable();
     out
 }
@@ -29,7 +29,7 @@ pub(crate) fn fetch_mentioned_channels(app: &mut PhoenixApp, msgs: &[Message], c
     for id in ids {
         app.parity_request(crate::commands::ParityRequest::FetchThread { id: Id(id) }, cx, move |a, r, cx| {
             if let Ok(crate::commands::ParityReply::Thread(ch)) = r {
-                a.channels.entry(Id(id)).or_insert(ch);
+                a.store.channels.entry(Id(id)).or_insert(ch);
                 a.rerender_channel_mentions_of(&[id]);
                 cx.notify();
             }
@@ -42,7 +42,7 @@ pub fn on_refresh(app: &mut PhoenixApp, channel: Id, messages: Vec<Message>, cx:
 }
 
 fn refresh_when_idle(app: &mut PhoenixApp, channel: Id, messages: Vec<Message>, tries: u8, cx: &mut Context<PhoenixApp>) {
-    let Some(e) = app.messages.get_mut(&channel).filter(|e| e.msgs.len() <= 50) else { return };
+    let Some(e) = app.store.messages.get_mut(&channel).filter(|e| e.msgs.len() <= 50) else { return };
     if !e.loaded_once || e.loading {
         if tries < 40 {
             cx.spawn(async move |this, cx| {
@@ -57,7 +57,7 @@ fn refresh_when_idle(app: &mut PhoenixApp, channel: Id, messages: Vec<Message>, 
     cx.spawn(async move |this, cx| {
         let laid = layout(&this, cx, messages).await;
         let _ = this.update(cx, |a, cx| {
-            let Some(e) = a.messages.get_mut(&channel) else { return };
+            let Some(e) = a.store.messages.get_mut(&channel) else { return };
             if !e.loading {
                 return;
             }
@@ -73,12 +73,12 @@ fn refresh_when_idle(app: &mut PhoenixApp, channel: Id, messages: Vec<Message>, 
 fn replace_page(app: &mut PhoenixApp, channel: Id, msgs: Vec<Message>, rendered: Vec<RenderedMessage>, cx: &mut Context<PhoenixApp>) {
     let anchor = (app.sel.channel == Some(channel) && !app.chat.at_bottom).then(|| {
         let top = app.lists.message_list.logical_scroll_top();
-        let id = top.item_ix.checked_sub(1).and_then(|i| app.messages.get(&channel)?.msgs.get(i).map(|m| m.id));
+        let id = top.item_ix.checked_sub(1).and_then(|i| app.store.messages.get(&channel)?.msgs.get(i).map(|m| m.id));
         (id, top.offset_in_item)
     });
     insert_first_page(app, channel, msgs, rendered, cx);
     if let Some((Some(id), offset_in_item)) = anchor
-        && let Some(ix) = app.messages.get(&channel).and_then(|e| e.index_of(id))
+        && let Some(ix) = app.store.messages.get(&channel).and_then(|e| e.index_of(id))
     {
         app.lists.message_list.scroll_to(ListOffset { item_ix: ix + 1, offset_in_item });
     }
@@ -92,15 +92,15 @@ fn preload_off() -> bool {
 fn preloadable(app: &PhoenixApp, id: Id) -> bool {
     !preload_off()
         && app.sel.channel != Some(id)
-        && app.channels.get(&id).is_some_and(|c| matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement))
-        && !app.messages.get(&id).is_some_and(|e| e.loaded_once || e.loading)
+        && app.store.channels.get(&id).is_some_and(|c| matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement))
+        && !app.store.messages.get(&id).is_some_and(|e| e.loaded_once || e.loading)
 }
 
 pub fn preload(app: &mut PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
     if !preloadable(app, id) {
         return;
     }
-    app.messages.entry(id).or_default().loading = true;
+    app.store.messages.entry(id).or_default().loading = true;
     load_first_page(app, id, cx);
     let evicted = PRELOADED.with_borrow_mut(|q| {
         q.retain(|c| *c != id);
@@ -110,9 +110,9 @@ pub fn preload(app: &mut PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
     if let Some(old) = evicted
         && app.sel.channel != Some(old)
         && !app.sel.last_channel.values().any(|c| *c == old)
-        && app.messages.get(&old).is_some_and(|e| !e.loading && !e.detached && e.msgs.len() <= 50)
+        && app.store.messages.get(&old).is_some_and(|e| !e.loading && !e.detached && e.msgs.len() <= 50)
     {
-        app.messages.remove(&old);
+        app.store.messages.remove(&old);
     }
 }
 
@@ -162,7 +162,7 @@ async fn layout(this: &WeakEntity<PhoenixApp>, cx: &mut AsyncApp, msgs: Vec<Mess
     let (resolver, me, off, revealed) = this
         .update(cx, |a, _| {
             let rev: HashSet<(Id, usize)> = a.view.revealed.iter().filter(|(m, _)| msgs.iter().any(|x| x.id == *m)).copied().collect();
-            (page_resolver(a, &msgs), a.me.id, a.view.utc_offset, rev)
+            (page_resolver(a, &msgs), a.store.me.id, a.view.utc_offset, rev)
         })
         .ok()?;
     if cfg!(test) {
@@ -273,8 +273,8 @@ pub fn page_resolver(app: &PhoenixApp, msgs: &[Message]) -> PageResolver {
         mention_ids(&m.content, &mut u, &mut r, &mut c);
         link_ids(&m.content, &mut link_g, &mut link_c);
     }
-    let guild = msgs.first().and_then(|m| app.channels.get(&m.channel).or_else(|| app.nav.find_thread(m.channel))).and_then(|c| c.guild);
-    let members = guild.and_then(|g| Some((g, app.members.get(&g)?)));
+    let guild = msgs.first().and_then(|m| app.store.channels.get(&m.channel).or_else(|| app.nav.find_thread(m.channel))).and_then(|c| c.guild);
+    let members = guild.and_then(|g| Some((g, app.store.members.get(&g)?)));
     let resolver = app.resolver();
     let mut out = PageResolver {
         current_guild: guild.map(|g| g.0).or_else(|| resolver.current_guild()),
@@ -282,12 +282,12 @@ pub fn page_resolver(app: &PhoenixApp, msgs: &[Message]) -> PageResolver {
     };
     for id in u {
         let nick = members.and_then(|(g, ms)| crate::member_index::find(ms, g, Id(id))).and_then(|m| m.nick.as_ref().map(ToString::to_string));
-        if let Some(name) = nick.or_else(|| app.users.get(&Id(id)).map(|u| u.display_name.to_string())) {
+        if let Some(name) = nick.or_else(|| app.store.users.get(&Id(id)).map(|u| u.display_name.to_string())) {
             out.users.insert(id, name);
         }
     }
     for id in c {
-        if let Some(ch) = app.channels.get(&Id(id)).or_else(|| app.nav.find_thread(Id(id))) {
+        if let Some(ch) = app.store.channels.get(&Id(id)).or_else(|| app.nav.find_thread(Id(id))) {
             out.channels.insert(id, ch.name.to_string());
         }
         if let Some(mc) = resolver.mention_channel(id) {
@@ -295,13 +295,13 @@ pub fn page_resolver(app: &PhoenixApp, msgs: &[Message]) -> PageResolver {
         }
     }
     for id in r {
-        let Some((g, role)) = app.roles.iter().find_map(|(g, rs)| rs.iter().find(|x| x.id.0 == id).map(|x| (*g, x))) else {
+        let Some((g, role)) = app.store.roles.iter().find_map(|(g, rs)| rs.iter().find(|x| x.id.0 == id).map(|x| (*g, x))) else {
             continue;
         };
         let mine = app
             .members
             .get(&g)
-            .and_then(|ms| ms.iter().find(|m| m.user == app.me.id))
+            .and_then(|ms| ms.iter().find(|m| m.user == app.store.me.id))
             .is_some_and(|m| m.roles.contains(&Id(id)));
         out.roles.insert(id, (role.name.to_string(), role.color, mine));
     }
@@ -408,7 +408,7 @@ pub fn load_first_page(app: &PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
             Ok(m) => m,
             Err(_) if !on_screen => {
                 let _ = this.update(cx, |a, _| {
-                    if let Some(e) = a.messages.get_mut(&id).filter(|e| !e.loaded_once) {
+                    if let Some(e) = a.store.messages.get_mut(&id).filter(|e| !e.loaded_once) {
                         e.loading = false;
                     }
                 });
@@ -419,7 +419,7 @@ pub fn load_first_page(app: &PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
         if on_screen {
             let Ok((resolver, me, off, revealed)) = this.update(cx, |a, _| {
                 let rev: HashSet<(Id, usize)> = a.view.revealed.iter().filter(|(m, _)| msgs.iter().any(|x| x.id == *m)).copied().collect();
-                (page_resolver(a, &msgs), a.me.id, a.view.utc_offset, rev)
+                (page_resolver(a, &msgs), a.store.me.id, a.view.utc_offset, rev)
             }) else {
                 return;
             };
@@ -453,7 +453,7 @@ pub fn load_first_page(app: &PhoenixApp, id: Id, cx: &mut Context<PhoenixApp>) {
 
 pub fn load_older(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let Some(id) = app.sel.channel else { return };
-    let Some(entry) = app.messages.get_mut(&id) else { return };
+    let Some(entry) = app.store.messages.get_mut(&id) else { return };
     if entry.loading || entry.reached_start || !entry.loaded_once {
         return;
     }
@@ -466,7 +466,7 @@ pub fn load_older(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         let _ = this.update(cx, |a, cx| match laid {
             Some((msgs, rendered)) => insert_older(a, id, msgs, rendered, cx),
             None => {
-                if let Some(e) = a.messages.get_mut(&id) {
+                if let Some(e) = a.store.messages.get_mut(&id) {
                     e.loading = false;
                 }
             }
@@ -476,7 +476,7 @@ pub fn load_older(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 fn insert_older(app: &mut PhoenixApp, ch: Id, page: Vec<Message>, mut rendered: Vec<RenderedMessage>, cx: &mut Context<PhoenixApp>) {
-    let Some(mut entry) = app.messages.remove(&ch) else { return };
+    let Some(mut entry) = app.store.messages.remove(&ch) else { return };
     entry.loading = false;
     if page.len() < 50 {
         entry.reached_start = true;
@@ -494,7 +494,7 @@ fn insert_older(app: &mut PhoenixApp, ch: Id, page: Vec<Message>, mut rendered: 
     entry.msgs = all;
     entry.rendered = rendered;
     let len = entry.msgs.len();
-    app.messages.insert(ch, entry);
+    app.store.messages.insert(ch, entry);
     if app.sel.channel == Some(ch) {
         crate::ui::chat::rows::prepend(&app.lists.message_list, ch, n, len);
     }
@@ -504,7 +504,7 @@ fn insert_older(app: &mut PhoenixApp, ch: Id, page: Vec<Message>, mut rendered: 
 
 fn insert_first_page(app: &mut PhoenixApp, ch: Id, page: Vec<Message>, rendered: Vec<RenderedMessage>, cx: &mut Context<PhoenixApp>) {
     crate::perf::channel_messages_ready(ch.0, "load");
-    let mut entry = app.messages.remove(&ch).unwrap_or_default();
+    let mut entry = app.store.messages.remove(&ch).unwrap_or_default();
     entry.loading = false;
     entry.loaded_once = true;
     entry.reached_start = page.len() < 50;
@@ -513,7 +513,7 @@ fn insert_first_page(app: &mut PhoenixApp, ch: Id, page: Vec<Message>, rendered:
     let len = entry.msgs.len();
     let unknown = !unknown_channel_mentions(app, &entry.msgs).is_empty();
     let msgs = if unknown { entry.msgs.clone() } else { Vec::new() };
-    app.messages.insert(ch, entry);
+    app.store.messages.insert(ch, entry);
     if app.sel.channel == Some(ch) {
         app.lists.message_list.reset(len + 1);
     }
@@ -539,13 +539,13 @@ mod preload_tests {
         window
             .update(cx, |app, _, cx| {
                 app.apply_ready(ready, cx);
-                let g = app.guilds[0].id;
-                let text: Vec<_> = app.guild_channels[&g].iter().copied().filter(|c| app.channels[c].kind == ChannelKind::Text).collect();
-                let mut thread = app.channels[&text[0]].clone();
+                let g = app.store.guilds[0].id;
+                let text: Vec<_> = app.store.guild_channels[&g].iter().copied().filter(|c| app.store.channels[c].kind == ChannelKind::Text).collect();
+                let mut thread = app.store.channels[&text[0]].clone();
                 thread.id = crate::model::Id(987_654_321_012_345);
                 thread.name = "fil-de-test".into();
                 thread.parent = Some(text[0]);
-                let mut msg = app.messages.values().flat_map(|e| e.msgs.iter()).next().cloned().unwrap_or_default();
+                let mut msg = app.store.messages.values().flat_map(|e| e.msgs.iter()).next().cloned().unwrap_or_default();
                 msg.content = format!("voir <#{}>", thread.id.0).into();
                 assert_eq!(super::unknown_channel_mentions(app, std::slice::from_ref(&msg)), vec![thread.id.0]);
                 app.nav.threads.entry(text[0]).or_default().push(thread.clone());
@@ -567,12 +567,12 @@ mod preload_tests {
         let (first, next) = window
             .update(cx, |app, _, cx| {
                 app.apply_ready(ready, cx);
-                let g = app.guilds[0].id;
+                let g = app.store.guilds[0].id;
                 app.select_guild(Some(g), cx);
-                let text: Vec<_> = app.guild_channels[&g].iter().copied().filter(|c| app.channels[c].kind == ChannelKind::Text).collect();
+                let text: Vec<_> = app.store.guild_channels[&g].iter().copied().filter(|c| app.store.channels[c].kind == ChannelKind::Text).collect();
                 app.select_channel(text[0], cx);
                 super::preload(app, text[1], cx);
-                assert!(app.messages[&text[1]].loading);
+                assert!(app.store.messages[&text[1]].loading);
                 (text[0], text[1])
             })
             .unwrap();
@@ -580,13 +580,13 @@ mod preload_tests {
         window
             .update(cx, |app, _, cx| {
                 assert_eq!(app.sel.channel, Some(first));
-                let e = &app.messages[&next];
+                let e = &app.store.messages[&next];
                 assert!(e.loaded_once && !e.loading);
                 assert_eq!(e.msgs.len(), e.rendered.len());
                 let n = e.msgs.len();
                 app.select_channel(next, cx);
-                assert_eq!(app.messages[&next].msgs.len(), n);
-                assert!(!app.messages[&next].loading);
+                assert_eq!(app.store.messages[&next].msgs.len(), n);
+                assert!(!app.store.messages[&next].loading);
             })
             .unwrap();
     }

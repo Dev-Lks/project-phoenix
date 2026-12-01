@@ -55,7 +55,7 @@ fn split_item(a: &str) -> anyhow::Result<(&str, Option<i64>, &str)> {
 }
 
 fn last(a: &PhoenixApp) -> Option<&phoenix_app::model::Message> {
-    a.sel.channel.and_then(|c| a.messages.get(&c)).and_then(|e| e.msgs.last())
+    a.sel.channel.and_then(|c| a.store.messages.get(&c)).and_then(|e| e.msgs.last())
 }
 
 pub struct Env<'a> {
@@ -382,11 +382,11 @@ impl Run<'_, '_> {
                 "fullscreen" => b(phoenix_app::ui::chat::video_player::fullscreen_layer(cx).is_some()),
                 "flash" => a.chat.flash.map_or_else(|| "-".into(), |m| m.0.to_string()),
                 "replying" => a.composing.replying_to.map_or_else(|| "-".into(), |m| m.0.to_string()),
-                "messages" => a.sel.channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len()).to_string(),
-                "reached_start" => b(a.sel.channel.and_then(|c| a.messages.get(&c)).is_some_and(|e| e.reached_start)),
-                "oldest" => a.sel.channel.and_then(|c| a.messages.get(&c)).and_then(|e| e.msgs.first()).map_or_else(|| "-".into(), |m| m.id.0.to_string()),
+                "messages" => a.sel.channel.and_then(|c| a.store.messages.get(&c)).map_or(0, |e| e.msgs.len()).to_string(),
+                "reached_start" => b(a.sel.channel.and_then(|c| a.store.messages.get(&c)).is_some_and(|e| e.reached_start)),
+                "oldest" => a.sel.channel.and_then(|c| a.store.messages.get(&c)).and_then(|e| e.msgs.first()).map_or_else(|| "-".into(), |m| m.id.0.to_string()),
                 "last" => last(a).map_or_else(|| "-".into(), |m| m.id.0.to_string()),
-                "last_mine" => b(last(a).is_some_and(|m| m.author == a.me.id)),
+                "last_mine" => b(last(a).is_some_and(|m| m.author == a.store.me.id)),
                 "last_reply" => last(a).and_then(|m| m.reply_to).map_or_else(|| "-".into(), |m| m.0.to_string()),
                 "last_files" => last(a).map_or(0, |m| m.attachments.len()).to_string(),
                 "last_embeds" => last(a).map_or(0, |m| m.embeds.len()).to_string(),
@@ -399,11 +399,11 @@ impl Run<'_, '_> {
                 "last_flags" => last(a).map_or(0, |m| m.flags).to_string(),
                 "tail" => a
                     .sel.channel
-                    .and_then(|c| a.messages.get(&c))
+                    .and_then(|c| a.store.messages.get(&c))
                     .map_or_else(|| "-".into(), |e| e.msgs.iter().rev().take(6).map(|m| format!("{}:{:?}", m.id.0 % 100_000, m.kind)).collect::<Vec<_>>().join(",")),
                 "dupes" => a
                     .sel.channel
-                    .and_then(|c| a.messages.get(&c))
+                    .and_then(|c| a.store.messages.get(&c))
                     .map_or(0, |e| {
                         let mut ids: Vec<u64> = e.msgs.iter().map(|m| m.id.0).collect();
                         let n = ids.len();
@@ -412,7 +412,7 @@ impl Run<'_, '_> {
                         n - ids.len()
                     })
                     .to_string(),
-                "rows" => a.sel.channel.and_then(|c| a.messages.get(&c)).map_or_else(|| "-".into(), |e| format!("{}/{}", e.msgs.len(), e.rendered.len())),
+                "rows" => a.sel.channel.and_then(|c| a.store.messages.get(&c)).map_or_else(|| "-".into(), |e| format!("{}/{}", e.msgs.len(), e.rendered.len())),
                 "inbox" => b(a.parity.inbox.open),
                 "threads_panel" => b(a.parity.threads_open),
                 "thread" => a.chat.thread.as_ref().map_or_else(|| if a.thread_form_open() { "form".into() } else { "-".into() }, |t| t.thread.id.0.to_string()),
@@ -427,8 +427,8 @@ impl Run<'_, '_> {
                 "typing" => a.sel.channel.and_then(|c| a.composing.typing.get(&c)).map_or(0, Vec::len).to_string(),
                 "typing_any" => a.composing.typing.values().map(Vec::len).sum::<usize>().to_string(),
                 "typing_label" => a.composing.typing_label.as_ref().map_or_else(|| "-".into(), ToString::to_string),
-                "unread_guilds" => a.guilds.iter().filter(|g| g.unread).count().to_string(),
-                "mention_total" => a.guilds.iter().map(|g| g.mentions).sum::<u32>().to_string(),
+                "unread_guilds" => a.store.guilds.iter().filter(|g| g.unread).count().to_string(),
+                "mention_total" => a.store.guilds.iter().map(|g| g.mentions).sum::<u32>().to_string(),
                 "unreads" => a
                     .guilds
                     .iter()
@@ -704,7 +704,7 @@ impl Run<'_, '_> {
                 let found = cx.update_window(self.env.win, |_, window, cx| {
                     self.env.app.update(cx, |app, cx| {
                         let ch = app.sel.channel?;
-                        let known = app.messages.get(&ch)?.msgs.iter().rev().filter_map(|m| m.thread.clone()).find(|t| wanted.is_none_or(|w| w == t.id));
+                        let known = app.store.messages.get(&ch)?.msgs.iter().rev().filter_map(|m| m.thread.clone()).find(|t| wanted.is_none_or(|w| w == t.id));
                         if let Some(t) = known {
                             let id = t.id;
                             app.open_thread(t, window, cx);
@@ -725,7 +725,7 @@ impl Run<'_, '_> {
                 let id = phoenix_app::model::Id(rest.parse()?);
                 cx.update_window(self.env.win, |_, _, cx| {
                     self.env.app.update(cx, |app, cx| {
-                        let g = app.channels.get(&id).and_then(|c| c.guild);
+                        let g = app.store.channels.get(&id).and_then(|c| c.guild);
                         app.select_guild(g, cx);
                         app.open_channel_chat(id, cx);
                     })

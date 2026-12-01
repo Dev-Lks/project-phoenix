@@ -76,7 +76,7 @@ pub fn render_body(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement
     let q = p.open.as_ref().map(|o| o.input.read(cx).value().trim().to_lowercase()).unwrap_or_default();
     let premium = app.backend.has_premium();
     let mut sections: Vec<Section> = Vec::new();
-    let mut guilds: Vec<_> = app.guilds.iter().collect();
+    let mut guilds: Vec<_> = app.store.guilds.iter().collect();
     if let Some(sel) = app.sel.guild {
         guilds.sort_by_key(|g| g.id != sel);
     }
@@ -168,7 +168,7 @@ pub fn render_body(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement
     let shortcut = crate::ui::icon(crate::assets::Icon::Sticker, 24., tk(idx::INTERACTIVE_TEXT_DEFAULT));
     let footer = match inspected {
         Some((d, from)) => {
-            let trailing = match app.guilds.iter().find(|g| Some(g.id) == d.guild) {
+            let trailing = match app.store.guilds.iter().find(|g| Some(g.id) == d.guild) {
                 Some(g) => grid::rail_guild_icon(&g.icon, &g.acronym),
                 None => sticker_graphic(&d, 32.),
             };

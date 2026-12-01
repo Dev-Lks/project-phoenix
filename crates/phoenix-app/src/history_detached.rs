@@ -10,7 +10,7 @@ use crate::{
 const PAGE: u32 = 50;
 
 pub fn is_detached(app: &PhoenixApp) -> bool {
-    app.sel.channel.and_then(|c| app.messages.get(&c)).is_some_and(|e| e.detached)
+    app.sel.channel.and_then(|c| app.store.messages.get(&c)).is_some_and(|e| e.detached)
 }
 
 impl PhoenixApp {
@@ -23,10 +23,10 @@ impl PhoenixApp {
 
     pub fn remember_chat_position(&mut self) {
         let Some(channel) = self.sel.channel else { return };
-        if self.channels.get(&channel).and_then(|ch| ch.guild).is_some_and(crate::ui::join_flow::is_lurking) {
+        if self.store.channels.get(&channel).and_then(|ch| ch.guild).is_some_and(crate::ui::join_flow::is_lurking) {
             return;
         }
-        let Some(entry) = self.messages.get(&channel).filter(|e| e.loaded_once && !e.msgs.is_empty()) else { return };
+        let Some(entry) = self.store.messages.get(&channel).filter(|e| e.loaded_once && !e.msgs.is_empty()) else { return };
         if self.lists.message_list.viewport_bounds().size.height <= px(0.) {
             return;
         }
@@ -45,7 +45,7 @@ impl PhoenixApp {
             return;
         }
         let Some(position) = self.nav.scroll_positions.get(&channel).copied() else { return };
-        let Some(entry) = self.messages.get(&channel) else { return };
+        let Some(entry) = self.store.messages.get(&channel) else { return };
         let row = entry.index_of(position.message).map(|i| i + 1);
         if let Some(item_ix) = row {
             self.lists.message_list.scroll_to(ListOffset { item_ix, offset_in_item: px(position.offset as f32) });
@@ -60,7 +60,7 @@ impl PhoenixApp {
     }
 
     fn request_around(&mut self, channel: Id, id: Id, offset: Option<u32>, cx: &mut Context<Self>) {
-        let Some(e) = self.messages.get_mut(&channel) else { return };
+        let Some(e) = self.store.messages.get_mut(&channel) else { return };
         if e.loading {
             return;
         }
@@ -69,7 +69,7 @@ impl PhoenixApp {
         cx.spawn(async move |this, cx| {
             let page = fut.await.unwrap_or_default();
             let _ = this.update(cx, |a, cx| {
-                if let Some(e) = a.messages.get_mut(&channel) {
+                if let Some(e) = a.store.messages.get_mut(&channel) {
                     e.loading = false;
                 }
                 if page.is_empty() || a.sel.channel != Some(channel) {
@@ -96,14 +96,14 @@ impl PhoenixApp {
 
     fn set_detached_page(&mut self, channel: Id, page: Vec<Message>) {
         let rendered = (0..page.len()).map(|i| self.render_msg(&page[i], i.checked_sub(1).map(|p| &page[p]))).collect();
-        let mut e = self.messages.remove(&channel).unwrap_or_default();
+        let mut e = self.store.messages.remove(&channel).unwrap_or_default();
         e.loaded_once = true;
         e.reached_start = false;
         e.detached = true;
         e.msgs = page;
         e.rendered = rendered;
         let len = e.msgs.len();
-        self.messages.insert(channel, e);
+        self.store.messages.insert(channel, e);
         self.chat.at_bottom = false;
         self.chat.new_messages = None;
         self.lists.message_list.reset(len + 1);
@@ -111,7 +111,7 @@ impl PhoenixApp {
 
     pub fn leave_detached(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(ch) = self.sel.channel else { return false };
-        let Some(entry) = self.messages.get_mut(&ch).filter(|entry| entry.detached) else { return false };
+        let Some(entry) = self.store.messages.get_mut(&ch).filter(|entry| entry.detached) else { return false };
         if entry.loading {
             return true;
         }
@@ -120,14 +120,14 @@ impl PhoenixApp {
         cx.spawn(async move |this, cx| {
             let result = fetch.await;
             let _ = this.update(cx, |app, cx| {
-                let Some(entry) = app.messages.get_mut(&ch).filter(|entry| entry.detached) else { return };
+                let Some(entry) = app.store.messages.get_mut(&ch).filter(|entry| entry.detached) else { return };
                 entry.loading = false;
                 if app.sel.channel != Some(ch) {
                     return;
                 }
                 match result {
                     Ok(page) => {
-                        app.messages.remove(&ch);
+                        app.store.messages.remove(&ch);
                         app.insert_history(ch, page, false, cx);
                         app.lists.message_list.scroll_to_end();
                         app.chat.at_bottom = true;
@@ -144,7 +144,7 @@ impl PhoenixApp {
 
     pub fn detached_on_scroll(&mut self, ev: &ListScrollEvent, cx: &mut Context<Self>) {
         let Some(ch) = self.sel.channel else { return };
-        let Some(e) = self.messages.get_mut(&ch) else { return };
+        let Some(e) = self.store.messages.get_mut(&ch) else { return };
         if !e.detached || e.loading || ev.visible_range.end < ev.count {
             return;
         }
@@ -157,7 +157,7 @@ impl PhoenixApp {
                 match result {
                     Ok(page) => app.append_newer(ch, page, cx),
                     Err(_) => {
-                        if let Some(entry) = app.messages.get_mut(&ch) {
+                        if let Some(entry) = app.store.messages.get_mut(&ch) {
                             entry.loading = false;
                         }
                         if app.sel.channel == Some(ch) {
@@ -171,7 +171,7 @@ impl PhoenixApp {
     }
 
     fn append_newer(&mut self, ch: Id, page: Vec<Message>, cx: &mut Context<Self>) {
-        let Some(mut e) = self.messages.remove(&ch) else { return };
+        let Some(mut e) = self.store.messages.remove(&ch) else { return };
         e.loading = false;
         let caught_up = (page.len() as u32) < PAGE;
         let start = e.msgs.len();
@@ -187,7 +187,7 @@ impl PhoenixApp {
             e.detached = false;
         }
         let added = e.msgs.len() - start;
-        self.messages.insert(ch, e);
+        self.store.messages.insert(ch, e);
         if self.sel.channel == Some(ch) && added > 0 {
             crate::ui::chat::rows::insert(&self.lists.message_list, start + 1, added);
         }

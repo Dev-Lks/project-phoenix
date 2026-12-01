@@ -137,7 +137,7 @@ pub fn joined_inline(blocks: &[Block]) -> Inline {
 }
 
 fn mentioned(app: &PhoenixApp, m: &Message) -> bool {
-    m.mention_everyone || m.content.contains(&format!("<@{}>", app.me.id.0)) || m.content.contains(&format!("<@!{}>", app.me.id.0))
+    m.mention_everyone || m.content.contains(&format!("<@{}>", app.store.me.id.0)) || m.content.contains(&format!("<@!{}>", app.store.me.id.0))
 }
 
 fn stickers(m: &Message) -> Vec<&crate::model::Attachment> {
@@ -329,7 +329,7 @@ fn toast(app: &PhoenixApp, m: &Message, opacity: f32, cx: &mut Context<PhoenixAp
                         })
                         .child(body(app, m)),
                 )
-                .child(div().flex_none().ml(z(8.)).size(z(32.)).rounded_full().shadow(shadow).child(crate::ui::avatar(app.users.get(&m.author), 32. * crate::theme::zoom()))),
+                .child(div().flex_none().ml(z(8.)).size(z(32.)).rounded_full().shadow(shadow).child(crate::ui::avatar(app.store.users.get(&m.author), 32. * crate::theme::zoom()))),
         )
         .occlude()
         .on_click(cx.listener(move |a, _, _, cx| {
@@ -346,7 +346,7 @@ pub fn render(app: &PhoenixApp, channel: Id, window: &mut Window, cx: &mut Conte
     let now = Instant::now();
     let ids = shown(channel, now);
     let (kept, born, leaving, fading) = TOASTS.with_borrow(|t| (t.msgs.clone(), t.born.clone(), t.leaving.clone(), t.fading.clone()));
-    let stored = app.messages.get(&channel);
+    let stored = app.store.messages.get(&channel);
     let list: Vec<Message> = ids
         .iter()
         .filter_map(|id| stored.and_then(|e| e.msgs.iter().rev().find(|m| m.id == *id)).or_else(|| kept.iter().find(|m| m.id == *id)).cloned())

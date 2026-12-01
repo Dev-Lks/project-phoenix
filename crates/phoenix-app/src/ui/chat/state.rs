@@ -21,24 +21,24 @@ impl PhoenixApp {
             return;
         }
         self.chat.style_gen = g;
-        let ids: Vec<Id> = self.messages.keys().copied().collect();
+        let ids: Vec<Id> = self.store.messages.keys().copied().collect();
         for ch in ids {
-            let Some(mut entry) = self.messages.remove(&ch) else { continue };
+            let Some(mut entry) = self.store.messages.remove(&ch) else { continue };
             entry.rendered = (0..entry.msgs.len())
                 .map(|i| self.render_msg(&entry.msgs[i], i.checked_sub(1).map(|p| &entry.msgs[p])))
                 .collect();
-            self.messages.insert(ch, entry);
+            self.store.messages.insert(ch, entry);
         }
         self.lists.message_list.remeasure();
     }
 
     pub fn find_msg(&self, channel: Id, id: Id) -> Option<&Message> {
-        self.messages.get(&channel)?.msgs.iter().find(|m| m.id == id)
+        self.store.messages.get(&channel)?.msgs.iter().find(|m| m.id == id)
     }
 
     pub fn chat_on_select(&mut self, channel: Id, cx: &mut Context<Self>) {
         super::page_scroll::stop();
-        self.messages.retain(|_, e| !e.detached);
+        self.store.messages.retain(|_, e| !e.detached);
         self.chat.edit = None;
         self.chat.menu = None;
         self.chat.confirm_delete = None;
@@ -71,7 +71,7 @@ impl PhoenixApp {
             cx.notify();
         }
         let bottom = ev.visible_range.end >= ev.count || ev.is_following_tail;
-        let loaded = self.sel.channel.and_then(|c| self.messages.get(&c)).map_or(0, |e| e.msgs.len());
+        let loaded = self.sel.channel.and_then(|c| self.store.messages.get(&c)).map_or(0, |e| e.msgs.len());
         let more_after = keeps_more_after(self.chat.more_after, bottom, loaded);
         if more_after != self.chat.more_after {
             self.chat.more_after = more_after;
@@ -113,7 +113,7 @@ impl PhoenixApp {
             self.jump_to_present(cx);
             return;
         };
-        match self.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id)) {
+        match self.store.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id)) {
             Some(ix) => {
                 let view = self.lists.message_list.viewport_bounds();
                 match self.lists.message_list.bounds_for_item(ix + 1).filter(|_| view.size.height > gpui::px(0.)) {
@@ -141,7 +141,7 @@ impl PhoenixApp {
     }
 
     pub fn can_edit(&self, m: &Message) -> bool {
-        m.author == self.me.id
+        m.author == self.store.me.id
             && !super::pending::is_local(m)
             && matches!(m.type_id, 0 | 19 | 20 | 23 | 26 | 41 | 45 | 47 | 68)
             && m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE == 0
@@ -174,7 +174,7 @@ impl PhoenixApp {
         crate::ui::autocomplete::dismiss(cx);
         self.chat.menu = None;
         self.chat.edit = Some(EditState { id, channel, input, _sub: sub });
-        if let Some(ix) = self.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id)) {
+        if let Some(ix) = self.store.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id)) {
             super::rows::refresh(&self.lists.message_list, ix + 1);
         }
         cx.notify();
@@ -232,7 +232,7 @@ impl PhoenixApp {
 
     pub(crate) fn refresh_row(&mut self, channel: Id, id: Id) {
         if self.sel.channel == Some(channel)
-            && let Some(ix) = self.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id))
+            && let Some(ix) = self.store.messages.get(&channel).and_then(|e| e.msgs.iter().position(|m| m.id == id))
         {
             super::rows::refresh(&self.lists.message_list, ix + 1);
         }
@@ -352,7 +352,7 @@ impl PhoenixApp {
     }
 
     pub fn copy_message_link(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
-        let guild = self.channels.get(&channel).and_then(|c| c.guild).map(|g| g.0.to_string());
+        let guild = self.store.channels.get(&channel).and_then(|c| c.guild).map(|g| g.0.to_string());
         let url = format!(
             "https://discord.com/channels/{}/{}/{}",
             guild.unwrap_or_else(|| "@me".into()),
@@ -423,7 +423,7 @@ impl PhoenixApp {
             self.mark_unread_from(channel, id, cx);
             return;
         }
-        if let Some(c) = self.channels.get_mut(&channel) {
+        if let Some(c) = self.store.channels.get_mut(&channel) {
             c.unread = true;
         }
         self.backend.mark_unread(channel, Id(id.0.saturating_sub(1))).detach_ok_chat();
@@ -444,7 +444,7 @@ impl PhoenixApp {
     }
 
     pub fn mark_unread_from(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
-        let Some(entry) = self.messages.get(&channel) else { return };
+        let Some(entry) = self.store.messages.get(&channel) else { return };
         let Some(ix) = entry.msgs.iter().position(|m| m.id == id) else { return };
         let last_read = ix.checked_sub(1).map(|p| entry.msgs[p].id).unwrap_or(Id(id.0.saturating_sub(1)));
         let old = self.chat.unread_marker.replace((channel, id));
@@ -452,7 +452,7 @@ impl PhoenixApp {
             self.refresh_row(c, m);
         }
         self.refresh_row(channel, id);
-        if let Some(c) = self.channels.get_mut(&channel) {
+        if let Some(c) = self.store.channels.get_mut(&channel) {
             c.unread = true;
         }
         self.backend.mark_unread(channel, last_read).detach_ok_chat();
@@ -496,7 +496,7 @@ impl PhoenixApp {
     pub fn jump_to_message(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
         self.chat.pins = None;
         self.chat.reply_return = None;
-        let vocal = self.channels.get(&channel).is_some_and(|c| c.guild.is_some() && matches!(c.kind, crate::model::ChannelKind::Voice | crate::model::ChannelKind::Stage));
+        let vocal = self.store.channels.get(&channel).is_some_and(|c| c.guild.is_some() && matches!(c.kind, crate::model::ChannelKind::Voice | crate::model::ChannelKind::Stage));
         if vocal {
             crate::ui::call_view::set_chat_open(channel, true);
         }
@@ -524,7 +524,7 @@ impl PhoenixApp {
 
     fn jump_reveal(&mut self, channel: Id, id: Id, pages: u32, cx: &mut Context<Self>) {
         self.chat.pending_jump = None;
-        let Some(e) = self.messages.get_mut(&channel) else {
+        let Some(e) = self.store.messages.get_mut(&channel) else {
             self.chat.pending_jump = Some((channel, id));
             return;
         };
@@ -594,9 +594,9 @@ impl PhoenixApp {
         input.update(cx, |s, cx| s.focus(window, cx));
         self.drop_thread_panel();
         self.chat.thread = Some(ThreadPanel { thread, input, uploads: Vec::new(), _sub: sub });
-        let loaded = self.messages.get(&id).is_some_and(|e| e.loaded_once);
+        let loaded = self.store.messages.get(&id).is_some_and(|e| e.loaded_once);
         if !loaded {
-            self.messages.entry(id).or_default().loading = true;
+            self.store.messages.entry(id).or_default().loading = true;
             let fut = self.backend.load_messages(id, None, 50);
             cx.spawn(async move |this, cx| {
                 let res = fut.await;
@@ -1114,12 +1114,12 @@ mod tests {
         let (ch, png_len) = window
             .update(cx, |app, _, cx| {
                 app.apply_ready(ready, cx);
-                let g = app.guilds[0].id;
+                let g = app.store.guilds[0].id;
                 app.select_guild(Some(g), cx);
-                let ch = app.guild_channels[&g]
+                let ch = app.store.guild_channels[&g]
                     .iter()
                     .copied()
-                    .find(|c| app.channels[c].kind == crate::model::ChannelKind::Text)
+                    .find(|c| app.store.channels[c].kind == crate::model::ChannelKind::Text)
                     .unwrap();
                 app.select_channel(ch, cx);
                 assert_eq!(app.upload_limit(), 20 << 20);
@@ -1167,7 +1167,7 @@ mod tests {
         window
             .update(cx, |app, _, _| {
                 assert!(app.chat.sending.is_empty(), "the progress card goes away");
-                let last = app.messages[&ch].msgs.last().unwrap();
+                let last = app.store.messages[&ch].msgs.last().unwrap();
                 let names: Vec<&str> = last.attachments.iter().map(|a| a.filename.as_ref()).collect();
                 assert_eq!(names, ["image.png", "notes.txt"]);
                 assert!(last.attachments[0].is_image);
@@ -1195,10 +1195,10 @@ mod tests {
         window
             .update(cx, |app, w, cx| {
                 app.apply_ready(ready, cx);
-                let g = app.guilds[0].id;
+                let g = app.store.guilds[0].id;
                 app.select_guild(Some(g), cx);
-                let ch = app.guild_channels[&g].iter().copied().find(|c| app.channels[c].kind == crate::model::ChannelKind::Text).unwrap();
-                let thread = app.guild_channels[&g].iter().copied().find(|c| *c != ch && app.channels[c].kind != crate::model::ChannelKind::Category).unwrap();
+                let ch = app.store.guild_channels[&g].iter().copied().find(|c| app.store.channels[c].kind == crate::model::ChannelKind::Text).unwrap();
+                let thread = app.store.guild_channels[&g].iter().copied().find(|c| *c != ch && app.store.channels[c].kind != crate::model::ChannelKind::Category).unwrap();
                 app.select_channel(ch, cx);
                 app.open_thread(ThreadRef { id: thread, name: "fil".into(), message_count: 0 }, w, cx);
                 app.drop_in_thread(thread, vec![dir.clone()], false, w, cx);

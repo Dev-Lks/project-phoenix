@@ -251,18 +251,18 @@ impl PhoenixApp {
 
     pub fn open_channel_link(&mut self, guild: Option<Id>, channel: Id, message: Option<Id>, cx: &mut Context<Self>) {
         let target = Target::Channel { guild, channel: Some(channel), message };
-        if !self.channels.contains_key(&channel)
+        if !self.store.channels.contains_key(&channel)
             && let Some(t) = self.nav.find_thread(channel).cloned()
         {
-            self.channels.insert(channel, t);
+            self.store.channels.insert(channel, t);
         }
-        let fetch = !self.channels.contains_key(&channel) && guild.is_some_and(|g| self.guilds.iter().any(|x| x.id == g));
+        let fetch = !self.store.channels.contains_key(&channel) && guild.is_some_and(|g| self.store.guilds.iter().any(|x| x.id == g));
         if !fetch {
             return self.route_when_ready(target, cx);
         }
         self.parity_request(crate::commands::ParityRequest::FetchThread { id: channel }, cx, move |a, r, cx| {
             if let Ok(crate::commands::ParityReply::Thread(ch)) = r {
-                a.channels.entry(channel).or_insert(ch);
+                a.store.channels.entry(channel).or_insert(ch);
             }
             a.route_when_ready(target, cx);
         });
@@ -303,13 +303,13 @@ impl PhoenixApp {
 
     fn route_step(&mut self, t: &Target, tries: u32, opened: &mut bool, cx: &mut Context<Self>) -> Step {
         let Target::Channel { guild, channel, message } = *t else { return Step::Done };
-        let guild_known = guild.is_none_or(|g| self.guilds.iter().any(|x| x.id == g));
+        let guild_known = guild.is_none_or(|g| self.store.guilds.iter().any(|x| x.id == g));
         if *opened {
             let Some(c) = channel.filter(|c| self.sel.channel == Some(*c)) else { return Step::Done };
             return self.jump_when_loaded(c, message, cx);
         }
         match channel {
-            Some(c) if self.channels.contains_key(&c) => {
+            Some(c) if self.store.channels.contains_key(&c) => {
                 self.leave_overlays_for_route();
                 self.open_channel_chat(c, cx);
                 *opened = true;
@@ -322,7 +322,7 @@ impl PhoenixApp {
                 Step::Done
             }
             Some(_) => Step::Wait,
-            None if guild_known && (guild.is_some() || !self.guilds.is_empty() || tries >= GUILD_FALLBACK_AFTER) => {
+            None if guild_known && (guild.is_some() || !self.store.guilds.is_empty() || tries >= GUILD_FALLBACK_AFTER) => {
                 self.leave_overlays_for_route();
                 self.select_guild(guild, cx);
                 Step::Done
@@ -333,7 +333,7 @@ impl PhoenixApp {
 
     fn jump_when_loaded(&mut self, channel: Id, message: Option<Id>, cx: &mut Context<Self>) -> Step {
         let Some(m) = message else { return Step::Done };
-        if !self.messages.get(&channel).is_some_and(|e| e.loaded_once && !e.loading) {
+        if !self.store.messages.get(&channel).is_some_and(|e| e.loaded_once && !e.loading) {
             return Step::Wait;
         }
         self.jump_to_message(channel, m, cx);

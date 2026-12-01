@@ -60,12 +60,12 @@ fn grantable(app: &PhoenixApp, guild: Id, role: &Role) -> bool {
     if role.managed || app.backend.guild_permissions(guild) & (ADMINISTRATOR | MANAGE_ROLES) == 0 {
         return false;
     }
-    let me = app.me.id;
-    if app.guilds.iter().any(|g| g.id == guild && g.owner == Some(me)) {
+    let me = app.store.me.id;
+    if app.store.guilds.iter().any(|g| g.id == guild && g.owner == Some(me)) {
         return true;
     }
     let mine = crate::ui::profile::member_role_ids(app, guild, me);
-    let guild_roles = app.roles.get(&guild).map(Vec::as_slice).unwrap_or_default();
+    let guild_roles = app.store.roles.get(&guild).map(Vec::as_slice).unwrap_or_default();
     let top = guild_roles.iter().filter(|r| mine.contains(&r.id)).reduce(|b, r| if crate::ui::profile::sorts_before(guild, r, b) { r } else { b });
     top.is_some_and(|t| crate::ui::profile::sorts_before(guild, t, role))
 }

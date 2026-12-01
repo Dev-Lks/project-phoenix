@@ -68,7 +68,7 @@ fn ensure_name_input(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Pho
     if let Some(existing) = STATE.with(|s| s.borrow().name_input.clone()) {
         return existing;
     }
-    let uname = app.me.name.as_ref();
+    let uname = app.store.me.name.as_ref();
     let is_fr = crate::i18n::locale() == "fr";
     let def = default_server_name(uname, is_fr);
     let input = cx.new(|cx| {

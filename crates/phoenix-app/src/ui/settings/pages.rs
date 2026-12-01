@@ -391,7 +391,7 @@ fn related_desc(app: &PhoenixApp, title: &str, desc: &'static str) -> AnyElement
         return desc_text(tr(desc)).into_any_element();
     }
     let restricted = super::account::activity_restricted();
-    let shared: Vec<&crate::model::Guild> = app.guilds.iter().filter(|g| !restricted.contains(&g.id.0)).collect();
+    let shared: Vec<&crate::model::Guild> = app.store.guilds.iter().filter(|g| !restricted.contains(&g.id.0)).collect();
     let tail = match shared.as_slice() {
         [] => crate::t!("sp.activity_shared_none"),
         [g] => crate::t!("sp.activity_shared_one", guild = g.name),
@@ -2127,10 +2127,10 @@ fn kb_entry(app: &PhoenixApp, k: &crate::keybinds::Keybind, cx: &mut Cx) -> Div 
                 .child(controls::switch(eid(format!("kb-on-{id}")), enabled).on_click(cx.listener(move |a, _, _, cx| crate::keybinds::edit(a, id, |b| b.enabled = !enabled, cx)))),
         );
     let channel = (k.action == Action::SwitchToVoiceChannel).then(|| {
-        let sel = k.channel.map(crate::model::Id).and_then(|cid| app.channels.get(&cid).map(|ch| (cid, ch)));
+        let sel = k.channel.map(crate::model::Id).and_then(|cid| app.store.channels.get(&cid).map(|ch| (cid, ch)));
         let shown: AnyElement = match sel {
             Some((cid, ch)) => {
-                let guild = ch.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone()).unwrap_or_default();
+                let guild = ch.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone()).unwrap_or_default();
                 crate::ui::modals::voice_pick::channel_row(app, cid, ch.name.clone(), guild).into_any_element()
             }
             None => div().px(z(16.)).text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("kb.no_voice_selected")).into_any_element(),
@@ -2255,7 +2255,7 @@ fn custom_keybinds(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
 }
 
 fn a11y_preview(app: &PhoenixApp, _: &mut Cx) -> AnyElement {
-    let me = &app.me;
+    let me = &app.store.me;
     let name: SharedString = if me.display_name.is_empty() { me.name.clone() } else { me.display_name.clone() };
     let msg = |body: AnyElement, extra: Option<Div>| {
         div()

@@ -48,7 +48,7 @@ impl PhoenixApp {
         };
         if let Some(Ok(p)) = &self.nav.invite_preview
             && let Some(g) = p.guild
-            && self.guilds.iter().any(|x| x.id == g)
+            && self.store.guilds.iter().any(|x| x.id == g)
         {
             self.close_overlay(cx);
             self.select_guild(Some(g), cx);
@@ -61,7 +61,7 @@ impl PhoenixApp {
                 Ok(_) => {
                     let g = this.nav.invite_preview.as_ref().and_then(|p| p.as_ref().ok()).and_then(|p| p.guild);
                     this.close_overlay(cx);
-                    if let Some(g) = g.filter(|g| this.guilds.iter().any(|x| x.id == *g)) {
+                    if let Some(g) = g.filter(|g| this.store.guilds.iter().any(|x| x.id == *g)) {
                         this.select_guild(Some(g), cx);
                     }
                 }
@@ -74,10 +74,10 @@ impl PhoenixApp {
     pub fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
         let channel = self
             .sel.channel
-            .filter(|c| self.channels.get(c).is_some_and(|c| c.guild == Some(guild)))
+            .filter(|c| self.store.channels.get(c).is_some_and(|c| c.guild == Some(guild)))
             .or_else(|| {
-                self.guild_channels.get(&guild).and_then(|l| {
-                    l.iter().copied().find(|id| self.channels[id].kind == crate::model::ChannelKind::Text)
+                self.store.guild_channels.get(&guild).and_then(|l| {
+                    l.iter().copied().find(|id| self.store.channels[id].kind == crate::model::ChannelKind::Text)
                 })
             });
         self.open_invite_to(guild, channel, cx);
@@ -158,7 +158,7 @@ impl PhoenixApp {
             return;
         }
         self.nav_request(NavRequest::LeaveGuild { guild, lurking: false }, cx, move |this, res, cx| {
-            if res.is_ok() && this.guilds.iter().any(|g| g.id == guild) {
+            if res.is_ok() && this.store.guilds.iter().any(|g| g.id == guild) {
                 this.handle_event(crate::backend::AppEvent::GuildDelete(guild), cx);
             }
         });
@@ -293,12 +293,12 @@ pub(crate) fn preview_card(p: &InvitePreview) -> gpui::Div {
 }
 
 fn invite_dialog(app: &PhoenixApp, dialog: &InviteDialog, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let name = app.guilds.iter().find(|g| g.id == dialog.guild).map(|g| g.name.clone()).unwrap_or_default();
-    let target = dialog.channel.and_then(|id| app.channels.get(&id)).map(|ch| ch.name.clone());
+    let name = app.store.guilds.iter().find(|g| g.id == dialog.guild).map(|g| g.name.clone()).unwrap_or_default();
+    let target = dialog.channel.and_then(|id| app.store.channels.get(&id)).map(|ch| ch.name.clone());
     let query = app.nav.invite_friend_search.as_ref().map(|input| input.read(cx).value().trim().to_lowercase()).unwrap_or_default();
     let mut friends: Vec<_> = app.nav.relationships.iter()
         .filter(|rel| rel.kind == RelationshipKind::Friend)
-        .filter_map(|rel| app.users.get(&rel.user).map(|user| (rel, user)))
+        .filter_map(|rel| app.store.users.get(&rel.user).map(|user| (rel, user)))
         .filter(|(rel, user)| user.name.to_lowercase().contains(&query) || user.display_name.to_lowercase().contains(&query)
             || rel.nickname.as_ref().is_some_and(|name| name.to_lowercase().contains(&query)))
         .collect();
@@ -358,7 +358,7 @@ pub fn render(app: &PhoenixApp, ov: &Overlay, window: &mut Window, cx: &mut Cont
         Overlay::InviteLink(dialog) => invite_dialog(app, dialog, cx),
         Overlay::LeaveGuild(g) => {
             let g = *g;
-            let name = app.guilds.iter().find(|x| x.id == g).map(|x| x.name.clone()).unwrap_or_default();
+            let name = app.store.guilds.iter().find(|x| x.id == g).map(|x| x.name.clone()).unwrap_or_default();
             let (e1, e2) = (cx.entity(), cx.entity());
             crate::ui::modal::confirm(crate::ui::modal::Confirm {
                 title: crate::t!("invite.leave_title", name = name.clone()),

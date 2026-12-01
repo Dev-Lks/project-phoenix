@@ -33,7 +33,7 @@ pub fn category_name(cats: &Value, id: u64) -> String {
 }
 
 pub fn channel_summary(app: &PhoenixApp, list: &[Id]) -> String {
-    let names: Vec<String> = list.iter().take(2).map(|c| app.channels.get(c).map(|c| c.name.to_string()).unwrap_or_default()).collect();
+    let names: Vec<String> = list.iter().take(2).map(|c| app.store.channels.get(c).map(|c| c.name.to_string()).unwrap_or_default()).collect();
     let more = list.len().saturating_sub(2);
     if more > 0 { format!("{}, +\u{a0}{more} en plus", names.join(", ")) } else { names.join(", ") }
 }

@@ -89,7 +89,7 @@ pub fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
         return;
     }
     st.loading = Some(ch);
-    let guild = app.channels.get(&ch).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&ch).and_then(|c| c.guild);
     let fut = app.backend.parity(ParityRequest::Commands { guild, channel: ch });
     cx.spawn(async move |this, cx| {
         let list = match fut.await {
@@ -119,7 +119,7 @@ pub fn allow_nsfw(app: &PhoenixApp, ch: Id) -> bool {
     let adult = crate::ui::settings::account::info().adult;
     let target = app.nav.thread_parent(ch).unwrap_or(ch);
     let guild = app.channel_guild(ch).map(|g| {
-        app.nav.extras.get(&target).is_some_and(|e| e.nsfw) || app.guilds.iter().find(|x| x.id == g).is_some_and(|x| x.age_restricted)
+        app.nav.extras.get(&target).is_some_and(|e| e.nsfw) || app.store.guilds.iter().find(|x| x.id == g).is_some_and(|x| x.age_restricted)
     });
     nsfw_commands_allowed(adult, guild, app.prefs.synced.flag("age-cmds"))
 }
@@ -143,7 +143,7 @@ fn context_commands(app: &PhoenixApp, kind: u8, cx: &App) -> Vec<SlashCommand> {
 }
 
 pub fn run_message_command(app: &mut PhoenixApp, cmd: SlashCommand, ch: Id, target: Id, cx: &mut Context<PhoenixApp>) {
-    let guild = app.channels.get(&ch).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&ch).and_then(|c| c.guild);
     let nonce = next_nonce();
     let bot = cmd.bot_id.or(cmd.app_id).unwrap_or(Id(0));
     command_msg::track(nonce, command_msg::Pending { channel: ch, app_name: cmd.app_name.clone(), phase: command_msg::Phase::Sending, interaction: None });
@@ -275,7 +275,7 @@ fn maybe_autocomplete(app: &PhoenixApp, cmd: &SlashCommand, args: &str, cx: &mut
         leaf_opts.push(json!({ "name": opt_name, "type": slash::kind(opt), "value": raw_val, "focused": true }));
     }
     let options = slash::wrap(&cmd.path, leaf_opts);
-    let guild = app.channels.get(&ch).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&ch).and_then(|c| c.guild);
     let fut = app.backend.parity(ParityRequest::Autocomplete { guild, channel: ch, command: cmd.raw.clone(), options, nonce });
     cx.spawn(async move |_, _| {
         let _ = fut.await;
@@ -375,7 +375,7 @@ pub fn submit(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoeni
         return true;
     }
     let options = slash::wrap(&cmd.path, vals);
-    let guild = app.channels.get(&ch).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&ch).and_then(|c| c.guild);
     let nonce = next_nonce();
     let bot = cmd.bot_id.or(cmd.app_id).unwrap_or(Id(0));
     command_msg::track(

@@ -337,7 +337,7 @@ fn maybe_load_more(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 
 pub fn lurk(app: &mut PhoenixApp, id: u64, cx: &mut Context<PhoenixApp>) {
     let guild = crate::model::Id(id);
-    if app.guilds.iter().any(|g| g.id == guild) {
+    if app.store.guilds.iter().any(|g| g.id == guild) {
         close();
         app.select_guild(Some(guild), cx);
         cx.notify();
@@ -350,7 +350,7 @@ pub fn lurk(app: &mut PhoenixApp, id: u64, cx: &mut Context<PhoenixApp>) {
         }
         for _ in 0..40 {
             let found = this.update(cx, |a, cx| {
-                if a.guilds.iter().any(|g| g.id == guild) {
+                if a.store.guilds.iter().any(|g| g.id == guild) {
                     close();
                     crate::ui::join_flow::mark_lurking(guild);
                     a.select_guild(Some(guild), cx);

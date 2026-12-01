@@ -155,9 +155,9 @@ fn keep_writable(fut: BoxFuture<Message>) -> BoxFuture<Message> {
 
 fn writable_target(app: &PhoenixApp) -> Option<(Id, Id)> {
     let ch = app.sel.channel.filter(|c| c.0 == SANDBOX_CHANNEL)?;
-    let msgs = &app.messages.get(&ch)?.msgs;
+    let msgs = &app.store.messages.get(&ch)?.msgs;
     let wanted = std::env::var("PHX_TARGET").ok().and_then(|v| parse_id(&v));
-    let m = msgs.iter().rev().find(|m| m.author == app.me.id && m.content.starts_with(TEST_MARK) && wanted.is_none_or(|w| w == m.id))?;
+    let m = msgs.iter().rev().find(|m| m.author == app.store.me.id && m.content.starts_with(TEST_MARK) && wanted.is_none_or(|w| w == m.id))?;
     if let Ok(mut w) = WRITABLE.lock()
         && !w.contains(&m.id.0)
     {
@@ -828,7 +828,7 @@ fn apply_scroll(
         }
         let app = v.read(cx);
         let (id, off) = sc.top_message?;
-        let ix = app.messages.get(&app.sel.channel?)?.index_of(id)?;
+        let ix = app.store.messages.get(&app.sel.channel?)?.index_of(id)?;
         Some((ix + 1, off))
     });
     let ch_anchor = cx.update(|cx| {
@@ -1037,24 +1037,24 @@ fn main() -> anyhow::Result<()> {
             cx.update(|cx| {
                 v.update(cx, |app, cx| {
                     if let Some(only) = only {
-                        app.guilds.retain(|g| g.id == only);
+                        app.store.guilds.retain(|g| g.id == only);
                         app.nav.folders.clear();
-                        app.dms.clear();
+                        app.store.dms.clear();
                     }
                     let target = guild.or(only);
                     if let Some(c) = channel {
-                        if app.sel.channel != Some(c) && app.channels.contains_key(&c) {
-                            let g = target.or_else(|| app.channels.get(&c).and_then(|ch| ch.guild));
+                        if app.sel.channel != Some(c) && app.store.channels.contains_key(&c) {
+                            let g = target.or_else(|| app.store.channels.get(&c).and_then(|ch| ch.guild));
                             app.select_guild(g, cx);
                             app.open_channel_chat(c, cx);
                         }
                     } else if let Some(g) = target
                         && app.sel.guild != Some(g)
-                        && app.guild_channels.contains_key(&g)
+                        && app.store.guild_channels.contains_key(&g)
                     {
                         app.select_guild(Some(g), cx);
-                        let first = app.guild_channels.get(&g).and_then(|l| {
-                            l.iter().copied().find(|id| !app.is_trap_channel(*id) && app.channels.get(id).is_some_and(|c| c.kind == phoenix_app::model::ChannelKind::Text))
+                        let first = app.store.guild_channels.get(&g).and_then(|l| {
+                            l.iter().copied().find(|id| !app.is_trap_channel(*id) && app.store.channels.get(id).is_some_and(|c| c.kind == phoenix_app::model::ChannelKind::Text))
                         });
                         if let Some(c) = first {
                             app.open_channel_chat(c, cx);
@@ -1088,7 +1088,7 @@ fn main() -> anyhow::Result<()> {
         let early = std::env::var_os("PHX_EARLY").is_some();
         ready = cx.update(|cx| {
             let a = v.read(cx);
-            !a.channels.is_empty() && (early || !a.login.busy)
+            !a.store.channels.is_empty() && (early || !a.login.busy)
         });
         if ready {
             break;
@@ -1099,16 +1099,16 @@ fn main() -> anyhow::Result<()> {
     if std::env::var_os("PHX_LIST").is_some() {
         cx.update(|cx| {
             let app = v.read(cx);
-            for d in &app.dms {
-                let group = app.channels.get(d).is_some_and(|c| {
-                    c.voice_users.first().and_then(|u| app.users.get(u)).is_none_or(|u| u.display_name != c.name)
+            for d in &app.store.dms {
+                let group = app.store.channels.get(d).is_some_and(|c| {
+                    c.voice_users.first().and_then(|u| app.store.users.get(u)).is_none_or(|u| u.display_name != c.name)
                 });
                 println!("dm {} group={group}", d.0);
             }
-            for g in &app.guilds {
+            for g in &app.store.guilds {
                 println!("guild {} name={:?}", g.id.0, g.name.as_ref());
             }
-            for c in app.channels.values() {
+            for c in app.store.channels.values() {
                 if let Some(g) = c.guild {
                     println!("channel {} guild={} kind={:?} name={:?}", c.id.0, g.0, c.kind, c.name.as_ref());
                 }
@@ -1133,16 +1133,16 @@ fn main() -> anyhow::Result<()> {
             app.nav.expanded_folders.clear();
             app.nav.expanded_folders.extend(open_folders.iter().copied());
             if let Some(only) = std::env::var("PHX_ONLY_GUILD").ok().and_then(|v| parse_id(&v)) {
-                app.guilds.retain(|g| g.id == only);
+                app.store.guilds.retain(|g| g.id == only);
                 app.nav.folders.clear();
-                app.dms.clear();
+                app.store.dms.clear();
             }
             app.view.show_members = show_members;
             if in_voice {
                 app.vc.voice_channel = app
                     .channels
                     .values()
-                    .find(|c| c.guild.is_some() && c.voice_users.contains(&app.me.id))
+                    .find(|c| c.guild.is_some() && c.voice_users.contains(&app.store.me.id))
                     .map(|c| c.id);
                 if app.vc.voice_channel.is_some() {
                     app.voice.apply(phoenix_app::voice::VoiceUiEvent::Status(phoenix_app::voice::VoiceStatus::Connected));
@@ -1194,19 +1194,19 @@ fn main() -> anyhow::Result<()> {
                 app.sel.channel = None;
             } else if let (Some(g), None) = (guild, channel) {
                 app.select_guild(Some(g), cx);
-                let first = app.guild_channels.get(&g).and_then(|l| {
-                    l.iter().copied().find(|id| !app.is_trap_channel(*id) && app.channels.get(id).is_some_and(|c| c.kind == phoenix_app::model::ChannelKind::Text))
+                let first = app.store.guild_channels.get(&g).and_then(|l| {
+                    l.iter().copied().find(|id| !app.is_trap_channel(*id) && app.store.channels.get(id).is_some_and(|c| c.kind == phoenix_app::model::ChannelKind::Text))
                 });
                 if let Some(c) = first {
                     app.open_channel_chat(c, cx);
                 }
             } else if let Some(c) = channel {
                 let thread = app.nav.find_thread(c).cloned();
-                let g = guild.or_else(|| app.channels.get(&c).or(thread.as_ref()).and_then(|ch| ch.guild));
+                let g = guild.or_else(|| app.store.channels.get(&c).or(thread.as_ref()).and_then(|ch| ch.guild));
                 app.select_guild(g, cx);
-                if thread.is_some() && !app.channels.contains_key(&c) {
+                if thread.is_some() && !app.store.channels.contains_key(&c) {
                     app.select_thread(c, cx);
-                } else if !app.channels.contains_key(&c) {
+                } else if !app.store.channels.contains_key(&c) {
                     phoenix_app::ui::forum::open_by_id(app, c, cx);
                 } else {
                     app.open_channel_chat(c, cx);
@@ -1280,8 +1280,8 @@ fn main() -> anyhow::Result<()> {
         cx.update(|cx| {
             let app = v.read(cx);
             let (Some(g), Some(c)) = (app.sel.guild, app.sel.channel) else { return 0 };
-            let members = app.members.get(&g);
-            let mut authors: Vec<Id> = app.messages.get(&c).map(|m| m.msgs.iter().map(|m| m.author).collect()).unwrap_or_default();
+            let members = app.store.members.get(&g);
+            let mut authors: Vec<Id> = app.store.messages.get(&c).map(|m| m.msgs.iter().map(|m| m.author).collect()).unwrap_or_default();
             authors.sort_unstable_by_key(|a| a.0);
             authors.dedup();
             authors.iter().filter(|a| !members.is_some_and(|ms| ms.iter().any(|m| m.user == **a))).count()
@@ -1297,34 +1297,34 @@ fn main() -> anyhow::Result<()> {
     cx.update(|cx| {
         let app = v.read(cx);
         let (Some(g), Some(c)) = (app.sel.guild, app.sel.channel) else { return };
-        let Some(entry) = app.messages.get(&c) else { return };
+        let Some(entry) = app.store.messages.get(&c) else { return };
         let mut authors: Vec<Id> = entry.msgs.iter().filter(|m| m.webhook_name.is_none()).map(|m| m.author).collect();
         authors.sort_unstable_by_key(|a| a.0);
         authors.dedup();
         let colored: Vec<&Id> = authors.iter().filter(|a| app.author_role_style_in(Some(g), **a).0.is_some()).collect();
         println!("coloured authors: {}/{}", colored.len(), authors.len());
         for a in authors.iter().filter(|a| !colored.contains(a)) {
-            println!("  uncoloured {} {:?}", a.0, app.users.get(a).map(|u| u.display_name.clone()));
+            println!("  uncoloured {} {:?}", a.0, app.store.users.get(a).map(|u| u.display_name.clone()));
         }
     });
     if std::env::var("PHX_DEBUG_NICKS").is_ok() {
         cx.update(|cx| {
             let app = v.read(cx);
-            for ch in app.channels.values().filter(|c| !c.voice_users.is_empty() && c.guild == app.sel.guild) {
-                let names: Vec<_> = ch.voice_users.iter().map(|u| app.users.get(u).map(|u| u.display_name.clone())).collect();
+            for ch in app.store.channels.values().filter(|c| !c.voice_users.is_empty() && c.guild == app.sel.guild) {
+                let names: Vec<_> = ch.voice_users.iter().map(|u| app.store.users.get(u).map(|u| u.display_name.clone())).collect();
                 println!("voice {} {:?}", ch.name, names);
                 for u in &ch.voice_users {
-                    let m = app.sel.guild.and_then(|g| app.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == *u));
+                    let m = app.sel.guild.and_then(|g| app.store.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == *u));
                     println!("  vu {} member={:?}", u.0, m.map(|m| (m.nick.clone(), m.presence, m.activity.clone())));
                 }
             }
             let feed = phoenix_app::ui::activity_traits::entries();
             let g = app.sel.guild;
-            let members = feed.iter().filter(|e| g.and_then(|g| app.members.get(&g)).is_some_and(|ms| ms.iter().any(|m| m.user == e.author))).count();
+            let members = feed.iter().filter(|e| g.and_then(|g| app.store.members.get(&g)).is_some_and(|ms| ms.iter().any(|m| m.user == e.author))).count();
             println!("feed {} entries, {} by guild members, {} with icons", feed.len(), members, feed.iter().filter(|e| e.icon.is_some()).count());
-            if let Some(c) = app.sel.channel.and_then(|c| app.messages.get(&c)) {
+            if let Some(c) = app.sel.channel.and_then(|c| app.store.messages.get(&c)) {
                 for m in c.msgs.iter().rev().take(12) {
-                    let u = app.users.get(&m.author);
+                    let u = app.store.users.get(&m.author);
                     println!("msg {} author {} dn={:?} author_nick={:?} member_nick={:?} reply_to={:?}", m.id.0, m.author.0, u.map(|u| u.display_name.clone()), m.author_nick, app.member_nick(m.author), m.reply_to.map(|r| r.0));
                 }
             }
@@ -1431,7 +1431,7 @@ fn main() -> anyhow::Result<()> {
     let member = nth.and_then(|n| {
         cx.update(|cx| {
             let app = v.read(cx);
-            app.sel.guild.and_then(|g| app.members.get(&g)?.get(n).map(|m| m.user))
+            app.sel.guild.and_then(|g| app.store.members.get(&g)?.get(n).map(|m| m.user))
         })
     });
     let profile = match want.as_deref() {
@@ -1504,7 +1504,7 @@ fn main() -> anyhow::Result<()> {
                         .ok()
                         .map(|g| (phoenix_app::model::Id(g), gpui::SharedString::from("TAG"), None))
                         .or_else(|| {
-                            app.users
+                            app.store.users
                                 .values()
                                 .find_map(|u| Some((u.tag_guild?, u.tag.as_ref()?.0.clone(), u.tag.as_ref()?.1.clone())))
                         })
@@ -1558,7 +1558,7 @@ fn main() -> anyhow::Result<()> {
                 "pins" => app.toggle_pins(cx),
                 "pinconfirm" => {
                     if let Some((ch, id)) = writable_target(app) {
-                        let m = app.messages.get(&ch).and_then(|x| x.msgs.iter().find(|m| m.id == id).cloned());
+                        let m = app.store.messages.get(&ch).and_then(|x| x.msgs.iter().find(|m| m.id == id).cloned());
                         if let Some(m) = m {
                             app.request_pin_message(ch, m, false, cx);
                         }
@@ -1585,7 +1585,7 @@ fn main() -> anyhow::Result<()> {
                 "imagemenu" | "wishmenu" | "announcemenu" => {
                     use phoenix_app::ui::extra_menus::{Target, open};
                     let target = match (kind.as_str(), arg.as_str()) {
-                        ("imagemenu", _) => match &app.me.avatar {
+                        ("imagemenu", _) => match &app.store.me.avatar {
                             phoenix_app::model::ImageRef::Url(u) => Some(Target::Image(u.clone())),
                             phoenix_app::model::ImageRef::Default(_) => None,
                         },
@@ -1742,7 +1742,7 @@ fn main() -> anyhow::Result<()> {
                 "shiftbar" => app.chat.shift_held = true,
                 "usermenu" => {
                     let direct = arg.parse::<u64>().ok().filter(|v| *v > 1 << 32).map(phoenix_app::model::Id);
-                    let u = direct.or_else(|| app.sel.guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
+                    let u = direct.or_else(|| app.sel.guild.and_then(|g| app.store.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
                     if let Some(u) = u {
                         phoenix_app::ui::user_menu::open(u, app.sel.guild, menu_at(900., 250.), window);
                     }
@@ -1757,7 +1757,7 @@ fn main() -> anyhow::Result<()> {
                 "thread" => {
                     if let Ok(id) = arg.parse::<u64>() {
                         let id = phoenix_app::model::Id(id);
-                        let name = app.channels.get(&id).or_else(|| app.nav.find_thread(id)).map(|c| c.name.clone()).unwrap_or_default();
+                        let name = app.store.channels.get(&id).or_else(|| app.nav.find_thread(id)).map(|c| c.name.clone()).unwrap_or_default();
                         app.open_thread(phoenix_app::model::ThreadRef { id, name, message_count: 0 }, window, cx);
                     }
                 }
@@ -1860,8 +1860,8 @@ fn main() -> anyhow::Result<()> {
                                 });
                             }
                             _ => {
-                                let me = app.me.id;
-                                let list = app.members.get(&g);
+                                let me = app.store.me.id;
+                                let list = app.store.members.get(&g);
                                 let pick = list
                                     .and_then(|l| l.iter().find(|m| m.user != me && m.nick.is_some()).or_else(|| l.iter().find(|m| m.user != me)))
                                     .map(|m| m.user);
@@ -1872,7 +1872,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 "reactiontip" => {
                     let pick = app.sel.channel.and_then(|c| {
-                        let msgs = &app.messages.get(&c)?.msgs;
+                        let msgs = &app.store.messages.get(&c)?.msgs;
                         let m = msgs.iter().rev().find(|m| m.reactions.iter().any(|r| r.count > 0))?;
                         let r = m.reactions.iter().find(|r| r.count > 0)?;
                         Some((c, m.id, r.clone()))
@@ -1888,7 +1888,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 "bursttip" | "burstupsell" => {
                     let pick = app.sel.channel.and_then(|c| {
-                        let msgs = &app.messages.get(&c)?.msgs;
+                        let msgs = &app.store.messages.get(&c)?.msgs;
                         let m = msgs.iter().rev().find(|m| m.reactions.iter().any(|r| r.burst_count > 0))?;
                         let r = m.reactions.iter().find(|r| r.burst_count > 0)?;
                         Some((c, m.id, r.clone()))
@@ -1906,7 +1906,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 "burstplay" => {
                     let pick = app.sel.channel.and_then(|c| {
-                        let msgs = &app.messages.get(&c)?.msgs;
+                        let msgs = &app.store.messages.get(&c)?.msgs;
                         let m = msgs.iter().rev().find(|m| m.reactions.iter().any(|r| r.burst_count > 0))?;
                         let r = m.reactions.iter().find(|r| r.burst_count > 0)?.clone();
                         Some((c, m.id, r))
@@ -1925,7 +1925,7 @@ fn main() -> anyhow::Result<()> {
                 "reactions" | "forward" => {
                     let burst = arg == "burst";
                     let pick = app.sel.channel.and_then(|c| {
-                        let msgs = &app.messages.get(&c)?.msgs;
+                        let msgs = &app.store.messages.get(&c)?.msgs;
                         let m = msgs
                             .iter()
                             .rev()
@@ -2005,7 +2005,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "plaintextlang" | "plaintextmd" => {
-                    let url = app.sel.channel.and_then(|c| app.messages.get(&c)).and_then(|m| {
+                    let url = app.sel.channel.and_then(|c| app.store.messages.get(&c)).and_then(|m| {
                         m.msgs.iter().rev().flat_map(|m| m.attachments.iter()).find(|a| phoenix_app::ui::chat::plaintext::previewable(&a.filename)).map(|a| a.url.clone())
                     });
                     if let Some(u) = url {
@@ -2025,8 +2025,8 @@ fn main() -> anyhow::Result<()> {
                 "ignore" => {
                     let target = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or_else(|| {
                         let ch = app.sel.channel?;
-                        let me = app.me.id;
-                        app.messages.get(&ch)?.msgs.iter().rev().map(|m| m.author).find(|a| *a != me)
+                        let me = app.store.me.id;
+                        app.store.messages.get(&ch)?.msgs.iter().rev().map(|m| m.author).find(|a| *a != me)
                     });
                     if let Some(u) = target {
                         phoenix_app::actions::open_modal(phoenix_app::ui::modals::Modal::Ignore(u), None);
@@ -2109,7 +2109,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 "report" => {
                     let pick = app.sel.channel.and_then(|c| {
-                        let msgs = &app.messages.get(&c)?.msgs;
+                        let msgs = &app.store.messages.get(&c)?.msgs;
                         let m = arg.parse::<u64>().ok().and_then(|id| msgs.iter().find(|m| m.id.0 == id)).or(msgs.last())?;
                         Some((c, m.id))
                     });
@@ -2191,7 +2191,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 "profilemenu" => {
                     let direct = arg.parse::<u64>().ok().filter(|v| *v > 1 << 32).map(phoenix_app::model::Id);
-                    let u = direct.or_else(|| app.sel.guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
+                    let u = direct.or_else(|| app.sel.guild.and_then(|g| app.store.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
                     if let Some(user) = u {
                         let target = phoenix_app::ui::extra_menus::Target::ProfileOverflow { user, guild: app.sel.guild };
                         phoenix_app::ui::extra_menus::open(target, gpui::point(px(900.), px(250.)), window);
@@ -2265,7 +2265,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "remindcustom" | "remindcal" | "remindtime" => {
-                    let last = app.sel.channel.and_then(|c| Some((c, app.messages.get(&c)?.msgs.last()?.id)));
+                    let last = app.sel.channel.and_then(|c| Some((c, app.store.messages.get(&c)?.msgs.last()?.id)));
                     if let Some((c, m)) = last {
                         app.open_custom_reminder(c, m, cx);
                         let which = match kind.as_str() {
@@ -2290,17 +2290,17 @@ fn main() -> anyhow::Result<()> {
                 "threadmore" => {
                     let id = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or(app.sel.channel);
                     let w = f32::from(window.viewport_size().width);
-                    let forum = id.and_then(|t| app.nav.thread_parent(t)).and_then(|p| app.channels.get(&p)).is_some_and(|p| p.kind == phoenix_app::model::ChannelKind::Forum);
+                    let forum = id.and_then(|t| app.nav.thread_parent(t)).and_then(|p| app.store.channels.get(&p)).is_some_and(|p| p.kind == phoenix_app::model::ChannelKind::Forum);
                     let place = if forum { phoenix_app::actions::thread::Place::ForumToolbar } else { phoenix_app::actions::thread::Place::Toolbar };
                     if let Some(id) = id {
                         phoenix_app::ui::thread_menu::open_at(id, place, gpui::point(px(w - 24.), px(84.)), window);
                     }
                 }
                 "modview" => {
-                    let me = app.me.id;
+                    let me = app.store.me.id;
                     let g = app.sel.guild;
                     let user = arg.parse::<u64>().ok().map(phoenix_app::model::Id).or_else(|| {
-                        g.and_then(|g| app.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user != me && !app.users.get(&m.user).is_some_and(|u| u.bot))).map(|m| m.user)
+                        g.and_then(|g| app.store.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user != me && !app.store.users.get(&m.user).is_some_and(|u| u.bot))).map(|m| m.user)
                     });
                     if let (Some(g), Some(u)) = (g, user) {
                         app.open_mod_view(g, u, cx);
@@ -2324,7 +2324,7 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "msgmenu" => {
-                    let last = app.sel.channel.and_then(|c| Some((c, app.messages.get(&c)?.msgs.last()?.id)));
+                    let last = app.sel.channel.and_then(|c| Some((c, app.store.messages.get(&c)?.msgs.last()?.id)));
                     if let Some((c, m)) = last {
                         app.open_message_menu(c, m, gpui::point(px(700.), px(400.)), cx);
                     }
@@ -2555,11 +2555,11 @@ fn main() -> anyhow::Result<()> {
         let draft = edit.replace("\\n", "\n");
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
-                let me = app.me.id;
+                let me = app.store.me.id;
                 let last = if std::env::var_os("PHX_WRITE").is_some() {
                     writable_target(app).map(|(_, id)| id)
                 } else {
-                    app.sel.channel.and_then(|ch| app.messages.get(&ch)).and_then(|e| e.msgs.iter().rev().find(|m| m.author == me).map(|m| m.id))
+                    app.sel.channel.and_then(|ch| app.store.messages.get(&ch)).and_then(|e| e.msgs.iter().rev().find(|m| m.author == me).map(|m| m.id))
                 };
                 if let Some(id) = last {
                     app.start_edit(id, window, cx);
@@ -2631,9 +2631,9 @@ fn main() -> anyhow::Result<()> {
     if let Some(only) = std::env::var("PHX_ONLY_GUILD").ok().and_then(|v| parse_id(&v)) {
         cx.update(|cx| {
             v.update(cx, |app, cx| {
-                app.guilds.retain(|g| g.id == only);
+                app.store.guilds.retain(|g| g.id == only);
                 app.nav.folders.clear();
-                app.dms.clear();
+                app.store.dms.clear();
                 cx.notify();
             })
         });
@@ -2648,13 +2648,13 @@ fn main() -> anyhow::Result<()> {
             .collect();
         cx.update(|cx| {
             v.update(cx, |app, cx| {
-                for g in &mut app.guilds {
+                for g in &mut app.store.guilds {
                     if let Some((_, n)) = counts.iter().find(|(id, _)| *id == g.id) {
                         g.mentions = *n;
                     }
                 }
                 for (id, n) in &counts {
-                    if let Some(ch) = app.channels.get_mut(id).filter(|c| c.guild.is_none()) {
+                    if let Some(ch) = app.store.channels.get_mut(id).filter(|c| c.guild.is_none()) {
                         ch.mentions = *n;
                     }
                 }
@@ -2674,12 +2674,12 @@ fn main() -> anyhow::Result<()> {
         cx.update(|cx| {
             v.update(cx, |app, cx| {
                 let Some(dm) = dm else { return };
-                let Some(peer) = app.channels.get(&dm).and_then(|c| c.voice_users.first().copied()) else { return };
+                let Some(peer) = app.store.channels.get(&dm).and_then(|c| c.voice_users.first().copied()) else { return };
                 let flags = phoenix_app::model::VoiceFlags { video: mode == "video", stream: mode == "stream", ..Default::default() };
                 phoenix_app::ui::voice_panel::set_flags(peer, flags);
                 let mut users = vec![peer];
                 if here {
-                    users.push(app.me.id);
+                    users.push(app.store.me.id);
                     app.vc.voice_channel = Some(dm);
                 }
                 app.parity.call_users.insert(dm, users);
@@ -2801,8 +2801,8 @@ fn main() -> anyhow::Result<()> {
             pump(&mut cx, 1000);
             cx.update(|cx| {
                 let a = v.read(cx);
-                let me = a.me.id;
-                let others: Vec<Id> = a.channels.get(&Id(VOICE_TEST_CHANNEL)).map(|c| c.voice_users.iter().copied().filter(|u| *u != me).collect()).unwrap_or_default();
+                let me = a.store.me.id;
+                let others: Vec<Id> = a.store.channels.get(&Id(VOICE_TEST_CHANNEL)).map(|c| c.voice_users.iter().copied().filter(|u| *u != me).collect()).unwrap_or_default();
                 let speaking = others.iter().filter(|u| a.voice.is_speaking(**u)).count();
                 println!(
                     "voice hold t={t} others={} speaking={speaking} received={} lost={}",
@@ -2822,7 +2822,7 @@ fn main() -> anyhow::Result<()> {
             pump(&mut cx, 6000);
             cx.update(|cx| {
                 let a = v.read(cx);
-                let f = phoenix_app::ui::voice_panel::flags(a.me.id);
+                let f = phoenix_app::ui::voice_panel::flags(a.store.me.id);
                 println!(
                     "camera active={} self_video={} video_sent={} video_rtcp={}",
                     phoenix_app::voice::call::camera_active(),
@@ -2853,7 +2853,7 @@ fn main() -> anyhow::Result<()> {
                         "stream t={waited} own={:?} capturing={} self_stream={} video_sent={:?} rtcp={:?} error={:?}",
                         a.voice.own_stream,
                         phoenix_app::voice::call::own_stream_active(),
-                        phoenix_app::ui::voice_panel::flags(a.me.id).stream,
+                        phoenix_app::ui::voice_panel::flags(a.store.me.id).stream,
                         s.map(|s| s.video_packets_sent),
                         s.map(|s| s.video_rtcp_received),
                         a.voice.stream_error
@@ -3198,7 +3198,7 @@ fn main() -> anyhow::Result<()> {
             if std::env::var_os("PHX_UNREACT").is_some() {
                 cx.update_window(win.into(), |_, _, cx| {
                     v.update(cx, |app, cx| {
-                        let r = app.messages.get(&ch).and_then(|e| e.msgs.iter().find(|m| m.id == id)).and_then(|m| m.reactions.iter().find(|r| r.emoji.as_ref() == name && r.me).cloned());
+                        let r = app.store.messages.get(&ch).and_then(|e| e.msgs.iter().find(|m| m.id == id)).and_then(|m| m.reactions.iter().find(|r| r.emoji.as_ref() == name && r.me).cloned());
                         if let Some(r) = r {
                             app.toggle_reaction(ch, id, &r, cx);
                         }
@@ -3340,7 +3340,7 @@ fn main() -> anyhow::Result<()> {
         cx.update(|cx| {
             v.update(cx, |app, cx| {
                 if let Some(ch) = app.sel.channel {
-                    app.messages.insert(ch, phoenix_app::app::ChannelMessages { loading: true, ..Default::default() });
+                    app.store.messages.insert(ch, phoenix_app::app::ChannelMessages { loading: true, ..Default::default() });
                     app.lists.message_list.reset(1);
                 }
                 cx.notify();

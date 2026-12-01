@@ -155,9 +155,9 @@ fn browse_groups(app: &PhoenixApp, guild: Id) -> Vec<(Option<Id>, Vec<Id>)> {
 
 fn browse_groups_matching(app: &PhoenixApp, guild: Id, query: &str) -> Vec<(Option<Id>, Vec<Id>)> {
     let q = query.trim().to_lowercase();
-    let hit = |id: Option<Id>| id.and_then(|id| app.channels.get(&id)).is_some_and(|c| c.name.to_lowercase().contains(&q));
-    let list = app.guild_channels.get(&guild).cloned().unwrap_or_default();
-    let kind = |id: Id| app.channels.get(&id).map(|c| c.kind);
+    let hit = |id: Option<Id>| id.and_then(|id| app.store.channels.get(&id)).is_some_and(|c| c.name.to_lowercase().contains(&q));
+    let list = app.store.guild_channels.get(&guild).cloned().unwrap_or_default();
+    let kind = |id: Id| app.store.channels.get(&id).map(|c| c.kind);
     let mut out: Vec<(Option<Id>, Vec<Id>)> = vec![(None, Vec::new())];
     for &id in &list {
         if kind(id) == Some(ChannelKind::Category) {
@@ -168,7 +168,7 @@ fn browse_groups_matching(app: &PhoenixApp, guild: Id, query: &str) -> Vec<(Opti
         if kind(id).is_none_or(|k| k == ChannelKind::Category) {
             continue;
         }
-        let parent = app.channels.get(&id).and_then(|c| c.parent);
+        let parent = app.store.channels.get(&id).and_then(|c| c.parent);
         if !q.is_empty() && !hit(Some(id)) {
             continue;
         }
@@ -268,7 +268,7 @@ fn browse_body(app: &PhoenixApp, page: &Page, groups: Vec<(Option<Id>, Vec<Id>)>
     }
     for (cat, ids) in groups {
         let followed = cat.and_then(opted).unwrap_or(false);
-        if let Some(cat) = cat.and_then(|c| app.channels.get(&c)) {
+        if let Some(cat) = cat.and_then(|c| app.store.channels.get(&c)) {
             list = list.child(
                 div()
                     .pt(z(20.))
@@ -288,7 +288,7 @@ fn browse_body(app: &PhoenixApp, page: &Page, groups: Vec<(Option<Id>, Vec<Id>)>
         }
         let n = ids.len();
         for (i, id) in ids.into_iter().enumerate() {
-            let Some(ch) = app.channels.get(&id) else { continue };
+            let Some(ch) = app.store.channels.get(&id) else { continue };
             let on = followed || opted(id).unwrap_or(true);
             let last = app.backend.channel_last_message(id).map(|m| (((m.0 >> 22) + 1_420_070_400_000) / 1000) as i64);
             let mut sub = div().flex().items_center().min_w_0().text_size(z(12.)).line_height(z(16.)).text_color(t(idx::TEXT_DEFAULT));
@@ -362,7 +362,7 @@ fn browse_body(app: &PhoenixApp, page: &Page, groups: Vec<(Option<Id>, Vec<Id>)>
 }
 
 fn profile_column(app: &PhoenixApp, guild: Id) -> gpui::Div {
-    let me = app.me.id;
+    let me = app.store.me.id;
     let info = crate::ui::profile::info(app, me, Some(guild));
     let bio = info.prof.map(|p| p.bio.clone()).filter(|b| !b.is_empty());
     let mut roles = div().flex().flex_wrap().gap(z(4.));
@@ -428,7 +428,7 @@ fn profile_column(app: &PhoenixApp, guild: Id) -> gpui::Div {
 
 fn ensure_my_profile(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) {
     thread_local!(static ASKED: std::cell::RefCell<std::collections::HashSet<Id>> = Default::default());
-    let me = app.me.id;
+    let me = app.store.me.id;
     if app.people.profiles.contains_key(&me) || !ASKED.with(|a| a.borrow_mut().insert(guild)) {
         return;
     }

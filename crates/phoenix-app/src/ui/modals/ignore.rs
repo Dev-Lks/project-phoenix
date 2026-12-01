@@ -43,7 +43,7 @@ pub fn guide_url() -> String {
 }
 
 pub fn render(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let u = app.users.get(&user);
+    let u = app.store.users.get(&user);
     let name = u.map(|u| u.display_name.to_string()).unwrap_or_default();
     let close = close_action(cx);
     let header = div()

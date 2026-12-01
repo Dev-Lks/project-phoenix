@@ -454,7 +454,7 @@ fn editor(app: &PhoenixApp, guild: Id, d: &AutomodRule, cx: &mut Context<Phoenix
     out = out.child(step(2, crate::t!("gs2.am_step_response"), responses.into_any_element()));
     let mut exempt = div().flex().flex_wrap().gap(z(8.));
     for r in &d.exempt_roles {
-        let name = app.roles.get(&guild).and_then(|v| v.iter().find(|x| x.id.0 == r.0)).map(|x| x.name.to_string()).unwrap_or_default();
+        let name = app.store.roles.get(&guild).and_then(|v| v.iter().find(|x| x.id.0 == r.0)).map(|x| x.name.to_string()).unwrap_or_default();
         exempt = exempt.child(chip(&name));
     }
     for ch in &d.exempt_channels {

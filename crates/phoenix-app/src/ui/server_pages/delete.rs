@@ -33,7 +33,7 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
 }
 
 fn owns_server(app: &PhoenixApp, guild: Id) -> bool {
-    app.guilds.iter().any(|g| g.id == guild && g.owner == Some(app.me.id))
+    app.store.guilds.iter().any(|g| g.id == guild && g.owner == Some(app.store.me.id))
 }
 
 pub(super) fn cancel(guild: Id) {
@@ -48,7 +48,7 @@ pub(super) fn cancel(guild: Id) {
 
 pub fn modal(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
     if !owns_server(app, guild) { return div().into_any_element(); }
-    let name = app.guilds.iter().find(|g| g.id == guild).map(|g| g.name.to_string()).unwrap_or_default();
+    let name = app.store.guilds.iter().find(|g| g.id == guild).map(|g| g.name.to_string()).unwrap_or_default();
     let error = super::flag(guild, "delete-error").unwrap_or(false);
     let pending = super::flag(guild, "delete-pending").unwrap_or(false);
     let writes_allowed = crate::actions::guard::writes_enabled();
@@ -111,7 +111,7 @@ pub fn modal(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyEl
         .child(button("gs2-del-ok", crate::t!("gs2.delete_server"), BtnKind::Critical).when(disabled, |button| button.opacity(0.5)).on_click(cx.listener(move |a, _, window, cx| {
             if disabled || !owns_server(a, guild) || super::flag(guild, "delete-pending").unwrap_or(false) { return; }
             let typed = super::value(guild, "delete-name", cx).unwrap_or_default();
-            let current_name = a.guilds.iter().find(|g| g.id == guild).map(|g| g.name.as_ref()).unwrap_or_default();
+            let current_name = a.store.guilds.iter().find(|g| g.id == guild).map(|g| g.name.as_ref()).unwrap_or_default();
             if !confirmed(&typed, current_name) {
                 super::set_flag(guild, "delete-error", true);
                 cx.notify();
@@ -145,7 +145,7 @@ pub fn modal(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyEl
                             if crate::ui::modals::server_settings::with_state(|s| s.guild == guild) == Some(true) {
                                 crate::actions::close_modal();
                             }
-                            if a.guilds.iter().any(|g| g.id == guild) {
+                            if a.store.guilds.iter().any(|g| g.id == guild) {
                                 a.handle_event(crate::backend::AppEvent::GuildDelete(guild), cx);
                             }
                         }

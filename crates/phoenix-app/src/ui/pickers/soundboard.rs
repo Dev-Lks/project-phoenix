@@ -70,7 +70,7 @@ pub fn has_new_sounds(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
     }
     let Some(seen) = app.nav.sounds_seen.get(&g).copied() else { return false };
     match cx.global::<Pickers>().soundboard.guild_sounds.get(&g) {
-        Some(sounds) => sounds.iter().any(|s| is_new_sound(s, seen, app.me.id)),
+        Some(sounds) => sounds.iter().any(|s| is_new_sound(s, seen, app.store.me.id)),
         None => {
             if BADGE_REQUESTED.with(|r| r.borrow_mut().insert(g)) {
                 app.backend.request_soundboard_sounds(vec![g]);
@@ -111,7 +111,7 @@ pub fn disabled(app: &PhoenixApp) -> bool {
 }
 
 pub fn disabled_reason(app: &PhoenixApp) -> Option<SharedString> {
-    let f = crate::ui::voice_panel::flags(app.me.id);
+    let f = crate::ui::voice_panel::flags(app.store.me.id);
     if app.vc.deafened || f.server_deaf {
         Some(crate::t!("soundboard.disabled_deaf"))
     } else if f.server_mute {
@@ -194,7 +194,7 @@ pub fn refresh(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 fn voice_guild(app: &PhoenixApp) -> Option<Id> {
-    app.vc.voice_channel.and_then(|c| app.channels.get(&c)).and_then(|c| c.guild)
+    app.vc.voice_channel.and_then(|c| app.store.channels.get(&c)).and_then(|c| c.guild)
 }
 
 pub(crate) fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
@@ -225,7 +225,7 @@ pub(crate) fn ensure_loaded(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
         .detach();
     }
     if need_guilds {
-        let guild_ids: Vec<Id> = app.guilds.iter().map(|g| g.id).collect();
+        let guild_ids: Vec<Id> = app.store.guilds.iter().map(|g| g.id).collect();
         if !guild_ids.is_empty() {
             app.backend.request_soundboard_sounds(guild_ids);
         }
@@ -258,7 +258,7 @@ pub fn build_sections(app: &PhoenixApp, i: &Inputs) -> Vec<Section> {
     let Inputs { guild_sounds, defaults, top, favorites, played, nitro, query } = *i;
     let vg = voice_guild(app);
     let mut known: HashMap<Id, SoundboardSound> = HashMap::new();
-    for g in &app.guilds {
+    for g in &app.store.guilds {
         for s in guild_sounds.get(&g.id).into_iter().flatten() {
             known.insert(s.id, s.clone());
         }
@@ -270,7 +270,7 @@ pub fn build_sections(app: &PhoenixApp, i: &Inputs) -> Vec<Section> {
     if !q.is_empty() {
         let mut hits: Vec<SoundboardSound> = Vec::new();
         let mut seen = HashSet::new();
-        let order = app.guilds.iter().flat_map(|g| guild_sounds.get(&g.id).into_iter().flatten()).chain(defaults.iter());
+        let order = app.store.guilds.iter().flat_map(|g| guild_sounds.get(&g.id).into_iter().flatten()).chain(defaults.iter());
         for s in order {
             if s.name.as_ref().is_some_and(|n| n.to_lowercase().contains(&q)) && seen.insert(s.id) {
                 hits.push(s.clone());
@@ -283,7 +283,7 @@ pub fn build_sections(app: &PhoenixApp, i: &Inputs) -> Vec<Section> {
         let mine = guild_sounds.get(&g).cloned().unwrap_or_default();
         let picks: Vec<SoundboardSound> = top.iter().take(3).filter_map(|id| mine.iter().find(|s| s.id == *id).cloned()).collect();
         if !picks.is_empty() {
-            let name = app.guilds.iter().find(|x| x.id == g).map(|x| x.name.clone()).unwrap_or_default();
+            let name = app.store.guilds.iter().find(|x| x.id == g).map(|x| x.name.clone()).unwrap_or_default();
             out.push(Section { kind: Kind::Top(name), key: "top".into(), sounds: picks, locked: false });
         }
     }
@@ -306,7 +306,7 @@ pub fn build_sections(app: &PhoenixApp, i: &Inputs) -> Vec<Section> {
     if !nitro && let Some(d) = default_section.clone() {
         out.push(d);
     }
-    for g in &app.guilds {
+    for g in &app.store.guilds {
         if Some(g.id) == vg {
             continue;
         }
@@ -381,7 +381,7 @@ fn active_section(st: &SoundboardState) -> usize {
 }
 
 fn guild_of(app: &PhoenixApp, g: Id) -> Option<&crate::model::Guild> {
-    app.guilds.iter().find(|x| x.id == g)
+    app.store.guilds.iter().find(|x| x.id == g)
 }
 
 fn guild_icon(app: &PhoenixApp, g: Id, size: f32) -> AnyElement {

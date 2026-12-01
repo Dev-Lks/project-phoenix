@@ -23,8 +23,8 @@ pub fn article(id: &str) -> String {
 
 pub fn active(app: &PhoenixApp) -> bool {
     let Some(ch) = app.vc.voice_channel else { return false };
-    let Some(chan) = app.channels.get(&ch) else { return false };
-    let suppressed = chan.kind == ChannelKind::Stage && crate::ui::voice_panel::flags(app.me.id).suppress;
+    let Some(chan) = app.store.channels.get(&ch) else { return false };
+    let suppressed = chan.kind == ChannelKind::Stage && crate::ui::voice_panel::flags(app.store.me.id).suppress;
     app.voice.status == VoiceStatus::Connected
         && !app.voice.input_detected_once
         && crate::voice::prefs::prefs().lock().input_mode == InputMode::VoiceActivity
@@ -163,7 +163,7 @@ mod tests {
             .update(cx, |app, _, cx| {
                 app.apply_ready(ready, cx);
                 super::reset_dismissed();
-                let voice = app.guilds.iter().find_map(|g| app.guild_channels.get(&g.id)?.iter().copied().find(|c| app.channels[c].kind == ChannelKind::Voice)).unwrap();
+                let voice = app.store.guilds.iter().find_map(|g| app.store.guild_channels.get(&g.id)?.iter().copied().find(|c| app.store.channels[c].kind == ChannelKind::Voice)).unwrap();
                 app.vc.voice_channel = Some(voice);
                 app.vc.mic_muted = false;
                 app.voice.apply(VoiceUiEvent::Status(VoiceStatus::Connected));

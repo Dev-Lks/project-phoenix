@@ -191,18 +191,18 @@ pub fn save_edit(e: &Edit, g: &Value, description: Option<String>) -> SafetyEdit
 }
 
 fn perms(app: &PhoenixApp, guild: Id) -> (bool, bool) {
-    let owner = app.guilds.iter().any(|g| g.id == guild && g.owner == Some(app.me.id));
+    let owner = app.store.guilds.iter().any(|g| g.id == guild && g.owner == Some(app.store.me.id));
     let p = app.backend.guild_permissions(guild);
     let admin = owner || crate::ui::inbox::has_perm(p, crate::ui::inbox::ADMINISTRATOR);
     (admin, admin || crate::ui::inbox::has_perm(p, 1 << 5))
 }
 
 fn text_channels(app: &PhoenixApp, guild: Id) -> Vec<(String, SharedString)> {
-    app.guild_channels
+    app.store.guild_channels
         .get(&guild)
         .map(|l| {
             l.iter()
-                .filter_map(|id| app.channels.get(id).filter(|c| c.kind == ChannelKind::Text).map(|c| (id.0.to_string(), SharedString::from(format!("#{}", c.name)))))
+                .filter_map(|id| app.store.channels.get(id).filter(|c| c.kind == ChannelKind::Text).map(|c| (id.0.to_string(), SharedString::from(format!("#{}", c.name)))))
                 .collect()
         })
         .unwrap_or_default()
@@ -409,14 +409,14 @@ pub fn admin_server_offer(community: bool, members: u32, eligible: bool, joined:
 }
 
 fn admin_offer(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>) -> bool {
-    let members = app.guilds.iter().find(|x| x.id == guild).and_then(|x| x.member_count).unwrap_or(0);
+    let members = app.store.guilds.iter().find(|x| x.id == guild).and_then(|x| x.member_count).unwrap_or(0);
     if !has(g, "COMMUNITY") || members < 1000 {
         return false;
     }
     let eligible = fetch(app, guild, ServerCall::AdminServerEligibility { guild: sf(guild) }, cx)
         .and_then(|v| v.get("eligible_for_admin_server").and_then(Value::as_bool))
         .unwrap_or(false);
-    admin_server_offer(true, members, eligible, app.guilds.iter().any(|x| x.id == ADMIN_SERVER))
+    admin_server_offer(true, members, eligible, app.store.guilds.iter().any(|x| x.id == ADMIN_SERVER))
 }
 
 fn banner(app: &PhoenixApp, guild: Id, g: &Value, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {

@@ -559,7 +559,7 @@ pub fn features(v: &Value) -> Vec<String> {
 }
 
 pub fn channel_label(app: &PhoenixApp, ch: Option<Id>) -> SharedString {
-    match ch.and_then(|i| app.channels.get(&i)) {
+    match ch.and_then(|i| app.store.channels.get(&i)) {
         Some(c) => format!("#{}", c.name).into(),
         None => crate::t!("gs2.no_channel"),
     }

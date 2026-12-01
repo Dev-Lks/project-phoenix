@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub fn call_card(app: &PhoenixApp, _channel: Id, user: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let u = app.users.get(&user);
+    let u = app.store.users.get(&user);
     let body = div()
         .flex()
         .flex_col()

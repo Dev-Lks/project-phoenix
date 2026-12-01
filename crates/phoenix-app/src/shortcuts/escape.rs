@@ -145,7 +145,7 @@ impl PhoenixApp {
     }
 
     fn channel_unread(&self, id: Id) -> bool {
-        self.channels.get(&id).is_some_and(|c| c.unread || c.mentions > 0)
+        self.store.channels.get(&id).is_some_and(|c| c.unread || c.mentions > 0)
     }
 
     fn escape_ack(&mut self, cx: &mut Context<Self>) -> bool {
@@ -156,7 +156,7 @@ impl PhoenixApp {
         if !self.channel_unread(ch) {
             return detached;
         }
-        if let Some(c) = self.channels.get_mut(&ch) {
+        if let Some(c) = self.store.channels.get_mut(&ch) {
             c.unread = false;
             c.mentions = 0;
         }
@@ -173,11 +173,11 @@ impl PhoenixApp {
     }
 
     pub fn guild_has_unread(&self, g: Id) -> bool {
-        self.guild_channels
+        self.store.guild_channels
             .get(&g)
             .into_iter()
             .flatten()
-            .filter_map(|id| self.channels.get(id))
+            .filter_map(|id| self.store.channels.get(id))
             .any(|c| (c.unread && !c.muted) || c.mentions > 0)
     }
 

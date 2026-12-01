@@ -34,10 +34,10 @@ pub fn spam_tab_label(n: usize) -> SharedString {
 pub fn render(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let spam = app.nav.requests_spam_tab;
     let source = if spam { app.nav.spam_requests.clone() } else { app.nav.message_requests.clone() };
-    let present: Vec<Id> = source.into_iter().filter(|c| app.channels.contains_key(c)).collect();
+    let present: Vec<Id> = source.into_iter().filter(|c| app.store.channels.contains_key(c)).collect();
     let ids = sorted(&present, |c| app.backend.channel_last_message(c));
     for ch in &ids {
-        if let Some(u) = app.channels.get(ch).and_then(|c| c.voice_users.first().copied()) {
+        if let Some(u) = app.store.channels.get(ch).and_then(|c| c.voice_users.first().copied()) {
             crate::ui::dm_profile_panel::ensure_profile(app, u, cx);
         }
     }
@@ -106,7 +106,7 @@ fn header(app: &PhoenixApp, spam: bool, cx: &mut Context<PhoenixApp>) -> impl In
             }))
             .child(label)
     };
-    let spam_n = app.nav.spam_requests.iter().filter(|c| app.channels.contains_key(c)).count();
+    let spam_n = app.nav.spam_requests.iter().filter(|c| app.store.channels.contains_key(c)).count();
     div()
         .h(px(m::HEADER_H))
         .flex_none()
@@ -161,8 +161,8 @@ fn empty(spam: bool) -> impl IntoElement {
 }
 
 fn row(app: &PhoenixApp, ch: Id, first: bool, spam: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let uid = app.channels.get(&ch).and_then(|c| c.voice_users.first().copied());
-    let u = uid.and_then(|id| app.users.get(&id));
+    let uid = app.store.channels.get(&ch).and_then(|c| c.voice_users.first().copied());
+    let u = uid.and_then(|id| app.store.users.get(&id));
     let nick = uid.and_then(|id| app.nav.relationship(id)).and_then(|r| r.nickname.clone());
     let name = nick.or_else(|| u.map(|u| u.display_name.clone())).unwrap_or_default();
     let username = u.map(|u| u.name.clone()).unwrap_or_default();
@@ -176,7 +176,7 @@ fn row(app: &PhoenixApp, ch: Id, first: bool, spam: bool, cx: &mut Context<Phoen
     let mutual_line = if mutual.is_empty() {
         div().pt(z(4.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("requests.no_mutual")).into_any_element()
     } else {
-        let icons = mutual.iter().filter_map(|g| app.guilds.iter().find(|x| x.id == *g)).take(3).map(|g| crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 16.));
+        let icons = mutual.iter().filter_map(|g| app.store.guilds.iter().find(|x| x.id == *g)).take(3).map(|g| crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 16.));
         let label = if mutual.len() == 1 { crate::t!("requests.mutual_one", n = 1) } else { crate::t!("requests.mutual_n", n = mutual.len()) };
         div()
             .pt(z(4.))

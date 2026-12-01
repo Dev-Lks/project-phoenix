@@ -99,11 +99,11 @@ fn main() -> anyhow::Result<()> {
                         s.confirm_logout = p == "logout";
                     }
                 } else if scene == "leave" {
-                    if let Some(g) = app.guilds.first().map(|g| g.id) {
+                    if let Some(g) = app.store.guilds.first().map(|g| g.id) {
                         app.show_overlay(phoenix_app::ui::home::data::Overlay::LeaveGuild(g), cx);
                     }
                 } else if scene == "delete" {
-                    let pick = app.messages.iter().find_map(|(ch, m)| m.msgs.last().map(|x| (*ch, x.id)));
+                    let pick = app.store.messages.iter().find_map(|(ch, m)| m.msgs.last().map(|x| (*ch, x.id)));
                     if let Some((ch, id)) = pick {
                         app.select_channel(ch, cx);
                         app.chat.confirm_delete = Some((ch, id));

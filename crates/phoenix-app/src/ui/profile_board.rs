@@ -48,7 +48,7 @@ pub fn get(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> Board {
     fill(cx, user, app.backend.game_widgets(user), |b, v: Vec<GameWidget>| b.games = v);
     fill(cx, user, app.backend.recent_activity(user), |b, v| b.recent = v);
     fill(cx, user, app.backend.wishlist(user), |b, v| b.wishlist = v);
-    if user != app.me.id {
+    if user != app.store.me.id {
         fill(cx, user, app.backend.wishlist_acked(user), |b, v| b.wishlist_acked = v);
     }
     Board::default()
@@ -56,7 +56,7 @@ pub fn get(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> Board {
 
 pub fn ack_wishlist(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) {
     let s = cx.default_global::<Store>();
-    if user == app.me.id || s.0.get(&user).is_none_or(|b| b.new_wishlist_items() == 0) || !s.1.insert(user) {
+    if user == app.store.me.id || s.0.get(&user).is_none_or(|b| b.new_wishlist_items() == 0) || !s.1.insert(user) {
         return;
     }
     let fut = app.backend.guarded_write(crate::actions::guard::GuardedWrite::profile_read_state_ack(user.0));

@@ -35,7 +35,7 @@ pub fn local_copy(app: &PhoenixApp, channel: Id, nonce: u64, content: &str, repl
     Message {
         id: Id(nonce),
         channel,
-        author: app.me.id,
+        author: app.store.me.id,
         timestamp: (phoenix_api::models::Snowflake(nonce).timestamp_ms() / 1000) as i64,
         content: content.to_owned().into(),
         reply_to: reply.map(|r| r.0),
@@ -126,7 +126,7 @@ impl PhoenixApp {
 
     pub(crate) fn take_echo(&mut self, m: &Message, cx: &mut Context<Self>) -> bool {
         let Some(nonce) = m.nonce else { return false };
-        if m.author != self.me.id {
+        if m.author != self.store.me.id {
             return false;
         }
         if DISCARDED.with(|d| d.borrow().contains(&nonce)) {
@@ -141,10 +141,10 @@ impl PhoenixApp {
             return false;
         };
         PAYLOADS.with(|p| p.borrow_mut().remove(&nonce));
-        let Some(mut entry) = self.messages.remove(&ch) else { return false };
+        let Some(mut entry) = self.store.messages.remove(&ch) else { return false };
         entry.rendered[ix] = self.render_msg(m, ix.checked_sub(1).map(|p| &entry.msgs[p]));
         entry.msgs[ix] = m.clone();
-        self.messages.insert(ch, entry);
+        self.store.messages.insert(ch, entry);
         super::welcome::record_message(self, m);
         if self.sel.channel == Some(ch) {
             super::rows::refresh(&self.lists.message_list, ix + 1);
@@ -154,7 +154,7 @@ impl PhoenixApp {
     }
 
     fn set_send_state(&mut self, ch: Id, id: Id, state: SendState, cx: &mut Context<Self>) -> Option<usize> {
-        let mut entry = self.messages.remove(&ch)?;
+        let mut entry = self.store.messages.remove(&ch)?;
         let ix = entry.index_of(id);
         if let Some(ix) = ix {
             entry.msgs[ix].send_state = state;
@@ -163,7 +163,7 @@ impl PhoenixApp {
                 super::rows::refresh(&self.lists.message_list, ix + 1);
             }
         }
-        self.messages.insert(ch, entry);
+        self.store.messages.insert(ch, entry);
         cx.notify();
         ix
     }
@@ -176,7 +176,7 @@ impl PhoenixApp {
     }
 
     fn insert_system_notice(&mut self, ch: Id, at: usize, nonce: u64, cx: &mut Context<Self>) {
-        self.users.entry(SYSTEM_BOT).or_insert_with(|| User {
+        self.store.users.entry(SYSTEM_BOT).or_insert_with(|| User {
             id: SYSTEM_BOT,
             name: "clyde".into(),
             display_name: "Clyde".into(),
@@ -199,12 +199,12 @@ impl PhoenixApp {
             flags: FLAG_EPHEMERAL,
             ..Default::default()
         };
-        let Some(mut entry) = self.messages.remove(&ch) else { return };
+        let Some(mut entry) = self.store.messages.remove(&ch) else { return };
         let at = at.min(entry.msgs.len());
         let r = self.render_msg(&notice, at.checked_sub(1).map(|p| &entry.msgs[p]));
         entry.msgs.insert(at, notice);
         entry.rendered.insert(at, r);
-        self.messages.insert(ch, entry);
+        self.store.messages.insert(ch, entry);
         if self.sel.channel == Some(ch) {
             super::rows::insert(&self.lists.message_list, at + 1, 1);
         }
@@ -220,11 +220,11 @@ impl PhoenixApp {
     }
 
     pub fn discard_local(&mut self, ch: Id, id: Id, cx: &mut Context<Self>) {
-        let local = self.messages.get(&ch).and_then(|e| e.index_of(id).map(|i| &e.msgs[i])).is_some_and(is_local);
+        let local = self.store.messages.get(&ch).and_then(|e| e.index_of(id).map(|i| &e.msgs[i])).is_some_and(is_local);
         if !local {
             return;
         }
-        let sending = self.messages.get(&ch).and_then(|e| e.index_of(id).map(|i| &e.msgs[i])).filter(|m| m.send_state == SendState::Sending).and_then(|m| m.nonce);
+        let sending = self.store.messages.get(&ch).and_then(|e| e.index_of(id).map(|i| &e.msgs[i])).filter(|m| m.send_state == SendState::Sending).and_then(|m| m.nonce);
         if let Some(nonce) = sending
             && PAYLOADS.with(|p| p.borrow().contains_key(&nonce))
         {

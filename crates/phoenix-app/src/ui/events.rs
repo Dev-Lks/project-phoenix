@@ -351,8 +351,8 @@ fn save_ics(text: String, cx: &mut App) {
 fn event_menu(app: &PhoenixApp, guild: Id, e: &GuildEvent) -> Vec<crate::ui::context_menu::MenuItem> {
     use crate::ui::context_menu::MenuItem;
     let id = e.id;
-    let guild_name = app.guilds.iter().find(|g| g.id == guild).map(|g| g.name.to_string()).unwrap_or_default();
-    let channel_name = e.channel.and_then(|c| app.channels.get(&c)).map(|c| c.name.to_string());
+    let guild_name = app.store.guilds.iter().find(|g| g.id == guild).map(|g| g.name.to_string()).unwrap_or_default();
+    let channel_name = e.channel.and_then(|c| app.store.channels.get(&c)).map(|c| c.name.to_string());
     let location = event_location(e, &guild_name, channel_name.as_deref());
     let mut items = Vec::new();
     if e.status != 2 {
@@ -428,7 +428,7 @@ pub fn join_label(joined: bool, can_join: bool, stage: bool) -> JoinLabel {
 
 fn event_channel(app: &PhoenixApp, e: &GuildEvent) -> Option<(Id, bool)> {
     let ch = e.channel?;
-    match app.channels.get(&ch)?.kind {
+    match app.store.channels.get(&ch)?.kind {
         crate::model::ChannelKind::Voice => Some((ch, false)),
         crate::model::ChannelKind::Stage => Some((ch, true)),
         _ => None,
@@ -501,14 +501,14 @@ fn actions(app: &PhoenixApp, guild: Id, e: &GuildEvent, st: Option<(&Events, &En
 }
 
 fn place(app: &PhoenixApp, e: &GuildEvent) -> (&'static str, String) {
-    let ch_kind = e.channel.and_then(|ch| app.channels.get(&ch)).map(|ch| ch.kind);
+    let ch_kind = e.channel.and_then(|ch| app.store.channels.get(&ch)).map(|ch| ch.kind);
     let icon = match ch_kind {
         Some(crate::model::ChannelKind::Voice) => "speaker",
         Some(crate::model::ChannelKind::Stage) => "stage",
         _ if e.location.is_some() => "event/location",
         _ => "calendar",
     };
-    let name = e.location.clone().or_else(|| e.channel.and_then(|ch| app.channels.get(&ch)).map(|ch| ch.name.to_string())).unwrap_or_default();
+    let name = e.location.clone().or_else(|| e.channel.and_then(|ch| app.store.channels.get(&ch)).map(|ch| ch.name.to_string())).unwrap_or_default();
     (icon, name)
 }
 
@@ -761,10 +761,10 @@ fn body_sm(text: impl Into<SharedString>) -> gpui::Div {
 }
 
 fn info_panel(app: &PhoenixApp, ev: &GuildEvent, guild: Id, ent: &Entity<PhoenixApp>) -> gpui::Div {
-    let g = app.guilds.iter().find(|g| g.id == guild);
+    let g = app.store.guilds.iter().find(|g| g.id == guild);
     let (loc_icon, place) = place(app, ev);
     let count = ev.user_count;
-    let creator = ev.creator.and_then(|u| app.users.get(&u));
+    let creator = ev.creator.and_then(|u| app.store.users.get(&u));
     let mut body = div().pt(z(8.)).pb(z(24.)).flex().flex_col();
     if let Some(g) = g {
         let icon = div().size(z(20.)).rounded_full().overflow_hidden().child(crate::ui::invite::guild_icon(Some(&g.icon), &g.name, f32::from(z(20.)))).into_any_element();

@@ -74,7 +74,7 @@ pub fn prepare(s: &mut CustomStatus, mk: &mut dyn FnMut(SharedString, &str, bool
 }
 
 fn preview(app: &PhoenixApp, text: &str, emoji: Option<&StatusEmoji>) -> AnyElement {
-    let i = info(app, app.me.id, None);
+    let i = info(app, app.store.me.id, None);
     let bubble = div()
         .absolute()
         .left(z(105.))
@@ -278,7 +278,7 @@ impl PhoenixApp {
         let emoji = self
             .people
             .activities
-            .get(&self.me.id)
+            .get(&self.store.me.id)
             .and_then(|a| a.iter().find(|x| x.kind == crate::presence::ActivityKind::Custom))
             .and_then(|a| a.emoji.as_deref())
             .and_then(StatusEmoji::from_token);

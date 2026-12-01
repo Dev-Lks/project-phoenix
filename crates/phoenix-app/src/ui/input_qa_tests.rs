@@ -23,9 +23,9 @@ fn setup(cx: &mut TestAppContext) -> Qa {
     window
         .update(cx, |app, _, cx| {
             app.apply_ready(ready, cx);
-            let g = app.guilds[0].id;
+            let g = app.store.guilds[0].id;
             app.select_guild(Some(g), cx);
-            let first = app.guild_channels[&g].iter().copied().find(|c| app.channels[c].kind == ChannelKind::Text).unwrap();
+            let first = app.store.guild_channels[&g].iter().copied().find(|c| app.store.channels[c].kind == ChannelKind::Text).unwrap();
             app.select_channel(first, cx);
         })
         .unwrap();
@@ -90,7 +90,7 @@ fn clicking_a_channel_row_opens_that_channel(cx: &mut TestAppContext) {
     let mut qa = setup(cx);
     let target = qa.read(|a| {
         a.lists.sidebar_rows.iter().enumerate().find_map(|(i, r)| match r {
-            SidebarRow::Channel(c) if Some(*c) != a.sel.channel && a.channels.get(c).is_some_and(|ch| ch.kind == ChannelKind::Text) => {
+            SidebarRow::Channel(c) if Some(*c) != a.sel.channel && a.store.channels.get(c).is_some_and(|ch| ch.kind == ChannelKind::Text) => {
                 a.lists.sidebar_list.bounds_for_item(i + 1).map(|b| (*c, b))
             }
             _ => None,

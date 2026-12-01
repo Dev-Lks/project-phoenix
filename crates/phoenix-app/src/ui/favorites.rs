@@ -104,7 +104,7 @@ pub fn nickname(app: &PhoenixApp, channel: Id) -> Option<SharedString> {
     if !app.side.favorites_view {
         return None;
     }
-    app.channels.get(&channel)?.guild?;
+    app.store.channels.get(&channel)?.guild?;
     data(app).nickname(channel.0).map(|n| SharedString::from(n.to_owned()))
 }
 
@@ -138,7 +138,7 @@ pub fn wire_type(ch: &Channel, group_dm: bool) -> u32 {
 }
 
 fn channel_type(app: &PhoenixApp, id: Id) -> Option<u32> {
-    if let Some(ch) = app.channels.get(&id) {
+    if let Some(ch) = app.store.channels.get(&id) {
         return Some(wire_type(ch, crate::ui::dm_profile_panel::is_group_dm(app, id)));
     }
     app.nav.find_thread(id).map(|_| 11)
@@ -154,7 +154,7 @@ fn known(app: &PhoenixApp, id: u64) -> Known {
 pub fn voice_users(app: &PhoenixApp) -> Vec<Id> {
     let mut out = Vec::new();
     for id in data(app).favorite_channels.keys() {
-        if let Some(ch) = app.channels.get(&Id(*id)).filter(|c| c.kind == ChannelKind::Voice) {
+        if let Some(ch) = app.store.channels.get(&Id(*id)).filter(|c| c.kind == ChannelKind::Voice) {
             for u in &ch.voice_users {
                 if !out.contains(u) {
                     out.push(*u);
@@ -169,7 +169,7 @@ pub fn badge(app: &PhoenixApp) -> (bool, u32) {
     let mut unread = false;
     let mut mentions = 0;
     for id in data(app).favorite_channels.keys() {
-        if let Some(ch) = app.channels.get(&Id(*id)) {
+        if let Some(ch) = app.store.channels.get(&Id(*id)) {
             unread |= ch.unread && !ch.muted;
             mentions += ch.mentions;
         }
@@ -181,7 +181,7 @@ pub fn rows(app: &mut PhoenixApp) -> Vec<SidebarRow> {
     let fav = data(app).clone();
     for (id, name) in fav.categories() {
         let cid = Id(id);
-        let entry = app.channels.entry(cid).or_insert_with(|| category(cid));
+        let entry = app.store.channels.entry(cid).or_insert_with(|| category(cid));
         entry.name = SharedString::from(name.to_owned());
         if fav.get(id).is_some_and(|f| f.collapsed) && !app.side.favorites_seeded.contains(&cid) {
             app.side.collapsed.insert(cid);
@@ -199,7 +199,7 @@ pub fn rows(app: &mut PhoenixApp) -> Vec<SidebarRow> {
             }
             Row::Channel(id) => {
                 let id = Id(id);
-                let ch = app.channels.get(&id);
+                let ch = app.store.channels.get(&id);
                 let selected = app.sel.channel == Some(id);
                 let keep = !collapsed || selected || ch.is_some_and(|c| (c.unread && !c.muted) || !c.voice_users.is_empty());
                 if keep {
@@ -215,7 +215,7 @@ pub fn open(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     app.side.favorites_view = true;
     let fav = data(app).clone();
     let first = fav.rows(|id| channel_type(app, Id(id))).into_iter().find_map(|r| match r {
-        Row::Channel(id) => app.channels.get(&Id(id)).filter(|c| !matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage)).map(|c| c.id),
+        Row::Channel(id) => app.store.channels.get(&Id(id)).filter(|c| !matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage)).map(|c| c.id),
         Row::Category(_) => None,
     });
     let target = app.side.favorites_last.filter(|c| fav.is_favorite(c.0)).or(first);

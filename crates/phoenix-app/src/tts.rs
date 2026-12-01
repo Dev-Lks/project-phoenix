@@ -300,14 +300,14 @@ fn author_name(app: &PhoenixApp, m: &Message, guild: Option<Id>) -> String {
     m.author_nick
         .clone()
         .or_else(|| app.member_nick_in(guild, m.author))
-        .or_else(|| app.users.get(&m.author).map(|u| u.display_name.clone()))
+        .or_else(|| app.store.users.get(&m.author).map(|u| u.display_name.clone()))
         .map(|s| s.to_string())
         .unwrap_or_default()
 }
 
 fn reply_name(app: &PhoenixApp, m: &Message, guild: Option<Id>) -> Option<String> {
     let (uid, nick, _) = m.reply_preview.as_ref()?;
-    nick.clone().or_else(|| app.member_nick_in(guild, *uid)).or_else(|| app.users.get(uid).map(|u| u.display_name.clone())).map(|s| s.to_string())
+    nick.clone().or_else(|| app.member_nick_in(guild, *uid)).or_else(|| app.store.users.get(uid).map(|u| u.display_name.clone())).map(|s| s.to_string())
 }
 
 fn in_view(app: &PhoenixApp, channel: Id) -> bool {
@@ -319,12 +319,12 @@ pub fn on_message(app: &PhoenixApp, m: &Message) {
         return;
     }
     let ch = m.channel;
-    let Some(guild) = app.channels.get(&ch).or_else(|| app.nav.find_thread(ch)).map(|c| c.guild) else { return };
+    let Some(guild) = app.store.channels.get(&ch).or_else(|| app.nav.find_thread(ch)).map(|c| c.guild) else { return };
     let gate = Gate {
         enable_tts: app.prefs.synced.flag("tts"),
         read_all: app.prefs.local.pick("read-all", 2),
         in_view: in_view(app, ch),
-        own: m.author == app.me.id,
+        own: m.author == app.store.me.id,
         tts_flag: m.tts,
         self_deaf: app.vc.deafened,
         blocked: app.nav.is_blocked(m.author) || app.nav.is_ignored(m.author),
@@ -345,8 +345,8 @@ pub fn on_message(app: &PhoenixApp, m: &Message) {
 }
 
 pub fn speak_message(app: &PhoenixApp, channel: Id, msg: Id) {
-    let Some(m) = app.messages.get(&channel).and_then(|e| e.index_of(msg).map(|i| e.msgs[i].clone())) else { return };
-    let guild = app.channels.get(&channel).or_else(|| app.nav.find_thread(channel)).and_then(|c| c.guild);
+    let Some(m) = app.store.messages.get(&channel).and_then(|e| e.index_of(msg).map(|i| e.msgs[i].clone())) else { return };
+    let guild = app.store.channels.get(&channel).or_else(|| app.nav.find_thread(channel)).and_then(|c| c.guild);
     let r = app.resolver_with_sounds(&[], channel);
     let text = utterance(&m.content, &author_name(app, &m, guild), reply_name(app, &m, guild).as_deref(), &r);
     speak(shorten(&text, None), true, Some((channel, msg)));
@@ -389,7 +389,7 @@ pub fn sync(app: &PhoenixApp) {
 }
 
 pub fn can_use_command(app: &PhoenixApp, channel: Id) -> bool {
-    let guild = app.channels.get(&channel).or_else(|| app.nav.find_thread(channel)).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&channel).or_else(|| app.nav.find_thread(channel)).and_then(|c| c.guild);
     guild.is_some() && app.prefs.synced.flag("tts") && crate::actions::has(app, guild, SEND_TTS_MESSAGES)
 }
 

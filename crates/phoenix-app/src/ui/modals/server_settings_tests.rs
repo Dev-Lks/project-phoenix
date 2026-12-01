@@ -22,7 +22,7 @@ fn member_without_permissions_gets_no_server_settings(cx: &mut gpui::TestAppCont
         app.open_server_settings(guild, profile, cx);
         assert!(with_modal(|m| m.is_none()));
 
-        app.guilds[0].owner = Some(app.me.id);
+        app.store.guilds[0].owner = Some(app.store.me.id);
         assert_eq!(available_section(app, guild, profile), Some(profile));
         app.open_server_settings(guild, profile, cx);
         assert!(with_modal(|m| matches!(m, Some(Modal::ServerSettings(s)) if s.guild == guild)));

@@ -55,9 +55,9 @@ pub fn build_rows(app: &mut PhoenixApp) {
         None => {
             let (reqs, spam) = (&app.nav.message_requests, &app.nav.spam_requests);
             let rows: Vec<SidebarRow> =
-                app.dms.iter().copied()
+                app.store.dms.iter().copied()
                     .filter(|id| !reqs.contains(id) && !spam.contains(id))
-                    .filter(|id| app.channels.get(id).is_some_and(|channel| channel.guild.is_none()))
+                    .filter(|id| app.store.channels.get(id).is_some_and(|channel| channel.guild.is_none()))
                     .map(SidebarRow::Channel)
                     .collect();
             let mut rows = rows;
@@ -66,11 +66,11 @@ pub fn build_rows(app: &mut PhoenixApp) {
         }
         Some(g) => {
             let hide_muted = app.nav.hide_muted.contains(&g);
-            let ids = app.guild_channels.get(&g).cloned().unwrap_or_default();
+            let ids = app.store.guild_channels.get(&g).cloned().unwrap_or_default();
             let mut current_cat: Option<Id> = None;
             let mut rows = Vec::with_capacity(ids.len());
             for id in ids {
-                let Some(ch) = app.channels.get(&id) else { continue };
+                let Some(ch) = app.store.channels.get(&id) else { continue };
                 if ch.kind == ChannelKind::Category {
                     current_cat = Some(id);
                     rows.push(SidebarRow::Category(id));
@@ -116,7 +116,7 @@ pub fn build_rows(app: &mut PhoenixApp) {
                 }
             }
             if hide_muted {
-                let ids = app.guild_channels.get(&g).map(Vec::as_slice).unwrap_or_default();
+                let ids = app.store.guild_channels.get(&g).map(Vec::as_slice).unwrap_or_default();
                 let keep: Vec<SidebarRow> = rows
                     .iter()
                     .enumerate()
@@ -124,7 +124,7 @@ pub fn build_rows(app: &mut PhoenixApp) {
                         SidebarRow::Category(cat) => {
                             let kids: Vec<bool> = ids
                                 .iter()
-                                .filter_map(|id| app.channels.get(id))
+                                .filter_map(|id| app.store.channels.get(id))
                                 .filter(|c| c.parent == Some(*cat) && crate::ui::view_as::visible(app, g, c.id))
                                 .map(|c| c.muted)
                                 .collect();
@@ -165,7 +165,7 @@ pub fn voice_sort_key(app: &PhoenixApp, user: Id) -> (bool, String, String) {
 
 pub fn voice_user_name(app: &PhoenixApp, user: Id) -> SharedString {
     app.member_nick(user)
-        .or_else(|| app.users.get(&user).map(|u| u.display_name.clone()))
+        .or_else(|| app.store.users.get(&user).map(|u| u.display_name.clone()))
         .unwrap_or_default()
 }
 
@@ -194,7 +194,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
             let _ = weak.update(cx, |_, cx| cx.notify());
         }
     });
-    crate::ui::a11y::named(div().id("channels-nav"), gpui::Role::Navigation, || match app.sel.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
+    crate::ui::a11y::named(div().id("channels-nav"), gpui::Role::Navigation, || match app.sel.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)) {
         Some(g) => crate::t!("a11y.guild_nav", name = g.name),
         None => crate::t!("a11y.direct_messages"),
     })
@@ -315,7 +315,7 @@ fn header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
     if app.side.favorites_view {
         return favorites_header(app, cx);
     }
-    match app.sel.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
+    match app.sel.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)) {
         None => div()
             .h(px(m::HEADER_H + 1.))
             .flex_none()
@@ -537,7 +537,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
 }
 
 fn category_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElement {
-    let ch = &app.channels[&id];
+    let ch = &app.store.channels[&id];
     let collapsed = app.side.collapsed.contains(&id);
     let fav_cat = ch.guild == Some(crate::ui::favorites::GUILD);
     let cat_guild = ch.guild;
@@ -618,11 +618,11 @@ fn category_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyEle
 }
 
 fn reorder_slots(app: &PhoenixApp, g: Id) -> Vec<crate::ui::channel_dnd::Slot> {
-    app.guild_channels
+    app.store.guild_channels
         .get(&g)
         .into_iter()
         .flatten()
-        .filter_map(|id| app.channels.get(id))
+        .filter_map(|id| app.store.channels.get(id))
         .map(|c| crate::ui::channel_dnd::Slot { id: c.id, kind: c.kind, parent: c.parent, position: c.position })
         .collect()
 }
@@ -670,7 +670,7 @@ fn reorder_line(after: bool) -> gpui::Div {
 }
 
 fn reorderable(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id, el: AnyElement) -> AnyElement {
-    let Some(ch) = app.channels.get(&id) else { return el };
+    let Some(ch) = app.store.channels.get(&id) else { return el };
     let Some(g) = ch.guild.filter(|g| *g != crate::ui::favorites::GUILD) else { return el };
     if !crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 4) {
         return el;
@@ -714,7 +714,7 @@ fn reorderable(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id, el: AnyEle
 impl PhoenixApp {
     pub fn drop_channel(&mut self, dragged: Id, target: Id, cx: &mut gpui::Context<Self>) {
         cx.notify();
-        let Some(g) = self.channels.get(&target).and_then(|c| c.guild) else { return };
+        let Some(g) = self.store.channels.get(&target).and_then(|c| c.guild) else { return };
         let slots = reorder_slots(self, g);
         if let Some(d) = crate::ui::channel_dnd::category_drop(&slots, dragged, target) {
             self.drop_into_category(g, dragged, d, &slots, cx);
@@ -725,7 +725,7 @@ impl PhoenixApp {
     }
 
     fn drop_into_category(&mut self, g: Id, dragged: Id, d: crate::ui::channel_dnd::CategoryDrop, slots: &[crate::ui::channel_dnd::Slot], cx: &mut gpui::Context<Self>) {
-        let old_parent = self.channels.get(&dragged).and_then(|c| c.parent);
+        let old_parent = self.store.channels.get(&dragged).and_then(|c| c.parent);
         let moved = old_parent != d.parent;
         let perms = |c: Id| self.backend.channel_permissions(c);
         if moved && let Some(cat) = d.parent {
@@ -779,13 +779,13 @@ thread_local! {
 
 pub fn sync_prompt(app: &PhoenixApp, cx: &mut gpui::Context<PhoenixApp>) -> Option<AnyElement> {
     let (channel, category) = SYNC_PROMPT.with(|p| p.borrow().as_ref().map(|p| (p.channel, p.category)))?;
-    let ch = app.channels.get(&channel)?;
+    let ch = app.store.channels.get(&channel)?;
     let channel_name = if crate::ui::channel_dnd::class(ch.kind) == crate::ui::channel_dnd::Class::Text {
         format!("#{}", ch.name)
     } else {
         ch.name.to_string()
     };
-    let category_name = app.channels.get(&category).map(|c| c.name.to_string()).unwrap_or_default();
+    let category_name = app.store.channels.get(&category).map(|c| c.name.to_string()).unwrap_or_default();
     let text = crate::t!("dnd.sync_body", channel = channel_name.as_str(), category = category_name.as_str()).to_string();
     let bold = gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
     let mut ranges = Vec::new();
@@ -820,7 +820,7 @@ fn other_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, r: SidebarRow, ix: u
         SidebarRow::Thread(id) => thread_row(app, entity, id),
         SidebarRow::StageAudience(id) => crate::ui::voice_row::stage_audience(app, id),
         SidebarRow::VoiceUser { user } => {
-            let hidden = app.channels.values().find(|c| c.voice_users.contains(&user) && crate::ui::voice_row::names_hidden(c.id));
+            let hidden = app.store.channels.values().find(|c| c.voice_users.contains(&user) && crate::ui::voice_row::names_hidden(c.id));
             if let Some(ch) = hidden {
                 let mut vu: Vec<((bool, String, String), Id)> =
                     ch.voice_users.iter().map(|u| (voice_sort_key(app, *u), *u)).collect();
@@ -1025,7 +1025,7 @@ pub(crate) fn channel_icon_override(kind: ChannelKind, rules: bool, locked: bool
 }
 
 pub(crate) fn is_rules_channel(app: &PhoenixApp, ch: &crate::model::Channel) -> bool {
-    app.guilds.iter().any(|guild| Some(guild.id) == ch.guild && guild.rules_channel == Some(ch.id))
+    app.store.guilds.iter().any(|guild| Some(guild.id) == ch.guild && guild.rules_channel == Some(ch.id))
 }
 
 fn decorated_icon(kind: ChannelKind, special: Option<&'static str>, color: gpui::Hsla, locked: bool, nsfw: bool, bg: gpui::Hsla, hover: Option<SharedString>) -> AnyElement {
@@ -1124,7 +1124,7 @@ fn user_limit_pill(users: u32, limit: u32) -> AnyElement {
 }
 
 fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElement {
-    let Some(ch) = app.channels.get(&id) else { return div().into_any_element() };
+    let Some(ch) = app.store.channels.get(&id) else { return div().into_any_element() };
     let selected = app.sel.channel == Some(id);
     let is_dm = ch.guild.is_none();
     let connected = !is_dm && app.vc.voice_channel == Some(id);
@@ -1148,7 +1148,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
         match ex.group_icon {
             Some(crate::model::ImageRef::Url(u)) => {
                 let pic = gpui::img(u).size(z(32.)).rounded_full().flex_none();
-                if app.composing.typing.get(&id).is_some_and(|v| v.iter().any(|(who, _)| *who != app.me.id)) {
+                if app.composing.typing.get(&id).is_some_and(|v| v.iter().any(|(who, _)| *who != app.store.me.id)) {
                     crate::ui::typing_cutout(pic, 32. * crate::theme::zoom(), crate::model::Presence::Online).into_any_element()
                 } else {
                     pic.into_any_element()
@@ -1157,7 +1157,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
             _ if !ex.members.is_empty() => {
                 let size = 32. * crate::theme::zoom();
                 let ring = if selected { t(idx::INTERACTIVE_BACKGROUND_SELECTED) } else { c(Palette::BG_TERTIARY) };
-                if app.composing.typing.get(&id).is_some_and(|v| v.iter().any(|(who, _)| *who != app.me.id)) {
+                if app.composing.typing.get(&id).is_some_and(|v| v.iter().any(|(who, _)| *who != app.store.me.id)) {
                     crate::ui::typing_cutout(crate::ui::group_dm::group_avatar(app, id, size, ring), size, crate::model::Presence::Online).into_any_element()
                 } else {
                     crate::ui::group_dm::group_avatar_with_status(app, id, size, ring)
@@ -1175,7 +1175,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
                 .into_any_element(),
         }
     } else if is_dm {
-        let u = ch.voice_users.first().and_then(|u| app.users.get(u));
+        let u = ch.voice_users.first().and_then(|u| app.store.users.get(u));
         let p = ch.voice_users.first().map(|u| app.presence_of(*u)).unwrap_or_default();
         let g = SharedString::from(format!("chrow{}", id.0));
         let deco = crate::ui::avatar_deco::source(u, None);
@@ -1237,13 +1237,13 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
         (is_dm && is_group).then(|| crate::t!("invite.members", n = extra.map(|e| e.recipients + 1).unwrap_or(1)));
     let dm_sub = (is_dm && !is_group).then(|| ch.voice_users.first().and_then(|u| crate::ui::members::dm_sub_text(app, *u, selected))).flatten();
     let dm_tag = (is_dm && !is_group)
-        .then(|| ch.voice_users.first().and_then(|u| app.users.get(u)).and_then(|u| u.tag.clone()))
+        .then(|| ch.voice_users.first().and_then(|u| app.store.users.get(u)).and_then(|u| u.tag.clone()))
         .flatten();
-    let dm_system = is_dm && !is_group && ch.voice_users.first().and_then(|u| app.users.get(u)).is_some_and(crate::model::User::is_system);
+    let dm_system = is_dm && !is_group && ch.voice_users.first().and_then(|u| app.store.users.get(u)).is_some_and(crate::model::User::is_system);
     let group = SharedString::from(format!("chrow{}", id.0));
     let plated = is_dm
         && !is_group
-        && ch.voice_users.first().and_then(|u| app.users.get(u)).is_some_and(|u| u.nameplate.is_some());
+        && ch.voice_users.first().and_then(|u| app.store.users.get(u)).is_some_and(|u| u.nameplate.is_some());
     let wave = (is_dm && !is_group).then(|| crate::ui::wave::row_visible(app, id)).flatten();
     let close = is_dm.then(|| {
         if let Some(name) = wave {
@@ -1455,7 +1455,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
                 .relative()
                 .when_some(
                     (is_dm && !is_group)
-                        .then(|| ch.voice_users.first().and_then(|u| app.users.get(u)))
+                        .then(|| ch.voice_users.first().and_then(|u| app.store.users.get(u)))
                         .flatten()
                         .and_then(|u| {
                             let fade = crate::ui::nameplate::Fade::Measured {
@@ -1514,7 +1514,7 @@ fn channel_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, id: Id) -> AnyElem
                                         .items_center()
                                         .child(
                                             {
-                                                let dm_user = (is_dm && !is_group).then(|| ch.voice_users.first().and_then(|u| app.users.get(u))).flatten();
+                                                let dm_user = (is_dm && !is_group).then(|| ch.voice_users.first().and_then(|u| app.store.users.get(u))).flatten();
                                                 let hovered = crate::ui::avatar_deco::hovered(crate::ui::avatar_deco::hover_key(4, id.0));
                                                 let effect = selected || hovered;
                                                 let motion = if hovered {
@@ -1608,7 +1608,7 @@ fn top_line(e: impl IntoElement, connected: bool) -> AnyElement {
 }
 
 pub fn thread_unread(app: &PhoenixApp, id: Id) -> (bool, u32) {
-    let live = app.channels.get(&id);
+    let live = app.store.channels.get(&id);
     match app.backend.thread_info(id) {
         Some(_) if app.sel.channel == Some(id) => (false, 0),
         Some(i) => (i.unread && !i.member_muted, i.mentions),
@@ -1742,7 +1742,7 @@ fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
         .items_center()
         .gap(z(10.))
         .when_some(
-            crate::ui::nameplate::layer(&app.me, m::USER_PANEL_H, crate::ui::nameplate::Place::Account, false, false),
+            crate::ui::nameplate::layer(&app.store.me, m::USER_PANEL_H, crate::ui::nameplate::Place::Account, false, false),
             |d, l| d.child(l),
         )
         .child(
@@ -1770,11 +1770,11 @@ fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
                 }))
                 .overflow_hidden()
                 .child(crate::ui::avatar_with_status_speaking(
-                    Some(&app.me),
+                    Some(&app.store.me),
                     32.,
                     app.presence,
                     c(Palette::BG_SECONDARY_ALT),
-                    crate::ui::avatar_deco::source(Some(&app.me), Some(crate::ui::avatar_deco::hover_key(3, 0))),
+                    crate::ui::avatar_deco::source(Some(&app.store.me), Some(crate::ui::avatar_deco::hover_key(3, 0))),
                     false,
                     crate::ui::voice_panel::self_speaking_ring(app),
                 ))
@@ -1795,8 +1795,8 @@ fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
                                 .text_color(t(idx::TEXT_STRONG))
                                 .text_ellipsis()
                                 .child(
-                                    crate::fonts::styled_name(div().text_ellipsis(), Some(&app.me), false)
-                                        .child(crate::ui::emoji_text::label(app.me.display_name.clone(), 14.)),
+                                    crate::fonts::styled_name(div().text_ellipsis(), Some(&app.store.me), false)
+                                        .child(crate::ui::emoji_text::label(app.store.me.display_name.clone(), 14.)),
                                 ),
                         )
                         .child(crate::ui::states::hover_roll(crate::ui::states::key("user-panel-roll"), 13. * crate::theme::zoom(), match crate::ui::members::self_sub_text(app) {
@@ -1809,7 +1809,7 @@ fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
                                 .text_ellipsis()
                                 .child(crate::ui::emoji_text::status_label(
                                     {
-                                        let act = app.people.activities.get(&app.me.id).and_then(|v| {
+                                        let act = app.people.activities.get(&app.store.me.id).and_then(|v| {
                                             v.iter().find(|a| a.kind == crate::presence::ActivityKind::Custom)
                                         });
                                         match (&app.people.custom_status, act) {
@@ -1829,7 +1829,7 @@ fn user_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(t(idx::INTERACTIVE_TEXT_DEFAULT))
                             .text_ellipsis()
-                            .child(app.me.name.clone())
+                            .child(app.store.me.name.clone())
                             .into_any_element(),
                         )),
                 ),

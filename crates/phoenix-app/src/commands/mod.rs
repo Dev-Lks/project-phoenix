@@ -21,11 +21,11 @@ pub fn on_resync(app: &mut App, r: Resync, cx: &mut Context<App>) {
     app.apply_ready(r.0, cx);
     app.forums_after_resync();
     crate::ui::quests_page::after_resync();
-    if guild.is_none() || app.guilds.iter().any(|g| Some(g.id) == guild) {
+    if guild.is_none() || app.store.guilds.iter().any(|g| Some(g.id) == guild) {
         app.select_guild(guild, cx);
     }
     if let Some(c) = channel
-        && app.channels.contains_key(&c)
+        && app.store.channels.contains_key(&c)
     {
         app.select_channel(c, cx);
     }
@@ -53,17 +53,17 @@ mod tests {
         window
             .update(cx, |app, _, cx| {
                 app.apply_ready(first, cx);
-                let g = app.guilds[0].id;
+                let g = app.store.guilds[0].id;
                 app.select_guild(Some(g), cx);
-                let ch = app.guild_channels[&g]
+                let ch = app.store.guild_channels[&g]
                     .iter()
                     .copied()
-                    .find(|c| app.channels[c].kind == crate::model::ChannelKind::Text)
+                    .find(|c| app.store.channels[c].kind == crate::model::ChannelKind::Text)
                     .unwrap();
                 app.select_channel(ch, cx);
-                app.guilds.clear();
+                app.store.guilds.clear();
                 on_resync(app, Resync(ready()), cx);
-                assert!(!app.guilds.is_empty());
+                assert!(!app.store.guilds.is_empty());
                 assert_eq!(app.sel.guild, Some(g));
                 assert_eq!(app.sel.channel, Some(ch));
             })
@@ -130,7 +130,7 @@ mod tests {
         window
             .update(cx, |app, _, cx| {
                 app.apply_ready(first, cx);
-                let vc = app.channels.values().find(|c| c.kind == crate::model::ChannelKind::Voice && c.guild.is_some()).map(|c| c.id).unwrap();
+                let vc = app.store.channels.values().find(|c| c.kind == crate::model::ChannelKind::Voice && c.guild.is_some()).map(|c| c.id).unwrap();
                 let user = crate::model::Id(4242);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: Some(vc), user, own: false }, cx);
                 let flags = crate::model::VoiceFlags { self_mute: true, self_deaf: true, ..Default::default() };
@@ -140,11 +140,11 @@ mod tests {
                     c.voice_users.clear();
                 }
                 on_resync(app, Resync(live), cx);
-                assert!(app.channels[&vc].voice_users.contains(&user), "voice row lost by the ReadyData after READY_SUPPLEMENTAL");
+                assert!(app.store.channels[&vc].voice_users.contains(&user), "voice row lost by the ReadyData after READY_SUPPLEMENTAL");
                 let f = crate::ui::voice_panel::flags(user);
                 assert!(f.self_mute && f.self_deaf);
-                app.handle_event(AppEvent::VoiceStateUpdate { guild: app.channels[&vc].guild, channel: None, user, own: false }, cx);
-                assert!(!app.channels[&vc].voice_users.contains(&user));
+                app.handle_event(AppEvent::VoiceStateUpdate { guild: app.store.channels[&vc].guild, channel: None, user, own: false }, cx);
+                assert!(!app.store.channels[&vc].voice_users.contains(&user));
             })
             .unwrap();
     }
@@ -159,7 +159,7 @@ mod tests {
     }
 
     fn guild_voice(app: &App) -> (crate::model::Id, crate::model::Id) {
-        let c = app.channels.values().find(|c| c.kind == crate::model::ChannelKind::Voice && c.guild.is_some()).unwrap();
+        let c = app.store.channels.values().find(|c| c.kind == crate::model::ChannelKind::Voice && c.guild.is_some()).unwrap();
         (c.id, c.guild.unwrap())
     }
 
@@ -169,16 +169,16 @@ mod tests {
         let window = voice_app(cx);
         window
             .update(cx, |app, _, cx| {
-                let dm = app.channels.values().find(|c| c.guild.is_none() && !c.voice_users.is_empty()).unwrap();
+                let dm = app.store.channels.values().find(|c| c.guild.is_none() && !c.voice_users.is_empty()).unwrap();
                 let (dm, peer) = (dm.id, dm.voice_users[0]);
-                let me = app.me.id;
+                let me = app.store.me.id;
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: Some(dm), user: peer, own: false }, cx);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: Some(dm), user: me, own: true }, cx);
                 assert_eq!(app.vc.voice_channel, Some(dm));
-                assert_eq!(crate::ui::call_view::members(app, &app.channels[&dm]), [peer, me]);
-                assert_eq!(app.channels[&dm].voice_users, [peer], "the DM recipient was overwritten");
+                assert_eq!(crate::ui::call_view::members(app, &app.store.channels[&dm]), [peer, me]);
+                assert_eq!(app.store.channels[&dm].voice_users, [peer], "the DM recipient was overwritten");
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: None, user: me, own: true }, cx);
-                assert_eq!(crate::ui::call_view::members(app, &app.channels[&dm]), [peer]);
+                assert_eq!(crate::ui::call_view::members(app, &app.store.channels[&dm]), [peer]);
             })
             .unwrap();
     }
@@ -194,17 +194,17 @@ mod tests {
                 let user = Id(5151);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user, own: false }, cx);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(Id(999_001)), channel: None, user, own: false }, cx);
-                assert!(app.channels[&vc].voice_users.contains(&user), "a null voice state from another guild removed the member");
+                assert!(app.store.channels[&vc].voice_users.contains(&user), "a null voice state from another guild removed the member");
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: None, user, own: false }, cx);
-                assert!(app.channels[&vc].voice_users.contains(&user), "a DM call leave removed the guild member");
-                let me = app.me.id;
+                assert!(app.store.channels[&vc].voice_users.contains(&user), "a DM call leave removed the guild member");
+                let me = app.store.me.id;
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: me, own: true }, cx);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(Id(999_001)), channel: Some(Id(999_002)), user: me, own: false }, cx);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(Id(999_001)), channel: None, user: me, own: true }, cx);
-                assert!(app.channels[&vc].voice_users.contains(&me), "our other session in another guild hid us");
+                assert!(app.store.channels[&vc].voice_users.contains(&me), "our other session in another guild hid us");
                 assert_eq!(app.vc.voice_channel, Some(vc), "a stale leave from another guild ended our call");
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user, own: false }, cx);
-                assert!(!app.channels[&vc].voice_users.contains(&user));
+                assert!(!app.store.channels[&vc].voice_users.contains(&user));
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user: me, own: true }, cx);
                 assert_eq!(app.vc.voice_channel, None);
             })
@@ -218,7 +218,7 @@ mod tests {
         window
             .update(cx, |app, _, cx| {
                 let (vc, g) = guild_voice(app);
-                let me = app.me.id;
+                let me = app.store.me.id;
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: me, own: true }, cx);
                 assert_eq!(app.vc.voice_channel, Some(vc));
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user: me, own: false }, cx);
@@ -242,30 +242,30 @@ mod tests {
                 for u in [a, b, c] {
                     crate::voice::roster::forget(u);
                 }
-                let me = app.me.id;
+                let me = app.store.me.id;
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: me, own: true }, cx);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: a, own: false }, cx);
                 app.handle_event(AppEvent::Voice(VoiceUiEvent::Clients { users: vec![a, b, me], connected: true }), cx);
                 app.handle_event(AppEvent::Voice(VoiceUiEvent::SpeakingFlags { user: c, flags: 1 }), cx);
-                let users = app.channels[&vc].voice_users.clone();
+                let users = app.store.channels[&vc].voice_users.clone();
                 for u in [a, b, c, me] {
                     assert_eq!(users.iter().filter(|x| **x == u).count(), 1, "{u:?} missing or doubled in {users:?}");
                 }
-                let channels: Vec<_> = app.guild_channels[&g].iter().map(|id| {
-                    let mut ch = app.channels[id].clone();
+                let channels: Vec<_> = app.store.guild_channels[&g].iter().map(|id| {
+                    let mut ch = app.store.channels[id].clone();
                     ch.voice_users.retain(|u| *u == a || *u == me);
                     ch
                 }).collect();
                 app.handle_event(AppEvent::GuildChannels { guild: g, channels }, cx);
-                assert!(app.channels[&vc].voice_users.contains(&b), "a channel rebuild dropped a member only known from the voice gateway");
+                assert!(app.store.channels[&vc].voice_users.contains(&b), "a channel rebuild dropped a member only known from the voice gateway");
                 app.handle_event(AppEvent::Voice(VoiceUiEvent::Clients { users: vec![b], connected: false }), cx);
-                assert!(!app.channels[&vc].voice_users.contains(&b));
+                assert!(!app.store.channels[&vc].voice_users.contains(&b));
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: c, own: false }, cx);
                 app.handle_event(AppEvent::Voice(VoiceUiEvent::Clients { users: vec![a, c], connected: false }), cx);
-                assert!(app.channels[&vc].voice_users.contains(&a) && app.channels[&vc].voice_users.contains(&c), "the voice gateway overrode a voice state");
+                assert!(app.store.channels[&vc].voice_users.contains(&a) && app.store.channels[&vc].voice_users.contains(&c), "the voice gateway overrode a voice state");
                 app.handle_event(AppEvent::Voice(VoiceUiEvent::Clients { users: vec![b], connected: true }), cx);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user: me, own: true }, cx);
-                assert!(!app.channels[&vc].voice_users.contains(&b), "leaving kept a member only known from the voice gateway");
+                assert!(!app.store.channels[&vc].voice_users.contains(&b), "leaving kept a member only known from the voice gateway");
             })
             .unwrap();
     }
@@ -282,8 +282,8 @@ mod tests {
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: gone, own: false }, cx);
                 app.handle_event(AppEvent::GuildVoiceReset(g), cx);
                 app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: here, own: false }, cx);
-                assert!(!app.channels[&vc].voice_users.contains(&gone));
-                assert!(app.channels[&vc].voice_users.contains(&here));
+                assert!(!app.store.channels[&vc].voice_users.contains(&gone));
+                assert!(app.store.channels[&vc].voice_users.contains(&here));
             })
             .unwrap();
     }

@@ -25,9 +25,9 @@ fn setup(cx: &mut TestAppContext) -> Chat {
     let channel = window
         .update(cx, |app, _, cx| {
             app.apply_ready(ready, cx);
-            let g = app.guilds[0].id;
+            let g = app.store.guilds[0].id;
             app.select_guild(Some(g), cx);
-            let first = app.guild_channels[&g].iter().copied().find(|c| app.channels[c].kind == ChannelKind::Text).unwrap();
+            let first = app.store.guild_channels[&g].iter().copied().find(|c| app.store.channels[c].kind == ChannelKind::Text).unwrap();
             app.select_channel(first, cx);
             first
         })
@@ -58,7 +58,7 @@ impl Chat {
     fn y_of(&mut self, id: Id) -> Option<f32> {
         let ch = self.channel;
         self.read(|a| {
-            let ix = a.messages[&ch].index_of(id)? + 1;
+            let ix = a.store.messages[&ch].index_of(id)? + 1;
             let view = a.lists.message_list.viewport_bounds();
             a.lists.message_list.bounds_for_item(ix).map(|b| f32::from(b.top() - view.top()))
         })
@@ -97,7 +97,7 @@ fn an_older_page_replaces_the_placeholders_and_keeps_the_view(cx: &mut TestAppCo
     let mut chat = setup(cx);
     let ch = chat.channel;
     chat.act(|a, _| {
-        a.messages.get_mut(&ch).unwrap().loading = true;
+        a.store.messages.get_mut(&ch).unwrap().loading = true;
         a.lists.message_list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.) });
     });
     chat.draw();
@@ -107,10 +107,10 @@ fn an_older_page_replaces_the_placeholders_and_keeps_the_view(cx: &mut TestAppCo
     });
     chat.draw();
     assert!(chat.read(rows::skeleton_shown), "the placeholders are on screen at the top");
-    let (first, n0) = chat.read(|a| (a.messages[&ch].msgs[0].id, a.lists.message_list.item_count()));
+    let (first, n0) = chat.read(|a| (a.store.messages[&ch].msgs[0].id, a.lists.message_list.item_count()));
     let y0 = chat.y_of(first).expect("the first loaded message is laid out under the placeholders");
     chat.act(|a, cx| {
-        a.messages.get_mut(&ch).unwrap().loading = false;
+        a.store.messages.get_mut(&ch).unwrap().loading = false;
         a.load_older(cx);
     });
     chat.draw();
@@ -138,7 +138,7 @@ fn a_page_that_arrives_after_the_click_replaces_the_placeholders(cx: &mut TestAp
     let mut chat = setup(cx);
     let next = chat.read(|a| {
         let g = a.sel.guild.unwrap();
-        a.guild_channels[&g].iter().copied().filter(|c| a.channels[c].kind == ChannelKind::Text).nth(1).unwrap()
+        a.store.guild_channels[&g].iter().copied().filter(|c| a.store.channels[c].kind == ChannelKind::Text).nth(1).unwrap()
     });
     chat.act(|a, cx| {
         crate::history_ui::preload(a, next, cx);
@@ -146,7 +146,7 @@ fn a_page_that_arrives_after_the_click_replaces_the_placeholders(cx: &mut TestAp
     });
     chat.channel = next;
     chat.draw();
-    let (count, msgs) = chat.read(|a| (a.lists.message_list.item_count(), a.messages[&next].msgs.len()));
+    let (count, msgs) = chat.read(|a| (a.lists.message_list.item_count(), a.store.messages[&next].msgs.len()));
     assert!(msgs > 0 && count == msgs + 1, "the list has {count} rows for {msgs} messages");
     assert!(!chat.read(rows::skeleton_shown), "the placeholders are still on screen once the page is in");
     assert_ne!(chat.read(|a| a.lists.message_list.is_scrolled_to_end()), Some(false), "the channel did not open on its newest message");

@@ -107,9 +107,9 @@ pub fn is_open(cx: &App) -> bool {
 
 fn placeholder(app: &PhoenixApp, key: &str) -> SharedString {
     match key {
-        "from:" | "mentions:" => crate::t!("search.m_ph_user", u = app.me.name),
+        "from:" | "mentions:" => crate::t!("search.m_ph_user", u = app.store.me.name),
         "in:" => {
-            let ch = app.sel.channel.and_then(|c| app.channels.get(&c)).map(|c| c.name.to_string()).unwrap_or_default();
+            let ch = app.sel.channel.and_then(|c| app.store.channels.get(&c)).map(|c| c.name.to_string()).unwrap_or_default();
             crate::t!("search.m_ph_channel", c = ch)
         }
         "has:" => crate::t!("search.m_ph_has"),
@@ -248,15 +248,15 @@ fn score(name: &str, q: &str) -> Option<u8> {
 }
 
 pub(crate) fn user_options(app: &PhoenixApp, q: &str) -> Vec<(Id, String, SharedString)> {
-    let mut ids: Vec<Id> = vec![app.me.id];
-    if let Some(msgs) = app.sel.channel.and_then(|c| app.messages.get(&c)) {
+    let mut ids: Vec<Id> = vec![app.store.me.id];
+    if let Some(msgs) = app.sel.channel.and_then(|c| app.store.messages.get(&c)) {
         ids.extend(msgs.msgs.iter().rev().take(200).map(|m| m.author));
     }
     let nick = |u: Id| {
-        app.sel.guild.and_then(|g| app.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == u)).and_then(|m| m.nick.clone())
+        app.sel.guild.and_then(|g| app.store.members.get(&g)).and_then(|ms| ms.iter().find(|m| m.user == u)).and_then(|m| m.nick.clone())
     };
     if let Some(g) = app.sel.guild {
-        ids.extend(app.members.get(&g).into_iter().flatten().map(|m| m.user));
+        ids.extend(app.store.members.get(&g).into_iter().flatten().map(|m| m.user));
     }
     let mut seen = std::collections::HashSet::new();
     let mut out: Vec<(u8, usize, (Id, String, SharedString))> = Vec::new();
@@ -264,7 +264,7 @@ pub(crate) fn user_options(app: &PhoenixApp, q: &str) -> Vec<(Id, String, Shared
         if !seen.insert(id) {
             continue;
         }
-        let Some(u) = (if id == app.me.id { Some(&app.me) } else { app.users.get(&id) }) else { continue };
+        let Some(u) = (if id == app.store.me.id { Some(&app.store.me) } else { app.store.users.get(&id) }) else { continue };
         let shown = nick(id).unwrap_or_else(|| if u.display_name.is_empty() { u.name.clone() } else { u.display_name.clone() });
         let Some(sc) = [score(&shown, q), score(&u.name, q)].into_iter().flatten().min() else { continue };
         out.push((sc, order, (id, u.name.to_string(), shown)));
@@ -276,7 +276,7 @@ pub(crate) fn user_options(app: &PhoenixApp, q: &str) -> Vec<(Id, String, Shared
 pub(crate) fn channel_options(app: &PhoenixApp, q: &str) -> Vec<(ChannelKind, SharedString)> {
     let Some(g) = app.sel.guild else { return Vec::new() };
     let mut list: Vec<(u8, usize, (ChannelKind, SharedString))> = Vec::new();
-    for (order, ch) in app.guild_channels.get(&g).into_iter().flatten().filter_map(|id| app.channels.get(id)).enumerate() {
+    for (order, ch) in app.store.guild_channels.get(&g).into_iter().flatten().filter_map(|id| app.store.channels.get(id)).enumerate() {
         if matches!(ch.kind, ChannelKind::Category | ChannelKind::Voice | ChannelKind::Stage) {
             continue;
         }
@@ -419,7 +419,7 @@ fn option_list(app: &PhoenixApp, i: usize, width: gpui::Pixels, cx: &mut Context
         .map(|(k, o)| {
             let on = picked.contains(&o.value);
             let lead: Option<AnyElement> = match o.lead {
-                Lead::Avatar(u) => Some(crate::ui::avatar(if u == app.me.id { Some(&app.me) } else { app.users.get(&u) }, 24.)),
+                Lead::Avatar(u) => Some(crate::ui::avatar(if u == app.store.me.id { Some(&app.store.me) } else { app.store.users.get(&u) }, 24.)),
                 Lead::Channel(kind) => Some(
                     gpui::svg().path(crate::ui::sidebar::channel_icon(kind).path()).flex_none().size(z(20.)).text_color(c(tok(idx::CHANNEL_ICON))).into_any_element(),
                 ),

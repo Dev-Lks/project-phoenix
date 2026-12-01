@@ -91,29 +91,29 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |app, cx| {
                 use phoenix_app::model::{Id, VoiceFlags};
-                let me = app.me.id;
+                let me = app.store.me.id;
                 let target = if dm {
-                    let mut dms: Vec<_> = app.channels.values().filter(|c| c.guild.is_none()).map(|c| c.id).collect();
+                    let mut dms: Vec<_> = app.store.channels.values().filter(|c| c.guild.is_none()).map(|c| c.id).collect();
                     dms.sort_by_key(|c| c.0);
                     dms.first().copied()
                 } else {
                     if stage {
-                        app.channels.values().find(|c| c.name.as_ref() == "Stage" && !c.voice_users.is_empty()).map(|c| c.id)
+                        app.store.channels.values().find(|c| c.name.as_ref() == "Stage" && !c.voice_users.is_empty()).map(|c| c.id)
                     } else {
-                        app.channels.values().find(|c| c.name.as_ref() == "Lounge").map(|c| c.id)
+                        app.store.channels.values().find(|c| c.name.as_ref() == "Lounge").map(|c| c.id)
                     }
                 };
                 let Some(lounge) = target else { return };
-                let recipients = app.channels.get(&lounge).map(|c| c.voice_users.clone()).unwrap_or_default();
-                if dm && let Some(ch) = app.channels.get_mut(&lounge) {
+                let recipients = app.store.channels.get(&lounge).map(|c| c.voice_users.clone()).unwrap_or_default();
+                if dm && let Some(ch) = app.store.channels.get_mut(&lounge) {
                     ch.voice_users = vec![me, Id(3), Id(4), Id(5), Id(6), Id(7)];
                 }
-                if let Some(ch) = app.channels.get_mut(&lounge)
+                if let Some(ch) = app.store.channels.get_mut(&lounge)
                     && !ch.voice_users.contains(&me)
                 {
                     ch.voice_users.insert(0, me);
                 }
-                if !dm && !stage && let Some(ch) = app.channels.get_mut(&lounge) {
+                if !dm && !stage && let Some(ch) = app.store.channels.get_mut(&lounge) {
                     for u in [Id(3), Id(4), Id(5), Id(6), Id(7)] {
                         if !ch.voice_users.contains(&u) {
                             ch.voice_users.push(u);
@@ -121,11 +121,11 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 if let Some(n) = count
-                    && let Some(ch) = app.channels.get_mut(&lounge)
+                    && let Some(ch) = app.store.channels.get_mut(&lounge)
                 {
                     ch.voice_users = std::iter::once(me).chain((3..).map(Id).take(n.saturating_sub(1) as usize)).collect();
                 }
-                if dm && let Some(ch) = app.channels.get_mut(&lounge) {
+                if dm && let Some(ch) = app.store.channels.get_mut(&lounge) {
                     let users = std::mem::replace(&mut ch.voice_users, recipients);
                     for user in users {
                         app.handle_event(phoenix_app::backend::AppEvent::VoiceStateUpdate { guild: None, channel: Some(lounge), user, own: user == me }, cx);
@@ -204,7 +204,7 @@ fn main() -> anyhow::Result<()> {
                     phoenix_app::actions::open_modal(phoenix_app::ui::modals::Modal::StreamFeedback(st), None);
                 }
                 if pip_drag.is_some() {
-                    app.sel.channel = app.channels.values().find(|c| c.guild.is_some() && c.name.as_ref() == "general").map(|c| c.id);
+                    app.sel.channel = app.store.channels.values().find(|c| c.guild.is_some() && c.name.as_ref() == "general").map(|c| c.id);
                 }
                 if let Some(ix) = sub {
                     phoenix_app::ui::context_menu::debug_open_submenu(ix);
@@ -407,7 +407,7 @@ fn main() -> anyhow::Result<()> {
         if let Ok(url) = std::env::var("PHX_SPEAK_AVATAR") {
             cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, _| {
-                    if let Some(u) = app.users.get_mut(&who) {
+                    if let Some(u) = app.store.users.get_mut(&who) {
                         u.avatar = phoenix_app::model::ImageRef::Url(url.into());
                     }
                 });

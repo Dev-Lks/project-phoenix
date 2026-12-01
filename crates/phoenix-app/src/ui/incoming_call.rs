@@ -25,8 +25,8 @@ pub fn decline(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 pub fn on_call(app: &mut PhoenixApp, channel: Id, ringing: &[Id]) {
-    crate::sounds::watch::on_call(channel, ringing, app.me.id);
-    if ringing.contains(&app.me.id) {
+    crate::sounds::watch::on_call(channel, ringing, app.store.me.id);
+    if ringing.contains(&app.store.me.id) {
         app.parity.incoming_call = Some(channel);
     } else if app.parity.incoming_call == Some(channel) {
         app.parity.incoming_call = None;
@@ -64,8 +64,8 @@ fn action(id: &'static str, icon: &'static str, bg: usize, hover: usize, tip: Sh
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let ch = ringing(app)?;
-    let channel = app.channels.get(&ch);
-    let user = channel.and_then(|c| c.voice_users.first()).and_then(|u| app.users.get(u));
+    let channel = app.store.channels.get(&ch);
+    let user = channel.and_then(|c| c.voice_users.first()).and_then(|u| app.store.users.get(u));
     let name: SharedString = channel.map(|c| crate::ui::dm_profile_panel::channel_name(app, c)).or_else(|| user.map(|u| u.display_name.clone())).unwrap_or_default();
     let card = div()
         .id("incoming-call")

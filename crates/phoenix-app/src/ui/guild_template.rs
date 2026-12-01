@@ -235,7 +235,7 @@ fn ensure_name_input(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Pho
     if let Some(i) = STATE.with(|s| s.borrow().name_input.clone()) {
         return i;
     }
-    let def = crate::ui::add_server::default_server_name(app.me.name.as_ref(), crate::i18n::locale() == "fr");
+    let def = crate::ui::add_server::default_server_name(app.store.me.name.as_ref(), crate::i18n::locale() == "fr");
     let input = cx.new(|cx| {
         let mut st = InputState::new(window, cx);
         st.set_value(def, window, cx);

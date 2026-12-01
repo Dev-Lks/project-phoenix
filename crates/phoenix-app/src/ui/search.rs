@@ -67,19 +67,19 @@ pub fn in_dm(app: &PhoenixApp) -> bool {
 }
 
 fn dm_peer(app: &PhoenixApp, ch: Id) -> Option<&crate::model::User> {
-    let c = app.channels.get(&ch)?;
+    let c = app.store.channels.get(&ch)?;
     if c.guild.is_some() || crate::ui::dm_profile_panel::is_group_dm(app, ch) {
         return None;
     }
-    c.voice_users.first().and_then(|u| app.users.get(u))
+    c.voice_users.first().and_then(|u| app.store.users.get(u))
 }
 
 pub fn dm_tag(app: &PhoenixApp, ch: Id) -> SharedString {
-    dm_peer(app, ch).map(|u| u.name.clone()).or_else(|| app.channels.get(&ch).map(|c| c.name.clone())).unwrap_or_default()
+    dm_peer(app, ch).map(|u| u.name.clone()).or_else(|| app.store.channels.get(&ch).map(|c| c.name.clone())).unwrap_or_default()
 }
 
 fn dm_label(app: &PhoenixApp, ch: Id) -> SharedString {
-    dm_peer(app, ch).map(|u| u.display_name.clone()).or_else(|| app.channels.get(&ch).map(|c| c.name.clone())).unwrap_or_default()
+    dm_peer(app, ch).map(|u| u.display_name.clone()).or_else(|| app.store.channels.get(&ch).map(|c| c.name.clone())).unwrap_or_default()
 }
 
 fn quote(v: &str) -> String {
@@ -138,7 +138,7 @@ pub fn build_request(app: &PhoenixApp, text: &str) -> Result<SearchRequest, Stri
     let find_user = |name: &str| -> Result<Id, String> {
         let n = name.to_lowercase();
         let mut best: Option<(u8, Id)> = None;
-        for u in app.users.values() {
+        for u in app.store.users.values() {
             for cand in [u.name.to_lowercase(), u.display_name.to_lowercase()] {
                 let s = if cand == n { 0 } else if cand.starts_with(&n) { 1 } else { continue };
                 if best.is_none_or(|(b, _)| s < b) {
@@ -171,7 +171,7 @@ pub fn build_request(app: &PhoenixApp, text: &str) -> Result<SearchRequest, Stri
             .get(&req.guild.unwrap_or_default())
             .into_iter()
             .flatten()
-            .filter_map(|id| app.channels.get(id))
+            .filter_map(|id| app.store.channels.get(id))
             .find(|c| c.kind != ChannelKind::Category && c.name.to_lowercase() == n)
             .ok_or_else(|| crate::t!("search.no_channel", name = name).to_string())?;
         req.channels.push(ch.id);
@@ -922,16 +922,16 @@ fn results_panel(
 
 pub(crate) fn adopt_threads(app: &mut PhoenixApp, page: &SearchPage, cx: &mut Context<PhoenixApp>) {
     for t in &page.threads {
-        app.channels.entry(t.id).or_insert_with(|| t.clone());
+        app.store.channels.entry(t.id).or_insert_with(|| t.clone());
     }
-    let mut missing: Vec<Id> = page.messages.iter().map(|m| m.channel).filter(|c| !app.channels.contains_key(c) && app.nav.find_thread(*c).is_none()).collect();
+    let mut missing: Vec<Id> = page.messages.iter().map(|m| m.channel).filter(|c| !app.store.channels.contains_key(c) && app.nav.find_thread(*c).is_none()).collect();
     missing.sort_unstable();
     missing.dedup();
     missing.truncate(5);
     for id in missing {
         app.parity_request(crate::commands::ParityRequest::FetchThread { id }, cx, move |a, r, cx| {
             if let Ok(crate::commands::ParityReply::Thread(ch)) = r {
-                a.channels.entry(id).or_insert(ch);
+                a.store.channels.entry(id).or_insert(ch);
                 cx.notify();
             }
         });
@@ -955,7 +955,7 @@ pub(crate) fn grouped_results(app: &PhoenixApp, messages: &[Message], cx: &mut C
 }
 
 fn channel_group_header(app: &PhoenixApp, ch: Id, hl: &Highlighter) -> gpui::Div {
-    let channel = app.channels.get(&ch).or_else(|| app.nav.find_thread(ch));
+    let channel = app.store.channels.get(&ch).or_else(|| app.nav.find_thread(ch));
     let private = channel.is_some_and(|c| c.guild.is_none());
     let name: SharedString = match channel {
         Some(_) if private => dm_label(app, ch),
@@ -967,7 +967,7 @@ fn channel_group_header(app: &PhoenixApp, ch: Id, hl: &Highlighter) -> gpui::Div
         Some(c) => crate::ui::sidebar::channel_icon(c.kind).path(),
         None => Icon::Hash.path(),
     };
-    let parent = channel.and_then(|c| c.parent).and_then(|p| app.channels.get(&p)).map(|p| p.name.clone());
+    let parent = channel.and_then(|c| c.parent).and_then(|p| app.store.channels.get(&p)).map(|p| p.name.clone());
     div()
         .h(z(22.))
         .mb(z(8.))
@@ -1293,7 +1293,7 @@ fn history_pills(app: &PhoenixApp, q: &str) -> gpui::Div {
                 let user = matches!(key, FilterKey::From | FilterKey::Mentions)
                     .then(|| {
                         let n = value.to_lowercase();
-                        app.users.values().find(|u| u.name.to_lowercase() == n || u.display_name.to_lowercase() == n)
+                        app.store.users.values().find(|u| u.name.to_lowercase() == n || u.display_name.to_lowercase() == n)
                     })
                     .flatten();
                 let mut answer = pill().pl(z(2.)).pr(z(6.)).mr(z(8.)).rounded_r(z(4.)).flex().items_center().gap(z(4.));
@@ -1333,7 +1333,7 @@ fn group_header(label: SharedString) -> gpui::Div {
 }
 
 fn answer_lead(app: &PhoenixApp, lead: &AnswerLead) -> Option<AnyElement> {
-    let user = |id: Id| if id == app.me.id { Some(&app.me) } else { app.users.get(&id) };
+    let user = |id: Id| if id == app.store.me.id { Some(&app.store.me) } else { app.store.users.get(&id) };
     Some(match lead {
         AnswerLead::User(id) => avatar(user(*id), 20.),
         AnswerLead::Dm(ch) => avatar(dm_peer(app, *ch), 20.),
@@ -1543,7 +1543,7 @@ fn cross_row(app: &PhoenixApp, key: FilterKey, a: &Answer) -> Vec<AnyElement> {
     let token: SharedString = sq::token(key).into();
     let body = match &a.lead {
         AnswerLead::User(id) => {
-            let user = if *id == app.me.id { Some(&app.me) } else { app.users.get(id) };
+            let user = if *id == app.store.me.id { Some(&app.store.me) } else { app.store.users.get(id) };
             two_line(
             div()
                 .flex()

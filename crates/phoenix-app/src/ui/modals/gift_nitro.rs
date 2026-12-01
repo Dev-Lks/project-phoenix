@@ -72,7 +72,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
     let mut body = div().flex().flex_col().pt(z(4.));
 
     if let Some(uid) = s.recipient {
-        let u = app.users.get(&uid);
+        let u = app.store.users.get(&uid);
         let name = u.map(|u| u.display_name.clone()).unwrap_or_else(|| SharedString::from(uid.0.to_string()));
         let handle = u.map(|u| u.name.clone()).unwrap_or_default();
         body = body.child(

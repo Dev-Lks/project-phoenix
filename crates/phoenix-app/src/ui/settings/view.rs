@@ -95,7 +95,7 @@ fn masked_value(shown: bool, v: String, masked: String, id: &'static str, flip: 
 
 fn my_account(app: &PhoenixApp, cx: &mut Cx) -> Div {
     use super::account as acct;
-    let me = &app.me;
+    let me = &app.store.me;
     let info = acct::info();
     let (reveal_em, reveal_ph) = if app.prefs.local.streamer_hides_info() {
         (false, false)
@@ -217,7 +217,7 @@ fn filtered(q: &str, title: Option<SharedString>, rows: Vec<(SharedString, AnyEl
 }
 
 pub(super) fn profiles(app: &PhoenixApp) -> Div {
-    let me = &app.me;
+    let me = &app.store.me;
     let label = |k: &str| {
         div().pb(z(8.)).text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(crate::t!(k))
     };
@@ -686,8 +686,8 @@ fn nav(app: &PhoenixApp, inner: Option<f32>, cx: &mut Cx) -> Div {
                 .relative()
                 .size(gpui::px(48.))
                 .flex_none()
-                .child(avatar(Some(&app.me), 48.))
-                .when_some(crate::ui::avatar_deco::source(Some(&app.me), None), |d, src| d.child(crate::ui::avatar_deco::layer(src, 48.))),
+                .child(avatar(Some(&app.store.me), 48.))
+                .when_some(crate::ui::avatar_deco::source(Some(&app.store.me), None), |d, src| d.child(crate::ui::avatar_deco::layer(src, 48.))),
         )
         .child(
             div()
@@ -704,7 +704,7 @@ fn nav(app: &PhoenixApp, inner: Option<f32>, cx: &mut Cx) -> Div {
                         .text_color(c(tok(idx::TEXT_STRONG)))
                         .whitespace_nowrap()
                         .overflow_hidden()
-                        .child(app.me.display_name.clone()),
+                        .child(app.store.me.display_name.clone()),
                 )
                 .child(
                     div()

@@ -338,13 +338,13 @@ fn visible(app: &PhoenixApp, tab: FriendsTab) -> Vec<Relationship> {
         .nav
         .relationships
         .iter()
-        .filter(|r| app.users.contains_key(&r.user) && in_tab(r, tab, app.presence_of(r.user) != Presence::Offline))
+        .filter(|r| app.store.users.contains_key(&r.user) && in_tab(r, tab, app.presence_of(r.user) != Presence::Offline))
         .cloned()
         .collect();
     order(
         &mut v,
         |r| {
-            let u = app.users.get(&r.user);
+            let u = app.store.users.get(&r.user);
             r.nickname
                 .as_ref()
                 .map(|n| n.to_lowercase())
@@ -359,7 +359,7 @@ fn list(app: &PhoenixApp, tab: FriendsTab, cx: &mut Context<PhoenixApp>) -> impl
     let q = app.nav.friends_search.as_ref().map(|i| i.read(cx).value().to_lowercase()).unwrap_or_default();
     let rows: Vec<Relationship> = visible(app, tab)
         .into_iter()
-        .filter(|r| app.users.get(&r.user).is_some_and(|u| matches_query(r, &u.name, Some(u.display_name.as_ref()), &q)))
+        .filter(|r| app.store.users.get(&r.user).is_some_and(|u| matches_query(r, &u.name, Some(u.display_name.as_ref()), &q)))
         .collect();
     let others = tab == FriendsTab::Pending
         && app.nav.relationships.iter().any(|r| r.kind == RelationshipKind::Incoming && (r.spam || r.ignored));
@@ -575,7 +575,7 @@ fn round_button(id: (&'static str, u64), name: &str, hover: Hsla, tip: SharedStr
 
 fn friend_row(app: &PhoenixApp, r: &Relationship, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     let user = r.user;
-    let u = app.users.get(&user);
+    let u = app.store.users.get(&user);
     let p = app.presence_of(user);
     let name = r
         .nickname
@@ -1339,21 +1339,21 @@ fn first_game(app: &PhoenixApp, u: Id) -> Option<&crate::presence::Activity> {
 
 fn now_friends(app: &PhoenixApp) -> Vec<NowFriend> {
     let voice_of = |u: Id| {
-        app.channels
+        app.store.channels
             .values()
             .find(|c| {
                 matches!(c.kind, crate::model::ChannelKind::Voice | crate::model::ChannelKind::Stage)
                     && c.voice_users.contains(&u)
-                    && c.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.afk_channel != Some(c.id))
+                    && c.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.afk_channel != Some(c.id))
             })
             .map(|c| c.id)
     };
     let friends: Vec<Id> = app.nav.relationships.iter().filter(|r| r.kind == RelationshipKind::Friend).map(|r| r.user).collect();
     let ids = AFFINITIES.with(|a| now_playing_ids(&a.borrow().list, &friends));
     ids.into_iter()
-        .filter(|u| *u != app.me.id)
+        .filter(|u| *u != app.store.me.id)
         .filter_map(|id| {
-            let u = app.users.get(&id)?;
+            let u = app.store.users.get(&id)?;
             if u.bot {
                 return None;
             }
@@ -1377,7 +1377,7 @@ fn cards_for(app: &PhoenixApp) -> Vec<NowCard> {
         let a = a.borrow();
         (a.sort.flatten(), a.list.iter().map(|x| (x.user, (x.vc_probability, x.communication_probability))).collect::<HashMap<_, _>>())
     });
-    let voice_members = |v: Id| app.channels.get(&v).map(|c| c.voice_users.clone()).unwrap_or_default();
+    let voice_members = |v: Id| app.store.channels.get(&v).map(|c| c.voice_users.clone()).unwrap_or_default();
     let party_members = |p: &str| {
         let mut out: Vec<Id> = app
             .people
@@ -1385,7 +1385,7 @@ fn cards_for(app: &PhoenixApp) -> Vec<NowCard> {
             .iter()
             .filter(|(_, acts)| acts.iter().any(|a| a.party.as_deref() == Some(p)))
             .map(|(u, _)| *u)
-            .filter(|u| app.users.contains_key(u))
+            .filter(|u| app.store.users.contains_key(u))
             .collect();
         out.sort_by_key(|u| u.0);
         out
@@ -1492,7 +1492,7 @@ fn multiple_icon() -> AnyElement {
 
 fn now_card(app: &PhoenixApp, card_info: NowCard, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let user = card_info.priority[0];
-    let u = app.users.get(&user);
+    let u = app.store.users.get(&user);
     let now = crate::mock::now();
     let first = card_info.games.first();
     let first_act = first.and_then(|g| activity_of(app, g));
@@ -1524,7 +1524,7 @@ fn now_card(app: &PhoenixApp, card_info: NowCard, cx: &mut Context<PhoenixApp>) 
         _ => None,
     };
     let names: Vec<SharedString> =
-        card_info.partied.iter().map(|id| app.users.get(id).map(|u| u.display_name.clone()).unwrap_or_default()).collect();
+        card_info.partied.iter().map(|id| app.store.users.get(id).map(|u| u.display_name.clone()).unwrap_or_default()).collect();
     let title: SharedString = card_title(&names).into();
     let mut sections: Vec<AnyElement> = Vec::new();
     if let Some(v) = card_info.voice {
@@ -1596,7 +1596,7 @@ fn party_pile(app: &PhoenixApp, members: &[Id]) -> gpui::Div {
     let (shown, plus) = facepile(members.len());
     let mut pile = div().flex().items_center().flex_none();
     for (i, m) in members.iter().take(shown).enumerate() {
-        pile = pile.child(div().when(i > 0, |d| d.ml(z(-2.))).child(crate::ui::avatar(app.users.get(m), 24.)));
+        pile = pile.child(div().when(i > 0, |d| d.ml(z(-2.))).child(crate::ui::avatar(app.store.users.get(m), 24.)));
     }
     if let Some(n) = plus {
         pile = pile.child(
@@ -1628,7 +1628,7 @@ fn platform_icon(kind: &str, size: f32) -> Option<AnyElement> {
 fn game_section(app: &PhoenixApp, g: &CardGame, games: usize, solo: bool, voice: Option<Id>, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     use crate::presence::ActivityKind as K;
     let a = activity_of(app, g)?;
-    let lead = app.users.get(&g.user);
+    let lead = app.store.users.get(&g.user);
     let rich = a.details.is_some() || a.state.is_some();
     if a.kind == K::Streaming {
         return Some(twitch_section(app, g.user, a));
@@ -1714,7 +1714,7 @@ fn spotify_section(app: &PhoenixApp, g: &CardGame, a: &crate::presence::Activity
 
 fn embedded_section(app: &PhoenixApp, g: &CardGame, a: &crate::presence::Activity, voice: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let now = crate::mock::now();
-    let others: Vec<Id> = g.playing.iter().copied().filter(|u| *u != app.me.id).collect();
+    let others: Vec<Id> = g.playing.iter().copied().filter(|u| *u != app.store.me.id).collect();
     div()
         .p(z(16.))
         .flex()
@@ -1772,7 +1772,7 @@ fn embedded_section(app: &PhoenixApp, g: &CardGame, a: &crate::presence::Activit
 }
 
 fn twitch_section(app: &PhoenixApp, user: Id, s: &crate::presence::Activity) -> AnyElement {
-    let u = app.users.get(&user);
+    let u = app.store.users.get(&user);
     div()
         .p(z(16.))
         .flex()
@@ -1831,8 +1831,8 @@ fn section_text(t: SharedString, strong: bool) -> gpui::Div {
 }
 
 fn voice_section(app: &PhoenixApp, voice: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let ch = app.channels.get(&voice);
-    let guild = ch.and_then(|c| c.guild).and_then(|g| app.guilds.iter().find(|x| x.id == g));
+    let ch = app.store.channels.get(&voice);
+    let guild = ch.and_then(|c| c.guild).and_then(|g| app.store.guilds.iter().find(|x| x.id == g));
     let guild_id = guild.map(|g| g.id);
     let mut members: Vec<Id> = ch.map(|c| c.voice_users.clone()).unwrap_or_default();
     members.sort_by_key(|u| !app.nav.relationships.iter().any(|r| r.user == *u && r.kind == RelationshipKind::Friend));
@@ -1927,14 +1927,14 @@ fn hover_text_fade(el: gpui::Div, key: u64) -> AnyElement {
 }
 
 fn go_live_section(app: &PhoenixApp, owner: Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let u = app.users.get(&owner);
+    let u = app.store.users.get(&owner);
     let key = crate::ui::call_view::stream_key_in(app, owner);
     if let Some(k) = key.clone() {
         crate::ui::voice_row::fetch_preview(app, k, cx);
     }
     let url = key.as_deref().and_then(crate::ui::voice_row::preview_url);
     let loading = key.as_deref().is_some_and(crate::ui::voice_row::preview_loading);
-    let own = owner == app.me.id;
+    let own = owner == app.store.me.id;
     let watching = key.as_deref().is_some_and(crate::voice::call::watching);
     let action: SharedString = crate::t!(stream_action(own, watching));
     let allowed = key.as_deref().is_some_and(|k| crate::ui::voice_row::preview_allowed(app, k));

@@ -146,12 +146,12 @@ mod tests {
         let window = signed_in(cx);
         window
             .update(cx, |app, _, cx| {
-                let me = app.me.id;
+                let me = app.store.me.id;
                 app.add_account(cx);
                 assert!(is_open());
                 assert!(app.login_ui.adding);
                 assert!(app.screen == Screen::Main);
-                assert_eq!(app.me.id, me);
+                assert_eq!(app.store.me.id, me);
             })
             .unwrap();
         crate::actions::close_modal();
@@ -162,14 +162,14 @@ mod tests {
         let window = signed_in(cx);
         window
             .update(cx, |app, window, cx| {
-                let me = app.me.id;
+                let me = app.store.me.id;
                 app.add_account(cx);
                 app.login.email.update(cx, |s, cx| s.set_value("other@phoenix.demo", window, cx));
                 crate::actions::close_modal();
                 sync(app, window, cx);
                 assert!(!app.login_ui.adding);
                 assert!(app.screen == Screen::Main);
-                assert_eq!(app.me.id, me);
+                assert_eq!(app.store.me.id, me);
                 assert!(app.login.email.read(cx).value().is_empty());
             })
             .unwrap();

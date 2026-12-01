@@ -104,16 +104,16 @@ impl PhoenixApp {
     }
 
     fn fetch_relationships(&mut self, retry: bool, cx: &mut Context<Self>) {
-        let account = self.me.id;
+        let account = self.store.me.id;
         let revision = self.nav.relationship_revision;
         self.nav_request(NavRequest::FetchRelationships, cx, move |app, reply, cx| {
-            if app.me.id != account || app.screen != crate::app::Screen::Main {
+            if app.store.me.id != account || app.screen != crate::app::Screen::Main {
                 return;
             }
             if let Ok(NavReply::Relationships { records, users }) = reply {
                 if app.nav.relationship_revision == revision {
                     for user in users {
-                        app.users.entry(user.id).or_insert(user);
+                        app.store.users.entry(user.id).or_insert(user);
                     }
                     app.nav.replace_relationships(records);
                 } else if retry {
@@ -157,7 +157,7 @@ impl PhoenixApp {
         let mut last: Vec<(Option<u64>, u64)> = self
             .sel.last_channel
             .iter()
-            .filter(|(g, _)| g.is_none_or(|g| self.guilds.iter().any(|x| x.id == g)))
+            .filter(|(g, _)| g.is_none_or(|g| self.store.guilds.iter().any(|x| x.id == g)))
             .map(|(g, c)| (g.map(|g| g.0), c.0))
             .collect();
         last.sort();
@@ -197,7 +197,7 @@ impl PhoenixApp {
     pub fn select_thread(&mut self, id: Id, cx: &mut Context<Self>) {
         self.refuse_trap_in_agent_session(id);
         if let Some(t) = self.nav.find_thread(id).cloned() {
-            self.channels.entry(id).or_insert(t);
+            self.store.channels.entry(id).or_insert(t);
             self.select_channel(id, cx);
         }
     }
@@ -232,7 +232,7 @@ impl PhoenixApp {
             .dms
             .iter()
             .copied()
-            .find(|d| self.channels.get(d).is_some_and(|c| c.voice_users.first() == Some(&user) && self.nav.extras.get(d).is_none_or(|e| e.recipients <= 1)))
+            .find(|d| self.store.channels.get(d).is_some_and(|c| c.voice_users.first() == Some(&user) && self.nav.extras.get(d).is_none_or(|e| e.recipients <= 1)))
         {
             self.select_channel(existing, cx);
             return;
@@ -240,8 +240,8 @@ impl PhoenixApp {
         self.nav_request(NavRequest::OpenDm(user), cx, |this, res, cx| {
             if let Ok(NavReply::Channel(ch)) = res {
                 let id = ch.id;
-                this.channels.entry(id).or_insert(ch);
-                if !this.dms.contains(&id) {
+                this.store.channels.entry(id).or_insert(ch);
+                if !this.store.dms.contains(&id) {
                     this.place_dm(id);
                 }
                 this.rebuild_sidebar();
@@ -251,16 +251,16 @@ impl PhoenixApp {
     }
 
     pub fn place_dm(&mut self, id: Id) {
-        self.dms.retain(|d| *d != id);
+        self.store.dms.retain(|d| *d != id);
         let backend = &self.backend;
         let key = |d: Id| backend.channel_last_message(d).unwrap_or(d).0;
         let own = key(id);
-        let at = self.dms.iter().position(|d| key(*d) < own).unwrap_or(self.dms.len());
-        self.dms.insert(at, id);
+        let at = self.store.dms.iter().position(|d| key(*d) < own).unwrap_or(self.store.dms.len());
+        self.store.dms.insert(at, id);
     }
 
     pub fn close_dm(&mut self, id: Id, cx: &mut Context<Self>) {
-        self.dms.retain(|d| *d != id);
+        self.store.dms.retain(|d| *d != id);
         if self.sel.channel == Some(id) {
             self.open_home_view(HomeView::Friends, cx);
         }

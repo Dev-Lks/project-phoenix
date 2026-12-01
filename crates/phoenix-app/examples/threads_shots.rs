@@ -57,11 +57,11 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |app, cx| {
                 use phoenix_app::model::{ChannelKind, Id};
-                let text = app.channels.values().find(|c| c.kind == ChannelKind::Text && c.guild.is_some()).map(|c| (c.id, c.guild));
+                let text = app.store.channels.values().find(|c| c.kind == ChannelKind::Text && c.guild.is_some()).map(|c| (c.id, c.guild));
                 if let Some((ch, g)) = text {
                     app.select_guild(g, cx);
                     app.select_channel(ch, cx);
-                    let owner = app.users.keys().next().copied();
+                    let owner = app.store.users.keys().next().copied();
                     let post = |id: u64, t: &str| phoenix_app::commands::ForumPost {
                         thread: Id(id),
                         title: t.into(),
@@ -70,7 +70,7 @@ fn main() -> anyhow::Result<()> {
                         first_message: None,
                         owner,
                         last_message: Some(Id(id)),
-                        member_ids_preview: if id == 1_250_000_000_000_000_000 { app.users.keys().take(3).copied().collect() } else { vec![] },
+                        member_ids_preview: if id == 1_250_000_000_000_000_000 { app.store.users.keys().take(3).copied().collect() } else { vec![] },
                         member_count: if id == 1_250_000_000_000_000_000 { 3 } else { 0 },
                         pinned: false,
                         archived: true,

@@ -72,7 +72,7 @@ pub fn placeholder(app: &PhoenixApp, channel: Id, nonce: u64, bot: Id, name: &st
         send_state: SendState::Sending,
         type_id: if command_type == 1 { 20 } else { 23 },
         application_id: Some(bot),
-        interaction: Some(CommandUse { id: Id(0), user: app.me.id, name: name.to_owned().into(), command_type, target }),
+        interaction: Some(CommandUse { id: Id(0), user: app.store.me.id, name: name.to_owned().into(), command_type, target }),
         ..Default::default()
     }
 }
@@ -89,7 +89,7 @@ pub enum Status {
 }
 
 pub fn status(app: &PhoenixApp, msg: &Message) -> Option<Status> {
-    let author = || app.users.get(&msg.author).map(|u| u.name.to_string());
+    let author = || app.store.users.get(&msg.author).map(|u| u.name.to_string());
     if let Some(n) = msg.nonce
         && msg.send_state != SendState::Sent
         && let Some(p) = get(n)
@@ -154,7 +154,7 @@ pub fn header(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, cu: 
     let (role_color, role_gradient) = app.author_role_style(cu.user);
     let color = role_color.map(c).unwrap_or_else(|| c(tok(idx::TEXT_STRONG)));
     let (lead, tail) = crate::t!("slash.used").split_once("{cmd}").map(|(a, b)| (a.to_owned(), b.to_owned())).unwrap_or_default();
-    let target = cu.target.and_then(|t| app.users.get(&t)).map(|u| app.member_nick(u.id).unwrap_or_else(|| u.display_name.clone()));
+    let target = cu.target.and_then(|t| app.store.users.get(&t)).map(|u| app.member_nick(u.id).unwrap_or_else(|| u.display_name.clone()));
     let name: SharedString = if cu.command_type == 1 { format!("/{}", cu.name).into() } else { cu.name.clone() };
     div()
         .relative()

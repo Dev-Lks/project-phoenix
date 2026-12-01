@@ -51,11 +51,11 @@ impl TrayState {
 
     fn from_app(a: &crate::app::PhoenixApp) -> Self {
         let connected = a.vc.voice_channel.is_some();
-        let dms = || a.channels.values().filter(|c| c.guild.is_none());
-        let mentions = a.guilds.iter().map(|g| g.mentions).sum::<u32>() + dms().map(|c| c.mentions).sum::<u32>();
+        let dms = || a.store.channels.values().filter(|c| c.guild.is_none());
+        let mentions = a.store.guilds.iter().map(|g| g.mentions).sum::<u32>() + dms().map(|c| c.mentions).sum::<u32>();
         let pending = a.nav.pending_requests();
-        let any_unread = a.guilds.iter().any(|g| g.unread) || dms().any(|c| c.unread);
-        let f = if connected { crate::ui::voice_panel::flags(a.me.id) } else { Default::default() };
+        let any_unread = a.store.guilds.iter().any(|g| g.unread) || dms().any(|c| c.unread);
+        let f = if connected { crate::ui::voice_panel::flags(a.store.me.id) } else { Default::default() };
         Self {
             connected,
             muted: a.vc.mic_muted || a.vc.deafened,

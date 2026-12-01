@@ -49,7 +49,7 @@ impl PhoenixApp {
 
     pub fn open_voice_channel(&mut self, cx: &mut Context<Self>) {
         let Some(ch) = self.vc.voice_channel else { return };
-        let guild = self.channels.get(&ch).and_then(|c| c.guild);
+        let guild = self.store.channels.get(&ch).and_then(|c| c.guild);
         if self.sel.guild != guild || self.side.favorites_view {
             self.select_guild(guild, cx);
         }
@@ -78,7 +78,7 @@ impl PhoenixApp {
     }
 
     pub fn set_member_role(&mut self, guild: Id, user: Id, role: Id, add: bool, cx: &mut Context<Self>) {
-        if let Some(m) = self.members.get_mut(&guild).and_then(|m| m.iter_mut().find(|m| m.user == user)) {
+        if let Some(m) = self.store.members.get_mut(&guild).and_then(|m| m.iter_mut().find(|m| m.user == user)) {
             if add {
                 if !m.roles.contains(&role) {
                     m.roles.push(role);
@@ -94,7 +94,7 @@ impl PhoenixApp {
     pub fn remove_profile_role(&mut self, guild: Id, user: Id, role: &crate::model::Role, cx: &mut Context<Self>) {
         let current = crate::ui::profile::member_role_ids(self, guild, user);
         let remaining: Vec<Id> = current.into_iter().filter(|r| *r != role.id).collect();
-        if let Some(m) = self.members.get_mut(&guild).and_then(|m| m.iter_mut().find(|m| m.user == user)) {
+        if let Some(m) = self.store.members.get_mut(&guild).and_then(|m| m.iter_mut().find(|m| m.user == user)) {
             m.roles.retain(|r| *r != role.id);
         }
         if let Some(p) = self.people.profiles.get_mut(&user) {
@@ -138,7 +138,7 @@ impl PhoenixApp {
                 roles.push(role);
             }
         };
-        if let Some(m) = self.members.get_mut(&guild).and_then(|m| m.iter_mut().find(|m| m.user == user)) {
+        if let Some(m) = self.store.members.get_mut(&guild).and_then(|m| m.iter_mut().find(|m| m.user == user)) {
             edit(&mut m.roles);
         }
         if let Some(p) = self.people.profiles.get_mut(&user) {
@@ -174,10 +174,10 @@ pub struct VoiceItems {
 
 pub fn voice_items(app: &PhoenixApp, user: Id, guild: Option<Id>, e: &Ent) -> VoiceItems {
     let mut out = VoiceItems::default();
-    let Some(vc) = app.channels.values().find(|c| c.kind != ChannelKind::Category && c.guild.is_some() && c.voice_users.contains(&user)).map(|c| (c.id, c.guild)) else {
+    let Some(vc) = app.store.channels.values().find(|c| c.kind != ChannelKind::Category && c.guild.is_some() && c.voice_users.contains(&user)).map(|c| (c.id, c.guild)) else {
         return out;
     };
-    let me = user == app.me.id;
+    let me = user == app.store.me.id;
     let g = guild.or(vc.1);
     let f = crate::ui::voice_panel::flags(user);
     if f.stream && !me {
@@ -219,33 +219,33 @@ pub fn voice_items(app: &PhoenixApp, user: Id, guild: Option<Id>, e: &Ent) -> Vo
 }
 
 fn highest_role(app: &PhoenixApp, guild: Id, user: Id) -> Option<i32> {
-    let roles = app.roles.get(&guild);
-    app.members
+    let roles = app.store.roles.get(&guild);
+    app.store.members
         .get(&guild)
         .and_then(|m| m.iter().find(|m| m.user == user))
         .map(|m| m.roles.iter().filter_map(|r| roles.and_then(|rs| rs.iter().find(|x| x.id == *r))).map(|r| r.position).max().unwrap_or(0))
 }
 
 fn guild_owner(app: &PhoenixApp, guild: Id) -> Option<Id> {
-    app.guilds.iter().find(|g| g.id == guild).and_then(|g| g.owner)
+    app.store.guilds.iter().find(|g| g.id == guild).and_then(|g| g.owner)
 }
 
 pub fn can_manage_user(app: &PhoenixApp, guild: Id, user: Id) -> bool {
     let owner = guild_owner(app, guild);
-    if owner == Some(app.me.id) {
+    if owner == Some(app.store.me.id) {
         return true;
     }
     if owner == Some(user) {
         return false;
     }
-    match (highest_role(app, guild, app.me.id), highest_role(app, guild, user)) {
+    match (highest_role(app, guild, app.store.me.id), highest_role(app, guild, user)) {
         (Some(mine), Some(theirs)) => mine > theirs,
         _ => true,
     }
 }
 
 pub fn can_manage_role(app: &PhoenixApp, guild: Id, role: &crate::model::Role) -> bool {
-    !role.managed && (guild_owner(app, guild) == Some(app.me.id) || highest_role(app, guild, app.me.id).is_none_or(|mine| mine > role.position))
+    !role.managed && (guild_owner(app, guild) == Some(app.store.me.id) || highest_role(app, guild, app.store.me.id).is_none_or(|mine| mine > role.position))
 }
 
 pub fn is_admin(app: &PhoenixApp, guild: Id, user: Id) -> bool {

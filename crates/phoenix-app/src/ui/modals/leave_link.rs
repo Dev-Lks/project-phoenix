@@ -59,7 +59,7 @@ pub fn trusted(app: &PhoenixApp, text: &str, url: &str) -> bool {
 }
 
 pub fn dm_with_stranger(app: &PhoenixApp) -> bool {
-    let Some(ch) = app.sel.channel.and_then(|c| app.channels.get(&c)) else { return false };
+    let Some(ch) = app.sel.channel.and_then(|c| app.store.channels.get(&c)) else { return false };
     if ch.guild.is_some() || crate::ui::dm_profile_panel::is_group_dm(app, ch.id) {
         return false;
     }

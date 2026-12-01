@@ -63,8 +63,8 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
     let tagged = super::tags();
     let a = cx.app.read(app);
     let mut out = vec![Element { id: "window".into(), role: "window", text: None, bounds: Bounds { origin: point(px(0.), px(0.)), size: vp } }];
-    let channel_name = |id| a.channels.get(&id).map(|c| c.name.to_string());
-    let msgs = a.sel.channel.and_then(|c| a.messages.get(&c)).map(|e| e.msgs.as_slice()).unwrap_or_default();
+    let channel_name = |id| a.store.channels.get(&id).map(|c| c.name.to_string());
+    let msgs = a.sel.channel.and_then(|c| a.store.messages.get(&c)).map(|e| e.msgs.as_slice()).unwrap_or_default();
     let lists = [("guilds", "guild", &a.lists.guild_list), ("sidebar", "channel", &a.lists.sidebar_list), ("chat", "message", &a.lists.message_list), ("members", "member", &a.lists.member_list)];
     for (name, role, list) in lists {
         let view = scaled(list.viewport_bounds());
@@ -80,13 +80,13 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
                     Some(SidebarRow::Category(id)) => ("category", channel_name(*id)),
                     Some(SidebarRow::Channel(id)) => (role, channel_name(*id)),
                     Some(SidebarRow::Thread(id)) => ("thread", channel_name(*id)),
-                    Some(SidebarRow::VoiceUser { user }) => ("voice_user", a.users.get(user).map(|u| u.display_name.to_string())),
+                    Some(SidebarRow::VoiceUser { user }) => ("voice_user", a.store.users.get(user).map(|u| u.display_name.to_string())),
                     Some(SidebarRow::StageAudience(_)) | None => (role, None),
                 },
                 "chat" if n == msgs.len() => (
                     role,
                     msgs.get(ix).map(|m| {
-                        let who = a.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
+                        let who = a.store.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
                         format!("{who}: {}", clip(&m.content, 200))
                     }),
                 ),
@@ -112,7 +112,7 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
             && let Some(ix) = msgs.iter().position(|m| m.id.0 == mid)
         {
             let m = &msgs[ix];
-            let who = a.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
+            let who = a.store.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
             extra.push(Element { id: format!("chat#{}", ix + 1), role: "message", text: Some(format!("{who}: {}", clip(&m.content, 200))), bounds: b });
         }
         extra.push(Element { id: id.clone(), role: tag_role(&id), text: super::text_of(&id), bounds: b });
@@ -456,8 +456,8 @@ fn state(cx: &Ctx, app: &mut App) -> Result<Value, String> {
         })
         .map_err(|e| e.to_string())?;
     let a = entity.read(app);
-    let guild = a.sel.guild.and_then(|g| a.guilds.iter().find(|x| x.id == g));
-    let channel = a.sel.channel.and_then(|c| a.channels.get(&c));
+    let guild = a.sel.guild.and_then(|g| a.store.guilds.iter().find(|x| x.id == g));
+    let channel = a.sel.channel.and_then(|c| a.store.channels.get(&c));
     let route = match (a.settings.is_some(), a.sel.guild, a.sel.channel) {
         (true, _, _) => "settings".to_string(),
         (_, Some(g), Some(c)) => format!("/channels/{}/{}", g.0, c.0),
@@ -472,7 +472,7 @@ fn state(cx: &Ctx, app: &mut App) -> Result<Value, String> {
         "account": if crate::demo_account::active() { "demo" } else { "real" },
         "guild": guild.map(|g| json!({ "id": g.id.0.to_string(), "name": g.name.to_string() })),
         "channel": channel.map(|c| json!({ "id": c.id.0.to_string(), "name": c.name.to_string() })),
-        "messages": a.sel.channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len()),
+        "messages": a.sel.channel.and_then(|c| a.store.messages.get(&c)).map_or(0, |e| e.msgs.len()),
         "modal": crate::actions::with_modal(|m| m.is_some()),
         "menus": {
             "message": a.chat.menu.is_some(),

@@ -78,16 +78,16 @@ impl PhoenixApp {
 
     pub(crate) fn clear_session(&mut self) {
         self.clips.stop();
-        self.users.clear();
-        self.guilds.clear();
-        self.channels.clear();
-        self.guild_channels.clear();
-        self.dms.clear();
-        self.roles.clear();
-        self.members.clear();
+        self.store.users.clear();
+        self.store.guilds.clear();
+        self.store.channels.clear();
+        self.store.guild_channels.clear();
+        self.store.dms.clear();
+        self.store.roles.clear();
+        self.store.members.clear();
         self.people.clear();
-        self.presences.clear();
-        self.messages.clear();
+        self.store.presences.clear();
+        self.store.messages.clear();
         self.sel.guild = None;
         self.chat.create_thread = None;
         self.sel.channel = None;
@@ -130,7 +130,7 @@ impl PhoenixApp {
     }
 
     pub fn switch_account(&mut self, id: u64, cx: &mut Context<Self>) {
-        if id == self.me.id.0 {
+        if id == self.store.me.id.0 {
             return;
         }
         if id == crate::demo_account::ID {

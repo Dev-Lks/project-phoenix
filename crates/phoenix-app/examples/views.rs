@@ -103,9 +103,9 @@ fn main() -> anyhow::Result<()> {
                     "switcher" => app.open_switcher(window, cx),
                     m if m.starts_with("ctx-") => {
                         use phoenix_app::{model::Id, ui::extra_menus::{Target, open}};
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        if let Some(general) = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "general").map(|c| c.id) {
+                        if let Some(general) = app.store.channels.values().find(|c| c.guild == g && c.name.as_ref() == "general").map(|c| c.id) {
                             app.select_channel(general, cx);
                         }
                         app.prefs.synced.developer_mode = true;
@@ -126,16 +126,16 @@ fn main() -> anyhow::Result<()> {
                     }
                     "emoji" => pickers::open(app, pickers::Tab::Emoji, pickers::EmojiTarget::Composer, window, cx),
                     "reaction" => {
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
                         let channel = app.sel.channel.unwrap_or_default();
                         pickers::open(app, pickers::Tab::Emoji, pickers::EmojiTarget::Reaction { channel, message: phoenix_app::model::Id(1) }, window, cx);
                     }
                     m if m.starts_with("rtip-") => {
                         use phoenix_app::model::{Id, Reaction};
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        if let Some(general) = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "general").map(|c| c.id) {
+                        if let Some(general) = app.store.channels.values().find(|c| c.guild == g && c.name.as_ref() == "general").map(|c| c.id) {
                             app.select_channel(general, cx);
                         }
                         let ch = app.sel.channel.unwrap_or_default();
@@ -155,7 +155,7 @@ fn main() -> anyhow::Result<()> {
                             burst_count: if burst { count } else { 0 },
                             ..Default::default()
                         };
-                        let picked = app.messages.get_mut(&ch).and_then(|x| {
+                        let picked = app.store.messages.get_mut(&ch).and_then(|x| {
                             let m = x.msgs.iter_mut().rev().nth(1)?;
                             m.reactions = vec![r.clone()];
                             Some(m.id)
@@ -182,7 +182,7 @@ fn main() -> anyhow::Result<()> {
                         phoenix_app::ui::quest_bar::force_expanded(std::env::var_os("PHX_QUEST_EXPANDED").is_some());
                     }
                     "inbox" | "pins" | "threads" | "search" => {
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
                         match scene.as_str() {
                             "inbox" => app.toggle_inbox(cx),
@@ -192,7 +192,7 @@ fn main() -> anyhow::Result<()> {
                         }
                     }
                     "pin-confirm" | "unpin-confirm" => {
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
                         if scene == "unpin-confirm" {
                             app.toggle_pins(cx);
@@ -200,15 +200,15 @@ fn main() -> anyhow::Result<()> {
                     }
                     m if m.starts_with("modal-") => {
                         use phoenix_app::ui::modals::{self, Modal};
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
                         let ch = app.sel.channel;
-                        let user = app.users.keys().copied().find(|u| *u != app.me.id);
+                        let user = app.store.users.keys().copied().find(|u| *u != app.store.me.id);
                         match &m["modal-".len()..] {
                             "shortcuts" => phoenix_app::shortcuts::open_help(),
                             "delete" => {
                                 if let Some(ch) = ch {
-                                    let id = app.messages.get(&ch).and_then(|x| x.msgs.last()).map(|m| m.id);
+                                    let id = app.store.messages.get(&ch).and_then(|x| x.msgs.last()).map(|m| m.id);
                                     app.chat.confirm_delete = id.map(|id| (ch, id));
                                 }
                             }
@@ -219,7 +219,7 @@ fn main() -> anyhow::Result<()> {
                             }
                             "report-message" => {
                                 if let Some(ch) = ch {
-                                    let id = app.messages.get(&ch).and_then(|x| x.msgs.last()).map(|m| m.id);
+                                    let id = app.store.messages.get(&ch).and_then(|x| x.msgs.last()).map(|m| m.id);
                                     if let Some(id) = id {
                                         app.open_report(
                                             phoenix_api::rest::reporting::ReportTarget::Message { channel: phoenix_api::models::Snowflake(ch.0), message: phoenix_api::models::Snowflake(id.0) },
@@ -237,8 +237,8 @@ fn main() -> anyhow::Result<()> {
                             }
                             "onboarding" | "onboarding-q" | "onboarding-picked" | "onboarding-dd" | "onboarding-rules" | "onboarding-conn" => {
                                 if let Some(g) = g {
-                                    let role = app.roles.get(&g).and_then(|r| r.iter().find(|r| r.name != "@everyone")).map(|r| r.id.0.to_string()).unwrap_or_default();
-                                    let chan = app.guild_channels.get(&g).and_then(|c| c.first()).map(|c| c.0.to_string()).unwrap_or_default();
+                                    let role = app.store.roles.get(&g).and_then(|r| r.iter().find(|r| r.name != "@everyone")).map(|r| r.id.0.to_string()).unwrap_or_default();
+                                    let chan = app.store.guild_channels.get(&g).and_then(|c| c.first()).map(|c| c.0.to_string()).unwrap_or_default();
                                     let mut v = serde_json::json!({"guild_id": g.0.to_string(), "enabled": true, "prompts": [
                                         {"id": "1", "title": "What brings you here?", "single_select": false, "required": true, "options": [
                                             {"id": "11", "title": "Rust", "description": "Talk about the client", "emoji": {"name": "\u{1F980}"}, "role_ids": [role], "channel_ids": [chan]},
@@ -314,9 +314,9 @@ fn main() -> anyhow::Result<()> {
                     }
                     m if m.starts_with("mod-") => {
                         use phoenix_app::commands::state::ModKind;
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        let user = app.users.keys().copied().filter(|u| *u != app.me.id).min_by_key(|u| u.0);
+                        let user = app.store.users.keys().copied().filter(|u| *u != app.store.me.id).min_by_key(|u| u.0);
                         if let (Some(g), Some(u)) = (g, user) {
                             let kind = match &m["mod-".len()..] {
                                 "kick" => ModKind::Kick,
@@ -334,8 +334,8 @@ fn main() -> anyhow::Result<()> {
                     }
                     m if m.starts_with("gs-onboarding") => {
                         let g = phoenix_app::model::Id(100);
-                        let me = app.me.id;
-                        if let Some(guild) = app.guilds.iter_mut().find(|x| x.id == g) {
+                        let me = app.store.me.id;
+                        if let Some(guild) = app.store.guilds.iter_mut().find(|x| x.id == g) {
                             guild.owner = Some(me);
                         }
                         phoenix_app::ui::server_pages::mock::set_onboarding_enabled(m == "gs-onboarding-on");
@@ -346,8 +346,8 @@ fn main() -> anyhow::Result<()> {
                     }
                     m if m.starts_with("gs-community") => {
                         let g = phoenix_app::model::Id(100);
-                        let me = app.me.id;
-                        if let Some(guild) = app.guilds.iter_mut().find(|x| x.id == g) {
+                        let me = app.store.me.id;
+                        if let Some(guild) = app.store.guilds.iter_mut().find(|x| x.id == g) {
                             guild.owner = Some(me);
                             guild.member_count = Some(1500);
                         }
@@ -364,8 +364,8 @@ fn main() -> anyhow::Result<()> {
                     }
                     m if m.starts_with("gs-tag") => {
                         let g = phoenix_app::model::Id(100);
-                        let me = app.me.id;
-                        if let Some(guild) = app.guilds.iter_mut().find(|x| x.id == g) {
+                        let me = app.store.me.id;
+                        if let Some(guild) = app.store.guilds.iter_mut().find(|x| x.id == g) {
                             guild.owner = Some(me);
                         }
                         app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index("menu.gs.tag"), cx);
@@ -375,20 +375,20 @@ fn main() -> anyhow::Result<()> {
                     }
                     m if m.starts_with("gs-role-") => {
                         let g = phoenix_app::model::Id(100);
-                        let me = app.me.id;
-                        if let Some(guild) = app.guilds.iter_mut().find(|x| x.id == g) {
+                        let me = app.store.me.id;
+                        if let Some(guild) = app.store.guilds.iter_mut().find(|x| x.id == g) {
                             guild.owner = Some(me);
                         }
                         app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index("menu.gs.roles"), cx);
                     }
                     m if m.starts_with("pills-") => pills_scene(app, &m["pills-".len()..], cx),
                     "members" => {
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
                     }
                     "dm-profile" => {
                         app.select_guild(None, cx);
-                        let dm = app.channels.values().filter(|c| c.guild.is_none() && c.voice_users.len() == 1).map(|c| c.id).min_by_key(|i| i.0);
+                        let dm = app.store.channels.values().filter(|c| c.guild.is_none() && c.voice_users.len() == 1).map(|c| c.id).min_by_key(|i| i.0);
                         if let Some(id) = dm {
                             app.select_channel(id, cx);
                         }
@@ -396,7 +396,7 @@ fn main() -> anyhow::Result<()> {
                     }
                     "dm-menu" | "dm-submenu" => {
                         app.select_guild(None, cx);
-                        let dm = app.channels.values().filter(|c| c.guild.is_none() && !c.voice_users.is_empty()).map(|c| c.id).min_by_key(|i| i.0);
+                        let dm = app.store.channels.values().filter(|c| c.guild.is_none() && !c.voice_users.is_empty()).map(|c| c.id).min_by_key(|i| i.0);
                         if let Some(id) = dm {
                             phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Channel(id), gpui::point(px(232.), px(88.)), window);
                             if scene == "dm-submenu" {
@@ -405,12 +405,12 @@ fn main() -> anyhow::Result<()> {
                         }
                     }
                     "guild-menu" => {
-                        if let Some(g) = app.guilds.first().map(|g| g.id) {
+                        if let Some(g) = app.store.guilds.first().map(|g| g.id) {
                             phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Guild(g), gpui::point(px(40.), px(120.)), window);
                         }
                     }
                     "channel-menu" => {
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
                         if let Some(id) = app.sel.channel {
                             phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Channel(id), gpui::point(px(200.), px(120.)), window);
@@ -423,9 +423,9 @@ fn main() -> anyhow::Result<()> {
                         }
                     }
                     "member-menu" => {
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        let uid = g.and_then(|g| app.members.get(&g)).and_then(|m| m.iter().map(|m| m.user).find(|u| *u != app.me.id));
+                        let uid = g.and_then(|g| app.store.members.get(&g)).and_then(|m| m.iter().map(|m| m.user).find(|u| *u != app.store.me.id));
                         if let Some(uid) = uid {
                             phoenix_app::ui::user_menu::open(uid, g, gpui::point(px(900.), px(120.)), window);
                         }
@@ -433,8 +433,8 @@ fn main() -> anyhow::Result<()> {
                     "voice-user-menu" | "voice-self-menu" => {
                         app.prefs.synced.developer_mode = true;
                         let own = scene == "voice-self-menu";
-                        let me = app.me.id;
-                        let hit = app.channels.values().find_map(|c| {
+                        let me = app.store.me.id;
+                        let hit = app.store.channels.values().find_map(|c| {
                             let u = c.voice_users.iter().copied().find(|u| (*u == me) == own)?;
                             Some((c.guild, u))
                         });
@@ -446,13 +446,13 @@ fn main() -> anyhow::Result<()> {
                     "games" => page(app, settings::Page::RegisteredGames, cx),
                     "developer" => page(app, settings::Page::Advanced, cx),
                     "profile" | "profile-modal" => {
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        let me = app.me.id;
+                        let me = app.store.me.id;
                         let uid = if std::env::var_os("PHX_PROFILE_SELF").is_some() {
                             Some(me)
                         } else {
-                            g.and_then(|g| app.members.get(&g)).and_then(|m| m.iter().map(|m| m.user).find(|u| *u != me))
+                            g.and_then(|g| app.store.members.get(&g)).and_then(|m| m.iter().map(|m| m.user).find(|u| *u != me))
                         };
                         if let Some(uid) = uid {
                             if let Ok(text) = std::env::var("PHX_PROFILE_STATUS") {
@@ -480,7 +480,7 @@ fn main() -> anyhow::Result<()> {
                                 }
                             }
                             app.open_profile(uid, g, gpui::point(px(1000.), px(200.)), window, cx);
-                            let roles = g.and_then(|g| app.roles.get(&g)).map(|r| r.iter().take(3).map(|r| r.id).collect()).unwrap_or_default();
+                            let roles = g.and_then(|g| app.store.roles.get(&g)).map(|r| r.iter().take(3).map(|r| r.id).collect()).unwrap_or_default();
                             app.people.profiles.insert(
                                 uid,
                                 phoenix_app::presence::Profile {
@@ -497,8 +497,8 @@ fn main() -> anyhow::Result<()> {
                                     note: "".into(),
                                     mutual_guilds: 3,
                                     mutual_friends_count: 2,
-                                    mutual_friends: app.users.values().filter(|u| u.id != uid && u.id != app.me.id).take(2).cloned().collect(),
-                                    mutual_guild_ids: app.guilds.iter().take(3).map(|g| g.id).collect(),
+                                    mutual_friends: app.store.users.values().filter(|u| u.id != uid && u.id != app.store.me.id).take(2).cloned().collect(),
+                                    mutual_guild_ids: app.store.guilds.iter().take(3).map(|g| g.id).collect(),
                                     badges: Vec::new(),
                                     theme: std::env::var("PHX_PROFILE_THEME").ok().and_then(|v| {
                                         let (a, b) = v.split_once(',')?;
@@ -514,39 +514,39 @@ fn main() -> anyhow::Result<()> {
                     }
                     "boost" => page(app, settings::Page::ServerBoost, cx),
                     "guild-notify" => {
-                        let g = app.guilds[0].id;
+                        let g = app.store.guilds[0].id;
                         let st = phoenix_app::ui::modals::guild_notify::State::new(app, g);
                         phoenix_app::actions::open_modal(phoenix_app::ui::modals::Modal::GuildNotify(st), None);
                     }
                     "incoming-call" => {
                         app.select_guild(None, cx);
-                        app.parity.incoming_call = app.dms.first().copied();
+                        app.parity.incoming_call = app.store.dms.first().copied();
                     }
                     "voice-elsewhere" => {
                         if let Some(id) = app.vc.voice_channel {
-                            let guild = app.channels.get(&id).and_then(|c| c.guild);
-                            let me = app.me.id;
+                            let guild = app.store.channels.get(&id).and_then(|c| c.guild);
+                            let me = app.store.me.id;
                             app.apply_voice_state(guild, Some(id), me, false);
                             app.sel.guild = guild;
                             app.sel.channel = Some(id);
                         }
                     }
                     "emoji-pop" => {
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
-                        let id = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "showcase").map(|c| c.id);
+                        let id = app.store.channels.values().find(|c| c.guild == g && c.name.as_ref() == "showcase").map(|c| c.id);
                         if let Some(id) = id {
                             app.select_channel(id, cx);
                         }
                     }
                     "join" => {
-                        let id = app.channels.values().find(|c| c.name.as_ref() == "showcase").map(|c| c.id);
+                        let id = app.store.channels.values().find(|c| c.name.as_ref() == "showcase").map(|c| c.id);
                         if let Some(id) = id {
                             app.select_channel(id, cx);
                         }
                     }
                     "events" | "browse" | "guide" => {
-                        let g = app.guilds.first().map(|g| g.id);
+                        let g = app.store.guilds.first().map(|g| g.id);
                         app.select_guild(g, cx);
                         if let Some(g) = g {
                             match scene.as_str() {
@@ -558,14 +558,14 @@ fn main() -> anyhow::Result<()> {
                     }
                     "drop-chat" | "drop-thread" => {
                         use phoenix_app::ui::chat::file_drop::accepts;
-                        let gids: Vec<_> = app.guilds.iter().map(|g| g.id).collect();
+                        let gids: Vec<_> = app.store.guilds.iter().map(|g| g.id).collect();
                         let pick = gids.into_iter().find_map(|g| {
                             let text: Vec<_> = app
                                 .guild_channels
                                 .get(&g)?
                                 .iter()
                                 .copied()
-                                .filter(|c| app.channels[c].kind == phoenix_app::model::ChannelKind::Text && accepts(app, *c))
+                                .filter(|c| app.store.channels[c].kind == phoenix_app::model::ChannelKind::Text && accepts(app, *c))
                                 .collect();
                             (text.len() >= 2).then_some((g, text))
                         });
@@ -574,13 +574,13 @@ fn main() -> anyhow::Result<()> {
                             let ch = text[0];
                             app.select_channel(ch, cx);
                             if scene == "drop-thread" {
-                                let (id, name) = (text[1], app.channels[&text[1]].name.clone());
+                                let (id, name) = (text[1], app.store.channels[&text[1]].name.clone());
                                 app.open_thread(phoenix_app::model::ThreadRef { id, name, message_count: 0 }, window, cx);
                             }
                         }
                     }
                     "forum" | "post" => {
-                        let id = app.channels.values().find(|c| c.kind == phoenix_app::model::ChannelKind::Forum).map(|c| c.id);
+                        let id = app.store.channels.values().find(|c| c.kind == phoenix_app::model::ChannelKind::Forum).map(|c| c.id);
                         if let Some(id) = id {
                             app.select_channel(id, cx);
                         }
@@ -596,7 +596,7 @@ fn main() -> anyhow::Result<()> {
             for _ in 0..40 {
                 let ready = cx.update_window(win.into(), |_, _, cx| {
                     let app = v.read(cx);
-                    app.sel.channel.and_then(|ch| app.messages.get(&ch)).is_some_and(|x| x.msgs.iter().any(|m| !m.content.is_empty()))
+                    app.sel.channel.and_then(|ch| app.store.messages.get(&ch)).is_some_and(|x| x.msgs.iter().any(|m| !m.content.is_empty()))
                 })?;
                 if ready {
                     break;
@@ -610,7 +610,7 @@ fn main() -> anyhow::Result<()> {
                             return;
                         }
                         if let Some(ch) = app.sel.channel {
-                            let last = app.messages.get(&ch).and_then(|x| x.msgs.iter().rev().find(|m| !m.content.is_empty()).cloned());
+                            let last = app.store.messages.get(&ch).and_then(|x| x.msgs.iter().rev().find(|m| !m.content.is_empty()).cloned());
                             if let Some(mut m) = last {
                                 m.pinned = unpin;
                                 app.request_pin_message(ch, m, false, cx);
@@ -955,17 +955,17 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
     use phoenix_app::model::{ChannelKind, Id};
     let legacy = case.starts_with("legacy-");
     let case = case.trim_start_matches("legacy-");
-    let Some(g) = app.guilds.get(usize::from(case == "voice")).map(|g| g.id) else { return };
-    if let Some(x) = app.guilds.iter_mut().find(|x| x.id == g) {
+    let Some(g) = app.store.guilds.get(usize::from(case == "voice")).map(|g| g.id) else { return };
+    if let Some(x) = app.store.guilds.iter_mut().find(|x| x.id == g) {
         x.community = !legacy;
     }
     app.select_guild(Some(g), cx);
     app.side.collapsed.clear();
-    let ids = app.guild_channels.get(&g).cloned().unwrap_or_default();
+    let ids = app.store.guild_channels.get(&g).cloned().unwrap_or_default();
     let mut text = Vec::new();
     let mut voice = Vec::new();
     for id in &ids {
-        let Some(c) = app.channels.get_mut(id) else { continue };
+        let Some(c) = app.store.channels.get_mut(id) else { continue };
         c.unread = false;
         c.mentions = 0;
         c.muted = false;
@@ -979,7 +979,7 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
         }
     }
     let mut set = |id: Option<&Id>, unread: bool, mentions: u32| {
-        if let Some(c) = id.and_then(|id| app.channels.get_mut(id)) {
+        if let Some(c) = id.and_then(|id| app.store.channels.get_mut(id)) {
             c.unread = unread;
             c.mentions = mentions;
         }
@@ -1006,8 +1006,8 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
             false
         }
         "voice" => {
-            let users: Vec<Id> = app.users.keys().copied().filter(|u| u.0 != 1).take(3).collect();
-            if let Some(c) = voice.last().and_then(|id| app.channels.get_mut(id)) {
+            let users: Vec<Id> = app.store.users.keys().copied().filter(|u| u.0 != 1).take(3).collect();
+            if let Some(c) = voice.last().and_then(|id| app.store.channels.get_mut(id)) {
                 c.voice_users = users;
             }
             false

@@ -25,7 +25,7 @@ pub struct Entry {
 }
 
 fn reactions(app: &PhoenixApp, ch: Id, msg: Id) -> Vec<Reaction> {
-    app.messages.get(&ch).and_then(|x| x.msgs.iter().find(|m| m.id == msg)).map(|m| m.reactions.clone()).unwrap_or_default()
+    app.store.messages.get(&ch).and_then(|x| x.msgs.iter().find(|m| m.id == msg)).map(|m| m.reactions.clone()).unwrap_or_default()
 }
 
 pub fn entries(list: &[Reaction]) -> Vec<Entry> {
@@ -75,7 +75,7 @@ impl PhoenixApp {
                 Ok(ActionReply::Users(us)) => {
                     let ids = us.iter().map(|u| u.id).collect();
                     for u in us {
-                        a.users.entry(u.id).or_insert(u);
+                        a.store.users.entry(u.id).or_insert(u);
                     }
                     ids
                 }
@@ -173,9 +173,9 @@ pub fn play_header(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
 pub fn render(app: &PhoenixApp, r: &Reactions, cx: &mut Context<PhoenixApp>) -> AnyElement {
     use crate::ui::chat::scrollbar::{self, Bar};
     let list = reactions(app, r.channel, r.msg);
-    let guild = app.channels.get(&r.channel).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&r.channel).and_then(|c| c.guild);
     let manage = has(app, guild, crate::actions::ADMINISTRATOR) || has(app, guild, MANAGE_MESSAGES);
-    let me = Some(app.me.id);
+    let me = Some(app.store.me.id);
     let all = entries(&list);
     let current = all.get(r.selected).copied();
     let dark = !crate::theme::is_light();
@@ -230,7 +230,7 @@ pub fn render(app: &PhoenixApp, r: &Reactions, cx: &mut Context<PhoenixApp>) -> 
         None => users = users.child(div().h(z(52.)).w_full().flex().items_center().justify_center()),
         Some(ids) => {
             for u in ids {
-                let user = app.users.get(u);
+                let user = app.store.users.get(u);
                 let uid = *u;
                 let nick = app.member_nick_in(guild, uid).map(|n| n.to_string()).or_else(|| user.map(|u| u.display_name.to_string())).unwrap_or_default();
                 let removable = manage || me == Some(uid);

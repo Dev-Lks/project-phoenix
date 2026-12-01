@@ -17,7 +17,7 @@ fn ringing_avatar(app: &PhoenixApp, user: crate::model::Id) -> AnyElement {
         .relative()
         .size(z(size))
         .flex_none()
-        .child(crate::ui::avatar(app.users.get(&user), size * crate::theme::zoom()))
+        .child(crate::ui::avatar(app.store.users.get(&user), size * crate::theme::zoom()))
         .child(
             div()
                 .id(("dm-call-pulse", user.0))
@@ -48,7 +48,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     if app.parity.incoming_call != Some(ch) {
         return None;
     }
-    let channel = app.channels.get(&ch)?;
+    let channel = app.store.channels.get(&ch)?;
     if channel.guild.is_some() {
         return None;
     }

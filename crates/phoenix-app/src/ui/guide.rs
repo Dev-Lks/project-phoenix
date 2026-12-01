@@ -235,7 +235,7 @@ fn resource(i: usize, r: &GuideEntry, preview: Option<&Preview>, cx: &Context<Ph
         .hover(|s| s.bg(t(idx::BACKGROUND_SURFACE_HIGHER)))
         .cursor_pointer()
         .on_click(cx.listener(move |a, _, _, cx| {
-            if a.channels.contains_key(&ch) {
+            if a.store.channels.contains_key(&ch) {
                 a.select_channel(ch, cx);
             }
         }))
@@ -436,7 +436,7 @@ fn action_row(i: usize, a: &GuideEntry, cx: &Context<PhoenixApp>) -> AnyElement 
         .hover(|s| s.bg(t(idx::BACKGROUND_SURFACE_HIGHER)))
         .cursor_pointer()
         .on_click(cx.listener(move |app, _, _, cx| {
-            if app.channels.contains_key(&ch) {
+            if app.store.channels.contains_key(&ch) {
                 app.select_channel(ch, cx);
             }
         }))
@@ -477,7 +477,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         return None;
     }
     let page = cx.try_global::<Slot>()?.0.clone()?;
-    let g = app.guilds.iter().find(|g| g.id == page.guild)?.clone();
+    let g = app.store.guilds.iter().find(|g| g.id == page.guild)?.clone();
     let bar = div()
         .h(z(48.))
         .flex_none()
@@ -495,7 +495,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         None => main = main.child(div().mt(z(16.)).text_color(t(idx::TEXT_MUTED)).child(crate::t!("common.loading"))),
         Some(d) => {
             if !d.welcome_message.is_empty() {
-                let authors: Vec<String> = d.welcome_authors.iter().filter_map(|id| app.users.get(id).map(|u| u.name.to_string())).collect();
+                let authors: Vec<String> = d.welcome_authors.iter().filter_map(|id| app.store.users.get(id).map(|u| u.name.to_string())).collect();
                 let mut wcard = div()
                     .mt(z(16.))
                     .p(z(16.))

@@ -213,7 +213,7 @@ impl PhoenixApp {
         let suspend = leave.is_none().then(|| real.suspend());
         self.reset_for_switch(cx);
         let http = cx.http_client();
-        PARKED.with(|p| *p.borrow_mut() = Some(Parked { real_id: self.me.id.0, backend: real.clone(), http }));
+        PARKED.with(|p| *p.borrow_mut() = Some(Parked { real_id: self.store.me.id.0, backend: real.clone(), http }));
         start_offline();
         cx.set_http_client(crate::demo_media::client());
         let demo: Arc<dyn Backend> = Arc::new(MockBackend::new());

@@ -45,9 +45,9 @@ pub fn close_if(code: &str) {
 }
 
 pub fn member_route(app: &PhoenixApp, p: &InvitePreview) -> Option<Target> {
-    let channel = p.channel_id.filter(|c| app.channels.contains_key(c));
+    let channel = p.channel_id.filter(|c| app.store.channels.contains_key(c));
     match p.guild {
-        Some(g) if app.guilds.iter().any(|x| x.id == g) => Some(Target::Channel { guild: Some(g), channel, message: None }),
+        Some(g) if app.store.guilds.iter().any(|x| x.id == g) => Some(Target::Channel { guild: Some(g), channel, message: None }),
         Some(_) => None,
         None => channel.map(|c| Target::Channel { guild: None, channel: Some(c), message: None }),
     }
@@ -182,8 +182,8 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
         Some(Err(())) => return invalid(cx),
         Some(Ok(p)) => p,
     };
-    let me = app.me.display_name.clone();
-    let me = if me.is_empty() { app.me.name.clone() } else { me };
+    let me = app.store.me.display_name.clone();
+    let me = if me.is_empty() { app.store.me.name.clone() } else { me };
     let header = div()
         .flex()
         .flex_col()

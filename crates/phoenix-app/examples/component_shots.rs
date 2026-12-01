@@ -101,10 +101,10 @@ fn main() -> anyhow::Result<()> {
                     flags: 0,
                 }],
             );
-            if let Some(u) = app.users.get_mut(&Id(5)) {
+            if let Some(u) = app.store.users.get_mut(&Id(5)) {
                 u.nameplate = Some((plate.clone().into(), Some(0x5865f2)));
             }
-            for ch in app.channels.values_mut() {
+            for ch in app.store.channels.values_mut() {
                 match ch.name.as_ref() {
                     "help" => ch.name = "〢❓・help".into(),
                     "off-topic" => ch.name = "〢📞・off-topic".into(),
@@ -112,10 +112,10 @@ fn main() -> anyhow::Result<()> {
                     _ => {}
                 }
             }
-            if let Some(u) = app.users.get_mut(&Id(9)) {
+            if let Some(u) = app.store.users.get_mut(&Id(9)) {
                 u.display_name = "Mira 🌸❓".into();
             }
-            if let Some(u) = app.users.get_mut(&Id(13)) {
+            if let Some(u) = app.store.users.get_mut(&Id(13)) {
                 u.display_name = "Quartz (a very long display name)".into();
             }
             app.lists.member_list.remeasure();

@@ -68,7 +68,7 @@ fn post_matches(p: &ForumPost, tags: &[ForumTag], q: &str) -> bool {
 
 fn open_forum(app: &PhoenixApp) -> Option<Id> {
     let id = app.sel.channel?;
-    (app.channels.get(&id)?.kind == ChannelKind::Forum).then_some(id)
+    (app.store.channels.get(&id)?.kind == ChannelKind::Forum).then_some(id)
 }
 
 pub fn apply_defaults(v: &mut crate::commands::state::ForumView, d: &crate::commands::ForumSettings) {
@@ -89,7 +89,7 @@ pub fn toggle_tag(applied: &[Id], tag: Id) -> Vec<Id> {
 }
 
 pub fn open_by_id(app: &mut PhoenixApp, thread: Id, cx: &mut Context<PhoenixApp>) {
-    if app.channels.contains_key(&thread) {
+    if app.store.channels.contains_key(&thread) {
         app.select_channel(thread, cx);
         return;
     }
@@ -99,7 +99,7 @@ pub fn open_by_id(app: &mut PhoenixApp, thread: Id, cx: &mut Context<PhoenixApp>
     }
     app.parity_request(ParityRequest::FetchThread { id: thread }, cx, move |a, r, cx| {
         if let Ok(ParityReply::Thread(ch)) = r {
-            a.channels.entry(thread).or_insert(ch);
+            a.store.channels.entry(thread).or_insert(ch);
             a.select_channel(thread, cx);
         }
     });
@@ -1116,8 +1116,8 @@ pub(crate) fn card_reaction(r: &crate::model::Reaction, count: bool, thread: Id,
 fn post_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let first = p.first_message.as_ref();
     let author_id = first.map(|m| m.author).or(p.owner);
-    let author = author_id.and_then(|u| app.users.get(&u));
-    let guild = app.channels.get(&p.thread).and_then(|ch| ch.guild).or(app.sel.guild);
+    let author = author_id.and_then(|u| app.store.users.get(&u));
+    let guild = app.store.channels.get(&p.thread).and_then(|ch| ch.guild).or(app.sel.guild);
     let (author_color, author_gradient) = author_id.map_or((None, None), |u| app.author_role_style_in(guild, u));
     let preview: SharedString =
         first.map(|m| crate::ui::chat::reply_preview_text(app, &preview_text(&m.content).into())).unwrap_or_default();
@@ -1126,7 +1126,7 @@ fn post_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, cx: &
     let first_id = first.map(|m| m.id);
     let default_reaction = first
         .filter(|m| m.reactions.is_empty())
-        .and_then(|_| app.channels.get(&p.thread).and_then(|t| t.parent).or_else(|| open_forum(app)))
+        .and_then(|_| app.store.channels.get(&p.thread).and_then(|t| t.parent).or_else(|| open_forum(app)))
         .and_then(|f| app.backend.forum_settings(f))
         .and_then(|s| s.reaction)
         .map(|(id, name)| crate::model::Reaction { emoji: default_emoji_token(id, &name).into(), count: 0, me: false, emoji_id: id, ..Default::default() });
@@ -1384,8 +1384,8 @@ fn media_mosaic(urls: &[SharedString], total: usize, w: f32, h: f32, keep_ratio:
 fn grid_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, width: f32, media: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let first = p.first_message.as_ref();
     let author_id = first.map(|m| m.author).or(p.owner);
-    let author = author_id.and_then(|u| app.users.get(&u));
-    let guild = app.channels.get(&p.thread).and_then(|ch| ch.guild).or(app.sel.guild);
+    let author = author_id.and_then(|u| app.store.users.get(&u));
+    let guild = app.store.channels.get(&p.thread).and_then(|ch| ch.guild).or(app.sel.guild);
     let (author_color, author_gradient) = author_id.map_or((None, None), |u| app.author_role_style_in(guild, u));
     let media_atts: Vec<&crate::model::Attachment> =
         first.map(|m| m.attachments.iter().filter(|a| matches!(a.kind, AttachmentKind::Image | AttachmentKind::Video)).collect()).unwrap_or_default();
@@ -1400,7 +1400,7 @@ fn grid_card(app: &PhoenixApp, p: &ForumPost, tags: &[ForumTag], now: i64, width
     let first_id = first.map(|m| m.id);
     let default_reaction = first
         .filter(|m| m.reactions.is_empty())
-        .and_then(|_| app.channels.get(&p.thread).and_then(|t| t.parent).or_else(|| open_forum(app)))
+        .and_then(|_| app.store.channels.get(&p.thread).and_then(|t| t.parent).or_else(|| open_forum(app)))
         .and_then(|f| app.backend.forum_settings(f))
         .and_then(|s| s.reaction)
         .map(|(id, name)| crate::model::Reaction { emoji: default_emoji_token(id, &name).into(), count: 0, me: false, emoji_id: id, ..Default::default() });
@@ -2236,7 +2236,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         );
     } else if v.loaded && v.posts.is_empty() && v.archived.is_empty() && !v.loading && !v.archived_loading {
         let filtered = v.tags.len();
-        let name = app.channels.get(&forum).map(|ch| ch.name.to_string()).unwrap_or_default();
+        let name = app.store.channels.get(&forum).map(|ch| ch.name.to_string()).unwrap_or_default();
         let (title, sub) = match filtered {
             0 => (crate::t!("forum.empty_title"), crate::t!("forum.empty_prompt", channel = name)),
             1 => (crate::t!("forum.empty_tag_one"), crate::t!("forum.empty_tag_sub_one")),

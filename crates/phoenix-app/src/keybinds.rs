@@ -302,13 +302,13 @@ fn trigger(app: &mut PhoenixApp, b: &Keybind, cx: &mut Context<PhoenixApp>) {
             crate::ui::call_view::toggle_chat(app.vc.voice_channel.unwrap_or_default());
         }
         Action::ToggleCamera if app.vc.voice_channel.is_some() => {
-            let on = !crate::ui::voice_panel::flags(app.me.id).video;
+            let on = !crate::ui::voice_panel::flags(app.store.me.id).video;
             crate::ui::camera_preview::set_camera(app, on, cx);
         }
         Action::NavigateBack => app.history_step(true, cx),
         Action::NavigateForward => app.history_step(false, cx),
         Action::SwitchToVoiceChannel => {
-            if let Some(ch) = b.channel.map(Id).filter(|c| app.channels.contains_key(c) && app.vc.voice_channel != Some(*c)) {
+            if let Some(ch) = b.channel.map(Id).filter(|c| app.store.channels.contains_key(c) && app.vc.voice_channel != Some(*c)) {
                 app.select_channel(ch, cx);
             }
         }

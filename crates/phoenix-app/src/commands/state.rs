@@ -242,13 +242,13 @@ pub fn on_event(app: &mut App, ev: ParityEvent, cx: &mut Context<App>) {
         }
         ParityEvent::Autocomplete { nonce, choices } => crate::ui::chat::slash::autocomplete_result(nonce, choices, cx),
         ParityEvent::PollVote { channel, message, user, answer, add } => {
-            let mine = user == app.me.id;
+            let mine = user == app.store.me.id;
             if store::update_poll(message, |p| p.apply_gateway_vote(answer, add, mine)) {
                 app.refresh_message(channel, message);
             }
         }
         ParityEvent::PollVotes { channel, message, votes } => {
-            let me = app.me.id;
+            let me = app.store.me.id;
             let changed = store::update_poll(message, |p| {
                 for (answer, users) in &votes {
                     for u in users {
@@ -314,7 +314,7 @@ pub fn set_call_users(app: &mut App, channel: Id, users: Vec<Id>) {
 }
 
 pub fn remember_read_mark(app: &mut App, channel: Id) {
-    let unread = app.channels.get(&channel).is_some_and(|c| c.unread);
+    let unread = app.store.channels.get(&channel).is_some_and(|c| c.unread);
     app.parity.read_mark = if unread { app.backend.last_read(channel).map(|m| (channel, m)) } else { None };
 }
 
@@ -324,7 +324,7 @@ pub fn apply_read_mark(app: &mut App, channel: Id) {
         return;
     }
     app.parity.read_mark = None;
-    let first = app.messages.get(&channel).and_then(|e| first_unread(&e.msgs, last, app.me.id));
+    let first = app.store.messages.get(&channel).and_then(|e| first_unread(&e.msgs, last, app.store.me.id));
     if let Some(m) = first
         && app.chat.unread_marker.is_none()
     {
@@ -332,7 +332,7 @@ pub fn apply_read_mark(app: &mut App, channel: Id) {
         app.refresh_message(channel, m);
     }
     if app.chat.new_messages.is_none() {
-        app.chat.new_messages = app.messages.get(&channel).and_then(|e| unread_since(&e.msgs, last));
+        app.chat.new_messages = app.store.messages.get(&channel).and_then(|e| unread_since(&e.msgs, last));
     }
 }
 

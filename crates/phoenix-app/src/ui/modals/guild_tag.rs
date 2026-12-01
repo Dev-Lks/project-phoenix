@@ -24,7 +24,7 @@ pub fn tag_of(app: &PhoenixApp, guild: Id) -> Option<(String, Option<String>)> {
 }
 
 pub fn adopted(app: &PhoenixApp, guild: Id) -> bool {
-    app.me.tag_guild == Some(guild) && app.me.tag.is_some()
+    app.store.me.tag_guild == Some(guild) && app.store.me.tag.is_some()
 }
 
 pub struct ChipStyle {
@@ -136,7 +136,7 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     let Some((tag, badge)) = tag_of(app, guild) else {
         return div().into_any_element();
     };
-    let g = app.guilds.iter().find(|g| g.id == guild);
+    let g = app.store.guilds.iter().find(|g| g.id == guild);
     let name: SharedString = g.map(|g| g.name.clone()).unwrap_or_default();
     let icon = crate::ui::invite::guild_icon(g.map(|g| &g.icon), &name, 32.);
     let done = adopted(app, guild);

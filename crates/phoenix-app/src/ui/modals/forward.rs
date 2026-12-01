@@ -44,19 +44,19 @@ pub fn destinations(app: &PhoenixApp, q: &str) -> Vec<(Id, SharedString, Option<
 fn destinations_of(app: &PhoenixApp, q: &str, favorites: bool) -> Vec<(Id, SharedString, Option<SharedString>)> {
     let q = q.to_lowercase();
     let mut out = Vec::new();
-    for d in &app.dms {
-        if let Some(ch) = app.channels.get(d) {
+    for d in &app.store.dms {
+        if let Some(ch) = app.store.channels.get(d) {
             out.push((*d, ch.name.clone(), None));
         }
     }
-    for g in &app.guilds {
-        for id in app.guild_channels.get(&g.id).into_iter().flatten() {
+    for g in &app.store.guilds {
+        for id in app.store.guild_channels.get(&g.id).into_iter().flatten() {
             let kinds = |c: &&crate::model::Channel| match c.kind {
                 ChannelKind::Text | ChannelKind::Announcement => true,
                 ChannelKind::Voice | ChannelKind::Stage | ChannelKind::Forum => favorites,
                 _ => false,
             };
-            if let Some(ch) = app.channels.get(id).filter(kinds).filter(|c| !favorites || !crate::ui::favorites::is_favorite(app, c.id)) {
+            if let Some(ch) = app.store.channels.get(id).filter(kinds).filter(|c| !favorites || !crate::ui::favorites::is_favorite(app, c.id)) {
                 out.push((*id, ch.name.clone(), Some(g.name.clone())));
             }
         }
@@ -80,7 +80,7 @@ fn toggle_max(picked: &mut Vec<Id>, id: Id, max: usize) {
 }
 
 fn guild_channel_icon(app: &PhoenixApp, ch: &crate::model::Channel) -> AnyElement {
-    let guild = ch.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g));
+    let guild = ch.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g));
     let face: AnyElement = match guild.map(|g| &g.icon) {
         Some(crate::model::ImageRef::Url(u)) => gpui::img(u.clone()).size(z(24.)).rounded(z(8.)).flex_none().into_any_element(),
         _ => {
@@ -121,17 +121,17 @@ fn guild_channel_icon(app: &PhoenixApp, ch: &crate::model::Channel) -> AnyElemen
 }
 
 fn share_row(app: &PhoenixApp, id: Id, label: SharedString, sub: Option<SharedString>, on: bool, disabled: bool, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let ch = app.channels.get(&id);
+    let ch = app.store.channels.get(&id);
     let group = ch.is_some_and(|c| c.guild.is_none()) && app.nav.extras.get(&id).is_some_and(|e| e.recipients > 1 || e.group_icon.is_some());
     let peer = ch.filter(|c| c.guild.is_none() && !group).and_then(|c| c.voice_users.first().copied());
     let ring = c(tok(idx::BACKGROUND_SURFACE_HIGH));
     let icon: AnyElement = match (ch, peer) {
         (Some(ch), _) if ch.guild.is_some() => guild_channel_icon(app, ch),
-        (_, Some(u)) => crate::ui::avatar_with_status(app.users.get(&u), 32., app.presence_of(u), ring).into_any_element(),
+        (_, Some(u)) => crate::ui::avatar_with_status(app.store.users.get(&u), 32., app.presence_of(u), ring).into_any_element(),
         _ if group => crate::ui::group_dm::group_avatar(app, id, 32., ring),
         _ => crate::ui::avatar(None, 32.),
     };
-    let sub = sub.or_else(|| peer.and_then(|u| app.users.get(&u)).map(|u| u.name.clone()));
+    let sub = sub.or_else(|| peer.and_then(|u| app.store.users.get(&u)).map(|u| u.name.clone()));
     let label_col = if disabled { idx::TEXT_MUTED } else { idx::TEXT_STRONG };
     div()
         .id(("fwd-row", id.0))
@@ -253,7 +253,7 @@ pub fn render(app: &PhoenixApp, f: &Forward, cx: &mut Context<PhoenixApp>) -> An
             });
             let Some((from, msg, to, comment)) = req else { return };
             let comment = comment.map(|i| i.read(cx).value().to_string()).unwrap_or_default();
-            let guild = a.channels.get(&from).and_then(|c| c.guild);
+            let guild = a.store.channels.get(&from).and_then(|c| c.guild);
             a.action(ActionRequest::Forward { from, msg, guild, to, comment }, cx, |a, r, cx| match r {
                 Ok(_) => {
                     close_modal();

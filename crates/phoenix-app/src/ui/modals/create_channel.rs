@@ -266,7 +266,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
             move |_, w, cx| close(w, cx)
         }))
         .child(button("cc-create", label, BtnKind::Primary).flex_1().when(!named, |b| b.opacity(0.5)).when(named, |b| b.on_click(go)));
-    let sub = s.parent.and_then(|p| app.channels.get(&p)).filter(|_| !cat).map(|p| crate::t!("admin.in_category", name = p.name.to_string()));
+    let sub = s.parent.and_then(|p| app.store.channels.get(&p)).filter(|_| !cat).map(|p| crate::t!("admin.in_category", name = p.name.to_string()));
     card(480., crate::t!(if cat { "admin.create_category" } else { "admin.create_channel" }), sub, body.into_any_element(), Some(footer.into_any_element()), cx)
 }
 

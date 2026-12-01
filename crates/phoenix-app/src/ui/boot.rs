@@ -114,12 +114,12 @@ pub fn stable(app: &PhoenixApp) -> bool {
         return !app.login.busy;
     }
     let text_like = |ch: crate::model::Id| {
-        app.channels.get(&ch).is_none_or(|c| {
+        app.store.channels.get(&ch).is_none_or(|c| {
             !matches!(c.kind, crate::model::ChannelKind::Forum | crate::model::ChannelKind::Voice | crate::model::ChannelKind::Category)
         })
     };
     match app.sel.channel {
-        Some(ch) if text_like(ch) => app.messages.get(&ch).is_some_and(|e| e.loaded_once),
+        Some(ch) if text_like(ch) => app.store.messages.get(&ch).is_some_and(|e| e.loaded_once),
         _ => true,
     }
 }

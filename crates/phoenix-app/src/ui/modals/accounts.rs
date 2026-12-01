@@ -32,8 +32,8 @@ pub fn request_add(app: &mut PhoenixApp, saved: usize, cx: &mut Context<PhoenixA
 }
 
 fn account_card(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let me = app.users.get(&app.me.id);
-    let name = SharedString::from(app.me.name.to_string());
+    let me = app.store.users.get(&app.store.me.id);
+    let name = SharedString::from(app.store.me.name.to_string());
     let more = div()
         .id("acct-more")
         .size(z(32.))
@@ -130,7 +130,7 @@ fn saved_card(user: crate::model::User, cx: &mut Context<PhoenixApp>) -> gpui::D
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let demo = crate::demo_account::active();
     let mut list = div().flex().flex_col().rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))).child(account_card(app, cx));
-    for user in crate::demo_account::targets(app.me.id.0) {
+    for user in crate::demo_account::targets(app.store.me.id.0) {
         list = list.child(saved_card(user, cx));
     }
     let add = button("acct-add", crate::t!("status.add_account"), BtnKind::Secondary)
@@ -154,7 +154,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
             vec![MenuItem::danger(crate::t!("accounts.log_out"), None, move |_, _, cx: &mut App| {
             MENU.with(|m| m.set(None));
             e.update(cx, |a, cx| {
-                let id = a.me.id.0;
+                let id = a.store.me.id.0;
                 let fut = a.backend.forget_account(id);
                 cx.spawn(async move |_, _| {
                     let _ = fut.await;

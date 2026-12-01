@@ -258,15 +258,15 @@ pub fn event_link(code: &str, event: Option<Id>) -> String {
 }
 
 fn default_text_channel(app: &PhoenixApp, guild: Id) -> Option<Id> {
-    app.guild_channels.get(&guild).into_iter().flatten().filter_map(|id| app.channels.get(id)).find(|c| c.kind == ChannelKind::Text).map(|c| c.id)
+    app.store.guild_channels.get(&guild).into_iter().flatten().filter_map(|id| app.store.channels.get(id)).find(|c| c.kind == ChannelKind::Text).map(|c| c.id)
 }
 
 fn voice_channels(app: &PhoenixApp, guild: Id, kind: ChannelKind) -> Vec<(Id, SharedString)> {
-    app.guild_channels
+    app.store.guild_channels
         .get(&guild)
         .into_iter()
         .flatten()
-        .filter_map(|id| app.channels.get(id))
+        .filter_map(|id| app.store.channels.get(id))
         .filter(|c| c.kind == kind)
         .map(|c| (c.id, c.name.clone()))
         .collect()
@@ -394,7 +394,7 @@ fn location_step(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> A
     let perms = app.backend.guild_permissions(s.guild);
     let can = crate::ui::inbox::has_perm(perms, CREATE_EVENTS) || crate::ui::inbox::has_perm(perms, MANAGE_EVENTS);
     let can_manage_channels = crate::ui::inbox::has_perm(perms, MANAGE_CHANNELS);
-    let community = app.guilds.iter().find(|g| g.id == s.guild).is_some_and(|g| g.community);
+    let community = app.store.guilds.iter().find(|g| g.id == s.guild).is_some_and(|g| g.community);
     let voices = voice_channels(app, s.guild, ChannelKind::Voice);
     let stages = voice_channels(app, s.guild, ChannelKind::Stage);
     let show_stage_upsell = community && s.kind == Some(Kind::Voice) && stages.is_empty() && can_manage_channels && !s.stage_upsell_dismissed;
@@ -1046,7 +1046,7 @@ fn review_step(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> Any
         status: 1,
         channel: if s.kind == Some(Kind::External) { None } else { s.channel },
         location,
-        creator: Some(app.me.id),
+        creator: Some(app.store.me.id),
         ..Default::default()
     };
     let card = crate::ui::events::card(app, s.guild, &ev).rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))).border_color(c(tok(idx::BORDER_SUBTLE)));

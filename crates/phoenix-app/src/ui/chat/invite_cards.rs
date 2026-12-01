@@ -18,7 +18,7 @@ pub fn visible_voice_channel<'a>(app: &'a PhoenixApp, p: &InvitePreview) -> Opti
     if p.channel_type != Some(2) {
         return None;
     }
-    let ch = app.channels.get(&p.channel_id?)?;
+    let ch = app.store.channels.get(&p.channel_id?)?;
     (ch.kind == ChannelKind::Voice && ch.guild == p.guild).then_some(ch)
 }
 
@@ -37,7 +37,7 @@ pub fn voice_list_card(app: &PhoenixApp, entity: &Entity<PhoenixApp>, ch: &Chann
     let in_channel = app.vc.voice_channel == Some(ch.id);
     let guild_name = ch
         .guild
-        .and_then(|g| app.guilds.iter().find(|x| x.id == g))
+        .and_then(|g| app.store.guilds.iter().find(|x| x.id == g))
         .map(|g| g.name.clone())
         .unwrap_or_default();
     let timer = (!users.is_empty())
@@ -166,11 +166,11 @@ pub fn stream_card(app: &PhoenixApp, entity: &Entity<PhoenixApp>, p: &Rc<InviteP
     let Some(target) = p.target_user.as_ref() else {
         return div().into_any_element();
     };
-    let own = target.id == Some(app.me.id);
-    let member = app.guilds.iter().any(|g| g.id == gid);
+    let own = target.id == Some(app.store.me.id);
+    let member = app.store.guilds.iter().any(|g| g.id == gid);
     let live_here = target.id.is_some_and(|u| {
         crate::ui::voice_panel::flags(u).stream
-            && p.channel_id.and_then(|c| app.channels.get(&c)).is_some_and(|c| c.voice_users.contains(&u))
+            && p.channel_id.and_then(|c| app.store.channels.get(&c)).is_some_and(|c| c.voice_users.contains(&u))
     });
     let key = target.id.zip(p.channel_id).map(|(u, c)| crate::voice::stream::key(Some(gid.0), c.0, u.0));
     let watching = live_here && key.as_ref().is_some_and(|k| app.voice.watching.contains(k));
@@ -197,7 +197,7 @@ pub fn stream_card(app: &PhoenixApp, entity: &Entity<PhoenixApp>, p: &Rc<InviteP
             false,
         )
     };
-    let detail: AnyElement = match p.channel_id.and_then(|c| app.channels.get(&c)).filter(|_| app.sel.guild == Some(gid)) {
+    let detail: AnyElement = match p.channel_id.and_then(|c| app.store.channels.get(&c)).filter(|_| app.sel.guild == Some(gid)) {
         Some(ch) => div()
             .flex()
             .items_center()
@@ -391,11 +391,11 @@ pub fn event_card(app: &PhoenixApp, entity: &Entity<PhoenixApp>, p: &Rc<InvitePr
     let Some(gid) = p.guild else {
         return div().into_any_element();
     };
-    let member = app.guilds.iter().any(|g| g.id == gid);
+    let member = app.store.guilds.iter().any(|g| g.id == gid);
     let now = chrono::Utc::now().timestamp();
     let time = event_time(e, now);
     let channel = e.channel.or(p.channel_id);
-    let ch = channel.and_then(|c| app.channels.get(&c));
+    let ch = channel.and_then(|c| app.store.channels.get(&c));
     let in_channel = channel.is_some() && app.vc.voice_channel == channel;
     let external = e.location.is_some();
     let place: Option<(&'static str, SharedString)> = match (&e.location, ch) {

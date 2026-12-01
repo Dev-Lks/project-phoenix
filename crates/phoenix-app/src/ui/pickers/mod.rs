@@ -274,7 +274,7 @@ pub fn load_frecency(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 pub fn quick_reactions(app: &PhoenixApp, f: &types::Frecency, tone: u8) -> Vec<crate::ui::chat::state::QuickReaction> {
-    let customs: Vec<types::GuildEmoji> = app.guilds.iter().flat_map(|g| app.backend.guild_emojis(g.id)).collect();
+    let customs: Vec<types::GuildEmoji> = app.store.guilds.iter().flat_map(|g| app.backend.guild_emojis(g.id)).collect();
     let mut out: Vec<crate::ui::chat::state::QuickReaction> = Vec::new();
     for key in f.favorite_emojis.iter().chain(f.reactions.iter()) {
         let q = match key.parse::<u64>() {

@@ -187,7 +187,7 @@ pub(crate) fn ensure_wishlist(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if WISH_REQUESTED.with(|r| r.replace(true)) {
         return;
     }
-    let wishlist = app.backend.wishlist(app.me.id);
+    let wishlist = app.backend.wishlist(app.store.me.id);
     cx.spawn(async move |this, cx| {
         let items = wishlist.await.unwrap_or_default();
         WISHED.with(|w| *w.borrow_mut() = items);

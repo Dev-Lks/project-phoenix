@@ -254,7 +254,7 @@ fn render_fallback(pop: &TagPopout, msg: SharedString, is_error: bool, cx: &mut 
 
 fn render_profile(app: &PhoenixApp, pop: &TagPopout, p: &GuildProfile, max_height: Pixels, cx: &mut Context<PhoenixApp>) -> Div {
     let gid = pop.guild_id;
-    let is_member = app.guilds.iter().any(|g| g.id == gid);
+    let is_member = app.store.guilds.iter().any(|g| g.id == gid);
     let accent = p.brand_color_primary.as_deref().and_then(parse_hex_color).map(c)
         .unwrap_or_else(|| tk(idx::BACKGROUND_BRAND).opacity(0.45));
     let background = tk(idx::BACKGROUND_SURFACE_HIGHER);

@@ -25,9 +25,9 @@ fn setup(cx: &mut TestAppContext) -> Harness {
     window
         .update(cx, |app, _, cx| {
             app.apply_ready(ready, cx);
-            let g = app.guilds[0].id;
+            let g = app.store.guilds[0].id;
             app.select_guild(Some(g), cx);
-            channels = app.guild_channels[&g].iter().copied().filter(|c| app.channels[c].kind == ChannelKind::Text).collect();
+            channels = app.store.guild_channels[&g].iter().copied().filter(|c| app.store.channels[c].kind == ChannelKind::Text).collect();
             app.select_channel(channels[0], cx);
         })
         .unwrap();
@@ -72,7 +72,7 @@ fn reads_messages_in_the_viewed_channel_only(cx: &mut TestAppContext) {
         a.prefs.local.ui.insert("read-all".into(), 1);
         a.sel.channel = Some(here);
         a.vc.deafened = false;
-        let mut users: Vec<_> = a.users.keys().copied().filter(|u| *u != a.me.id && !a.nav.is_blocked(*u) && !a.nav.is_ignored(*u)).collect();
+        let mut users: Vec<_> = a.store.users.keys().copied().filter(|u| *u != a.store.me.id && !a.nav.is_blocked(*u) && !a.nav.is_ignored(*u)).collect();
         users.sort_by_key(|u| u.0);
         let author = users[0];
         a.append_message(Message { id: Id(9_100_001), channel: here, author, content: "bonjour".into(), ..Default::default() }, cx);
@@ -192,7 +192,7 @@ fn composer_tokens_follow_the_preview_setting(cx: &mut TestAppContext) {
         a.composer.update(cx, |s, cx| s.set_value(format!("go <#{}> now", ch.0), w, cx));
         crate::ui::chat::rich_input::sync(a, cx);
     });
-    let name = h.act(|a, _, _| a.channels[&ch].name.to_string());
+    let name = h.act(|a, _, _| a.store.channels[&ch].name.to_string());
     assert_eq!(tokens(&mut h), vec![format!("#{name}")]);
     h.act(|a, _, cx| {
         a.prefs.synced.proto.insert("legacy-input", 1);
@@ -209,7 +209,7 @@ fn message_edit_uses_the_rich_composer(cx: &mut TestAppContext) {
     h.act(|a, w, cx| {
         a.prefs.synced.proto.insert("md-preview", 1);
         a.prefs.synced.proto.insert("legacy-input", 0);
-        let me = a.me.id;
+        let me = a.store.me.id;
         a.append_message(Message { id, channel: here, author: me, content: "a **b**\nsecond".into(), ..Default::default() }, cx);
         a.start_edit(id, w, cx);
     });
@@ -235,9 +235,9 @@ fn message_edit_uses_the_rich_composer(cx: &mut TestAppContext) {
 fn voice_switch_warning_follows_the_setting(cx: &mut TestAppContext) {
     let mut h = setup(cx);
     let (g, voice): (Id, Vec<Id>) = h.act(|a, _, _| {
-        a.guilds
+        a.store.guilds
             .iter()
-            .map(|g| (g.id, a.guild_channels.get(&g.id).into_iter().flatten().copied().filter(|c| a.channels[c].kind == ChannelKind::Voice).collect::<Vec<_>>()))
+            .map(|g| (g.id, a.store.guild_channels.get(&g.id).into_iter().flatten().copied().filter(|c| a.store.channels[c].kind == ChannelKind::Voice).collect::<Vec<_>>()))
             .find(|(_, v)| v.len() >= 2)
             .unwrap()
     });
@@ -255,7 +255,7 @@ fn voice_switch_warning_follows_the_setting(cx: &mut TestAppContext) {
     assert!(!h.act(|a, _, _| a.voice_switch_needs_confirm(there)));
     h.act(|a, _, _| {
         a.prefs.local.ui.remove("vo-switch-warn");
-        if let Some(gg) = a.guilds.iter_mut().find(|x| x.id == g) {
+        if let Some(gg) = a.store.guilds.iter_mut().find(|x| x.id == g) {
             gg.afk_channel = Some(here);
         }
     });
@@ -269,7 +269,7 @@ fn server_preview_opens_a_readable_channel_and_returns_to_discovery(cx: &mut Tes
     let mut h = setup(cx);
     h.act(|app, _, cx| {
         let guild = app.sel.guild.unwrap();
-        let channel = app.channels[&app.sel.channel.unwrap()].clone();
+        let channel = app.store.channels[&app.sel.channel.unwrap()].clone();
         join_flow::mark_lurking(guild);
         app.handle_event(AppEvent::GuildChannels { guild, channels: vec![] }, cx);
         assert_eq!(app.sel.channel, None);
@@ -281,7 +281,7 @@ fn server_preview_opens_a_readable_channel_and_returns_to_discovery(cx: &mut Tes
 
         app.handle_event(AppEvent::GuildDelete(guild), cx);
         assert!(!join_flow::is_lurking(guild));
-        assert!(!app.guilds.iter().any(|g| g.id == guild));
+        assert!(!app.store.guilds.iter().any(|g| g.id == guild));
         assert_eq!(discovery::current(), Some(discovery::Tab::Servers));
         discovery::close();
     });
@@ -292,7 +292,7 @@ fn server_tag_opens_from_the_full_profile(cx: &mut TestAppContext) {
     let mut h = setup(cx);
     let guild_id = h.act(|app, _, cx| {
         let guild_id = app.sel.guild.unwrap();
-        let user = app.users.values_mut().find(|u| !u.bot && u.id != app.me.id).unwrap();
+        let user = app.store.users.values_mut().find(|u| !u.bot && u.id != app.store.me.id).unwrap();
         user.tag = Some(("TEST".into(), None));
         user.tag_guild = Some(guild_id);
         let user_id = user.id;
@@ -315,11 +315,11 @@ fn server_navigation_restores_its_last_channel_and_message_position(cx: &mut Tes
     let channel = h.channels[0];
     let (guild, other_guild, position) = h.act(|app, _, _| {
         let guild = app.sel.guild.unwrap();
-        let other_guild = app.guilds.iter().find(|g| g.id != guild).unwrap().id;
+        let other_guild = app.store.guilds.iter().find(|g| g.id != guild).unwrap().id;
         assert_eq!(app.sel.channel, Some(channel));
         assert!(app.lists.message_list.viewport_bounds().size.height > gpui::px(0.));
         let item_ix = 4;
-        let message = app.messages[&channel].msgs[item_ix - 1].id;
+        let message = app.store.messages[&channel].msgs[item_ix - 1].id;
         app.lists.message_list.scroll_to(gpui::ListOffset { item_ix, offset_in_item: gpui::px(7.) });
         (guild, other_guild, crate::ui::home::data::ScrollPosition { message, offset: 7 })
     });
@@ -330,7 +330,7 @@ fn server_navigation_restores_its_last_channel_and_message_position(cx: &mut Tes
         assert_eq!(app.sel.channel, Some(channel));
         assert!(!app.chat.at_bottom);
         let top = app.lists.message_list.logical_scroll_top();
-        assert_eq!(app.messages[&channel].msgs[top.item_ix - 1].id, position.message);
+        assert_eq!(app.store.messages[&channel].msgs[top.item_ix - 1].id, position.message);
         assert_eq!(top.offset_in_item, gpui::px(7.));
     });
 }

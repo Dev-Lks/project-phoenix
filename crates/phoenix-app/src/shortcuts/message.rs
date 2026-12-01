@@ -117,7 +117,7 @@ fn dispatch_global(ks: &Keystroke, window: &mut Window, cx: &mut App) -> bool {
 
 impl PhoenixApp {
     fn message_ids(&self, ch: Id) -> Vec<Id> {
-        self.messages.get(&ch).map(|m| m.msgs.iter().map(|m| m.id).collect()).unwrap_or_default()
+        self.store.messages.get(&ch).map(|m| m.msgs.iter().map(|m| m.id).collect()).unwrap_or_default()
     }
 
     pub fn focus_last_message(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -125,7 +125,7 @@ impl PhoenixApp {
         let Some(id) = step_in(&self.message_ids(ch), None, 0) else { return false };
         set_focused(Some((ch, id)));
         window.focus(&self.focus, cx);
-        self.lists.message_list.scroll_to_reveal_item(self.messages[&ch].index_of(id).unwrap_or(0) + 1);
+        self.lists.message_list.scroll_to_reveal_item(self.store.messages[&ch].index_of(id).unwrap_or(0) + 1);
         cx.notify();
         true
     }
@@ -133,15 +133,15 @@ impl PhoenixApp {
     fn focused_message_key(&mut self, ch: Id, id: Id, ks: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let m = &ks.modifiers;
         let plain = m.number_of_modifiers() == 0;
-        let target = self.messages.get(&ch).and_then(|l| l.msgs.iter().find(|x| x.id == id));
-        let own = target.is_some_and(|x| x.author == self.me.id);
+        let target = self.store.messages.get(&ch).and_then(|l| l.msgs.iter().find(|x| x.id == id));
+        let own = target.is_some_and(|x| x.author == self.store.me.id);
         let editable = target.is_some_and(|x| self.can_edit(x));
         match ks.key.as_str() {
             "up" | "down" if plain => {
                 let to = step_in(&self.message_ids(ch), Some(id), if ks.key == "up" { -1 } else { 1 });
                 if let Some(to) = to {
                     set_focused(Some((ch, to)));
-                    if let Some(ix) = self.messages.get(&ch).and_then(|l| l.index_of(to)) {
+                    if let Some(ix) = self.store.messages.get(&ch).and_then(|l| l.index_of(to)) {
                         self.lists.message_list.scroll_to_reveal_item(ix + 1);
                     }
                 }
@@ -162,7 +162,7 @@ impl PhoenixApp {
             "+" | "=" if !m.control && !m.alt => self.open_emoji_picker(EmojiTarget::Reaction { channel: ch, msg: id }, cx),
             "f" if plain => self.open_forward(ch, id, cx),
             "s" if plain => {
-                let text = self.messages.get(&ch).and_then(|l| l.msgs.iter().find(|x| x.id == id)).map(|x| x.content.to_string());
+                let text = self.store.messages.get(&ch).and_then(|l| l.msgs.iter().find(|x| x.id == id)).map(|x| x.content.to_string());
                 if !text.as_deref().is_some_and(speak) {
                     self.parity_toast(crate::t!("shortcuts.tts_unavailable"), cx);
                 }
@@ -275,7 +275,7 @@ impl PhoenixApp {
 
     pub fn create_thread_shortcut(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match focused() {
-            Some((ch, id)) if self.channels.get(&ch).is_some_and(|c| c.guild.is_some()) => {
+            Some((ch, id)) if self.store.channels.get(&ch).is_some_and(|c| c.guild.is_some()) => {
                 set_focused(None);
                 self.open_create_thread_from(ch, id, window, cx);
             }
@@ -288,7 +288,7 @@ impl PhoenixApp {
     }
 
     pub fn call_current_dm(&mut self, cx: &mut Context<Self>) {
-        let Some(ch) = self.sel.channel.and_then(|c| self.channels.get(&c)) else { return };
+        let Some(ch) = self.sel.channel.and_then(|c| self.store.channels.get(&c)) else { return };
         if ch.guild.is_some() {
             return;
         }

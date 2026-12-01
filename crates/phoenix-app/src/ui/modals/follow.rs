@@ -78,7 +78,7 @@ pub fn can_webhook(app: &PhoenixApp, channel: &crate::model::Channel) -> bool {
 }
 
 pub fn destinations(app: &PhoenixApp) -> Vec<Destination> {
-    app.guilds
+    app.store.guilds
         .iter()
         .filter_map(|g| {
             let channels: Vec<(Id, SharedString)> = app
@@ -86,7 +86,7 @@ pub fn destinations(app: &PhoenixApp) -> Vec<Destination> {
                 .get(&g.id)
                 .into_iter()
                 .flatten()
-                .filter_map(|id| app.channels.get(id))
+                .filter_map(|id| app.store.channels.get(id))
                 .filter(|ch| ch.kind == ChannelKind::Text && can_webhook(app, ch))
                 .map(|ch| (ch.id, ch.name.clone()))
                 .collect();
@@ -209,9 +209,9 @@ fn text(t: SharedString, color: usize) -> gpui::Div {
 }
 
 fn header(app: &PhoenixApp, s: &State) -> AnyElement {
-    let ch = app.channels.get(&s.channel);
+    let ch = app.store.channels.get(&s.channel);
     let name = ch.map(|c| c.name.clone()).unwrap_or_default();
-    let guild = ch.and_then(|c| c.guild).and_then(|g| app.guilds.iter().find(|x| x.id == g));
+    let guild = ch.and_then(|c| c.guild).and_then(|g| app.store.guilds.iter().find(|x| x.id == g));
     let icon = guild.map(|g| crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 50.));
     let art = if crate::theme::is_light() { HEADER_ART_LIGHT } else { HEADER_ART_DARK };
     div()

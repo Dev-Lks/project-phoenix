@@ -234,7 +234,7 @@ fn is_voice(k: ChannelKind) -> bool {
 }
 
 fn dm_recipient(app: &PhoenixApp, ch: Id) -> Option<Id> {
-    let c = app.channels.get(&ch)?;
+    let c = app.store.channels.get(&ch)?;
     if c.guild.is_some() || is_group(app, ch) {
         return None;
     }
@@ -250,11 +250,11 @@ impl Boost {
         let max = places.values().copied().max().unwrap_or(0) as f64;
         let mut users: HashMap<Id, f64> = HashMap::new();
         if max > 0. {
-            for d in &app.dms {
+            for d in &app.store.dms {
                 let Some(f) = places.get(&d.0) else { continue };
                 let share = *f as f64 / max;
                 if is_group(app, *d) {
-                    let rs = &app.channels[d].voice_users;
+                    let rs = &app.store.channels[d].voice_users;
                     for r in rs {
                         users.insert(*r, 1. + share / rs.len().max(1) as f64);
                     }
@@ -266,7 +266,7 @@ impl Boost {
         for r in app.nav.relationships.iter().filter(|r| r.kind == RelationshipKind::Friend) {
             *users.entry(r.user).or_insert(1.) += 0.2;
         }
-        for d in &app.dms {
+        for d in &app.store.dms {
             if let Some(r) = dm_recipient(app, *d) {
                 *users.entry(r).or_insert(1.) += 0.1;
             }
@@ -292,12 +292,12 @@ pub fn places(cx: &gpui::App) -> HashMap<u64, i64> {
 
 fn guild_name(app: &PhoenixApp, g: Option<Id>) -> Option<SharedString> {
     let g = g?;
-    app.guilds.iter().find(|x| x.id == g).map(|x| x.name.clone())
+    app.store.guilds.iter().find(|x| x.id == g).map(|x| x.name.clone())
 }
 
 fn rail_rank(app: &PhoenixApp, ch: &crate::model::Channel) -> (usize, i64) {
-    let g = ch.guild.and_then(|g| app.guilds.iter().position(|x| x.id == g)).unwrap_or(usize::MAX);
-    let parent = ch.parent.and_then(|p| app.channels.get(&p)).map(|p| p.position);
+    let g = ch.guild.and_then(|g| app.store.guilds.iter().position(|x| x.id == g)).unwrap_or(usize::MAX);
+    let parent = ch.parent.and_then(|p| app.store.channels.get(&p)).map(|p| p.position);
     let pos = match parent {
         None if ch.kind == ChannelKind::Category => (i64::from(ch.position) + 1) * 1000,
         None => i64::from(ch.position),
@@ -314,8 +314,8 @@ fn channels(app: &PhoenixApp, b: &Boost, q: &str, guild: Option<Id>, voice_only:
     let toks = tokens(q, q.is_empty());
     let mut hits: Vec<(Hit, (usize, i64))> = Vec::new();
     let pool: Vec<&crate::model::Channel> = match guild {
-        Some(g) => app.guild_channels.get(&g).into_iter().flatten().filter_map(|id| app.channels.get(id)).collect(),
-        None => app.channels.values().filter(|c| c.guild.is_some()).collect(),
+        Some(g) => app.store.guild_channels.get(&g).into_iter().flatten().filter_map(|id| app.store.channels.get(id)).collect(),
+        None => app.store.channels.values().filter(|c| c.guild.is_some()).collect(),
     };
     for ch in pool {
         let voice = is_voice(ch.kind);
@@ -332,7 +332,7 @@ fn channels(app: &PhoenixApp, b: &Boost, q: &str, guild: Option<Id>, voice_only:
         }
         if !r.is_empty() {
             let gname = guild_name(app, ch.guild).map(|n| n.to_lowercase());
-            let pname = ch.parent.and_then(|p| app.channels.get(&p)).map(|p| p.name.to_lowercase());
+            let pname = ch.parent.and_then(|p| app.store.channels.get(&p)).map(|p| p.name.to_lowercase());
             for t in [gname, pname].into_iter().flatten() {
                 if t.is_empty() {
                     continue;
@@ -378,7 +378,7 @@ fn guilds(app: &PhoenixApp, b: &Boost, q: &str, skip: Option<Id>, limit: usize) 
 
 fn nick(app: &PhoenixApp, guild: Option<Id>, user: Id) -> Option<String> {
     let g = guild?;
-    crate::member_index::find(app.members.get(&g)?, g, user)?.nick.as_ref().map(|n| n.to_lowercase())
+    crate::member_index::find(app.store.members.get(&g)?, g, user)?.nick.as_ref().map(|n| n.to_lowercase())
 }
 
 fn blocked(app: &PhoenixApp, u: Id) -> bool {
@@ -391,8 +391,8 @@ fn users(app: &PhoenixApp, b: &Boost, q: &str, pool: &[Id], limit: usize) -> Vec
     let mut strong: Vec<(Hit, String)> = Vec::new();
     let mut weak: Vec<(Hit, String)> = Vec::new();
     for id in pool {
-        let Some(user) = app.users.get(id) else { continue };
-        if user.id == app.me.id || blocked(app, user.id) {
+        let Some(user) = app.store.users.get(id) else { continue };
+        if user.id == app.store.me.id || blocked(app, user.id) {
             continue;
         }
         let n = user.name.to_lowercase();
@@ -433,11 +433,11 @@ fn users(app: &PhoenixApp, b: &Boost, q: &str, pool: &[Id], limit: usize) -> Vec
 fn group_dms(app: &PhoenixApp, b: &Boost, q: &str, limit: usize) -> Vec<Hit> {
     let t = Tok::new(&fold(q));
     let mut hits: Vec<Hit> = Vec::new();
-    for id in app.dms.iter().filter(|d| is_group(app, **d)) {
-        let Some(ch) = app.channels.get(id) else { continue };
+    for id in app.store.dms.iter().filter(|d| is_group(app, **d)) {
+        let Some(ch) = app.store.channels.get(id) else { continue };
         let mut s = eg(&fold(&ch.name), &t, true);
         for r in &ch.voice_users {
-            let Some(u) = app.users.get(r) else { continue };
+            let Some(u) = app.store.users.get(r) else { continue };
             for name in [&u.name, &u.display_name] {
                 s = s.max(eg(&fold(name), &t, true).min(5));
             }
@@ -452,14 +452,14 @@ fn group_dms(app: &PhoenixApp, b: &Boost, q: &str, limit: usize) -> Vec<Hit> {
 }
 
 fn all_users(app: &PhoenixApp) -> Vec<Id> {
-    let mut v: Vec<Id> = app.users.keys().copied().collect();
+    let mut v: Vec<Id> = app.store.users.keys().copied().collect();
     v.sort_by_key(|i| i.0);
     v
 }
 
 fn guild_or_friends(app: &PhoenixApp, g: Id) -> Vec<Id> {
     let mut seen = HashSet::new();
-    let mut v: Vec<Id> = app.members.get(&g).into_iter().flatten().map(|m| m.user).filter(|u| seen.insert(*u)).collect();
+    let mut v: Vec<Id> = app.store.members.get(&g).into_iter().flatten().map(|m| m.user).filter(|u| seen.insert(*u)).collect();
     for r in app.nav.relationships.iter().filter(|r| r.kind == RelationshipKind::Friend) {
         if seen.insert(r.user) {
             v.push(r.user);
@@ -470,19 +470,19 @@ fn guild_or_friends(app: &PhoenixApp, g: Id) -> Vec<Id> {
 
 fn recently_talked(app: &PhoenixApp) -> Vec<Target> {
     let Some(ch) = app.sel.channel else { return Vec::new() };
-    let guild = app.channels.get(&ch).and_then(|c| c.guild);
+    let guild = app.store.channels.get(&ch).and_then(|c| c.guild);
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    for m in app.messages.get(&ch).into_iter().flat_map(|m| m.msgs.iter().rev()) {
-        if m.author == app.me.id || !seen.insert(m.author) {
+    for m in app.store.messages.get(&ch).into_iter().flat_map(|m| m.msgs.iter().rev()) {
+        if m.author == app.store.me.id || !seen.insert(m.author) {
             continue;
         }
         if let Some(g) = guild
-            && app.members.get(&g).is_none_or(|ms| crate::member_index::find(ms, g, m.author).is_none())
+            && app.store.members.get(&g).is_none_or(|ms| crate::member_index::find(ms, g, m.author).is_none())
         {
             continue;
         }
-        if app.users.contains_key(&m.author) {
+        if app.store.users.contains_key(&m.author) {
             out.push(Target::User(m.author));
         }
         if out.len() == MODE_LIMIT {
@@ -493,7 +493,7 @@ fn recently_talked(app: &PhoenixApp) -> Vec<Target> {
 }
 
 fn as_target(app: &PhoenixApp, id: Id, mode: Option<Mode>) -> Option<Target> {
-    let ch = app.channels.get(&id)?;
+    let ch = app.store.channels.get(&id)?;
     let t = if ch.guild.is_some() { Target::Channel(id) } else { Target::Dm(id) };
     let ok = match mode {
         None => true,
@@ -520,9 +520,9 @@ fn sections(app: &PhoenixApp) -> Vec<Row> {
         }
     }
     let mut rest: Vec<Row> = Vec::new();
-    let mut mentioned: Vec<Id> = app.dms.iter().copied().filter(|d| app.channels.get(d).is_some_and(|c| c.mentions > 0)).collect();
-    for g in &app.guilds {
-        mentioned.extend(app.guild_channels.get(&g.id).into_iter().flatten().copied().filter(|c| app.channels.get(c).is_some_and(|c| c.mentions > 0)));
+    let mut mentioned: Vec<Id> = app.store.dms.iter().copied().filter(|d| app.store.channels.get(d).is_some_and(|c| c.mentions > 0)).collect();
+    for g in &app.store.guilds {
+        mentioned.extend(app.store.guild_channels.get(&g.id).into_iter().flatten().copied().filter(|c| app.store.channels.get(c).is_some_and(|c| c.mentions > 0)));
     }
     let mentioned: Vec<Target> = mentioned
         .into_iter()
@@ -544,14 +544,14 @@ fn sections(app: &PhoenixApp) -> Vec<Row> {
             .get(&g)
             .into_iter()
             .flatten()
-            .filter_map(|id| app.channels.get(id))
+            .filter_map(|id| app.store.channels.get(id))
             .filter(|c| {
                 text_like(c.kind)
                     && c.unread
                     && !c.muted
                     && Some(c.id) != current
                     && !taken.contains(&c.id)
-                    && !c.parent.and_then(|p| app.channels.get(&p)).is_some_and(|p| p.muted)
+                    && !c.parent.and_then(|p| app.store.channels.get(&p)).is_some_and(|p| p.muted)
             })
             .map(|c| Target::Channel(c.id))
             .collect();
@@ -750,29 +750,29 @@ pub fn render(app: &PhoenixApp, sw: &Switcher, cx: &mut Context<PhoenixApp>) -> 
             Row::Hit(t) => *t,
         };
         let unread = match t {
-            Target::Channel(id) | Target::Dm(id) => app.channels.get(&id).is_some_and(|c| c.unread),
-            Target::Guild(id) => app.guilds.iter().any(|g| g.id == id && g.unread),
+            Target::Channel(id) | Target::Dm(id) => app.store.channels.get(&id).is_some_and(|c| c.unread),
+            Target::Guild(id) => app.store.guilds.iter().any(|g| g.id == id && g.unread),
             Target::User(_) => false,
         };
         let (lead, name, user, note, misc): Line = match t {
             Target::Channel(id) => {
-                let Some(ch) = app.channels.get(&id) else { continue };
-                let guild = ch.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone());
-                let note = ch.parent.and_then(|p| app.channels.get(&p)).map(|p| p.name.clone());
+                let Some(ch) = app.store.channels.get(&id) else { continue };
+                let guild = ch.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone());
+                let note = ch.parent.and_then(|p| app.store.channels.get(&p)).map(|p| p.name.clone());
                 let lead = div().w(px(20.)).h(px(16.)).flex().justify_center().child(icon(channel_icon(ch.kind), 16., fg)).into_any_element();
                 (lead, ch.name.clone(), None, note, guild)
             }
             Target::Dm(id) => {
-                let Some(ch) = app.channels.get(&id) else { continue };
-                let user = app.users.values().find(|u| u.display_name == ch.name || u.name == ch.name);
+                let Some(ch) = app.store.channels.get(&id) else { continue };
+                let user = app.store.users.values().find(|u| u.display_name == ch.name || u.name == ch.name);
                 (avatar(user, 20.), ch.name.clone(), user.map(|u| u.name.clone()), None, None)
             }
             Target::User(id) => {
-                let u = app.users.get(&id);
+                let u = app.store.users.get(&id);
                 (avatar(u, 20.), u.map(|u| u.display_name.clone()).unwrap_or_default(), u.map(|u| u.name.clone()), None, None)
             }
             Target::Guild(id) => {
-                let Some(g) = app.guilds.iter().find(|g| g.id == id) else { continue };
+                let Some(g) = app.store.guilds.iter().find(|g| g.id == id) else { continue };
                 let lead = match &g.icon {
                     crate::model::ImageRef::Url(u) => gpui::img(u.clone()).size(px(20.)).rounded(px(3.)).into_any_element(),
                     _ => div()

@@ -30,16 +30,16 @@ fn frames(cx: &mut HeadlessAppContext, win: AnyWindowHandle, ms: u64) {
 }
 
 fn targets(a: &PhoenixApp, per_guild: usize, guilds: usize, dms: usize) -> Vec<Id> {
-    let read = |c: &Id| a.channels.get(c).is_some_and(|ch| !ch.unread && ch.mentions == 0) && !a.is_trap_channel(*c);
+    let read = |c: &Id| a.store.channels.get(c).is_some_and(|ch| !ch.unread && ch.mentions == 0) && !a.is_trap_channel(*c);
     let mut out = Vec::new();
-    for g in a.guilds.iter().filter(|g| a.guild_channels.contains_key(&g.id)).take(guilds) {
-        let list = a.guild_channels.get(&g.id).into_iter().flatten().copied();
+    for g in a.store.guilds.iter().filter(|g| a.store.guild_channels.contains_key(&g.id)).take(guilds) {
+        let list = a.store.guild_channels.get(&g.id).into_iter().flatten().copied();
         out.extend(
-            list.filter(|c| read(c) && a.channels.get(c).is_some_and(|ch| matches!(ch.kind, ChannelKind::Text | ChannelKind::Announcement)))
+            list.filter(|c| read(c) && a.store.channels.get(c).is_some_and(|ch| matches!(ch.kind, ChannelKind::Text | ChannelKind::Announcement)))
                 .take(per_guild),
         );
     }
-    out.extend(a.dms.iter().copied().filter(|d| read(d)).take(dms));
+    out.extend(a.store.dms.iter().copied().filter(|d| read(d)).take(dms));
     out
 }
 
@@ -67,7 +67,7 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             let id = plan[(step - 1) % plan.len()];
             cx.update(|cx| {
                 v.update(cx, |a, cx| {
-                    let g = a.channels.get(&id).and_then(|c| c.guild);
+                    let g = a.store.channels.get(&id).and_then(|c| c.guild);
                     if a.sel.guild != g {
                         a.select_guild(g, cx);
                     }
@@ -88,8 +88,8 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             }
             let (author, image) = cx.update(|cx| {
                 let a = v.read(cx);
-                let msgs = a.messages.get(&id).map(|e| e.msgs.as_slice()).unwrap_or_default();
-                let author = msgs.iter().rev().map(|m| m.author).find(|u| *u != a.me.id);
+                let msgs = a.store.messages.get(&id).map(|e| e.msgs.as_slice()).unwrap_or_default();
+                let author = msgs.iter().rev().map(|m| m.author).find(|u| *u != a.store.me.id);
                 let image = msgs.iter().rev().flat_map(|m| m.attachments.iter()).find(|x| x.is_image && !x.spoiler).cloned();
                 (author, image)
             });
@@ -132,11 +132,11 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             let stats = cx.update(|cx| {
                 let a = v.read(cx);
                 (
-                    a.messages.len(),
-                    a.messages.values().map(|e| e.msgs.len()).sum::<usize>(),
-                    a.users.len(),
-                    a.members.values().map(Vec::len).sum::<usize>(),
-                    a.presences.len(),
+                    a.store.messages.len(),
+                    a.store.messages.values().map(|e| e.msgs.len()).sum::<usize>(),
+                    a.store.users.len(),
+                    a.store.members.values().map(Vec::len).sum::<usize>(),
+                    a.store.presences.len(),
                     a.people.profiles.len(),
                     a.sel.channel.map_or(0, |c| c.0),
                 )

@@ -54,7 +54,7 @@ fn act(e: &Entity<PhoenixApp>, label: gpui::SharedString, f: impl Fn(&mut Phoeni
 }
 
 fn guild_of(app: &PhoenixApp, t: Id) -> Option<Id> {
-    app.channels.get(&t).and_then(|c| c.guild).or_else(|| app.nav.find_thread(t).and_then(|c| c.guild)).or(app.sel.guild)
+    app.store.channels.get(&t).and_then(|c| c.guild).or_else(|| app.nav.find_thread(t).and_then(|c| c.guild)).or(app.sel.guild)
 }
 
 fn push_group(items: &mut Vec<MenuItem>, group: Vec<MenuItem>) {
@@ -110,7 +110,7 @@ pub fn notify_item(app: &PhoenixApp, e: &Entity<PhoenixApp>, t: Id) -> MenuItem 
 pub fn items(app: &PhoenixApp, e: &Entity<PhoenixApp>, t: Id, place: Place) -> Vec<MenuItem> {
     let st = app.thread_state(t);
     let manage = can_manage(app, t);
-    let owner = st.owner == Some(app.me.id);
+    let owner = st.owner == Some(app.store.me.id);
     let guild = guild_of(app, t);
     let link = guild.map(|g| copy(crate::t!("menu.copy_link"), format!("https://discord.com/channels/{}/{}", g.0, t.0)));
     let id_item = app.prefs.synced.developer_mode.then(|| copy(crate::t!("menu.copy_thread_id"), t.0.to_string()).with_icon("id"));
@@ -203,9 +203,9 @@ fn render_post(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElem
     let (p, forum, pos) = POST.with(|o| o.borrow().clone())?;
     let e = cx.entity();
     let t = p.thread;
-    let guild = app.channels.get(&forum).and_then(|c| c.guild).or(app.sel.guild);
+    let guild = app.store.channels.get(&forum).and_then(|c| c.guild).or(app.sel.guild);
     let manage = guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 34));
-    let owner = p.owner == Some(app.me.id);
+    let owner = p.owner == Some(app.store.me.id);
     let followed = app.backend.is_thread_joined(t);
     let mut items = Vec::new();
     if crate::ui::forum::is_unread(app, &p) {

@@ -183,14 +183,14 @@ fn notify_radios(app: &PhoenixApp, e: &Ent, guild: Option<Id>, channel: Option<I
         .with(|l| l.borrow().get(&(guild, channel)).copied())
         .or_else(|| stored_level(app, guild, channel))
         .unwrap_or(default);
-    let stage = channel.and_then(|c| app.channels.get(&c)).is_some_and(|c| c.kind == ChannelKind::Stage);
+    let stage = channel.and_then(|c| app.store.channels.get(&c)).is_some_and(|c| c.kind == ChannelKind::Stage);
     let mut opts: Vec<(&str, u8)> =
         if stage { vec![("menu.notify.stage_all", 1), ("menu.notify.nothing", 2)] } else { vec![("menu.notify.all", 0), ("menu.notify.mentions", 1), ("menu.notify.nothing", 2)] };
     if let Some(ch) = channel {
-        let in_category = app.channels.get(&ch).and_then(|c| c.parent).is_some();
+        let in_category = app.store.channels.get(&ch).and_then(|c| c.parent).is_some();
         opts.insert(0, (if in_category { "menu.notify.default_category" } else { "menu.notify.default" }, 3));
     }
-    let parent = channel.and_then(|c| app.channels.get(&c)).and_then(|c| c.parent);
+    let parent = channel.and_then(|c| app.store.channels.get(&c)).and_then(|c| c.parent);
     let inherited = level_label(app, guild, parent);
     opts.into_iter()
         .map(|(l, lv)| {
@@ -206,7 +206,7 @@ fn notify_radios(app: &PhoenixApp, e: &Ent, guild: Option<Id>, channel: Option<I
 
 fn level_label(app: &PhoenixApp, guild: Option<Id>, channel: Option<Id>) -> gpui::SharedString {
     let level = |c: Option<Id>| LEVELS.with(|l| l.borrow().get(&(guild, c)).copied()).or_else(|| stored_level(app, guild, c));
-    let parent = channel.and_then(|c| app.channels.get(&c)).and_then(|c| c.parent);
+    let parent = channel.and_then(|c| app.store.channels.get(&c)).and_then(|c| c.parent);
     let lv = [channel, parent]
         .into_iter()
         .flatten()
@@ -222,7 +222,7 @@ fn level_label(app: &PhoenixApp, guild: Option<Id>, channel: Option<Id>) -> gpui
 }
 
 fn forum_posts_item(app: &PhoenixApp, e: &Ent, g: Id, ch: Id) -> MenuItem {
-    let parent = app.channels.get(&ch).and_then(|c| c.parent).map(|p| p.0);
+    let parent = app.store.channels.get(&ch).and_then(|c| c.parent).map(|p| p.0);
     let prefs = app.backend.notify_prefs();
     let flags = prefs.as_ref().and_then(|p| p.guilds.get(&g.0)).and_then(|gp| gp.channels.get(&ch.0)).map_or(0, |c| c.flags);
     let stored = prefs.as_ref().is_some_and(|p| p.new_forum_threads_created(Some(g.0), ch.0, parent));
@@ -262,7 +262,7 @@ fn guild_notify_items(app: &PhoenixApp, e: &Ent, g: Id) -> Vec<MenuItem> {
 }
 
 fn guild_icon_hash(app: &PhoenixApp, g: Id) -> Option<String> {
-    let crate::model::ImageRef::Url(url) = &app.guilds.iter().find(|x| x.id == g)?.icon else { return None };
+    let crate::model::ImageRef::Url(url) = &app.store.guilds.iter().find(|x| x.id == g)?.icon else { return None };
     let rest = url.split_once(&format!("/icons/{}/", g.0))?.1;
     Some(rest.split(['.', '?']).next()?.to_owned()).filter(|h| !h.is_empty())
 }
@@ -307,16 +307,16 @@ fn perms(app: &PhoenixApp, g: Id, bit: u64) -> bool {
 }
 
 fn can_server_settings(app: &PhoenixApp, g: Id) -> bool {
-    let owner = app.guilds.iter().find(|x| x.id == g).and_then(|x| x.owner) == Some(app.me.id);
+    let owner = app.store.guilds.iter().find(|x| x.id == g).and_then(|x| x.owner) == Some(app.store.me.id);
     owner || crate::ui::inbox::has_perm(app.backend.guild_permissions(g), SERVER_SETTINGS_PERMS)
 }
 
 pub fn guild_dropdown(app: &PhoenixApp, g: Id, cx: &mut Context<PhoenixApp>) -> Vec<MenuItem> {
     let e = cx.entity();
     let mut items = Vec::new();
-    let owner = app.guilds.iter().find(|x| x.id == g).and_then(|x| x.owner) == Some(app.me.id);
+    let owner = app.store.guilds.iter().find(|x| x.id == g).and_then(|x| x.owner) == Some(app.store.me.id);
     let (manage_channels, events) = (perms(app, g, MANAGE_CHANNELS), perms(app, g, MANAGE_EVENTS));
-    let community = app.guilds.iter().any(|x| x.id == g && x.community);
+    let community = app.store.guilds.iter().any(|x| x.id == g && x.community);
     items.push(
         act(&e, crate::t!("settings.page.server_boost"), move |_, _, cx| {
             crate::ui::boost_layer::open(g);
@@ -482,7 +482,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
     let mut items = Vec::new();
     match target {
         Target::Channel(id) => {
-            let ch = app.channels.get(&id)?;
+            let ch = app.store.channels.get(&id)?;
             let (guild, muted) = (ch.guild, ch.muted);
             if ch.unread || ch.mentions > 0 {
                 items.push(act(&e, crate::t!("menu.mark_read"), move |a, _, cx| a.mark_nav_read(Target::Channel(id), cx)));
@@ -507,7 +507,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                         .get(&g)
                         .into_iter()
                         .flatten()
-                        .filter(|c| app.channels.get(c).is_some_and(|c| c.kind == ChannelKind::Category))
+                        .filter(|c| app.store.channels.get(c).is_some_and(|c| c.kind == ChannelKind::Category))
                         .any(|c| !app.side.collapsed.contains(c));
                     if any_expanded {
                         items.push(act(&e, crate::t!("menu.collapse_all"), move |a, _, cx| {
@@ -516,7 +516,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                                 .get(&g)
                                 .into_iter()
                                 .flatten()
-                                .filter(|c| a.channels.get(c).is_some_and(|c| c.kind == ChannelKind::Category))
+                                .filter(|c| a.store.channels.get(c).is_some_and(|c| c.kind == ChannelKind::Category))
                                 .copied()
                                 .collect();
                             for c in cats {
@@ -584,7 +584,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                     } else {
                         items.push(act(&e, crate::t!("menu.edit_channel"), move |a, _, cx| a.open_channel_settings(id, cx)));
                         items.push(act(&e, crate::t!("menu.clone_channel"), move |a, _, cx| a.open_clone_channel(g, id, cx)));
-                        let parent = app.channels.get(&id).and_then(|c| c.parent);
+                        let parent = app.store.channels.get(&id).and_then(|c| c.parent);
                         let create = match ch.kind {
                             ChannelKind::Text => Some(("menu.create_text_channel", ChannelKind::Text)),
                             ChannelKind::Voice => Some(("menu.create_voice_channel", ChannelKind::Voice)),
@@ -611,7 +611,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                 items.push(crate::actions::channel::favorite_item(app, &e, id));
                 items.push(MenuItem::Separator);
                 if is_group {
-                    if app.nav.extras.get(&id).and_then(|x| x.owner) == Some(app.me.id) {
+                    if app.nav.extras.get(&id).and_then(|x| x.owner) == Some(app.store.me.id) {
                         items.push(act(&e, crate::t!("menu.invites"), move |a, _, cx| a.open_group_invites(id, cx)));
                     }
                     items.push(act(&e, crate::t!("menu.edit_group"), move |a, _, cx| a.open_edit_group(id, cx)));
@@ -689,7 +689,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
             items.push(act(&e, crate::t!("menu.invite_to_server"), move |a, _, cx| a.open_invite_people(g, cx)));
         }
         Target::ChannelHeader(id) => {
-            let ch = app.channels.get(&id)?;
+            let ch = app.store.channels.get(&id)?;
             let (guild, muted) = (ch.guild, ch.muted);
             let g = guild?;
             let manage = perms(app, g, MANAGE_CHANNELS);
@@ -724,9 +724,9 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
         Target::Guild(g) => {
             let muted = guild_muted(app, g);
             let hide = app.nav.hide_muted.contains(&g);
-            let owner = app.guilds.iter().find(|x| x.id == g).and_then(|x| x.owner) == Some(app.me.id);
+            let owner = app.store.guilds.iter().find(|x| x.id == g).and_then(|x| x.owner) == Some(app.store.me.id);
             let (manage_channels, events) = (perms(app, g, MANAGE_CHANNELS), perms(app, g, MANAGE_EVENTS));
-            if app.guilds.iter().find(|x| x.id == g).is_some_and(|x| x.unread || x.mentions > 0) {
+            if app.store.guilds.iter().find(|x| x.id == g).is_some_and(|x| x.unread || x.mentions > 0) {
                 items.push(act(&e, crate::t!("menu.mark_read"), move |a, _, cx| a.mark_nav_read(Target::Guild(g), cx)));
             } else {
                 items.push(MenuItem::disabled(crate::t!("menu.mark_read"), None));
@@ -782,7 +782,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
                 items.push(mv);
                 items.push(MenuItem::Separator);
             }
-            if app.guilds.iter().any(|x| x.id == g && x.community) && perms(app, g, crate::actions::admin::INCIDENT_PERMS) {
+            if app.store.guilds.iter().any(|x| x.id == g && x.community) && perms(app, g, crate::actions::admin::INCIDENT_PERMS) {
                 let label = if app.under_lockdown(g) { crate::t!("menu.security_actions_edit") } else { crate::t!("menu.security_actions") };
                 items.push(MenuItem::danger(label, None, {
                     let e = e.clone();
@@ -815,7 +815,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
             }
         }
         Target::ChannelBell(id) | Target::InboxBell(id) => {
-            let ch = app.channels.get(&id)?;
+            let ch = app.store.channels.get(&id)?;
             let guild = ch.guild;
             let muted = ch.muted;
             items.push(mute_item(
@@ -835,7 +835,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
             items.extend(notify_radios(app, &e, guild, Some(id)));
         }
         Target::RtcChannel(id) => {
-            let ch = app.channels.get(&id)?;
+            let ch = app.store.channels.get(&id)?;
             if let (Some(g), true) = (ch.guild, matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage)) {
                 let invite = if ch.kind == ChannelKind::Voice { "menu.invite_voice_channel" } else { "menu.invite_channel" };
                 items.push(act(&e, crate::t!(invite), move |a, _, cx| a.open_invite_people(g, cx)));
@@ -863,7 +863,7 @@ fn render_target(app: &PhoenixApp, target: Target, pos: Point<Pixels>, cx: &mut 
         Target::FavoritesAdd => items = favorites_add_items(&e),
         Target::Folder(f) => {
             let members: Vec<Id> = app.nav.folders.iter().filter(|x| x.id == Some(f)).flat_map(|x| x.guilds.clone()).collect();
-            let unread = app.guilds.iter().any(|g| members.contains(&g.id) && (g.unread || g.mentions > 0));
+            let unread = app.store.guilds.iter().any(|g| members.contains(&g.id) && (g.unread || g.mentions > 0));
             if unread {
                 items.push(act(&e, crate::t!("menu.mark_folder_read"), move |a, _, cx| a.mark_guilds_read(members.clone(), cx)));
             } else {
@@ -898,7 +898,7 @@ impl PhoenixApp {
     pub fn mark_nav_read(&mut self, target: Target, cx: &mut Context<Self>) {
         let req = match target {
             Target::Channel(id) | Target::ChannelBell(id) | Target::InboxBell(id) | Target::Thread(id) => {
-                if let Some(ch) = self.channels.get_mut(&id) {
+                if let Some(ch) = self.store.channels.get_mut(&id) {
                     ch.unread = false;
                     ch.mentions = 0;
                 }
@@ -914,13 +914,13 @@ impl PhoenixApp {
 
     pub fn mark_guilds_read(&mut self, guilds: Vec<Id>, cx: &mut Context<Self>) {
         for g in &guilds {
-            for id in self.guild_channels.get(g).cloned().unwrap_or_default() {
-                if let Some(ch) = self.channels.get_mut(&id) {
+            for id in self.store.guild_channels.get(g).cloned().unwrap_or_default() {
+                if let Some(ch) = self.store.channels.get_mut(&id) {
                     ch.unread = false;
                     ch.mentions = 0;
                 }
             }
-            if let Some(guild) = self.guilds.iter_mut().find(|x| x.id == *g) {
+            if let Some(guild) = self.store.guilds.iter_mut().find(|x| x.id == *g) {
                 guild.unread = false;
                 guild.mentions = 0;
             }
@@ -934,7 +934,7 @@ impl PhoenixApp {
         match channel {
             Some(id) => {
                 let mut category = false;
-                if let Some(ch) = self.channels.get_mut(&id) {
+                if let Some(ch) = self.store.channels.get_mut(&id) {
                     ch.muted = muted;
                     category = ch.kind == ChannelKind::Category;
                 }

@@ -49,7 +49,7 @@ pub fn refresh(list: &ListState, ix: usize) {
 }
 
 pub fn refresh_containing(app: &PhoenixApp, needle: &str) {
-    let Some(entry) = app.sel.channel.and_then(|c| app.messages.get(&c)) else { return };
+    let Some(entry) = app.sel.channel.and_then(|c| app.store.messages.get(&c)) else { return };
     for (ix, m) in entry.msgs.iter().enumerate() {
         if m.content.contains(needle) {
             app.lists.message_list.remeasure_items(ix + 1..ix + 2);
@@ -133,7 +133,7 @@ pub fn measure_ahead(entity: Entity<PhoenixApp>, render: RenderRow) -> AnyElemen
             let top = list.logical_scroll_top();
             let keys: Vec<Option<u64>> = {
                 let app = entity.read(cx);
-                let msgs = app.messages.get(&channel).map_or(&[][..], |e| &e.msgs[..]);
+                let msgs = app.store.messages.get(&channel).map_or(&[][..], |e| &e.msgs[..]);
                 (0..count).map(|ix| if ix == 0 { Some(!channel.0) } else { msgs.get(ix - 1).map(|m| m.id.0) }).collect()
             };
             for (ix, key) in keys.iter().enumerate().skip(top.item_ix) {
@@ -200,7 +200,7 @@ pub fn skeleton_in_view(list: &ListState) -> bool {
 
 pub fn skeleton_shown(app: &PhoenixApp) -> bool {
     app.sel.channel
-        .and_then(|c| app.messages.get(&c))
+        .and_then(|c| app.store.messages.get(&c))
         .is_some_and(|e| !e.reached_start)
         && skeleton_in_view(&app.lists.message_list)
 }
@@ -259,7 +259,7 @@ pub fn load_when_visible(entity: Entity<PhoenixApp>) -> AnyElement {
             let app = entity.read(cx);
             let wanted = app
                 .sel.channel
-                .and_then(|c| app.messages.get(&c))
+                .and_then(|c| app.store.messages.get(&c))
                 .is_some_and(|e| e.loaded_once && !e.loading && !e.reached_start)
                 && skeleton_in_view(&app.lists.message_list);
             if !wanted {

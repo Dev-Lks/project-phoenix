@@ -27,12 +27,12 @@ fn is_voice(k: ChannelKind) -> bool {
 pub fn results(app: &PhoenixApp, q: &str) -> Vec<(Id, SharedString, SharedString)> {
     let q = q.trim().to_lowercase();
     let mut out = Vec::new();
-    for g in &app.guilds {
+    for g in &app.store.guilds {
         if q.is_empty() && app.sel.guild != Some(g.id) {
             continue;
         }
-        for id in app.guild_channels.get(&g.id).into_iter().flatten() {
-            if let Some(ch) = app.channels.get(id).filter(|c| is_voice(c.kind)).filter(|c| q.is_empty() || c.name.to_lowercase().contains(&q)) {
+        for id in app.store.guild_channels.get(&g.id).into_iter().flatten() {
+            if let Some(ch) = app.store.channels.get(id).filter(|c| is_voice(c.kind)).filter(|c| q.is_empty() || c.name.to_lowercase().contains(&q)) {
                 out.push((*id, ch.name.clone(), g.name.clone()));
             }
         }
@@ -41,7 +41,7 @@ pub fn results(app: &PhoenixApp, q: &str) -> Vec<(Id, SharedString, SharedString
 }
 
 pub fn channel_row(app: &PhoenixApp, id: Id, name: SharedString, guild: SharedString) -> gpui::Div {
-    let kind = app.channels.get(&id).map_or(ChannelKind::Voice, |c| c.kind);
+    let kind = app.store.channels.get(&id).map_or(ChannelKind::Voice, |c| c.kind);
     div()
         .h(z(34.))
         .px(z(8.))
@@ -94,7 +94,7 @@ fn set_dont_ask(app: &mut PhoenixApp, on: bool, cx: &mut Context<PhoenixApp>) {
 }
 
 pub fn render_switch(app: &PhoenixApp, s: &VoiceSwitch, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let name = app.channels.get(&s.channel).map(|c| c.name.to_string()).unwrap_or_default();
+    let name = app.store.channels.get(&s.channel).map(|c| c.name.to_string()).unwrap_or_default();
     let channel = s.channel;
     let on = s.dont_ask;
     let footer = div()

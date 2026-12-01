@@ -29,7 +29,7 @@ pub fn render(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyE
     let mut list = div().id("active-threads").max_h(z(560.)).overflow_y_scroll().flex().flex_col().pb(z(8.));
     for t in active_threads(app, guild) {
         let tid = t.id;
-        let parent = t.parent.and_then(|p| app.channels.get(&p)).map(|p| SharedString::from(format!("#{}", p.name)));
+        let parent = t.parent.and_then(|p| app.store.channels.get(&p)).map(|p| SharedString::from(format!("#{}", p.name)));
         list = list.child(crate::ui::inbox::thread_browser_row(app, &t, parent).on_click(cx.listener(move |a, _, _, cx| {
             crate::actions::close_modal();
             a.open_thread_full(tid, cx);

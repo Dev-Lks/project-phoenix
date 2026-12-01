@@ -362,16 +362,16 @@ fn current(
 ) -> gpui::Div {
     let using = crate::ui::modals::guild_tag::adopted(app, guild);
     let name: SharedString = app
-        .member_nick_in(Some(guild), app.me.id)
-        .or_else(|| (!app.me.display_name.is_empty()).then(|| app.me.display_name.clone()))
-        .unwrap_or_else(|| app.me.name.clone());
+        .member_nick_in(Some(guild), app.store.me.id)
+        .or_else(|| (!app.store.me.display_name.is_empty()).then(|| app.store.me.display_name.clone()))
+        .unwrap_or_else(|| app.store.me.name.clone());
     let chip = crate::ui::modals::guild_tag::chip_with(
         tag,
         badge,
         &crate::ui::modals::guild_tag::PREVIEW_CHIP,
     );
     let row = crate::ui::modals::guild_tag::message_row(
-        crate::ui::avatar(Some(&app.me), 40.),
+        crate::ui::avatar(Some(&app.store.me), 40.),
         name,
         idx::TEXT_STRONG,
         crate::t!("gs2.tag_s6"),

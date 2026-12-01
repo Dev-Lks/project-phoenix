@@ -126,7 +126,7 @@ impl PhoenixApp {
                     let Ok(msgs) = fut.await else { return };
                     let _ = this.update(cx, |a, cx| {
                         if let Some(m) = msgs.iter().max_by_key(|m| m.id.0) {
-                            let user = a.users.get(&m.author);
+                            let user = a.store.users.get(&m.author);
                             let name = m
                                 .author_nick
                                 .clone()
@@ -209,7 +209,7 @@ impl PhoenixApp {
     pub(crate) fn inbox_hides(&self, channel: Id) -> bool {
         crate::ui::inbox_unreads::muted_in_inbox(
             channel,
-            |c| self.channels.get(&c).map(|c| (c.guild, c.parent, c.muted)),
+            |c| self.store.channels.get(&c).map(|c| (c.guild, c.parent, c.muted)),
             |g| crate::ui::nav_menus::guild_muted(self, g),
         )
     }
@@ -345,7 +345,7 @@ impl PhoenixApp {
         };
         i.loading = true;
         let tab = i.tab;
-        let me = self.me.id;
+        let me = self.store.me.id;
         self.parity_request(req, cx, move |a, res, cx| {
             let i = &mut a.parity.inbox;
             i.loading = false;
@@ -402,7 +402,7 @@ impl PhoenixApp {
     }
 
     pub fn quick_timeout(&mut self, guild: Id, user: Id, cx: &mut Context<Self>) {
-        let name = self.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
+        let name = self.store.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
         self.parity_request(ParityRequest::Moderate { guild, user, action: ModAction::Timeout(TIMEOUTS[0].1), reason: None }, cx, move |a, r, cx| match r {
             Ok(_) => a.parity_toast(crate::t!("mod2.timed_out", name = name).to_string(), cx),
             Err(_) => a.parity_toast(crate::t!("mod2.error").to_string(), cx),
@@ -426,7 +426,7 @@ impl PhoenixApp {
         let typed = crate::ui::server_pages::area_value(d.guild, reason_area_key(d.kind), cx);
         let reason = mod_reason(d.kind, d.ban_reason, typed.as_deref());
         crate::ui::server_pages::forget_prefix(d.guild, "mod-reason");
-        let name = self.users.get(&d.user).map(|u| u.display_name.to_string()).unwrap_or_default();
+        let name = self.store.users.get(&d.user).map(|u| u.display_name.to_string()).unwrap_or_default();
         self.parity_request(ParityRequest::Moderate { guild: d.guild, user: d.user, action, reason }, cx, move |a, r, cx| match r {
             Ok(_) => a.parity_toast(
                 match d.kind {
@@ -480,7 +480,7 @@ impl PhoenixApp {
         self.parity_request(ParityRequest::CreateGroupDm(users), cx, |a, r, cx| {
             a.parity.group_dm = None;
             match r {
-                Ok(ParityReply::Channel(ch)) if a.channels.contains_key(&ch) => a.select_channel(ch, cx),
+                Ok(ParityReply::Channel(ch)) if a.store.channels.contains_key(&ch) => a.select_channel(ch, cx),
                 Ok(ParityReply::Channel(ch)) => {
                     cx.spawn(async move |this, cx| {
                         cx.background_executor().timer(std::time::Duration::from_millis(800)).await;
@@ -515,7 +515,7 @@ pub fn folder_tree(app: &PhoenixApp) -> Vec<crate::ui::home::data::GuildFolder> 
 pub fn folder_sync(app: &PhoenixApp) -> Vec<FolderSync> {
     let in_folders: std::collections::HashSet<Id> = app.nav.folders.iter().flat_map(|f| f.guilds.iter().copied()).collect();
     let lone = |g: Id| FolderSync { id: None, name: None, color: None, guilds: vec![g] };
-    let mut out: Vec<FolderSync> = app.guilds.iter().filter(|g| !in_folders.contains(&g.id)).map(|g| lone(g.id)).collect();
+    let mut out: Vec<FolderSync> = app.store.guilds.iter().filter(|g| !in_folders.contains(&g.id)).map(|g| lone(g.id)).collect();
     for f in &app.nav.folders {
         match f.id {
             Some(id) => out.push(FolderSync {
@@ -533,7 +533,7 @@ pub fn folder_sync(app: &PhoenixApp) -> Vec<FolderSync> {
 pub fn moderation_items(app: &PhoenixApp, user: Id, guild: Option<Id>, entity: &Entity<PhoenixApp>) -> Vec<MenuItem> {
     let Some(g) = guild else { return Vec::new() };
     let perms = app.backend.guild_permissions(g);
-    let name = app.users.get(&user).map(|u| u.name.to_string()).unwrap_or_else(|| crate::t!("common.user").to_string());
+    let name = app.store.users.get(&user).map(|u| u.name.to_string()).unwrap_or_else(|| crate::t!("common.user").to_string());
     let mut items = Vec::new();
     let item = |label: String, kind: ModKind| {
         let e = entity.clone();
@@ -548,8 +548,8 @@ pub fn moderation_items(app: &PhoenixApp, user: Id, guild: Option<Id>, entity: &
             e.update(cx, |a, cx| a.open_mod_view(g, user, cx))
         }));
     }
-    if user != app.me.id && crate::actions::user::can_manage_user(app, g, user) {
-        let bot = app.users.get(&user).is_some_and(|u| u.bot);
+    if user != app.store.me.id && crate::actions::user::can_manage_user(app, g, user) {
+        let bot = app.store.users.get(&user).is_some_and(|u| u.bot);
         if !bot && has_perm(perms, MODERATE_MEMBERS) && !crate::actions::user::is_admin(app, g, user) {
             if app.backend.member_timed_out(g, user) {
                 items.push(item(crate::t!("mod.remove_timeout_user", name = name).to_string(), ModKind::Timeout(0)));
@@ -860,10 +860,10 @@ fn scheduled_demo() -> AnyElement {
 }
 
 fn channel_label(app: &PhoenixApp, ch: Id) -> (SharedString, Option<SharedString>) {
-    let c = app.channels.get(&ch).or_else(|| app.nav.find_thread(ch));
+    let c = app.store.channels.get(&ch).or_else(|| app.nav.find_thread(ch));
     let name = c.map(|c| c.name.to_string()).unwrap_or_else(|| crate::t!("common.unknown_channel").to_string());
-    let guild = c.and_then(|c| c.guild).and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone());
-    let category = c.and_then(|c| c.parent).and_then(|p| app.channels.get(&p)).filter(|p| p.kind == crate::model::ChannelKind::Category);
+    let guild = c.and_then(|c| c.guild).and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).map(|g| g.name.clone());
+    let category = c.and_then(|c| c.parent).and_then(|p| app.store.channels.get(&p)).filter(|p| p.kind == crate::model::ChannelKind::Category);
     let guild = match (guild, category) {
         (Some(g), Some(cat)) => Some(format!("{g} \u{203a} {}", cat.name).into()),
         (g, _) => g,
@@ -908,8 +908,8 @@ fn channel_head(app: &PhoenixApp, ch: Id, buttons: Vec<gpui::Stateful<gpui::Div>
 
 fn channel_head_with(app: &PhoenixApp, ch: Id, buttons: Vec<gpui::Stateful<gpui::Div>>, collapsed: bool, mentions: u32, s: Stick) -> gpui::Div {
     let (name, guild_name) = channel_label(app, ch);
-    let channel = app.channels.get(&ch).or_else(|| app.nav.find_thread(ch));
-    let guild = channel.and_then(|c| c.guild).and_then(|g| app.guilds.iter().find(|x| x.id == g));
+    let channel = app.store.channels.get(&ch).or_else(|| app.nav.find_thread(ch));
+    let guild = channel.and_then(|c| c.guild).and_then(|g| app.store.guilds.iter().find(|x| x.id == g));
     let kind = channel.map_or(crate::model::ChannelKind::Text, |c| c.kind);
     let locked = app.nav.extras.get(&ch).is_some_and(|e| e.locked);
     let glyph = crate::ui::sidebar::channel_icon_override(kind, channel.is_some_and(|c| crate::ui::sidebar::is_rules_channel(app, c)), locked).unwrap_or(match kind {
@@ -933,7 +933,7 @@ fn channel_head_with(app: &PhoenixApp, ch: Id, buttons: Vec<gpui::Stateful<gpui:
         .border_color(tk(idx::BORDER_SUBTLE))
         .child(match guild {
             Some(g) => div().size(z(32.)).rounded(z(8.)).overflow_hidden().child(crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 32. * crate::theme::zoom())),
-            None => div().size(z(32.)).rounded(z(8.)).overflow_hidden().child(avatar(channel.and_then(|c| c.voice_users.first()).and_then(|u| app.users.get(u)), 32.)),
+            None => div().size(z(32.)).rounded(z(8.)).overflow_hidden().child(avatar(channel.and_then(|c| c.voice_users.first()).and_then(|u| app.store.users.get(u)), 32.)),
         })
         .child(named("chevron-right", 12., tk(idx::INTERACTIVE_ICON_DEFAULT)))
         .child(
@@ -1027,7 +1027,7 @@ fn cozy_message_with(app: &PhoenixApp, m: &Message, pad_y: f32, cx: &Context<Pho
                     .child(crate::fonts::role_name_text(name, u, 16., guild.is_some(), role_gradient, false)),
                 )
                 .when_some(
-                    if m.author == app.me.id { app.me.tag.clone() } else { u.and_then(|u| u.tag.clone()) },
+                    if m.author == app.store.me.id { app.store.me.tag.clone() } else { u.and_then(|u| u.tag.clone()) },
                     |d, t| d.child(crate::ui::members::server_tag(&t).ml(z(2.)).mr(z(4.))),
                 )
                 .when_some(app.author_role_icon_in(guild, m.author), |d, icon| d.child(crate::ui::chat::role_icon(icon)))
@@ -1159,7 +1159,7 @@ fn message_entry(
 
 fn card_mentions(app: &PhoenixApp, card: &crate::commands::state::UnreadCard) -> u32 {
     let ch = card.entry.channel;
-    let live = app.channels.get(&ch).or_else(|| app.nav.find_thread(ch)).map_or(0, |c| c.mentions);
+    let live = app.store.channels.get(&ch).or_else(|| app.nav.find_thread(ch)).map_or(0, |c| c.mentions);
     card.entry.mentions.max(live)
 }
 
@@ -1167,7 +1167,7 @@ fn unread_card(app: &PhoenixApp, card: &crate::commands::state::UnreadCard, ix: 
     let ch = card.entry.channel;
     if card.entry.kind == crate::ui::inbox_unreads::Kind::GuildEvents {
         let gid = card.entry.guild.unwrap_or(ch);
-        let gname = app.guilds.iter().find(|g| g.id == gid).map(|g| g.name.clone()).unwrap_or_default();
+        let gname = app.store.guilds.iter().find(|g| g.id == gid).map(|g| g.name.clone()).unwrap_or_default();
         return div()
             .id(("inbox-events", gid.0))
             .rounded(z(8.))
@@ -1882,7 +1882,7 @@ fn pins_max_h() -> gpui::DefiniteLength {
 pub fn pins_popout(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let p = app.chat.pins.as_ref()?;
     let ch = p.channel;
-    let is_dm = app.channels.get(&ch).is_some_and(|c| c.guild.is_none());
+    let is_dm = app.store.channels.get(&ch).is_some_and(|c| c.guild.is_none());
     let mut list = div()
         .id("pins-list")
         .flex_1()
@@ -2215,7 +2215,7 @@ fn duration_buttons(d: ModDialog, secs: u64, cx: &mut Context<PhoenixApp>) -> gp
 
 fn moderation_dialog(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let d = app.parity.moderation?;
-    let user = app.users.get(&d.user);
+    let user = app.store.users.get(&d.user);
     let username = user.map(|u| u.name.to_string()).unwrap_or_else(|| crate::t!("common.this_user").to_string());
     let shown = user.map(|u| if u.display_name.is_empty() { u.name.to_string() } else { u.display_name.to_string() }).unwrap_or_else(|| username.clone());
     let text_el = |s: String| div().text_color(c(tok(idx::TEXT_DEFAULT))).child(s).into_any_element();
@@ -2340,9 +2340,9 @@ fn moderation_dialog(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
 pub const GROUP_DM_MAX: usize = 9;
 
 pub fn dm_recipients(app: &PhoenixApp, channel: Id) -> Vec<Id> {
-    let me = app.me.id;
+    let me = app.store.me.id;
     let members = app.nav.extras.get(&channel).map(|e| e.members.clone()).unwrap_or_default();
-    let list = if members.is_empty() { app.channels.get(&channel).map(|c| c.voice_users.clone()).unwrap_or_default() } else { members };
+    let list = if members.is_empty() { app.store.channels.get(&channel).map(|c| c.voice_users.clone()).unwrap_or_default() } else { members };
     list.into_iter().filter(|u| *u != me).collect()
 }
 
@@ -2370,7 +2370,7 @@ fn group_dm(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement
         .filter(|u| !p.with.contains(u))
         .filter(|u| {
             q.is_empty()
-                || app.users.get(u).is_some_and(|u| u.name.to_lowercase().contains(&q) || u.display_name.to_lowercase().contains(&q))
+                || app.store.users.get(u).is_some_and(|u| u.name.to_lowercase().contains(&q) || u.display_name.to_lowercase().contains(&q))
         })
         .collect();
     let left = picker_room(p.picked.len(), p.with.len());
@@ -2380,7 +2380,7 @@ fn group_dm(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement
     }
     for u in friends {
         let on = p.picked.contains(&u);
-        let user = app.users.get(&u);
+        let user = app.store.users.get(&u);
         list = list.child(
             crate::ui::states::track(div().id(("gdm-friend", u.0)), crate::ui::states::key(("gdm-friend", u.0)))
                 .relative()

@@ -62,7 +62,7 @@ pub fn mute_patch(window: i64, now: chrono::DateTime<chrono::Utc>) -> ThreadMemb
 }
 
 pub fn can_manage(app: &PhoenixApp, thread: Id) -> bool {
-    let guild = app.channels.get(&thread).and_then(|c| c.guild).or_else(|| app.nav.find_thread(thread).and_then(|c| c.guild)).or(app.sel.guild);
+    let guild = app.store.channels.get(&thread).and_then(|c| c.guild).or_else(|| app.nav.find_thread(thread).and_then(|c| c.guild)).or(app.sel.guild);
     guild.is_some_and(|g| crate::ui::inbox::has_perm(app.backend.guild_permissions(g), 1 << 34))
 }
 
@@ -121,7 +121,7 @@ impl PhoenixApp {
     }
 
     pub fn add_me_to_thread(&mut self, thread: Id, cx: &mut Context<Self>) {
-        let me = self.me.id;
+        let me = self.store.me.id;
         self.thread_call(AdminCall::AddThreadMember { thread: sf(thread), user: sf(me), location: "Members".into() }, cx);
     }
 
@@ -151,7 +151,7 @@ impl PhoenixApp {
     }
 
     pub fn confirm_delete_thread(&mut self, thread: Id, post: bool, cx: &mut Context<Self>) {
-        let name = self.channels.get(&thread).or_else(|| self.nav.find_thread(thread)).map(|c| c.name.to_string()).unwrap_or_default();
+        let name = self.store.channels.get(&thread).or_else(|| self.nav.find_thread(thread)).map(|c| c.name.to_string()).unwrap_or_default();
         let key = if post { "menu.post.delete" } else { "thread.delete" };
         open_modal(
             Modal::Form(Form {
@@ -180,7 +180,7 @@ impl PhoenixApp {
                     crate::actions::close_modal();
                 }
                 a.nav.apply(crate::ui::home::data::NavEvent::ThreadDelete(thread));
-                a.channels.remove(&thread);
+                a.store.channels.remove(&thread);
                 if a.chat.thread.as_ref().is_some_and(|p| p.thread.id == thread) {
                     a.close_thread(cx);
                 }
@@ -197,14 +197,14 @@ impl PhoenixApp {
     }
 
     pub fn open_thread_settings(&mut self, thread: Id, cx: &mut Context<Self>) {
-        let Some(ch) = self.channels.get(&thread).or_else(|| self.nav.find_thread(thread)).cloned() else { return };
+        let Some(ch) = self.store.channels.get(&thread).or_else(|| self.nav.find_thread(thread)).cloned() else { return };
         let info = self.thread_state(thread);
         open_modal(Modal::ChannelSettings(Box::new(crate::ui::modals::channel_settings::State::for_thread(&ch, &info))), None);
         cx.notify();
     }
 
     pub fn jump_thread_top(&mut self, thread: Id, cx: &mut Context<Self>) {
-        let start = self.messages.get(&thread).is_some_and(|e| e.reached_start);
+        let start = self.store.messages.get(&thread).is_some_and(|e| e.reached_start);
         if start && self.sel.channel == Some(thread) {
             self.lists.message_list.scroll_to_reveal_item(0);
             cx.notify();
@@ -214,9 +214,9 @@ impl PhoenixApp {
     }
 
     pub fn open_thread_split(&mut self, thread: Id, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        let parent = self.thread_state(thread).parent.or_else(|| self.nav.thread_parent(thread)).or_else(|| self.channels.get(&thread).and_then(|c| c.parent));
+        let parent = self.thread_state(thread).parent.or_else(|| self.nav.thread_parent(thread)).or_else(|| self.store.channels.get(&thread).and_then(|c| c.parent));
         let Some(parent) = parent else { return };
-        let name = self.channels.get(&thread).or_else(|| self.nav.find_thread(thread)).map(|c| c.name.clone()).unwrap_or_default();
+        let name = self.store.channels.get(&thread).or_else(|| self.nav.find_thread(thread)).map(|c| c.name.clone()).unwrap_or_default();
         self.select_channel(parent, cx);
         self.open_thread(ThreadRef { id: thread, name, message_count: 0 }, window, cx);
     }
@@ -231,7 +231,7 @@ impl PhoenixApp {
 
     pub fn open_thread_full(&mut self, thread: Id, cx: &mut Context<Self>) {
         self.close_thread(cx);
-        if self.channels.contains_key(&thread) {
+        if self.store.channels.contains_key(&thread) {
             self.select_channel(thread, cx);
         } else if self.nav.find_thread(thread).is_some() {
             self.select_thread(thread, cx);

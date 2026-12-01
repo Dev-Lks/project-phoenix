@@ -105,9 +105,9 @@ fn setup(cx: &mut TestAppContext) -> Harness {
     window
         .update(cx, |app, _, cx| {
             app.apply_ready(ready, cx);
-            let g = app.guilds[0].id;
+            let g = app.store.guilds[0].id;
             app.select_guild(Some(g), cx);
-            channels = app.guild_channels[&g].iter().copied().filter(|c| app.channels[c].kind == ChannelKind::Text).collect();
+            channels = app.store.guild_channels[&g].iter().copied().filter(|c| app.store.channels[c].kind == ChannelKind::Text).collect();
             app.select_channel(channels[0], cx);
         })
         .unwrap();
@@ -421,7 +421,7 @@ impl Harness {
     fn make_unread(&mut self) {
         self.act(|a, _, _| {
             let ch = a.sel.channel.unwrap();
-            let c = a.channels.get_mut(&ch).unwrap();
+            let c = a.store.channels.get_mut(&ch).unwrap();
             c.unread = true;
             c.muted = false;
         });
@@ -434,7 +434,7 @@ fn up_edits_the_last_message_the_client_lets_you_edit(cx: &mut TestAppContext) {
     let here = h.channels[0];
     let (text, voice, pin) = (Id(9_300_101), Id(9_300_102), Id(9_300_103));
     h.act(|a, _, cx| {
-        let me = a.me.id;
+        let me = a.store.me.id;
         a.append_message(Message { id: text, channel: here, author: me, content: "mine".into(), ..Default::default() }, cx);
         let flags = phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE;
         a.append_message(Message { id: voice, channel: here, author: me, flags, ..Default::default() }, cx);
@@ -454,7 +454,7 @@ fn escape_from_the_composer_walks_the_client_stack(cx: &mut TestAppContext) {
     let here = h.channels[0];
     let id = Id(9_300_001);
     h.act(|a, w, cx| {
-        let me = a.me.id;
+        let me = a.store.me.id;
         a.append_message(Message { id, channel: here, author: me, content: "mine".into(), ..Default::default() }, cx);
         a.start_edit(id, w, cx);
     });
@@ -484,7 +484,7 @@ fn escape_from_the_composer_walks_the_client_stack(cx: &mut TestAppContext) {
 
     h.keys("escape");
     assert_eq!(h.acks(), base + 1, "Esc in the chat did not mark the channel read");
-    assert!(h.read(|a| !a.channels[&here].unread));
+    assert!(h.read(|a| !a.store.channels[&here].unread));
 
     h.keys("escape");
     assert_eq!(h.acks(), base + 1, "Esc acked a channel that was already read");
@@ -539,8 +539,8 @@ fn shift_escape_only_acks_an_unread_server(cx: &mut TestAppContext) {
     let mut h = keyed(cx);
     h.act(|a, _, _| {
         let g = a.sel.guild.unwrap();
-        for id in a.guild_channels[&g].clone() {
-            if let Some(c) = a.channels.get_mut(&id) {
+        for id in a.store.guild_channels[&g].clone() {
+            if let Some(c) = a.store.channels.get_mut(&id) {
                 c.unread = false;
                 c.mentions = 0;
             }
@@ -574,7 +574,7 @@ fn ctrl_shift_a_collapses_then_expands_every_category(cx: &mut TestAppContext) {
     let mut h = keyed(cx);
     let cats = h.read(|a| {
         let g = a.sel.guild.unwrap();
-        a.guild_channels[&g].iter().copied().filter(|id| a.channels[id].kind == ChannelKind::Category).collect::<Vec<_>>()
+        a.store.guild_channels[&g].iter().copied().filter(|id| a.store.channels[id].kind == ChannelKind::Category).collect::<Vec<_>>()
     });
     assert!(!cats.is_empty());
     h.keys("ctrl-shift-a");
@@ -616,8 +616,8 @@ type OpenFull = fn(&mut PhoenixApp, Id, Option<Id>, Point<Pixels>, &mut gpui::Wi
 fn own_full_profile_is_the_editor_from_every_entry_point(cx: &mut TestAppContext) {
     let mut h = setup(cx);
     let (me, other, guild) = h.read(|a| {
-        let me = a.me.id;
-        let other = a.users.values().find(|u| u.id != me && !u.bot).map(|u| u.id).unwrap();
+        let me = a.store.me.id;
+        let other = a.store.users.values().find(|u| u.id != me && !u.bot).map(|u| u.id).unwrap();
         (me, other, a.sel.guild)
     });
     let at = point(px(900.), px(200.));
@@ -711,7 +711,7 @@ fn pin_and_delete_confirm_modals_are_drawn_inside_the_window(cx: &mut TestAppCon
     let inside = |b: Bounds<Pixels>| b.size.width > px(0.) && b.size.height > px(0.) && b.origin.y >= px(0.) && b.origin.y + b.size.height <= vp.height;
     for unpin in [false, true] {
         h.act(|a, _, cx| {
-            let mut m = a.messages[&ch].msgs.iter().rev().find(|m| !m.content.is_empty()).cloned().unwrap();
+            let mut m = a.store.messages[&ch].msgs.iter().rev().find(|m| !m.content.is_empty()).cloned().unwrap();
             m.pinned = unpin;
             a.request_pin_message(ch, m, false, cx);
         });
@@ -723,7 +723,7 @@ fn pin_and_delete_confirm_modals_are_drawn_inside_the_window(cx: &mut TestAppCon
         });
     }
     h.act(|a, _, cx| {
-        let id = a.messages[&ch].msgs.last().unwrap().id;
+        let id = a.store.messages[&ch].msgs.last().unwrap().id;
         a.chat.confirm_delete = Some((ch, id));
         cx.notify();
     });

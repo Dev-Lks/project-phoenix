@@ -675,9 +675,9 @@ fn header_card(app: &PhoenixApp, x: &Ctx, cx: &mut Context<PhoenixApp>) -> Div {
                     cx.notify();
                 })),
         );
-    let me = app.me.id;
-    let my_roles = app.members.get(&x.guild).and_then(|m| m.iter().find(|m| m.user == me)).map(|m| m.roles.clone()).unwrap_or_default();
-    let me_owner = app.guilds.iter().find(|g| g.id == x.guild).and_then(|g| g.owner) == Some(me);
+    let me = app.store.me.id;
+    let my_roles = app.store.members.get(&x.guild).and_then(|m| m.iter().find(|m| m.user == me)).map(|m| m.roles.clone()).unwrap_or_default();
+    let me_owner = app.store.guilds.iter().find(|g| g.id == x.guild).and_then(|g| g.owner) == Some(me);
     let perms = app.backend.guild_permissions(x.guild);
     let above = outranks(x.roles, &my_roles, me_owner, &x.member_roles, x.owner);
     let can = |bit: u32| (has(perms, ADMINISTRATOR) || has(perms, bit)) && above && x.user != me;
@@ -978,7 +978,7 @@ fn account(app: &PhoenixApp, x: &Ctx, d: &Data, cx: &mut Context<PhoenixApp>) ->
         id: "modview-created",
     });
     if let Some(m) = x.member {
-        let g = app.guilds.iter().find(|g| g.id == x.guild);
+        let g = app.store.guilds.iter().find(|g| g.id == x.guild);
         list.push(Row {
             icon: Some(div().size(z(16.)).rounded(z(8.)).overflow_hidden().child(crate::ui::invite::guild_icon(g.map(|g| &g.icon), g.map_or("", |g| g.name.as_ref()), 16. * crate::theme::zoom())).into_any_element()),
             name: Some(name(crate::t!("modview.server_join"))),
@@ -1177,7 +1177,7 @@ fn audit_entry(app: &PhoenixApp, m: &ModView, e: &Value) -> AnyElement {
             .iter()
             .find(|u| u.get("id").and_then(sf) == Some(id))
             .map(crate::ui::modals::server_settings::kit::user_name)
-            .or_else(|| app.users.get(&Id(id)).map(|u| u.display_name.to_string()))
+            .or_else(|| app.store.users.get(&Id(id)).map(|u| u.display_name.to_string()))
             .unwrap_or_default()
     };
     let log = serde_json::json!({ "users": m.data.audit_users });
@@ -1296,7 +1296,7 @@ pub fn render(app: &PhoenixApp, window: &mut gpui::Window, cx: &mut Context<Phoe
         let m = v.as_ref()?;
         let member = m.data.member.as_ref().and_then(|o| o.as_ref());
         let roles = m.data.roles.as_deref().unwrap_or_default();
-        let owner = app.guilds.iter().find(|g| g.id == m.guild).and_then(|g| g.owner) == Some(m.user);
+        let owner = app.store.guilds.iter().find(|g| g.id == m.guild).and_then(|g| g.owner) == Some(m.user);
         let member_roles = member.map(|mm| mm.roles.clone()).unwrap_or_default();
         let x = Ctx { guild: m.guild, user: m.user, owner, member, roles, member_roles };
         let theme = app.people.profiles.get(&m.user).and_then(|p| p.theme);

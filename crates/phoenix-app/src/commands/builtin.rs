@@ -62,7 +62,7 @@ pub struct Context {
 
 impl Context {
     pub fn of(app: &PhoenixApp, channel: Id) -> Self {
-        let ch = app.channels.get(&channel).or_else(|| app.nav.find_thread(channel));
+        let ch = app.store.channels.get(&channel).or_else(|| app.nav.find_thread(channel));
         let guild = ch.and_then(|c| c.guild);
         let has = |bit| crate::actions::has(app, guild, bit);
         let text = ch.is_some_and(|c| matches!(c.kind, crate::model::ChannelKind::Text | crate::model::ChannelKind::Announcement));

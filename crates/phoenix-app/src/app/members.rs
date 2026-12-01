@@ -24,7 +24,7 @@ impl PhoenixApp {
         if !self.backend.premium_tier2() {
             return None;
         }
-        let channel_data = self.channels.get(&channel)?;
+        let channel_data = self.store.channels.get(&channel)?;
         let guild = channel_data.guild?;
         if channel_data.kind != crate::model::ChannelKind::Voice {
             return None;
@@ -58,7 +58,7 @@ impl PhoenixApp {
             }
             let _ = this.update(cx, |app, cx| {
                 if app.vc.voice_channel == Some(channel) {
-                    crate::voice::soundboard::play(app, Id(sound.sound), volume, app.me.id, cx);
+                    crate::voice::soundboard::play(app, Id(sound.sound), volume, app.store.me.id, cx);
                 }
             });
         }).detach();
@@ -91,7 +91,7 @@ impl PhoenixApp {
         let local: HashSet<u64> = self.side.collapsed.iter().map(|i| i.0).collect();
         let changed: Vec<(u64, u64, bool)> = local
             .symmetric_difference(&self.side.collapse_synced)
-            .filter_map(|c| Some((self.channels.get(&Id(*c))?.guild?.0, *c, local.contains(c))))
+            .filter_map(|c| Some((self.store.channels.get(&Id(*c))?.guild?.0, *c, local.contains(c))))
             .collect();
         self.side.collapse_synced = local;
         if let Some(body) = crate::notifications::collapse_sync_body(changed) {
@@ -121,8 +121,8 @@ impl PhoenixApp {
             self.lists.member_list.reset(0);
             return;
         };
-        let roles = self.roles.get(&g).cloned().unwrap_or_default();
-        let Some(members) = self.members.get(&g) else {
+        let roles = self.store.roles.get(&g).cloned().unwrap_or_default();
+        let Some(members) = self.store.members.get(&g) else {
             self.lists.member_list.reset(0);
             return;
         };
@@ -140,7 +140,7 @@ impl PhoenixApp {
             };
             buckets[b].push(i);
         }
-        let users = &self.users;
+        let users = &self.store.users;
         for (bi, mut b) in buckets.into_iter().enumerate() {
             if b.is_empty() {
                 continue;
@@ -164,19 +164,19 @@ impl PhoenixApp {
         if self.prefs.local.pick("roles", 0) != 0 {
             return (None, None);
         }
-        let Some(roles) = self.roles.get(&guild) else {
+        let Some(roles) = self.store.roles.get(&guild) else {
             return (None, None);
         };
         crate::ui::role_gradient::style_for_roles(roles, &m.roles)
     }
 
     pub fn channel_guild(&self, channel: Id) -> Option<Id> {
-        self.channels.get(&channel).or_else(|| self.nav.find_thread(channel)).and_then(|c| c.guild)
+        self.store.channels.get(&channel).or_else(|| self.nav.find_thread(channel)).and_then(|c| c.guild)
     }
 
     pub fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString> {
         let g = guild?;
-        crate::member_index::find(self.members.get(&g)?, g, user)?.nick.clone()
+        crate::member_index::find(self.store.members.get(&g)?, g, user)?.nick.clone()
     }
 
     pub fn member_nick(&self, user: Id) -> Option<SharedString> {
@@ -184,8 +184,8 @@ impl PhoenixApp {
     }
 
     pub fn member_user(&self, g: Option<Id>, user: Id) -> Option<std::borrow::Cow<'_, crate::model::User>> {
-        let u = self.users.get(&user)?;
-        let m = g.and_then(|g| crate::member_index::find(self.members.get(&g)?, g, user));
+        let u = self.store.users.get(&user)?;
+        let m = g.and_then(|g| crate::member_index::find(self.store.members.get(&g)?, g, user));
         match m {
             Some(m) if m.avatar.is_some() || m.decoration.is_some() || m.nameplate.is_some() => {
                 let mut u = u.clone();
@@ -209,8 +209,8 @@ impl PhoenixApp {
             return None;
         }
         let g = guild?;
-        let m = crate::member_index::find(self.members.get(&g)?, g, user)?;
-        let (color, gradient) = crate::ui::role_gradient::style_for_roles(self.roles.get(&g)?, &m.roles);
+        let m = crate::member_index::find(self.store.members.get(&g)?, g, user)?;
+        let (color, gradient) = crate::ui::role_gradient::style_for_roles(self.store.roles.get(&g)?, &m.roles);
         Some((color?, gradient))
     }
 
@@ -220,7 +220,7 @@ impl PhoenixApp {
 
     pub fn author_role_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<crate::ui::role_gradient::RoleGradient>) {
         guild
-            .and_then(|g| Some((g, crate::member_index::find(self.members.get(&g)?, g, user)?)))
+            .and_then(|g| Some((g, crate::member_index::find(self.store.members.get(&g)?, g, user)?)))
             .map_or((None, None), |(g, m)| self.member_role_style(g, m))
     }
 
@@ -230,8 +230,8 @@ impl PhoenixApp {
 
     pub fn author_role_icon_in(&self, guild: Option<Id>, user: Id) -> Option<(SharedString, SharedString)> {
         let g = guild?;
-        let m = crate::member_index::find(self.members.get(&g)?, g, user)?;
-        let r = self.roles.get(&g)?.iter().filter(|r| m.roles.contains(&r.id) && r.icon.is_some()).max_by_key(|r| r.position)?;
+        let m = crate::member_index::find(self.store.members.get(&g)?, g, user)?;
+        let r = self.store.roles.get(&g)?.iter().filter(|r| m.roles.contains(&r.id) && r.icon.is_some()).max_by_key(|r| r.position)?;
         Some((r.icon.clone()?, r.name.clone()))
     }
 
@@ -242,20 +242,20 @@ impl PhoenixApp {
     pub fn is_new_member(&self, user: Id) -> bool {
         const WEEK_MS: i64 = 7 * 86_400_000;
         let Some(g) = self.sel.guild else { return false };
-        let Some(m) = self.members.get(&g).and_then(|ms| crate::member_index::find(ms, g, user)) else { return false };
+        let Some(m) = self.store.members.get(&g).and_then(|ms| crate::member_index::find(ms, g, user)) else { return false };
         let now = chrono::Utc::now().timestamp_millis();
         let guild_ms = (g.0 >> 22) as i64 + 1_420_070_400_000;
-        let bot = self.users.get(&user).is_some_and(|u| u.bot);
+        let bot = self.store.users.get(&user).is_some_and(|u| u.bot);
         !m.rejoined && !bot && now - guild_ms >= WEEK_MS && m.joined_at.is_some_and(|j| (0..=WEEK_MS).contains(&(now - j * 1000)))
     }
 
     pub fn presence_of(&self, user: Id) -> Presence {
-        if user == self.me.id {
+        if user == self.store.me.id {
             return self.presence;
         }
-        let known = self.presences.get(&user).copied();
+        let known = self.store.presences.get(&user).copied();
         self.sel.guild
-            .and_then(|g| self.members.get(&g))
+            .and_then(|g| self.store.members.get(&g))
             .and_then(|ms| ms.iter().find(|m| m.user == user))
             .map(|m| m.presence)
             .or(known)

@@ -24,19 +24,19 @@ impl AppHost for PhoenixApp {
     }
 
     fn me(&self) -> &User {
-        &self.me
+        &self.store.me
     }
 
     fn user(&self, id: Id) -> Option<&User> {
-        if id == self.me.id { Some(&self.me) } else { self.users.get(&id) }
+        if id == self.store.me.id { Some(&self.store.me) } else { self.store.users.get(&id) }
     }
 
     fn guilds(&self) -> &[Guild] {
-        &self.guilds
+        &self.store.guilds
     }
 
     fn channel(&self, id: Id) -> Option<&Channel> {
-        self.channels.get(&id)
+        self.store.channels.get(&id)
     }
 
     fn presence_of(&self, user: Id) -> Presence {

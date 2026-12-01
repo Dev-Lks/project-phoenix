@@ -131,7 +131,7 @@ fn set(f: impl FnOnce(&mut State)) {
 
 impl PhoenixApp {
     pub fn open_voice_status(&mut self, channel: Id, cx: &mut Context<Self>) {
-        let name = self.channels.get(&channel).map(|c| c.name.clone()).unwrap_or_default();
+        let name = self.store.channels.get(&channel).map(|c| c.name.clone()).unwrap_or_default();
         let current = crate::voice::start_time::status(channel.0).unwrap_or_default();
         open(channel, name, current);
         cx.notify();

@@ -594,7 +594,7 @@ fn action_button(id: &'static str, path: &'static str, label: SharedString, cx: 
 }
 
 fn camera_button(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let on = flags(app.me.id).video;
+    let on = flags(app.store.me.id).video;
     let (bg, hover, fg) = if on {
         (t(idx::OPACITY_GREEN_12), t(idx::OPACITY_GREEN_24), t(idx::GREEN_300))
     } else {
@@ -741,7 +741,7 @@ pub fn self_speaking_overlay(inset: f32, soundboard: bool) -> AnyElement {
 
 pub fn self_speaking_ring(app: &PhoenixApp) -> Option<AnyElement> {
     app.vc.voice_channel?;
-    let me = app.me.id;
+    let me = app.store.me.id;
     let soundboard = crate::voice::soundboard::is_user_playing(me);
     self_ring_inset(app.voice.is_speaking(me), soundboard).map(|inset| self_speaking_overlay(inset, soundboard))
 }
@@ -749,10 +749,10 @@ pub fn self_speaking_ring(app: &PhoenixApp) -> Option<AnyElement> {
 pub const SHOW_VOICE_STATES: &str = "rtc-panel-show-voice-states";
 
 pub fn voice_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
-    let ch = app.vc.voice_channel.and_then(|v| app.channels.get(&v));
+    let ch = app.vc.voice_channel.and_then(|v| app.store.channels.get(&v));
     let guild = ch
         .and_then(|c| c.guild)
-        .and_then(|g| app.guilds.iter().find(|x| x.id == g))
+        .and_then(|g| app.store.guilds.iter().find(|x| x.id == g))
         .map(|g| g.name.clone())
         .unwrap_or_default();
     let name = ch.map(|c| crate::ui::dm_profile_panel::channel_name(app, c).to_string()).unwrap_or_default();
@@ -965,9 +965,9 @@ pub fn server_tag(tag: &(SharedString, Option<SharedString>), size: f32) -> AnyE
 }
 
 pub fn voice_user_row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, user: Id) -> AnyElement {
-    let u = app.users.get(&user);
-    let me = user == app.me.id;
-    let in_call = app.vc.voice_channel.is_some_and(|ch| app.channels.get(&ch).is_some_and(|c| crate::ui::call_view::members(app, c).contains(&user)));
+    let u = app.store.users.get(&user);
+    let me = user == app.store.me.id;
+    let in_call = app.vc.voice_channel.is_some_and(|ch| app.store.channels.get(&ch).is_some_and(|c| crate::ui::call_view::members(app, c).contains(&user)));
     let local_muted = !me && prefs().lock().user(user).muted;
     let speaking = app.voice.is_speaking(user) && !local_muted;
     let mut f = flags(user);
@@ -1110,7 +1110,7 @@ fn check_row(label: SharedString, on: bool, f: impl Fn(&mut PhoenixApp) + 'stati
 
 pub fn user_menu_items(app: &PhoenixApp, user: Id, tile: bool, cx: &mut Context<PhoenixApp>) -> Vec<MenuItem> {
     let mut items = Vec::new();
-    if user == app.me.id {
+    if user == app.store.me.id {
         items.push(check_row(
             crate::t!("voice.mute"),
             app.vc.mic_muted,
@@ -1209,7 +1209,7 @@ pub fn user_menu_items(app: &PhoenixApp, user: Id, tile: bool, cx: &mut Context<
         cx,
     ));
     if let Some(channel) = app.vc.voice_channel
-        && app.channels.get(&channel).is_some_and(|ch| ch.voice_users.contains(&user))
+        && app.store.channels.get(&channel).is_some_and(|ch| ch.voice_users.contains(&user))
     {
         if app.voice.e2ee && app.voice.privacy_code.is_some() {
             let entity = cx.entity();

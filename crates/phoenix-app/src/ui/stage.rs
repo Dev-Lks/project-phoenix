@@ -80,7 +80,7 @@ fn flags(u: Id) -> VoiceFlags {
 }
 
 pub fn stage_channel(app: &PhoenixApp, ch: Id) -> Option<&Channel> {
-    app.channels.get(&ch).filter(|c| c.kind == ChannelKind::Stage)
+    app.store.channels.get(&ch).filter(|c| c.kind == ChannelKind::Stage)
 }
 
 fn perms(app: &PhoenixApp, ch: &Channel) -> u64 {
@@ -231,7 +231,7 @@ impl PhoenixApp {
         let current = topic(chan).unwrap_or_default();
         let guild = chan.guild;
         let notify = !editing && has_all(perms(self, chan), MENTION_EVERYONE);
-        let members = guild.and_then(|g| self.guilds.iter().find(|x| x.id == g)).and_then(|g| g.member_count);
+        let members = guild.and_then(|g| self.store.guilds.iter().find(|x| x.id == g)).and_then(|g| g.member_count);
         let (title, subtitle, submit) = if editing {
             (crate::t!("stage.edit"), crate::t!("stage.edit_body"), crate::t!("stage.save_changes"))
         } else {
@@ -441,7 +441,7 @@ fn member_row(app: &PhoenixApp, ch: Id, user: Id, actions: bool, cx: &mut Contex
                 .gap(z(8.))
                 .cursor_pointer()
                 .hover(|s| s.bg(t(idx::BACKGROUND_MOD_SUBTLE)))
-                .child(div().flex_none().child(crate::ui::avatar(app.users.get(&user), 32. * crate::theme::zoom())))
+                .child(div().flex_none().child(crate::ui::avatar(app.store.users.get(&user), 32. * crate::theme::zoom())))
                 .child(text(14., 18., FontWeight::MEDIUM, t(idx::TEXT_STRONG), name).flex_1().min_w_0().text_ellipsis()),
         );
     if !actions {
@@ -481,7 +481,7 @@ pub fn sidebar(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> Option
     let names: Vec<(Id, [String; 3])> = all
         .iter()
         .map(|&u| {
-            let user = app.users.get(&u);
+            let user = app.store.users.get(&u);
             let field = |f: fn(&crate::model::User) -> &SharedString| user.map(|x| f(x).to_string()).unwrap_or_default();
             (u, [field(|x| &x.name), field(|x| &x.display_name), app.member_nick(u).map(|n| n.to_string()).unwrap_or_default()])
         })
@@ -633,7 +633,7 @@ fn prompt_card(id: &'static str, icon: &str, title: SharedString, body: Option<S
 
 pub fn start_screen(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let chan = stage_channel(app, ch)?;
-    let names: Vec<SharedString> = chan.voice_users.iter().filter(|u| **u != app.me.id).map(|u| crate::ui::sidebar::voice_user_name(app, *u)).collect();
+    let names: Vec<SharedString> = chan.voice_users.iter().filter(|u| **u != app.store.me.id).map(|u| crate::ui::sidebar::voice_user_name(app, *u)).collect();
     let waiting = waiting_line(&names);
     Some(
         div()
@@ -671,7 +671,7 @@ pub fn start_screen(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> O
                         .items_center()
                         .justify_center()
                         .gap(z(8.))
-                        .children(chan.voice_users.iter().filter(|u| **u != app.me.id).take(3).map(|u| crate::ui::avatar(app.users.get(u), 16. * crate::theme::zoom())))
+                        .children(chan.voice_users.iter().filter(|u| **u != app.store.me.id).take(3).map(|u| crate::ui::avatar(app.store.users.get(u), 16. * crate::theme::zoom())))
                         .child(text(14., 18., FontWeight::NORMAL, t(idx::TEXT_DEFAULT), waiting)),
                 )
             })
@@ -707,7 +707,7 @@ fn mic_button(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
 }
 
 fn hand_button(app: &PhoenixApp, chan: &Channel, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let raised = flags(app.me.id).hand.is_some();
+    let raised = flags(app.store.me.id).hand.is_some();
     let allowed = can_request(app, chan);
     let enabled = raised || allowed;
     let label = if raised {
@@ -823,7 +823,7 @@ pub fn leave_menu(ch: Id, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
 
 pub fn tray(app: &PhoenixApp, chan: &Channel, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let ch = chan.id;
-    let me = flags(app.me.id);
+    let me = flags(app.store.me.id);
     let connected = app.vc.voice_channel == Some(ch);
     let state = rts(me);
     let mute = can_mute(app, chan);
@@ -899,7 +899,7 @@ pub fn bottom(app: &PhoenixApp, ch: Id, cx: &mut Context<PhoenixApp>) -> Option<
 
 pub fn user_items(app: &PhoenixApp, ch: Id, user: Id, e: &gpui::Entity<PhoenixApp>) -> Vec<MenuItem> {
     let Some(chan) = stage_channel(app, ch) else { return Vec::new() };
-    if user == app.me.id || !can_mute(app, chan) {
+    if user == app.store.me.id || !can_mute(app, chan) {
         return Vec::new();
     }
     let e = e.clone();

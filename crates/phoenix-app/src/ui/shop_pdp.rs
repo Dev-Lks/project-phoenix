@@ -60,7 +60,7 @@ fn avatar_with_deco(app: &PhoenixApp, l: &LookSku, size: f32) -> AnyElement {
         .relative()
         .size(z(d))
         .flex_none()
-        .child(div().absolute().left(z((d - size) / 2.)).top(z((d - size) / 2.)).child(crate::ui::avatar(Some(&app.me), size)))
+        .child(div().absolute().left(z((d - size) / 2.)).top(z((d - size) / 2.)).child(crate::ui::avatar(Some(&app.store.me), size)))
         .children(deco.map(|u| img(u).absolute().left_0().top_0().size(z(d))))
         .into_any_element()
 }

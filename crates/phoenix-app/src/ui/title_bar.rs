@@ -15,7 +15,7 @@ fn title(app: &PhoenixApp) -> Option<(Icon, SharedString)> {
     if app.side.favorites_view {
         return Some((Icon::Hash, crate::t!("fav.title")));
     }
-    if let Some(g) = app.sel.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
+    if let Some(g) = app.sel.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)) {
         return Some((Icon::Hash, g.name.clone()));
     }
     Some(match app.nav.home {
@@ -138,7 +138,7 @@ pub fn render(app: &PhoenixApp, window: &gpui::Window, cx: &mut Context<PhoenixA
     DREW_WIN_BUTTONS.store(client_decorated(window), std::sync::atomic::Ordering::Relaxed);
     let heading = title(app);
     let favorites = app.side.favorites_view && crate::ui::discovery::current().is_none();
-    let guild = app.sel.guild.filter(|_| crate::ui::discovery::current().is_none() && !favorites).and_then(|g| app.guilds.iter().find(|x| x.id == g));
+    let guild = app.sel.guild.filter(|_| crate::ui::discovery::current().is_none() && !favorites).and_then(|g| app.store.guilds.iter().find(|x| x.id == g));
     crate::ui::window_chrome::drag_region(div().id("app-title-bar"))
         .h(z(m::TITLE_BAR_H))
         .flex_none()

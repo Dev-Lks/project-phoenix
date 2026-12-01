@@ -132,7 +132,7 @@ pub fn play(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &mut C
 }
 
 pub fn preview(app: &PhoenixApp, sound: &SoundboardSound, cx: &mut Context<PhoenixApp>) {
-    play_locally(app, sound.id, sound.volume, app.me.id, cx);
+    play_locally(app, sound.id, sound.volume, app.store.me.id, cx);
 }
 
 fn play_locally(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &mut Context<PhoenixApp>) {
@@ -177,11 +177,11 @@ fn play_locally(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &m
 
 pub fn can_play(app: &PhoenixApp, sound: &SoundboardSound) -> bool {
     let Some(ch) = app.vc.voice_channel else { return false };
-    let f = crate::ui::voice_panel::flags(app.me.id);
+    let f = crate::ui::voice_panel::flags(app.store.me.id);
     if app.vc.deafened || f.server_mute || f.server_deaf || f.suppress {
         return false;
     }
-    let voice_guild = app.channels.get(&ch).and_then(|c| c.guild);
+    let voice_guild = app.store.channels.get(&ch).and_then(|c| c.guild);
     let home = sound.guild.filter(|g| g.0 != 0);
     sound.available && (home.is_none() || home == voice_guild || app.backend.has_premium())
 }
@@ -197,7 +197,7 @@ pub fn play_own(app: &mut PhoenixApp, sound: SoundboardSound, cx: &mut Context<P
             tracing::warn!("soundboard send failed: {}", e.0);
         }
     });
-    let me = app.me.id;
+    let me = app.store.me.id;
     play(app, sound.id, sound.volume, me, cx);
 }
 
@@ -210,7 +210,7 @@ pub fn on_effect(app: &mut PhoenixApp, e: Effect, cx: &mut Context<PhoenixApp>) 
     }
     crate::ui::voice_effects::start(app, &e, cx);
     if let Some(sound) = e.sound
-        && e.user != app.me.id
+        && e.user != app.store.me.id
     {
         play(app, sound, e.sound_volume, e.user, cx);
     }

@@ -83,7 +83,7 @@ fn markdown_lines(
     line: Option<f32>,
 ) -> AnyElement {
     let k = if reduced { 0.875 } else { 1. };
-    let (parsed, mut blocks, _, _, _) = richtext::build(text, &Names(app), app.me.id, &|_| true);
+    let (parsed, mut blocks, _, _, _) = richtext::build(text, &Names(app), app.store.me.id, &|_| true);
     if let Some(hl) = hl {
         richtext::apply_highlights(&parsed, &mut blocks, hl);
     }
@@ -201,7 +201,7 @@ fn render_with(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, int
     let v2 = parts.flags & api::FLAG_IS_COMPONENTS_V2 != 0;
     let k = Ctx {
         entity: entity.clone(),
-        guild: app.channels.get(&msg.channel).and_then(|c| c.guild),
+        guild: app.store.channels.get(&msg.channel).and_then(|c| c.guild),
         channel: msg.channel,
         message: msg.id,
         app: parts.app,
@@ -532,25 +532,25 @@ fn auto_options(app: &PhoenixApp, kind: api::SelectKind, guild: Option<Id>) -> V
     let mut out = Vec::new();
     if matches!(kind, K::User | K::Mentionable) {
         let members: Vec<Id> = match guild {
-            Some(g) => app.members.get(&g).map(|m| m.iter().map(|m| m.user).collect()).unwrap_or_default(),
-            None => app.users.keys().copied().collect(),
+            Some(g) => app.store.members.get(&g).map(|m| m.iter().map(|m| m.user).collect()).unwrap_or_default(),
+            None => app.store.users.keys().copied().collect(),
         };
-        out.extend(members.iter().filter_map(|u| app.users.get(u)).map(|u| opt(u.display_name.to_string(), u.id.0)));
+        out.extend(members.iter().filter_map(|u| app.store.users.get(u)).map(|u| opt(u.display_name.to_string(), u.id.0)));
     }
     if matches!(kind, K::Role | K::Mentionable)
         && let Some(g) = guild
     {
-        out.extend(app.roles.get(&g).into_iter().flatten().map(|r| opt(format!("@{}", r.name), r.id.0)));
+        out.extend(app.store.roles.get(&g).into_iter().flatten().map(|r| opt(format!("@{}", r.name), r.id.0)));
     }
     if kind == K::Channel
         && let Some(g) = guild
     {
         out.extend(
-            app.guild_channels
+            app.store.guild_channels
                 .get(&g)
                 .into_iter()
                 .flatten()
-                .filter_map(|c| app.channels.get(c))
+                .filter_map(|c| app.store.channels.get(c))
                 .filter(|c| c.kind != crate::model::ChannelKind::Category)
                 .map(|c| opt(format!("#{}", c.name), c.id.0)),
         );
@@ -903,7 +903,7 @@ pub fn render_poll(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message)
         let pct = percent(a.count, total);
         let ticked = choice.contains(&a.id);
         let leader = a.count >= top && a.count != 0;
-        let self_vote = voted && a.me;
+        let self_vote = voted && a.store.me;
         let (style_border, fill) = answer_style(expired, leader, self_vote);
         let e = entity.clone();
         let aid = a.id;
@@ -1209,7 +1209,7 @@ impl PhoenixApp {
 }
 
 pub fn apply_own_vote(p: &mut PollView, answers: &[u32]) {
-    let old: Vec<u32> = p.answers.iter().filter(|a| a.me).map(|a| a.id).collect();
+    let old: Vec<u32> = p.answers.iter().filter(|a| a.store.me).map(|a| a.id).collect();
     for id in old {
         p.apply_vote(id, false, true);
     }
@@ -1279,7 +1279,7 @@ impl PhoenixApp {
             cx.notify();
             return;
         };
-        let guild = guild.or_else(|| self.channels.get(&channel).and_then(|c| c.guild));
+        let guild = guild.or_else(|| self.store.channels.get(&channel).and_then(|c| c.guild));
         m.sending = true;
         m.error = None;
         let req = ParityRequest::ModalSubmit {

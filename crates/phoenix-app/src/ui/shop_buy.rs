@@ -166,7 +166,7 @@ pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyE
         let friends: Vec<Id> = app.nav.relationships.iter().filter(|r| r.kind == RelationshipKind::Friend).map(|r| r.user).collect();
         let mut list = div().id("shop-gift-friends").max_h(z(FRIENDS_MAX_H)).overflow_y_scroll().flex().flex_col().gap(z(2.));
         for (i, uid) in friends.into_iter().enumerate() {
-            let u = app.users.get(&uid);
+            let u = app.store.users.get(&uid);
             let selected = s.recipient == Some(uid);
             let name = u.map(|u| u.display_name.clone()).unwrap_or_else(|| SharedString::from(uid.0.to_string()));
             list = list.child(

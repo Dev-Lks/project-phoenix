@@ -428,7 +428,7 @@ fn unavailable_notice() -> AnyElement {
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let gid = OPEN.with(|o| o.get())?;
-    let g = app.guilds.iter().find(|x| x.id == gid)?;
+    let g = app.store.guilds.iter().find(|x| x.id == gid)?;
     let white = gpui::white();
     let vw = f32::from(window.viewport_size().width) / crate::theme::zoom();
     let pink = tk(idx::GUILD_BOOSTING_PINK_REFRESH);

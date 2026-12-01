@@ -126,11 +126,11 @@ pub fn description(premium: bool, joined: bool, from_current: bool, discoverable
 }
 
 fn joined_guild(app: &PhoenixApp, emoji: u64) -> Option<Id> {
-    app.guilds.iter().map(|g| g.id).find(|g| app.backend.guild_emojis(*g).iter().any(|e| e.id.0 == emoji))
+    app.store.guilds.iter().map(|g| g.id).find(|g| app.backend.guild_emojis(*g).iter().any(|e| e.id.0 == emoji))
 }
 
 pub(super) fn local_source(app: &PhoenixApp, gid: Id) -> Option<SourceGuild> {
-    let g = app.guilds.iter().find(|g| g.id == gid)?;
+    let g = app.store.guilds.iter().find(|g| g.id == gid)?;
     Some(SourceGuild {
         id: gid.0,
         name: g.name.clone(),
@@ -182,7 +182,7 @@ pub fn toggle(app: &mut PhoenixApp, key: SharedString, token: SharedString, cx: 
                 Some(Source::Guild(g)) => tracing::debug!(emoji = e.id, guild = g.id, discoverable = g.discoverable, presence = ?g.presence, emojis = g.emojis.len(), "emoji source"),
                 other => tracing::debug!(emoji = e.id, ok = v.is_some(), raw = ?v.as_ref().and_then(|v| v.get("type")), parsed = ?other, "emoji source"),
             }
-            let joined_ids: Vec<Id> = a.guilds.iter().map(|g| g.id).collect();
+            let joined_ids: Vec<Id> = a.store.guilds.iter().map(|g| g.id).collect();
             OPEN.with_borrow_mut(|o| {
                 let Some(o) = o.as_mut().filter(|o| o.key == key) else { return };
                 o.loading = false;

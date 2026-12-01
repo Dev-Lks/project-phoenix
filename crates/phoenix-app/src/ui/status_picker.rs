@@ -33,7 +33,7 @@ impl PhoenixApp {
             self.people.custom_input = Some(input);
             self.people.custom_sub = Some(sub);
             self.people.status_picker = true;
-            let me = self.me.id;
+            let me = self.store.me.id;
             if !self.people.profiles.contains_key(&me) {
                 let fut = self.backend.user_profile(me, None);
                 cx.spawn(async move |this, cx| {
@@ -194,8 +194,8 @@ pub fn debug_open_accounts_submenu(v: bool) {
 }
 
 fn accounts_submenu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Stateful<gpui::Div> {
-    let me = app.users.get(&app.me.id);
-    let name = SharedString::from(app.me.name.to_string());
+    let me = app.store.users.get(&app.store.me.id);
+    let name = SharedString::from(app.store.me.name.to_string());
     let row = |id: (&'static str, u64)| {
         div()
             .id(id)
@@ -232,7 +232,7 @@ fn accounts_submenu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Sta
             a.people.close_overlays();
             cx.notify();
         }));
-    let others = crate::demo_account::targets(app.me.id.0).into_iter().map(|user| {
+    let others = crate::demo_account::targets(app.store.me.id.0).into_iter().map(|user| {
         let id = user.id.0;
         let demo = id == crate::demo_account::ID;
         row(("acct-sub-other", id))
@@ -387,12 +387,12 @@ fn status_submenu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::State
 }
 
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let theme = app.people.profiles.get(&app.me.id).and_then(|p| p.theme);
+    let theme = app.people.profiles.get(&app.store.me.id).and_then(|p| p.theme);
     crate::ui::profile_theme::scoped(theme, || render_inner(app, window, cx))
 }
 
 fn render_inner(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let me = app.me.id;
+    let me = app.store.me.id;
     ensure_avatar_colour(app, me, cx);
     let i = info(app, me, None);
     let theme = i.prof.and_then(|p| p.theme);
@@ -410,7 +410,7 @@ fn render_inner(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
     let bubble = crate::ui::profile_toolbar::status(app, me, None, crate::ui::profile_toolbar::Layout::Popout, theme.is_some(), i.custom.clone(), cx)
         .map(|s| div().absolute().left(z(105.)).top(z(98.)).child(s));
 
-    let username = app.me.name.to_string();
+    let username = app.store.me.name.to_string();
     let copy_name = div()
         .id("acct-copy-username")
         .size(z(24.))

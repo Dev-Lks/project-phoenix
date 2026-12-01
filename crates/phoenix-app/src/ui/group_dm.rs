@@ -17,9 +17,9 @@ pub fn group_avatar(app: &PhoenixApp, ch: Id, size: f32, ring: Hsla) -> AnyEleme
         return gpui::img(u).size(gpui::px(size)).rounded_full().flex_none().into_any_element();
     }
     let ids = ex.map(|e| e.members.as_slice()).unwrap_or_default();
-    let users: Vec<_> = ids.iter().filter_map(|u| app.users.get(u)).take(2).collect();
+    let users: Vec<_> = ids.iter().filter_map(|u| app.store.users.get(u)).take(2).collect();
     if users.len() < 2 {
-        return avatar(users.first().copied().or(Some(&app.me)), size);
+        return avatar(users.first().copied().or(Some(&app.store.me)), size);
     }
     let s = size * 2. / 3.;
     let off = size / 3.;
@@ -61,15 +61,15 @@ pub fn group_avatar_with_status(app: &PhoenixApp, ch: Id, size: f32, ring: Hsla)
 
 pub fn members_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let ch = app.sel.channel?;
-    if !app.view.show_members || app.channels.get(&ch).is_none_or(|c| c.guild.is_some()) || !crate::ui::dm_profile_panel::is_group_dm(app, ch) {
+    if !app.view.show_members || app.store.channels.get(&ch).is_none_or(|c| c.guild.is_some()) || !crate::ui::dm_profile_panel::is_group_dm(app, ch) {
         return None;
     }
     let ex = app.nav.extras.get(&ch)?;
     let mut ids: Vec<Id> = ex.members.clone();
-    if !ids.contains(&app.me.id) {
-        ids.push(app.me.id);
+    if !ids.contains(&app.store.me.id) {
+        ids.push(app.store.me.id);
     }
-    let key = |u: &Id| app.users.get(u).map(|u| u.name.to_lowercase()).unwrap_or_default();
+    let key = |u: &Id| app.store.users.get(u).map(|u| u.name.to_lowercase()).unwrap_or_default();
     ids.sort_by_key(key);
     let entity = cx.entity();
     let can_invite = ids.len() <= crate::ui::inbox::GROUP_DM_MAX;

@@ -14,13 +14,13 @@ thread_local! {
 }
 
 pub fn channel_activities(app: &PhoenixApp, ch: Id) -> Vec<(u64, Vec<u64>)> {
-    let Some(guild) = app.channels.get(&ch).and_then(|c| c.guild) else { return Vec::new() };
-    let me = app.me.id.0;
+    let Some(guild) = app.store.channels.get(&ch).and_then(|c| c.guild) else { return Vec::new() };
+    let me = app.store.me.id.0;
     let mut out: Vec<(u64, Vec<u64>)> = crate::guild_live::get(guild.0)
         .activities
         .into_iter()
-        .filter(|(_, a)| a.channel == Some(ch.0) && !a.users.contains(&me))
-        .map(|((_, app_id), a)| (app_id, a.users))
+        .filter(|(_, a)| a.channel == Some(ch.0) && !a.store.users.contains(&me))
+        .map(|((_, app_id), a)| (app_id, a.store.users))
         .collect();
     out.sort_by_key(|(id, _)| *id);
     out
@@ -70,7 +70,7 @@ fn summary(app: &PhoenixApp, users: &[u64], size: f32) -> gpui::Div {
     let mut row = div().flex().items_center();
     for (i, u) in users.iter().take(shown).enumerate() {
         let masked = i < last || more.is_some();
-        row = row.child(div().flex_none().size(z(size)).when(masked, |d| d.mr(z(-overlap))).child(crate::ui::avatar(app.users.get(&Id(*u)), size * zoom)));
+        row = row.child(div().flex_none().size(z(size)).when(masked, |d| d.mr(z(-overlap))).child(crate::ui::avatar(app.store.users.get(&Id(*u)), size * zoom)));
     }
     if let Some(n) = more {
         let (font, radius) = if size >= 56. { (24., 28.) } else { (12., size / 2.) };
@@ -103,10 +103,10 @@ pub fn tile(app: &PhoenixApp, app_id: u64, w: f32, h: f32, cx: &mut Context<Phoe
         .unwrap_or_default();
     let names: Vec<SharedString> = users
         .iter()
-        .filter(|u| app.users.contains_key(&Id(**u)))
+        .filter(|u| app.store.users.contains_key(&Id(**u)))
         .map(|u| crate::ui::sidebar::voice_user_name(app, Id(*u)))
         .collect();
-    let shown: Vec<u64> = users.iter().copied().filter(|u| app.users.contains_key(&Id(*u))).collect();
+    let shown: Vec<u64> = users.iter().copied().filter(|u| app.store.users.contains_key(&Id(*u))).collect();
     let info = info(app_id);
     let p = size_class(w);
     let avatar = match p {

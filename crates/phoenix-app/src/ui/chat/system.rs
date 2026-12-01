@@ -444,14 +444,14 @@ fn author_name(app: &PhoenixApp, msg: &Message) -> SharedString {
     msg.author_nick
         .clone()
         .or_else(|| app.member_nick(msg.author))
-        .or_else(|| app.users.get(&msg.author).map(|u| u.display_name.clone()))
+        .or_else(|| app.store.users.get(&msg.author).map(|u| u.display_name.clone()))
         .unwrap_or_else(|| crate::t!("sys.someone"))
 }
 
 fn author_el(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message) -> AnyElement {
     let (name_color, name_gradient) = app.author_role_style(msg.author);
     let name_color = name_color.map(c).unwrap_or_else(|| c(Palette::TEXT_HEADER));
-    let author = app.users.get(&msg.author);
+    let author = app.store.users.get(&msg.author);
     crate::fonts::styled_name(
         div().font_weight(FontWeight::MEDIUM).text_color(name_color).cursor_pointer().hover(|s| s.underline()),
         author,
@@ -708,7 +708,7 @@ fn with_divider(r: &RenderedMessage, line: AnyElement) -> AnyElement {
 }
 
 fn user_name(app: &PhoenixApp, uid: crate::model::Id) -> String {
-    app.member_nick(uid).or_else(|| app.users.get(&uid).map(|u| u.display_name.clone())).unwrap_or_else(|| crate::t!("sys.someone")).to_string()
+    app.member_nick(uid).or_else(|| app.store.users.get(&uid).map(|u| u.display_name.clone())).unwrap_or_else(|| crate::t!("sys.someone")).to_string()
 }
 
 pub fn format_alert(code: &str, t: chrono::NaiveDateTime) -> String {
@@ -729,7 +729,7 @@ pub fn ctx_of<'a>(app: &'a PhoenixApp, msg: &'a Message) -> SysCtx<'a> {
     let stream = (type_id == 13)
         .then(|| data.and_then(|d| d.ref_guild.and(d.ref_channel)))
         .flatten()
-        .and_then(|ch| app.channels.get(&ch))
+        .and_then(|ch| app.store.channels.get(&ch))
         .map(|ch| StreamRef {
             channel: ch.name.to_string(),
             activity: app
@@ -755,10 +755,10 @@ pub fn ctx_of<'a>(app: &'a PhoenixApp, msg: &'a Message) -> SysCtx<'a> {
         content: msg.content.as_ref(),
         group_dm: guild.is_none() && crate::ui::dm_profile_panel::is_group_dm(app, msg.channel),
         forum_post: guild.is_some() && app.thread_state(msg.channel).forum_post,
-        guild_name: guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| g.name.as_ref()),
+        guild_name: guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).map(|g| g.name.as_ref()),
         data,
         stream,
-        mine: msg.author == app.me.id,
+        mine: msg.author == app.store.me.id,
         other,
         time: if type_id == 36 { alert_time(&msg.content) } else { String::new() },
         names: if type_id == 65 {
@@ -809,7 +809,7 @@ pub fn render(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: &
     let target = |t: Option<crate::model::Id>| t.filter(|t| *t != msg.author);
     let other: Option<(crate::model::Id, SharedString, SharedString)> = match msg.kind {
         MessageKind::RecipientAdd(t) | MessageKind::RecipientRemove(t) => target(t).map(|t| {
-            let n = app.users.get(&t).map(|u| u.display_name.clone()).unwrap_or_else(|| crate::t!("sys.someone"));
+            let n = app.store.users.get(&t).map(|u| u.display_name.clone()).unwrap_or_else(|| crate::t!("sys.someone"));
             let tail = if matches!(msg.kind, MessageKind::RecipientAdd(_)) { "sys.recipient_add_tail" } else { "sys.recipient_kick_tail" };
             (t, n, crate::i18n::t(tail, &[]))
         }),
@@ -817,7 +817,7 @@ pub fn render(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: &
     };
     let call = (msg.kind == MessageKind::Call).then(|| {
         let active = app.parity.call_messages.get(&msg.channel) == Some(&msg.id);
-        call_state(msg.call.as_ref(), active, app.me.id, app.vc.voice_channel == Some(msg.channel))
+        call_state(msg.call.as_ref(), active, app.store.me.id, app.vc.voice_channel == Some(msg.channel))
     });
     let (icon, color, before, after): (ChatIcon, u32, SharedString, SharedString) = match msg.kind {
         MessageKind::Join => {
@@ -867,9 +867,9 @@ pub fn render(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: &
     let thread = if msg.kind == MessageKind::ThreadCreated {
         msg.thread.clone().or_else(|| {
             let tid = msg.sys.as_ref().and_then(|s| s.ref_channel)?;
-            let ch = app.channels.get(&tid).or_else(|| app.nav.find_thread(tid));
+            let ch = app.store.channels.get(&tid).or_else(|| app.nav.find_thread(tid));
             let name = ch.map(|c| c.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| msg.content.clone());
-            let message_count = app.messages.get(&tid).map_or(0, |e| e.msgs.len() as u32);
+            let message_count = app.store.messages.get(&tid).map_or(0, |e| e.msgs.len() as u32);
             Some(crate::model::ThreadRef { id: tid, name, message_count })
         })
     } else {
@@ -1031,14 +1031,14 @@ fn wave_sticker(me: u64, msg: u64) -> (u64, bool) {
 }
 
 fn welcome_cta(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message) -> Option<AnyElement> {
-    let bot = app.users.get(&msg.author).is_some_and(|u| u.bot);
+    let bot = app.store.users.get(&msg.author).is_some_and(|u| u.bot);
     let blocked = app.nav.extras.get(&msg.channel).is_some_and(|x| x.send_blocked);
-    let guild = app.channels.get(&msg.channel).and_then(|c| c.guild)?;
-    let suppressed = app.guilds.iter().find(|g| g.id == guild).is_none_or(|g| g.system_channel_flags & SUPPRESS_JOIN_NOTIFICATION_REPLIES != 0);
+    let guild = app.store.channels.get(&msg.channel).and_then(|c| c.guild)?;
+    let suppressed = app.store.guilds.iter().find(|g| g.id == guild).is_none_or(|g| g.system_channel_flags & SUPPRESS_JOIN_NOTIFICATION_REPLIES != 0);
     if bot || blocked || suppressed {
         return None;
     }
-    let (sticker, apng) = wave_sticker(app.me.id.0, msg.id.0);
+    let (sticker, apng) = wave_sticker(app.store.me.id.0, msg.id.0);
     let label = crate::t!("sys.wave");
     let icon = if apng {
         gpui::img(SharedString::from(format!("https://media.discordapp.net/stickers/{sticker}.png?size=40")))
@@ -1081,7 +1081,7 @@ fn poll_result(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: 
         .author_nick
         .clone()
         .or_else(|| app.member_nick(msg.author))
-        .or_else(|| app.users.get(&msg.author).map(|u| u.display_name.clone()))
+        .or_else(|| app.store.users.get(&msg.author).map(|u| u.display_name.clone()))
         .unwrap_or_else(|| crate::t!("sys.someone"));
     let (name_color, name_gradient) = app.author_role_style(msg.author);
     let name_color = name_color.map(c).unwrap_or_else(|| tk(idx::INTERACTIVE_TEXT_ACTIVE));
@@ -1119,7 +1119,7 @@ fn poll_result(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: 
                     }
                 })
                 .into_any_element();
-            let author_user = app.users.get(&msg.author);
+            let author_user = app.store.users.get(&msg.author);
             let author = crate::fonts::styled_name(
                 div().id(("sys-poll-author", msg.id.0)).font_weight(FontWeight::MEDIUM).text_color(name_color).cursor_pointer().hover(|s| s.underline()),
                 author_user,
@@ -1204,7 +1204,7 @@ fn poll_result(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, r: 
                 e2.update(cx, |a, cx| a.jump_to_message(ch, p, cx));
             }
         }));
-    let mentioned = msg.author == app.me.id;
+    let mentioned = msg.author == app.store.me.id;
     let (bg, hover) = if mentioned {
         (Some(idx::MESSAGE_MENTIONED_BACKGROUND_DEFAULT), idx::MESSAGE_MENTIONED_BACKGROUND_HOVER)
     } else {

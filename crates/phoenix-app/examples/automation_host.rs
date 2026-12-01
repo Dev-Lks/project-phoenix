@@ -147,7 +147,7 @@ mod imp {
                 pump(&mut cx, win, 5);
                 ready = cx.update(|cx| {
                     let a = app.read(cx);
-                    !a.channels.is_empty() && !a.login.busy
+                    !a.store.channels.is_empty() && !a.login.busy
                 });
                 if ready {
                     break;

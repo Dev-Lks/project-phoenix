@@ -53,25 +53,7 @@ const MAX_CACHED_CHANNELS: usize = 32;
 const MAX_BG_CHANNEL_MSGS: usize = 200;
 const FULL_HISTORY_CHANNELS: usize = 8;
 
-#[derive(Default)]
-pub struct ChannelMessages {
-    pub msgs: Vec<Message>,
-    pub rendered: Vec<RenderedMessage>,
-    pub loading: bool,
-    pub loaded_once: bool,
-    pub reached_start: bool,
-    pub detached: bool,
-    pub last_used: u64,
-}
-
-impl ChannelMessages {
-    pub fn index_of(&self, id: Id) -> Option<usize> {
-        match self.msgs.binary_search_by_key(&id.0, |m| m.id.0) {
-            Ok(i) if self.msgs[i].id == id => Some(i),
-            _ => self.msgs.iter().rposition(|m| m.id == id),
-        }
-    }
-}
+pub use phoenix_backend::state::store::{ChannelMessages, Store};
 
 pub use crate::ui::switcher::Switcher;
 
@@ -84,16 +66,7 @@ pub struct PhoenixApp {
     pub login: crate::auth::LoginForm,
     pub boot: crate::ui::boot::Boot,
 
-    pub me: User,
-    pub users: HashMap<Id, User>,
-    pub guilds: Vec<Guild>,
-    pub channels: HashMap<Id, Channel>,
-    pub guild_channels: HashMap<Id, Vec<Id>>,
-    pub dms: Vec<Id>,
-    pub roles: HashMap<Id, Vec<Role>>,
-    pub members: HashMap<Id, Vec<Member>>,
-    pub presences: HashMap<Id, Presence>,
-    pub messages: HashMap<Id, ChannelMessages>,
+    pub store: Store,
 
     pub sel: phoenix_backend::state::selection::Selection,
     pub side: phoenix_backend::state::side::SideState,
@@ -135,7 +108,7 @@ pub(crate) struct Resolver<'a> {
 }
 impl Resolver<'_> {
     fn find_role(&self, id: u64) -> Option<&Role> {
-        self.roles.values().flatten().find(|r| r.id.0 == id)
+        self.store.roles.values().flatten().find(|r| r.id.0 == id)
     }
 }
 impl MentionResolver for Resolver<'_> {
@@ -146,31 +119,31 @@ impl MentionResolver for Resolver<'_> {
         self.find_role(id).and_then(|r| r.color)
     }
     fn has_role(&self, id: u64) -> bool {
-        let Some((g, _)) = self.roles.iter().find(|(_, rs)| rs.iter().any(|r| r.id.0 == id)) else { return false };
-        self.members
+        let Some((g, _)) = self.store.roles.iter().find(|(_, rs)| rs.iter().any(|r| r.id.0 == id)) else { return false };
+        self.store.members
             .get(g)
-            .and_then(|ms| ms.iter().find(|m| m.user == self.me))
+            .and_then(|ms| ms.iter().find(|m| m.user == self.store.me))
             .is_some_and(|m| m.roles.contains(&Id(id)))
     }
     fn user(&self, id: u64) -> Option<String> {
         let nick = self
             .guild
-            .and_then(|g| crate::member_index::find(self.members.get(&g)?, g, Id(id)))
+            .and_then(|g| crate::member_index::find(self.store.members.get(&g)?, g, Id(id)))
             .and_then(|m| m.nick.as_ref().map(ToString::to_string));
-        nick.or_else(|| self.users.get(&Id(id)).map(|u| u.display_name.to_string()))
+        nick.or_else(|| self.store.users.get(&Id(id)).map(|u| u.display_name.to_string()))
     }
     fn channel(&self, id: u64) -> Option<String> {
-        self.channels.get(&Id(id)).or_else(|| self.nav.find_thread(Id(id))).map(|c| c.name.to_string())
+        self.store.channels.get(&Id(id)).or_else(|| self.nav.find_thread(Id(id))).map(|c| c.name.to_string())
     }
     fn current_guild(&self) -> Option<u64> {
         self.guild.map(|g| g.0)
     }
     fn mention_channel(&self, id: u64) -> Option<crate::markdown::MentionChannel> {
-        let ch = self.channels.get(&Id(id)).or_else(|| self.nav.find_thread(Id(id)))?;
+        let ch = self.store.channels.get(&Id(id)).or_else(|| self.nav.find_thread(Id(id)))?;
         let parent = ch
             .parent
             .or_else(|| self.nav.thread_parent(ch.id))
-            .and_then(|p| self.channels.get(&p))
+            .and_then(|p| self.store.channels.get(&p))
             .filter(|p| p.kind != ChannelKind::Category);
         let extra = self.nav.extras.get(&ch.id);
         Some(crate::markdown::MentionChannel {
@@ -183,8 +156,8 @@ impl MentionResolver for Resolver<'_> {
         })
     }
     fn link_channel(&self, id: u64) -> Option<crate::markdown::LinkChannel> {
-        let ch = self.channels.get(&Id(id)).or_else(|| self.nav.find_thread(Id(id)))?;
-        let parent = ch.parent.and_then(|p| self.channels.get(&p)).filter(|p| p.kind != ChannelKind::Category);
+        let ch = self.store.channels.get(&Id(id)).or_else(|| self.nav.find_thread(Id(id)))?;
+        let parent = ch.parent.and_then(|p| self.store.channels.get(&p)).filter(|p| p.kind != ChannelKind::Category);
         let thread = parent.is_some() || self.nav.thread_parent(ch.id).is_some();
         let icon = if thread {
             "threads"
@@ -199,7 +172,7 @@ impl MentionResolver for Resolver<'_> {
         };
         let dm = ch.guild.is_none();
         let name = if dm && ch.name.is_empty() {
-            ch.voice_users.first().and_then(|u| self.users.get(u)).map(|u| u.display_name.to_string()).unwrap_or_default()
+            ch.voice_users.first().and_then(|u| self.store.users.get(u)).map(|u| u.display_name.to_string()).unwrap_or_default()
         } else {
             ch.name.to_string()
         };
@@ -207,7 +180,7 @@ impl MentionResolver for Resolver<'_> {
         Some(crate::markdown::LinkChannel { name, guild: ch.guild.map(|g| g.0), icon, dm, forum_post })
     }
     fn link_guild(&self, id: u64) -> Option<crate::markdown::LinkGuild> {
-        let g = self.guilds.iter().find(|g| g.id.0 == id)?;
+        let g = self.store.guilds.iter().find(|g| g.id.0 == id)?;
         let icon = match &g.icon {
             ImageRef::Url(u) => Some(crate::media::with_cdn_size(u, 32).to_string()),
             ImageRef::Default(_) => None,
@@ -430,7 +403,7 @@ impl PhoenixApp {
                 busy: logging_in,
             },
             boot: Default::default(),
-            me: User {
+            store: Store::new(User {
                 id: Id(0),
                 name: "".into(),
                 display_name: "".into(),
@@ -443,16 +416,7 @@ impl PhoenixApp {
                 nameplate: None,
                 name_style: None,
                 decoration: None,
-            },
-            users: HashMap::new(),
-            guilds: Vec::new(),
-            channels: HashMap::new(),
-            guild_channels: HashMap::new(),
-            dms: Vec::new(),
-            roles: HashMap::new(),
-            members: HashMap::new(),
-            presences: HashMap::new(),
-            messages: HashMap::new(),
+            }),
             sel: Default::default(),
             side: Default::default(),
             nav: Default::default(),
@@ -483,7 +447,7 @@ impl PhoenixApp {
         }
         self.persist_chat_position();
         let mine = self.people.activities.remove(&r.me.id);
-        let known_presences = std::mem::take(&mut self.presences);
+        let known_presences = std::mem::take(&mut self.store.presences);
         let known_activities = std::mem::take(&mut self.people.activities);
         let old_voice: HashMap<Id, Vec<Id>> = self
             .channels
@@ -498,23 +462,23 @@ impl PhoenixApp {
             self.people.activities.insert(r.me.id, a);
         }
         let mine_status = known_presences.get(&r.me.id).copied();
-        self.presences = known_presences;
-        self.presences.extend(r.presences);
+        self.store.presences = known_presences;
+        self.store.presences.extend(r.presences);
         for (u, a) in known_activities {
             self.people.activities.entry(u).or_insert(a);
         }
-        self.me = r.me;
+        self.store.me = r.me;
         if let Some(p) = mine_status {
             self.presence = p;
         }
-        self.users = r.users.into_iter().map(|u| (u.id, u)).collect();
-        self.guilds = r.guilds;
+        self.store.users = r.users.into_iter().map(|u| (u.id, u)).collect();
+        self.store.guilds = r.guilds;
         for (g, roles) in r.roles {
-            self.roles.insert(g, roles);
+            self.store.roles.insert(g, roles);
         }
         for mut ch in r.channels {
             if let Some(g) = ch.guild {
-                self.guild_channels.entry(g).or_default().push(ch.id);
+                self.store.guild_channels.entry(g).or_default().push(ch.id);
             }
             if ch.voice_users.is_empty()
                 && ch.guild.is_some()
@@ -529,10 +493,10 @@ impl PhoenixApp {
                     }
                 }
             }
-            self.channels.insert(ch.id, ch);
+            self.store.channels.insert(ch.id, ch);
         }
-        for list in self.guild_channels.values_mut() {
-            list.sort_by_key(|id| self.channels[id].position);
+        for list in self.store.guild_channels.values_mut() {
+            list.sort_by_key(|id| self.store.channels[id].position);
         }
         self.vc.voice_channel = self.vc.pending_own_voice.take().or(in_call);
         crate::voice::roster::reapply(self);
@@ -540,16 +504,16 @@ impl PhoenixApp {
             crate::ui::voice_effects::prewarm();
         }
         for ch in r.dm_channels {
-            if ch.guild.is_none() && !self.channels.contains_key(&ch.id) {
-                self.dms.push(ch.id);
-                self.channels.insert(ch.id, ch);
+            if ch.guild.is_none() && !self.store.channels.contains_key(&ch.id) {
+                self.store.dms.push(ch.id);
+                self.store.channels.insert(ch.id, ch);
             }
         }
-        self.lists.guild_list.reset(self.guilds.len() + 5);
+        self.lists.guild_list.reset(self.store.guilds.len() + 5);
         self.screen = Screen::Main;
         self.nav_after_ready();
         self.refresh_relationships(cx);
-        let first = self.guilds.first().map(|g| g.id);
+        let first = self.store.guilds.first().map(|g| g.id);
         self.select_guild(first, cx);
         ui::settings::on_ready(self, cx);
     }
@@ -579,22 +543,22 @@ impl PhoenixApp {
 
     pub(crate) fn guild_target(&self, guild: Option<Id>) -> Option<Id> {
         if let Some(g) = guild.filter(|g| ui::join_flow::is_lurking(*g)) {
-            return self.guild_channels.get(&g)?.iter().copied().filter(|c| !self.is_trap_channel(*c)).find(|id| {
-                self.channels.get(id).is_some_and(|c| matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum))
+            return self.store.guild_channels.get(&g)?.iter().copied().filter(|c| !self.is_trap_channel(*c)).find(|id| {
+                self.store.channels.get(id).is_some_and(|c| matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum))
             });
         }
-        self.sel.last_channel.get(&guild).copied().filter(|id| !self.is_trap_channel(*id) && self.channels.get(id).is_some_and(|c| c.guild == guild)).or_else(|| match guild {
-            Some(g) => self.guild_channels.get(&g).and_then(|l| {
+        self.sel.last_channel.get(&guild).copied().filter(|id| !self.is_trap_channel(*id) && self.store.channels.get(id).is_some_and(|c| c.guild == guild)).or_else(|| match guild {
+            Some(g) => self.store.guild_channels.get(&g).and_then(|l| {
                 let open = |id: &Id| !self.is_trap_channel(*id);
                 l.iter().copied().filter(open).find(|id| {
-                    matches!(self.channels[id].kind, ChannelKind::Text | ChannelKind::Announcement)
-                        && matches!(self.channels[id].name.to_lowercase().as_str(), "general" | "général")
+                    matches!(self.store.channels[id].kind, ChannelKind::Text | ChannelKind::Announcement)
+                        && matches!(self.store.channels[id].name.to_lowercase().as_str(), "general" | "général")
                 })
                 .or_else(|| {
-                    l.iter().copied().filter(open).find(|id| self.channels[id].kind == ChannelKind::Text)
+                    l.iter().copied().filter(open).find(|id| self.store.channels[id].kind == ChannelKind::Text)
                 })
                 .or_else(|| {
-                    l.iter().copied().filter(open).find(|id| matches!(self.channels[id].kind, ChannelKind::Announcement | ChannelKind::Forum))
+                    l.iter().copied().filter(open).find(|id| matches!(self.store.channels[id].kind, ChannelKind::Announcement | ChannelKind::Forum))
                 })
             }),
             None => None,
@@ -603,7 +567,7 @@ impl PhoenixApp {
 
     pub fn is_trap_channel(&self, id: Id) -> bool {
         phoenix_api::trap::is_trap(id.0)
-            || self.channels.get(&id).is_some_and(|c| phoenix_api::trap::trap_text(&c.name, c.topic.as_deref()))
+            || self.store.channels.get(&id).is_some_and(|c| phoenix_api::trap::trap_text(&c.name, c.topic.as_deref()))
     }
 
     pub(crate) fn refuse_trap_in_agent_session(&self, id: Id) {
@@ -617,8 +581,8 @@ impl PhoenixApp {
 
     fn refresh_guild_mentions(&mut self, guild: Option<Id>) {
         let Some(g) = guild else { return };
-        let n = self.guild_channels.get(&g).map_or(0, |l| l.iter().filter_map(|c| self.channels.get(c)).map(|c| c.mentions).sum());
-        if let Some(gg) = self.guilds.iter_mut().find(|x| x.id == g) {
+        let n = self.store.guild_channels.get(&g).map_or(0, |l| l.iter().filter_map(|c| self.store.channels.get(c)).map(|c| c.mentions).sum());
+        if let Some(gg) = self.store.guilds.iter_mut().find(|x| x.id == g) {
             gg.mentions = n;
         }
     }
@@ -626,7 +590,7 @@ impl PhoenixApp {
     pub fn select_channel(&mut self, id: Id, cx: &mut Context<Self>) {
         self.refuse_trap_in_agent_session(id);
         crate::memory::release_soon();
-        let Some(ch) = self.channels.get(&id) else { return };
+        let Some(ch) = self.store.channels.get(&id) else { return };
         if matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage) {
             if ch.guild.is_some_and(ui::join_flow::is_lurking) {
                 self.open_channel_chat(id, cx);
@@ -653,8 +617,8 @@ impl PhoenixApp {
         if cur == target || !self.prefs.local.flag("vo-switch-warn", true) {
             return false;
         }
-        let guild = self.channels.get(&target).and_then(|c| c.guild);
-        let afk = guild.and_then(|g| self.guilds.iter().find(|x| x.id == g)).and_then(|g| g.afk_channel);
+        let guild = self.store.channels.get(&target).and_then(|c| c.guild);
+        let afk = guild.and_then(|g| self.store.guilds.iter().find(|x| x.id == g)).and_then(|g| g.afk_channel);
         afk != Some(cur)
     }
 
@@ -669,7 +633,7 @@ impl PhoenixApp {
         crate::ui::discovery::close();
         crate::ui::favorites::on_channel_opened(self, id);
         crate::commands::state::remember_read_mark(self, id);
-        let Some(ch) = self.channels.get_mut(&id) else { return };
+        let Some(ch) = self.store.channels.get_mut(&id) else { return };
         ch.unread = false;
         ch.mentions = 0;
         let guild = ch.guild;
@@ -696,11 +660,11 @@ impl PhoenixApp {
         self.chat_on_select(id, cx);
         self.update_typing_label();
         self.backend.select_channel(id).detach_ok();
-        let tick = self.messages.values().map(|e| e.last_used).max().unwrap_or(0) + 1;
-        let entry = self.messages.entry(id).or_default();
+        let tick = self.store.messages.values().map(|e| e.last_used).max().unwrap_or(0) + 1;
+        let entry = self.store.messages.entry(id).or_default();
         entry.last_used = tick;
         self.lists.message_list.reset(entry.msgs.len() + 1);
-        if self.messages.len() > MAX_CACHED_CHANNELS {
+        if self.store.messages.len() > MAX_CACHED_CHANNELS {
             let evict = self
                 .messages
                 .iter()
@@ -708,11 +672,11 @@ impl PhoenixApp {
                 .min_by_key(|(_, e)| e.last_used)
                 .map(|(k, _)| *k);
             if let Some(old) = evict {
-                self.messages.remove(&old);
+                self.store.messages.remove(&old);
             }
         }
         self.trim_old_histories(id);
-        let entry = self.messages.entry(id).or_default();
+        let entry = self.store.messages.entry(id).or_default();
         crate::perf::channel_opened(id.0);
         let cached = entry.loaded_once;
         let now = chrono::Utc::now().timestamp();
@@ -740,13 +704,13 @@ impl PhoenixApp {
     }
 
     fn trim_old_histories(&mut self, current: Id) {
-        let mut recent: Vec<u64> = self.messages.iter().filter(|(k, _)| **k != current).map(|(_, e)| e.last_used).collect();
+        let mut recent: Vec<u64> = self.store.messages.iter().filter(|(k, _)| **k != current).map(|(_, e)| e.last_used).collect();
         if recent.len() <= FULL_HISTORY_CHANNELS {
             return;
         }
         recent.sort_unstable_by_key(|u| std::cmp::Reverse(*u));
         let cutoff = recent[FULL_HISTORY_CHANNELS - 1];
-        for (k, e) in self.messages.iter_mut() {
+        for (k, e) in self.store.messages.iter_mut() {
             if *k == current || e.last_used >= cutoff || e.loading || e.detached || e.msgs.len() <= MAX_BG_CHANNEL_MSGS {
                 continue;
             }
@@ -764,18 +728,18 @@ impl PhoenixApp {
     }
 
     pub(crate) fn resolver(&self) -> Resolver<'_> {
-        Resolver { users: &self.users, channels: &self.channels, roles: &self.roles, members: &self.members, soundboard_sounds: &[], me: self.me.id, guild: self.sel.guild, guilds: &self.guilds, nav: &self.nav }
+        Resolver { users: &self.store.users, channels: &self.store.channels, roles: &self.store.roles, members: &self.store.members, soundboard_sounds: &[], me: self.store.me.id, guild: self.sel.guild, guilds: &self.store.guilds, nav: &self.nav }
     }
 
     pub(crate) fn resolver_with_sounds<'a>(&'a self, sounds: &'a [crate::model::SoundboardSound], channel: Id) -> Resolver<'a> {
-        let guild = self.channels.get(&channel).or_else(|| self.nav.find_thread(channel)).and_then(|c| c.guild).or(self.sel.guild);
-        Resolver { users: &self.users, channels: &self.channels, roles: &self.roles, members: &self.members, soundboard_sounds: sounds, me: self.me.id, guild, guilds: &self.guilds, nav: &self.nav }
+        let guild = self.store.channels.get(&channel).or_else(|| self.nav.find_thread(channel)).and_then(|c| c.guild).or(self.sel.guild);
+        Resolver { users: &self.store.users, channels: &self.store.channels, roles: &self.store.roles, members: &self.store.members, soundboard_sounds: sounds, me: self.store.me.id, guild, guilds: &self.store.guilds, nav: &self.nav }
     }
 
     pub(crate) fn render_msg(&self, m: &Message, prev: Option<&Message>) -> RenderedMessage {
         let revealed = |i: usize| self.view.revealed.contains(&(m.id, i));
         let (parsed, mut blocks, mentions_me, preview, preview_mentions) =
-            richtext::build(&m.content, &self.resolver_with_sounds(&m.soundboard_sounds, m.channel), self.me.id, &revealed);
+            richtext::build(&m.content, &self.resolver_with_sounds(&m.soundboard_sounds, m.channel), self.store.me.id, &revealed);
         if m.send_state == crate::model::SendState::Failed {
             blocks = richtext::render_blocks(&parsed, &revealed, ui::chat::tk(crate::theme::generated::idx::TEXT_FEEDBACK_CRITICAL));
         }
@@ -797,7 +761,7 @@ impl PhoenixApp {
         if !older {
             crate::perf::channel_messages_ready(ch.0, "load");
         }
-        let mut entry = self.messages.remove(&ch).unwrap_or_default();
+        let mut entry = self.store.messages.remove(&ch).unwrap_or_default();
         entry.loading = false;
         entry.loaded_once = true;
         if page.len() < 50 {
@@ -828,7 +792,7 @@ impl PhoenixApp {
         entry.msgs = all;
         entry.rendered = rendered;
         let len = entry.msgs.len();
-        self.messages.insert(ch, entry);
+        self.store.messages.insert(ch, entry);
         if self.sel.channel == Some(ch) {
             if older {
                 ui::chat::rows::prepend(&self.lists.message_list, ch, n, len);
@@ -848,19 +812,19 @@ impl PhoenixApp {
         ui::chat::welcome::record_message(self, &m);
         let ch = m.channel;
         let selected = self.sel.channel == Some(ch);
-        let mention = m.content.contains(&format!("<@{}>", self.me.id.0)) && !self.nav.is_blocked(m.author);
+        let mention = m.content.contains(&format!("<@{}>", self.store.me.id.0)) && !self.nav.is_blocked(m.author);
         if let Some(t) = self.composing.typing.get_mut(&ch) {
             t.retain(|(u, _)| *u != m.author);
         }
-        if self.messages.get(&ch).is_some_and(|e| e.detached) {
+        if self.store.messages.get(&ch).is_some_and(|e| e.detached) {
             if selected {
                 self.chat_note_incoming(false, m.timestamp);
             }
             cx.notify();
             return;
         }
-        let Some(mut entry) = self.messages.remove(&ch) else {
-            if let Some(c) = self.channels.get_mut(&ch) {
+        let Some(mut entry) = self.store.messages.remove(&ch) else {
+            if let Some(c) = self.store.channels.get_mut(&ch) {
                 c.unread = true;
                 if mention {
                     c.mentions += 1;
@@ -869,11 +833,11 @@ impl PhoenixApp {
             return;
         };
         if entry.msgs.last().is_some_and(|l| l.id.0 >= m.id.0) && entry.index_of(m.id).is_some() {
-            self.messages.insert(ch, entry);
+            self.store.messages.insert(ch, entry);
             return;
         }
         let r = self.render_msg(&m, entry.msgs.last());
-        let (own, ts) = (m.author == self.me.id, m.timestamp);
+        let (own, ts) = (m.author == self.store.me.id, m.timestamp);
         entry.msgs.push(m);
         entry.rendered.push(r);
         if !selected && entry.msgs.len() > MAX_BG_CHANNEL_MSGS {
@@ -883,11 +847,11 @@ impl PhoenixApp {
             entry.reached_start = false;
         }
         let len = entry.msgs.len();
-        self.messages.insert(ch, entry);
+        self.store.messages.insert(ch, entry);
         if selected {
             ui::chat::rows::insert(&self.lists.message_list, len, 1);
             self.chat_note_incoming(own, ts);
-        } else if let Some(c) = self.channels.get_mut(&ch) {
+        } else if let Some(c) = self.store.channels.get_mut(&ch) {
             c.unread = true;
         }
         self.update_typing_label();
@@ -896,7 +860,7 @@ impl PhoenixApp {
 
     pub(crate) fn replace_message(&mut self, m: Message, cx: &mut Context<Self>) {
         let ch = m.channel;
-        let Some(mut entry) = self.messages.remove(&ch) else { return };
+        let Some(mut entry) = self.store.messages.remove(&ch) else { return };
         if let Some(ix) = entry.index_of(m.id) {
             entry.rendered[ix] = self.render_msg(&m, ix.checked_sub(1).map(|p| &entry.msgs[p]));
             entry.msgs[ix] = m;
@@ -904,7 +868,7 @@ impl PhoenixApp {
                 ui::chat::rows::refresh(&self.lists.message_list, ix + 1);
             }
         }
-        self.messages.insert(ch, entry);
+        self.store.messages.insert(ch, entry);
         cx.notify();
     }
 
@@ -925,9 +889,9 @@ impl PhoenixApp {
         if pats.is_empty() {
             return;
         }
-        let chans: Vec<Id> = self.messages.keys().copied().collect();
+        let chans: Vec<Id> = self.store.messages.keys().copied().collect();
         for ch in chans {
-            let Some(mut entry) = self.messages.remove(&ch) else { continue };
+            let Some(mut entry) = self.store.messages.remove(&ch) else { continue };
             for ix in 0..entry.msgs.len().min(entry.rendered.len()) {
                 if pats.iter().any(|p| entry.msgs[ix].content.contains(p.as_str())) {
                     entry.rendered[ix] = self.render_msg(&entry.msgs[ix], ix.checked_sub(1).map(|p| &entry.msgs[p]));
@@ -936,7 +900,7 @@ impl PhoenixApp {
                     }
                 }
             }
-            self.messages.insert(ch, entry);
+            self.store.messages.insert(ch, entry);
         }
     }
 
@@ -953,7 +917,7 @@ impl PhoenixApp {
     }
 
     fn announce_mention(&self, channel: Id) {
-        let Some(ch) = self.channels.get(&channel) else { return };
+        let Some(ch) = self.store.channels.get(&channel) else { return };
         let dm = ch.guild.is_none();
         let group = self.nav.extras.get(&channel).is_some_and(|e| e.recipients > 1 || e.group_icon.is_some());
         let info = ui::a11y::ChannelInfo { unread: ch.unread, mentions: ch.mentions.max(1), ..Default::default() };
@@ -970,9 +934,9 @@ impl PhoenixApp {
             }
             AppEvent::MessageCreate(m) => {
                 ui::call_toasts::on_message(self, &m, cx);
-                let me = self.me.id.0;
+                let me = self.store.me.id.0;
                 let pings = m.mention_everyone || m.content.contains(&format!("<@{me}>")) || m.content.contains(&format!("<@!{me}>"));
-                let mention = (m.author != self.me.id && self.sel.channel != Some(m.channel) && !self.nav.is_blocked(m.author)).then_some((m.channel, pings));
+                let mention = (m.author != self.store.me.id && self.sel.channel != Some(m.channel) && !self.nav.is_blocked(m.author)).then_some((m.channel, pings));
                 self.append_message(m, cx);
                 if let Some((channel, true)) = mention.filter(|_| ui::a11y::on()) {
                     self.announce_mention(channel);
@@ -988,7 +952,7 @@ impl PhoenixApp {
             AppEvent::MessageDelete { channel, id } => {
                 crate::tts::on_message_delete(channel, id);
                 self.parity.inbox.mentions.retain(|m| m.id != id);
-                if let Some(mut e) = self.messages.remove(&channel) {
+                if let Some(mut e) = self.store.messages.remove(&channel) {
                     if let Some(ix) = e.index_of(id) {
                         e.msgs.remove(ix);
                         e.rendered.remove(ix);
@@ -1003,11 +967,11 @@ impl PhoenixApp {
                             }
                         }
                     }
-                    self.messages.insert(channel, e);
+                    self.store.messages.insert(channel, e);
                 }
             }
             AppEvent::TypingStart { channel, user, nick } => {
-                if user != self.me.id {
+                if user != self.store.me.id {
                     match nick {
                         Some(n) => { self.composing.typing_nicks.insert((channel, user), n); }
                         None => { self.composing.typing_nicks.remove(&(channel, user)); }
@@ -1020,13 +984,13 @@ impl PhoenixApp {
             }
             AppEvent::PresenceUpdate { user, presence } => {
                 let mut changed = false;
-                if user == self.me.id && self.presence != presence {
+                if user == self.store.me.id && self.presence != presence {
                     self.presence = presence;
                     changed = true;
                 }
                 changed |= self.people.on_presence(user, presence);
-                changed |= self.presences.insert(user, presence) != Some(presence);
-                for ms in self.members.values_mut() {
+                changed |= self.store.presences.insert(user, presence) != Some(presence);
+                for ms in self.store.members.values_mut() {
                     for m in ms.iter_mut().filter(|m| m.user == user && m.presence != presence) {
                         m.presence = presence;
                         changed = true;
@@ -1038,7 +1002,7 @@ impl PhoenixApp {
                 self.rebuild_members();
             }
             AppEvent::GuildMembers { guild, members } => {
-                self.members.insert(guild, members);
+                self.store.members.insert(guild, members);
                 crate::member_index::invalidate(guild);
                 if self.sel.guild == Some(guild) {
                     self.rebuild_members();
@@ -1046,7 +1010,7 @@ impl PhoenixApp {
                 }
             }
             AppEvent::ChannelUnread { channel, unread, mentions } => {
-                if let Some(c) = self.channels.get_mut(&channel) {
+                if let Some(c) = self.store.channels.get_mut(&channel) {
                     c.unread = unread;
                     c.mentions = mentions;
                 }
@@ -1054,7 +1018,7 @@ impl PhoenixApp {
             }
             AppEvent::VoiceFlags { user, flags } => crate::ui::voice_panel::set_flags(user, flags),
             AppEvent::GuildVoiceReset(guild) => {
-                for ch in self.channels.values_mut().filter(|c| c.guild == Some(guild)) {
+                for ch in self.store.channels.values_mut().filter(|c| c.guild == Some(guild)) {
                     ch.voice_users.retain(|u| crate::voice::roster::is_net(*u));
                 }
                 if self.sel.guild == Some(guild) {
@@ -1063,7 +1027,7 @@ impl PhoenixApp {
             }
             AppEvent::VoiceStateUpdate { guild, channel, user, own } => {
                 self.apply_voice_state(guild, channel, user, own);
-                if own && user == self.me.id {
+                if own && user == self.store.me.id {
                     self.maybe_play_entrance_sound(cx);
                 }
                 self.rebuild_sidebar();
@@ -1102,9 +1066,9 @@ impl PhoenixApp {
                 }
             }
             AppEvent::Users(users) => {
-                let fresh: Vec<u64> = users.iter().filter(|u| !self.users.contains_key(&u.id)).map(|u| u.id.0).collect();
+                let fresh: Vec<u64> = users.iter().filter(|u| !self.store.users.contains_key(&u.id)).map(|u| u.id.0).collect();
                 for u in users {
-                    self.users.insert(u.id, u);
+                    self.store.users.insert(u.id, u);
                 }
                 self.rerender_mentions_of(&fresh);
             }
@@ -1114,7 +1078,7 @@ impl PhoenixApp {
                 self.refresh_selected_guild_channels(guild, cx);
             }
             AppEvent::GuildRoles { guild, roles } => {
-                self.roles.insert(guild, roles);
+                self.store.roles.insert(guild, roles);
                 if self.sel.guild == Some(guild) {
                     self.rebuild_members();
                 }
@@ -1125,32 +1089,32 @@ impl PhoenixApp {
                 self.inbox_mutes_changed(cx);
             }
             AppEvent::GuildUnread { guild, unread, mentions } => {
-                if let Some(g) = self.guilds.iter_mut().find(|g| g.id == guild) {
+                if let Some(g) = self.store.guilds.iter_mut().find(|g| g.id == guild) {
                     g.unread = unread;
                     g.mentions = mentions;
                 }
             }
             AppEvent::GuildCreate { guild, channels, roles } => {
                 let gid = guild.id;
-                match self.guilds.iter_mut().find(|g| g.id == gid) {
+                match self.store.guilds.iter_mut().find(|g| g.id == gid) {
                     Some(g) => *g = guild,
                     None => {
-                        self.guilds.insert(0, guild);
-                        self.lists.guild_list.reset(self.guilds.len() + 5);
+                        self.store.guilds.insert(0, guild);
+                        self.lists.guild_list.reset(self.store.guilds.len() + 5);
                     }
                 }
-                self.roles.insert(gid, roles);
+                self.store.roles.insert(gid, roles);
                 self.set_guild_channels(gid, channels);
                 self.refresh_selected_guild_channels(gid, cx);
             }
             AppEvent::GuildDelete(gid) => {
                 let was_preview = ui::join_flow::is_lurking(gid);
                 ui::join_flow::clear_lurking(gid);
-                self.guilds.retain(|g| g.id != gid);
-                self.lists.guild_list.reset(self.guilds.len() + 5);
+                self.store.guilds.retain(|g| g.id != gid);
+                self.lists.guild_list.reset(self.store.guilds.len() + 5);
                 self.set_guild_channels(gid, Vec::new());
-                self.guild_channels.remove(&gid);
-                self.members.remove(&gid);
+                self.store.guild_channels.remove(&gid);
+                self.store.members.remove(&gid);
                 if self.sel.guild == Some(gid) {
                     self.select_guild(None, cx);
                     if was_preview {
@@ -1160,7 +1124,7 @@ impl PhoenixApp {
             }
             AppEvent::DmUpsert(ch) => {
                 let id = ch.id;
-                if ch.guild.is_some() || self.channels.get(&id).is_some_and(|existing| existing.guild.is_some()) {
+                if ch.guild.is_some() || self.store.channels.get(&id).is_some_and(|existing| existing.guild.is_some()) {
                     return;
                 }
                 let keep_unread = self.sel.channel == Some(id);
@@ -1169,18 +1133,18 @@ impl PhoenixApp {
                     ch.unread = false;
                     ch.mentions = 0;
                 }
-                self.channels.insert(id, ch);
+                self.store.channels.insert(id, ch);
                 self.place_dm(id);
                 if self.sel.guild.is_none() {
                     self.rebuild_sidebar();
                 }
             }
             AppEvent::DmDelete(id) => {
-                if self.channels.get(&id).is_some_and(|channel| channel.guild.is_some()) {
+                if self.store.channels.get(&id).is_some_and(|channel| channel.guild.is_some()) {
                     return;
                 }
-                self.dms.retain(|d| *d != id);
-                self.channels.remove(&id);
+                self.store.dms.retain(|d| *d != id);
+                self.store.channels.remove(&id);
                 if self.sel.guild.is_none() {
                     self.rebuild_sidebar();
                 }
@@ -1194,7 +1158,7 @@ impl PhoenixApp {
             AppEvent::VoiceEffect(e) => crate::voice::soundboard::on_effect(self, e, cx),
             ev @ (AppEvent::MemberListRows { .. } | AppEvent::Activities { .. }) => {
                 if let AppEvent::Activities { user, activities } = &ev
-                    && *user == self.me.id
+                    && *user == self.store.me.id
                 {
                     self.people.custom_status = activities.iter().find(|x| x.kind == crate::presence::ActivityKind::Custom).and_then(|x| x.state.clone());
                 }
@@ -1203,8 +1167,8 @@ impl PhoenixApp {
                 }
             }
             AppEvent::PresenceReset => {
-                let me = self.me.id;
-                self.presences.retain(|u, _| *u == me);
+                let me = self.store.me.id;
+                self.store.presences.retain(|u, _| *u == me);
                 self.people.activities.retain(|u, _| *u == me);
             }
             AppEvent::RemoteAuth(u) => crate::auth::on_remote_auth(self, u, cx),
@@ -1222,10 +1186,10 @@ impl PhoenixApp {
     }
 
     pub fn apply_voice_state(&mut self, guild: Option<Id>, channel: Option<Id>, user: Id, own: bool) {
-        let guild = guild.or_else(|| channel.and_then(|c| self.channels.get(&c)).and_then(|c| c.guild));
-        let call_guild = self.vc.voice_channel.and_then(|c| self.channels.get(&c)).map(|c| c.guild);
+        let guild = guild.or_else(|| channel.and_then(|c| self.store.channels.get(&c)).and_then(|c| c.guild));
+        let call_guild = self.vc.voice_channel.and_then(|c| self.store.channels.get(&c)).map(|c| c.guild);
         if guild.is_none() {
-            let dm = channel.filter(|c| self.channels.get(c).is_some_and(|x| x.guild.is_none()));
+            let dm = channel.filter(|c| self.store.channels.get(c).is_some_and(|x| x.guild.is_none()));
             crate::commands::state::call_voice_state(&mut self.parity.call_users, dm, user);
         }
         if guild.is_some() && call_guild == Some(guild) {
@@ -1233,28 +1197,28 @@ impl PhoenixApp {
         }
         match (guild, channel) {
             (Some(g), _) => {
-                for ch in self.channels.values_mut().filter(|c| c.guild == Some(g)) {
+                for ch in self.store.channels.values_mut().filter(|c| c.guild == Some(g)) {
                     ch.voice_users.retain(|u| *u != user);
                 }
                 self.vc.pending_voice.remove(&user);
-                if let Some(c) = channel.and_then(|c| self.channels.get_mut(&c)) {
+                if let Some(c) = channel.and_then(|c| self.store.channels.get_mut(&c)) {
                     c.voice_users.push(user);
                 } else if let Some(c) = channel {
                     self.vc.pending_voice.insert(user, c);
                 }
             }
-            (None, Some(c)) if !self.channels.contains_key(&c) => {
+            (None, Some(c)) if !self.store.channels.contains_key(&c) => {
                 self.vc.pending_voice.insert(user, c);
             }
             _ => {}
         }
-        if user == self.me.id && !own && channel.is_some() && call_guild == Some(guild) {
+        if user == self.store.me.id && !own && channel.is_some() && call_guild == Some(guild) {
             crate::voice::roster::reset(self);
             self.vc.voice_taken_elsewhere = self.vc.voice_channel;
             self.vc.voice_channel = None;
             self.vc.pending_own_voice = None;
         }
-        if user == self.me.id && own {
+        if user == self.store.me.id && own {
             let stale_leave = channel.is_none() && guild.is_some() && call_guild.is_some_and(|g| g != guild);
             if !stale_leave {
                 let prev = self.vc.voice_channel;
@@ -1266,7 +1230,7 @@ impl PhoenixApp {
                     self.vc.voice_taken_elsewhere = None;
                 }
                 self.vc.voice_channel = channel;
-                self.vc.pending_own_voice = channel.filter(|c| !self.channels.contains_key(c));
+                self.vc.pending_own_voice = channel.filter(|c| !self.store.channels.contains_key(c));
             }
         }
     }
@@ -1286,9 +1250,9 @@ impl PhoenixApp {
     }
 
     fn set_guild_channels(&mut self, guild: Id, channels: Vec<crate::model::Channel>) {
-        if let Some(old) = self.guild_channels.remove(&guild) {
+        if let Some(old) = self.store.guild_channels.remove(&guild) {
             for id in old {
-                self.channels.remove(&id);
+                self.store.channels.remove(&id);
             }
         }
         let mut ids = Vec::with_capacity(channels.len());
@@ -1298,13 +1262,13 @@ impl PhoenixApp {
                 ch.mentions = 0;
             }
             ids.push(ch.id);
-            self.channels.insert(ch.id, ch);
+            self.store.channels.insert(ch.id, ch);
         }
-        ids.sort_by_key(|id| self.channels[id].position);
-        self.guild_channels.insert(guild, ids);
+        ids.sort_by_key(|id| self.store.channels[id].position);
+        self.store.guild_channels.insert(guild, ids);
         crate::voice::roster::reapply(self);
         if let Some(sel) = self.sel.channel
-            && !self.channels.contains_key(&sel)
+            && !self.store.channels.contains_key(&sel)
         {
             self.chat.create_thread = None;
             self.sel.channel = None;
@@ -1313,7 +1277,7 @@ impl PhoenixApp {
 
     pub fn delete_message(&mut self, id: Id, cx: &mut Context<Self>) {
         let Some(ch) = self.sel.channel else { return };
-        if self.messages.get(&ch).and_then(|e| e.index_of(id).map(|i| &e.msgs[i])).is_some_and(ui::chat::pending::is_local) {
+        if self.store.messages.get(&ch).and_then(|e| e.index_of(id).map(|i| &e.msgs[i])).is_some_and(ui::chat::pending::is_local) {
             self.discard_local(ch, id, cx);
             return;
         }
@@ -1340,7 +1304,7 @@ impl PhoenixApp {
             .get(&(channel, user))
             .cloned()
             .or_else(|| self.member_nick(user))
-            .or_else(|| self.users.get(&user).map(|u| u.display_name.clone()))
+            .or_else(|| self.store.users.get(&user).map(|u| u.display_name.clone()))
     }
 
     fn update_typing_label(&mut self) {
@@ -1486,20 +1450,20 @@ mod trap_tests {
         window
             .update(cx, |app, _, cx| {
                 app.apply_ready(ready, cx);
-                let g = app.guilds[0].id;
-                let text: Vec<_> = app.guild_channels[&g].iter().copied().filter(|c| app.channels[c].kind == ChannelKind::Text).collect();
+                let g = app.store.guilds[0].id;
+                let text: Vec<_> = app.store.guild_channels[&g].iter().copied().filter(|c| app.store.channels[c].kind == ChannelKind::Text).collect();
                 assert!(text.len() >= 2);
-                for c in app.guild_channels[&g].clone() {
-                    if let Some(ch) = app.channels.get_mut(&c) {
+                for c in app.store.guild_channels[&g].clone() {
+                    if let Some(ch) = app.store.channels.get_mut(&c) {
                         ch.name = "salon".into();
                     }
                 }
                 app.sel.last_channel.clear();
-                app.channels.get_mut(&text[0]).unwrap().name = "〢🍯・honeypot".into();
+                app.store.channels.get_mut(&text[0]).unwrap().name = "〢🍯・honeypot".into();
                 assert!(app.is_trap_channel(text[0]));
                 assert!(!app.is_trap_channel(text[1]));
                 assert_eq!(app.guild_target(Some(g)), Some(text[1]));
-                app.channels.get_mut(&text[1]).unwrap().topic = Some("Honeypot, do not post here".into());
+                app.store.channels.get_mut(&text[1]).unwrap().topic = Some("Honeypot, do not post here".into());
                 assert!(app.is_trap_channel(text[1]));
                 assert_ne!(app.guild_target(Some(g)), Some(text[1]));
                 app.sel.last_channel.insert(Some(g), text[0]);

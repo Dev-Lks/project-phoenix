@@ -30,7 +30,7 @@ pub enum Look {
 }
 
 pub fn skus(app: &PhoenixApp, user: Id) -> Vec<u64> {
-    if user == app.me.id {
+    if user == app.store.me.id {
         return Vec::new();
     }
     app.people.profiles.get(&user).map(|p| p.look_skus.clone()).unwrap_or_default()

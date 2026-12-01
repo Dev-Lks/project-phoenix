@@ -170,7 +170,7 @@ fn pack_kind(pack: u64, sticker: Id, cx: &App) -> Option<Kind> {
 }
 
 fn guild_kind(app: &PhoenixApp, s: &StickerData) -> (Kind, bool) {
-    let joined = s.guild.filter(|g| app.guilds.iter().any(|x| x.id == *g));
+    let joined = s.guild.filter(|g| app.store.guilds.iter().any(|x| x.id == *g));
     let local = joined.and_then(|g| local_source(app, g));
     let fetch = local.as_ref().is_none_or(|g| g.discoverable);
     let kind = Kind::Guild {
@@ -299,7 +299,7 @@ fn fetch_guild(app: &mut PhoenixApp, key: SharedString, sticker: Id, cx: &mut Co
             .as_ref()
             .and_then(parse_guild);
         let _ = this.update(cx, |a, cx| {
-            let joined_ids: Vec<Id> = a.guilds.iter().map(|g| g.id).collect();
+            let joined_ids: Vec<Id> = a.store.guilds.iter().map(|g| g.id).collect();
             let current = a.sel.guild;
             set(&key, |o| {
                 if let Kind::Guild {

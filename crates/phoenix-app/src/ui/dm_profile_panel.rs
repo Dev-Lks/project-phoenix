@@ -42,7 +42,7 @@ pub fn channel_name(app: &PhoenixApp, ch: &crate::model::Channel) -> gpui::Share
 }
 
 pub fn peer(app: &PhoenixApp) -> Option<Id> {
-    let ch = app.sel.channel.and_then(|c| app.channels.get(&c))?;
+    let ch = app.sel.channel.and_then(|c| app.store.channels.get(&c))?;
     if ch.guild.is_some() || ch.voice_users.len() != 1 || is_group_dm(app, ch.id) {
         return None;
     }
@@ -62,13 +62,13 @@ pub(crate) fn ensure_profile(app: &PhoenixApp, uid: Id, cx: &mut Context<Phoenix
         }
         requests.insert(uid, ProfileRequestState::Loading);
     }
-    let owner = app.me.id;
+    let owner = app.store.me.id;
     let fut = app.backend.user_profile(uid, None);
     cx.spawn(async move |this, cx| {
         let result = fut.await;
         let failed = result.is_err();
         let _ = this.update(cx, |app, cx| {
-            if app.me.id != owner || !matches!(app.people.profile_requests.borrow().get(&uid), Some(ProfileRequestState::Loading)) {
+            if app.store.me.id != owner || !matches!(app.people.profile_requests.borrow().get(&uid), Some(ProfileRequestState::Loading)) {
                 return;
             }
             match result {
@@ -85,7 +85,7 @@ pub(crate) fn ensure_profile(app: &PhoenixApp, uid: Id, cx: &mut Context<Phoenix
         if failed {
             cx.background_executor().timer(PROFILE_RETRY_DELAY).await;
             let _ = this.update(cx, |app, cx| {
-                if app.me.id == owner {
+                if app.store.me.id == owner {
                     cx.notify();
                 }
             });
@@ -140,7 +140,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         return None;
     }
     let uid = peer(app)?;
-    if !app.view.show_members && !app.users.get(&uid).is_some_and(crate::model::User::is_system) {
+    if !app.view.show_members && !app.store.users.get(&uid).is_some_and(crate::model::User::is_system) {
         return None;
     }
     ensure_profile(app, uid, cx);
@@ -324,7 +324,7 @@ pub(crate) fn activity_card(app: &PhoenixApp, a: &Activity, n: usize, bot: bool,
                 ),
         )
         .child(div().flex().gap(z(8.)).children(art).child(details))
-        .children(app_info.steam.filter(|_| !bot && uid != app.me.id).map(|url| steam_button(uid, n, url)));
+        .children(app_info.steam.filter(|_| !bot && uid != app.store.me.id).map(|url| steam_button(uid, n, url)));
     Some(card.into_any_element())
 }
 
@@ -792,7 +792,7 @@ fn panel(app: &PhoenixApp, uid: Id, cx: &mut Context<PhoenixApp>) -> AnyElement 
                         false, Some(e.clone()),
                     ))
                     .children(
-                        if crate::ui::profile_note::shown(crate::ui::profile_note::Surface::Sidebar, uid == app.me.id, crate::ui::profile_note::editing(uid).is_some(), hide_notes) {
+                        if crate::ui::profile_note::shown(crate::ui::profile_note::Surface::Sidebar, uid == app.store.me.id, crate::ui::profile_note::editing(uid).is_some(), hide_notes) {
                             crate::ui::profile_note::note_section(i.prof.map(|p| p.note.clone()), uid, cx)
                         } else {
                             None

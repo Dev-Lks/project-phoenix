@@ -176,7 +176,7 @@ fn removal_alert(title: SharedString, body: SharedString, window: &mut gpui::Win
 }
 
 fn start_removal(a: &mut PhoenixApp, delete: bool, window: &mut gpui::Window, cx: &mut Cx) {
-    let me = a.me.id;
+    let me = a.store.me.id;
     let fut = a.backend.teams();
     cx.spawn_in(window, async move |this, cx| {
         let teams = fut.await.unwrap_or(serde_json::Value::Null);
@@ -184,7 +184,7 @@ fn start_removal(a: &mut PhoenixApp, delete: bool, window: &mut gpui::Window, cx
             if owns_team(&teams, me.0) {
                 removal_alert(crate::t!("acct.owns_teams_title"), crate::t!("acct.owns_teams_body"), window);
             } else {
-                let owns = a.guilds.iter().any(|g| g.owner == Some(me));
+                let owns = a.store.guilds.iter().any(|g| g.owner == Some(me));
                 match removal_flow(owns, delete) {
                     Some(flow) => a.open_account_edit(flow, window, cx),
                     None => removal_alert(crate::t!("acct.owns_servers_title"), crate::t!("acct.owns_servers_body"), window),

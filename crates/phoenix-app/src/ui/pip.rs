@@ -313,7 +313,7 @@ pub fn release_corner(mouse: (f32, f32), velocity: (f32, f32), vw: f32, vh: f32)
 }
 
 pub fn has_watched_stream(app: &PhoenixApp, ch_id: Id) -> bool {
-    app.channels.get(&ch_id).is_some_and(|ch| {
+    app.store.channels.get(&ch_id).is_some_and(|ch| {
         ch.voice_users.iter().any(|&u| {
             let f = crate::ui::voice_panel::flags(u);
             f.stream && crate::ui::call_view::stream_key(app, u).is_some_and(|k| app.voice.watching.contains(&k))
@@ -322,7 +322,7 @@ pub fn has_watched_stream(app: &PhoenixApp, ch_id: Id) -> bool {
 }
 
 pub fn has_active_video(app: &PhoenixApp, ch_id: Id) -> bool {
-    app.channels.get(&ch_id).is_some_and(|ch| {
+    app.store.channels.get(&ch_id).is_some_and(|ch| {
         ch.voice_users.iter().any(|&u| {
             crate::ui::voice_panel::flags(u).video && !crate::voice::prefs::prefs().lock().user(u).video_disabled
         })
@@ -340,11 +340,11 @@ thread_local! {
 }
 
 pub fn watched_streams(app: &PhoenixApp, ch_id: Id) -> Vec<Id> {
-    let Some(ch) = app.channels.get(&ch_id) else { return Vec::new() };
+    let Some(ch) = app.store.channels.get(&ch_id) else { return Vec::new() };
     ch.voice_users
         .iter()
         .copied()
-        .filter(|&u| u != app.me.id && crate::ui::voice_panel::flags(u).stream && crate::ui::call_view::stream_key(app, u).is_some_and(|k| app.voice.watching.contains(&k)))
+        .filter(|&u| u != app.store.me.id && crate::ui::voice_panel::flags(u).stream && crate::ui::call_view::stream_key(app, u).is_some_and(|k| app.voice.watching.contains(&k)))
         .collect()
 }
 
@@ -353,10 +353,10 @@ pub fn prefer_stream(user: Id) {
 }
 
 pub fn select_subject(app: &PhoenixApp, ch_id: Id) -> Option<(Id, bool)> {
-    let ch = app.channels.get(&ch_id)?;
+    let ch = app.store.channels.get(&ch_id)?;
     let users = &ch.voice_users;
     if users.is_empty() {
-        return Some((app.me.id, false));
+        return Some((app.store.me.id, false));
     }
     if let Some(u) = PREFERRED.with(std::cell::Cell::get).filter(|u| watched_streams(app, ch_id).contains(u)) {
         return Some((u, true));
@@ -370,14 +370,14 @@ pub fn select_subject(app: &PhoenixApp, ch_id: Id) -> Option<(Id, bool)> {
     if let Some(&u) = users.iter().find(|&&u| app.voice.is_speaking(u)) {
         return Some((u, false));
     }
-    if let Some(&u) = users.iter().find(|&&u| u != app.me.id) {
+    if let Some(&u) = users.iter().find(|&&u| u != app.store.me.id) {
         return Some((u, false));
     }
     Some((users[0], false))
 }
 
 fn tile_color(app: &PhoenixApp, user: Id) -> Hsla {
-    match app.users.get(&user).map(|u| &u.avatar) {
+    match app.store.users.get(&user).map(|u| &u.avatar) {
         Some(crate::model::ImageRef::Url(url)) => crate::ui::avatar_color::get(url).map(c).unwrap_or(t(idx::BACKGROUND_BASE_LOWER)),
         Some(crate::model::ImageRef::Default(ix)) => c(DEFAULT_AVATAR[*ix as usize % DEFAULT_AVATAR.len()]),
         None => t(idx::BACKGROUND_BASE_LOWER),
@@ -475,7 +475,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         return None;
     }
     let ch_id = app.vc.voice_channel?;
-    let ch = app.channels.get(&ch_id)?;
+    let ch = app.store.channels.get(&ch_id)?;
     let (user_id, is_stream) = select_subject(app, ch_id)?;
     let k = zoom();
     let vp = window.viewport_size();
@@ -529,10 +529,10 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     let resizing = motion.resizing.is_some();
     let cur_corner = corner();
 
-    let me = user_id == app.me.id;
+    let me = user_id == app.store.me.id;
     let flags = crate::ui::voice_panel::flags(user_id);
     let speaking = !is_stream && app.voice.is_speaking(user_id);
-    let user = app.users.get(&user_id);
+    let user = app.store.users.get(&user_id);
     let name = crate::ui::sidebar::voice_user_name(app, user_id);
     let video = if is_stream {
         let skey = crate::ui::call_view::stream_key(app, user_id);

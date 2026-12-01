@@ -55,7 +55,7 @@ fn main() -> anyhow::Result<()> {
         pump(&mut cx, 30);
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |app, cx| {
-                let lounge = app.channels.values().find(|c| c.name.as_ref() == "Lounge" && c.guild.is_some()).map(|c| (c.id, c.guild));
+                let lounge = app.store.channels.values().find(|c| c.name.as_ref() == "Lounge" && c.guild.is_some()).map(|c| (c.id, c.guild));
                 if let Some((ch, g)) = lounge {
                     app.select_guild(g, cx);
                     app.join_voice(Some(ch), cx);

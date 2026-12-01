@@ -345,7 +345,7 @@ fn render_field(app: &PhoenixApp, i: usize, f: &Value, answers: &HashMap<usize, 
 fn guild_card(app: &PhoenixApp, guild: Id) -> (AnyElement, gpui::Background) {
     let lower = c(tok(idx::BACKGROUND_BASE_LOWER));
     let lowest = c(tok(idx::BACKGROUND_BASE_LOWEST));
-    let g = app.guilds.iter().find(|g| g.id == guild);
+    let g = app.store.guilds.iter().find(|g| g.id == guild);
     let icon = g.and_then(|g| match &g.icon {
         ImageRef::Url(u) => Some(u.clone()),
         ImageRef::Default(_) => None,
@@ -419,7 +419,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     let manual = has_manual_fields(&form.fields);
     let (bad, bad_terms) = invalid(&form.fields, &answers);
     let disabled = bad || busy;
-    let name = app.guilds.iter().find(|g| g.id == guild).map(|g| g.name.clone()).unwrap_or_default();
+    let name = app.store.guilds.iter().find(|g| g.id == guild).map(|g| g.name.clone()).unwrap_or_default();
     let mut content = div()
         .w_full()
         .max_w(z(640.))
@@ -465,7 +465,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                     .child(text(crate::t!("gs.access.pv_footer2"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)),
             )
         });
-    if let Some(crate::model::Guild { icon: ImageRef::Url(u), .. }) = app.guilds.iter().find(|g| g.id == guild) {
+    if let Some(crate::model::Guild { icon: ImageRef::Url(u), .. }) = app.store.guilds.iter().find(|g| g.id == guild) {
         crate::ui::avatar_color::ensure_palette(u.as_ref(), cx);
     }
     let (card, gradient) = guild_card(app, guild);

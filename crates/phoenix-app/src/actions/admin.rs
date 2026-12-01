@@ -113,21 +113,21 @@ impl PhoenixApp {
 
     fn put_channel_local(&mut self, ch: Channel) {
         let Some(g) = ch.guild else { return };
-        let list = self.guild_channels.entry(g).or_default();
+        let list = self.store.guild_channels.entry(g).or_default();
         if !list.contains(&ch.id) {
             list.push(ch.id);
         }
-        self.channels.insert(ch.id, ch);
+        self.store.channels.insert(ch.id, ch);
         self.rebuild_sidebar();
     }
 
     fn drop_channel_local(&mut self, channel: Id) {
-        if let Some(ch) = self.channels.remove(&channel)
-            && let Some(list) = ch.guild.and_then(|g| self.guild_channels.get_mut(&g))
+        if let Some(ch) = self.store.channels.remove(&channel)
+            && let Some(list) = ch.guild.and_then(|g| self.store.guild_channels.get_mut(&g))
         {
             list.retain(|c| *c != channel);
         }
-        for c in self.channels.values_mut() {
+        for c in self.store.channels.values_mut() {
             if c.parent == Some(channel) {
                 c.parent = None;
             }
@@ -150,12 +150,12 @@ impl PhoenixApp {
         if name.is_empty() {
             return;
         }
-        let me = self.me.id;
+        let me = self.store.me.id;
         let call = AdminCall::CreateChannel { guild: sf(guild), name: name.clone(), kind: new_kind(kind), parent: parent.map(sf), private, me: sf(me), members: members.into_iter().map(|(i, t)| (sf(i), t)).collect() };
         self.admin(call, cx, move |a, r, cx| match r {
             Ok(v) => {
                 if let Some(id) = id_of(&v) {
-                    let position = a.guild_channels.get(&guild).map_or(0, |l| l.len() as i32);
+                    let position = a.store.guild_channels.get(&guild).map_or(0, |l| l.len() as i32);
                     let parent = if kind == ChannelKind::Category { None } else { parent };
                     a.put_channel_local(Channel {
                         id,
@@ -182,7 +182,7 @@ impl PhoenixApp {
     }
 
     pub fn confirm_delete_channel(&mut self, channel: Id, cx: &mut Context<Self>) {
-        let Some(ch) = self.channels.get(&channel) else { return };
+        let Some(ch) = self.store.channels.get(&channel) else { return };
         let cat = ch.kind == ChannelKind::Category;
         let name = ch.name.to_string();
         open_modal(
@@ -218,7 +218,7 @@ impl PhoenixApp {
     }
 
     pub fn open_channel_settings(&mut self, channel: Id, cx: &mut Context<Self>) {
-        let Some(ch) = self.channels.get(&channel) else { return };
+        let Some(ch) = self.store.channels.get(&channel) else { return };
         open_modal(Modal::ChannelSettings(Box::new(channel_settings::State::new(ch))), None);
         self.admin(AdminCall::Channel { channel: sf(channel) }, cx, move |_, r, cx| {
             if let Ok(v) = r {
@@ -236,7 +236,7 @@ impl PhoenixApp {
     }
 
     pub fn apply_channel_overview(&mut self, channel: Id, name: &str, topic: &str) {
-        if let Some(c) = self.channels.get_mut(&channel) {
+        if let Some(c) = self.store.channels.get_mut(&channel) {
             c.name = name.to_owned().into();
             c.topic = (!topic.is_empty()).then(|| topic.to_owned().into());
         }

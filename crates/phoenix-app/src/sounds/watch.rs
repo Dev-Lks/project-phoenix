@@ -92,16 +92,16 @@ pub fn on_join_requested(channel: Option<Id>) {
 
 pub fn snapshot(app: &PhoenixApp) -> Snap {
     let channel = app.vc.voice_channel;
-    let ch = channel.and_then(|c| app.channels.get(&c));
+    let ch = channel.and_then(|c| app.store.channels.get(&c));
     let guild_voice = ch.is_some_and(|c| c.guild.is_some());
     let in_call: &[Id] = channel.and_then(|c| app.parity.call_users.get(&c)).map(Vec::as_slice).unwrap_or_default();
     let others: Vec<Id> = if guild_voice {
-        ch.map(|c| c.voice_users.iter().copied().filter(|u| *u != app.me.id).collect()).unwrap_or_default()
+        ch.map(|c| c.voice_users.iter().copied().filter(|u| *u != app.store.me.id).collect()).unwrap_or_default()
     } else {
-        in_call.iter().copied().filter(|u| *u != app.me.id).collect()
+        in_call.iter().copied().filter(|u| *u != app.store.me.id).collect()
     };
     let mut all = others.clone();
-    all.push(app.me.id);
+    all.push(app.store.me.id);
     let streamers = if channel.is_some() { all.into_iter().filter(|u| crate::ui::voice_panel::flags(*u).stream).collect() } else { Vec::new() };
     let outgoing = channel.is_some_and(|c| {
         ch.is_some_and(|x| x.guild.is_none())
@@ -113,13 +113,13 @@ pub fn snapshot(app: &PhoenixApp) -> Snap {
         mute: app.vc.mic_muted,
         channel,
         stage: ch.is_some_and(|c| c.kind == ChannelKind::Stage),
-        afk: ch.and_then(|c| c.guild).and_then(|g| app.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.afk_channel == channel),
+        afk: ch.and_then(|c| c.guild).and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.afk_channel == channel),
         connected: channel.is_some() && app.voice.status == VoiceStatus::Connected,
         reconnecting: channel.is_some() && app.voice.status == VoiceStatus::Reconnecting,
-        video: channel.is_some() && crate::ui::voice_panel::flags(app.me.id).video,
+        video: channel.is_some() && crate::ui::voice_panel::flags(app.store.me.id).video,
         others,
         streamers,
-        me: app.me.id,
+        me: app.store.me.id,
         incoming: app.parity.incoming_call.is_some(),
         outgoing,
     }

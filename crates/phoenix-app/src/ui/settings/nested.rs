@@ -133,7 +133,7 @@ fn devices(cx: &mut Cx) -> Div {
 }
 
 fn standing(app: &PhoenixApp) -> Div {
-    div().flex().flex_col().pt(z(11.)).pb(z(10.)).child(standing_card(super::account::standing(), Some(&app.me)))
+    div().flex().flex_col().pt(z(11.)).pb(z(10.)).child(standing_card(super::account::standing(), Some(&app.store.me)))
 }
 
 pub fn standing_card(state: Standing, user: Option<&crate::model::User>) -> Div {

@@ -157,11 +157,11 @@ fn roles_scenes(p: &mut Probe, v: &Entity<PhoenixApp>) {
     use phoenix_app::ui::modals::server_settings as ss;
     let pick = p.cx.update(|cx| {
         let a = v.read(cx);
-        a.guilds
+        a.store.guilds
             .iter()
             .filter(|g| ss::visible(a, g.id, "menu.gs.roles"))
-            .max_by_key(|g| (g.owner == Some(a.me.id), a.roles.get(&g.id).map_or(0, Vec::len)))
-            .map(|g| (g.id, a.roles.get(&g.id).cloned().unwrap_or_default()))
+            .max_by_key(|g| (g.owner == Some(a.store.me.id), a.store.roles.get(&g.id).map_or(0, Vec::len)))
+            .map(|g| (g.id, a.store.roles.get(&g.id).cloned().unwrap_or_default()))
     });
     let Some((guild, roles)) = pick else {
         println!("roles_scenes=skipped");
@@ -354,7 +354,7 @@ pub fn run() -> anyhow::Result<()> {
     let count = |p: &mut Probe| {
         p.cx.update(|cx| {
             let a = v.read(cx);
-            a.sel.channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len())
+            a.sel.channel.and_then(|c| a.store.messages.get(&c)).map_or(0, |e| e.msgs.len())
         })
     };
     let t = Instant::now();
@@ -576,7 +576,7 @@ pub fn run() -> anyhow::Result<()> {
             p.cx.update(|cx| {
                 v.update(cx, |app, cx| {
                     app.select_guild(Some(g), cx);
-                    let chans: Vec<_> = app.guild_channels.get(&g).cloned().unwrap_or_default().into_iter().filter(|c| !app.is_trap_channel(*c)).collect();
+                    let chans: Vec<_> = app.store.guild_channels.get(&g).cloned().unwrap_or_default().into_iter().filter(|c| !app.is_trap_channel(*c)).collect();
                     if let Some(c) = chans.get(i / guilds.len() % chans.len().max(1)) {
                         app.select_channel(*c, cx);
                     }

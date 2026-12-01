@@ -21,10 +21,10 @@ use crate::{
 
 fn reply_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<impl IntoElement + use<>> {
     let rid = app.composing.replying_to?;
-    let e = app.messages.get(&app.sel.channel?)?;
+    let e = app.store.messages.get(&app.sel.channel?)?;
     let m = e.msgs.iter().find(|m| m.id == rid)?;
-    let name = app.users.get(&m.author).map(|u| u.display_name.clone()).unwrap_or_else(|| crate::t!("common.unknown"));
-    let own = m.author == app.me.id;
+    let name = app.store.users.get(&m.author).map(|u| u.display_name.clone()).unwrap_or_else(|| crate::t!("common.unknown"));
+    let own = m.author == app.store.me.id;
     let mention = app.chat.reply_mention;
     Some(
         div()
@@ -232,7 +232,7 @@ thread_local! {
 }
 
 fn can_attach(app: &PhoenixApp) -> bool {
-    let guild = app.sel.channel.and_then(|ch| app.channels.get(&ch)).and_then(|c| c.guild);
+    let guild = app.sel.channel.and_then(|ch| app.store.channels.get(&ch)).and_then(|c| c.guild);
     guild.is_none() || (crate::actions::has(app, guild, 1 << 15) && crate::actions::has(app, guild, 1 << 11))
 }
 
@@ -281,7 +281,7 @@ fn attach_menu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::A
     if thread_ok {
         items.push(MenuItem::action(crate::t!("attach.thread"), Some(crate::icons::path("attach/thread-plus")), act(|a, ch, w, cx| a.open_create_thread(ch, w, cx))));
     }
-    let guild_permissions = app.channels.get(&ch).and_then(|c| c.guild).map(|id| app.backend.guild_permissions(id));
+    let guild_permissions = app.store.channels.get(&ch).and_then(|c| c.guild).map(|id| app.backend.guild_permissions(id));
     if can_create_poll(app.backend.channel_permissions(ch), guild_permissions) {
         items.push(MenuItem::action(crate::t!("attach.poll"), Some(crate::icons::path("attach/poll")), act(|_, ch, w, _cx| {
             crate::actions::open_modal(crate::ui::modals::Modal::CreatePoll(crate::ui::modals::poll_create::State::new(ch)), Some(w));
@@ -354,7 +354,7 @@ pub(crate) fn channel_read_only(app: &PhoenixApp) -> bool {
 }
 
 pub(super) fn placeholder(app: &PhoenixApp) -> SharedString {
-    match app.sel.channel.and_then(|c| app.channels.get(&c)) {
+    match app.sel.channel.and_then(|c| app.store.channels.get(&c)) {
         Some(c) if c.guild.is_none() && crate::ui::dm_profile_panel::is_group_dm(app, c.id) => crate::t!("chat.placeholder_thread", name = c.name),
         Some(c) if c.guild.is_none() => crate::t!("chat.placeholder_dm", name = crate::ui::dm_profile_panel::channel_name(app, c)),
         Some(c) if matches!(c.kind, crate::model::ChannelKind::Voice | crate::model::ChannelKind::Stage) => {
@@ -372,7 +372,7 @@ const SYSTEM_DM_ARTICLE: &str = "360036118732";
 
 fn system_dm_notice(app: &PhoenixApp) -> Option<gpui::AnyElement> {
     let user = crate::ui::dm_profile_panel::peer(app)?;
-    if !app.users.get(&user).is_some_and(crate::model::User::is_system) {
+    if !app.store.users.get(&user).is_some_and(crate::model::User::is_system) {
         return None;
     }
     let learn = crate::ui::controls::button_sm("system-dm-learn", crate::t!("chat.system_dm_learn"), crate::ui::controls::BtnKind::Secondary).on_click(|_, _, cx| {

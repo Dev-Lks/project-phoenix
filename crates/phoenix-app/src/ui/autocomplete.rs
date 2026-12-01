@@ -97,7 +97,7 @@ pub fn dismiss(cx: &mut App) {
 }
 
 fn custom_emojis(app: &PhoenixApp) -> Vec<GuildEmoji> {
-    let mut guilds: Vec<Id> = app.guilds.iter().map(|g| g.id).collect();
+    let mut guilds: Vec<Id> = app.store.guilds.iter().map(|g| g.id).collect();
     if let Some(sel) = app.sel.guild {
         guilds.sort_by_key(|g| *g != sel);
     }
@@ -125,7 +125,7 @@ pub fn suggestions(app: &PhoenixApp, kind: Kind, q: &str) -> Vec<Item> {
                 if !seen.insert(id) {
                     return;
                 }
-                let Some(u) = app.users.get(&id) else { return };
+                let Some(u) = app.store.users.get(&id) else { return };
                 let s = [u.display_name.to_lowercase(), u.name.to_lowercase()]
                     .iter()
                     .filter_map(|n| if q.is_empty() { Some(4) } else { name_score(n, &q) })
@@ -135,15 +135,15 @@ pub fn suggestions(app: &PhoenixApp, kind: Kind, q: &str) -> Vec<Item> {
                 }
             };
             if let Some(g) = app.sel.guild {
-                for m in app.members.get(&g).into_iter().flatten() {
+                for m in app.store.members.get(&g).into_iter().flatten() {
                     consider(m.user, &mut scored);
                 }
-                if let Some(msgs) = app.sel.channel.and_then(|c| app.messages.get(&c)) {
+                if let Some(msgs) = app.sel.channel.and_then(|c| app.store.messages.get(&c)) {
                     for m in msgs.msgs.iter().rev().take(200) {
                         consider(m.author, &mut scored);
                     }
                 }
-                for r in app.roles.get(&g).into_iter().flatten() {
+                for r in app.store.roles.get(&g).into_iter().flatten() {
                     if r.name == "@everyone" {
                         continue;
                     }
@@ -159,11 +159,11 @@ pub fn suggestions(app: &PhoenixApp, kind: Kind, q: &str) -> Vec<Item> {
                 if crate::ui::game_mention::enabled(app) && "game".starts_with(&q) {
                     scored.push((if q.is_empty() { 6 } else { 1 }, "game".into(), Item::GameEntry));
                 }
-            } else if let Some(msgs) = app.sel.channel.and_then(|c| app.messages.get(&c)) {
+            } else if let Some(msgs) = app.sel.channel.and_then(|c| app.store.messages.get(&c)) {
                 for m in msgs.msgs.iter().rev().take(200) {
                     consider(m.author, &mut scored);
                 }
-                consider(app.me.id, &mut scored);
+                consider(app.store.me.id, &mut scored);
             }
             scored.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
             scored.into_iter().take(MAX).map(|(_, _, i)| i).collect()
@@ -175,7 +175,7 @@ pub fn suggestions(app: &PhoenixApp, kind: Kind, q: &str) -> Vec<Item> {
                 .get(&g)
                 .into_iter()
                 .flatten()
-                .filter_map(|id| app.channels.get(id))
+                .filter_map(|id| app.store.channels.get(id))
                 .filter(|ch| ch.kind != ChannelKind::Category)
                 .filter_map(|ch| {
                     let s = if q.is_empty() { Some(4) } else { name_score(&ch.name.to_lowercase(), &q) }?;
@@ -210,7 +210,7 @@ fn sticker_matches(app: &PhoenixApp, q: &str, cx: &App) -> Vec<Item> {
     let q = q.to_lowercase();
     let premium = app.backend.has_premium();
     let mut pool: Vec<(StickerData, Option<SharedString>)> = Vec::new();
-    for g in &app.guilds {
+    for g in &app.store.guilds {
         if premium || Some(g.id) == app.sel.guild {
             pool.extend(app.backend.guild_stickers(g.id).into_iter().map(|s| (s, Some(g.name.clone()))));
         }
@@ -447,7 +447,7 @@ fn popup(app: &PhoenixApp, max_h: f32, cx: &mut Context<PhoenixApp>) -> Option<A
             }
             Item::Emoji(pi) => (item_element(pi, tone, 20.), format!(":{}:", pi.name()).into(), None),
             Item::User(id) => {
-                let u = app.users.get(id);
+                let u = app.store.users.get(id);
                 (
                     crate::ui::avatar_with_status_overlay(u, 24., app.presence_of(*id), tk(idx::BACKGROUND_SURFACE_HIGH), move |d| {
                         d.when(selected, |d| d.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
@@ -477,8 +477,8 @@ fn popup(app: &PhoenixApp, max_h: f32, cx: &mut Context<PhoenixApp>) -> Option<A
                 None,
             ),
             Item::Channel(id) => {
-                let ch = app.channels.get(id);
-                let parent = ch.and_then(|c| c.parent).and_then(|p| app.channels.get(&p)).map(|p| p.name.clone());
+                let ch = app.store.channels.get(id);
+                let parent = ch.and_then(|c| c.parent).and_then(|p| app.store.channels.get(&p)).map(|p| p.name.clone());
                 (
                     icon(channel_icon(ch.map_or(ChannelKind::Text, |c| c.kind)), 16., tk(idx::INTERACTIVE_TEXT_DEFAULT)).into_any_element(),
                     ch.map(|c| c.name.clone()).unwrap_or_default(),

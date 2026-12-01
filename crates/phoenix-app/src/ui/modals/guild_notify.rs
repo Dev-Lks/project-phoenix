@@ -69,7 +69,7 @@ pub fn sees_raid_alerts(perms: u64) -> bool {
 
 pub fn override_targets(app: &PhoenixApp, guild: Id) -> Vec<Id> {
     use crate::model::Channel;
-    let all: Vec<&Channel> = app.guild_channels.get(&guild).into_iter().flatten().filter_map(|id| app.channels.get(id)).collect();
+    let all: Vec<&Channel> = app.store.guild_channels.get(&guild).into_iter().flatten().filter_map(|id| app.store.channels.get(id)).collect();
     let selectable = |k: ChannelKind| matches!(k, ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum);
     let key = |c: &&Channel| (c.position, c.id);
     let mut top: Vec<&Channel> = all.iter().copied().filter(|c| c.parent.is_none() && c.kind != ChannelKind::Category && selectable(c.kind)).collect();
@@ -147,7 +147,7 @@ fn divider() -> gpui::Div {
 }
 
 pub fn render(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let name = app.guilds.iter().find(|g| g.id == s.guild).map(|g| g.name.to_string()).unwrap_or_default();
+    let name = app.store.guilds.iter().find(|g| g.id == s.guild).map(|g| g.name.to_string()).unwrap_or_default();
     let guild = s.guild;
     let mute = row("gn-mute", crate::t!("gn.mute", name = name), Some(crate::t!("gn.mute_desc")), s.muted).on_click(cx.listener(move |a, _, _, cx| {
         let mut now = false;
@@ -305,7 +305,7 @@ fn picker(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> AnyEleme
 }
 
 fn option_list(app: &PhoenixApp, guild: Id, q: &str, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let rows: Vec<_> = override_targets(app, guild).into_iter().filter_map(|id| app.channels.get(&id)).filter(|ch| matches_query(&ch.name, q)).cloned().collect();
+    let rows: Vec<_> = override_targets(app, guild).into_iter().filter_map(|id| app.store.channels.get(&id)).filter(|ch| matches_query(&ch.name, q)).cloned().collect();
     let mut list = div()
         .id("gn-ov-options")
         .occlude()
@@ -328,7 +328,7 @@ fn option_list(app: &PhoenixApp, guild: Id, q: &str, cx: &mut Context<PhoenixApp
     }
     for ch in rows {
         let id = ch.id;
-        let category = ch.parent.and_then(|p| app.channels.get(&p)).map(|p| p.name.clone());
+        let category = ch.parent.and_then(|p| app.store.channels.get(&p)).map(|p| p.name.clone());
         list = list.child(
             div()
                 .id(("gn-ov-option", id.0))
@@ -386,7 +386,7 @@ fn override_table(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> 
         .filter_map(|id| {
             let p = prefs.channels.get(&id.0).copied().filter(|p| p.muted || p.level != Level::Inherit);
             let p = p.or_else(|| s.added.contains(id).then_some(crate::notifications::ChannelPrefs { level: Level::Inherit, muted: false, until: None, flags: 0, collapsed: false }))?;
-            app.channels.get(id).map(|ch| (ch.clone(), p))
+            app.store.channels.get(id).map(|ch| (ch.clone(), p))
         })
         .collect();
     let head = |k: &str, w: f32| {
@@ -444,7 +444,7 @@ fn override_table(app: &PhoenixApp, s: &State, cx: &mut Context<PhoenixApp>) -> 
         };
         let byline = ch
             .parent
-            .and_then(|pid| app.channels.get(&pid))
+            .and_then(|pid| app.store.channels.get(&pid))
             .map(|c| c.name.clone())
             .unwrap_or_else(|| crate::t!("gn.ov_no_category"));
         let check = |n: usize, on: bool| crate::ui::controls::checkbox_option(("gn-ov", (cid.0 as usize).wrapping_mul(8) + n), SharedString::default(), on).w(z(20.)).overflow_hidden();

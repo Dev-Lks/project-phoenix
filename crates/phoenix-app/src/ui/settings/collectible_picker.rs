@@ -118,7 +118,7 @@ fn sample_profile(w: f32, h: f32) -> Div {
 
 fn profile_card(app: &PhoenixApp, e: &super::profile_editor::EditorState, overlay: Option<SharedString>) -> Div {
     use super::profile_editor::{badges_row, bio_markup, gradient_button_color, hex, mix, white};
-    let me = &app.me;
+    let me = &app.store.me;
     let theme = e.theme;
     let banner_col = theme.map(|t| t.0).or(e.profile.as_ref().and_then(|p| p.accent)).unwrap_or(0x5865F2);
     let banner: AnyElement = match (&e.banner, e.profile.as_ref().and_then(|p| p.banner.clone())) {
@@ -243,7 +243,7 @@ fn profile_card(app: &PhoenixApp, e: &super::profile_editor::EditorState, overla
 }
 
 fn preview(app: &PhoenixApp, e: &super::profile_editor::EditorState, kind: Kind, item: Option<&Collectible>) -> Div {
-    let av = crate::ui::avatar(Some(&app.me), 120.);
+    let av = crate::ui::avatar(Some(&app.store.me), 120.);
     let overlay = item.and_then(|i| i.preview.clone());
     match kind {
         Kind::Effect | Kind::Frame => profile_card(app, e, item.filter(|_| kind == Kind::Effect).and_then(|i| i.full.clone().or(i.preview.clone()))),
@@ -278,7 +278,7 @@ fn preview(app: &PhoenixApp, e: &super::profile_editor::EditorState, kind: Kind,
                             div()
                                 .relative()
                                 .size(z(s))
-                                .child(crate::ui::avatar(Some(&app.me), s))
+                                .child(crate::ui::avatar(Some(&app.store.me), s))
                                 .children(overlay.clone().map(|u| div().absolute().top(z(-s * 0.1)).left(z(-s * 0.1)).size(z(s * 1.2)).child(img(u).size(z(s * 1.2)))))
                         })),
                 )
@@ -303,8 +303,8 @@ fn preview(app: &PhoenixApp, e: &super::profile_editor::EditorState, kind: Kind,
                     .gap(z(8.))
                     .px(z(8.))
                     .children(overlay.map(|u| div().absolute().inset_0().child(img(u).size_full())))
-                    .child(crate::ui::avatar(Some(&app.me), 32.))
-                    .child(div().text_size(z(16.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(app.me.display_name.clone())),
+                    .child(crate::ui::avatar(Some(&app.store.me), 32.))
+                    .child(div().text_size(z(16.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(app.store.me.display_name.clone())),
             ),
     }
 }

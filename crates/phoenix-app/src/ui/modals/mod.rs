@@ -563,15 +563,15 @@ static SERVER_SETTINGS_HOOKS: phoenix_modals_ui::server_settings::hooks::Hooks =
 
 impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
     fn roles(&self, guild: Id) -> Option<&[crate::model::Role]> {
-        self.roles.get(&guild).map(Vec::as_slice)
+        self.store.roles.get(&guild).map(Vec::as_slice)
     }
 
     fn members(&self, guild: Id) -> Option<&[crate::model::Member]> {
-        self.members.get(&guild).map(Vec::as_slice)
+        self.store.members.get(&guild).map(Vec::as_slice)
     }
 
     fn guild_channels(&self, guild: Id) -> Option<&[Id]> {
-        self.guild_channels.get(&guild).map(Vec::as_slice)
+        self.store.guild_channels.get(&guild).map(Vec::as_slice)
     }
 
     fn parity_toast(&mut self, msg: impl Into<SharedString>, cx: &mut Context<Self>) {
@@ -619,7 +619,7 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
     }
 
     fn all_roles(&self) -> Vec<&crate::model::Role> {
-        self.roles.values().flatten().collect()
+        self.store.roles.values().flatten().collect()
     }
 
     fn developer_mode(&self) -> bool {

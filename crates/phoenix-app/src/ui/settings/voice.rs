@@ -911,7 +911,7 @@ fn entrance_sound_fields(app: &PhoenixApp, cx: &mut Cx) -> Div {
     use phoenix_api::rest::settings::JoinSound;
 
     let premium = app.backend.premium_tier2();
-    let mut guilds: Vec<_> = app.guilds.iter().filter(|g| !crate::ui::join_flow::is_lurking(g.id)).collect();
+    let mut guilds: Vec<_> = app.store.guilds.iter().filter(|g| !crate::ui::join_flow::is_lurking(g.id)).collect();
     guilds.sort_by_cached_key(|g| g.name.to_lowercase());
     let mut scopes = vec![0];
     let mut guild_names = vec![crate::t!("sp.vo.entrance_all_servers")];

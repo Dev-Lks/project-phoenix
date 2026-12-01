@@ -352,7 +352,7 @@ pub fn support_is_joined(mut guilds: impl Iterator<Item = Id>) -> bool {
 
 impl PhoenixApp {
     pub fn open_support(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        if support_is_joined(self.guilds.iter().map(|g| g.id)) {
+        if support_is_joined(self.store.guilds.iter().map(|g| g.id)) {
             self.go_to_invite(SUPPORT_GUILD, Some(SUPPORT_CHANNEL), cx);
             return;
         }
@@ -389,9 +389,9 @@ fn texty(kind: ChannelKind) -> bool {
 
 impl PhoenixApp {
     fn shortcut_channels(&self) -> Vec<Id> {
-        let Some(g) = self.sel.guild else { return self.dms.clone() };
+        let Some(g) = self.sel.guild else { return self.store.dms.clone() };
         let ok = |id: &Id| {
-            self.channels.get(id).is_some_and(|c| c.guild == Some(g) && (texty(c.kind) || self.vc.voice_channel == Some(*id)))
+            self.store.channels.get(id).is_some_and(|c| c.guild == Some(g) && (texty(c.kind) || self.vc.voice_channel == Some(*id)))
         };
         let rows: Vec<Id> = self
             .lists.sidebar_rows
@@ -402,11 +402,11 @@ impl PhoenixApp {
             })
             .filter(ok)
             .collect();
-        if rows.is_empty() { self.guild_channels.get(&g).into_iter().flatten().copied().filter(ok).collect() } else { rows }
+        if rows.is_empty() { self.store.guild_channels.get(&g).into_iter().flatten().copied().filter(ok).collect() } else { rows }
     }
 
     fn shortcut_rail(&self) -> Vec<Option<Id>> {
-        let guilds: Vec<Id> = self.guilds.iter().map(|g| g.id).collect();
+        let guilds: Vec<Id> = self.store.guilds.iter().map(|g| g.id).collect();
         let folders: Vec<Vec<Id>> = self.nav.folders.iter().map(|f| f.guilds.clone()).collect();
         rail_order(&guilds, &folders)
     }
@@ -416,9 +416,9 @@ impl PhoenixApp {
         for g in self.shortcut_rail() {
             match g {
                 _ if g == self.sel.guild => out.extend(self.shortcut_channels()),
-                None => out.extend(self.dms.iter().copied()),
+                None => out.extend(self.store.dms.iter().copied()),
                 Some(g) => out.extend(
-                    self.guild_channels.get(&g).into_iter().flatten().copied().filter(|id| self.channels.get(id).is_some_and(|c| texty(c.kind))),
+                    self.store.guild_channels.get(&g).into_iter().flatten().copied().filter(|id| self.store.channels.get(id).is_some_and(|c| texty(c.kind))),
                 ),
             }
         }
@@ -439,7 +439,7 @@ impl PhoenixApp {
     fn step_unread(&mut self, step: i32, mentions_only: bool, cx: &mut Context<Self>) {
         let list = self.shortcut_all_channels();
         let pred = |id: Id| {
-            self.channels.get(&id).is_some_and(|c| if mentions_only { c.mentions > 0 } else { (c.unread && !c.muted) || c.mentions > 0 })
+            self.store.channels.get(&id).is_some_and(|c| if mentions_only { c.mentions > 0 } else { (c.unread && !c.muted) || c.mentions > 0 })
         };
         if let Some(id) = seek(&list, self.sel.channel, step, pred) {
             self.goto_channel(id, cx);
@@ -468,7 +468,7 @@ impl PhoenixApp {
 
     pub(crate) fn history_step(&mut self, back: bool, cx: &mut Context<Self>) {
         let to = with(|s| if back { s.history.back() } else { s.history.forward() });
-        if let Some(id) = to.filter(|id| self.channels.contains_key(id)) {
+        if let Some(id) = to.filter(|id| self.store.channels.contains_key(id)) {
             self.goto_channel(id, cx);
         }
     }
@@ -486,7 +486,7 @@ impl PhoenixApp {
             .into_iter()
             .flatten()
             .copied()
-            .filter(|c| self.channels.get(c).is_some_and(|c| c.kind == ChannelKind::Category))
+            .filter(|c| self.store.channels.get(c).is_some_and(|c| c.kind == ChannelKind::Category))
             .collect();
         if collapse_all_target(&cats, &self.side.collapsed) {
             self.side.collapsed.extend(cats);
@@ -502,7 +502,7 @@ impl PhoenixApp {
 
     fn jump_to_voice_guild(&mut self, cx: &mut Context<Self>) {
         let Some(v) = self.vc.voice_channel else { return };
-        let guild = self.channels.get(&v).and_then(|c| c.guild);
+        let guild = self.store.channels.get(&v).and_then(|c| c.guild);
         if self.sel.guild != guild || self.side.favorites_view {
             self.select_guild(guild, cx);
         }
@@ -514,7 +514,7 @@ impl PhoenixApp {
 
     fn copy_channel_link(&self, cx: &mut Context<Self>) {
         let Some(ch) = self.sel.channel else { return };
-        let guild = self.channels.get(&ch).and_then(|c| c.guild).map_or("@me".to_string(), |g| g.0.to_string());
+        let guild = self.store.channels.get(&ch).and_then(|c| c.guild).map_or("@me".to_string(), |g| g.0.to_string());
         cx.write_to_clipboard(ClipboardItem::new_string(format!("https://discord.com/channels/{guild}/{}", ch.0)));
     }
 }

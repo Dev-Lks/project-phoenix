@@ -70,7 +70,7 @@ pub fn collapsed_list(app: &crate::app::PhoenixApp, users: &[Id]) -> AnyElement 
                 .ml(z(8.))
                 .flex()
                 .items_center()
-                .child(crate::ui::voice_panel::speaking_ring(crate::ui::voice_panel::speaking_avatar(app.users.get(u), 24., None, crate::ui::voice_panel::speaking_plays(speaking)), 24., speaking))
+                .child(crate::ui::voice_panel::speaking_ring(crate::ui::voice_panel::speaking_avatar(app.store.users.get(u), 24., None, crate::ui::voice_panel::speaking_plays(speaking)), 24., speaking))
         }))
         .into_any_element()
 }
@@ -202,7 +202,7 @@ pub fn stage_audience(app: &crate::app::PhoenixApp, channel: Id) -> AnyElement {
                         .flex()
                         .items_center()
                         .pl(z(8.))
-                        .children(audience.iter().take(shown).map(|u| ring(crate::ui::avatar(app.users.get(u), 24.))))
+                        .children(audience.iter().take(shown).map(|u| ring(crate::ui::avatar(app.store.users.get(u), 24.))))
                         .children((more > 0).then(|| {
                             div()
                                 .ml(z(-8.))
@@ -517,7 +517,7 @@ pub fn stream_card_with_header(
     let key = crate::ui::call_view::stream_key_in(app, user)?;
     fetch_preview(app, key.clone(), cx);
     let url = preview_url(&key);
-    let g = ch.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g));
+    let g = ch.guild.and_then(|g| app.store.guilds.iter().find(|x| x.id == g));
     let acronym = g.map(|g| g.acronym.clone()).unwrap_or_default();
     let icon = g.and_then(|g| match &g.icon {
         crate::model::ImageRef::Url(u) => Some(u.clone()),
@@ -678,7 +678,7 @@ pub fn stream_card_with_header(
                 ),
         )
         .child(div().flex().flex_none().items_center().children(people.iter().enumerate().map(|(n, u)| {
-            div().when(n + 1 < shown, |d| d.mr(z(-3.))).child(crate::ui::avatar(app.users.get(u), 16.))
+            div().when(n + 1 < shown, |d| d.mr(z(-3.))).child(crate::ui::avatar(app.store.users.get(u), 16.))
         })));
     let join = crate::ui::profile::mana_button(("profile-stream-join", user.0), crate::t!("profile.join_voice"), false, false)
         .w_full()

@@ -260,7 +260,7 @@ fn webhooks(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> AnyEle
         .child(breadcrumb(guild, crate::t!("gs2.webhooks"), cx))
         .child(div().mt(z(20.)).child(lead(crate::t!("gs2.webhooks_lead"))))
         .child(div().mt(z(28.)).mb(z(24.)).flex().child(button_sm("gs2-new-webhook", crate::t!("gs2.new_webhook"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| {
-            let channel = a.guild_channels.get(&guild).and_then(|l| l.iter().copied().find(|c| a.channels.get(c).is_some_and(|c| c.kind == crate::model::ChannelKind::Text)));
+            let channel = a.store.guild_channels.get(&guild).and_then(|l| l.iter().copied().find(|c| a.store.channels.get(c).is_some_and(|c| c.kind == crate::model::ChannelKind::Text)));
             if let Some(ch) = channel {
                 a.blocked_write(crate::actions::guard::GuardedWrite::create_webhook(ch.0, webhook_name(crate::actions::now_unix())), cx);
             }

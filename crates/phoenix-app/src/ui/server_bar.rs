@@ -31,11 +31,11 @@ enum RailItem<'a> {
 }
 
 fn rail(app: &PhoenixApp) -> Vec<RailItem<'_>> {
-    let by_id = |g: Id| app.guilds.iter().find(|x| x.id == g);
+    let by_id = |g: Id| app.store.guilds.iter().find(|x| x.id == g);
     let in_folders: std::collections::HashSet<Id> =
         app.nav.folders.iter().flat_map(|f| f.guilds.iter().copied()).collect();
     let mut out: Vec<RailItem> =
-        app.guilds.iter().filter(|g| !in_folders.contains(&g.id)).map(RailItem::Guild).collect();
+        app.store.guilds.iter().filter(|g| !in_folders.contains(&g.id)).map(RailItem::Guild).collect();
     for f in &app.nav.folders {
         let guilds: Vec<&Guild> = f.guilds.iter().filter_map(|g| by_id(*g)).collect();
         match f.id {
@@ -572,15 +572,15 @@ pub fn guild_tooltip_state(guild_muted: bool, participants: &[TooltipParticipant
 fn collect_guild_tooltip(app: &PhoenixApp, g: &Guild) -> GuildTooltipState {
     let prefs = app.backend.notify_prefs();
     let guild_muted = prefs.as_ref().is_some_and(|p| p.is_guild_muted(Some(g.id.0)));
-    let Some(chans) = app.guild_channels.get(&g.id) else {
+    let Some(chans) = app.store.guild_channels.get(&g.id) else {
         return GuildTooltipState { muted: guild_muted, ..Default::default() };
     };
     let connected = app.vc.voice_channel.is_some_and(|v| chans.contains(&v));
     let flags = crate::ui::voice_panel::flags;
-    let me = app.me.id;
+    let me = app.store.me.id;
     let self_stream = connected && (crate::ui::go_live::live(app) || flags(me).stream);
     let mut participants = Vec::new();
-    for ch in chans.iter().filter_map(|c| app.channels.get(c)) {
+    for ch in chans.iter().filter_map(|c| app.store.channels.get(c)) {
         if ch.voice_users.is_empty() {
             continue;
         }
@@ -595,7 +595,7 @@ fn collect_guild_tooltip(app: &PhoenixApp, g: &Guild) -> GuildTooltipState {
     let live = crate::guild_live::get(g.id.0);
     let mut activity_users = Vec::new();
     for a in live.activities.values() {
-        for &u in &a.users {
+        for &u in &a.store.users {
             if !hidden(app, u) {
                 activity_users.push(Id(u));
             }
@@ -619,7 +619,7 @@ fn activity_row(app: &PhoenixApp, icon_name: &'static str, users: &[Id]) -> Opti
             .child(svg().path(crate::icons::path(icon_name)).size(z(20.)).mr(z(8.)).flex_none().text_color(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
             .children(users.iter().take(shown).enumerate().map(|(k, u)| {
                 let last = k + 1 == shown && more == 0;
-                div().flex_none().size(z(24.)).when(!last, |d| d.mr(z(-6.))).child(crate::ui::avatar(app.users.get(u), 24.))
+                div().flex_none().size(z(24.)).when(!last, |d| d.mr(z(-6.))).child(crate::ui::avatar(app.store.users.get(u), 24.))
             }))
             .when(more > 0, |d| {
                 d.child(
@@ -793,7 +793,7 @@ impl MediaState {
     }
 
     pub fn with_activities(mut self, live: &crate::guild_live::Live, muted: bool, hidden_user: impl Fn(u64) -> bool, channel_ok: impl Fn(u64) -> bool) -> Self {
-        let mut shown = live.activities.values().filter(|a| !a.users.iter().any(|u| hidden_user(*u)));
+        let mut shown = live.activities.values().filter(|a| !a.store.users.iter().any(|u| hidden_user(*u)));
         self.activity = if self.connected {
             shown.next().is_some()
         } else {
@@ -853,16 +853,16 @@ pub fn media_state(here: Option<Here>, guild_muted: bool, presences: &[Presence]
 }
 
 pub fn guild_media(app: &PhoenixApp, g: &Guild) -> MediaState {
-    let Some(chans) = app.guild_channels.get(&g.id) else { return MediaState::default() };
+    let Some(chans) = app.store.guild_channels.get(&g.id) else { return MediaState::default() };
     let flags = crate::ui::voice_panel::flags;
     if let Some(v) = app.vc.voice_channel.filter(|v| chans.contains(v)) {
-        let users = app.channels.get(&v).map(|c| c.voice_users.as_slice()).unwrap_or_default();
-        let me = app.me.id;
+        let users = app.store.channels.get(&v).map(|c| c.voice_users.as_slice()).unwrap_or_default();
+        let me = app.store.me.id;
         let here = Here {
             channel_has_video: users.iter().any(|u| flags(*u).video),
             self_stream: crate::ui::go_live::live(app) || flags(me).stream,
         };
-        let stage = app.channels.get(&v).is_some_and(|c| c.kind == crate::model::ChannelKind::Stage);
+        let stage = app.store.channels.get(&v).is_some_and(|c| c.kind == crate::model::ChannelKind::Stage);
         let live = crate::guild_live::get(g.id.0);
         return media_state(Some(here), false, &[])
             .with_live(&live, false, Some((v.0, stage)), |_| true)
@@ -870,13 +870,13 @@ pub fn guild_media(app: &PhoenixApp, g: &Guild) -> MediaState {
     }
     let live = crate::guild_live::get(g.id.0);
     let quiet = live.stages.is_empty() && live.events.is_empty() && live.activities.is_empty();
-    if quiet && chans.iter().filter_map(|c| app.channels.get(c)).all(|ch| ch.voice_users.is_empty()) {
+    if quiet && chans.iter().filter_map(|c| app.store.channels.get(c)).all(|ch| ch.voice_users.is_empty()) {
         return MediaState::default();
     }
     let prefs = app.backend.notify_prefs();
     let guild_muted = prefs.as_ref().is_some_and(|p| p.is_guild_muted(Some(g.id.0)));
     let mut presences = Vec::new();
-    for ch in chans.iter().filter_map(|c| app.channels.get(c)) {
+    for ch in chans.iter().filter_map(|c| app.store.channels.get(c)) {
         if ch.voice_users.is_empty() {
             continue;
         }
@@ -901,8 +901,8 @@ const USE_EMBEDDED_ACTIVITIES: u64 = 1 << 39;
 
 fn activity_channel(app: &PhoenixApp, id: crate::model::Id) -> bool {
     use crate::model::ChannelKind;
-    let Some(ch) = app.channels.get(&id) else { return false };
-    let top_level = ch.parent.and_then(|p| app.channels.get(&p)).is_none_or(|p| p.kind == ChannelKind::Category);
+    let Some(ch) = app.store.channels.get(&id) else { return false };
+    let top_level = ch.parent.and_then(|p| app.store.channels.get(&p)).is_none_or(|p| p.kind == ChannelKind::Category);
     let vocal = matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage);
     let launchable = top_level
         && matches!(ch.kind, ChannelKind::Text | ChannelKind::Voice)
@@ -981,18 +981,18 @@ pub fn dm_media(app: &PhoenixApp, id: Id) -> MediaState {
 }
 
 fn unread_dm_items(app: &PhoenixApp, entity: &Entity<PhoenixApp>) -> Vec<AnyElement> {
-    let call_dm = app.vc.voice_channel.filter(|v| app.channels.get(v).is_some_and(|c| c.guild.is_none()));
+    let call_dm = app.vc.voice_channel.filter(|v| app.store.channels.get(v).is_some_and(|c| c.guild.is_none()));
     let requests = |d: Id| app.nav.message_requests.contains(&d) || app.nav.spam_requests.contains(&d);
     let prefs = app.backend.notify_prefs();
     let favorite = |d: Id| prefs.as_ref().is_some_and(|p| p.is_messages_favorite(d.0));
-    rail_dm_ids(&app.dms, |d| app.channels.get(&d).map(|c| c.mentions), requests, favorite, call_dm)
+    rail_dm_ids(&app.store.dms, |d| app.store.channels.get(&d).map(|c| c.mentions), requests, favorite, call_dm)
         .into_iter()
-        .filter_map(|d| app.channels.get(&d))
+        .filter_map(|d| app.store.channels.get(&d))
         .map(|ch| {
             let id = ch.id;
             let key = id.0;
             let hover = hovered(key);
-            let u = ch.voice_users.first().and_then(|u| app.users.get(u));
+            let u = ch.voice_users.first().and_then(|u| app.store.users.get(u));
             let name = u.map(|u| u.display_name.clone()).unwrap_or_else(|| ch.name.clone());
             let e = entity.clone();
             crate::ui::a11y::named(row(("rail-dm", id.0), key, entity).tag(move || format!("guildsnav___{}", id.0)), gpui::Role::TreeItem, || {
@@ -1228,7 +1228,7 @@ impl PhoenixApp {
     pub fn drop_on_rail(&mut self, src: RailNode, at: Option<RailDrop>, cx: &mut Context<Self>) {
         cx.notify();
         let Some(at) = at else { return };
-        let all: Vec<Id> = self.guilds.iter().map(|g| g.id).collect();
+        let all: Vec<Id> = self.store.guilds.iter().map(|g| g.id).collect();
         let mut entries = rail_dnd::normalize(&self.nav.folders, &all);
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
         let id = rail_dnd::fresh_folder_id(&entries, seed);

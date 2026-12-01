@@ -98,7 +98,7 @@ impl CallPopoutView {
 }
 
 fn tile_color(app: &PhoenixApp, user: Id) -> Hsla {
-    match app.users.get(&user).map(|u| &u.avatar) {
+    match app.store.users.get(&user).map(|u| &u.avatar) {
         Some(crate::model::ImageRef::Url(url)) => crate::ui::avatar_color::get(url).map(c).unwrap_or(t(idx::BACKGROUND_BASE_LOWER)),
         Some(crate::model::ImageRef::Default(ix)) => c(DEFAULT_AVATAR[*ix as usize % DEFAULT_AVATAR.len()]),
         None => t(idx::BACKGROUND_BASE_LOWER),
@@ -106,8 +106,8 @@ fn tile_color(app: &PhoenixApp, user: Id) -> Hsla {
 }
 
 fn render_popout_tile(app: &PhoenixApp, user_id: Id, stream: bool, w: f32, h: f32) -> AnyElement {
-    let u = app.users.get(&user_id);
-    let me = user_id == app.me.id;
+    let u = app.store.users.get(&user_id);
+    let me = user_id == app.store.me.id;
     let flags = crate::ui::voice_panel::flags(user_id);
     let speaking = !stream && app.voice.is_speaking(user_id);
     let name = crate::ui::sidebar::voice_user_name(app, user_id);
@@ -229,9 +229,9 @@ impl gpui::Render for CallPopoutView {
             window.remove_window();
             return div().size_full().bg(t(idx::BLACK)).into_any_element();
         };
-        let ch_name = app.channels.get(&ch_id).map(|c| crate::ui::dm_profile_panel::channel_name(app, c)).unwrap_or_else(|| crate::t!("call.title"));
+        let ch_name = app.store.channels.get(&ch_id).map(|c| crate::ui::dm_profile_panel::channel_name(app, c)).unwrap_or_else(|| crate::t!("call.title"));
         let mut tiles = Vec::new();
-        if let Some(ch) = app.channels.get(&ch_id) {
+        if let Some(ch) = app.store.channels.get(&ch_id) {
             for &u in crate::ui::call_view::members(app, ch) {
                 if crate::ui::voice_panel::flags(u).stream {
                     tiles.push((u, true));
@@ -240,7 +240,7 @@ impl gpui::Render for CallPopoutView {
             }
         }
         if tiles.is_empty() {
-            tiles.push((app.me.id, false));
+            tiles.push((app.store.me.id, false));
         }
 
         if crate::voice::call::camera_active() || crate::voice::call::remote_video_active() {

@@ -557,7 +557,7 @@ pub fn finish_lurking(app: &mut PhoenixApp, guild: Id, join: bool, cx: &mut Cont
         STATE.with(|s| s.borrow_mut().lurking_pending.remove(&guild));
         match result {
             Ok(_) => {
-                if !join && app.guilds.iter().any(|g| g.id == guild) {
+                if !join && app.store.guilds.iter().any(|g| g.id == guild) {
                     app.handle_event(crate::backend::AppEvent::GuildDelete(guild), cx);
                 } else {
                     clear_lurking(guild);
@@ -580,7 +580,7 @@ pub fn lurker_banner(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
     if !is_lurking(gid) {
         return None;
     }
-    let name = app.guilds.iter().find(|g| g.id == gid).map(|g| g.name.clone()).unwrap_or_default();
+    let name = app.store.guilds.iter().find(|g| g.id == gid).map(|g| g.name.clone()).unwrap_or_default();
     let pending = STATE.with(|s| s.borrow().lurking_pending.contains(&gid));
     let button = |id: &'static str| {
         div().id(id).flex_none().px(z(10.)).py(z(3.)).rounded(z(6.))
@@ -825,7 +825,7 @@ pub fn splash_url(guild: Id, splash: &str, width: f32, scale: f32) -> SharedStri
 }
 
 fn splash_of(app: &PhoenixApp, guild: Id) -> Option<SharedString> {
-    let hash = app.guilds.iter().find(|g| g.id == guild)?.splash.clone()?;
+    let hash = app.store.guilds.iter().find(|g| g.id == guild)?.splash.clone()?;
     Some(splash_url(guild, &hash, 1920., 1.5))
 }
 
@@ -867,7 +867,7 @@ fn page(id: &'static str, splash: Option<SharedString>, content: impl IntoElemen
 }
 
 fn cover(app: &PhoenixApp, guild: Id) -> gpui::Div {
-    let g = app.guilds.iter().find(|g| g.id == guild);
+    let g = app.store.guilds.iter().find(|g| g.id == guild);
     let name = g.map(|g| g.name.to_string()).unwrap_or_default();
     let icon = match g.map(|g| &g.icon) {
         Some(crate::model::ImageRef::Url(u)) => gpui::img(gpui::ImageSource::from(u.clone())).size(z(135.)).rounded(z(42.)).into_any_element(),
@@ -1433,7 +1433,7 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
                     }
                 }
             }
-            let guild_roles = app.roles.get(&guild);
+            let guild_roles = app.store.roles.get(&guild);
             let role_names: Vec<String> = role_ids
                 .iter()
                 .filter_map(|r| r.parse::<u64>().ok())
@@ -1442,7 +1442,7 @@ fn render_onboarding(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) 
             let chan_names: Vec<String> = chan_ids
                 .iter()
                 .filter_map(|ch| ch.parse::<u64>().ok())
-                .filter_map(|ch| app.channels.get(&Id(ch)).map(|x| format!("#{}", x.name)))
+                .filter_map(|ch| app.store.channels.get(&Id(ch)).map(|x| format!("#{}", x.name)))
                 .collect();
             let help = help_text(prompt.single_select, &role_names, &chan_names);
             let scroller = div()

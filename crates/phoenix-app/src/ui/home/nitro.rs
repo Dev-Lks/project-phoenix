@@ -78,7 +78,7 @@ fn ensure_premium_since(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if !app.backend.has_premium() || PREMIUM_SINCE_ASKED.with(|a| a.replace(true)) {
         return;
     }
-    let fut = app.backend.user_profile(app.me.id, None);
+    let fut = app.backend.user_profile(app.store.me.id, None);
     cx.spawn(async move |this, cx| {
         let Ok(p) = fut.await else { return };
         MY_PREMIUM_SINCE.with(|s| s.set(p.premium_since));
@@ -314,7 +314,7 @@ const WISHLISTED: gpui::Rgba = gpui::Rgba { r: 236. / 255., g: 16. / 255., b: 96
 
 pub fn render(app: &mut PhoenixApp, _window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
     crate::ui::shop_page::ensure_wishlist(app, cx);
-    let me = app.me.clone();
+    let me = app.store.me.clone();
     let overlay_btn = |id: &'static str| {
         div()
             .id(id)

@@ -220,7 +220,7 @@ pub fn render(
         .into_iter()
         .enumerate()
         .map(|(i, l)| {
-            let own = author == app.me.id;
+            let own = author == app.store.me.id;
             let el = match ensure(app, entity, &l, cx) {
                 State::Resolving | State::Failed(..) => resolving(),
                 State::Invalid => invalid(own),
@@ -607,12 +607,12 @@ impl PhoenixApp {
     }
 
     pub fn go_to_invite(&mut self, guild: Id, channel: Option<Id>, cx: &mut gpui::Context<Self>) {
-        if !self.guilds.iter().any(|g| g.id == guild) {
+        if !self.store.guilds.iter().any(|g| g.id == guild) {
             return;
         }
         self.parity.inbox.open = false;
         self.select_guild(Some(guild), cx);
-        if let Some(ch) = channel.filter(|ch| self.channels.contains_key(ch)) {
+        if let Some(ch) = channel.filter(|ch| self.store.channels.contains_key(ch)) {
             self.select_channel(ch, cx);
         }
     }
@@ -848,7 +848,7 @@ fn profile_card(
             .child(dot(on))
             .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).child(crate::ui::bidi::words(s)))
     };
-    let member = app.guilds.iter().any(|g| g.id == gid);
+    let member = app.store.guilds.iter().any(|g| g.id == gid);
     let gated = features
         .iter()
         .any(|f| f == "MEMBER_VERIFICATION_GATE_ENABLED")
@@ -1108,7 +1108,7 @@ fn legacy_guild_card(
         (false, false, true, _) => crate::t!("invite.card.sent_server"),
         (false, false, false, _) => crate::t!("invite.card.invited_server"),
     };
-    let member = app.guilds.iter().any(|g| g.id == gid);
+    let member = app.store.guilds.iter().any(|g| g.id == gid);
     let detail_text = |s: SharedString| {
         text(14., 16., FontWeight::NORMAL, idx::INTERACTIVE_TEXT_DEFAULT)
             .overflow_hidden()
@@ -1238,7 +1238,7 @@ fn group_card(
 ) -> AnyElement {
     let known = p
         .channel_id
-        .is_some_and(|ch| app.channels.contains_key(&ch));
+        .is_some_and(|ch| app.store.channels.contains_key(&ch));
     let head = if own {
         crate::t!("invite.card.sent_to")
     } else {
@@ -1269,9 +1269,9 @@ fn group_card(
         Some(extra) => extra
             .members
             .iter()
-            .chain(std::iter::once(&app.me.id))
+            .chain(std::iter::once(&app.store.me.id))
             .map(|u| {
-                let user = app.users.get(u);
+                let user = app.store.users.get(u);
                 (
                     Some(*u),
                     user.map_or(ImageRef::Default(((u.0 >> 22) % 6) as u8), |x| x.avatar.clone()),

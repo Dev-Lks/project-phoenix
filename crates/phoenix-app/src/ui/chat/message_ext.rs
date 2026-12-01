@@ -151,7 +151,7 @@ pub const CROSSPOSTED: u64 = 1;
 pub fn toolbar(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, shift: bool) -> gpui::AnyElement {
     use crate::ui::tooltip::Tipped as _;
     let (ch, id) = (msg.channel, msg.id);
-    let own = msg.author == app.me.id;
+    let own = msg.author == app.store.me.id;
     let e = entity.clone();
     let local = super::pending::is_local(msg);
     let mut bar = div()
@@ -185,7 +185,7 @@ pub fn toolbar(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message, shi
             .child(tool_button("tb-discard", id.0, ChatIcon::Trash.path(), 20.).tip(crate::t!("tb.delete")).on_click(move |_, _, cx| e.update(cx, |a, cx| a.discard_local(ch, id, cx))))
             .into_any_element();
     }
-    let channel = app.channels.get(&ch);
+    let channel = app.store.channels.get(&ch);
     let guild = channel.and_then(|c| c.guild);
     let manage = crate::actions::has(app, guild, crate::actions::MANAGE_MESSAGES);
     let announcement = channel.is_some_and(|c| c.kind == crate::model::ChannelKind::Announcement);
@@ -609,7 +609,7 @@ pub fn edit_frame(
 pub fn thread_chip(app: &PhoenixApp, entity: &Entity<PhoenixApp>, t: &ThreadRef, system: bool) -> AnyElement {
     let e = entity.clone();
     let t2 = t.clone();
-    let avatar = crate::thread_recent::get(t.id).and_then(|r| app.users.get(&r.author).map(|u| u.avatar.clone()));
+    let avatar = crate::thread_recent::get(t.id).and_then(|r| app.store.users.get(&r.author).map(|u| u.avatar.clone()));
     phoenix_chat_ui::thread_chip::thread_chip(t, system, avatar, move |w, cx| {
         let t = t2.clone();
         e.update(cx, |a, cx| a.open_thread_link(t, w, cx));
@@ -661,7 +661,7 @@ pub fn open_user(
                 }
                 return;
             }
-            let guild = a.channels.get(&ch).and_then(|c| c.guild);
+            let guild = a.store.channels.get(&ch).and_then(|c| c.guild);
             a.open_profile(user, guild, pos, w, cx)
         });
     }

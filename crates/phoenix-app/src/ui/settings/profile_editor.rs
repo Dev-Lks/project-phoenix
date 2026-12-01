@@ -50,7 +50,7 @@ fn ed(app: &mut PhoenixApp) -> Option<&mut EditorState> {
 fn original_for(app: &PhoenixApp, scope: Option<Id>, p: Option<&Profile>) -> Draft {
     let name = match scope {
         Some(_) => p.and_then(|p| p.nick.clone()).unwrap_or_default().to_string(),
-        None => app.me.display_name.to_string(),
+        None => app.store.me.display_name.to_string(),
     };
     Draft {
         name,
@@ -63,9 +63,9 @@ fn original_for(app: &PhoenixApp, scope: Option<Id>, p: Option<&Profile>) -> Dra
 fn fetch(app: &mut PhoenixApp, cx: &mut Cx) {
     let Some(e) = app.settings.as_ref().and_then(|s| s.profile.as_ref()) else { return };
     let (scope, generation) = (e.scope, e.generation);
-    let fut = app.backend.user_profile(app.me.id, scope);
-    let wfut = app.backend.profile_widgets(app.me.id);
-    let afut = app.backend.recent_activity(app.me.id);
+    let fut = app.backend.user_profile(app.store.me.id, scope);
+    let wfut = app.backend.profile_widgets(app.store.me.id);
+    let afut = app.backend.recent_activity(app.store.me.id);
     cx.spawn(async move |this, cx| {
         let Ok(r) = afut.await else { return };
         let _ = this.update(cx, |this, cx| {
@@ -174,7 +174,7 @@ fn save(app: &mut PhoenixApp, cx: &mut Cx) {
     let banner = e.banner.as_deref().and_then(data_uri);
     let patch = diff(&e.original, &cur, avatar.as_deref(), banner.as_deref());
     if e.game_drafts.iter().any(|d| !d.games.is_empty()) {
-        let board = crate::ui::profile_board::get(app, app.me.id, cx);
+        let board = crate::ui::profile_board::get(app, app.store.me.id, cx);
         let w = crate::actions::guard::GuardedWrite::put_profile_widgets(super::game_draft::body(&e.game_drafts, &board));
         app.blocked_write(w, cx);
     }
@@ -196,7 +196,7 @@ fn save(app: &mut PhoenixApp, cx: &mut Cx) {
         let res = fut.await;
         let _ = this.update(cx, |this, cx| {
             if res.is_ok() && scope.is_none() {
-                this.me.display_name = cur.name.clone().into();
+                this.store.me.display_name = cur.name.clone().into();
             }
             if let Some(e) = ed(this) {
                 e.saving = false;
@@ -334,7 +334,7 @@ fn overlay_button(id: &str, icon: &str) -> Stateful<Div> {
 }
 
 fn scope_name(app: &PhoenixApp, scope: Option<Id>) -> SharedString {
-    match scope.and_then(|g| app.guilds.iter().find(|x| x.id == g)) {
+    match scope.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)) {
         Some(g) => g.name.clone(),
         None => crate::t!("sp.pf.main"),
     }
@@ -343,7 +343,7 @@ fn scope_name(app: &PhoenixApp, scope: Option<Id>) -> SharedString {
 fn styles_panel(app: &PhoenixApp, e: &EditorState, modal: Option<crate::ui::profile::ModalBox>, cx: &mut Cx) -> Div {
     let nitro = app.backend.has_premium();
     let locked = !nitro;
-    let me = &app.me;
+    let me = &app.store.me;
     let header = div()
         .flex()
         .items_center()
@@ -397,7 +397,7 @@ fn styles_panel(app: &PhoenixApp, e: &EditorState, modal: Option<crate::ui::prof
                     .line_height(z(20.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(c(tok(idx::TEXT_STRONG)))
-                    .children(e.scope.and_then(|g| app.guilds.iter().find(|x| x.id == g)).map(|g| {
+                    .children(e.scope.and_then(|g| app.store.guilds.iter().find(|x| x.id == g)).map(|g| {
                         div().flex_none().rounded(z(4.)).overflow_hidden().child(crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 20.))
                     }))
                     .child(div().max_w(z(150.)).truncate().child(scope_name(app, e.scope)))
@@ -638,13 +638,13 @@ fn switcher(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Div {
         e.scope.is_none(),
     )
     .on_click(cx.listener(|a, _, _, cx| switch_scope(a, None, cx)));
-    let guilds = app.guilds.iter().map(|g| {
+    let guilds = app.store.guilds.iter().map(|g| {
         let gid = g.id;
         row(
             format!("pe-scope-{}", g.id.0).into(),
             crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 20.).into_any_element(),
             g.name.clone(),
-            Some(app.me.display_name.clone()),
+            Some(app.store.me.display_name.clone()),
             e.scope == Some(gid),
         )
         .on_click(cx.listener(move |a, _, _, cx| switch_scope(a, Some(gid), cx)))
@@ -699,7 +699,7 @@ fn inline_field(child: AnyElement) -> Div {
 }
 
 fn card(app: &PhoenixApp, e: &EditorState, bio_focused: bool, cx: &mut Cx) -> Div {
-    let me = &app.me;
+    let me = &app.store.me;
     let banner_col = e.theme.map(|t| t.0).or(e.profile.as_ref().and_then(|p| p.accent)).unwrap_or(0x5865F2);
     let banner: AnyElement = match (&e.banner, e.profile.as_ref().and_then(|p| p.banner.clone())) {
         (Some(p), _) => img(p.clone()).w_full().h(z(140.)).into_any_element(),
@@ -946,7 +946,7 @@ fn nameplate_url(app: &PhoenixApp, e: &EditorState) -> Option<SharedString> {
     match e.equipped.get(Kind::Nameplate) {
         Some(Some(sku)) => applied_item(e, Kind::Nameplate, sku)?.preview.clone(),
         Some(None) => None,
-        None => app.me.nameplate.as_ref().map(|n| n.0.clone()),
+        None => app.store.me.nameplate.as_ref().map(|n| n.0.clone()),
     }
 }
 
@@ -1139,8 +1139,8 @@ fn tabs(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Div {
             }
         }
         _ => {
-            let board = crate::ui::profile_board::get(app, app.me.id, cx);
-            crate::ui::profile::wishlist_panel(app, app.me.id, &board.wishlist, cx)
+            let board = crate::ui::profile_board::get(app, app.store.me.id, cx);
+            crate::ui::profile::wishlist_panel(app, app.store.me.id, &board.wishlist, cx)
         }
     };
     div()
@@ -1154,7 +1154,7 @@ fn tabs(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Div {
 }
 
 fn taken_kinds(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Vec<&'static str> {
-    let board = crate::ui::profile_board::get(app, app.me.id, cx);
+    let board = crate::ui::profile_board::get(app, app.store.me.id, cx);
     e.game_drafts.iter().map(|d| d.kind).chain(board.games.iter().filter(|g| !g.games.is_empty()).map(|g| super::game_draft::kind_str(g.kind))).collect()
 }
 
@@ -1172,7 +1172,7 @@ pub fn panel_open(collapsed: bool, since: Option<std::time::Duration>) -> (f32, 
 }
 
 fn current_activity(app: &PhoenixApp, e: &EditorState, col: crate::ui::profile_voice::Colors, cx: &mut Cx) -> Option<Div> {
-    let me = app.me.id;
+    let me = app.store.me.id;
     let i = crate::ui::profile::info(app, me, e.scope);
     let offline = matches!(i.presence, crate::model::Presence::Offline);
     if offline {
