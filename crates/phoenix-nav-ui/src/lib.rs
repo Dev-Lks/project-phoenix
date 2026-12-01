@@ -7,3 +7,6 @@ pub mod sidebar_resize;
 pub mod favorites;
 pub mod user_panel;
 pub mod header_menu;
+pub mod a11y;
+pub mod rail_host;
+pub mod rail_view;
