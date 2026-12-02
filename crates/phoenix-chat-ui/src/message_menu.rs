@@ -37,7 +37,7 @@ pub trait MenuHost: SysHost + crate::actions::ChatActionsHost + crate::message_e
     fn menu_interaction_item(&self, msg: Id, entity: &Entity<Self>) -> Option<MenuItem>;
     fn menu_tail_items(&self, msg: Id, voice_file: Option<SharedString>, cx: &mut Context<Self>) -> Vec<MenuItem>;
     fn menu_close(&mut self) {
-        crate::uploads::ChatStateHost::chat_mut(self).menu = None;
+        crate::composer_view::ChatSlices::chat_mut(self).menu = None;
     }
     fn menu_retry_send(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
         crate::message_ext::MessageExtHost::retry_send(self, channel, msg, cx)
