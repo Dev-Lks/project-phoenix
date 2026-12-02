@@ -565,7 +565,7 @@ Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, 
 
 ### `phoenix-settings-ui`
 
-User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets.
+User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, My Account (`MyAccountHost`), plus the settings state and shared widgets.
 
 About 8,341 lines.
 

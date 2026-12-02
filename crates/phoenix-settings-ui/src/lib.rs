@@ -15,6 +15,7 @@ pub mod games;
 pub mod gift;
 pub mod host;
 pub mod keybinds_view;
+pub mod my_account;
 pub mod nested;
 pub mod nitro;
 pub mod pages;

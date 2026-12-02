@@ -1,9 +1,6 @@
-use gpui::{AnyElement, Context, IntoElement, SharedString, prelude::*};
+use gpui::{Context, SharedString};
 
-use crate::{
-    app::PhoenixApp,
-    ui::controls::{self, BtnKind},
-};
+use crate::app::PhoenixApp;
 pub use phoenix_settings_ui::account_view::{mask_email, mask_phone, owns_team, reveal_button, sessions, standing_rows, value, value_chevron};
 pub use phoenix_settings_ui::widgets::{bold_desc, bracket_runs, linked_desc};
 pub use phoenix_backend::types::account::{AccountInfo, set_from_user, info, set_activity_restricted, activity_restricted, set_dm_restricted, dm_restricted, set_connections, connections};
@@ -58,7 +55,7 @@ fn removal_alert(title: SharedString, body: SharedString, window: &mut gpui::Win
     );
 }
 
-fn start_removal(a: &mut PhoenixApp, delete: bool, window: &mut gpui::Window, cx: &mut Cx) {
+pub(super) fn start_removal(a: &mut PhoenixApp, delete: bool, window: &mut gpui::Window, cx: &mut Cx) {
     let me = a.me.id;
     let fut = a.backend.teams();
     cx.spawn_in(window, async move |this, cx| {
@@ -77,18 +74,6 @@ fn start_removal(a: &mut PhoenixApp, delete: bool, window: &mut gpui::Window, cx
         });
     })
     .detach();
-}
-
-pub(super) fn removal_rows(cx: &mut Cx) -> Vec<AnyElement> {
-    let disable = controls::button("acct-disable", crate::t!("settings.account.disable_btn"), BtnKind::CriticalSecondary)
-        .on_click(cx.listener(|a, _, w, cx| start_removal(a, false, w, cx)));
-    let delete = controls::button("acct-delete", crate::t!("settings.account.delete_btn"), BtnKind::Critical).on_click(cx.listener(|a, _, w, cx| start_removal(a, true, w, cx)));
-    vec![
-        controls::control_item(crate::t!("settings.account.disable"), Some(crate::t!("settings.account.disable_d")), Some(disable.into_any_element()))
-            .into_any_element(),
-        controls::control_item(crate::t!("settings.account.close"), Some(crate::t!("settings.account.close_d")), Some(delete.into_any_element()))
-            .into_any_element(),
-    ]
 }
 
 #[cfg(test)]
