@@ -45,7 +45,6 @@ fn card<H: HomeHost>(ix: usize, p: &Perk, pill: Option<SharedString>, caption: O
     let cta = p.cta;
     div()
         .id(("nitro-card", ix))
-        .node_opt("card", phoenix_ui_kit::tag::seq("nitro-card"))
         .group(group.clone())
         .w(z(w))
         .h(z(CARD_H))
@@ -54,6 +53,7 @@ fn card<H: HomeHost>(ix: usize, p: &Perk, pill: Option<SharedString>, caption: O
         .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
         .border_1()
         .border_color(c(tok(idx::BORDER_SUBTLE)))
+        .node_opt("card", phoenix_ui_kit::tag::seq("nitro-card"))
         .overflow_hidden()
         .relative()
         .p(z(20.))
@@ -260,7 +260,7 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
                 .flex()
                 .items_center()
                 .gap(z(16.))
-                .child(avatar(Some(&me), 64.))
+                .child(div().flex_none().size(z(67.)).flex().items_center().justify_center().child(avatar(Some(&me), 56.)))
                 .child(phoenix_text::fonts::styled_name(div().text_size(z(40.)).line_height(z(58.)).font_weight(FontWeight::BOLD).text_color(gpui::white()), Some(&me), false).child(me.display_name.clone())),
         );
     app.ensure_quests(cx);
@@ -315,6 +315,7 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
                     div()
                         .flex()
                         .flex_col()
+                        .pr(z(SCROLL_GUTTER))
                         .child(nav)
                         .child(div().relative().px(z(32.)).child(div().pt(z(80.)).pb(z(64.)).node("region", || "nitro-hero".into()).child(hello)).child(hero_art(cx))),
                 )

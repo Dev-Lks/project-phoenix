@@ -605,7 +605,7 @@ pub fn card_sized<H: ShopHost>(app: &H, k: &ShopCard, width: f32, height: f32, s
     let sku = k.sku;
     let card_key = phoenix_ui_kit::hover::key(("shop-card", group.as_ref()));
     let deco = is_decoration(&k.product);
-    phoenix_ui_kit::hover::track(div().id(group.clone()).node_opt("card", phoenix_ui_kit::tag::seq("shop-card")), card_key)
+    phoenix_ui_kit::hover::track(div().id(group.clone()), card_key)
         .group(group.clone())
         .w(z(width))
         .h(z(height))
@@ -616,6 +616,7 @@ pub fn card_sized<H: ShopHost>(app: &H, k: &ShopCard, width: f32, height: f32, s
         .border_2()
         .border_color(tk(idx::BORDER_MUTED))
         .hover(|s| s.border_color(tk(idx::BORDER_SUBTLE)))
+        .node_opt("card", phoenix_ui_kit::tag::seq("shop-card"))
         .bg(tk(idx::BACKGROUND_BASE_LOW))
         .cursor_pointer()
         .on_click(cx.listener(move |a, _, _, cx| a.open_shop_product(look_of(&open), cx)))
