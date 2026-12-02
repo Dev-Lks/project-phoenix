@@ -48,3 +48,7 @@ Sources: chunk `c76f31703f6181cd.js` (module 175203, CallTile), `9c90d6f3aabcf79
 2. RPC bridge in Phoenix (`voice/activity_rpc.rs`): handshake, `GET_CHANNEL`, participants from `guild_live`, voice states, `AUTHORIZE` (shows the client's consent modal, then `POST /oauth2/authorize`), `AUTHENTICATE`, `SET_ACTIVITY`; refuse every other write.
 3. Launch from the call view and the lobby launcher (`POST /activities/{channel}/{app}`), join from the tile button (`…/activity-instances/{id}/join`), leave on hang-up or window close.
 4. First test: Phoenix connected to the test voice channel only, user not in voice, an app that does not need `authorize`, and a second account to check that the instance shows up. Never open the official client's activity launcher (it writes `settings-proto/1`).
+
+## Members list activity block (sweep 02/12)
+- ✅ Content inventory type 6 (`ContentInventoryEntryType.TOP_ARTIST`) cards: title `extra.artist.name`, 48 px art `extra.media.image_url`, trait 12 (`AGGREGATE_COUNT`) shown with `TrophyIcon` as `jq/Bmu` "{count} tracks this week" (CARD location; `HtifnG` only in popouts). No time badge, as the client's `K[TOP_ARTIST] = [es]`. Cards keep the inventory order, so the client's order (top artist second) now matches.
+- Note: the 274 px "members[0]" in the sweep is the whole activity block (header + 3 cards) paired with the client's 42 px header; "Administration — 1" sits at y≈356 on both sides.

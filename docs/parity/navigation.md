@@ -314,3 +314,8 @@ Source: live web bundle `web.4d3b6015e03beace.js` (route `GuildOnboardingPage`, 
 | dropdown prompt | module 839447 (`da7374f30757348b.js`): `Select` 444550 `multi`, `closeOnSelect: false`, emoji prefix, member count suffix (`EgKsZA`) | `join_flow::dropdown`: the list floats over the panel (`deferred`, priority 30, 4 px under the field, max 320 scrolled, `--background-surface-higher`, 1px `--border-subtle`, r8, shadow 0 2 8 16 %), stays open while picking, closes on an outside click or a second click on the field | ✅ (30/11, wt/onboard-shop) demo `views modal-onboarding-dd` |
 
 Demo renders: `views modal-onboarding`, `modal-onboarding-q`, `modal-onboarding-dd`, `modal-onboarding-conn`, `modal-onboarding-rules`, `modal-application`. Tests `steps_follow_the_client_order`, `next_button_label_and_selection`, `rules_count_as_read_once_the_last_row_is_visible`. Nothing was submitted on the real account.
+
+## Sweep 02/12 (01-salon)
+- ✅ Channel list column width: `PHX_SIDEBAR_W` is the client's `.sidebarList_` width (`calc(var(--custom-guild-sidebar-width) - var(--custom-guild-list-width) - 1px)` + 1 px border, measured 261.7 at `--custom-guild-sidebar-width: 334px`), so `SERVER_BAR_W - server_bar_w()` (8 px) is taken off before it becomes the list width. Before: 270.7 px column for 261.7.
+- ✅ Collapsed categories in real_shots mirror the client's `#channels [aria-expanded]` (chevron rotated -90° via `.collapsed_yOdhm_ .icon_yOdhm_ { --custom-icon-collapse-rotate: -90deg }`).
+- ❌ Channel list / chat heights: the client's `#channels` scroller runs under the floating user panel (bottom 646.7 vs Phoenix 632.7) and the messages scroller under the composer (650.7 vs 634.7). Structural, not done.
