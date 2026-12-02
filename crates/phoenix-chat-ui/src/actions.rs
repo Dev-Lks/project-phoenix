@@ -577,7 +577,9 @@ pub trait ChatActionsHost: ChatStateHost {
             self.composer().update(cx, |s, cx| s.set_value("", window, cx));
             let mut msg = phoenix_api::rest::CreateMessage::text(text);
             if let Some(r) = self.take_replying_to() {
-                msg = msg.reply_to(phoenix_api::models::Snowflake(ch.0), phoenix_api::models::Snowflake(r.0), self.chat().reply_mention);
+                msg = msg
+                    .reply_to(phoenix_api::models::Snowflake(ch.0), phoenix_api::models::Snowflake(r.0), self.chat().reply_mention)
+                    .in_guild(self.channel(ch).and_then(|c| c.guild).map(|g| phoenix_api::models::Snowflake(g.0)));
             }
             self.chat_mut().reply_mention = true;
             self.ca_send_scheduled(ch, at, msg, cx);

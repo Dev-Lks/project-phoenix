@@ -376,8 +376,8 @@ impl GuardedWrite {
     }
 
     pub fn remove_user_reaction(channel: u64, message: u64, emoji: &crate::models::ReactionEmoji, user: u64) -> Self {
-        let e: String = url::form_urlencoded::byte_serialize(emoji.route_form().as_bytes()).collect();
-        write(Method::DELETE, format!("/channels/{channel}/messages/{message}/reactions/{e}/{user}"), None)
+        let e = super::emoji_segment(emoji);
+        write(Method::DELETE, format!("/channels/{channel}/messages/{message}/reactions/{e}/0/{user}?location=Message&burst=false"), None)
     }
 
     pub fn set_guild_identity(guild: u64, enabled: bool) -> Self {
@@ -385,7 +385,7 @@ impl GuardedWrite {
     }
 
     pub fn burst_reaction(channel: u64, message: u64, emoji: &crate::models::ReactionEmoji, add: bool) -> Self {
-        let e: String = url::form_urlencoded::byte_serialize(emoji.route_form().as_bytes()).collect();
+        let e = super::emoji_segment(emoji);
         let base = format!("/channels/{channel}/messages/{message}/reactions/{e}");
         if add {
             write(Method::PUT, format!("{base}/@me?location=Message&type=1"), None)
@@ -395,7 +395,7 @@ impl GuardedWrite {
     }
 
     pub fn remove_user_burst_reaction(channel: u64, message: u64, emoji: &crate::models::ReactionEmoji, user: u64) -> Self {
-        let e: String = url::form_urlencoded::byte_serialize(emoji.route_form().as_bytes()).collect();
+        let e = super::emoji_segment(emoji);
         write(Method::DELETE, format!("/channels/{channel}/messages/{message}/reactions/{e}/1/{user}?location=Message&burst=true"), None)
     }
 
@@ -697,6 +697,6 @@ mod tests {
     fn removing_a_reactor_targets_the_user_route() {
         let w = GuardedWrite::remove_user_reaction(1, 2, &crate::models::ReactionEmoji { id: Some(crate::models::Snowflake(9)), name: Some("blob".into()), animated: false }, 3);
         assert_eq!(w.method, Method::DELETE);
-        assert_eq!(w.path, "/channels/1/messages/2/reactions/blob%3A9/3");
+        assert_eq!(w.path, "/channels/1/messages/2/reactions/blob:9/0/3?location=Message&burst=false");
     }
 }

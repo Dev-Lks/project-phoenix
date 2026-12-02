@@ -119,7 +119,7 @@ struct WireMessage<'a> {
     nonce: Option<&'a str>,
     tts: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    message_reference: Option<&'a MessageReference>,
+    message_reference: Option<WireReference<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     allowed_mentions: Option<&'a Value>,
     flags: u64,
@@ -128,7 +128,50 @@ struct WireMessage<'a> {
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     sticker_ids: &'a [Snowflake],
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
-    attachments: &'a [Value],
+    attachments: Vec<OrderedJson<'a>>,
+}
+
+pub struct OrderedJson<'a>(pub &'a Value, pub &'static [&'static str]);
+
+impl Serialize for OrderedJson<'_> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let Value::Object(map) = self.0 else { return self.0.serialize(s) };
+        let mut m = s.serialize_map(Some(map.len()))?;
+        for k in self.1 {
+            if let Some(v) = map.get(*k) {
+                m.serialize_entry(k, v)?;
+            }
+        }
+        for (k, v) in map.iter().filter(|(k, _)| !self.1.contains(&k.as_str())) {
+            m.serialize_entry(k, v)?;
+        }
+        m.end()
+    }
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum WireReference<'a> {
+    Reply {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        guild_id: Option<GuildId>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        channel_id: Option<ChannelId>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        message_id: Option<MessageId>,
+    },
+    Other(&'a MessageReference),
+}
+
+impl<'a> WireReference<'a> {
+    fn of(r: &'a MessageReference) -> Self {
+        if r.kind.is_none() && r.fail_if_not_exists.is_none() {
+            WireReference::Reply { guild_id: r.guild_id, channel_id: r.channel_id, message_id: r.message_id }
+        } else {
+            WireReference::Other(r)
+        }
+    }
 }
 
 impl Serialize for CreateMessage {
@@ -138,12 +181,12 @@ impl Serialize for CreateMessage {
             content: &self.content,
             nonce: self.nonce.as_deref(),
             tts: self.tts,
-            message_reference: self.message_reference.as_ref(),
+            message_reference: self.message_reference.as_ref().map(WireReference::of),
             allowed_mentions: self.allowed_mentions.as_ref(),
             flags: self.flags.unwrap_or(0),
             components: &self.components,
             sticker_ids: &self.sticker_ids,
-            attachments: &self.attachments,
+            attachments: self.attachments.iter().map(|a| OrderedJson(a, uploads::ATTACHMENT_ORDER)).collect(),
         }
         .serialize(s)
     }
@@ -164,6 +207,13 @@ impl CreateMessage {
         });
         if !mention {
             self.allowed_mentions = Some(json!({"parse": ["users", "roles", "everyone"], "replied_user": false}));
+        }
+        self
+    }
+
+    pub fn in_guild(mut self, guild: Option<GuildId>) -> Self {
+        if let Some(r) = self.message_reference.as_mut() {
+            r.guild_id = guild;
         }
         self
     }
@@ -228,7 +278,6 @@ enum Body {
     None,
     Json(Value),
     Ordered(Value, Vec<u8>),
-    Multipart { payload: Value, files: Arc<Vec<FileUpload>> },
     Form(form::FormBody),
 }
 
@@ -293,8 +342,46 @@ impl std::fmt::Debug for RestClient {
     }
 }
 
-fn ack_body(token: Option<&str>) -> Value {
-    json!({ "token": token })
+const DISCORD_EPOCH_MS: u64 = 1_420_070_400_000;
+
+fn last_viewed_days(now_ms: u64) -> u64 {
+    (now_ms.saturating_sub(DISCORD_EPOCH_MS)).div_ceil(86_400_000)
+}
+
+#[derive(Serialize)]
+struct AckBody<'a> {
+    token: Option<&'a str>,
+    last_viewed: u64,
+}
+
+fn ack_body_at(token: Option<&str>, now_ms: u64) -> Body {
+    let b = AckBody { token, last_viewed: last_viewed_days(now_ms) };
+    Body::Ordered(json!({ "token": token, "last_viewed": b.last_viewed }), serde_json::to_vec(&b).unwrap_or_default())
+}
+
+fn ack_body(token: Option<&str>) -> Body {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    ack_body_at(token, now)
+}
+
+pub(crate) fn emoji_segment(emoji: &ReactionEmoji) -> String {
+    let mut out = String::new();
+    for b in emoji.route_form().bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+pub fn add_reaction_path(channel: ChannelId, message: MessageId, emoji: &ReactionEmoji) -> String {
+    format!("/channels/{channel}/messages/{message}/reactions/{}/@me?location=Message&type=0", emoji_segment(emoji))
+}
+
+pub fn remove_reaction_path(channel: ChannelId, message: MessageId, emoji: &ReactionEmoji, user: &str) -> String {
+    format!("/channels/{channel}/messages/{message}/reactions/{}/0/{user}?location=Message&burst=false", emoji_segment(emoji))
 }
 
 fn ack_token(bytes: &[u8]) -> Option<String> {
@@ -419,7 +506,6 @@ impl RestClient {
     async fn raw_with(&self, method: Method, path: &str, body: Body, failed: u32, extra: &[(&'static str, String)]) -> Result<(StatusCode, Vec<u8>)> {
         let sent = match &body {
             Body::Json(v) | Body::Ordered(v, _) => Some(v),
-            Body::Multipart { payload, .. } => Some(payload),
             Body::None | Body::Form(_) => None,
         };
         if let Some(err) = crate::offline::refusal(&method, path) {
@@ -459,10 +545,10 @@ impl RestClient {
                 req = req.header(*name, value.as_str());
             }
             req = match &body {
+                Body::None if matches!(method, Method::POST | Method::PUT | Method::PATCH) => req.header(reqwest::header::CONTENT_LENGTH, "0"),
                 Body::None => req,
                 Body::Json(v) => req.json(v),
                 Body::Ordered(_, bytes) => req.header(reqwest::header::CONTENT_TYPE, "application/json").body(bytes.clone()),
-                Body::Multipart { payload, files } => req.multipart(build_form(payload, files)?),
                 Body::Form(f) => {
                     let boundary = form::FormBody::boundary();
                     let mut r = req.header(reqwest::header::CONTENT_TYPE, form::FormBody::content_type(&boundary));
@@ -645,27 +731,7 @@ impl RestClient {
         mut msg: CreateMessage,
         files: Vec<FileUpload>,
     ) -> Result<Message> {
-        fill_nonce(&mut msg);
-        let _queue = self.inner.send_queue.lock().await;
-        let mut payload = serde_json::to_value(&msg)?;
-        let attachments: Vec<Value> = files
-            .iter()
-            .enumerate()
-            .map(|(i, f)| {
-                let mut a = json!({ "id": i, "filename": upload_name(f) });
-                if let Some(d) = &f.description {
-                    a["description"] = json!(d);
-                }
-                a
-            })
-            .collect();
-        payload["attachments"] = Value::Array(attachments);
-        self.call(
-            Method::POST,
-            &format!("/channels/{channel}/messages"),
-            Body::Multipart { payload, files: Arc::new(files) },
-        )
-        .await
+        self.send_message_with_uploads_chunked(channel, &mut msg, files, None, uploads::UPLOAD_CHUNK).await
     }
 
     pub async fn edit_message(&self, channel: ChannelId, message: MessageId, content: &str) -> Result<Message> {
@@ -694,7 +760,7 @@ impl RestClient {
     pub async fn ack_message(&self, channel: ChannelId, message: MessageId) -> Result<()> {
         let sent = self.inner.ack_token.lock().clone();
         let (_, bytes) = self
-            .raw(Method::POST, &format!("/channels/{channel}/messages/{message}/ack"), Body::Json(ack_body(sent.as_deref())))
+            .raw(Method::POST, &format!("/channels/{channel}/messages/{message}/ack"), ack_body(sent.as_deref()))
             .await?;
         if let Some(next) = ack_token(&bytes) {
             let mut t = self.inner.ack_token.lock();
@@ -727,18 +793,15 @@ impl RestClient {
     }
 
     fn reaction_path(channel: ChannelId, message: MessageId, emoji: &ReactionEmoji) -> String {
-        let e: String = url::form_urlencoded::byte_serialize(emoji.route_form().as_bytes()).collect();
-        format!("/channels/{channel}/messages/{message}/reactions/{e}")
+        format!("/channels/{channel}/messages/{message}/reactions/{}", emoji_segment(emoji))
     }
 
     pub async fn add_reaction(&self, channel: ChannelId, message: MessageId, emoji: &ReactionEmoji) -> Result<()> {
-        let p = format!("{}/@me", Self::reaction_path(channel, message, emoji));
-        self.call_empty(Method::PUT, &p, Body::None).await
+        self.call_empty(Method::PUT, &add_reaction_path(channel, message, emoji), Body::None).await
     }
 
     pub async fn remove_own_reaction(&self, channel: ChannelId, message: MessageId, emoji: &ReactionEmoji) -> Result<()> {
-        let p = format!("{}/@me", Self::reaction_path(channel, message, emoji));
-        self.call_empty(Method::DELETE, &p, Body::None).await
+        self.call_empty(Method::DELETE, &remove_reaction_path(channel, message, emoji, "@me"), Body::None).await
     }
 
     pub async fn remove_user_reaction(
@@ -748,8 +811,7 @@ impl RestClient {
         emoji: &ReactionEmoji,
         user: UserId,
     ) -> Result<()> {
-        let p = format!("{}/{user}", Self::reaction_path(channel, message, emoji));
-        self.call_empty(Method::DELETE, &p, Body::None).await
+        self.call_empty(Method::DELETE, &remove_reaction_path(channel, message, emoji, &user.to_string()), Body::None).await
     }
 
     pub async fn get_reactions(
@@ -846,37 +908,20 @@ fn fill_nonce(msg: &mut CreateMessage) {
     }
 }
 
-fn upload_name(f: &FileUpload) -> String {
-    if f.spoiler && !f.filename.starts_with("SPOILER_") {
-        format!("SPOILER_{}", f.filename)
-    } else {
-        f.filename.clone()
-    }
-}
-
-fn build_form(payload: &Value, files: &[FileUpload]) -> Result<reqwest::multipart::Form> {
-    let mut form = reqwest::multipart::Form::new().part(
-        "payload_json",
-        reqwest::multipart::Part::text(payload.to_string()).mime_str("application/json")?,
-    );
-    for (i, f) in files.iter().enumerate() {
-        let mut part = reqwest::multipart::Part::bytes(f.bytes.clone()).file_name(upload_name(f));
-        if let Some(ct) = &f.content_type {
-            part = part.mime_str(ct)?;
-        }
-        form = form.part(format!("files[{i}]"), part);
-    }
-    Ok(form)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn ack_cycles_the_token_like_the_client() {
-        assert_eq!(ack_body(None), json!({ "token": null }));
-        assert_eq!(ack_body(Some("abc")), json!({ "token": "abc" }));
+        let raw = |b: Body| match b {
+            Body::Ordered(_, bytes) => String::from_utf8(bytes).unwrap(),
+            _ => panic!("ack must be an ordered JSON body"),
+        };
+        let now = 1_795_600_800_000;
+        assert_eq!(last_viewed_days(now), 4347);
+        assert_eq!(raw(ack_body_at(None, now)), r#"{"token":null,"last_viewed":4347}"#);
+        assert_eq!(raw(ack_body_at(Some("abc"), now)), r#"{"token":"abc","last_viewed":4347}"#);
         assert_eq!(ack_token(br#"{"token":"next"}"#).as_deref(), Some("next"));
         assert_eq!(ack_token(br#"{"token":null}"#), None);
         assert_eq!(ack_token(b""), None);
@@ -934,7 +979,28 @@ mod tests {
         let raw = String::from_utf8(serde_json::to_vec(&m).unwrap()).unwrap();
         assert_eq!(
             raw,
-            r#"{"mobile_network_type":"unknown","content":"ok","nonce":"3","tts":false,"message_reference":{"message_id":"2","channel_id":"1"},"allowed_mentions":{"parse":["users","roles","everyone"],"replied_user":false},"flags":0}"#
+            r#"{"mobile_network_type":"unknown","content":"ok","nonce":"3","tts":false,"message_reference":{"channel_id":"1","message_id":"2"},"allowed_mentions":{"parse":["users","roles","everyone"],"replied_user":false},"flags":0}"#
+        );
+    }
+
+    #[test]
+    fn frequent_writes_match_the_client_routes() {
+        let uni = ReactionEmoji { id: None, name: Some("👍".into()), animated: false };
+        let custom = ReactionEmoji { id: Some(Snowflake(9)), name: Some("cat".into()), animated: false };
+        assert_eq!(add_reaction_path(Snowflake(1), Snowflake(2), &uni), "/channels/1/messages/2/reactions/%F0%9F%91%8D/@me?location=Message&type=0");
+        assert_eq!(add_reaction_path(Snowflake(1), Snowflake(2), &custom), "/channels/1/messages/2/reactions/cat:9/@me?location=Message&type=0");
+        assert_eq!(remove_reaction_path(Snowflake(1), Snowflake(2), &uni, "@me"), "/channels/1/messages/2/reactions/%F0%9F%91%8D/0/@me?location=Message&burst=false");
+        assert_eq!(remove_reaction_path(Snowflake(1), Snowflake(2), &custom, "3"), "/channels/1/messages/2/reactions/cat:9/0/3?location=Message&burst=false");
+    }
+
+    #[test]
+    fn guild_reply_reference_matches_get_send_message_options_for_reply() {
+        let mut m = CreateMessage::text("ok").reply_to(Snowflake(1), Snowflake(2), true).in_guild(Some(Snowflake(9)));
+        m.nonce = Some("3".into());
+        let raw = String::from_utf8(serde_json::to_vec(&m).unwrap()).unwrap();
+        assert_eq!(
+            raw,
+            r#"{"mobile_network_type":"unknown","content":"ok","nonce":"3","tts":false,"message_reference":{"guild_id":"9","channel_id":"1","message_id":"2"},"flags":0}"#
         );
     }
 

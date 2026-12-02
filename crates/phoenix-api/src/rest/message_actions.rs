@@ -130,7 +130,7 @@ pub fn reactions_path(channel: ChannelId, message: MessageId, emoji: Option<&Rea
     let base = format!("/channels/{channel}/messages/{message}/reactions");
     match emoji {
         Some(e) => {
-            let enc: String = url::form_urlencoded::byte_serialize(e.route_form().as_bytes()).collect();
+            let enc = super::emoji_segment(e);
             format!("{base}/{enc}")
         }
         None => base,
@@ -189,6 +189,6 @@ mod tests {
     fn reaction_paths() {
         assert_eq!(reactions_path(Snowflake(1), Snowflake(2), None), "/channels/1/messages/2/reactions");
         let e = ReactionEmoji { id: Some(Snowflake(9)), name: Some("cat".into()), animated: false };
-        assert_eq!(reactions_path(Snowflake(1), Snowflake(2), Some(&e)), "/channels/1/messages/2/reactions/cat%3A9");
+        assert_eq!(reactions_path(Snowflake(1), Snowflake(2), Some(&e)), "/channels/1/messages/2/reactions/cat:9");
     }
 }

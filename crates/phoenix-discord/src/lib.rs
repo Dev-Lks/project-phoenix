@@ -1266,7 +1266,7 @@ impl Backend for DiscordBackend {
             reset_typing(&s.last_typing, channel.0);
             let mut msg = CreateMessage::text(content);
             if let Some(r) = reply_to {
-                msg = msg.reply_to(sf(channel), sf(r), true);
+                msg = msg.reply_to(sf(channel), sf(r), true).in_guild(s.cache.channel(sf(channel)).and_then(|c| c.guild_id));
             }
             let m = s.rest.send_message(sf(channel), msg).await.map_err(api_err)?;
             s.adapter.lock().mark_read(m.channel_id.0, m.id.0);
@@ -1331,7 +1331,7 @@ impl Backend for DiscordBackend {
             let mut msg = CreateMessage::text(content);
             msg.nonce = Some(nonce.to_string());
             if let Some((r, mention)) = reply {
-                msg = msg.reply_to(sf(channel), sf(r), mention);
+                msg = msg.reply_to(sf(channel), sf(r), mention).in_guild(s.cache.channel(sf(channel)).and_then(|c| c.guild_id));
             }
             let pres: Vec<Option<preupload::Pre>> = files.iter().map(|f| f.pre.and_then(preupload::take)).collect();
             let hero = files.iter().position(|f| f.hero);
@@ -1411,7 +1411,7 @@ impl Backend for DiscordBackend {
             msg.nonce = Some(nonce.to_string());
             msg.flags = Some(vm::FLAG_IS_VOICE_MESSAGE);
             if let Some((r, mention)) = reply {
-                msg = msg.reply_to(sf(channel), sf(r), mention);
+                msg = msg.reply_to(sf(channel), sf(r), mention).in_guild(s.cache.channel(sf(channel)).and_then(|c| c.guild_id));
             }
             let files = vec![phoenix_api::rest::FileUpload {
                 filename: vm::FILENAME.into(),

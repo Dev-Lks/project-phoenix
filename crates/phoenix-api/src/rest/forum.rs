@@ -47,21 +47,9 @@ pub fn forum_post_body(title: &str, content: &str, tags: &[Snowflake]) -> Value 
     })
 }
 
-pub fn forum_post_files_body(title: &str, content: &str, tags: &[Snowflake], files: &[super::FileUpload]) -> Value {
+pub fn forum_post_files_body(title: &str, content: &str, tags: &[Snowflake], files: &[super::FileUpload], slots: &[super::uploads::CloudUpload]) -> Value {
     let mut b = forum_post_body(title, content, tags);
-    b["message"]["attachments"] = Value::Array(
-        files
-            .iter()
-            .enumerate()
-            .map(|(i, f)| {
-                let mut a = json!({ "id": i, "filename": super::upload_name(f) });
-                if let Some(d) = f.description.as_ref().filter(|d| !d.is_empty()) {
-                    a["description"] = json!(d);
-                }
-                a
-            })
-            .collect(),
-    );
+    b["message"]["attachments"] = super::uploads::message_attachments(files, slots);
     b
 }
 
@@ -150,8 +138,8 @@ impl RestClient {
         if files.is_empty() {
             return self.create_forum_post(forum, title, content, tags).await;
         }
-        let payload = forum_post_files_body(title, content, tags, &files);
-        self.call(Method::POST, &format!("/channels/{forum}/threads"), Body::Multipart { payload, files: std::sync::Arc::new(files) }).await
+        let slots = self.upload_files(forum, &files, None, super::uploads::UPLOAD_CHUNK).await?;
+        self.call(Method::POST, &format!("/channels/{forum}/threads"), Body::Json(forum_post_files_body(title, content, tags, &files, &slots))).await
     }
 
     pub async fn vote_poll(&self, channel: ChannelId, message: MessageId, answers: &[u32]) -> Result<()> {
@@ -270,10 +258,13 @@ mod tests {
             super::super::FileUpload { filename: "a.png".into(), ..Default::default() },
             super::super::FileUpload { filename: "b.jpg".into(), spoiler: true, description: Some("alt".into()), ..Default::default() },
         ];
-        let f = forum_post_files_body("T", "", &[], &files);
+        let up = |n: &str| super::super::uploads::CloudUpload { id: String::new(), upload_url: String::new(), upload_filename: n.into() };
+        let f = forum_post_files_body("T", "", &[], &files, &[up("u/a.png"), up("u/b.jpg")]);
         assert_eq!(f["name"], "T");
-        assert_eq!(f["message"]["attachments"][1]["id"], 1);
-        assert_eq!(f["message"]["attachments"][1]["filename"], "SPOILER_b.jpg");
+        assert_eq!(f["message"]["attachments"][1]["id"], "1");
+        assert_eq!(f["message"]["attachments"][1]["filename"], "b.jpg");
+        assert_eq!(f["message"]["attachments"][1]["uploaded_filename"], "u/b.jpg");
+        assert_eq!(f["message"]["attachments"][1]["is_spoiler"], true);
         assert_eq!(f["message"]["attachments"][1]["description"], "alt");
         assert!(f["message"]["attachments"][0].get("description").is_none());
     }

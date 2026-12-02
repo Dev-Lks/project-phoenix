@@ -164,24 +164,68 @@ pub fn announcement_components(content: &str, files: &[FileUpload], hero: usize)
     out
 }
 
-pub fn attachment_slots_body(files: &[FileUpload]) -> Value {
-    let slots: Vec<Value> = files
-        .iter()
-        .enumerate()
-        .map(|(i, f)| {
-            let mut s = json!({
-                "filename": f.filename,
-                "file_size": f.bytes.len(),
-                "id": i.to_string(),
-                "is_clip": false,
-            });
-            if let Some(ct) = content_type(f) {
-                s["original_content_type"] = json!(ct);
-            }
-            s
-        })
-        .collect();
-    json!({ "files": slots })
+pub const SLOT_ORDER: &[&str] = &[
+    "filename",
+    "file_size",
+    "id",
+    "is_clip",
+    "title",
+    "application_id",
+    "clip_created_at",
+    "clip_participant_ids",
+    "clip_remote_id",
+    "clip_events_timeline",
+    "clip_sync_timestamp",
+    "original_content_type",
+];
+
+pub const ATTACHMENT_ORDER: &[&str] = &[
+    "id",
+    "description",
+    "filename",
+    "uploaded_filename",
+    "is_spoiler",
+    "duration_secs",
+    "waveform",
+    "is_thumbnail",
+    "is_clip",
+    "title",
+    "application_id",
+    "clip_created_at",
+    "clip_participant_ids",
+    "clip_remote_id",
+    "clip_events_timeline",
+    "clip_sync_timestamp",
+    "original_content_type",
+];
+
+static SLOT_IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn next_slot_id() -> String {
+    (SLOT_IDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1).to_string()
+}
+
+pub fn attachment_slot(f: &FileUpload, id: &str) -> Value {
+    let mut s = json!({
+        "filename": f.filename,
+        "file_size": f.bytes.len(),
+        "id": id,
+        "is_clip": false,
+    });
+    if let Some(ct) = content_type(f) {
+        s["original_content_type"] = json!(ct);
+    }
+    s
+}
+
+pub fn attachment_slot_bytes(slot: &Value) -> Vec<u8> {
+    let files = [super::OrderedJson(slot, SLOT_ORDER)];
+    serde_json::to_vec(&SlotBody { files: &files }).unwrap_or_default()
+}
+
+#[derive(serde::Serialize)]
+struct SlotBody<'a> {
+    files: &'a [super::OrderedJson<'a>],
 }
 
 pub fn message_attachments(files: &[FileUpload], uploaded: &[CloudUpload]) -> Value {
@@ -217,19 +261,6 @@ pub fn message_attachments(files: &[FileUpload], uploaded: &[CloudUpload]) -> Va
     )
 }
 
-pub fn chunk_ranges(len: usize, chunk: usize) -> Vec<Option<(usize, usize, String)>> {
-    if len <= chunk || chunk == 0 {
-        return vec![None];
-    }
-    (0..len)
-        .step_by(chunk)
-        .map(|start| {
-            let end = (start + chunk).min(len) - 1;
-            Some((start, end, format!("bytes {start}-{end}/{len}")))
-        })
-        .collect()
-}
-
 pub fn upload_url_allowed(url: &str, base: &str) -> bool {
     let Ok(u) = url::Url::parse(url) else { return false };
     if u.scheme() == "https"
@@ -255,14 +286,14 @@ impl RestClient {
         struct Resp {
             attachments: Vec<CloudUpload>,
         }
-        let r: Resp = self
-            .call(Method::POST, &format!("/channels/{channel}/attachments"), Body::Json(attachment_slots_body(files)))
-            .await?;
         let mut out = Vec::with_capacity(files.len());
-        for (i, _) in files.iter().enumerate() {
-            let id = i.to_string();
-            let slot = r.attachments.iter().find(|a| a.id == id).or_else(|| r.attachments.get(i));
-            out.push(slot.cloned().ok_or_else(|| Error::Protocol(format!("no upload slot for attachment {i}")))?);
+        for (i, f) in files.iter().enumerate() {
+            let slot = attachment_slot(f, &next_slot_id());
+            let bytes = attachment_slot_bytes(&slot);
+            let r: Resp = self
+                .call(Method::POST, &format!("/channels/{channel}/attachments"), Body::Ordered(json!({ "files": [slot] }), bytes))
+                .await?;
+            out.push(r.attachments.into_iter().next().ok_or_else(|| Error::Protocol(format!("no upload slot for attachment {i}")))?);
         }
         Ok(out)
     }
@@ -271,38 +302,61 @@ impl RestClient {
         if !upload_url_allowed(url, &self.inner.base) {
             return Err(Error::Protocol("upload URL outside Cloud Storage".into()));
         }
+        if let Some(e) = crate::offline::refusal(&reqwest::Method::PUT, "/attachments/upload") {
+            return Err(e);
+        }
         let http = reqwest::Client::builder()
             .user_agent(self.inner.props.user_agent())
             .use_rustls_tls()
             .redirect(reqwest::redirect::Policy::none())
             .build()?;
-        for range in chunk_ranges(bytes.len(), chunk) {
-            let (part, header) = match &range {
-                None => (bytes, None),
-                Some((s, e, h)) => (&bytes[*s..=*e], Some(h.clone())),
-            };
-            let mut req = http
-                .put(url)
-                .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
-                .header(reqwest::header::CONTENT_LENGTH, part.len())
-                .body(part.to_vec());
-            if let Some(h) = header {
-                req = req.header(reqwest::header::CONTENT_RANGE, h);
+        let chunk = chunk.clamp(1, bytes.len().max(1));
+        let parts: Vec<Vec<u8>> = bytes.chunks(chunk).map(<[u8]>::to_vec).collect();
+        let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<u64>();
+        let flag = cancelled.clone();
+        let mut sent = 0u64;
+        let stream = futures_util::stream::iter(parts.into_iter().map(move |p| {
+            if flag.load(std::sync::atomic::Ordering::Relaxed) {
+                return Err(std::io::Error::other(UPLOAD_CANCELLED));
             }
-            if let Some(e) = crate::offline::refusal(&reqwest::Method::PUT, "/attachments/upload") {
-                return Err(e);
+            sent += p.len() as u64;
+            let _ = tx.send(sent);
+            Ok(p)
+        }));
+        let req = http
+            .put(url)
+            .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
+            .header(reqwest::header::CONTENT_LENGTH, bytes.len())
+            .body(reqwest::Body::wrap_stream(stream))
+            .send();
+        tokio::pin!(req);
+        let resp = loop {
+            tokio::select! {
+                r = &mut req => break r,
+                Some(n) = rx.recv() => {
+                    if n < bytes.len() as u64 && !on_sent(n) {
+                        cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
+                }
             }
-            let resp = req.send().await?;
-            let status = resp.status();
-            let last = range.as_ref().is_none_or(|(_, e, _)| e + 1 == bytes.len());
-            let ok = status.is_success() || (status.as_u16() == 308 && !last);
-            if !ok {
-                let body = resp.bytes().await.unwrap_or_default();
-                return Err(put_error(status, &body));
+        };
+        while let Ok(n) = rx.try_recv() {
+            if n < bytes.len() as u64 && !on_sent(n) {
+                cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
             }
-            if !on_sent(range.as_ref().map_or(bytes.len(), |(_, e, _)| e + 1) as u64) {
-                return Err(Error::Protocol(UPLOAD_CANCELLED.into()));
-            }
+        }
+        if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(Error::Protocol(UPLOAD_CANCELLED.into()));
+        }
+        let resp = resp?;
+        let status = resp.status();
+        if !status.is_success() {
+            let body = resp.bytes().await.unwrap_or_default();
+            return Err(put_error(status, &body));
+        }
+        if !on_sent(bytes.len() as u64) {
+            return Err(Error::Protocol(UPLOAD_CANCELLED.into()));
         }
         Ok(())
     }
@@ -415,13 +469,30 @@ mod tests {
 
     #[test]
     fn slots_body_matches_the_client() {
-        let b = attachment_slots_body(&[file("shot.png", 667), file("notes.bin", 3)]);
+        let slot = attachment_slot(&file("shot.png", 667), "3");
         assert_eq!(
-            b,
-            json!({"files":[
-                {"filename":"shot.png","file_size":667,"id":"0","is_clip":false,"original_content_type":"image/png"},
-                {"filename":"notes.bin","file_size":3,"id":"1","is_clip":false}
-            ]})
+            String::from_utf8(attachment_slot_bytes(&slot)).unwrap(),
+            r#"{"files":[{"filename":"shot.png","file_size":667,"id":"3","is_clip":false,"original_content_type":"image/png"}]}"#
+        );
+        let other = attachment_slot(&file("notes.bin", 3), "4");
+        assert_eq!(String::from_utf8(attachment_slot_bytes(&other)).unwrap(), r#"{"files":[{"filename":"notes.bin","file_size":3,"id":"4","is_clip":false}]}"#);
+        let a: u64 = next_slot_id().parse().unwrap();
+        let b: u64 = next_slot_id().parse().unwrap();
+        assert!(a >= 1 && b > a);
+    }
+
+    #[test]
+    fn message_attachment_keys_follow_the_client_order() {
+        let mut a = file("cat.png", 10);
+        a.spoiler = true;
+        a.description = Some("alt".into());
+        let up = CloudUpload { id: String::new(), upload_url: String::new(), upload_filename: "u/cat.png".into() };
+        let mut m = CreateMessage::text("hi");
+        m.nonce = Some("5".into());
+        m.attachments = message_attachments(&[a], &[up]).as_array().cloned().unwrap();
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&m).unwrap()).unwrap(),
+            r#"{"mobile_network_type":"unknown","content":"hi","nonce":"5","tts":false,"flags":0,"attachments":[{"id":"0","description":"alt","filename":"cat.png","uploaded_filename":"u/cat.png","is_spoiler":true,"original_content_type":"image/png"}]}"#
         );
     }
 
@@ -471,21 +542,11 @@ mod tests {
     #[test]
     fn adaptive_chunks_move_the_bar_under_4_mib() {
         assert_eq!(adaptive_chunk(100), 256 << 10);
-        assert_eq!(chunk_ranges(100 << 10, adaptive_chunk(100 << 10)).len(), 1);
-        assert_eq!(chunk_ranges(1 << 20, adaptive_chunk(1 << 20)).len(), 4);
-        assert_eq!(chunk_ranges(4 << 20, adaptive_chunk(4 << 20)).len(), 16);
+        assert_eq!(usize::div_ceil(100 << 10, adaptive_chunk(100 << 10)), 1);
+        assert_eq!(usize::div_ceil(1 << 20, adaptive_chunk(1 << 20)), 4);
+        assert_eq!(usize::div_ceil(4 << 20, adaptive_chunk(4 << 20)), 16);
         assert_eq!(adaptive_chunk(100 << 20), UPLOAD_CHUNK);
         assert_eq!(adaptive_chunk(10 << 20) % (256 << 10), 0);
-    }
-
-    #[test]
-    fn chunking() {
-        assert_eq!(chunk_ranges(10, 16), vec![None]);
-        assert_eq!(chunk_ranges(16, 16), vec![None]);
-        let r = chunk_ranges(40, 16);
-        assert_eq!(r.len(), 3);
-        assert_eq!(r[0].as_ref().unwrap().2, "bytes 0-15/40");
-        assert_eq!(r[2].as_ref().unwrap().2, "bytes 32-39/40");
     }
 
     #[test]
@@ -536,11 +597,10 @@ mod tests {
                 r#"{{"attachments":[{{"id":0,"upload_url":"http://{addr}/up/abc/pic.png?sig=x","upload_filename":"abc/pic.png"}}]}}"#
             );
             let a = serve_one(&listener, "200 OK", "", &slots).await;
-            let p1 = serve_one(&listener, "308 Resume Incomplete", "range: bytes=0-15\r\n", "").await;
-            let p2 = serve_one(&listener, "200 OK", "", "").await;
+            let p = serve_one(&listener, "200 OK", "", "").await;
             let msg = r#"{"id":"99","channel_id":"7","content":"hi","author":{"id":"1","username":"me"},"timestamp":"2026-11-24T15:00:00+00:00","attachments":[]}"#;
             let m = serve_one(&listener, "200 OK", "", msg).await;
-            vec![a, p1, p2, m]
+            vec![a, p, m]
         });
         let rest = RestClient::with_base(Some("test-token".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
         let seen = Arc::new(parking_lot::Mutex::new(Vec::new()));
@@ -560,21 +620,21 @@ mod tests {
         assert!(head.starts_with("POST /channels/7/attachments "), "{head}");
         assert!(head.to_ascii_lowercase().contains("authorization: test-token"));
         let v: Value = serde_json::from_slice(body).unwrap();
+        assert_eq!(v["files"].as_array().unwrap().len(), 1);
         assert_eq!(v["files"][0]["file_size"], 20);
         assert_eq!(v["files"][0]["original_content_type"], "image/png");
 
-        for (i, range) in [(1, "bytes 0-15/20"), (2, "bytes 16-19/20")] {
-            let (head, body) = &reqs[i];
-            let lower = head.to_ascii_lowercase();
-            assert!(head.starts_with("PUT /up/abc/pic.png?sig=x "), "{head}");
-            assert!(lower.contains("content-type: application/octet-stream"));
-            assert!(lower.contains(&format!("content-range: {range}")), "{head}");
-            assert!(!lower.contains("authorization"), "the PUT must not carry the token");
-            assert!(!lower.contains("x-super-properties"));
-            assert_eq!(body.len(), if i == 1 { 16 } else { 4 });
-        }
+        let (head, body) = &reqs[1];
+        let lower = head.to_ascii_lowercase();
+        assert!(head.starts_with("PUT /up/abc/pic.png?sig=x "), "{head}");
+        assert!(lower.contains("content-type: application/octet-stream"));
+        assert!(lower.contains("content-length: 20"), "{head}");
+        assert!(!lower.contains("content-range"), "the client sends one PUT without a range");
+        assert!(!lower.contains("authorization"), "the PUT must not carry the token");
+        assert!(!lower.contains("x-super-properties"));
+        assert_eq!(body.len(), 20);
 
-        let (head, body) = &reqs[3];
+        let (head, body) = &reqs[2];
         assert!(head.starts_with("POST /channels/7/messages "), "{head}");
         assert!(head.to_ascii_lowercase().contains("content-type: application/json"));
         let v: Value = serde_json::from_slice(body).unwrap();
@@ -585,6 +645,31 @@ mod tests {
             json!([{"id":"0","filename":"pic.png","uploaded_filename":"abc/pic.png","original_content_type":"image/png","is_spoiler":true}])
         );
         assert_eq!(*seen.lock(), vec![(0, 20), (16, 20), (20, 20)]);
+        assert!(std::str::from_utf8(body).unwrap().contains(r#""attachments":[{"id":"0","filename":"pic.png","uploaded_filename":"abc/pic.png","is_spoiler":true,"original_content_type":"image/png"}]"#));
+    }
+
+    #[tokio::test]
+    async fn typing_and_delete_match_the_client_requests() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let t = serve_one(&listener, "204 No Content", "", "").await;
+            let d = serve_one(&listener, "204 No Content", "", "").await;
+            vec![t, d]
+        });
+        let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
+        rest.trigger_typing(Snowflake(7)).await.unwrap();
+        rest.delete_message(Snowflake(7), Snowflake(8)).await.unwrap();
+        let reqs = server.await.unwrap();
+        let (head, body) = &reqs[0];
+        let lower = head.to_ascii_lowercase();
+        assert!(head.starts_with("POST /channels/7/typing "), "{head}");
+        assert!(lower.contains("content-length: 0"), "{head}");
+        assert!(!lower.contains("content-type"), "{head}");
+        assert!(body.is_empty());
+        let (head, _) = &reqs[1];
+        assert!(head.starts_with("DELETE /channels/7/messages/8 "), "{head}");
+        assert!(!head.to_ascii_lowercase().contains("content-type"), "{head}");
     }
 
     #[tokio::test]
@@ -610,7 +695,10 @@ mod tests {
         let server = tokio::spawn(async move {
             let slots = format!(r#"{{"attachments":[{{"id":"0","upload_url":"http://{addr}/up/x","upload_filename":"x"}}]}}"#);
             serve_one(&listener, "200 OK", "", &slots).await;
-            serve_one(&listener, "308 Resume Incomplete", "", "").await;
+            let (mut sock, _) = listener.accept().await.unwrap();
+            let mut sink = Vec::new();
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(2), sock.read_to_end(&mut sink)).await;
+            drop(sock);
             tokio::time::timeout(std::time::Duration::from_millis(300), listener.accept()).await.is_err()
         });
         let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
