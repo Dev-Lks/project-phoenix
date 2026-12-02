@@ -6971,9 +6971,11 @@ dependencies = [
  "phoenix-members-ui",
  "phoenix-modals-ui",
  "phoenix-model",
+ "phoenix-shop-ui",
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
+ "phoenix-voice-ui",
  "serde_json",
 ]
 

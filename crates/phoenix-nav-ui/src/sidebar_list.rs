@@ -11,7 +11,9 @@ pub trait SidebarListHost: SidebarHost + phoenix_host::SharedHost + phoenix_back
     fn view_as_active(guild: Id) -> bool;
     fn favorites_rows(&mut self) -> Vec<SidebarRow>;
     fn apply_pins(rows: &mut Vec<SidebarRow>);
-    fn voice_names_hidden(channel: Id) -> bool;
+    fn voice_names_hidden(channel: Id) -> bool {
+        phoenix_voice_ui::voice_row::names_hidden(channel)
+    }
     fn hidden_voice_channel(&self, user: Id) -> Option<Id>;
     fn discovery_sidebar(cx: &mut Context<Self>) -> Option<AnyElement>;
     fn ensure_home_quests(&self, cx: &mut Context<Self>);

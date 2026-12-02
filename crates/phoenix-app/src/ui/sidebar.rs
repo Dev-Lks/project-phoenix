@@ -15,7 +15,6 @@ pub use phoenix_nav_ui::channel_list::*;
 pub use phoenix_nav_ui::sidebar_view::{panels, sync_prompt};
 pub use phoenix_nav_ui::sidebar_list::{build_rows, render, thread_unread, voice_sort_key, voice_user_name};
 
-
 pub use phoenix_nav_ui::channel_row_parts::{channel_row_parts, is_rules_channel};
 
 impl phoenix_nav_ui::channel_row_parts::ChannelRowHost for PhoenixApp {
@@ -168,10 +167,6 @@ pub fn self_audio_controls(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> im
 }
 
 impl phoenix_nav_ui::sidebar_view::SidebarHost for PhoenixApp {
-    fn favorites_view(&self) -> bool {
-        self.side.favorites_view
-    }
-
     fn open_favorites_add(pos: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
         crate::ui::nav_menus::open(crate::ui::nav_menus::Target::FavoritesAdd, pos, window)
     }
@@ -186,10 +181,6 @@ impl phoenix_nav_ui::sidebar_view::SidebarHost for PhoenixApp {
 
     fn guild_channel_ids(&self, guild: Id) -> Vec<Id> {
         self.guild_channels.get(&guild).cloned().unwrap_or_default()
-    }
-
-    fn favorites_guild() -> Id {
-        crate::ui::favorites::GUILD
     }
 
     fn batch_channel_update(&mut self, guild: Id, body: serde_json::Value, cx: &mut Context<Self>) {
@@ -224,18 +215,6 @@ impl phoenix_nav_ui::sidebar_view::SidebarHost for PhoenixApp {
         crate::ui::community::open(self, guild, cx)
     }
 
-    fn quest_probe() -> AnyElement {
-        crate::ui::quest_bar::host_probe()
-    }
-
-    fn quest_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        crate::ui::quest_bar::render(self, cx)
-    }
-
-    fn quest_overlay(&self, bottom: f32, inset: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
-        crate::ui::quest_bar::overlay(self, bottom, inset, cx)
-    }
-
     fn voice_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.vc.voice_channel.is_some().then(|| crate::ui::voice_panel::voice_panel(self, cx).into_any_element())
     }
@@ -260,10 +239,6 @@ impl phoenix_nav_ui::sidebar_list::SidebarListHost for PhoenixApp {
 
     fn apply_pins(rows: &mut Vec<SidebarRow>) {
         crate::actions::pins::apply(rows)
-    }
-
-    fn voice_names_hidden(channel: Id) -> bool {
-        crate::ui::voice_row::names_hidden(channel)
     }
 
     fn hidden_voice_channel(&self, user: Id) -> Option<Id> {

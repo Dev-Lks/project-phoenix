@@ -14,13 +14,17 @@ use crate::{
     rail_host::RailHost,
 };
 
-pub trait SidebarHost: RailHost {
-    fn favorites_view(&self) -> bool;
+pub trait SidebarHost: RailHost + phoenix_shop_ui::host::QuestHost {
+    fn favorites_view(&self) -> bool {
+        self.side().favorites_view
+    }
     fn open_favorites_add(pos: Point<Pixels>, window: &mut Window);
     fn open_boost_bar_menu(guild: Id, pos: Point<Pixels>, window: &mut Window);
     fn open_boost_layer(guild: Id);
     fn guild_channel_ids(&self, guild: Id) -> Vec<Id>;
-    fn favorites_guild() -> Id;
+    fn favorites_guild() -> Id {
+        crate::favorites::GUILD
+    }
     fn batch_channel_update(&mut self, guild: Id, body: serde_json::Value, cx: &mut Context<Self>);
     fn is_admin(&self, guild: Id) -> bool;
     fn has_guide(features: &[String]) -> bool;
@@ -29,9 +33,15 @@ pub trait SidebarHost: RailHost {
     fn open_guide(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_events(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_community(&mut self, guild: Id, cx: &mut Context<Self>);
-    fn quest_probe() -> AnyElement;
-    fn quest_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement>;
-    fn quest_overlay(&self, bottom: f32, inset: f32, cx: &mut Context<Self>) -> Option<AnyElement>;
+    fn quest_probe() -> AnyElement {
+        phoenix_shop_ui::quest_bar::host_probe()
+    }
+    fn quest_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        phoenix_shop_ui::quest_bar::render(self, cx)
+    }
+    fn quest_overlay(&self, bottom: f32, inset: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
+        phoenix_shop_ui::quest_bar::overlay(self, bottom, inset, cx)
+    }
     fn voice_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement>;
     fn clips_activity(&self, cx: &mut Context<Self>) -> Option<AnyElement>;
 }
