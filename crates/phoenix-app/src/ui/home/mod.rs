@@ -13,7 +13,7 @@ use crate::{
     app::PhoenixApp,
     backend::BackendError,
     model::Id,
-    ui::home::data::{HomeView, NavEvent, NavPrefs, NavReply, NavRequest, Overlay},
+    ui::home::data::{HomeView, NavEvent, NavReply, NavRequest, Overlay},
 };
 
 pub fn main_pane(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
@@ -130,49 +130,21 @@ impl PhoenixApp {
             return;
         }
         self.nav.prefs_loaded = true;
-        let p = crate::ui::home::data::load_prefs();
-        for (g, c) in p.last_channel {
-            self.sel.last_channel.insert(g.map(Id), Id(c));
-        }
-        self.nav.scroll_positions.extend(p.scroll_positions);
-        self.side.collapsed.extend(p.collapsed.into_iter().map(Id));
-        self.nav.expanded_folders.extend(p.folders);
-        self.nav.hide_muted.extend(p.hide_muted.into_iter().map(Id));
-        self.nav.switcher_history = p.history.into_iter().map(Id).take(crate::ui::switcher::HISTORY).collect();
+        phoenix_home_ui::nav::apply_prefs(crate::ui::home::data::load_prefs(), &mut self.sel, &mut self.side, &mut self.nav, crate::ui::switcher::HISTORY);
     }
 
     pub fn nav_home_target(&mut self, guild: Option<Id>, has_target: bool) {
-        self.nav.guild_menu = false;
-        if guild.is_none() {
-            self.nav.home = if has_target { HomeView::Dm } else { HomeView::Friends };
-        }
+        self.nav.home_target(guild, has_target);
     }
 
     pub fn nav_channel_selected(&mut self, guild: Option<Id>) {
-        if guild.is_none() {
-            self.nav.home = HomeView::Dm;
-        }
+        self.nav.channel_selected(guild);
         self.save_nav_prefs();
     }
 
     pub fn save_nav_prefs(&self) {
-        let mut last: Vec<(Option<u64>, u64)> = self
-            .sel.last_channel
-            .iter()
-            .filter(|(g, _)| g.is_none_or(|g| self.guilds.iter().any(|x| x.id == g)))
-            .map(|(g, c)| (g.map(|g| g.0), c.0))
-            .collect();
-        last.sort();
-        let mut collapsed: Vec<u64> = self.side.collapsed.iter().map(|i| i.0).collect();
-        collapsed.sort();
-        let mut folders: Vec<u64> = self.nav.expanded_folders.iter().copied().collect();
-        folders.sort();
-        let mut hide: Vec<u64> = self.nav.hide_muted.iter().map(|i| i.0).collect();
-        hide.sort();
-        let history = self.nav.switcher_history.iter().map(|i| i.0).collect();
-        let mut scroll_positions: Vec<_> = self.nav.scroll_positions.iter().map(|(channel, position)| (*channel, *position)).collect();
-        scroll_positions.sort_by_key(|(channel, _)| *channel);
-        crate::ui::home::data::store_prefs(&NavPrefs { last_channel: last, scroll_positions, collapsed, folders, hide_muted: hide, history });
+        let prefs = phoenix_home_ui::nav::collect_prefs(&self.sel, &self.side, &self.nav, |g| self.guilds.iter().any(|x| x.id == g));
+        crate::ui::home::data::store_prefs(&prefs);
     }
 
     pub fn toggle_category_saved(&mut self, id: Id, cx: &mut Context<Self>) {
@@ -205,9 +177,7 @@ impl PhoenixApp {
     }
 
     pub fn toggle_folder(&mut self, folder: u64, cx: &mut Context<Self>) {
-        if !self.nav.expanded_folders.remove(&folder) {
-            self.nav.expanded_folders.insert(folder);
-        }
+        self.nav.toggle_folder(folder);
         self.save_nav_prefs();
         cx.notify();
     }
@@ -253,12 +223,8 @@ impl PhoenixApp {
     }
 
     pub fn place_dm(&mut self, id: Id) {
-        self.dms.retain(|d| *d != id);
         let backend = &self.backend;
-        let key = |d: Id| backend.channel_last_message(d).unwrap_or(d).0;
-        let own = key(id);
-        let at = self.dms.iter().position(|d| key(*d) < own).unwrap_or(self.dms.len());
-        self.dms.insert(at, id);
+        phoenix_home_ui::nav::place_dm(&mut self.dms, id, |d| backend.channel_last_message(d).unwrap_or(d).0);
     }
 
     pub fn close_dm(&mut self, id: Id, cx: &mut Context<Self>) {
@@ -271,22 +237,12 @@ impl PhoenixApp {
     }
 
     pub fn show_overlay(&mut self, ov: Overlay, cx: &mut Context<Self>) {
-        self.nav.guild_menu = false;
-        self.nav.invite_friend_search = None;
-        self.nav.invite_friend_search_sub = None;
-        self.nav.overlay = Some(ov);
+        self.nav.open_overlay(ov);
         cx.notify();
     }
 
     pub fn close_overlay(&mut self, cx: &mut Context<Self>) {
-        self.nav.overlay = None;
-        self.nav.invite_friend_search = None;
-        self.nav.invite_friend_search_sub = None;
-        self.nav.invite_input = None;
-        self.nav.invite_preview = None;
-        self.nav.invite_code = None;
-        self.nav.subs.clear();
-        self.nav.busy = false;
+        self.nav.clear_overlay();
         cx.notify();
     }
 
