@@ -12,7 +12,7 @@ use phoenix_desktop::shortcut_nav as nav;
 
 use crate::{
     app::{CONTEXT, PhoenixApp},
-    model::{ChannelKind, Id},
+    model::Id,
     ui,
 };
 
@@ -81,8 +81,20 @@ impl phoenix_desktop::shortcut_nav::ShortcutNavHost for PhoenixApp {
         self.guild_channels.get(&guild).map_or(&[], Vec::as_slice)
     }
 
-    fn nav_sidebar_rows(&self) -> &[crate::app::SidebarRow] {
-        &self.lists.sidebar_rows
+    fn nav_side(&self) -> &phoenix_backend::state::side::SideState {
+        &self.side
+    }
+
+    fn nav_side_mut(&mut self) -> &mut phoenix_backend::state::side::SideState {
+        &mut self.side
+    }
+
+    fn nav_rebuild_sidebar(&mut self) {
+        self.rebuild_sidebar();
+    }
+
+    fn nav_save_prefs(&mut self) {
+        self.save_nav_prefs();
     }
 }
 
@@ -94,40 +106,6 @@ impl PhoenixApp {
     fn page(&mut self, up: bool, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let reduced = ui::settings::effects::reduced_motion();
         ui::chat::page_scroll::page(&self.lists.message_list, up, cx.entity_id(), window, reduced);
-    }
-
-    fn toggle_all_categories(&mut self, cx: &mut Context<Self>) {
-        let Some(g) = self.sel.guild else { return };
-        let cats: Vec<Id> = self
-            .guild_channels
-            .get(&g)
-            .into_iter()
-            .flatten()
-            .copied()
-            .filter(|c| self.channels.get(c).is_some_and(|c| c.kind == ChannelKind::Category))
-            .collect();
-        if collapse_all_target(&cats, &self.side.collapsed) {
-            self.side.collapsed.extend(cats);
-        } else {
-            for c in &cats {
-                self.side.collapsed.remove(c);
-            }
-        }
-        self.rebuild_sidebar();
-        self.save_nav_prefs();
-        cx.notify();
-    }
-
-    fn jump_to_voice_guild(&mut self, cx: &mut Context<Self>) {
-        let Some(v) = self.vc.voice_channel else { return };
-        let guild = self.channels.get(&v).and_then(|c| c.guild);
-        if self.sel.guild != guild || self.side.favorites_view {
-            self.select_guild(guild, cx);
-        }
-        if let Some(ix) = self.lists.sidebar_rows.iter().position(|r| matches!(r, crate::app::SidebarRow::Channel(id) if *id == v)) {
-            self.lists.sidebar_list.scroll_to_reveal_item(ix + 1);
-        }
-        cx.notify();
     }
 }
 
@@ -256,8 +234,8 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
         a.escape_stack(w, cx);
         cx.notify();
     }))
-    .on_action(cx.listener(|a, _: &ToggleAllCategories, _, cx| a.toggle_all_categories(cx)))
-    .on_action(cx.listener(|a, _: &JumpToVoiceGuild, _, cx| a.jump_to_voice_guild(cx)))
+    .on_action(cx.listener(|a, _: &ToggleAllCategories, _, cx| nav::toggle_all_categories(a, cx)))
+    .on_action(cx.listener(|a, _: &JumpToVoiceGuild, _, cx| nav::jump_to_voice_guild(a, cx)))
 }
 
 pub fn render_help(_app: &PhoenixApp, window: &mut gpui::Window, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
@@ -284,10 +262,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn support_goes_to_the_channel_only_for_members() {
-        assert!(support_is_joined([Id(1), SUPPORT_GUILD].into_iter()));
-        assert!(!support_is_joined([Id(1), Id(2)].into_iter()));
-        assert!(!support_is_joined(std::iter::empty()));
+    fn support_invite_code_parses() {
         assert_eq!(crate::ui::home::data::invite_code(SUPPORT_INVITE).as_deref(), Some("uF3wtckHkN"));
     }
 

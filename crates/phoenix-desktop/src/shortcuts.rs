@@ -417,6 +417,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn support_goes_to_the_channel_only_for_members() {
+        assert!(support_is_joined([Id(1), SUPPORT_GUILD].into_iter()));
+        assert!(!support_is_joined([Id(1), Id(2)].into_iter()));
+        assert!(!support_is_joined(std::iter::empty()));
+    }
+
+    #[test]
     fn zoom_steps_follow_the_client() {
         assert_eq!(zoom_step(100, 1), 110);
         assert_eq!(zoom_step(100, -1), 90);

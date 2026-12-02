@@ -1,5 +1,6 @@
 use gpui::{ClipboardItem, Context};
 use phoenix_backend::state::lists::SidebarRow;
+use phoenix_backend::state::side::SideState;
 use phoenix_model::{Channel, ChannelKind, Id};
 
 use crate::deeplink::route::DeepLinkHost;
@@ -12,7 +13,13 @@ pub trait ShortcutNavHost: DeepLinkHost {
     fn nav_guild_ids(&self) -> Vec<Id>;
     fn nav_folders(&self) -> Vec<Vec<Id>>;
     fn nav_guild_channels(&self, guild: Id) -> &[Id];
-    fn nav_sidebar_rows(&self) -> &[SidebarRow];
+    fn nav_sidebar_rows(&self) -> &[SidebarRow] {
+        &self.sidebar_lists().sidebar_rows
+    }
+    fn nav_side(&self) -> &SideState;
+    fn nav_side_mut(&mut self) -> &mut SideState;
+    fn nav_rebuild_sidebar(&mut self);
+    fn nav_save_prefs(&mut self);
 }
 
 fn texty(kind: ChannelKind) -> bool {
@@ -100,4 +107,31 @@ pub fn copy_channel_link<H: ShortcutNavHost>(app: &H, cx: &mut Context<H>) {
     let Some(ch) = app.sel().channel else { return };
     let guild = app.nav_channel(ch).and_then(|c| c.guild).map_or("@me".to_string(), |g| g.0.to_string());
     cx.write_to_clipboard(ClipboardItem::new_string(format!("https://discord.com/channels/{guild}/{}", ch.0)));
+}
+
+pub fn toggle_all_categories<H: ShortcutNavHost>(app: &mut H, cx: &mut Context<H>) {
+    let Some(g) = app.sel().guild else { return };
+    let cats: Vec<Id> = app.nav_guild_channels(g).iter().copied().filter(|c| app.nav_channel(*c).is_some_and(|c| c.kind == ChannelKind::Category)).collect();
+    if crate::shortcuts::collapse_all_target(&cats, &app.nav_side().collapsed) {
+        app.nav_side_mut().collapsed.extend(cats);
+    } else {
+        for c in &cats {
+            app.nav_side_mut().collapsed.remove(c);
+        }
+    }
+    app.nav_rebuild_sidebar();
+    app.nav_save_prefs();
+    cx.notify();
+}
+
+pub fn jump_to_voice_guild<H: ShortcutNavHost>(app: &mut H, cx: &mut Context<H>) {
+    let Some(v) = app.vc().voice_channel else { return };
+    let guild = app.nav_channel(v).and_then(|c| c.guild);
+    if app.sel().guild != guild || app.nav_side().favorites_view {
+        app.select_guild(guild, cx);
+    }
+    if let Some(ix) = app.nav_sidebar_rows().iter().position(|r| matches!(r, SidebarRow::Channel(id) if *id == v)) {
+        app.sidebar_lists().sidebar_list.scroll_to_reveal_item(ix + 1);
+    }
+    cx.notify();
 }
