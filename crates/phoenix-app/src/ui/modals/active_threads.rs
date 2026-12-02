@@ -28,7 +28,7 @@ impl ActiveThreadsHost for PhoenixApp {
     }
 
     fn thread_browser_row(&self, thread: &Channel, parent: Option<SharedString>) -> gpui::Stateful<gpui::Div> {
-        crate::ui::inbox::thread_browser_row(self, thread, parent)
+        phoenix_inbox_ui::threads_view::thread_browser_row(self, thread, parent)
     }
 
     fn open_active_thread(&mut self, thread: Id, cx: &mut Context<Self>) {

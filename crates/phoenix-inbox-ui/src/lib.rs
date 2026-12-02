@@ -9,3 +9,4 @@ pub mod moderation;
 pub mod parts;
 pub mod pins;
 pub mod state;
+pub mod threads_view;

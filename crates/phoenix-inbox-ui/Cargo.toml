@@ -13,6 +13,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 gpui = { package = "gpui-pre", version = "=0.3.12" }
 gpui-component = "0.10.0"
 phoenix-backend = { path = "../phoenix-backend" }
+phoenix-home-ui = { path = "../phoenix-home-ui" }
 phoenix-host = { path = "../phoenix-host" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-model = { path = "../phoenix-model" }
