@@ -2,7 +2,6 @@ use std::os::fd::OwnedFd;
 
 use ashpd::desktop::PersistMode;
 use ashpd::desktop::screencast::{CursorMode, Screencast, SelectSourcesOptions, SourceType};
-use ashpd::enumflags2::BitFlags;
 use tokio::sync::oneshot;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,16 +68,16 @@ async fn open(kind: Kind) -> ashpd::Result<Opened> {
     }
     let proxy = Screencast::with_connection(conn).await?;
     let session = proxy.create_session(Default::default()).await?;
-    let types: BitFlags<SourceType> = match kind {
-        Kind::Screen => SourceType::Monitor.into(),
-        Kind::Window => SourceType::Window.into(),
-        Kind::Any => SourceType::Monitor | SourceType::Window,
+    let types = match kind {
+        Kind::Screen => SourceType::MONITOR,
+        Kind::Window => SourceType::WINDOW,
+        Kind::Any => SourceType::MONITOR | SourceType::WINDOW,
     };
     proxy
         .select_sources(
             &session,
             SelectSourcesOptions::default()
-                .set_cursor_mode(CursorMode::Embedded)
+                .set_cursor_mode(CursorMode::EMBEDDED)
                 .set_sources(types)
                 .set_multiple(false)
                 .set_persist_mode(PersistMode::DoNot),
