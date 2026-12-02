@@ -4,7 +4,7 @@ use gpui::{App, AnyElement, Context, FontWeight, ObjectFit, ParentElement, Share
 use phoenix_backend::{backend::Backend, types::pickers::{GifHome, GifItem}};
 use phoenix_host::AppHost;
 use phoenix_theme::{c, generated::idx, tok};
-use phoenix_ui_kit::scrollbar::{self, Bar};
+use phoenix_ui_kit::{scrollbar::{self, Bar}, tag::Tag as _};
 
 use crate::parts::empty_state;
 
@@ -208,6 +208,7 @@ pub fn render_body(props: GifBody, cx: &App) -> AnyElement {
     scrollbar::host(Bar::ThinFade)
         .size_full()
         .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
+        .tag(|| "gif-grid".into())
         .child(div().id("gif-scroll").size_full().overflow_y_scroll().track_scroll(&scrollbar::handle("gif-scroll")).p(px(PAD)).child(content))
         .children(scrollbar::bar_for("gif-scroll", Bar::ThinFade))
         .into_any_element()

@@ -3,7 +3,7 @@ use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedSt
 use phoenix_host::AppHost;
 use phoenix_model::{Presence, User};
 use phoenix_theme::{c, generated::idx, tok, z};
-use phoenix_ui_kit::avatar::{avatar, status_dot};
+use phoenix_ui_kit::{avatar::{avatar, status_dot}, tag::Tag as _};
 
 pub trait StatusHost: AppHost + phoenix_host::SharedHost {
     fn set_own_status(&mut self, p: Presence, cx: &mut Context<Self>);
@@ -262,6 +262,7 @@ pub fn pop_row(id: &'static str, icon: AnyElement, label: AnyElement, trailing: 
         .cursor_pointer()
         .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
         .hover(|s| s.bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND_HOVER))).text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
+        .node("menuitem", move || id.into())
         .child(div().size(z(16.)).flex_none().flex().items_center().justify_center().child(icon))
         .child(
             div()

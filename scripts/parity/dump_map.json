@@ -264,9 +264,15 @@
      "wait": 0.8
     }
    ],
-   "pairs": [],
-   "view": "Account popout",
-   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+   "pairs": [
+    {
+     "phoenix": "account-popout",
+     "dump": {
+      "cls": "accountPopout_g6VwXp"
+     }
+    }
+   ],
+   "view": "Account popout"
   },
   "vanilla-account-status-sub.json": {
    "scene": "guild-chat",
@@ -598,9 +604,15 @@
      "wait": 0.8
     }
    ],
-   "pairs": [],
-   "view": "Inbox popout",
-   "note": "inbox popout not exposed by ui_tree yet"
+   "pairs": [
+    {
+     "phoenix": "inbox-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Inbox popout"
   },
   "vanilla-inbox-1.json": {
    "scene": "guild-chat",
@@ -613,9 +625,15 @@
      "wait": 0.8
     }
    ],
-   "pairs": [],
-   "view": "Inbox popout",
-   "note": "inbox popout not exposed by ui_tree yet"
+   "pairs": [
+    {
+     "phoenix": "inbox-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Inbox popout"
   },
   "vanilla-inbox-2.json": {
    "scene": "guild-chat",
@@ -628,9 +646,15 @@
      "wait": 0.8
     }
    ],
-   "pairs": [],
-   "view": "Inbox popout",
-   "note": "inbox popout not exposed by ui_tree yet"
+   "pairs": [
+    {
+     "phoenix": "inbox-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Inbox popout"
   },
   "vanilla-inbox-3.json": {
    "scene": "guild-chat",
@@ -643,9 +667,15 @@
      "wait": 0.8
     }
    ],
-   "pairs": [],
-   "view": "Inbox popout",
-   "note": "inbox popout not exposed by ui_tree yet"
+   "pairs": [
+    {
+     "phoenix": "inbox-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Inbox popout"
   },
   "vanilla-inbox-4.json": {
    "scene": "guild-chat",
@@ -658,9 +688,15 @@
      "wait": 0.8
     }
    ],
-   "pairs": [],
-   "view": "Inbox popout",
-   "note": "inbox popout not exposed by ui_tree yet"
+   "pairs": [
+    {
+     "phoenix": "inbox-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Inbox popout"
   },
   "vanilla-jump-present.json": {
    "scene": "guild-chat",
@@ -1275,9 +1311,15 @@
      "wait": 0.8
     }
    ],
-   "pairs": [],
-   "view": "Expression picker: gif",
-   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+   "pairs": [
+    {
+     "phoenix": "expression-picker",
+     "dump": {
+      "cls": "contentWrapper_58b0l2"
+     }
+    }
+   ],
+   "view": "Expression picker: gif"
   },
   "vanilla-picker-sticker.json": {
    "scene": "guild-chat",
@@ -2579,9 +2621,15 @@
      "wait": 0.8
     }
    ],
-   "pairs": [],
-   "view": "Status popout",
-   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+   "pairs": [
+    {
+     "phoenix": "account-popout",
+     "dump": {
+      "cls": "accountPopout_g6VwXp"
+     }
+    }
+   ],
+   "view": "Status popout"
   },
   "vanilla-thread-channel.json": {
    "scene": "guild-chat",
@@ -2795,9 +2843,45 @@
      "wait": 0.8
     }
    ],
-   "pairs": [],
-   "view": "Own profile popout (user panel avatar)",
-   "note": "ui_tree does not expose the account popout or its status toolbar yet (phoenix-profile-ui/src/toolbar.rs is frozen by another lot); pairs will be added after it merges"
+   "pairs": [
+    {
+     "phoenix": "account-popout",
+     "dump": {
+      "cls": "accountPopout_g6VwXp"
+     }
+    },
+    {
+     "phoenix": "acct-edit",
+     "dump": {
+      "cls": "menuItemContent_nitlyF",
+      "within": [
+       429,
+       430
+      ]
+     }
+    },
+    {
+     "phoenix": "acct-status",
+     "dump": {
+      "cls": "menuItemContent_nitlyF",
+      "within": [
+       478,
+       479
+      ]
+     }
+    },
+    {
+     "phoenix": "acct-badges",
+     "dump": {
+      "cls": "menuItemContent_nitlyF",
+      "within": [
+       527,
+       528
+      ]
+     }
+    }
+   ],
+   "view": "Own profile popout (user panel avatar)"
   },
   "vanilla-self-popout-status-hover.json": {
    "scene": "guild-chat",
@@ -2806,18 +2890,76 @@
      "tool": "click",
      "id": "user-panel",
      "wait": 0.8
+    },
+    {
+     "tool": "hover",
+     "id": "ptb-bubble",
+     "wait": 1.0
     }
    ],
-   "pairs": [],
-   "view": "Own profile popout, custom status bubble hovered (edit and clear buttons)",
-   "note": "ui_tree does not expose the account popout or its status toolbar yet (phoenix-profile-ui/src/toolbar.rs is frozen by another lot); pairs will be added after it merges"
+   "pairs": [
+    {
+     "phoenix": "account-popout",
+     "dump": {
+      "cls": "accountPopout_g6VwXp"
+     }
+    },
+    {
+     "phoenix": "acct-edit",
+     "dump": {
+      "cls": "menuItemContent_nitlyF",
+      "within": [
+       429,
+       430
+      ]
+     }
+    },
+    {
+     "phoenix": "acct-status",
+     "dump": {
+      "cls": "menuItemContent_nitlyF",
+      "within": [
+       478,
+       479
+      ]
+     }
+    },
+    {
+     "phoenix": "acct-badges",
+     "dump": {
+      "cls": "menuItemContent_nitlyF",
+      "within": [
+       527,
+       528
+      ]
+     }
+    }
+   ],
+   "view": "Own profile popout, custom status bubble hovered (edit and clear buttons)"
   },
   "vanilla-modal-custom-status.json": {
    "scene": "guild-chat",
-   "steps": [],
-   "pairs": [],
-   "view": "Custom status modal (container_dvN-MP 480 x 535)",
-   "note": "ui_tree does not expose the account popout or its status toolbar yet (phoenix-profile-ui/src/toolbar.rs is frozen by another lot); pairs will be added after it merges"
+   "steps": [
+    {
+     "tool": "click",
+     "id": "user-panel",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "ptb-bubble",
+     "wait": 1.0
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "modal-card",
+     "dump": {
+      "cls": "container_dvN-MP"
+     }
+    }
+   ],
+   "view": "Custom status modal (container_dvN-MP 480 x 535)"
   }
  },
  "scenes": {

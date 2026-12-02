@@ -10,6 +10,7 @@ use phoenix_model::Id;
 use phoenix_theme::{Palette, c, ca, generated::idx, tok, z};
 
 use crate::{invite::{self, InviteHost}, state::Overlay};
+use phoenix_ui_kit::tag::Tag as _;
 pub use phoenix_backend::rest::add_server::{TemplateSpec, CREATE, TEMPLATES, tpl_ch, template_spec_payload, create_guild_body_for_locale, plain_create_guild_body, create_guild_body};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -414,6 +415,7 @@ pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Cont
                                 .justify_center()
                                 .cursor_pointer()
                                 .hover(|s| s.opacity(0.88))
+                                .node("button", || "add-server-go-join".into())
                                 .on_click(cx.listener(|a, _, window, cx| {
                                     set_step(Step::Join);
                                     if let Some(inp) = &a.nav().invite_input {

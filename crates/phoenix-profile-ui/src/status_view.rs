@@ -2,7 +2,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled
 use phoenix_i18n::t;
 use phoenix_model::Presence;
 use phoenix_theme::{c, generated::idx, tok, z};
-use phoenix_ui_kit::avatar::status_dot;
+use phoenix_ui_kit::{avatar::status_dot, tag::Tag as _};
 
 use crate::{
     header::{HeaderHost, avatar_block, banner, ensure_avatar_colour, info, name_block},
@@ -186,6 +186,7 @@ fn render_inner<H: StatusViewHost>(app: &H, window: &mut Window, cx: &mut Contex
         .when_some(theme, |d, t| d.children(theme_backdrop(t, 0.)))
         .shadow_lg()
         .occlude()
+        .tag(|| "account-popout".into())
         .child(
             div()
                 .relative()

@@ -8,6 +8,7 @@ use gpui_component::{Sizable as _, input::{Textarea, TextareaState}};
 use phoenix_host::AppHost;
 use phoenix_model::Id;
 use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::tag::Tag as _;
 
 pub trait ToolbarHost: AppHost {
     fn status_has_emoji(&self, uid: Id) -> bool {
@@ -385,6 +386,7 @@ fn popover(bar_key: u64, since: Option<Instant>, delay: u64, top_rest: f32, righ
         .border_1()
         .border_color(c(tok(idx::USER_PROFILE_TOOLBAR_BORDER)))
         .shadow(shadow_low())
+        .node("toolbar", || "ptb-bar".into())
         .children(buttons);
     let bar = phoenix_ui_kit::hover::track(bar, bar_key);
     let ms = phoenix_base::prefs::motion(FADE_MS).as_millis() as u64;
@@ -458,6 +460,7 @@ fn bubble(content: AnyElement, hover: bool, themed: bool, clickable: bool) -> Di
                 .line_height(z(18.))
                 .text_color(c(tok(idx::TEXT_DEFAULT)))
                 .when(clickable, |d| d.cursor_pointer())
+                .tag(|| "ptb-bubble".into())
                 .child(content),
         )
         .child(div().absolute().top_0().left(z(11.)).w(z(18.)).h(z(1.)).bg(bg))
@@ -616,6 +619,7 @@ pub fn status<H: ToolbarHost>(
             .id(("ptb-add-status", uid.0 + lk))
             .relative()
             .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_custom_status(cx)))
+            .node("button", || "ptb-add-status".into())
             .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.add_custom_status")))
             .child(bubble(prompt.into_any_element(), false, themed, true));
         return Some(phoenix_ui_kit::hover::track(el, ck).into_any_element());
@@ -708,20 +712,24 @@ pub fn status<H: ToolbarHost>(
         let e2 = e.clone();
         let edit = toolbar_button(("ptb-edit", uid.0 + lk), phoenix_ui_kit::hover::key(("ptb-edit", uid.0, lk)), "pen", true, false, false, themed)
             .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.edit")))
-            .on_click(move |_, _, cx| e1.update(cx, |a, cx| a.open_custom_status(cx)));
+            .on_click(move |_, _, cx| e1.update(cx, |a, cx| a.open_custom_status(cx)))
+            .node("button", || "ptb-edit".into());
         let clear = toolbar_button(("ptb-clear", uid.0 + lk), phoenix_ui_kit::hover::key(("ptb-clear", uid.0, lk)), "chat/trash", false, true, false, themed)
             .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.clear")))
-            .on_click(move |_, _, cx| e2.update(cx, |a, cx| a.clear_custom_status_from_profile(cx)));
+            .on_click(move |_, _, cx| e2.update(cx, |a, cx| a.clear_custom_status_from_profile(cx)))
+            .node("button", || "ptb-clear".into());
         Some(popover(bk, shown, bar_delay(true, can_expand), -20., own_right(w), vec![edit.into_any_element(), clear.into_any_element()]))
     } else if app.others_toolbar_shown(uid, guild) {
         let e1 = e.clone();
         let e2 = e.clone();
         let react = toolbar_button(("ptb-react", uid.0 + lk), phoenix_ui_kit::hover::key(("ptb-react", uid.0, lk)), "chat/add-reaction", true, false, true, themed)
             .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.send_reaction")))
-            .on_click(move |_, w, cx| e1.update(cx, |a, cx| a.start_profile_interaction(uid, layout, Interaction::React, w, cx)));
+            .on_click(move |_, w, cx| e1.update(cx, |a, cx| a.start_profile_interaction(uid, layout, Interaction::React, w, cx)))
+            .node("button", || "ptb-react".into());
         let reply = toolbar_button(("ptb-reply", uid.0 + lk), phoenix_ui_kit::hover::key(("ptb-reply-btn", uid.0, lk)), "reply", false, true, true, themed)
             .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.reply")))
-            .on_click(move |_, w, cx| e2.update(cx, |a, cx| a.start_profile_interaction(uid, layout, Interaction::Reply, w, cx)));
+            .on_click(move |_, w, cx| e2.update(cx, |a, cx| a.start_profile_interaction(uid, layout, Interaction::Reply, w, cx)))
+            .node("button", || "ptb-reply".into());
         Some(popover(bk, shown, bar_delay(false, can_expand), -16., others_right(w), vec![react.into_any_element(), reply.into_any_element()]))
     } else {
         None
@@ -731,6 +739,7 @@ pub fn status<H: ToolbarHost>(
     let el = div()
         .id(("ptb-status", uid.0 + lk))
         .relative()
+        .tag(|| "ptb-status".into())
         .child(measure(uid, layout))
         .child(bubble(content, me && hover, themed, false))
         .children(can_expand.then(|| expand_button(uid, layout, open_since.is_some(), me && hover, cx)))

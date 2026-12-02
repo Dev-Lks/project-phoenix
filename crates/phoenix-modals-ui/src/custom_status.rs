@@ -10,6 +10,7 @@ use phoenix_theme::{c, generated::idx, icons, tok, z, zoom};
 use phoenix_ui_kit::{
     controls::{BtnKind, button},
     emoji_text::status_label,
+    tag::Tag as _,
 };
 
 use crate::card::card;
@@ -127,6 +128,7 @@ pub fn render<H: CustomStatusHost>(app: &H, s: &CustomStatus, cx: &mut Context<H
                 .items_center()
                 .justify_center()
                 .cursor_pointer()
+                .node("button", || "cstatus-emoji".into())
                 .on_click(cx.listener(|a, _, w, cx| a.open_status_emoji_picker(w, cx)))
                 .child(H::status_anchor_probe())
                 .child(match &s.emoji {
@@ -149,6 +151,7 @@ pub fn render<H: CustomStatusHost>(app: &H, s: &CustomStatus, cx: &mut Context<H
                     .cursor_pointer()
                     .opacity(0.6)
                     .hover(|st| st.opacity(1.))
+                    .node("button", || "cstatus-clear".into())
                     .on_click(cx.listener(|a, _, w, cx| {
                         a.with_custom_status(&mut |s| {
                             s.emoji = None;
@@ -186,6 +189,7 @@ pub fn render<H: CustomStatusHost>(app: &H, s: &CustomStatus, cx: &mut Context<H
         .text_size(z(14.))
         .line_height(z(18.))
         .font_weight(FontWeight::MEDIUM)
+        .node("field", || "cstatus-clear-after".into())
         .text_color(tk(idx::TEXT_DEFAULT))
         .hover(|st| st.bg(tk(idx::BACKGROUND_MOD_SUBTLE)))
         .on_click(cx.listener(|a, _, _, cx| {

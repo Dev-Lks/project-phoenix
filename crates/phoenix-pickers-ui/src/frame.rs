@@ -1,5 +1,6 @@
 use gpui::{AnyElement, App, Context, FontWeight, IntoElement, ParentElement, Pixels, SharedString, Styled, Window, div, prelude::*, px};
 use phoenix_theme::generated::idx;
+use phoenix_ui_kit::tag::Tag as _;
 
 use crate::{
     host::PickerHost,
@@ -222,6 +223,7 @@ pub fn render_picker<H: PickerHost>(app: &H, window: &mut Window, cx: &mut Conte
                     .flex()
                     .flex_col()
                     .gap(px(12.))
+                    .node("dialog", || "expression-picker".into())
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .children(nav)
                     .child(
@@ -280,6 +282,7 @@ fn tab_button<H: PickerHost>(label: SharedString, tab: Tab, current: Tab, cx: &m
         .when(!active, |d| {
             d.hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)).text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
         })
+        .node(if active { "tab-selected" } else { "tab" }, move || format!("picker-tab-{}", match tab { Tab::Gif => "gif", Tab::Sticker => "sticker", Tab::Emoji => "emoji" }))
         .on_click(cx.listener(move |a, _, w, cx| switch_tab(a, tab, w, cx)))
         .child(label)
 }

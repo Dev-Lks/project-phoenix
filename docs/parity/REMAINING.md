@@ -178,9 +178,11 @@ Read-only CDP captures at 1280 × 700 (zoom 125 %, dpr 1.5), stored in `/mnt/win
 
 | dump | view | state in Phoenix (demo, `compare_dumps.py`) |
 |---|---|---|
-| `vanilla-modal-create-guild` | « Crée ton serveur » (rail +) | card `modal_CHlSZL root__KoJTP small__KoJTP` 443 × 562; `.small__KoJTP{width:var(--modal-width-small)}` = 442 px. Phoenix card now 442 wide (render, 884 px at scale 2); height 567 vs 562 (content), `ui_tree` still reports the inner 440 × 565 box of `modal-card` |
-| `vanilla-modal-join-guild` | « Rejoindre un serveur » step | card 443 × 461; the demo step `add-server-go-join` is not exposed in `ui_tree`, so the step cannot be replayed |
-| `vanilla-modal-custom-status` | « Définir ton statut » (pen of the status bubble) | card `container_dvN-MP size-md_dvN-MP` 480 × 535 (Phoenix card 480); the status toolbar is not in `ui_tree` (`phoenix-profile-ui/src/toolbar.rs` frozen by another lot) |
-| `vanilla-self-popout`, `vanilla-self-popout-status-hover` | own profile popout from the user panel avatar, bubble hovered (edit / clear buttons 26 × 24) | account popout not in `ui_tree` yet |
+| `vanilla-modal-create-guild` | « Crée ton serveur » (rail +) | card `modal_CHlSZL root__KoJTP small__KoJTP` 443 × 562; Phoenix card 442 wide. The `modal-card` tag of `phoenix-home-ui/src/invite.rs` was recorded before `.border_1()` and reported the 440 inner box; it now reports the border box (442). Height 567 vs 562 still to measure with the new tag |
+| `vanilla-modal-join-guild` | « Rejoindre un serveur » step | card 443 × 461; `add-server-go-join` is now a `button` node, so the step can be replayed |
+| `vanilla-modal-custom-status` | « Définir ton statut » | card `container_dvN-MP size-md_dvN-MP` 480 × 535; opened by `user-panel` then `ptb-bubble`; modal nodes `cstatus-emoji`, `cstatus-clear`, `cstatus-clear-after` |
+| `vanilla-self-popout`, `vanilla-self-popout-status-hover` | own profile popout, bubble hovered (edit / clear buttons 26 × 24) | now exposed: `account-popout` (304 wide, dump `accountPopout_g6VwXp` 304 × 584), rows `acct-*` (`menuitem`), bubble `ptb-status` / `ptb-bubble`, bar `ptb-bar`, buttons `ptb-edit`, `ptb-clear`, `ptb-react`, `ptb-reply`, `ptb-add-status` |
+
+Also exposed on 2026-12-02: `expression-picker` (dialog, paired with `contentWrapper_58b0l2` of `vanilla-picker-gif`), `picker-tab-gif|sticker|emoji`, `gif-grid`; inbox dumps paired with `inbox-popout`. Pins: the empty layout (header 57 + list 228 + tip 102 = 387) matches `vanilla-pins`; the 345 px measured earlier comes from the demo channel content, not the layout. These pairs are measured once the integrator ships an `automation_host` with this lot (int-bin was older than the change).
 
 Not captured: discovery (needs a route change), invite modal (opening it creates an invite, `POST /channels/{id}/invites`), autocomplete (typing in the composer sends typing), onboarding (route change). GIF picker, inbox, pins, image and add-reaction menus already have dumps; they wait for `ui_tree` exposure or depend on demo content.
