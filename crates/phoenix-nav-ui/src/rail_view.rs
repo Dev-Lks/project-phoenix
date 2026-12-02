@@ -99,12 +99,12 @@ pub fn render<H: RailHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
     col = col
         .child(separator())
         .child(
-            action(app, &entity, "add-server", Icon::PlusCircle, phoenix_i18n::t!("rail.add_server"))
+            action(&entity, "add-server", Icon::PlusCircle, phoenix_i18n::t!("rail.add_server"))
                 .on_click(move |_, w, cx| e.update(cx, |a, cx| a.open_join_server(w, cx))),
         )
         .child({
             let e = entity.clone();
-            action(app, &entity, "discover", Icon::Compass, phoenix_i18n::t!("rail.discover"))
+            action(&entity, "discover", Icon::Compass, phoenix_i18n::t!("rail.discover"))
                 .on_click(move |_, _, cx| {
                     e.update(cx, |_, cx| {
                         phoenix_home_ui::discovery_page::open(phoenix_home_ui::discovery::Tab::Servers);
@@ -534,7 +534,7 @@ pub fn folder<H: RailHost>(
         .into_any_element()
 }
 
-pub fn action<H: RailHost>(app: &H, entity: &Entity<H>, id: &'static str, i: Icon, label: SharedString) -> gpui::Stateful<gpui::Div> {
+pub fn action<H: RailHost>(entity: &Entity<H>, id: &'static str, i: Icon, label: SharedString) -> gpui::Stateful<gpui::Div> {
     let key = if id == "add-server" { ADD_KEY } else { DISCOVER_KEY };
     let hover = hovered(key);
     let selected = key == DISCOVER_KEY && phoenix_home_ui::discovery_page::current().is_some();

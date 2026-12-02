@@ -12,7 +12,6 @@ pub trait ShellHost: AppHost {
     fn shell_regions(&mut self, cx: &mut Context<Self>) -> Regions;
     fn shell_notice(&mut self, cx: &mut Context<Self>) -> Option<AnyElement>;
     fn shell_panels(&mut self, cx: &mut Context<Self>) -> AnyElement;
-    fn shell_notice_height(&self) -> Pixels;
 }
 
 fn below_notice(el: AnyElement, grow: bool, notice_h: Option<Pixels>) -> AnyElement {
@@ -34,7 +33,7 @@ pub fn render<H: ShellHost>(host: &mut H, window: &mut Window, cx: &mut Context<
     let title = host.shell_title(window, cx);
     let Regions { rail, sidebar, pane } = host.shell_regions(cx);
     let notice = host.shell_notice(cx);
-    let notice_h = notice.is_some().then(|| host.shell_notice_height());
+    let notice_h = notice.is_some().then(|| phoenix_theme::z(phoenix_desktop::streamer::NOTICE_H));
     let sidebar = below_notice(sidebar, false, notice_h);
     let panels = host.shell_panels(cx);
     let pane = below_notice(pane, true, notice_h);

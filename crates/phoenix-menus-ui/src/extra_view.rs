@@ -23,10 +23,6 @@ pub trait ExtraMenusHost: MenusHost {
     fn composer_area(&self) -> Area;
     fn toggle_local_flag(&mut self, key: &'static str, default: bool, cx: &mut Context<Self>);
     fn set_synced_flag(&mut self, key: &'static str, on: bool, cx: &mut Context<Self>);
-    fn selected_text() -> Option<String>;
-    fn copy_selection(cx: &mut App);
-    fn search_url(text: &str) -> String;
-    fn message_rules(kind: u8) -> (bool, bool);
     fn pin_search_result(&mut self, channel: Id, msg: Id, pinned: bool, skip: bool, cx: &mut Context<Self>);
     fn mark_unread_at(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
     fn delete_at(&mut self, channel: Id, msg: Id, skip: bool, cx: &mut Context<Self>);
@@ -196,12 +192,13 @@ pub fn search_result_items<H: ExtraMenusHost>(
     link: Option<SharedString>,
 ) -> Vec<MenuItem> {
     let mut groups: Vec<Vec<MenuItem>> = Vec::new();
-    if let Some(sel) = H::selected_text() {
-        groups.push(vec![MenuItem::action(t!("ta.copy"), None, |_, _, cx: &mut App| H::copy_selection(cx)).with_shortcut(copy_keys())]);
-        let url = H::search_url(&sel);
+    if let Some(sel) = phoenix_chat_ui::selection::selected_text() {
+        groups.push(vec![MenuItem::action(t!("ta.copy"), None, |_, _, cx: &mut App| { phoenix_chat_ui::selection::copy(cx); }).with_shortcut(copy_keys())]);
+        let url = phoenix_chat_ui::selection::google_url(&sel);
         groups.push(vec![MenuItem::action(t!("msg.search_google"), Some(icons::path("search")), move |_, _, cx: &mut App| cx.open_url(&url))]);
     }
-    let (pin_ok, delete_ok) = H::message_rules(kind);
+    let rules = phoenix_chat_ui::panels::type_rules(kind);
+    let (pin_ok, delete_ok) = (rules.pin, rules.delete);
     let guild = app.channel_guild(channel);
     let manage = app.has_permission(guild, phoenix_backend::perms::MANAGE_MESSAGES);
     let mut acts = Vec::new();

@@ -25,14 +25,6 @@ impl UserMenuHost for PhoenixApp {
         }
     }
 
-    fn user_known(&self, user: Id) -> bool {
-        self.users.contains_key(&user)
-    }
-
-    fn user_is_bot(&self, user: Id) -> bool {
-        self.users.get(&user).is_some_and(|x| x.bot)
-    }
-
     fn user_in_voice(&self, user: Id) -> bool {
         self.channels.values().any(|c| c.kind != crate::model::ChannelKind::Category && c.voice_users.contains(&user))
     }
@@ -43,10 +35,6 @@ impl UserMenuHost for PhoenixApp {
 
     fn note_label(&self, user: Id) -> &'static str {
         crate::actions::user::note_label(self, user)
-    }
-
-    fn friend_nickname_title(nicknamed: bool) -> SharedString {
-        crate::ui::modals::nickname::friend_title(nicknamed)
     }
 
     fn can_manage_role(&self, guild: Id, role: &Role) -> bool {

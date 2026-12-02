@@ -25,12 +25,9 @@ pub struct VoiceMenu {
 
 pub trait UserMenuHost: MenusHost {
     fn relation(&self, user: Id) -> UserRelation;
-    fn user_known(&self, user: Id) -> bool;
-    fn user_is_bot(&self, user: Id) -> bool;
     fn user_in_voice(&self, user: Id) -> bool;
     fn streamer_hides_info(&self) -> bool;
     fn note_label(&self, user: Id) -> &'static str;
-    fn friend_nickname_title(nicknamed: bool) -> SharedString;
     fn can_manage_role(&self, guild: Id, role: &Role) -> bool;
     fn voice_menu(&self, user: Id, guild: Option<Id>, e: &Entity<Self>) -> VoiceMenu;
     fn local_voice_items(&self, user: Id, tile: bool, cx: &mut Context<Self>) -> Vec<MenuItem>;
@@ -96,7 +93,7 @@ pub fn render<H: UserMenuHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElemen
         OPEN.with(|o| *o.borrow_mut() = None);
         w.refresh();
     });
-    if !me && !app.user_known(u) {
+    if !me && app.user(u).is_none() {
         return Some(context_menu::render(o.pos, vec![copy_id(u)], dismiss));
     }
     let voice = app.voice_menu(u, g, &e);
@@ -113,7 +110,7 @@ pub fn render<H: UserMenuHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElemen
         items.push(act(&e, phoenix_i18n::t!("menu.send_message"), Rc::new(move |a: &mut H, _, _, cx| a.message_user(u, cx))));
     }
     let rel = app.relation(u);
-    let bot = app.user_is_bot(u);
+    let bot = app.user(u).is_some_and(|x| x.bot);
     if !me && !bot && !rel.blocked {
         items.push(act(&e, phoenix_i18n::t!("menu.call"), Rc::new(move |a: &mut H, _, _, cx| a.open_call_ui(u, cx))));
     }
@@ -124,7 +121,7 @@ pub fn render<H: UserMenuHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElemen
         );
     }
     if !me && rel.friend {
-        items.push(act(&e, H::friend_nickname_title(rel.nicknamed), Rc::new(move |a: &mut H, _, _, cx| a.open_friend_nickname(u, cx))));
+        items.push(act(&e, phoenix_modals_ui::nickname::friend_title(rel.nicknamed), Rc::new(move |a: &mut H, _, _, cx| a.open_friend_nickname(u, cx))));
     }
     items.push(MenuItem::Separator);
     if app.user_in_voice(u) {

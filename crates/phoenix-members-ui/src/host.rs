@@ -4,8 +4,6 @@ use phoenix_host::AppHost;
 use phoenix_model::{Id, Member, Role, User};
 
 pub trait MembersHost: AppHost {
-    fn status_label(text: SharedString, font_px: f32) -> AnyElement;
-    fn emoji_tip(token: &str) -> SharedString;
 
     fn member_in(&self, guild: Id, user: Id) -> Option<&Member>;
     fn member_role_style(&self, guild: Id, member: &Member) -> (Option<u32>, Option<RoleGradient>);
@@ -29,12 +27,9 @@ pub trait MembersHost: AppHost {
     fn deco_source(user: Option<&User>, key: Option<u64>) -> Option<SharedString>;
     fn deco_plays(key: u64) -> bool;
     fn deco_hovered(key: u64) -> bool;
-    fn deco_layer(src: SharedString, size: f32) -> AnyElement;
     fn tag_chip(chip: Div, id: ElementId, guild: Option<Id>, tag: &(SharedString, Option<SharedString>), entity: Entity<Self>) -> AnyElement;
     fn role_name_text(name: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<RoleGradient>, moving: bool) -> AnyElement;
     fn name_text(name: SharedString, user: Option<&User>, size: f32, gradient: Option<RoleGradient>) -> AnyElement;
-    fn a11y_member(name: &str, status: &str, activity: Option<&str>) -> SharedString;
-    fn a11y_member_group(name: &str, count: u32) -> SharedString;
 
     fn open_member_profile(&mut self, user: Id, guild: Option<Id>, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>);
     fn insert_member_mention(&mut self, user: Id, window: &mut Window, cx: &mut Context<Self>);

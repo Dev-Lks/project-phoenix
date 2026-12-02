@@ -261,7 +261,7 @@ pub fn activity_section<H: MembersHost>(app: &H, entity: &Entity<H>, g: Id) -> A
 
 pub fn group_header<H: MembersHost>(app: &H, g: Id, id: &str, count: u32) -> AnyElement {
     let name = group_name(app, g, id);
-    let spoken = H::a11y_member_group(name.trim(), count);
+    let spoken = phoenix_ui_kit::a11y::member_group(name.trim(), count);
     let icon = id.parse::<u64>().ok().and_then(|r| app.guild_roles(g).iter().find(|x| x.id == Id(r))?.icon.clone());
     div()
         .pt(z(space::lg()))
@@ -373,7 +373,7 @@ pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>,
                 }
             };
             let activity = sub.as_ref().and_then(|s| s.main.as_ref().map(|m| m.0.clone()).or_else(|| s.custom.as_ref().and_then(|c| c.1.clone())));
-            d.role(gpui::Role::ListItem).aria_label(H::a11y_member(&name, &status, activity.as_deref()))
+            d.role(gpui::Role::ListItem).aria_label(phoenix_ui_kit::a11y::member(&name, &status, activity.as_deref()))
         })
         .child(app.avatar_hover_guard(key))
         .on_hover({
@@ -448,9 +448,9 @@ pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>,
                             let play = sel || H::deco_plays(key);
                             if typing {
                                 let pill = if streaming { c(tok(idx::PLATFORM_TWITCH)) } else { avatar::presence_color(mem.presence) };
-                                phoenix_shell_ui::widgets::typing_cutout_colored(deco_avatar::<H>(user, deco, play), 32., pill)
+                                phoenix_shell_ui::widgets::typing_cutout_colored(deco_avatar(user, deco, play), 32., pill)
                             } else if mem.presence == Presence::Online && phoenix_backend::mobile_status::is_mobile(uid.0) {
-                                mobile_avatar_at(deco_avatar::<H>(user, deco, play), 32.)
+                                mobile_avatar_at(deco_avatar(user, deco, play), 32.)
                             } else {
                                 avatar::avatar_with_status_deco_hover(user, 32., mem.presence, c(Palette::BG_SECONDARY), cut, deco, play)
                             }
@@ -517,8 +517,8 @@ pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>,
         .into_any_element()
 }
 
-fn deco_avatar<H: MembersHost>(user: Option<&User>, deco: Option<SharedString>, play: bool) -> gpui::Div {
-    div().relative().size(px(32.)).child(avatar::avatar_hover(user, 32., play)).when_some(deco, |d, src| d.child(H::deco_layer(src, 32.)))
+fn deco_avatar(user: Option<&User>, deco: Option<SharedString>, play: bool) -> gpui::Div {
+    div().relative().size(px(32.)).child(avatar::avatar_hover(user, 32., play)).when_some(deco, |d, src| d.child(phoenix_ui_kit::deco::layer(src, 32.)))
 }
 
 pub fn dm_sub_text<H: MembersHost>(app: &H, uid: Id, selected: bool) -> Option<gpui::Div> {

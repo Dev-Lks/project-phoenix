@@ -23,8 +23,4 @@ impl ShellHost for PhoenixApp {
     fn shell_panels(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         ui::sidebar::panels(self, cx).into_any_element()
     }
-
-    fn shell_notice_height(&self) -> gpui::Pixels {
-        crate::theme::z(crate::streamer::NOTICE_H)
-    }
 }

@@ -563,10 +563,6 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
         self.relationship_action(user, ui::home::data::RelAction::Remove, cx);
     }
 
-    fn soundboard_settings_section(&self) -> usize {
-        ui::modals::server_settings::section_index("menu.gs.soundboard")
-    }
-
     fn sound_url(&self, sound: Id) -> String {
         crate::voice::soundboard::sound_url(sound)
     }

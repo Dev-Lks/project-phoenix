@@ -231,7 +231,7 @@ pub fn sub_text<H: MembersHost>(in_voice: bool, voice_icon: &'static str, bot: b
     let (custom, main, count) = sub.map(|s| (s.custom, s.main, s.count)).unwrap_or((None, None, 0));
     let total = count + usize::from(in_voice);
     let custom_text = custom.as_ref().is_some_and(|c| c.1.is_some());
-    let text_el = |t: SharedString| div().min_w_0().font_weight(FontWeight::MEDIUM).text_ellipsis().child(H::status_label(t, 14. * phoenix_theme::zoom() / 1.375));
+    let text_el = |t: SharedString| div().min_w_0().font_weight(FontWeight::MEDIUM).text_ellipsis().child(phoenix_ui_kit::emoji_text::status_label(t, 14. * phoenix_theme::zoom() / 1.375));
     let mut row = div()
         .mt(z(-2.))
         .h(z(16.))
@@ -276,7 +276,7 @@ pub fn sub_text<H: MembersHost>(in_voice: bool, voice_icon: &'static str, bot: b
             use phoenix_ui_kit::tooltip::Tipped as _;
             let el = status_emoji(&e, 14.).debug_selector(|| "status-emoji".to_owned());
             row = row.child(if state.is_none() {
-                el.tip_delayed(phoenix_ui_kit::tooltip::Body::Plain(H::emoji_tip(&e)), phoenix_ui_kit::tooltip::Side::Top, 150)
+                el.tip_delayed(phoenix_ui_kit::tooltip::Body::Plain(phoenix_ui_kit::emoji_text::emoji_tip(&e)), phoenix_ui_kit::tooltip::Side::Top, 150)
             } else {
                 el
             });

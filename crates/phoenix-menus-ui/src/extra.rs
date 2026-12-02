@@ -107,7 +107,7 @@ pub fn sound_items<H: MenusHost>(host: &H, e: &Entity<H>, sound: Id, guild: Opti
     if let Some(g) = guild.filter(|g| g.0 != 0)
         && host.has_permission(Some(g), MANAGE_GUILD_EXPRESSIONS)
     {
-        let section = host.soundboard_settings_section();
+        let section = phoenix_modals_ui::server_settings::section_index("menu.gs.soundboard");
         items.push(act(e, phoenix_i18n::t!("soundboard.menu_edit"), move |a, _, cx| a.open_server_settings(g, section, cx)));
     }
     if host.backend().premium_tier2() {

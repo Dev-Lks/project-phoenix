@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use gpui::{AnyElement, App, ClipboardEntry, ClipboardItem, Context, Image, Pixels, Point, SharedString, Window};
+use gpui::{AnyElement, ClipboardEntry, ClipboardItem, Context, Image, Pixels, Point, SharedString, Window};
 
 use crate::{
     app::PhoenixApp,
@@ -344,23 +344,6 @@ impl ExtraMenusHost for PhoenixApp {
     fn set_synced_flag(&mut self, key: &'static str, on: bool, cx: &mut Context<Self>) {
         let w = crate::ui::settings::synced_map::bool_wire(&self.prefs.synced.proto, key, on);
         crate::ui::settings::save(self, crate::ui::settings::SettingsPatch::Proto(key, w), cx);
-    }
-
-    fn selected_text() -> Option<String> {
-        crate::ui::chat::selection::selected_text()
-    }
-
-    fn copy_selection(cx: &mut App) {
-        crate::ui::chat::selection::copy(cx);
-    }
-
-    fn search_url(text: &str) -> String {
-        crate::ui::chat::selection::google_url(text)
-    }
-
-    fn message_rules(kind: u8) -> (bool, bool) {
-        let r = crate::ui::chat::panels::type_rules(kind);
-        (r.pin, r.delete)
     }
 
     fn pin_search_result(&mut self, channel: Id, msg: Id, pinned: bool, skip: bool, cx: &mut Context<Self>) {

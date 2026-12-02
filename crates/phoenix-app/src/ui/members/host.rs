@@ -15,8 +15,6 @@ pub(super) fn open_thread(app: &PhoenixApp) -> Option<Id> {
 }
 
 impl MembersHost for PhoenixApp {
-    fn status_label(text: SharedString, font_px: f32) -> AnyElement { crate::ui::emoji_text::status_label(text, font_px) }
-    fn emoji_tip(token: &str) -> SharedString { crate::ui::emoji_text::emoji_tip(token) }
     fn member_in(&self, guild: Id, user: Id) -> Option<&Member> { self.members.get(&guild).and_then(|ms| crate::member_index::find(ms, guild, user)) }
     fn member_role_style(&self, guild: Id, member: &Member) -> (Option<u32>, Option<RoleGradient>) { PhoenixApp::member_role_style(self, guild, member) }
     fn list_entries(&self, g: Id) -> Option<&[ListEntry]> {
@@ -95,15 +93,12 @@ impl MembersHost for PhoenixApp {
     fn deco_source(user: Option<&User>, key: Option<u64>) -> Option<SharedString> { crate::ui::avatar_deco::source(user, key) }
     fn deco_plays(key: u64) -> bool { crate::ui::avatar_deco::plays(key) }
     fn deco_hovered(key: u64) -> bool { crate::ui::avatar_deco::hovered(key) }
-    fn deco_layer(src: SharedString, size: f32) -> AnyElement { crate::ui::avatar_deco::layer(src, size).into_any_element() }
     fn tag_chip(chip: Div, id: ElementId, guild: Option<Id>, tag: &(SharedString, Option<SharedString>), entity: Entity<Self>) -> AnyElement { crate::ui::tag_popout::clickable(chip, id, guild, tag, entity).into_any_element() }
     fn role_name_text(name: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<RoleGradient>, moving: bool) -> AnyElement {
         let motion = if moving { crate::fonts::Motion::Loop } else { crate::fonts::Motion::Still };
         crate::fonts::role_name_text_moving(name, user, size, in_guild, gradient, true, motion)
     }
     fn name_text(name: SharedString, user: Option<&User>, size: f32, gradient: Option<RoleGradient>) -> AnyElement { crate::fonts::name_text_with(name, user, size, gradient) }
-    fn a11y_member(name: &str, status: &str, activity: Option<&str>) -> SharedString { crate::ui::a11y::member(name, status, activity) }
-    fn a11y_member_group(name: &str, count: u32) -> SharedString { crate::ui::a11y::member_group(name, count) }
     fn open_member_profile(&mut self, user: Id, guild: Option<Id>, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) { self.open_profile(user, guild, at, window, cx) }
     fn insert_member_mention(&mut self, user: Id, window: &mut Window, cx: &mut Context<Self>) { crate::ui::chat::rich_input::insert_mention(self, format!("<@{}>", user.0), window, cx) }
     fn open_user_menu(user: Id, guild: Option<Id>, at: Point<Pixels>, window: &mut Window) { crate::ui::user_menu::open(user, guild, at, window) }

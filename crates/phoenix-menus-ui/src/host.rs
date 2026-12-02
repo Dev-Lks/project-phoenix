@@ -28,7 +28,6 @@ pub trait MenusHost: AppHost {
     fn request_ignore(&mut self, user: Id, cx: &mut Context<Self>);
     fn user_blocked(&self, user: Id) -> bool;
     fn unblock_user(&mut self, user: Id, cx: &mut Context<Self>);
-    fn soundboard_settings_section(&self) -> usize;
     fn sound_url(&self, sound: Id) -> String;
     fn set_boost_bar(&mut self, guild: Id, on: bool, cx: &mut Context<Self>);
 }
