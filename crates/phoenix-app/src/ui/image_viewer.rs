@@ -150,15 +150,6 @@ pub fn render(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
                 Some(key) => crate::ui::chat::video_player::viewer_element(key, v.url.clone(), (w, h), v.height > v.width, cx),
                 None => img(v.url.clone()).id("image-viewer-img").w(px(w)).h(px(h)).object_fit(gpui::ObjectFit::Contain).on_click(|_, _, cx| cx.stop_propagation()).into_any_element(),
             }))
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .h(z(112.))
-                    .bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::hsla(0., 0., 0., SCRIM_LIGHTBOX), 0.), gpui::linear_color_stop(gpui::hsla(0., 0., 0., 0.), 1.))),
-            )
             .child(top_bar)
             .into_any_element(),
     )
