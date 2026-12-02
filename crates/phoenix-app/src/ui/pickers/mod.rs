@@ -210,7 +210,7 @@ impl phoenix_pickers_ui::host::PickerHost for PhoenixApp {
     }
 
     fn picker_deferred(el: AnyElement) -> AnyElement {
-        crate::media::lru::deferred(el).with_priority(50).into_any_element()
+        crate::media::lru::deferred_full(el).with_priority(50).into_any_element()
     }
 
     fn picker_gif_favorite(gif: &types::GifItem, group: SharedString, cx: &App) -> AnyElement {
