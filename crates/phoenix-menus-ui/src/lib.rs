@@ -8,5 +8,6 @@ pub mod textarea;
 pub mod user_menu;
 pub mod host;
 pub mod nav;
+pub mod nav_build;
 pub mod nav_view;
 pub mod simple;

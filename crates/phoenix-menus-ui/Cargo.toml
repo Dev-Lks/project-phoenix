@@ -19,7 +19,9 @@ phoenix-host = { path = "../phoenix-host" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-forum-ui = { path = "../phoenix-forum-ui" }
+phoenix-home-ui = { path = "../phoenix-home-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
+phoenix-nav-ui = { path = "../phoenix-nav-ui" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-shop-ui = { path = "../phoenix-shop-ui" }
 phoenix-spell = { path = "../phoenix-spell" }
