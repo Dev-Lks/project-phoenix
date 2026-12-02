@@ -329,8 +329,12 @@ fn voice_state<H: MembersHost>(app: &H, g: Option<Id>, uid: Id) -> (bool, bool) 
     (in_voice, in_voice && flags(uid).stream)
 }
 
-fn dim_member_row(offline: bool, user: Id, current_user: Id) -> bool {
-    offline && user != current_user
+pub fn dim_member_row(offline: bool, selected: bool, user: Id, current_user: Id) -> bool {
+    offline && !selected && user != current_user
+}
+
+pub fn group_dm_presence(presence: Presence, friend: bool, user: Id, current_user: Id) -> Presence {
+    if friend || user == current_user { presence } else { Presence::Offline }
 }
 
 pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>, mem: &Member, nick: Option<&SharedString>, owner: bool) -> AnyElement {
@@ -394,7 +398,7 @@ pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>,
         .flex()
         .items_center()
         .cursor_pointer()
-        .when(dim_member_row(offline, uid, app.me().id), |d| d.opacity(0.3))
+        .when(dim_member_row(offline, sel, uid, app.me().id), |d| d.opacity(0.3))
         .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))).opacity(1.))
         .active(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_ACTIVE))))
         .relative()
@@ -575,8 +579,45 @@ mod tests {
     fn only_other_offline_members_are_dimmed() {
         let current_user = Id(1);
         let other_user = Id(2);
-        assert!(!dim_member_row(true, current_user, current_user));
-        assert!(dim_member_row(true, other_user, current_user));
-        assert!(!dim_member_row(false, other_user, current_user));
+        assert!(!dim_member_row(true, false, current_user, current_user));
+        assert!(dim_member_row(true, false, other_user, current_user));
+        assert!(!dim_member_row(false, false, other_user, current_user));
+    }
+
+    #[test]
+    fn selected_rows_are_never_dimmed() {
+        assert!(!dim_member_row(true, true, Id(2), Id(1)));
+        assert!(!dim_member_row(false, true, Id(2), Id(1)));
+    }
+
+    #[test]
+    fn invisible_current_user_keeps_full_opacity() {
+        let me = Id(1);
+        let p = group_dm_presence(Presence::Offline, false, me, me);
+        assert_eq!(p, Presence::Offline);
+        assert!(!dim_member_row(p == Presence::Offline, false, me, me));
+    }
+
+    #[test]
+    fn group_dm_non_friends_show_offline_and_dimmed() {
+        let me = Id(1);
+        let stranger = Id(3);
+        for p in [Presence::Online, Presence::Idle, Presence::Dnd, Presence::Offline] {
+            let shown = group_dm_presence(p, false, stranger, me);
+            assert_eq!(shown, Presence::Offline);
+            assert!(dim_member_row(shown == Presence::Offline, false, stranger, me));
+        }
+    }
+
+    #[test]
+    fn group_dm_friends_and_self_follow_their_presence() {
+        let me = Id(1);
+        let friend = Id(2);
+        for p in [Presence::Online, Presence::Idle, Presence::Dnd, Presence::Offline] {
+            assert_eq!(group_dm_presence(p, true, friend, me), p);
+            assert_eq!(group_dm_presence(p, false, me, me), p);
+        }
+        assert!(!dim_member_row(false, false, friend, me));
+        assert!(dim_member_row(true, false, friend, me));
     }
 }

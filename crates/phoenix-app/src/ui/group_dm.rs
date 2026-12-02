@@ -75,11 +75,13 @@ pub fn members_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
     let can_invite = ids.len() <= crate::ui::inbox::GROUP_DM_MAX;
     let header: SharedString = crate::t!("members.group_header", n = ids.len());
     let rows = ids.iter().map(|u| {
+        let friend = app.nav.relationship(*u).is_some_and(|r| r.kind == phoenix_backend::types::home::RelationshipKind::Friend);
+        let shared = friend || *u == app.me.id;
         let mem = Member {
             user: *u,
             roles: Vec::new(),
-            presence: app.presence_of(*u),
-            activity: app.nav.activities.get(u).cloned(),
+            presence: phoenix_members_ui::view::group_dm_presence(app.presence_of(*u), friend, *u, app.me.id),
+            activity: if shared { app.nav.activities.get(u).cloned() } else { None },
             nick: None,
             avatar: None,
             decoration: None,
