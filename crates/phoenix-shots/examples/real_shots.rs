@@ -37,6 +37,7 @@ fn live_heap() -> i64 {
     LIVE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+use phoenix_app::ui::chat::state::{ChatActionsHost, ChatStateHost};
 use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{AppContext, Entity, HeadlessAppContext, px, size};

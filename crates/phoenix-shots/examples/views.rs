@@ -1,3 +1,4 @@
+use phoenix_app::ui::chat::state::{ChatActionsHost, ChatStateHost};
 use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{AppContext, Entity, HeadlessAppContext, px, size};

@@ -1,3 +1,4 @@
+use phoenix_app::ui::chat::state::ChatActionsHost;
 use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{

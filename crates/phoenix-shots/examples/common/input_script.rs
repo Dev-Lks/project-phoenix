@@ -1,3 +1,4 @@
+use phoenix_app::ui::chat::state::ChatActionsHost;
 use std::{collections::HashMap, time::Duration};
 
 use gpui::{

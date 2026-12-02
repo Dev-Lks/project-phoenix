@@ -1,3 +1,4 @@
+use phoenix_app::ui::chat::state::ChatStateHost;
 use std::{sync::Arc, time::Duration};
 
 use std::{cell::RefCell, rc::Rc};
