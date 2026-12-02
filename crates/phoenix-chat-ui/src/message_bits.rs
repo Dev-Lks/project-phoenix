@@ -73,7 +73,7 @@ pub fn discovery_notice_text() -> AnyElement {
             .flex_row_reverse()
             .justify_start()
             .gap(z(4.))
-            .child(bidi::label(word.to_owned()))
+            .children(word.split_whitespace().map(|w| bidi::label(w.to_owned())))
             .when(!punct.is_empty(), |d| d.child(div().ml(z(-4.)).child(punct.to_owned())))
             .child(div().border_b_1().border_color(tk(idx::TEXT_DEFAULT)).line_height(z(16.)).child(bidi::label(more)))
             .into_any_element();

@@ -532,7 +532,7 @@ pub fn header<H: ChatHeaderHost>(app: &H, cx: &mut Context<H>, in_voice_panel: b
                                 .whitespace_nowrap()
                                 .overflow_hidden()
                                 .text_ellipsis()
-                                .child(search_ph),
+                                .child(phoenix_ui_kit::bidi::label(search_ph)),
                         )
                         .child(div().size(z(24.)).p(z(4.)).flex().items_center().child(icon(Icon::Search, 16. * phoenix_theme::zoom(), tk(idx::ICON_MUTED)))),
                 ),
