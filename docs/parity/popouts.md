@@ -49,7 +49,7 @@ Source: `~/discord-phoenix-ref/current-client/css` (Nov 2026 client). Density de
 | modal Mutual Friends row | dump vanilla-profile-modal-tab3 `row__Bgzj0` | padding / margin / radius; name line; second line | 4 32 4 4 / 1 0 1 12 / 4; name 16/20 500 + guild tag chiplet (margin-start 4); custom status 12/16 500 | ui/profile.rs `mutual_row` | ✅ (had no right padding, tag or status line) |
 | popout banner | 253781 `.user-profile-popout` + 58495 `banner_s9bWOi` | height / radius / bottom line | 105px / 8px 8px 0 0 / 1px --border-muted | ui/profile.rs banner | ✅ |
 | popout header | 352421 `header_NOlkhE` | min-height | banner + 35px | ui/profile.rs popout_card | ✅ |
-| popout avatar | 875762 `avatar_WRLIGC` | inset-start / top | 16px / 61px (80px avatar + 6px ring) | ui/profile.rs popout_card | ✅ (was banner-40) |
+| popout avatar | 875762 `avatar_WRLIGC` | inset-start / top | 16px / 61px (80px avatar + 6px ring) | ui/profile.rs popout_card | ✅ measured 2026-12-02: measured against reference dump vanilla-profile-popout.json (x, y of 1 elements, 1 dumps); (was banner-40) |
 | badges | 352421 `headerTag_NOlkhE` | position / radius | bottom 8px, end 16px / --radius-xs | ui/profile.rs badges | ✅ (new; icon 22px from CDN asset, list bundle not cached) |
 | custom status bubble | 82171 `container_rmCN9_`, `outer_`, `inner_` | pos / bg / border / radius / padding / max-width | start 105, top banner-7 / --background-surface-highest / 1px --border-muted / --radius-lg / 8px 12px / 181px | ui/profile.rs status_bubble | ✅ (was a grey box in the body) |
 | popout body | 352421 `body_NOlkhE` | gap / padding | 12px / 4px 16px 8px | ui/profile.rs popout_card | ✅ (was 12/16) |
@@ -548,7 +548,7 @@ Source: current client CSS `container_VhFsFg` / `labelContainer_VhFsFg` / `contr
 | themed profile tokens | JS module 345815 `Zk` (called by the profile theme hook with `textMixAmount:25`), CSS `color-mix(in oklab, token 100%, var(--custom-theme-base-color) var(--custom-theme-base-color-amount))` | every mixable token inside a themed profile is mixed with the profile base colour (dark: darker colour, s 1, l .05; light: lighter colour, s 1, l .9) at 50 %, text tokens with the text colour at 25 %; explicit `.custom-user-profile-theme` values (text, toolbar, overlay) win | `profile_theme::lookup` mixes the `client_mix` tokens with `client_theme::custom_colors`, BASE_MIX 50 / TEXT_MIX 25 (test `themed_surfaces_mix_the_profile_base_colour`); the status bubble picks up `--background-surface-highest` and the borders from it | ✅ code, real-account check pending after merge |
 | custom status modal preview | `container_rmCN9_` / `outer_rmCN9_` / `content_rmCN9_` (82171) | same thought bubble as the popout (max-width 181, two dots, 2-line clamp), themed card with the gradient and 2 px frame | `custom_status::preview` uses `toolbar::preview_bubble` (no more one-line ellipsis), `profile_theme::scoped`, `theme_backdrop` and the themed avatar ring | ✅ |
 | status emoji picker | user captures 02/12 | anchored on the field's emoji button, above the modal; the pick goes into the status field | `render_status_picker` is deferred (priority 50, above the modal layer 20); `status_picker_origin` opens left of the button and flips to its right when there is no room | ✅ measured 2026-12-02: compare/status-emoji/picker-open.png, emoji-chosen.png (demo, above the modal, anchored on the button, pick lands in the field, nothing saved) |
-| ⚠ remaining | — | GIF badge on an animated banner in the preview | `header::banner` is frozen by wt/oneone-profile | ➖ |
+| banner GIF tag | module 714719 `showGifTag:!B&&o4(L)`, `gifTag_vNEdYY` (inset-start 8, top 8, z 1, hidden on `.fill_vNEdYY:hover`), `gifTag_czU0Jw` 29×22 `/assets/9811b405dc8e999f.svg` | `header::banner` shows the tag on an animated banner that is not playing and not hovered (`shows_gif_tag`, test `gif_tag_marks_a_still_animated_banner_only`) | ⚠ fixed, remeasure pending |
 
 ## Live CDP pass, read-only (2026-12-02, wt/live-a)
 
@@ -562,3 +562,12 @@ Client: account popout from the user panel avatar, status submenu by hovering «
 | profile modal close | `button_F7qvhY sm secondary` 31.3 at (1081.7, 40), icon at (1092.7, 51.3) | icon at (1090, 50) | ⚠ measured 2026-12-02: live CDP full profile modal, 2.7 px left, 1.3 px up |
 | profile modal username row | `usernameAndPronounsRow_C2XpHA` text at y 336.7 | y 339.3 | ⚠ measured 2026-12-02: live CDP full profile modal, 2.6 px lower |
 | profile modal section heading | « Membre depuis » body-xs/medium rgb(150,151,158) | rgb(129,130,138) | ⚠ measured 2026-12-02: live CDP full profile modal, heading colour darker |
+
+### Header popout heights (02/12)
+
+| Item | Source | Phoenix | Status |
+|---|---|---|---|
+| threads popout | `.browser_l-3BKx{min-height:400px;max-height:80vh}`, empty state `container_0FCMV2` min-height 400 (vanilla-threads.json: header 49 + list 400 = 449) | was a fixed 400; now min 400, max 80 %, sized by content, empty state min 400 | ⚠ fixed, remeasure pending |
+| pins popout | `.messagesPopoutWrap_6bgemo{min-height:200px;max-height:80vh}` | same rule already; header 57 matches the dump; the 42 px gap comes from content (dump = empty state, demo = 3 pins) | ✅ measured 2026-12-02: private demo, heights 323 to 560 across channels, 560 = 80 % of 700 |
+| search options popout | vanilla-search-popout*.json | the dump has a recent-search row + divider (46 px) that the demo has no history for; filter rows line up (pixel scan compare/oneone-0212/hdr-search.png) | ✅ measured 2026-12-02: content difference only |
+| ui_tree bounds of bordered nodes | gpui insets absolute children by the border | `tag::outer` adds the border back, so `hdr-search` reads 1028,41 244×32 like `search_i16Ad0` (pixel scan matched already) | ⚠ fixed, remeasure pending |
