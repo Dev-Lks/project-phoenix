@@ -1769,6 +1769,11 @@ impl Backend for DiscordBackend {
             Ok(serde_json::json!({"ids": ids.iter().map(u64::to_string).collect::<Vec<_>>(), "apps": apps}))
         })
     }
+    fn game_storefront(&self, app: u64) -> BoxFuture<serde_json::Value> {
+        self.with_session(move |_, s| async move {
+            s.rest.request_json(reqwest::Method::GET, &format!("/partner-sdk/applications/{app}/application-storefront"), None).await.map_err(api_err)
+        })
+    }
     fn shop_search(&self, query: String) -> BoxFuture<serde_json::Value> {
         self.with_session(move |_, s| async move { s.rest.get_shop_search(&query).await.map_err(api_err) })
     }

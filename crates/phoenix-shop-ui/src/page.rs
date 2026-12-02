@@ -503,7 +503,9 @@ fn head_menu(which: HeadMenu, hidden: &[HeadTab], shops: &[GameShop], label: imp
         shops
             .iter()
             .map(|g| {
+                let id = g.id;
                 let on_click: Handler = std::rc::Rc::new(move |_: &gpui::ClickEvent, w: &mut Window, _: &mut gpui::App| {
+                    crate::game_shop::open_game_shop(id);
                     HEAD_MENU.with(|m| m.set(None));
                     w.refresh();
                 });
@@ -1260,6 +1262,12 @@ fn feed<H: ShopHost>(app: &H, home: &Home, f: Frame, cx: &mut Context<H>) -> Any
 
 pub fn render<H: ShopHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) -> AnyElement {
     ensure_loaded(app, cx);
+    if crate::game_shop::open().is_some() {
+        let shops = GAME_SHOPS.with(|g| g.borrow().clone());
+        if let Some(el) = crate::game_shop::render(app, &shops, ORBS.with(Cell::get), window, cx) {
+            return el;
+        }
+    }
     let zoom = phoenix_theme::zoom();
     let width = f32::from(window.viewport_size().width) / zoom - H::sidebar_width() - 72.;
     let head = header(width, window, cx).into_any_element();

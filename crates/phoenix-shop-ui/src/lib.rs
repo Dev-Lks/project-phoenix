@@ -1,6 +1,7 @@
 pub mod buy;
 pub mod catalog;
 pub mod collection;
+pub mod game_shop;
 pub mod host;
 pub mod look;
 pub mod model;

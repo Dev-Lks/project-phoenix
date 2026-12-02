@@ -765,6 +765,14 @@ impl Backend for MockBackend {
         let v = parity::shop("home");
         Box::pin(async move { Ok(v) })
     }
+    fn game_shops(&self) -> BoxFuture<serde_json::Value> {
+        let v = parity::shop("game_shops");
+        Box::pin(async move { Ok(v) })
+    }
+    fn game_storefront(&self, _app: u64) -> BoxFuture<serde_json::Value> {
+        let v = parity::shop("game_storefront");
+        Box::pin(async move { Ok(v) })
+    }
     fn guild_permissions(&self, guild: Id) -> u64 {
         parity::guild_permissions(guild)
     }
