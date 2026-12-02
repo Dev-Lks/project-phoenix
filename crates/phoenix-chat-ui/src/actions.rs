@@ -98,7 +98,7 @@ pub trait ChatActionsHost: ChatStateHost {
                 }
                 cx.notify();
             }
-            None => self.jump_to_message(channel, id, cx),
+            None => ChatActionsHost::jump_to_message(self, channel, id, cx),
         }
     }
 
@@ -321,7 +321,7 @@ pub trait ChatActionsHost: ChatStateHost {
     }
 
     fn jump_to_reply(&mut self, channel: Id, id: Id, from: Id, cx: &mut Context<Self>) {
-        self.jump_to_message(channel, id, cx);
+        ChatActionsHost::jump_to_message(self, channel, id, cx);
         self.chat_mut().reply_return = Some((channel, from));
     }
 
@@ -452,7 +452,7 @@ pub trait ChatActionsHost: ChatStateHost {
 
     fn close_thread_and_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_thread(cx);
-        self.focus_chat_composer(window, cx);
+        ChatActionsHost::focus_chat_composer(self, window, cx);
     }
 
     fn focus_chat_composer(&self, window: &mut Window, cx: &mut Context<Self>) {

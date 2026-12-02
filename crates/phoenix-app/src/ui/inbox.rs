@@ -1448,7 +1448,7 @@ impl PinsHost for PhoenixApp {
     }
 
     fn request_pin_message(&mut self, channel: Id, m: Message, skip_confirm: bool, cx: &mut Context<Self>) {
-        PhoenixApp::request_pin_message(self, channel, m, skip_confirm, cx);
+        ChatActionsHost::request_pin_message(self, channel, m, skip_confirm, cx);
     }
 
     fn close_header_popouts_outside(&mut self, cx: &mut Context<Self>) -> bool {

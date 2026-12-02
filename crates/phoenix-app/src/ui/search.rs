@@ -1,4 +1,3 @@
-use crate::ui::chat::state::ChatActionsHost;
 use crate::theme::z;
 use gpui::{AnyElement, App, Context, SharedString, Window, px};
 use phoenix_api::rest::search::{FilterKey, parse_search_with};

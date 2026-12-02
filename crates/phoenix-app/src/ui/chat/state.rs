@@ -1,5 +1,5 @@
 use phoenix_chat_ui::history::HistoryHost as _;
-use std::{path::PathBuf, sync::Arc, time::Instant};
+use std::path::PathBuf;
 
 use gpui::{
     ClipboardItem, Context, ListScrollEvent, PathPromptOptions, Pixels,

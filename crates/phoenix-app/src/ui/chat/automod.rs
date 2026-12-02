@@ -4,7 +4,6 @@ pub use phoenix_chat_ui::automod::*;
 use phoenix_chat_ui::automod_view::AutomodHost;
 pub use phoenix_chat_ui::automod_view::render;
 use phoenix_text::richtext::{RBlock, RichText};
-use crate::ui::chat::state::ChatActionsHost;
 
 use crate::{
     app::PhoenixApp,

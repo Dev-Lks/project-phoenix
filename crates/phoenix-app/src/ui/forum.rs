@@ -1,5 +1,4 @@
 use gpui::{AnyElement, Context, SharedString, Window};
-use crate::ui::chat::state::ChatActionsHost;
 
 use crate::{
     app::PhoenixApp,

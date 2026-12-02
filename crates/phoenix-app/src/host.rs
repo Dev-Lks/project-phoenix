@@ -493,11 +493,11 @@ impl AppHost for PhoenixApp {
     }
 
     fn jump_to_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
-        PhoenixApp::jump_to_message(self, channel, msg, cx);
+        ChatActionsHost::jump_to_message(self, channel, msg, cx);
     }
 
     fn focus_chat_composer(&self, window: &mut Window, cx: &mut Context<Self>) {
-        PhoenixApp::focus_chat_composer(self, window, cx);
+        ChatActionsHost::focus_chat_composer(self, window, cx);
     }
 
     fn message_extras(&self, msg: &crate::model::Message, cx: &mut Context<Self>) -> Vec<AnyElement> {

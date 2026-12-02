@@ -92,7 +92,7 @@ pub(super) fn upload_tray_for(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) ->
 
 fn open_upload_edit(app: &mut PhoenixApp, which: Tray, ix: usize, cx: &mut Context<PhoenixApp>) {
     use crate::ui::modals::{Field, Form, Modal};
-    let Some(f) = app.tray(which).get(ix) else { return };
+    let Some(f) = ChatStateHost::tray(app, which).get(ix) else { return };
     let media = matches!(f.kind, super::upload_preview::Kind::Image | super::upload_preview::Kind::Gif | super::upload_preview::Kind::Video);
     let still = matches!(f.kind, super::upload_preview::Kind::Image | super::upload_preview::Kind::Gif);
     let preview = f.thumb.clone().zip(f.source).filter(|_| still).map(|(im, (w, h))| (gpui::ImageSource::from(im), w, h));

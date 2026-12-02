@@ -1,3 +1,4 @@
+use crate::ui::chat::state::ChatActionsHost;
 use gpui::{AnyElement, App, Context, Entity, SharedString, Window};
 use gpui_component::input::InputState;
 use phoenix_backend::types::{home::RelAction, local_prefs::LocalPrefs};
@@ -47,11 +48,11 @@ impl SharedHost for PhoenixApp {
     }
 
     fn toggle_reaction(&mut self, channel: Id, msg: Id, reaction: &Reaction, cx: &mut Context<Self>) {
-        PhoenixApp::toggle_reaction(self, channel, msg, reaction, cx);
+        ChatActionsHost::toggle_reaction(self, channel, msg, reaction, cx);
     }
 
     fn open_thread(&mut self, thread: ThreadRef, window: &mut Window, cx: &mut Context<Self>) {
-        PhoenixApp::open_thread(self, thread, window, cx);
+        ChatActionsHost::open_thread(self, thread, window, cx);
     }
 
     fn open_group_dm_picker(&mut self, cx: &mut Context<Self>) {

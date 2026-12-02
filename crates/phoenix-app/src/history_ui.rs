@@ -85,7 +85,7 @@ impl HistoryHost for PhoenixApp {
         crate::commands::state::apply_read_mark(self, id);
     }
     fn resume_pending_jump(&mut self, id: Id, cx: &mut Context<Self>) {
-        PhoenixApp::resume_pending_jump(self, id, cx);
+        ChatActionsHost::resume_pending_jump(self, id, cx);
     }
     fn prepend_rows(&self, id: Id, n: usize, len: usize) {
         crate::ui::chat::rows::prepend(&self.lists.message_list, id, n, len);
