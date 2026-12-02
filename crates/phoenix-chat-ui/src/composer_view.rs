@@ -20,6 +20,8 @@ use crate::{app_launcher, autocomplete_state, composer_bars, slash_state, tk, vo
 pub trait ChatSlices: phoenix_home_ui::slices::UiSlices {
     fn chat_mut(&mut self) -> &mut crate::state::ChatState;
     fn compose_mut(&mut self) -> &mut phoenix_backend::state::compose::ComposeState;
+    fn messages(&self) -> &std::collections::HashMap<Id, crate::history::ChannelMessages>;
+    fn messages_mut(&mut self) -> &mut std::collections::HashMap<Id, crate::history::ChannelMessages>;
 }
 
 pub trait ComposerHost: AnnounceHost + VoiceMsgHost + ChatSlices {

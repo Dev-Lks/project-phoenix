@@ -14,8 +14,6 @@ use crate::{
 pub use phoenix_backend::rest::messages::reaction_name;
 pub use phoenix_chat_ui::actions::{ChatActionsHost, DetachChat};
 pub use phoenix_chat_ui::uploads::ChatStateHost;
-use phoenix_chat_ui::history::ChannelMessages;
-use std::collections::HashMap;
 use gpui::Entity;
 use gpui_component::input::TextareaState;
 pub use phoenix_chat_ui::state::*;
@@ -242,27 +240,12 @@ impl PhoenixApp {
 }
 
 impl ChatStateHost for PhoenixApp {
-    fn chat_mut(&mut self) -> &mut ChatState {
-        &mut self.chat
-    }
     fn cs_discard_local(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
         self.discard_local(channel, id, cx);
     }
 }
 
 impl ChatActionsHost for PhoenixApp {
-    fn messages(&self) -> &HashMap<Id, ChannelMessages> {
-        &self.messages
-    }
-    fn messages_mut(&mut self) -> &mut HashMap<Id, ChannelMessages> {
-        &mut self.messages
-    }
-    fn message_list(&self) -> &gpui::ListState {
-        &self.lists.message_list
-    }
-    fn composer(&self) -> &Entity<TextareaState> {
-        &self.composer
-    }
     fn take_replying_to(&mut self) -> Option<Id> {
         self.composing.replying_to.take()
     }

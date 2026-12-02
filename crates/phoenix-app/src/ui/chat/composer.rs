@@ -15,6 +15,14 @@ impl ChatSlices for PhoenixApp {
     fn compose_mut(&mut self) -> &mut phoenix_backend::state::compose::ComposeState {
         &mut self.composing
     }
+
+    fn messages(&self) -> &std::collections::HashMap<Id, phoenix_chat_ui::history::ChannelMessages> {
+        &self.messages
+    }
+
+    fn messages_mut(&mut self) -> &mut std::collections::HashMap<Id, phoenix_chat_ui::history::ChannelMessages> {
+        &mut self.messages
+    }
 }
 
 impl ComposerHost for PhoenixApp {
