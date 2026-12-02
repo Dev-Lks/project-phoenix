@@ -5,60 +5,11 @@ use gpui::{Context, SharedString};
 use super::{ForumPost, ParityReply, ParityRequest, store};
 use crate::{
     app::PhoenixApp as App,
-    model::{Id, Message},
+    model::Id,
 };
 pub use phoenix_backend::types::commands_state::{CallRegion, ModalSpec, ParityEvent, TextInputSpec};
 
-pub use phoenix_inbox_ui::state::InboxTab;
-
-pub struct UnreadCard {
-    pub entry: crate::ui::inbox_unreads::Entry,
-    pub msgs: Vec<Message>,
-    pub more: bool,
-    pub loaded: bool,
-    pub error: Option<SharedString>,
-    pub collapsed: bool,
-}
-
-pub struct InboxState {
-    pub open: bool,
-    pub tab: InboxTab,
-    pub mentions: Vec<Message>,
-    pub saved: Vec<Message>,
-    pub scheduled: Vec<Message>,
-    pub sched_edit: Option<crate::ui::chat::scheduled::SchedEdit>,
-    pub loading: bool,
-    pub reached_end: bool,
-    pub filter_menu: bool,
-    pub this_server: bool,
-    pub everyone: bool,
-    pub roles: bool,
-    pub unreads: Vec<UnreadCard>,
-    pub unreads_loading: bool,
-    pub unreads_gen: u64,
-}
-
-impl Default for InboxState {
-    fn default() -> Self {
-        Self {
-            open: false,
-            tab: InboxTab::default(),
-            mentions: Vec::new(),
-            saved: Vec::new(),
-            scheduled: Vec::new(),
-            sched_edit: None,
-            loading: false,
-            reached_end: false,
-            filter_menu: false,
-            this_server: false,
-            everyone: true,
-            roles: true,
-            unreads: Vec::new(),
-            unreads_loading: false,
-            unreads_gen: 0,
-        }
-    }
-}
+pub use phoenix_inbox_ui::state::{InboxState, InboxTab, UnreadCard};
 
 pub use phoenix_forum_ui::state::{ForumCompose, ForumSort, ForumView};
 

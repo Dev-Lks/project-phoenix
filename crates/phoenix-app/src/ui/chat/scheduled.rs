@@ -318,12 +318,7 @@ pub fn render(p: &Picker, cx: &mut Context<PhoenixApp>) -> AnyElement {
     )
 }
 
-pub struct SchedEdit {
-    pub id: Id,
-    pub flags: u64,
-    pub input: gpui::Entity<gpui_component::input::InputState>,
-    _sub: gpui::Subscription,
-}
+pub use phoenix_inbox_ui::state::SchedEdit;
 
 impl PhoenixApp {
     pub fn open_schedule(&mut self, channel: Id, cx: &mut Context<Self>) {
@@ -435,12 +430,7 @@ impl PhoenixApp {
                 }
             },
         );
-        self.parity.inbox.sched_edit = Some(SchedEdit {
-            id,
-            flags,
-            input,
-            _sub: sub,
-        });
+        self.parity.inbox.sched_edit = Some(SchedEdit::new(id, flags, input, sub));
         cx.notify();
     }
 
