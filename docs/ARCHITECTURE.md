@@ -22,8 +22,8 @@ Computed from `cargo metadata --no-deps` (normal dependencies only). A crate sit
 | 9 | [`phoenix-members-ui`](../crates/phoenix-members-ui), [`phoenix-settings-ui`](../crates/phoenix-settings-ui) |
 | 10 | [`phoenix-modals-ui`](../crates/phoenix-modals-ui) |
 | 11 | [`phoenix-home-ui`](../crates/phoenix-home-ui), [`phoenix-login-ui`](../crates/phoenix-login-ui), [`phoenix-moderation-ui`](../crates/phoenix-moderation-ui), [`phoenix-pickers-ui`](../crates/phoenix-pickers-ui), [`phoenix-shop-ui`](../crates/phoenix-shop-ui), [`phoenix-voice-ui`](../crates/phoenix-voice-ui) |
-| 12 | [`phoenix-chat-ui`](../crates/phoenix-chat-ui), [`phoenix-inbox-ui`](../crates/phoenix-inbox-ui) |
-| 13 | [`phoenix-forum-ui`](../crates/phoenix-forum-ui), [`phoenix-nav-ui`](../crates/phoenix-nav-ui), [`phoenix-spell`](../crates/phoenix-spell) |
+| 12 | [`phoenix-chat-ui`](../crates/phoenix-chat-ui) |
+| 13 | [`phoenix-forum-ui`](../crates/phoenix-forum-ui), [`phoenix-inbox-ui`](../crates/phoenix-inbox-ui), [`phoenix-nav-ui`](../crates/phoenix-nav-ui), [`phoenix-spell`](../crates/phoenix-spell) |
 | 14 | [`phoenix-menus-ui`](../crates/phoenix-menus-ui), [`phoenix-server-pages-ui`](../crates/phoenix-server-pages-ui) |
 | 15 | [`phoenix-profile-ui`](../crates/phoenix-profile-ui) |
 | 16 | [`phoenix-app`](../crates/phoenix-app) |
@@ -107,11 +107,14 @@ graph BT
   phoenix_host --> phoenix_backend
   phoenix_host --> phoenix_model
   phoenix_i18n --> phoenix_base
+  phoenix_inbox_ui --> phoenix_actions
   phoenix_inbox_ui --> phoenix_backend
+  phoenix_inbox_ui --> phoenix_chat_ui
   phoenix_inbox_ui --> phoenix_home_ui
   phoenix_inbox_ui --> phoenix_host
   phoenix_inbox_ui --> phoenix_i18n
   phoenix_inbox_ui --> phoenix_model
+  phoenix_inbox_ui --> phoenix_shell_ui
   phoenix_inbox_ui --> phoenix_text
   phoenix_inbox_ui --> phoenix_theme
   phoenix_inbox_ui --> phoenix_ui_kit
@@ -507,7 +510,7 @@ Every request goes through `Backend::action`, so the guard in `phoenix-backend::
 
 phoenix-app implements `ActionHost` in `crates/phoenix-app/src/host.rs` (chat menu, guild channel list, `channel_mut`, `member_roles_mut`) and re-exports these modules from `actions::*`. `ForumHost` extends `ActionHost`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`. Dev-dependencies: `phoenix-discord`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-modals-ui`. [README](../crates/phoenix-actions/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`. Dev-dependencies: `phoenix-discord`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-inbox-ui`, `phoenix-modals-ui`. [README](../crates/phoenix-actions/README.md)
 
 ### `phoenix-automation`
 
@@ -573,7 +576,7 @@ About 1,524 lines.
 - `easter`: the keyboard shortcuts easter eggs (lo-fi loop on Ctrl+Alt+Shift+W, arrow keys with their sounds, the raging demon combo with its rays and screen shake). `on_key<H: EasterHost>` and `render_demon<H: EasterHost>`; the host says whether the shortcuts help is open and closes it.
 - `frame`: the order of the per-frame sync run at the start of every root render, through `FrameHost`.
 
-Depends on: `phoenix-base`, `phoenix-desktop`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-members-ui`, `phoenix-profile-ui`, `phoenix-settings-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-shell-ui/README.md)
+Depends on: `phoenix-base`, `phoenix-desktop`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-inbox-ui`, `phoenix-members-ui`, `phoenix-profile-ui`, `phoenix-settings-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-shell-ui/README.md)
 
 ### `phoenix-members-ui`
 
@@ -808,29 +811,7 @@ About 35,964 lines.
 
 `message_view.rs` holds the full message line, the list row (intro, blocked bars, wave block) and the system message frame, generic over `H: ChatViewHost` (implemented by the app in `ui/chat/chat_host.rs`).
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-menus-ui`, `phoenix-nav-ui`, `phoenix-profile-ui`, `phoenix-server-pages-ui`, `phoenix-spell`. [README](../crates/phoenix-chat-ui/README.md)
-
-### `phoenix-inbox-ui`
-
-Inbox: unreads, mentions and "for you". It holds the inbox state, the unreads tab logic, the message cards, the pinned messages popout, the moderation dialog, the group DM picker and the thread helpers.
-
-About 1,979 lines.
-
-**Contents**
-
-- `state.rs`: `InboxState`, `InboxTab`, `UnreadCard`, the moderation dialog `ModDialog`/`ModKind` and the group DM picker `GroupDmPicker`.
-- `inbox_unreads.rs`: unreads tab logic.
-- `parts.rs`, `cards.rs`: buttons, sticky channel heads and message cards, generic over `AppHost`.
-- `pins.rs`: pinned messages popout, generic over the `PinsHost` trait (implemented by the app in `ui/inbox.rs`).
-- `host.rs`: the `InboxHost` trait (implemented by the app in `ui/inbox.rs`).
-- `mod_dialog.rs`: timeout, kick and ban dialog, generic over `InboxHost`.
-- `group_dm.rs`: group DM and add to DM picker, generic over `InboxHost`.
-- `moderation.rs`: timeout and ban tables, reason and countdown helpers.
-- `helpers.rs`: group DM picker texts, thread search, facepile pill.
-- `icons.rs`: inline inbox SVG icons.
-- `threads_view.rs`: header threads popout (joined and archived threads, search, facepiles) and the thread row shared with the active threads modal, generic over `ThreadsHost` (implemented by the app in `ui/inbox.rs`), reading selection and nav through `UiSlices`.
-
-Depends on: `phoenix-backend`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-inbox-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-inbox-ui`, `phoenix-menus-ui`, `phoenix-nav-ui`, `phoenix-profile-ui`, `phoenix-server-pages-ui`, `phoenix-spell`. [README](../crates/phoenix-chat-ui/README.md)
 
 ### `phoenix-forum-ui`
 
@@ -845,6 +826,29 @@ About 4,527 lines.
 Components are generic over `H: ForumHost` (`src/host.rs`, extends `phoenix_actions::ActionHost`, which carries the thread writes); phoenix-app implements it in `crates/phoenix-app/src/host.rs` and implements `ForumViewHost` (`src/view.rs`, extends `ForumHost`: forum state, loading, posting, markdown and emoji picker hooks) in `crates/phoenix-app/src/ui/forum.rs`. `src/loader.rs` holds the forum logic (`prepare`, post loading with retries, archived pages, filters, the post composer files and submit, `open_by_id`, `is_op`, `apply_defaults`) as provided methods of `ForumViewHost`; the app only supplies state slots and selection hooks. The app re-exports the modules from `ui::forum`, `ui::events`, `ui::thread_menu`.
 
 Depends on: `phoenix-actions`, `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-menus-ui`. [README](../crates/phoenix-forum-ui/README.md)
+
+### `phoenix-inbox-ui`
+
+Inbox: unreads, mentions and "for you". It holds the inbox state, the unreads tab logic, the message cards, the pinned messages popout, the moderation dialog, the group DM picker and the thread helpers.
+
+About 2,322 lines.
+
+**Contents**
+
+- `state.rs`: `InboxState`, `InboxTab`, `UnreadCard`, the moderation dialog `ModDialog`/`ModKind` and the group DM picker `GroupDmPicker`.
+- `inbox_unreads.rs`: unreads tab logic.
+- `parts.rs`, `cards.rs`: buttons, sticky channel heads and message cards, generic over `AppHost`.
+- `pins.rs`: pinned messages popout, generic over the `PinsHost` trait (implemented by the app in `ui/inbox.rs`).
+- `host.rs`: the `InboxHost` trait (implemented by the app in `ui/inbox.rs`).
+- `mod_dialog.rs`: timeout, kick and ban dialog, generic over `InboxHost`.
+- `group_dm.rs`: group DM and add to DM picker, generic over `InboxHost`.
+- `moderation.rs`: timeout and ban tables, reason and countdown helpers.
+- `helpers.rs`: group DM picker texts, thread search, facepile pill.
+- `icons.rs`: inline inbox SVG icons.
+- `inbox_view.rs`: the inbox popout (tabs, mentions filter, saved, reminders, scheduled, unreads list), generic over `InboxViewHost` (implemented by the app in `ui/inbox.rs`, which still renders the unread cards).
+- `threads_view.rs`: header threads popout (joined and archived threads, search, facepiles) and the thread row shared with the active threads modal, generic over `ThreadsHost` (implemented by the app in `ui/inbox.rs`), reading selection and nav through `UiSlices`.
+
+Depends on: `phoenix-actions`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-inbox-ui/README.md)
 
 ### `phoenix-nav-ui`
 
@@ -930,7 +934,7 @@ Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`
 
 The desktop application and the only binary: `PhoenixApp`, the window, `AppHost` implementation, event handling and render root, plus every UI module not yet moved to a feature crate (see docs/REFACTOR_PLAN.md).
 
-About 27,061 lines.
+About 26,780 lines.
 
 **Contents**
 

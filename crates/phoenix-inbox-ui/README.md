@@ -14,11 +14,12 @@ Inbox: unreads, mentions and "for you". It holds the inbox state, the unreads ta
 - `moderation.rs`: timeout and ban tables, reason and countdown helpers.
 - `helpers.rs`: group DM picker texts, thread search, facepile pill.
 - `icons.rs`: inline inbox SVG icons.
+- `inbox_view.rs`: the inbox popout (tabs, mentions filter, saved, reminders, scheduled, unreads list), generic over `InboxViewHost` (implemented by the app in `ui/inbox.rs`, which still renders the unread cards).
 - `threads_view.rs`: header threads popout (joined and archived threads, search, facepiles) and the thread row shared with the active threads modal, generic over `ThreadsHost` (implemented by the app in `ui/inbox.rs`), reading selection and nav through `UiSlices`.
 
 ## Dependencies
 
-- Uses: `phoenix-backend`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`.
+- Uses: `phoenix-actions`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-theme`, `phoenix-ui-kit`.
 - Used by: `phoenix-app`, `phoenix-discord`, `phoenix-mock`.
 
 ## Testing
