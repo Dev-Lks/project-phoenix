@@ -1,4 +1,4 @@
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
 use crate::{Error, Result};
@@ -26,7 +26,7 @@ pub fn hkdf_expand(prk: &[u8], info: &[u8], len: usize) -> Result<Vec<u8>> {
     let mut t: Vec<u8> = Vec::new();
     let mut i = 1u8;
     while out.len() < len {
-        let mut m = <Hmac<Sha256> as Mac>::new_from_slice(prk).map_err(|_| Error::Crypto("hmac key"))?;
+        let mut m = <Hmac<Sha256> as KeyInit>::new_from_slice(prk).map_err(|_| Error::Crypto("hmac key"))?;
         m.update(&t);
         m.update(info);
         m.update(&[i]);
@@ -131,6 +131,14 @@ mod tests {
         let prk = hex("077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5");
         let okm = hkdf_expand(&prk, &hex("f0f1f2f3f4f5f6f7f8f9"), 42).unwrap();
         assert_eq!(okm, hex("3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"));
+    }
+
+    #[test]
+    fn hash_ratchet_known_keys() {
+        let mut r = HashRatchet::new(&[3u8; 16]);
+        assert_eq!(r.key_for_generation(0).unwrap().to_vec(), hex("613b89f82efe1c2c77a24b8d7fc9b72a"));
+        assert_eq!(r.key_for_generation(1).unwrap().to_vec(), hex("8715de980aa2b3b11ab0a3e9e98354b6"));
+        assert_eq!(r.key_for_generation(2).unwrap().to_vec(), hex("dae6d951d1c4dc8ec3fb540541b0c979"));
     }
 
     #[test]
