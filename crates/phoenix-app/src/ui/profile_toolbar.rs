@@ -26,15 +26,51 @@ impl ToolbarHost for PhoenixApp {
     }
 
     fn open_custom_status(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::open_custom_status(self, cx)
+        PhoenixApp::open_custom_status(self, cx);
     }
 
     fn clear_custom_status_from_profile(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::clear_custom_status_from_profile(self, cx)
+        self.people.custom_status = None;
+        self.prefs.synced.proto.remove(crate::ui::modals::custom_status::EXPIRES_KEY);
+        cx.background_spawn(self.backend.save_custom_status(self.presence, None)).detach();
+        cx.notify();
     }
 
     fn start_profile_interaction(&mut self, user: Id, layout: Layout, kind: Interaction, window: &mut Window, cx: &mut Context<Self>) {
-        PhoenixApp::start_profile_interaction(self, user, layout, kind, window, cx)
+        match kind {
+            Interaction::React => {
+                begin(user, layout, kind, None, None);
+                crate::ui::pickers::open_emoji_picker(self, crate::ui::pickers::EmojiTarget::ProfileReact, window, cx);
+            }
+            Interaction::Reply => {
+                let name = self.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
+                let max_rows = ((f32::from(window.viewport_size().height) * 0.5 / 22.).floor() as usize).max(REPLY_ROWS);
+                let input = cx.new(|cx| {
+                    TextareaState::new(window, cx)
+                        .auto_grow(REPLY_ROWS, max_rows)
+                        .submit_on_enter(true)
+                        .placeholder(crate::t!("ptb.reply_placeholder", username = name))
+                });
+                let sub = cx.subscribe_in(&input, window, move |this, input, ev: &InputEvent, _, cx| match ev {
+                    InputEvent::PressEnter { shift: false, .. } => {
+                        let text = crate::ui::chat::rich_input::peek_plain(input.read(cx).value().trim());
+                        if text.trim().is_empty() {
+                            return;
+                        }
+                        let username = this.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
+                        let details = status_details(this, user);
+                        reset();
+                        this.send_profile_interaction(user, Interaction::Reply, reply_content(&username, details.as_deref(), &text), cx);
+                        cx.notify();
+                    }
+                    InputEvent::Change => crate::ui::chat::rich_input::sync_area(this, input, cx),
+                    _ => {}
+                });
+                input.update(cx, |s, cx| s.focus(window, cx));
+                begin(user, layout, kind, Some(input), Some(sub));
+            }
+        }
+        cx.notify();
     }
 }
 
@@ -100,50 +136,6 @@ impl PhoenixApp {
         let details = status_details(self, user);
         reset();
         self.send_profile_interaction(user, Interaction::React, react_content(&username, details.as_deref(), &emoji), cx);
-        cx.notify();
-    }
-
-    pub fn start_profile_interaction(&mut self, user: Id, layout: Layout, kind: Interaction, window: &mut Window, cx: &mut Context<Self>) {
-        match kind {
-            Interaction::React => {
-                begin(user, layout, kind, None, None);
-                crate::ui::pickers::open_emoji_picker(self, crate::ui::pickers::EmojiTarget::ProfileReact, window, cx);
-            }
-            Interaction::Reply => {
-                let name = self.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
-                let max_rows = ((f32::from(window.viewport_size().height) * 0.5 / 22.).floor() as usize).max(REPLY_ROWS);
-                let input = cx.new(|cx| {
-                    TextareaState::new(window, cx)
-                        .auto_grow(REPLY_ROWS, max_rows)
-                        .submit_on_enter(true)
-                        .placeholder(crate::t!("ptb.reply_placeholder", username = name))
-                });
-                let sub = cx.subscribe_in(&input, window, move |this, input, ev: &InputEvent, _, cx| match ev {
-                    InputEvent::PressEnter { shift: false, .. } => {
-                        let text = crate::ui::chat::rich_input::peek_plain(input.read(cx).value().trim());
-                        if text.trim().is_empty() {
-                            return;
-                        }
-                        let username = this.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
-                        let details = status_details(this, user);
-                        reset();
-                        this.send_profile_interaction(user, Interaction::Reply, reply_content(&username, details.as_deref(), &text), cx);
-                        cx.notify();
-                    }
-                    InputEvent::Change => crate::ui::chat::rich_input::sync_area(this, input, cx),
-                    _ => {}
-                });
-                input.update(cx, |s, cx| s.focus(window, cx));
-                begin(user, layout, kind, Some(input), Some(sub));
-            }
-        }
-        cx.notify();
-    }
-
-    pub fn clear_custom_status_from_profile(&mut self, cx: &mut Context<Self>) {
-        self.people.custom_status = None;
-        self.prefs.synced.proto.remove(crate::ui::modals::custom_status::EXPIRES_KEY);
-        cx.background_spawn(self.backend.save_custom_status(self.presence, None)).detach();
         cx.notify();
     }
 

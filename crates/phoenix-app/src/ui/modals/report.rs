@@ -73,7 +73,7 @@ impl ReportHost for PhoenixApp {
         })
     }
 
-    fn report_message(&self, channel: Id, message: Id) -> Option<&Message> {
+    fn reported_message(&self, channel: Id, message: Id) -> Option<&Message> {
         self.messages.get(&channel)?.msgs.iter().find(|m| m.id == message)
     }
 

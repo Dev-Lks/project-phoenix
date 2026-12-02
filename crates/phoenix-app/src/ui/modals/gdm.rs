@@ -36,7 +36,45 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn save_edit_group(&mut self, cx: &mut Context<Self>) {
+    pub fn open_group_invites(&mut self, channel: Id, cx: &mut Context<Self>) {
+        open_modal(Modal::GroupInvites(Invites { channel, list: None }), None);
+        self.action(ActionRequest::Admin(AdminCall::ChannelInvites { channel: Snowflake(channel.0) }), cx, move |_, r, cx| {
+            let list = match r {
+                Ok(ActionReply::Json(v)) => parse_invites(&v, |u| Some(crate::discord_backend::convert::user(u))),
+                _ => Vec::new(),
+            };
+            with_modal(|m| {
+                if let Some(Modal::GroupInvites(s)) = m
+                    && s.channel == channel
+                {
+                    s.list = Some(list);
+                }
+            });
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    pub fn open_folder_settings(&mut self, id: u64, cx: &mut Context<Self>) {
+        let f = self.nav.folders.iter().find(|f| f.id == Some(id));
+        let initial = f.and_then(|f| f.name.clone()).map(|n| n.to_string()).unwrap_or_default();
+        let color = f.and_then(|f| f.color);
+        open_modal(Modal::FolderSettings(Folder { id, initial, color, name: None }), None);
+        cx.notify();
+    }
+
+    pub fn move_in_rail(&mut self, item: RailRef, dest: Dest, cx: &mut Context<Self>) {
+        let tree = crate::ui::inbox::folder_tree(self);
+        if let Some(next) = move_tree(&tree, item, dest) {
+            self.nav.folders = next;
+            self.sync_guild_folders(cx);
+        }
+        cx.notify();
+    }
+}
+
+impl GdmHost for PhoenixApp {
+    fn save_edit_group(&mut self, cx: &mut Context<Self>) {
         let taken = with_modal(|m| match m.take() {
             Some(Modal::EditGroup(g)) => Some(g),
             other => {
@@ -61,26 +99,7 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn open_group_invites(&mut self, channel: Id, cx: &mut Context<Self>) {
-        open_modal(Modal::GroupInvites(Invites { channel, list: None }), None);
-        self.action(ActionRequest::Admin(AdminCall::ChannelInvites { channel: Snowflake(channel.0) }), cx, move |_, r, cx| {
-            let list = match r {
-                Ok(ActionReply::Json(v)) => parse_invites(&v, |u| Some(crate::discord_backend::convert::user(u))),
-                _ => Vec::new(),
-            };
-            with_modal(|m| {
-                if let Some(Modal::GroupInvites(s)) = m
-                    && s.channel == channel
-                {
-                    s.list = Some(list);
-                }
-            });
-            cx.notify();
-        });
-        cx.notify();
-    }
-
-    pub fn revoke_group_invite(&mut self, code: SharedString, cx: &mut Context<Self>) {
+    fn revoke_group_invite(&mut self, code: SharedString, cx: &mut Context<Self>) {
         with_modal(|m| {
             if let Some(Modal::GroupInvites(s)) = m
                 && let Some(l) = &mut s.list
@@ -92,15 +111,7 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn open_folder_settings(&mut self, id: u64, cx: &mut Context<Self>) {
-        let f = self.nav.folders.iter().find(|f| f.id == Some(id));
-        let initial = f.and_then(|f| f.name.clone()).map(|n| n.to_string()).unwrap_or_default();
-        let color = f.and_then(|f| f.color);
-        open_modal(Modal::FolderSettings(Folder { id, initial, color, name: None }), None);
-        cx.notify();
-    }
-
-    pub fn save_folder_settings(&mut self, cx: &mut Context<Self>) {
+    fn save_folder_settings(&mut self, cx: &mut Context<Self>) {
         let taken = with_modal(|m| match m.take() {
             Some(Modal::FolderSettings(f)) => Some(f),
             other => {
@@ -113,29 +124,6 @@ impl PhoenixApp {
         self.nav.folders = apply_folder(&self.nav.folders, f.id, &name, f.color);
         self.sync_guild_folders(cx);
         cx.notify();
-    }
-
-    pub fn move_in_rail(&mut self, item: RailRef, dest: Dest, cx: &mut Context<Self>) {
-        let tree = crate::ui::inbox::folder_tree(self);
-        if let Some(next) = move_tree(&tree, item, dest) {
-            self.nav.folders = next;
-            self.sync_guild_folders(cx);
-        }
-        cx.notify();
-    }
-}
-
-impl GdmHost for PhoenixApp {
-    fn save_edit_group(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::save_edit_group(self, cx);
-    }
-
-    fn revoke_group_invite(&mut self, code: SharedString, cx: &mut Context<Self>) {
-        PhoenixApp::revoke_group_invite(self, code, cx);
-    }
-
-    fn save_folder_settings(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::save_folder_settings(self, cx);
     }
 }
 

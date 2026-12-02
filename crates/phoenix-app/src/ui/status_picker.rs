@@ -50,14 +50,6 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn set_own_status(&mut self, p: Presence, cx: &mut Context<Self>) {
-        self.presence = p;
-        let custom = self.people.custom_status.as_ref().map(|s| s.to_string());
-        cx.background_spawn(self.backend.set_status(p, custom)).detach();
-        self.people.close_overlays();
-        cx.notify();
-    }
-
     pub fn set_custom_status(&mut self, text: Option<String>, cx: &mut Context<Self>) {
         self.people.custom_status = text.clone().map(Into::into);
         cx.background_spawn(self.backend.set_status(self.presence, text)).detach();
@@ -68,7 +60,11 @@ impl PhoenixApp {
 
 impl StatusHost for PhoenixApp {
     fn set_own_status(&mut self, p: Presence, cx: &mut Context<Self>) {
-        PhoenixApp::set_own_status(self, p, cx)
+        self.presence = p;
+        let custom = self.people.custom_status.as_ref().map(|s| s.to_string());
+        cx.background_spawn(self.backend.set_status(p, custom)).detach();
+        self.people.close_overlays();
+        cx.notify();
     }
 
     fn close_overlays(&mut self) {

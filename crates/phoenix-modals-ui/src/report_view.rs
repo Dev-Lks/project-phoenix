@@ -10,7 +10,7 @@ use crate::{card::close_action, host::ModalsHost, report::*};
 
 pub trait ReportHost: ModalsHost {
     fn with_report<R>(f: impl FnOnce(&mut Report) -> R) -> Option<R>;
-    fn report_message(&self, channel: Id, message: Id) -> Option<&Message>;
+    fn reported_message(&self, channel: Id, message: Id) -> Option<&Message>;
     fn report_name(&self, name: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<[u32; 3]>) -> AnyElement;
     fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
     fn dm_ids(&self) -> &[Id];
@@ -24,7 +24,7 @@ pub trait ReportHost: ModalsHost {
 }
 
 fn message_preview<H: ReportHost>(app: &H, channel: Id, message: Id) -> Option<gpui::Div> {
-    let m = app.report_message(channel, message)?;
+    let m = app.reported_message(channel, message)?;
     let author = app.member_user(app.selected_guild(), m.author);
     let u = author.as_deref();
     let name: SharedString = m
@@ -135,7 +135,7 @@ fn reported_user<H: ReportHost>(app: &H, target: &ReportTarget) -> Option<(Id, O
     match *target {
         ReportTarget::Message { channel, message } => {
             let ch = Id(channel.0);
-            let m = app.report_message(ch, Id(message.0))?;
+            let m = app.reported_message(ch, Id(message.0))?;
             Some((m.author, Some(ch)))
         }
         ReportTarget::User { user, .. } => Some((Id(user.0), None)),

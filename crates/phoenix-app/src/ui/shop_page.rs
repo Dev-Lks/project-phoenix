@@ -27,27 +27,6 @@ impl PhoenixApp {
         crate::actions::open_modal(Modal::ShopProduct(Box::new(l)), None);
         cx.notify();
     }
-
-    pub fn open_shop_purchase(&mut self, look: LookSku, gift: bool, cx: &mut Context<Self>) {
-        crate::ui::extra_menus::close();
-        self.people.popout = None;
-        crate::actions::open_modal(Modal::ShopPurchase(Box::new(State { look, gift, recipient: None, step: buy::first_step(gift) })), None);
-        cx.notify();
-    }
-
-    pub fn confirm_shop_purchase(&mut self, cx: &mut Context<Self>) {
-        let premium = self.backend.has_premium();
-        let balance = orbs_balance(self, cx);
-        let mut write = None;
-        <Self as ShopHost>::edit_purchase(|st| {
-            if buy::can_confirm(st) {
-                write = buy::charge(&st.look, premium, balance).map(|(amount, cur)| crate::actions::guard::GuardedWrite::sku_purchase(st.look.sku, st.gift, amount, &cur));
-            }
-        });
-        if let Some(w) = write {
-            self.blocked_write(w, cx);
-        }
-    }
 }
 
 impl ShopHost for PhoenixApp {
@@ -60,7 +39,10 @@ impl ShopHost for PhoenixApp {
     }
 
     fn open_shop_purchase(&mut self, look: LookSku, gift: bool, cx: &mut Context<Self>) {
-        PhoenixApp::open_shop_purchase(self, look, gift, cx);
+        crate::ui::extra_menus::close();
+        self.people.popout = None;
+        crate::actions::open_modal(Modal::ShopPurchase(Box::new(State { look, gift, recipient: None, step: buy::first_step(gift) })), None);
+        cx.notify();
     }
 
     fn write_wish(&mut self, sku: u64, current: Option<&crate::ui::profile_wishlist::WishItem>, cx: &mut Context<Self>) {
@@ -68,7 +50,17 @@ impl ShopHost for PhoenixApp {
     }
 
     fn confirm_shop_purchase(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::confirm_shop_purchase(self, cx);
+        let premium = self.backend.has_premium();
+        let balance = orbs_balance(self, cx);
+        let mut write = None;
+        <Self as ShopHost>::edit_purchase(|st| {
+            if buy::can_confirm(st) {
+                write = buy::charge(&st.look, premium, balance).map(|(amount, cur)| crate::actions::guard::GuardedWrite::sku_purchase(st.look.sku, st.gift, amount, &cur));
+            }
+        });
+        if let Some(w) = write {
+            self.blocked_write(w, cx);
+        }
     }
 
     fn edit_purchase(f: impl FnOnce(&mut State)) {

@@ -39,8 +39,18 @@ impl PhoenixApp {
         open_modal(Modal::CreateEvent(Box::new(state)), None);
         cx.notify();
     }
+}
 
-    pub fn set_event_kind(&mut self, kind: Kind, cx: &mut Context<Self>) {
+impl EventHost for PhoenixApp {
+    fn channel_locked(&self, channel: Id) -> bool {
+        self.nav.extras.get(&channel).is_some_and(|e| e.locked)
+    }
+
+    fn event_card(&self, guild: Id, event: &GuildEvent) -> gpui::Div {
+        crate::ui::events::card(self, guild, event)
+    }
+
+    fn set_event_kind(&mut self, kind: Kind, cx: &mut Context<Self>) {
         let guild = with_modal(|m| match m {
             Some(Modal::CreateEvent(s)) => Some(s.guild),
             _ => None,
@@ -56,7 +66,7 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn event_next(&mut self, cx: &mut Context<Self>) {
+    fn event_next(&mut self, cx: &mut Context<Self>) {
         let Some((ok, step, saving)) = with_modal(|m| match m {
             Some(Modal::CreateEvent(s)) => Some((validity(s, cx).iter().take(s.step + 1).all(|v| *v), s.step, s.saving)),
             _ => None,
@@ -126,24 +136,6 @@ impl PhoenixApp {
             cx.notify();
         });
         cx.notify();
-    }
-}
-
-impl EventHost for PhoenixApp {
-    fn channel_locked(&self, channel: Id) -> bool {
-        self.nav.extras.get(&channel).is_some_and(|e| e.locked)
-    }
-
-    fn event_card(&self, guild: Id, event: &GuildEvent) -> gpui::Div {
-        crate::ui::events::card(self, guild, event)
-    }
-
-    fn set_event_kind(&mut self, kind: Kind, cx: &mut Context<Self>) {
-        PhoenixApp::set_event_kind(self, kind, cx);
-    }
-
-    fn event_next(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::event_next(self, cx);
     }
 
     fn event_date_field(id: &'static str, value: SharedString) -> gpui::Stateful<gpui::Div> {

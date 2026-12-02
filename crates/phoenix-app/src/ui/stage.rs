@@ -30,13 +30,27 @@ impl PhoenixApp {
     pub fn stage_call(&mut self, call: StageCall, cx: &mut Context<Self>) {
         self.action_toast(ActionRequest::Stage(call), None, cx);
     }
+}
 
-    pub fn stage_raise_hand(&mut self, ch: Id, raise: bool, cx: &mut Context<Self>) {
+impl StageHost for PhoenixApp {
+    fn stage_live(ch: &Channel) -> bool {
+        live(ch)
+    }
+
+    fn stage_topic(ch: &Channel) -> Option<String> {
+        topic(ch)
+    }
+
+    fn stage_search_box(input: Option<&gpui::Entity<gpui_component::input::InputState>>) -> gpui::Div {
+        crate::ui::modals::server_settings::kit::search_box(input)
+    }
+
+    fn stage_raise_hand(&mut self, ch: Id, raise: bool, cx: &mut Context<Self>) {
         let Some((g, c)) = guild_of(self, ch) else { return };
         self.stage_call(StageCall::RequestToSpeak { guild: sf(g), channel: sf(c), at: raise.then(now_iso) }, cx);
     }
 
-    pub fn stage_set_self_suppress(&mut self, ch: Id, suppress: bool, cx: &mut Context<Self>) {
+    fn stage_set_self_suppress(&mut self, ch: Id, suppress: bool, cx: &mut Context<Self>) {
         let Some((g, c)) = guild_of(self, ch) else { return };
         let call = if suppress {
             StageCall::MoveSelfToAudience { guild: sf(g), channel: sf(c) }
@@ -46,26 +60,26 @@ impl PhoenixApp {
         self.stage_call(call, cx);
     }
 
-    pub fn stage_set_user_suppress(&mut self, ch: Id, user: Id, suppress: bool, cx: &mut Context<Self>) {
+    fn stage_set_user_suppress(&mut self, ch: Id, user: Id, suppress: bool, cx: &mut Context<Self>) {
         let Some((g, c)) = guild_of(self, ch) else { return };
         self.stage_call(StageCall::SetUserSuppress { guild: sf(g), channel: sf(c), user: sf(user), suppress }, cx);
     }
 
-    pub fn stage_invite_to_speak(&mut self, ch: Id, user: Id, cx: &mut Context<Self>) {
+    fn stage_invite_to_speak(&mut self, ch: Id, user: Id, cx: &mut Context<Self>) {
         let Some((g, c)) = guild_of(self, ch) else { return };
         self.stage_call(StageCall::InviteToSpeak { guild: sf(g), channel: sf(c), user: sf(user), at: now_iso() }, cx);
     }
 
-    pub fn stage_move_to_audience(&mut self, ch: Id, user: Id, cx: &mut Context<Self>) {
+    fn stage_move_to_audience(&mut self, ch: Id, user: Id, cx: &mut Context<Self>) {
         let Some((g, c)) = guild_of(self, ch) else { return };
         self.stage_call(StageCall::MoveUserToAudience { guild: sf(g), channel: sf(c), user: sf(user) }, cx);
     }
 
-    pub fn stage_end(&mut self, ch: Id, cx: &mut Context<Self>) {
+    fn stage_end(&mut self, ch: Id, cx: &mut Context<Self>) {
         self.stage_call(StageCall::End { channel: sf(ch) }, cx);
     }
 
-    pub fn open_stage_topic(&mut self, ch: Id, cx: &mut Context<Self>) {
+    fn open_stage_topic(&mut self, ch: Id, cx: &mut Context<Self>) {
         let Some(chan) = stage_channel(self, ch) else { return };
         let editing = live(chan);
         let current = topic(chan).unwrap_or_default();
@@ -118,57 +132,11 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn stage_set_everyone_requests(&mut self, ch: Id, on: bool, cx: &mut Context<Self>) {
+    fn stage_set_everyone_requests(&mut self, ch: Id, on: bool, cx: &mut Context<Self>) {
         let Some(g) = stage_channel(self, ch).and_then(|c| c.guild) else { return };
         let (_, allow, deny) = self.backend.everyone_overwrite(ch).unwrap_or_default();
         let (allow, deny) = toggled_overwrite(allow, deny, REQUEST_TO_SPEAK, on);
         self.admin_toast(phoenix_api::rest::guild_manage::AdminCall::SetOverwrite { channel: sf(ch), target: sf(g), kind: 0, allow, deny }, None, cx);
-    }
-}
-
-impl StageHost for PhoenixApp {
-    fn stage_live(ch: &Channel) -> bool {
-        live(ch)
-    }
-
-    fn stage_topic(ch: &Channel) -> Option<String> {
-        topic(ch)
-    }
-
-    fn stage_search_box(input: Option<&gpui::Entity<gpui_component::input::InputState>>) -> gpui::Div {
-        crate::ui::modals::server_settings::kit::search_box(input)
-    }
-
-    fn stage_raise_hand(&mut self, ch: Id, raise: bool, cx: &mut Context<Self>) {
-        PhoenixApp::stage_raise_hand(self, ch, raise, cx)
-    }
-
-    fn stage_set_self_suppress(&mut self, ch: Id, suppress: bool, cx: &mut Context<Self>) {
-        PhoenixApp::stage_set_self_suppress(self, ch, suppress, cx)
-    }
-
-    fn stage_set_user_suppress(&mut self, ch: Id, user: Id, suppress: bool, cx: &mut Context<Self>) {
-        PhoenixApp::stage_set_user_suppress(self, ch, user, suppress, cx)
-    }
-
-    fn stage_invite_to_speak(&mut self, ch: Id, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::stage_invite_to_speak(self, ch, user, cx)
-    }
-
-    fn stage_move_to_audience(&mut self, ch: Id, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::stage_move_to_audience(self, ch, user, cx)
-    }
-
-    fn stage_end(&mut self, ch: Id, cx: &mut Context<Self>) {
-        PhoenixApp::stage_end(self, ch, cx)
-    }
-
-    fn open_stage_topic(&mut self, ch: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_stage_topic(self, ch, cx)
-    }
-
-    fn stage_set_everyone_requests(&mut self, ch: Id, on: bool, cx: &mut Context<Self>) {
-        PhoenixApp::stage_set_everyone_requests(self, ch, on, cx)
     }
 
     fn stage_leave(&mut self, cx: &mut Context<Self>) {
