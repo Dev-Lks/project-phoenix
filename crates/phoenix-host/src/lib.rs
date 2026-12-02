@@ -57,7 +57,10 @@ pub trait AppHost: Sized + 'static {
     fn synced(&self) -> &SyncedSettings;
     fn local_prefs(&self) -> &LocalPrefs;
     fn member_user(&self, guild: Option<Id>, user: Id) -> Option<Cow<'_, User>>;
-    fn member_nick(&self, user: Id) -> Option<SharedString>;
+    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
+    fn member_nick(&self, user: Id) -> Option<SharedString> {
+        self.member_nick_in(self.selected_guild(), user)
+    }
     fn author_role_style(&self, user: Id) -> (Option<u32>, Option<RoleGradient>);
     fn author_role_dot(&self, user: Id) -> Option<(u32, Option<RoleGradient>)>;
 

@@ -12,7 +12,6 @@ pub trait ReportHost: ModalsHost {
     fn with_report<R>(f: impl FnOnce(&mut Report) -> R) -> Option<R>;
     fn reported_message(&self, channel: Id, message: Id) -> Option<&Message>;
     fn report_name(&self, name: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<[u32; 3]>) -> AnyElement;
-    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
     fn dm_ids(&self) -> &[Id];
     fn is_blocked(&self, user: Id) -> bool;
     fn is_ignored(&self, user: Id) -> bool;

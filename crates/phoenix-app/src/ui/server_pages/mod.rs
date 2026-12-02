@@ -20,9 +20,6 @@ impl Host for PhoenixApp {
         crate::ui::community::checkbox(on)
     }
 
-    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<gpui::SharedString> {
-        PhoenixApp::member_nick_in(self, guild, user)
-    }
 
     fn tag_adopted(&self, guild: Id) -> bool {
         crate::ui::modals::guild_tag::adopted(self, guild)

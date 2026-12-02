@@ -81,9 +81,6 @@ impl ReportHost for PhoenixApp {
         crate::fonts::role_name_text(name, user, size, in_guild, gradient, false)
     }
 
-    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString> {
-        PhoenixApp::member_nick_in(self, guild, user)
-    }
 
     fn dm_ids(&self) -> &[Id] {
         &self.dms

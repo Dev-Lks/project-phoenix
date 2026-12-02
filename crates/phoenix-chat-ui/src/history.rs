@@ -57,7 +57,6 @@ pub trait HistoryHost: AppHost {
     fn utc_offset(&self) -> i64;
     fn revealed(&self) -> &HashSet<(Id, usize)>;
     fn lookup_channel(&self, id: Id) -> Option<&Channel>;
-    fn member_nick(&self, guild: Id, user: Id) -> Option<String>;
     fn user_name(&self, id: Id) -> Option<String>;
     fn role_mention(&self, id: u64) -> Option<(String, Option<u32>, bool)>;
     fn mention_resolver(&self) -> impl MentionResolver + '_;
@@ -441,7 +440,7 @@ pub fn page_resolver<H: HistoryHost>(app: &H, msgs: &[Message]) -> PageResolver 
         ..PageResolver::default()
     };
     for id in u {
-        let nick = guild.and_then(|g| app.member_nick(g, Id(id)));
+        let nick = app.member_nick_in(guild, Id(id)).map(|n| n.to_string());
         if let Some(name) = nick.or_else(|| app.user_name(Id(id))) {
             out.users.insert(id, name);
         }

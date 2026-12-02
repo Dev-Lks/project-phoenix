@@ -71,8 +71,8 @@ impl AppHost for PhoenixApp {
         PhoenixApp::member_user(self, guild, user)
     }
 
-    fn member_nick(&self, user: Id) -> Option<SharedString> {
-        PhoenixApp::member_nick(self, user)
+    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString> {
+        PhoenixApp::member_nick_in(self, guild, user)
     }
 
     fn author_role_style(&self, user: Id) -> (Option<u32>, Option<phoenix_backend::role_gradient::RoleGradient>) {

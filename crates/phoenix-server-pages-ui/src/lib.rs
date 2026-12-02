@@ -39,7 +39,6 @@ pub trait Host: phoenix_modals_ui::host::ModalsHost {
     fn guild_deleted(&mut self, guild: Id, cx: &mut Context<Self>);
     fn profile_bio(bio: &str, clamp: bool, color: Hsla) -> gpui::Div;
     fn checkbox(on: bool) -> gpui::Div;
-    fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
     fn tag_adopted(&self, guild: Id) -> bool;
     fn tag_chip(tag: &str, badge: Option<AnyElement>) -> gpui::Div;
     fn tag_message_row(face: AnyElement, name: SharedString, name_color: usize, message: SharedString, deco: Option<AnyElement>, focused: bool) -> gpui::Div;

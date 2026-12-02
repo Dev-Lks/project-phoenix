@@ -56,9 +56,6 @@ impl HistoryHost for PhoenixApp {
     fn lookup_channel(&self, id: Id) -> Option<&Channel> {
         self.channels.get(&id).or_else(|| self.nav.find_thread(id))
     }
-    fn member_nick(&self, guild: Id, user: Id) -> Option<String> {
-        crate::member_index::find(self.members.get(&guild)?, guild, user).and_then(|m| m.nick.as_ref().map(ToString::to_string))
-    }
     fn user_name(&self, id: Id) -> Option<String> {
         self.users.get(&id).map(|u| u.display_name.to_string())
     }
