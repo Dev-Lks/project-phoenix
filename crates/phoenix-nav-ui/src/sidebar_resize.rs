@@ -12,6 +12,7 @@ pub const MIN_W: f32 = 184.;
 pub const MAX_W: f32 = 352.;
 
 static WIDTH: AtomicU32 = AtomicU32::new(0);
+static DOM_W: AtomicU32 = AtomicU32::new(0);
 
 thread_local! {
     static DRAG: Cell<bool> = const { Cell::new(false) };
@@ -26,17 +27,25 @@ fn path() -> Option<std::path::PathBuf> {
     phoenix_base::paths::config_file("sidebar_width")
 }
 
+fn dom_width() -> Option<f32> {
+    std::env::var("PHX_SIDEBAR_W").ok().and_then(|v| v.trim().parse::<f32>().ok())
+}
+
 fn load() -> f32 {
-    std::env::var("PHX_SIDEBAR_W")
-        .ok()
-        .and_then(|v| v.trim().parse::<f32>().ok())
-        .map(|w| w - m::sidebar_extra_w())
-        .or_else(|| std::fs::read_to_string(path()?).ok()?.trim().parse().ok())
-        .map(clamp)
-        .unwrap_or(m::SIDEBAR_W)
+    std::fs::read_to_string(path().unwrap_or_default()).ok().and_then(|s| s.trim().parse().ok()).map(clamp).unwrap_or(m::SIDEBAR_W)
 }
 
 pub fn width() -> f32 {
+    if WIDTH.load(Ordering::Relaxed) == 0 {
+        let mut d = DOM_W.load(Ordering::Relaxed);
+        if d == 0 {
+            d = dom_width().map_or(u32::MAX, f32::to_bits);
+            DOM_W.store(d, Ordering::Relaxed);
+        }
+        if d != u32::MAX {
+            return clamp(f32::from_bits(d) - m::sidebar_extra_w());
+        }
+    }
     let v = WIDTH.load(Ordering::Relaxed);
     if v != 0 {
         return f32::from_bits(v);
