@@ -131,6 +131,20 @@ class Dump:
     def width(self, cls):
         return next((n["box"][2] for n in self.nodes if n["box"][2] > 0 and any(c.startswith(cls) for c in n["cls"].split())), None)
 
+    def unscroll(self, u):
+        if not u:
+            return
+        c, k = self.find({"cls": u["container"]}), self.find({"cls": u["content"]})
+        if not c or not k:
+            return
+        shift = c[0]["box"][1] + u.get("offset", 0) - k[0]["box"][1]
+        if not shift:
+            return
+        root = c[0]
+        for n in self.nodes:
+            if n is not root and any(a is root for a in self.ancestors(n)):
+                n["box"] = [n["box"][0], n["box"][1] + shift, *n["box"][2:]]
+
     def ancestors(self, n):
         while n is not None:
             yield n
@@ -163,10 +177,14 @@ class Dump:
         return out
 
 
-def climb_to(dump, n, climb):
+def climb_to(dump, n, climb, outer=False, prefer=False):
     if not climb:
         return n
-    return next((a for a in dump.ancestors(n) if has(a, "role", climb) or has(a, "cls", climb)), None)
+    wants = climb if prefer and isinstance(climb, list) else [climb]
+    hit = next((a for w in wants for a in dump.ancestors(n) if has(a, "role", w) or has(a, "cls", w)), None)
+    while outer and hit is not None and hit["p"] >= 0 and has(dump.nodes[hit["p"]], "cls", climb):
+        hit = dump.nodes[hit["p"]]
+    return n if hit is None and outer else hit
 
 
 def inside(box, area):
@@ -195,7 +213,7 @@ def detail_pairs(rules, dump, tree, seen):
                 continue
             if rule["by"] != "order" and not (n.get("text") or "").strip():
                 continue
-            hit = climb_to(dump, n, sel.get("climb"))
+            hit = climb_to(dump, n, sel.get("climb"), sel.get("outer", False), sel.get("prefer", False))
             if hit is None or not inside(hit["box"], darea) or not inside(hit["box"], view):
                 continue
             if all(h is not hit for h, _ in cands):
@@ -311,6 +329,7 @@ def unscroll(dump, u):
 
 
 def compare(spec, dump, tree, labels):
+    dump.unscroll(spec.get("unscroll"))
     pa = phoenix_find(tree, spec.get("anchor", {}).get("phoenix", "window"))
     da_sel = spec.get("anchor", {}).get("dump")
     da = dump.find(da_sel)[0]["box"] if da_sel else [0, 0, *dump.viewport]
@@ -372,6 +391,7 @@ def resolve(cfg, name):
     spec["steps"] = list(scene.get("steps", [])) + list(spec.get("steps", []))
     spec["pairs"] = [p for p in scene.get("pairs", []) if p["phoenix"] not in spec.get("drop", [])] + list(spec.get("pairs", []))
     spec.setdefault("view", scene.get("view", ""))
+    spec.setdefault("unscroll", scene.get("unscroll"))
     spec["detail"] = list(spec.get("detail", [])) + list(scene.get("detail", [])) + list(cfg.get("detail", []))
     return spec
 

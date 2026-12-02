@@ -366,6 +366,168 @@
     "w",
     "h"
    ]
+  },
+  {
+   "doc": "docs/parity/popouts.md",
+   "contains": "| member list | theme `--custom-member-list-width`",
+   "dumps": [
+    "vanilla-guild-*",
+    "vanilla-members.json"
+   ],
+   "elements": [
+    "members"
+   ],
+   "check": [
+    "x",
+    "w"
+   ]
+  },
+  {
+   "doc": "docs/parity/settings.md",
+   "contains": "| Inventaire des cadeaux | `container_VhFsFg` | redeem codes",
+   "dumps": [
+    "vanilla-settings-16-3.json"
+   ],
+   "elements": [
+    "button-gift-redeem"
+   ]
+  },
+  {
+   "doc": "docs/parity/settings.md",
+   "contains": "| category title | `heading-xl/medium_RAOoio` | font |",
+   "dumps": [
+    "vanilla-settings-01*",
+    "vanilla-settings-02*",
+    "vanilla-settings-03*",
+    "vanilla-settings-04*",
+    "vanilla-settings-07*",
+    "vanilla-settings-09*",
+    "vanilla-settings-10*",
+    "vanilla-settings-13*",
+    "vanilla-settings-16-3*"
+   ],
+   "elements": [
+    "heading-*"
+   ],
+   "match": [
+    "detail"
+   ],
+   "check": [
+    "x",
+    "y",
+    "w",
+    "style"
+   ]
+  },
+  {
+   "doc": "docs/parity/settings.md",
+   "contains": "| row | `baseControlItem_FiiQ6I` | box |",
+   "dumps": [
+    "vanilla-settings-01*"
+   ],
+   "elements": [
+    "setting-row-*"
+   ],
+   "match": [
+    "detail"
+   ]
+  },
+  {
+   "doc": "docs/parity/settings.md",
+   "contains": "| Compte | #2684–#2729 |",
+   "dumps": [
+    "vanilla-settings-01*"
+   ],
+   "elements": [
+    "heading-*",
+    "setting-row-*"
+   ],
+   "match": [
+    "detail"
+   ]
+  },
+  {
+   "doc": "docs/parity/settings.md",
+   "contains": "| switch rows | #2688 `baseSettingWrapper_4Z`",
+   "dumps": [
+    "vanilla-settings-02*",
+    "vanilla-settings-03*",
+    "vanilla-settings-04*",
+    "vanilla-settings-08*",
+    "vanilla-settings-13*",
+    "vanilla-settings-15*"
+   ],
+   "elements": [
+    "setting-row-*"
+   ],
+   "match": [
+    "detail"
+   ],
+   "check": [
+    "y",
+    "h"
+   ]
+  },
+  {
+   "doc": "docs/parity/settings.md",
+   "contains": "| switch rows | `.baseSettingWrapper_4Z2WJy{min-height:48px}`",
+   "dumps": [
+    "vanilla-settings-02*",
+    "vanilla-settings-03*",
+    "vanilla-settings-04*",
+    "vanilla-settings-08*",
+    "vanilla-settings-13*",
+    "vanilla-settings-15*"
+   ],
+   "elements": [
+    "setting-row-*"
+   ],
+   "match": [
+    "detail"
+   ],
+   "check": [
+    "y",
+    "h"
+   ]
+  },
+  {
+   "doc": "docs/parity/settings.md",
+   "contains": "| Data & Privacy title |",
+   "dumps": [
+    "vanilla-settings-02*"
+   ],
+   "elements": [
+    "heading-comment-discord-utilise-mes-données"
+   ],
+   "match": [
+    "detail"
+   ],
+   "check": [
+    "x",
+    "y",
+    "w",
+    "style"
+   ]
+  },
+  {
+   "doc": "docs/parity/settings.md",
+   "contains": "| page lead | `body-sm/normal`",
+   "dumps": [
+    "vanilla-settings-09*",
+    "vanilla-settings-11*"
+   ],
+   "elements": [
+    "setting-desc-*"
+   ],
+   "match": [
+    "detail"
+   ],
+   "check": [
+    "x",
+    "y",
+    "h",
+    "style"
+   ]
   }
  ]
 }
