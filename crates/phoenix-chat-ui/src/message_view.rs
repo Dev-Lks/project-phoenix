@@ -525,9 +525,9 @@ pub fn message<H: ChatViewHost>(
                     })
                     .children(author_name)
                     .when_some(author.and_then(|u| u.tag.clone()), |d, tg| {
-                        d.child(H::mv_tag_chip(server_tag_chip(&tg, false).when(selection::spanned(id.0, selection::TAG_BLOCK), |d| d.bg(selection::selection_bg())), ("msg-tag-c", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
+                        d.child(H::mv_tag_chip(server_tag_chip(&tg, false), ("msg-tag-c", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
                     })
-                    .when_some(app.mv_role_icon(msg.author), |d, u| d.child(role_icon(u)))
+                    .when_some(app.mv_role_icon(msg.author), |d, u| d.child(role_icon(u).relative().when(selection::spanned(id.0, selection::TAG_BLOCK), |d| d.child(selection::overlay()))))
                     .when(app.mv_is_new_member(msg.author), |d| d.child(new_member_badge(msg.id)))
                     .when(is_bot, |d| d.child(H::mv_bot_tag(author)))
                     .when(app.mv_is_op(msg.channel, msg.author), |d| d.child(H::mv_op_tag()))
@@ -585,9 +585,9 @@ pub fn message<H: ChatViewHost>(
                         .min_h(fz(22.))
                         .children(author_name)
                         .when_some(author.and_then(|u| u.tag.clone()), |d, tg| {
-                            d.child(H::mv_tag_chip(server_tag_chip(&tg, false).when(selection::spanned(id.0, selection::TAG_BLOCK), |d| d.bg(selection::selection_bg())), ("msg-tag", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
+                            d.child(H::mv_tag_chip(server_tag_chip(&tg, false), ("msg-tag", id.0), author.and_then(|u| u.tag_guild), &tg, entity.clone()))
                         })
-                        .when_some(app.mv_role_icon(msg.author), |d, u| d.child(role_icon(u)))
+                        .when_some(app.mv_role_icon(msg.author), |d, u| d.child(role_icon(u).relative().when(selection::spanned(id.0, selection::TAG_BLOCK), |d| d.child(selection::overlay()))))
                     .when(app.mv_is_new_member(msg.author), |d| d.child(new_member_badge(msg.id)))
                         .when(is_bot, |d| d.child(H::mv_bot_tag(author)))
                         .when(app.mv_is_op(msg.channel, msg.author), |d| d.child(H::mv_op_tag()))

@@ -326,9 +326,10 @@ fn embed_text<H: ChatHost>(entity: &Entity<H>, key: Id, bi: usize, t: &RichText,
         row = push(row, last..r.start);
         row = row.child(
             div()
+                .relative()
                 .mx(z(1.))
-                .when(sel.is_some_and(|(m, sb)| selection::covers(m, sb, r)), |d| d.bg(selection::selection_bg()))
-                .child(phoenix_media::emoji::emoji_element(token, emoji_px)),
+                .child(phoenix_media::emoji::emoji_element(token, emoji_px))
+                .when(sel.is_some_and(|(m, sb)| selection::covers(m, sb, r)), |d| d.child(selection::overlay())),
         );
         last = r.end;
     }
