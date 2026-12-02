@@ -31,8 +31,7 @@ fn action(id: &'static str, icon: &str) -> gpui::Stateful<gpui::Div> {
 pub fn render(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let v = cx.try_global::<MediaState>()?.viewer.clone()?;
     let vp = window.viewport_size();
-    let area_w = f32::from(vp.width) - 2. * f32::from(z(24.));
-    let area_h = f32::from(vp.height) - 2. * f32::from(z(36.)) - f32::from(z(52.));
+    let (area_w, area_h) = media::viewer_area(v.width, v.height, f32::from(vp.width), f32::from(vp.height), f32::from(z(1.)));
     let (w, h) = media::fit(v.width, v.height, area_w.max(1.), area_h.max(1.));
     let original = v.original.clone();
     let save = v.original.clone();
@@ -145,11 +144,11 @@ pub fn render(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
             .on_click(|_, _, cx| {
                 media::close_viewer(cx);
             })
-            .child(top_bar)
-            .child(div().flex_1().min_h_0().flex().items_center().justify_center().child(match v.video.as_ref() {
+            .child(div().absolute().inset_0().flex().items_center().justify_center().child(match v.video.as_ref() {
                 Some(key) => crate::ui::chat::video_player::viewer_element(key, v.url.clone(), (w, h), v.height > v.width, cx),
-                None => img(v.url.clone()).id("image-viewer-img").w(px(w)).h(px(h)).on_click(|_, _, cx| cx.stop_propagation()).into_any_element(),
+                None => img(v.url.clone()).id("image-viewer-img").w(px(w)).h(px(h)).object_fit(gpui::ObjectFit::Contain).on_click(|_, _, cx| cx.stop_propagation()).into_any_element(),
             }))
+            .child(top_bar)
             .into_any_element(),
     )
 }

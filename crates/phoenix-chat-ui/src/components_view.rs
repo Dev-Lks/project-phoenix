@@ -431,7 +431,7 @@ fn thumbnail(th: &api::Thumbnail, msg: Id, ix: usize, cx: &App) -> AnyElement {
             .into_any_element();
     }
     let viewer = phoenix_media::ViewerImage {
-        url: phoenix_media::resized(&a.url, a.width.min(2048), a.height.min(2048)),
+        url: { let (vw, vh) = phoenix_media::viewer_size(a.width, a.height); phoenix_media::resized(&a.url, vw, vh) },
         original: a.original.clone(),
         filename: a.filename.clone(),
         width: a.width,

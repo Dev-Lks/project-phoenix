@@ -52,7 +52,7 @@ fn cell<H: MosaicHost>(a: &Attachment, frame: (f32, f32), k: Corners, cx: &App) 
     let (rw, rh) = request_size(a, frame);
     let src = if a.kind == AttachmentKind::Video { media::video_poster(&a.url, rw, rh) } else { media::resized(&a.url, rw, rh) };
     let viewer = media::ViewerImage {
-        url: media::resized(&a.url, a.width.min(2048), a.height.min(2048)),
+        url: { let (vw, vh) = media::viewer_size(a.width, a.height); media::resized(&a.url, vw, vh) },
         original: if a.original.is_empty() { a.url.clone() } else { a.original.clone() },
         filename: a.filename.clone(),
         width: a.width,
