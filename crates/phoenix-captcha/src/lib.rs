@@ -88,6 +88,17 @@ pub fn install<H: CaptchaHost>(cx: &mut Context<H>) {
     .detach();
 }
 
+pub fn preview() {
+    SHOWN.with(|s| {
+        *s.borrow_mut() = Some(Shown {
+            prompt: Prompt { id: 0, url: String::new(), embed: String::new(), cancel: None },
+            opened: true,
+            #[cfg(all(feature = "webview", any(target_os = "windows", target_os = "macos")))]
+            view: None,
+        })
+    });
+}
+
 pub fn is_open() -> bool {
     SHOWN.with(|s| s.borrow().is_some())
 }

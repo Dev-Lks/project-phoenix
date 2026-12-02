@@ -315,6 +315,7 @@ fn main() -> anyhow::Result<()> {
                                 modals::accounts::request_add(app, modals::accounts::MAX_ACCOUNTS, window, cx);
                             }
                             "update" => phoenix_app::actions::open_modal(Modal::Update, Some(&mut *window)),
+                            "captcha" => phoenix_captcha::preview(),
                             _ => phoenix_app::actions::open_modal(Modal::BurstUpsell, Some(&mut *window)),
                         }
                     }

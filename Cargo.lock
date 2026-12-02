@@ -7853,6 +7853,7 @@ dependencies = [
  "mimalloc",
  "phoenix-api",
  "phoenix-app",
+ "phoenix-captcha",
  "phoenix-profile-ui",
  "phoenix-voice",
  "reqwest",

@@ -1180,6 +1180,9 @@ fn main() -> anyhow::Result<()> {
                 if home { "friends".into() } else { String::new() }
             });
             let tab = std::env::var("PHX_TAB").unwrap_or_default();
+            if std::env::var_os("PHX_CAPTCHA").is_some() {
+                phoenix_captcha::preview();
+            }
             if view == "inbox" && guild.is_none() && channel.is_none() {
                 app.select_guild(None, cx);
                 app.nav.home = phoenix_app::ui::home::data::HomeView::Friends;
