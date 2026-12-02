@@ -1,13 +1,17 @@
 {
  "rows": [
-  {"doc": "docs/parity/navigation.md", "contains": "| channel list | #610", "dumps": ["vanilla-guild-*","vanilla-account-popout.json","search-popout-vanilla.json","threads-popout-live.json"], "elements": ["sidebar"]},
+  {"doc": "docs/parity/navigation.md", "contains": "| channel list | #610", "dumps": ["vanilla-guild-*", "vanilla-account-popout.json", "search-popout-vanilla.json", "threads-popout-live.json"], "elements": ["sidebar"]},
   {"doc": "docs/parity/navigation.md", "contains": "| panels card |", "dumps": ["*"], "elements": ["user-panel"]},
-  {"doc": "docs/parity/chat.md", "contains": "| channel header | 436803", "dumps": ["vanilla-guild-*","vanilla-account-popout.json","search-popout-vanilla.json","threads-popout-live.json"], "elements": ["channel-header"]},
-  {"doc": "docs/parity/chat.md", "contains": "| guild toolbar order |", "dumps": ["vanilla-guild-*","vanilla-account-popout.json","search-popout-vanilla.json","threads-popout-live.json"], "elements": ["hdr-threads", "hdr-bell", "hdr-pin", "hdr-members"]},
-  {"doc": "docs/parity/chat.md", "contains": "| search bar | #1063", "dumps": ["vanilla-guild-*","vanilla-account-popout.json","search-popout-vanilla.json","threads-popout-live.json"], "elements": ["hdr-search"]},
-  {"doc": "docs/parity/chat.md", "contains": "| text area | #1435", "dumps": ["vanilla-guild-*","vanilla-account-popout.json","search-popout-vanilla.json","threads-popout-live.json"], "elements": ["composer"]},
+  {"doc": "docs/parity/chat.md", "contains": "| channel header | 436803", "dumps": ["vanilla-guild-*", "vanilla-account-popout.json", "search-popout-vanilla.json", "threads-popout-live.json"], "elements": ["channel-header"]},
+  {"doc": "docs/parity/chat.md", "contains": "| guild toolbar order |", "dumps": ["vanilla-guild-*", "vanilla-account-popout.json", "search-popout-vanilla.json", "threads-popout-live.json"], "elements": ["hdr-threads", "hdr-bell", "hdr-pin", "hdr-members"]},
+  {"doc": "docs/parity/chat.md", "contains": "| search bar | #1063", "dumps": ["vanilla-guild-*", "vanilla-account-popout.json", "search-popout-vanilla.json", "threads-popout-live.json"], "elements": ["hdr-search"]},
+  {"doc": "docs/parity/chat.md", "contains": "| text area | #1435", "dumps": ["vanilla-guild-*", "vanilla-account-popout.json", "search-popout-vanilla.json", "threads-popout-live.json"], "elements": ["composer"]},
   {"doc": "docs/parity/chat.md", "contains": "| DM header | vanilla-dm", "dumps": ["vanilla-dm*"], "elements": ["channel-header", "hdr-dm-call", "hdr-dm-video", "hdr-dm-add", "hdr-dm-profile"]},
   {"doc": "docs/parity/settings.md", "contains": "| sidebar sections |", "dumps": ["vanilla-settings-*"], "elements": ["settings-sidebar"]},
-  {"doc": "docs/parity/settings.md", "contains": "| modal card |", "dumps": ["vanilla-settings-*"], "elements": ["settings-content"]}
+  {"doc": "docs/parity/settings.md", "contains": "| modal card |", "dumps": ["vanilla-settings-*"], "elements": ["settings-content"]},
+  {"doc": "docs/parity/chat.md", "contains": "| DM toolbar order | me #1101", "dumps": ["vanilla-dm*"], "elements": ["hdr-dm-call", "hdr-dm-video", "hdr-pin", "hdr-dm-add", "hdr-dm-profile"]},
+  {"doc": "docs/parity/chat.md", "contains": "| group DM toolbar | vanilla-group-dm", "dumps": ["vanilla-group-dm.json"], "elements": ["hdr-dm-call", "hdr-dm-video", "hdr-pin", "hdr-search"]},
+  {"doc": "docs/parity/chat.md", "contains": "| thread toolbar order |", "dumps": ["vanilla-thread-channel.json"], "elements": ["hdr-bell", "hdr-pin", "hdr-members"]},
+  {"doc": "docs/parity/chat.md", "contains": "| forum header | vanilla-forum #1280", "dumps": ["vanilla-forum.json", "vanilla-forum-new-post.json"], "elements": ["channel-header", "hdr-bell", "hdr-members", "hdr-search"]}
  ]
 }
