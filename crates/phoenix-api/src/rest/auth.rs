@@ -362,7 +362,7 @@ mod tests {
         let ok = timeout(rest.login_undelete("a@b.c", "pw", true, Some(&sol))).await.unwrap();
         assert!(matches!(ok, LoginResponse::Token { token, .. } if token == "tok"));
         let seen = server.await.unwrap();
-        assert!(seen[0].0.starts_with("GET /experiments "));
+        assert!(seen[0].0.starts_with("GET /experiments?with_guild_experiments=true "));
         assert_eq!(
             seen[1].1,
             json!({"login":"a@b.c","password":"pw","undelete":false,"login_source":null,"gift_code_sku_id":null})

@@ -16,7 +16,7 @@ impl PhoenixApp {
         channel: Option<Id>,
         cx: &mut gpui::Context<Self>,
     ) {
-        self.nav_request(NavRequest::AcceptInvite(code), cx, move |this, res, cx| {
+        self.nav_request(NavRequest::AcceptInvite(code, "Invite Button Embed"), cx, move |this, res, cx| {
             if res.is_ok()
                 && let Some(g) = guild
             {

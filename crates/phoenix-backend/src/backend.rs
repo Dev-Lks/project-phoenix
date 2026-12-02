@@ -299,6 +299,9 @@ pub trait Backend: Send + Sync + 'static {
     fn drop_preupload(&self, key: u64) {
         let _ = key;
     }
+    fn set_route(&self, route: &str) {
+        let _ = route;
+    }
     fn send_voice_message(&self, channel: Id, voice: VoiceUpload, reply: Option<(Id, bool)>, nonce: u64) -> BoxFuture<Message> {
         let _ = (channel, voice, reply, nonce);
         Box::pin(async { Err(BackendError("voice messages are not supported by this backend".into())) })

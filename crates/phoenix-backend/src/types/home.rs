@@ -135,7 +135,7 @@ pub enum NavRequest {
     FetchInvite(String),
     FetchInviteEvent(String, Id),
     TopEmojis(Id),
-    AcceptInvite(String),
+    AcceptInvite(String, &'static str),
     CreateGuild { name: String, icon: Option<String>, template: Option<String>, community: Option<bool> },
     ResolveTemplate(String),
     CreateFromTemplate { code: String, name: String, icon: Option<String> },

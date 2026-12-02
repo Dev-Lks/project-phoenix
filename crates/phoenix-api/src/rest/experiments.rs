@@ -79,10 +79,25 @@ pub fn bucket(list: &[(u32, i64)], name: &str) -> i64 {
     list.iter().find(|(x, _)| *x == h).map_or(0, |(_, b)| *b)
 }
 
+pub const PATH: &str = "/experiments?with_guild_experiments=true";
+
 impl RestClient {
+    pub fn experiments_context(&self) -> Vec<(&'static str, String)> {
+        let route = super::context::route_location(&self.referer_route());
+        super::context::location(Some(&route))
+    }
+
+    pub async fn fetch_experiments(&self) -> Result<Value> {
+        self.inner
+            .experiments
+            .get_or_try_init(|| async { self.request_json_with(Method::GET, PATH, None, &self.experiments_context()).await })
+            .await
+            .cloned()
+    }
+
     pub async fn user_experiments(&self) -> Result<Vec<(u32, i64)>> {
         let mut out = apex();
-        match self.call::<Value>(Method::GET, "/experiments", super::Body::None).await {
+        match self.fetch_experiments().await {
             Ok(v) => out.extend(assignments(&v)),
             Err(e) if out.is_empty() => return Err(e),
             Err(_) => {}
@@ -94,6 +109,46 @@ impl RestClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn serve(listener: &tokio::net::TcpListener, body: &str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (mut sock, _) = listener.accept().await.unwrap();
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 8192];
+        while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
+            let n = sock.read(&mut chunk).await.unwrap();
+            assert!(n > 0);
+            buf.extend_from_slice(&chunk[..n]);
+        }
+        let resp = format!("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
+        sock.write_all(resp.as_bytes()).await.unwrap();
+        String::from_utf8_lossy(&buf).into_owned()
+    }
+
+    #[tokio::test]
+    async fn experiments_request_matches_the_client_template() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { serve(&listener, r#"{"fingerprint":null,"assignments":[[5,0,1,-1,0]]}"#).await });
+        let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
+        rest.set_referer_route("/channels/@me/42");
+        let first = rest.user_experiments().await.unwrap();
+        let again = rest.user_experiments().await.unwrap();
+        assert_eq!(first, again);
+        let head = server.await.unwrap();
+        assert!(head.starts_with("GET /experiments?with_guild_experiments=true HTTP/1.1\r\n"), "{head}");
+        let lower = head.to_ascii_lowercase();
+        assert!(lower.contains("x-context-properties: ") && head.contains(": eyJsb2NhdGlvbiI6Ii9jaGFubmVscy9AbWUvNDIifQ==\r\n"), "{head}");
+        assert!(lower.contains("referer: https://discord.com/channels/@me/42\r\n"), "{head}");
+        assert!(lower.contains("x-super-properties: "));
+    }
+
+    #[test]
+    fn logged_out_context_is_the_login_location() {
+        let rest = RestClient::unauthenticated(crate::ClientProperties::linux_desktop());
+        assert_eq!(rest.referer_route(), "/login");
+        assert_eq!(rest.experiments_context(), [("x-context-properties", "eyJsb2NhdGlvbiI6IkxvZ2luIn0=".to_owned())]);
+    }
 
     #[test]
     fn apex_assignments_read_the_user_unit_variant() {

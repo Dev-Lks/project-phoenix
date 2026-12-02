@@ -106,9 +106,21 @@ Captured on the official client: `__dcfduid`, `__sdcfduid` (host-only `discord.c
 ### Still different
 
 - HTTP/3: the official client talks to `discord.com` over QUIC (`h3` on every request of the capture), after the `Alt-Svc` upgrade. wreq has no HTTP/3, so Phoenix stays on HTTP/2. The first requests of a Chromium session are also HTTP/2, so this is a plausible but not identical pattern.
-- `Referer`: the client sends the current page (`https://discord.com/channels/@me/<channel>`). `RestClient::set_referer_route` exists, the app does not call it yet, so Phoenix still sends `/channels/@me`.
 - `Accept-Language` of the WebSocket upgrade uses the Discord locale (`fr` on this machine, same as Electron here). On other systems Electron may send a longer list.
 - Upload `PUT` to Cloud Storage uses the same TLS profile but not the cross-site `sec-fetch-*`/`origin` set of the client.
-- Experiments: the client calls `GET /experiments?with_guild_experiments=true` with `X-Context-Properties` (`location`) and, logged out, `X-Fingerprint` from local storage. Phoenix calls `/experiments` without the query. To align.
 - Windows and macOS builds of BoringSSL were not tested here (cmake, and NASM on Windows). If they fail, build with `--no-default-features` on `phoenix-api` to get the rustls stack back.
 - Build cost: `btls-sys` compiles BoringSSL with cmake (about 3 minutes with 3 jobs, about 200 MB more in the debug target) and needs libclang headers: on this machine `BINDGEN_EXTRA_CLANG_ARGS=-I/usr/lib/gcc/x86_64-linux-gnu/16/include` in `~/.cargo/config.toml`.
+
+## Referer, experiments and context headers (2026-12-02)
+
+Sources: `web.b63d846b329d6470.js` (build 679055), AuthenticationStore (`ee`/`Z`), Routing/Utils `SB`, `PrivateChannelActions.createPrivateChannel`, `InviteActions.acceptInvite`/`getInviteContext`, `RelationshipActions`. The HTTP layer adds `X-Context-Properties` as `Buffer.from(JSON.stringify(context)).toString("base64")` whenever `context` is set, even when every field is undefined (`{}` gives `e30=`).
+
+| Request | Official client | Phoenix now |
+|---|---|---|
+| Referer | Current pathname: `/channels/@me`, `/channels/@me/<dm>`, `/channels/<guild>`, `/channels/<guild>/<channel>`. Opening user settings is a layer and keeps the pathname. Logged out: `/login`. | The app pushes its route to the backend on every selection change (`Backend::set_route`, `RestClient::set_referer_route`), and a new session starts with the last route. Logged-out clients use `/login`. |
+| Experiments | Once at store init, before the gateway: `GET /experiments?with_guild_experiments=true`, `X-Context-Properties` `{"location": SB(pathname)}` (the pathname itself on app routes, `Login` on `/login`), `X-Fingerprint` and `X-Installation-ID` only when stored, `retries: 3`. | Same path and context, sent once per REST client at connect, in parallel with the gateway, and cached: every experiment reader and `ensure_fingerprint` reuse it instead of sending their own `GET /experiments`. `X-Installation-ID` is not stored by Phoenix, so it is never sent, like a fresh client. |
+| Open DM / group DM | `POST /users/@me/channels` `{recipients}` with context `{location}`; most callers pass no location, so the header is `e30=` | Same, `e30=` |
+| Accept invite | `POST /invites/{code}` body `{session_id}` (other fields undefined), context `getInviteContext(location, invite)` = `location, location_guild_id, location_channel_id, location_channel_type` plus `invite_guild_scheduled_event_id` | Same body and key order, ids taken from the invite resolved just before. Locations: `Desktop Invite Modal` (deep link modal, measured), `Invite Button Embed` (chat embed, measured). The join-a-server modal uses `Join Guild`: that chunk is not in the local cache, value not confirmed |
+| Friend request / accept | `{location: "Add Friend"}` / `{location: "Friends"}` | Already done (`nav::rel_context`) |
+
+Tests: `rest::context::tests` (base64 of `JSON.stringify`, undefined fields dropped), `rest::experiments::tests::experiments_request_matches_the_client_template` (path, context, Referer, one request for two reads, local server), `logged_out_context_is_the_login_location`, `nav::rel_tests::accept_invite_matches_get_invite_context`, `app::render::referer_tests`.

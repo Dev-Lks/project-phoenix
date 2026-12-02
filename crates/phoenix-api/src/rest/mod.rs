@@ -27,6 +27,7 @@ pub mod frecency;
 pub mod favorites;
 pub mod soundboard;
 pub mod voice_regions;
+pub mod context;
 pub mod experiments;
 pub mod stage;
 pub mod streams;
@@ -317,6 +318,7 @@ struct Inner {
     cookies: Arc<cookies::CookieJar>,
     host: (String, String, bool),
     referer: parking_lot::RwLock<String>,
+    experiments: tokio::sync::OnceCell<Value>,
     pacer: ratelimit::SendPacer,
     ack_token: parking_lot::Mutex<Option<String>>,
     send_queue: tokio::sync::Mutex<()>,
@@ -427,6 +429,7 @@ impl RestClient {
         let http = net::client();
         let chrome = props.user_agent().split("Chrome/").nth(1).and_then(|r| r.split(' ').next()).unwrap_or(crate::props::DEFAULT_CHROME_VERSION).to_owned();
         let super_props = [props.to_header_with("focused"), props.to_header_with("unfocused")];
+        let referer = if token.is_some() { REFERER.to_owned() } else { format!("{ORIGIN}/login") };
         Self {
             inner: Arc::new(Inner { http, token, props, super_props, limiter: RateLimiter::new(), max_retries: 3,
                 locale: parking_lot::RwLock::new(crate::props::os_discord_locale()),
@@ -437,7 +440,8 @@ impl RestClient {
                 sec_ch_ua: crate::props::sec_ch_ua(&chrome),
                 cookies: jar_for(&base),
                 host: base_host(&base),
-                referer: parking_lot::RwLock::new(REFERER.to_owned()),
+                referer: parking_lot::RwLock::new(referer),
+                experiments: Default::default(),
                 pacer: ratelimit::SendPacer::new(guard::agent_session()),
                 ack_token: Default::default(),
                 send_queue: Default::default(),
@@ -533,6 +537,11 @@ impl RestClient {
     pub fn set_referer_route(&self, route: &str) {
         let route = if route.starts_with('/') { route } else { "/channels/@me" };
         *self.inner.referer.write() = format!("{ORIGIN}{route}");
+    }
+
+    pub fn referer_route(&self) -> String {
+        let r = self.inner.referer.read();
+        r.strip_prefix(ORIGIN).unwrap_or("/channels/@me").to_owned()
     }
 
     pub fn cookie_names(&self) -> Vec<String> {
@@ -732,13 +741,13 @@ impl RestClient {
     }
 
     pub async fn create_dm(&self, recipient: UserId) -> Result<Channel> {
-        self.call(Method::POST, "/users/@me/channels", Body::Json(json!({ "recipients": [recipient] })))
-            .await
+        self.create_group_dm(&[recipient]).await
     }
 
     pub async fn create_group_dm(&self, recipients: &[UserId]) -> Result<Channel> {
-        self.call(Method::POST, "/users/@me/channels", Body::Json(json!({ "recipients": recipients })))
-            .await
+        let body = Body::Json(json!({ "recipients": recipients }));
+        let (_, bytes) = self.raw_with(Method::POST, "/users/@me/channels", body, 0, &context::location(None)).await?;
+        Ok(serde_json::from_slice(&bytes)?)
     }
 
     pub async fn get_relationships(&self) -> Result<Vec<Relationship>> {
@@ -970,7 +979,7 @@ impl RestClient {
             #[serde(default)]
             fingerprint: Option<String>,
         }
-        let e: E = self.call(Method::GET, "/experiments", Body::None).await.ok()?;
+        let e: E = serde_json::from_value(self.fetch_experiments().await.ok()?).ok()?;
         self.set_fingerprint(e.fingerprint);
         self.fingerprint()
     }

@@ -72,7 +72,7 @@ fn accept(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         cx.notify();
         return;
     }
-    app.nav_request(NavRequest::AcceptInvite(code.clone()), cx, move |this, res, cx| match res {
+    app.nav_request(NavRequest::AcceptInvite(code.clone(), "Desktop Invite Modal"), cx, move |this, res, cx| match res {
         Ok(_) => {
             close_if(&code);
             if let Some(t) = joined_route(&preview) {

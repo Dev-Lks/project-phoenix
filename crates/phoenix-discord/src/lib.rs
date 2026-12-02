@@ -267,11 +267,20 @@ async fn store_op<T: Send + 'static>(
     tokio::task::spawn_blocking(move || f(&*s)).await.map_err(|e| e.to_string())?
 }
 
+static ROUTE: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+
+fn current_route() -> String {
+    ROUTE.read().map(|r| r.clone()).unwrap_or_default()
+}
+
 async fn connect(inner: Arc<Inner>, token: Secret, remember: bool) -> Result<ReadyData, BackendError> {
     let adding = inner.session.lock().is_some();
     let t0 = Instant::now();
     phoenix_base::perf::mark("connect_start");
     let rest = RestClient::new(token.expose(), inner.props.clone());
+    rest.set_referer_route(&current_route());
+    let early = rest.clone();
+    tokio::spawn(async move { early.fetch_experiments().await.ok() });
     let mut cfg = GatewayConfig::new(token.expose());
     cfg.properties = inner.props.clone();
     cfg.raw_dispatch = (!adding).then(snapshot::hook);
@@ -1401,6 +1410,15 @@ impl Backend for DiscordBackend {
 
     fn drop_preupload(&self, key: u64) {
         preupload::drop_key(key);
+    }
+
+    fn set_route(&self, route: &str) {
+        if let Ok(mut r) = ROUTE.write() {
+            route.clone_into(&mut r);
+        }
+        if let Some(s) = self.inner.session.lock().as_ref() {
+            s.rest.set_referer_route(route);
+        }
     }
 
     fn send_voice_message(&self, channel: Id, voice: phoenix_backend::backend::VoiceUpload, reply: Option<(Id, bool)>, nonce: u64) -> BoxFuture<Message> {

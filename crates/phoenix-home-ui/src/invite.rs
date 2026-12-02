@@ -77,7 +77,7 @@ pub fn join_invite<H: InviteHost>(app: &mut H, cx: &mut Context<H>) {
         return;
     }
     app.nav_mut().busy = true;
-    app.nav_request(NavRequest::AcceptInvite(code), cx, |this, res, cx| {
+    app.nav_request(NavRequest::AcceptInvite(code, "Join Guild"), cx, |this, res, cx| {
         this.nav_mut().busy = false;
         match res {
             Ok(_) => {

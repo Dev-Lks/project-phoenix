@@ -599,6 +599,34 @@ fn top_emoji_ids(v: &Value) -> Vec<Id> {
     items.into_iter().map(|(_, id)| Id(id)).collect()
 }
 
+static INVITES: std::sync::Mutex<Vec<(String, Value)>> = std::sync::Mutex::new(Vec::new());
+
+fn remember_invite(code: &str, v: &Value) {
+    if let Ok(mut l) = INVITES.lock() {
+        l.retain(|(c, _)| c != code);
+        l.push((code.to_owned(), v.clone()));
+        let extra = l.len().saturating_sub(32);
+        l.drain(..extra);
+    }
+}
+
+pub fn invite_context(location: &str, invite: Option<&Value>) -> Vec<(&'static str, String)> {
+    let at = |path: &[&str]| invite.and_then(|v| path.iter().try_fold(v, |v, k| v.get(*k))).cloned().unwrap_or(Value::Null);
+    phoenix_api::rest::context::header(&[
+        ("location", Value::from(location)),
+        ("location_guild_id", at(&["guild", "id"])),
+        ("location_channel_id", at(&["channel", "id"])),
+        ("location_channel_type", at(&["channel", "type"])),
+        ("invite_guild_scheduled_event_id", at(&["guild_scheduled_event", "id"])),
+    ])
+}
+
+pub fn accept_invite_request(code: &str, location: &str, session: &str) -> (String, Value, Vec<(&'static str, String)>) {
+    let invite = INVITES.lock().ok().and_then(|l| l.iter().find(|(c, _)| c == code).map(|(_, v)| v.clone()));
+    let body = if session.is_empty() { json!({}) } else { json!({ "session_id": session }) };
+    (format!("/invites/{code}"), body, invite_context(location, invite.as_ref()))
+}
+
 fn enc(code: &str) -> String {
     code.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect()
 }
@@ -611,6 +639,7 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
     Ok(match req {
         NavRequest::FetchInvite(code) => {
             let v = call(Method::GET, format!("/invites/{}?with_counts=true&with_expiration=true", enc(&code)), None).await?;
+            remember_invite(&enc(&code), &v);
             let mut p = invite_preview(&v);
             if let Some(prof) = p.profile.as_mut().filter(|p| !p.games.is_empty()) {
                 let mut fetched = Vec::new();
@@ -631,14 +660,17 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
                 None,
             )
             .await?;
+            remember_invite(&enc(&code), &v);
             NavReply::Invite(Box::new(invite_preview(&v)))
         }
         NavRequest::TopEmojis(g) => {
             let v = call(Method::GET, format!("/guilds/{}/top-emojis", sf(g)), None).await?;
             NavReply::Ids(top_emoji_ids(&v))
         }
-        NavRequest::AcceptInvite(code) => {
-            call(Method::POST, format!("/invites/{}", enc(&code)), Some(json!({}))).await?;
+        NavRequest::AcceptInvite(code, location) => {
+            let code = enc(&code);
+            let (path, body, context) = accept_invite_request(&code, location, &phoenix_backend::session::session_id());
+            rest.request_json_with(Method::POST, &path, Some(body), &context).await.map_err(api_err)?;
             NavReply::Done
         }
         NavRequest::CreateGuild { name, icon, template, community } => {
@@ -907,6 +939,23 @@ fn settings_body(channel: Option<Id>, fields: Value) -> Value {
 #[cfg(test)]
 mod rel_tests {
     use super::*;
+
+    #[test]
+    fn accept_invite_matches_get_invite_context() {
+        let v = json!({ "code": "abc", "guild": { "id": "9" }, "channel": { "id": "7", "type": 0 } });
+        remember_invite("abc", &v);
+        let (path, body, h) = accept_invite_request("abc", "Desktop Invite Modal", "sess");
+        assert_eq!((path.as_str(), body), ("/invites/abc", json!({ "session_id": "sess" })));
+        let raw = base64::engine::general_purpose::STANDARD.decode(&h[0].1).unwrap();
+        assert_eq!(h[0].0, "x-context-properties");
+        assert_eq!(
+            String::from_utf8(raw).unwrap(),
+            r#"{"location":"Desktop Invite Modal","location_guild_id":"9","location_channel_id":"7","location_channel_type":0}"#
+        );
+        let (_, body, h) = accept_invite_request("zzz", "Desktop Invite Modal", "");
+        assert_eq!(body, json!({}));
+        assert_eq!(h[0].1, "eyJsb2NhdGlvbiI6IkRlc2t0b3AgSW52aXRlIE1vZGFsIn0=");
+    }
 
     #[test]
     fn guild_settings_go_through_the_bulk_route_like_the_client() {
