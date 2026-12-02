@@ -257,7 +257,10 @@ pub fn message<H: ChatViewHost>(
     if let Some(f) = &msg.forward {
         content = div().flex().flex_col().min_w_0().text_size(fz(16.)).text_color(c(Palette::TEXT_NORMAL)).child(crate::forward::wrap(app, f, content));
     }
-    content = content.children(crate::components_view::render(app, entity, msg, cx)).children(crate::poll_view::render_poll(app, entity, msg));
+    phoenix_base::prefs::set_harm_context(app.mv_harm_context(msg));
+    content = content.children(crate::components_view::render(app, entity, msg, cx));
+    phoenix_base::prefs::set_harm_context(phoenix_base::prefs::HarmContext::Own);
+    content = content.children(crate::poll_view::render_poll(app, entity, msg));
     if edited_after_embeds {
         content = content.child(div().mt(z(4.)).h(z(20.)).flex().items_center().child(edited_marker(edited_at)));
     }
