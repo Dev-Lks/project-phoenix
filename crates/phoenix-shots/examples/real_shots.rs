@@ -1635,15 +1635,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 "settings" => {
                     phoenix_app::ui::settings::open(app, cx);
-                    let pages = [
-                        P::MyAccount, P::Profiles, P::DataPrivacy, P::PrivacySafety, P::Devices, P::Connections,
-                        P::Notifications, P::Keybinds, P::Language, P::Appearance, P::Accessibility, P::VoiceVideo,
-                        P::Advanced, P::System, P::ActivityPrivacy, P::RegisteredGames, P::Nitro, P::ServerBoost,
-                        P::Subscriptions, P::GiftInventory, P::Billing,
-                    ];
-                    if let (Some(s), Some(p)) =
-                        (app.settings.as_mut(), pages.into_iter().find(|p| format!("{p:?}").eq_ignore_ascii_case(&arg)))
-                    {
+                    if let (Some(s), Some(p)) = (app.settings.as_mut(), P::from_label(&arg)) {
                         s.page = p;
                     }
                     use phoenix_app::ui::settings::nested::Nested as N;
@@ -1654,6 +1646,10 @@ fn main() -> anyhow::Result<()> {
                         "family" | "family_members" | "family_settings" => Some(N::FamilyCenter),
                         _ => None,
                     };
+                    if !arg.is_empty() && arg != "changelog" && nested.is_none() && P::from_label(&arg).is_none() {
+                        eprintln!("no settings page labelled {arg:?}");
+                        std::process::exit(2);
+                    }
                     if let (Some(s), Some(n)) = (app.settings.as_mut(), nested) {
                         s.page = P::MyAccount;
                         s.nested = Some(n);

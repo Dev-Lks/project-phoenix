@@ -38,6 +38,7 @@ pub trait AutomationHost: Sized + 'static {
     fn attach_paths(&mut self, paths: Vec<std::path::PathBuf>, cx: &mut Context<Self>);
     fn go_home(&mut self, cx: &mut Context<Self>);
     fn open_settings(&mut self, cx: &mut Context<Self>);
+    fn open_settings_page(&mut self, page: &str, cx: &mut Context<Self>) -> Result<String, String>;
     fn open_community(&mut self, guild: u64, browse: bool, cx: &mut Context<Self>);
     fn channel_link(route: &str) -> Result<String, String>;
     fn open_link(&mut self, url: &str, cx: &mut Context<Self>);

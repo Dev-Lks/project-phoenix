@@ -36,6 +36,25 @@ pub enum Page {
 }
 
 impl Page {
+    pub const ALL: [Page; 23] = [
+        Self::MyAccount, Self::Profiles, Self::DataPrivacy, Self::PrivacySafety, Self::Devices, Self::Connections,
+        Self::Notifications, Self::Keybinds, Self::Language, Self::Appearance, Self::Accessibility, Self::VoiceVideo,
+        Self::Advanced, Self::System, Self::ActivityPrivacy, Self::RegisteredGames, Self::Clips, Self::GameOverlay,
+        Self::Nitro, Self::ServerBoost, Self::Subscriptions, Self::GiftInventory, Self::Billing,
+    ];
+
+    pub fn from_label(name: &str) -> Option<Page> {
+        let norm = |s: &str| s.replace('\u{a0}', " ").trim().to_lowercase();
+        let want = norm(name);
+        if want.is_empty() {
+            return None;
+        }
+        Self::ALL
+            .into_iter()
+            .find(|p| norm(&p.label()) == want)
+            .or_else(|| Self::ALL.into_iter().find(|p| format!("{p:?}").to_lowercase() == want))
+    }
+
     pub fn label(self) -> SharedString {
         match self {
             Self::MyAccount => phoenix_i18n::t!("settings.page.my_account"),
@@ -143,5 +162,15 @@ mod tests {
         assert_eq!(Nested::Mfa.sub_index(), 1);
         assert_eq!(Nested::Standing.sub_index(), 2);
         assert_eq!(Nested::FamilyCenter.sub_index(), 3);
+    }
+
+    #[test]
+    fn finds_pages_by_exact_label() {
+        for p in Page::ALL {
+            assert_eq!(Page::from_label(&p.label()), Some(p));
+        }
+        assert_eq!(Page::from_label("appearance"), Some(Page::Appearance));
+        assert_eq!(Page::from_label("Mon compte"), None);
+        assert_eq!(Page::from_label(" "), None);
     }
 }

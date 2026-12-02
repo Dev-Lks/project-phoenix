@@ -168,7 +168,7 @@ const idOf = e => { const im = [...e.querySelectorAll('img')].map(i => (i.src.ma
 const tag = e => { if (!e) return false; document.querySelectorAll('[data-phxcmpopen]').forEach(x => delete x.dataset.phxcmpopen); e.dataset.phxcmpopen = 1; return { id: idOf(e) }; };
 const label = (root, re) => [...document.querySelectorAll(root)].find(e => vis(e) && re.test(e.getAttribute('aria-label') || ''));
 if (kind === 'settings') return tag(label('section[class*=panels_] button, [class*=panels_] button', /user settings|param[eè]tres utilisateur/i));
-if (kind === 'settings-page') { if (/connexion|log ?out/i.test(arg)) return false; return tag([...document.querySelectorAll('[class*=modal__] [class*=item_][role=link]')].find(e => (e.innerText || '').trim().toLowerCase() === arg.toLowerCase())); }
+if (kind === 'settings-page') { if (/connexion|log ?out|d[ée]connexion/i.test(arg)) return false; const norm = t => (t || '').replace(/ /g, ' ').trim().toLowerCase(); const want = norm(arg); const layer = [...document.querySelectorAll('[class*=standardSidebarView_], [class*=layerContainer_] [role=dialog], [class*=modal__], [class*=layers_] > [class*=layer_]:not([class*=baseLayer_])')].filter(vis).pop(); if (!layer) return false; return tag([...layer.querySelectorAll('[role=tab], [role=link], [role=button], [class*=navItem_], [class*=item_]')].filter(vis).find(e => norm((e.innerText || '').split('\n')[0]) === want || norm(e.getAttribute('aria-label')) === want)); }
 if (kind === 'emoji') return tag(label('form button, [class*=channelTextArea_] button, [class*=buttons_] [role=button]', /emoji|émoji/i));
 if (kind === 'gif') return tag(label('form button, [class*=channelTextArea_] button, [class*=buttons_] [role=button]', /gif/i));
 if (kind === 'sticker') return tag(label('form button, [class*=channelTextArea_] button, [class*=buttons_] [role=button]', /sticker|autocollant/i));
@@ -211,11 +211,15 @@ def discord_open_steps(kind, arg):
         pt = cdp_eval("(()=>{const b=document.querySelector('[data-phxcmpopen=\"1\"]').getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]})()")
         cdp("hover", '[data-phxcmpopen="1"]')
         time.sleep(0.3)
-        check = "!!document.querySelector('[class*=modal__]')" if k == "settings" else OPENED_JS
+        check = OPENED_JS
         for _ in range(3):
             cdp("rightclick" if k in ("usermenu", "chanmenu", "guildmenu") else "click", '[data-phxcmpopen="1"]')
             time.sleep(2.5)
-            if k == "settings-page" or cdp_eval(check):
+            if k == "settings-page":
+                if cdp_eval(SELECTED_JS % json.dumps(a)):
+                    break
+                continue
+            if cdp_eval(check):
                 break
         else:
             raise RuntimeError("%s did not open in the client" % k)
@@ -223,11 +227,14 @@ def discord_open_steps(kind, arg):
     return target, pt
 
 
-CLOSE_BTN_JS = r"""(() => { const b = [...document.querySelectorAll('[class*=modal__] [aria-label], [class*=modal__] button')].find(e => /^(fermer|close)$/i.test(e.getAttribute('aria-label') || '')); if (!b) return false; b.dataset.phxcmpclose = 1; return true; })()"""
+SELECTED_JS = r"""((want) => { const norm = t => (t || '').replace(/\u00a0/g, ' ').trim().toLowerCase(); return [...document.querySelectorAll('[aria-selected=true], [aria-current=page], [class*=selected_]')].some(e => norm((e.innerText || '').split('\n')[0]) === norm(want)) || [...document.querySelectorAll('[class*=contentRegion_] h1, [class*=contentRegion_] h2, main h1, main h2')].some(h => norm(h.innerText) === norm(want)); })(%s)"""
+
+
+CLOSE_BTN_JS = r"""(() => { const b = [...document.querySelectorAll('[class*=modal__] [aria-label], [class*=modal__] button, [class*=standardSidebarView_] [aria-label], [class*=layerContainer_] [role=dialog] [aria-label], [class*=layers_] > [class*=layer_]:not([class*=baseLayer_]) [aria-label]')].find(e => /^(fermer|close)$/i.test(e.getAttribute('aria-label') || '')); if (!b) return false; b.dataset.phxcmpclose = 1; return true; })()"""
 
 
 def discord_close():
-    for i in range(4):
+    for i in range(6):
         if not cdp_eval(OPENED_JS):
             return True
         if i >= 2 and cdp_eval(CLOSE_BTN_JS):

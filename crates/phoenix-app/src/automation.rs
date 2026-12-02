@@ -70,6 +70,16 @@ impl AutomationHost for PhoenixApp {
         crate::ui::settings::open(self, cx);
     }
 
+    fn open_settings_page(&mut self, page: &str, cx: &mut Context<Self>) -> Result<String, String> {
+        let p = crate::ui::settings::Page::from_label(page).ok_or_else(|| format!("no settings page labelled {page:?}"))?;
+        crate::ui::settings::open(self, cx);
+        if let Some(s) = self.settings.as_mut() {
+            s.page = p;
+        }
+        cx.notify();
+        Ok(p.label().to_string())
+    }
+
     fn open_community(&mut self, guild: u64, browse: bool, cx: &mut Context<Self>) {
         self.settings = None;
         self.select_guild(Some(crate::model::Id(guild)), cx);
