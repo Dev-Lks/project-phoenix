@@ -1788,5 +1788,11 @@ mod tests {
         assert_eq!(opened.len(), 1);
         assert_eq!(opened[0].attachments.len(), 2);
     }
-}
 
+    #[test]
+    fn the_demo_backend_refuses_guarded_writes() {
+        let b = MockBackend::new();
+        let w = phoenix_api::rest::guard::GuardedWrite::change_password("a", "b");
+        assert!(futures::executor::block_on(phoenix_backend::backend::Backend::guarded_write(&b, w)).is_err());
+    }
+}

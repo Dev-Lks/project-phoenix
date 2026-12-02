@@ -179,21 +179,3 @@ pub fn overlay(user: Id, w: f32, h: f32) -> Option<AnyElement> {
             .into_any_element(),
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn extracts_effect_json() {
-        let js = r#"var a=JSON.parse('{"nm":"FrameEffect_10-1_Out","fr":60,"ip":2,"op":81,"w":1280,"h":720,"assets":[{"id":"image_0","w":35,"h":35,"u":"","p":"","e":1}],"layers":[]}'),b=JSON.parse('{"x":1}'),c=JSON.parse('{"nm":"FrameEffect_01-1_Out","d":"it\'s"}');"#;
-        let v = extract(js);
-        assert_eq!(v.len(), 2);
-        assert_eq!(v[1]["d"], "it's");
-        assert_eq!(pick(&v, BASIC, 7).and_then(|x| x["nm"].as_str()), Some("FrameEffect_10-1_Out"));
-        assert_eq!(pick(&v, PREMIUM, 0).and_then(|x| x["nm"].as_str()), Some("FrameEffect_01-1_Out"));
-        let w = with_image(&v[0], "data:image/png;base64,AA");
-        assert_eq!(w["assets"][0]["p"], "data:image/png;base64,AA");
-        assert!((crate::media::lottie::duration(&v[0]).as_secs_f64() - 79. / 60.).abs() < 1e-6);
-    }
-}

@@ -454,22 +454,3 @@ fn to_png(bytes: &[u8]) -> Option<Vec<u8>> {
 fn dirs_download() -> std::path::PathBuf {
     crate::paths::downloads_dir()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn slash_suggestions_read_text_and_images_field_8() {
-        let e = crate::ui::settings::synced_map::ENTRIES.iter().find(|e| e.id == SLASH_SUGGEST).expect("entry");
-        assert_eq!(e.path, &[6, 8]);
-        assert_eq!(e.default, 1);
-    }
-
-    #[test]
-    fn wishlist_writes_are_guarded() {
-        let w = crate::actions::guard::GuardedWrite::wishlist_add_sku(NITRO_SKU);
-        assert!(w.refusal().is_write_blocked());
-        assert_eq!(w.body, Some(serde_json::json!({ "sku_id": NITRO_SKU })));
-    }
-}

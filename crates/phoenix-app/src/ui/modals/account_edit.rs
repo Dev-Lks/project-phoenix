@@ -15,15 +15,3 @@ impl PhoenixApp {
         cx.notify();
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use crate::actions::guard::GuardedWrite;
-
-    #[test]
-    fn the_demo_backend_refuses_guarded_writes() {
-        let b = crate::mock::MockBackend::new();
-        let res = futures::executor::block_on(crate::backend::Backend::guarded_write(&b, GuardedWrite::change_password("a", "b")));
-        assert!(res.is_err());
-    }
-}

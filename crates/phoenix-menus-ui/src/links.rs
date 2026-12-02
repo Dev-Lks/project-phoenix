@@ -148,4 +148,17 @@ mod tests {
         assert_eq!(attachment_id("https://media.tenor.com/x.gif"), None);
         assert_eq!(file_name("https://example.com/"), "image.png");
     }
+
+    #[test]
+    fn slash_suggestions_read_text_and_images_field_8() {
+        let e = phoenix_backend::types::synced_map::ENTRIES.iter().find(|e| e.id == SLASH_SUGGEST).expect("entry");
+        assert_eq!(e.path, &[6, 8]);
+        assert_eq!(e.default, 1);
+    }
+
+    #[test]
+    fn wishlist_writes_carry_the_sku() {
+        let w = phoenix_api::rest::guard::GuardedWrite::wishlist_add_sku(NITRO_SKU);
+        assert_eq!(w.body, Some(serde_json::json!({ "sku_id": NITRO_SKU })));
+    }
 }

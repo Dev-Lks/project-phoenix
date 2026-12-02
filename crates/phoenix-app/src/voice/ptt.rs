@@ -64,14 +64,3 @@ pub fn on_key_up(app: &mut PhoenixApp, ev: &KeyUpEvent, _cx: &mut Context<Phoeni
         crate::sounds::watch::on_ptt(app, false);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keystrokes_become_bindings() {
-        let k = gpui::Keystroke::parse("ctrl-a").unwrap();
-        assert_eq!(stroke_string(&k), "ctrl-a");
-    }
-}

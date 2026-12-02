@@ -290,4 +290,10 @@ mod tests {
         set_portal(None);
         assert_eq!(portal_trigger(3), None);
     }
+
+    #[test]
+    fn keystrokes_become_bindings() {
+        let k = gpui::Keystroke::parse("ctrl-a").unwrap();
+        assert_eq!(stroke_string(&k), "ctrl-a");
+    }
 }

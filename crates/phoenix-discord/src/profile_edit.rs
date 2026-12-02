@@ -50,3 +50,20 @@ impl DiscordBackend {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use phoenix_backend::types::profile_editor::ProfilePatch;
+
+    #[test]
+    fn guild_patch_goes_to_member_endpoint_body() {
+        let p = ProfilePatch { display_name: Some("Nick".into()), bio: Some("b".into()), ..Default::default() };
+        let (acct, prof) = super::bodies(true, &p);
+        assert_eq!(acct.get("nick").and_then(|v| v.as_str()), Some("Nick"));
+        assert_eq!(acct.get("bio").and_then(|v| v.as_str()), Some("b"));
+        assert!(prof.is_empty());
+        let (acct, prof) = super::bodies(false, &p);
+        assert_eq!(acct.get("global_name").and_then(|v| v.as_str()), Some("Nick"));
+        assert_eq!(prof.get("bio").and_then(|v| v.as_str()), Some("b"));
+    }
+}
