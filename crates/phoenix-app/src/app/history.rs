@@ -70,7 +70,7 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub(crate) fn append_message(&mut self, m: Message, cx: &mut Context<Self>) {
+    pub fn append_message(&mut self, m: Message, cx: &mut Context<Self>) {
         crate::tts::on_message(self, &m);
         if self.take_echo(&m, cx) {
             return;

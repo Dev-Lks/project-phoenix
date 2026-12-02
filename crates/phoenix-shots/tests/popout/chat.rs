@@ -1,4 +1,4 @@
-use crate::ui::chat::state::ChatActionsHost;
+use phoenix_app::ui::chat::state::ChatActionsHost;
 use super::*;
 
 #[gpui::test]
@@ -44,7 +44,7 @@ fn wheel_and_touchpad_scroll_the_chat_from_its_bottom(cx: &mut TestAppContext) {
 #[gpui::test]
 fn pin_and_delete_confirm_modals_are_drawn_inside_the_window(cx: &mut TestAppContext) {
     let mut h = setup(cx);
-    h.vcx.update(|_, cx| crate::media::lru::init(cx));
+    h.vcx.update(|_, cx| phoenix_app::media::lru::init(cx));
     let ch = h.channels[0];
     let vp = h.vcx.update(|w, _| w.viewport_size());
     let inside = |b: Bounds<Pixels>| b.size.width > px(0.) && b.size.height > px(0.) && b.origin.y >= px(0.) && b.origin.y + b.size.height <= vp.height;

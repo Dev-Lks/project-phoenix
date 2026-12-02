@@ -1,4 +1,4 @@
-use crate::ui::chat::state::ChatActionsHost;
+use phoenix_app::ui::chat::state::ChatActionsHost;
 use super::*;
 
 #[gpui::test]
@@ -6,7 +6,7 @@ fn inbox_closes_like_the_client(cx: &mut TestAppContext) {
     let mut h = setup(cx);
     let open = |h: &mut Harness| {
         h.act(|a, _, cx| {
-            a.parity.inbox.tab = crate::commands::state::InboxTab::Mentions;
+            a.parity.inbox.tab = phoenix_app::commands::state::InboxTab::Mentions;
             a.parity.inbox.open = false;
             a.toggle_inbox(cx);
         });
@@ -17,7 +17,7 @@ fn inbox_closes_like_the_client(cx: &mut TestAppContext) {
     let saved = h.bounds("inbox-tab-saved");
     h.click(saved.center());
     let (open_after_tab, tab) = h.read(|a| (a.parity.inbox.open, a.parity.inbox.tab));
-    assert!(open_after_tab && tab == crate::commands::state::InboxTab::Saved, "the Saved tab did not get its press (open {open_after_tab}, tab {tab:?})");
+    assert!(open_after_tab && tab == phoenix_app::commands::state::InboxTab::Saved, "the Saved tab did not get its press (open {open_after_tab}, tab {tab:?})");
     h.press_inside("inbox-popout", |a| a.parity.inbox.open);
     h.click_outside();
     assert!(!h.read(|a| a.parity.inbox.open), "press outside did not close the inbox");
@@ -45,7 +45,7 @@ fn inbox_closes_like_the_client(cx: &mut TestAppContext) {
 fn inbox_filter_menu_closes_first_on_escape(cx: &mut TestAppContext) {
     let mut h = setup(cx);
     h.act(|a, _, cx| {
-        a.parity.inbox.tab = crate::commands::state::InboxTab::Mentions;
+        a.parity.inbox.tab = phoenix_app::commands::state::InboxTab::Mentions;
         a.toggle_inbox(cx);
         a.parity.inbox.filter_menu = true;
     });

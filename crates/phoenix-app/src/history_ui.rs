@@ -91,7 +91,7 @@ impl HistoryHost for PhoenixApp {
         crate::ui::chat::rows::prepend(&self.lists.message_list, id, n, len);
     }
     fn layout_inline(&self) -> bool {
-        cfg!(test)
+        cfg!(test) || INLINE_LAYOUT.load(std::sync::atomic::Ordering::Relaxed)
     }
     fn take_history(&mut self, id: Id) -> Option<ChannelMessages> {
         self.messages.remove(&id)
@@ -129,6 +129,12 @@ impl HistoryHost for PhoenixApp {
     fn history_failed(&mut self, cx: &mut Context<Self>) {
         self.parity_toast(crate::t!("chat.history_failed"), cx);
     }
+}
+
+static INLINE_LAYOUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn use_inline_layout() {
+    INLINE_LAYOUT.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
 #[cfg(test)]

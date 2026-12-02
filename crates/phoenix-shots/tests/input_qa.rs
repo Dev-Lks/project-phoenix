@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use gpui::{Bounds, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, WindowHandle, point, px};
 
-use crate::{
+use phoenix_app::{
     app::{PhoenixApp, SidebarRow},
     backend::*,
     mock::MockBackend,
@@ -32,7 +32,7 @@ fn setup(cx: &mut TestAppContext) -> Qa {
     let vcx = VisualTestContext::from_window(window.into(), cx);
     vcx.run_until_parked();
     let mut qa = Qa { window, vcx };
-    qa.vcx.update(|_, cx| crate::app::bind_keys(cx));
+    qa.vcx.update(|_, cx| phoenix_app::app::bind_keys(cx));
     qa.act(|a, w, cx| a.composer.update(cx, |s, cx| s.focus(w, cx)));
     qa.vcx.refresh().unwrap();
     qa.vcx.run_until_parked();
@@ -118,7 +118,7 @@ fn typing_a_mention_opens_the_autocomplete(cx: &mut TestAppContext) {
     let mut text = String::new();
     qa.act(|a, _, cx| text = a.composer.read(cx).value().to_string());
     assert_eq!(text, "hi @", "the typed text did not reach the composer");
-    let rows = qa.vcx.update(|_, cx| cx.try_global::<crate::ui::autocomplete::Autocomplete>().and_then(|s| s.active.as_ref()).map_or(0, |s| s.items.len()));
+    let rows = qa.vcx.update(|_, cx| cx.try_global::<phoenix_app::ui::autocomplete::Autocomplete>().and_then(|s| s.active.as_ref()).map_or(0, |s| s.items.len()));
     assert!(rows > 0, "typing @ in the composer did not open the mention autocomplete");
 }
 
@@ -130,7 +130,7 @@ fn a_member_menu_submenu_at_the_right_edge_opens_on_the_left_of_the_menu(cx: &mu
     for i in 0..n {
         let Some(row) = qa.read(|a| a.lists.member_list.bounds_for_item(i)) else { continue };
         qa.press(row, MouseButton::Right);
-        if crate::ui::user_menu::is_open() {
+        if phoenix_app::ui::user_menu::is_open() {
             opened = true;
             break;
         }
@@ -138,7 +138,7 @@ fn a_member_menu_submenu_at_the_right_edge_opens_on_the_left_of_the_menu(cx: &mu
     assert!(opened, "a right click on the member list opened no user menu");
     qa.vcx.refresh().unwrap();
     qa.vcx.run_until_parked();
-    let (root, _, view_w) = crate::ui::context_menu::debug_panels();
+    let (root, _, view_w) = phoenix_app::ui::context_menu::debug_panels();
     assert!(root[2] > view_w - 320., "the member menu is not at the right edge: {root:?} in {view_w}");
     let mut sub = None;
     let mut y = root[1] + 12.;
@@ -150,7 +150,7 @@ fn a_member_menu_submenu_at_the_right_edge_opens_on_the_left_of_the_menu(cx: &mu
             qa.vcx.refresh().unwrap();
             qa.vcx.run_until_parked();
         }
-        let (_, s, _) = crate::ui::context_menu::debug_panels();
+        let (_, s, _) = phoenix_app::ui::context_menu::debug_panels();
         if s[2] > s[0] {
             sub = Some(s);
         }
@@ -160,3 +160,15 @@ fn a_member_menu_submenu_at_the_right_edge_opens_on_the_left_of_the_menu(cx: &mu
     assert!(sub[2] <= root[0] + 4.5, "the submenu {sub:?} covers the menu {root:?} instead of opening on its left");
     assert!(sub[0] >= 0., "the submenu {sub:?} left the window");
 }
+
+#[cfg(target_os = "linux")]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static ARM_BEFORE_MAIN: extern "C" fn() = {
+    extern "C" fn arm_before_main() {
+        phoenix_api::paths::sandbox();
+        phoenix_app::i18n::use_test_defaults();
+        phoenix_app::history_ui::use_inline_layout();
+    }
+    arm_before_main
+};

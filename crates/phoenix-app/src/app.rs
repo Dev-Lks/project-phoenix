@@ -597,7 +597,7 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub(crate) fn on_escape(&mut self, _: &Escape, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn on_escape(&mut self, _: &Escape, window: &mut Window, cx: &mut Context<Self>) {
         self.escape_stack(window, cx);
         cx.notify();
     }

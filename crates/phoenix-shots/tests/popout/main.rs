@@ -11,7 +11,7 @@ use std::sync::{
 
 use gpui::{Bounds, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, WindowHandle, point, px};
 
-use crate::{
+use phoenix_app::{
     app::PhoenixApp,
     backend::*,
     mock::MockBackend,
@@ -83,7 +83,7 @@ impl Backend for Probe {
         }
         self.mock.nav(req)
     }
-    fn parity(&self, req: crate::commands::ParityRequest) -> BoxFuture<crate::commands::ParityReply> {
+    fn parity(&self, req: phoenix_app::commands::ParityRequest) -> BoxFuture<phoenix_app::commands::ParityReply> {
         self.mock.parity(req)
     }
     fn load_pins(&self, channel: Id) -> BoxFuture<Vec<Message>> {
@@ -174,7 +174,7 @@ impl Harness {
     }
 
     fn escape(&mut self) {
-        self.act(|a, w, cx| a.on_escape(&crate::app::Escape, w, cx));
+        self.act(|a, w, cx| a.on_escape(&phoenix_app::app::Escape, w, cx));
     }
 
     fn acks(&self) -> usize {
@@ -188,7 +188,7 @@ fn header_point(b: Bounds<Pixels>) -> Point<Pixels> {
 
 fn keyed(cx: &mut TestAppContext) -> Harness {
     let mut h = setup(cx);
-    h.vcx.update(|_, cx| crate::app::bind_keys(cx));
+    h.vcx.update(|_, cx| phoenix_app::app::bind_keys(cx));
     h.act(|a, w, cx| a.composer.update(cx, |s, cx| s.focus(w, cx)));
     h
 }
@@ -214,3 +214,15 @@ impl Harness {
         });
     }
 }
+
+#[cfg(target_os = "linux")]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static ARM_BEFORE_MAIN: extern "C" fn() = {
+    extern "C" fn arm_before_main() {
+        phoenix_api::paths::sandbox();
+        phoenix_app::i18n::use_test_defaults();
+        phoenix_app::history_ui::use_inline_layout();
+    }
+    arm_before_main
+};

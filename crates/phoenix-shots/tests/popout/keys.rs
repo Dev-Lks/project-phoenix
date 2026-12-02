@@ -1,4 +1,4 @@
-use crate::ui::chat::state::ChatActionsHost;
+use phoenix_app::ui::chat::state::ChatActionsHost;
 use super::*;
 
 #[gpui::test]
@@ -35,7 +35,7 @@ fn escape_from_the_composer_walks_the_client_stack(cx: &mut TestAppContext) {
     h.act(|a, w, cx| a.composer.update(cx, |s, cx| s.focus(w, cx)));
     h.act(|a, _, cx| {
         a.composing.replying_to = Some(id);
-        a.parity.inbox.tab = crate::commands::state::InboxTab::Mentions;
+        a.parity.inbox.tab = phoenix_app::commands::state::InboxTab::Mentions;
         a.parity.inbox.open = false;
         a.toggle_inbox(cx);
     });
@@ -69,19 +69,19 @@ fn escape_closes_search_and_modals_without_acking(cx: &mut TestAppContext) {
     let here = h.channels[0];
     h.make_unread();
     let base = h.acks();
-    h.act(crate::ui::search::open);
-    assert!(h.ask(|_, _, cx| crate::ui::search::is_open(cx)));
+    h.act(phoenix_app::ui::search::open);
+    assert!(h.ask(|_, _, cx| phoenix_app::ui::search::is_open(cx)));
     h.act(|a, w, cx| a.composer.update(cx, |s, cx| s.focus(w, cx)));
     h.keys("escape");
-    assert!(!h.ask(|_, _, cx| crate::ui::search::is_open(cx)), "Esc did not close the search");
+    assert!(!h.ask(|_, _, cx| phoenix_app::ui::search::is_open(cx)), "Esc did not close the search");
 
-    h.act(|_, _, _| crate::ui::modals::member::open_call(here, Id(2)));
+    h.act(|_, _, _| phoenix_app::ui::modals::member::open_call(here, Id(2)));
     h.keys("escape");
-    assert!(crate::actions::with_modal(|m| m.is_none()), "Esc did not close the modal");
+    assert!(phoenix_app::actions::with_modal(|m| m.is_none()), "Esc did not close the modal");
 
-    h.act(|_, _, _| crate::shortcuts::open_help());
+    h.act(|_, _, _| phoenix_app::shortcuts::open_help());
     h.keys("escape");
-    assert!(!crate::shortcuts::help_open(), "Esc did not close the shortcuts modal");
+    assert!(!phoenix_app::shortcuts::help_open(), "Esc did not close the shortcuts modal");
     assert_eq!(h.acks(), base);
 }
 
@@ -94,16 +94,16 @@ fn escape_works_after_the_focused_field_goes_away(cx: &mut TestAppContext) {
         w.focus(&gone, cx);
     });
     h.act(|a, _, cx| {
-        a.parity.inbox.tab = crate::commands::state::InboxTab::Mentions;
+        a.parity.inbox.tab = phoenix_app::commands::state::InboxTab::Mentions;
         a.parity.inbox.open = false;
         a.toggle_inbox(cx);
     });
     h.keys("escape");
     assert!(!h.read(|a| a.parity.inbox.open), "Esc was lost once the focused element was dropped");
     h.keys("ctrl-/");
-    assert!(crate::shortcuts::help_open(), "Ctrl+/ was lost once the focused element was dropped");
+    assert!(phoenix_app::shortcuts::help_open(), "Ctrl+/ was lost once the focused element was dropped");
     h.keys("escape");
-    assert!(!crate::shortcuts::help_open());
+    assert!(!phoenix_app::shortcuts::help_open());
     assert_eq!(h.acks(), base);
 }
 
@@ -131,15 +131,15 @@ fn shift_escape_only_acks_an_unread_server(cx: &mut TestAppContext) {
 fn quit_shortcut_leaves_voice_and_quits(cx: &mut TestAppContext) {
     let mut h = keyed(cx);
     let base = h.acks();
-    crate::shortcuts::escape::reset_quitting();
-    h.act(crate::ui::search::open);
+    phoenix_app::shortcuts::escape::reset_quitting();
+    h.act(phoenix_app::ui::search::open);
     h.act(|a, _, _| a.vc.voice_channel = Some(Id(424_242)));
-    h.keys(crate::shortcuts::QUIT_KEY);
-    assert!(crate::shortcuts::escape::quitting(), "{} was eaten by the search field", crate::shortcuts::QUIT_KEY);
+    h.keys(phoenix_app::shortcuts::QUIT_KEY);
+    assert!(phoenix_app::shortcuts::escape::quitting(), "{} was eaten by the search field", phoenix_app::shortcuts::QUIT_KEY);
     assert_eq!(h.probe.leaves.load(Ordering::SeqCst), 1, "quitting did not leave the voice channel");
     assert!(h.read(|a| a.vc.voice_channel.is_none()));
     assert_eq!(h.acks(), base);
-    crate::shortcuts::escape::reset_quitting();
+    phoenix_app::shortcuts::escape::reset_quitting();
 }
 
 #[gpui::test]
@@ -169,18 +169,18 @@ fn ctrl_t_opens_the_quick_switcher_from_the_composer(cx: &mut TestAppContext) {
 fn escape_closes_the_search_and_brings_the_hidden_thread_back(cx: &mut TestAppContext) {
     let mut h = keyed(cx);
     let t = h.channels[1];
-    h.act(|a, w, cx| a.open_thread(crate::model::ThreadRef { id: t, name: "t".into(), message_count: 0 }, w, cx));
-    h.act(crate::ui::search::open);
+    h.act(|a, w, cx| a.open_thread(phoenix_app::model::ThreadRef { id: t, name: "t".into(), message_count: 0 }, w, cx));
+    h.act(phoenix_app::ui::search::open);
     h.act(|_, _, cx| {
-        if let Some(s) = cx.global_mut::<crate::ui::search::Search>().0.as_mut() {
-            s.request = Some(crate::ui::search::SearchRequest { content: Some("mire".into()), ..Default::default() });
-            s.page = Some(crate::ui::search::SearchPage::default());
+        if let Some(s) = cx.global_mut::<phoenix_app::ui::search::Search>().0.as_mut() {
+            s.request = Some(phoenix_app::ui::search::SearchRequest { content: Some("mire".into()), ..Default::default() });
+            s.page = Some(phoenix_app::ui::search::SearchPage::default());
         }
     });
-    assert!(h.ask(|_, _, cx| crate::ui::search::results_shown(cx)));
-    h.act(crate::ui::search::open);
-    assert!(h.ask(|_, w, cx| crate::ui::search::is_focused(w, cx)));
+    assert!(h.ask(|_, _, cx| phoenix_app::ui::search::results_shown(cx)));
+    h.act(phoenix_app::ui::search::open);
+    assert!(h.ask(|_, w, cx| phoenix_app::ui::search::is_focused(w, cx)));
     h.keys("escape");
-    assert!(!h.ask(|_, _, cx| crate::ui::search::is_open(cx)), "Esc did not close the search");
+    assert!(!h.ask(|_, _, cx| phoenix_app::ui::search::is_open(cx)), "Esc did not close the search");
     assert!(h.read(|a| a.chat.thread.as_ref().is_some_and(|p| p.thread.id == t)), "Esc closed the thread hidden behind the search");
 }

@@ -1,9 +1,9 @@
-use crate::ui::chat::state::ChatActionsHost;
+use phoenix_app::ui::chat::state::ChatActionsHost;
 use std::sync::Arc;
 
 use gpui::{TestAppContext, VisualTestContext, WindowHandle};
 
-use crate::{
+use phoenix_app::{
     app::PhoenixApp,
     backend::{Backend, Credentials},
     mock::MockBackend,
@@ -66,7 +66,7 @@ fn thread_links_follow_split_view(cx: &mut TestAppContext) {
 #[gpui::test]
 fn reads_messages_in_the_viewed_channel_only(cx: &mut TestAppContext) {
     let mut h = setup(cx);
-    crate::tts::record();
+    phoenix_app::tts::record();
     let (here, there) = (h.channels[0], h.channels[1]);
     h.act(|a, _, cx| {
         a.vc.deafened = false;
@@ -81,7 +81,7 @@ fn reads_messages_in_the_viewed_channel_only(cx: &mut TestAppContext) {
         a.prefs.local.ui.insert("read-all".into(), 2);
         a.append_message(Message { id: Id(9_100_003), channel: here, author, content: "jamais".into(), ..Default::default() }, cx);
     });
-    let said = crate::tts::recorded();
+    let said = phoenix_app::tts::recorded();
     assert!(said.iter().any(|u| u.text.ends_with("bonjour") && !u.interrupt), "{said:?}");
     assert!(!said.iter().any(|u| u.text.contains("ailleurs") || u.text.contains("jamais")), "{said:?}");
 }
@@ -94,16 +94,16 @@ fn composer_markdown_is_styled_while_typing(cx: &mut TestAppContext) {
         a.prefs.synced.proto.insert("md-preview", 1);
         a.prefs.synced.proto.insert("legacy-input", 0);
         a.composer.update(cx, |s, cx| s.set_value("a **b**", w, cx));
-        crate::ui::chat::rich_input::sync(a, cx);
+        phoenix_app::ui::chat::rich_input::sync(a, cx);
     });
     assert_eq!(
         ranges(&mut h),
         vec![(2..4, Some(gpui::FontWeight::SEMIBOLD)), (4..5, Some(gpui::FontWeight::BOLD)), (5..7, Some(gpui::FontWeight::SEMIBOLD))]
     );
-    h.act(|a, _, cx| assert!(!crate::ui::chat::rich_input::needs_sync(a, cx)));
+    h.act(|a, _, cx| assert!(!phoenix_app::ui::chat::rich_input::needs_sync(a, cx)));
     h.act(|a, _, cx| {
         a.prefs.synced.proto.insert("md-preview", 0);
-        crate::ui::chat::rich_input::sync(a, cx);
+        phoenix_app::ui::chat::rich_input::sync(a, cx);
     });
     assert!(ranges(&mut h).is_empty());
 }
@@ -124,20 +124,20 @@ fn inserted_mentions_are_pills_without_a_render(cx: &mut TestAppContext) {
             s.set_value("hi there".to_string(), w, cx);
             s.set_selected_range(3..3, cx);
         });
-        crate::ui::chat::rich_input::insert_mention(a, "<@42>".into(), w, cx);
+        phoenix_app::ui::chat::rich_input::insert_mention(a, "<@42>".into(), w, cx);
     });
     assert_eq!(state(&mut h), ("hi <@42>there".to_string(), vec![(3..8, "<@42>".to_string())]));
     h.act(|a, w, cx| {
         a.composer.update(cx, |s, cx| s.set_selected_range(13..13, cx));
-        crate::ui::chat::rich_input::insert_mention(a, "<#7>".into(), w, cx);
-        crate::ui::chat::rich_input::insert_mention(a, "<@&9>".into(), w, cx);
+        phoenix_app::ui::chat::rich_input::insert_mention(a, "<#7>".into(), w, cx);
+        phoenix_app::ui::chat::rich_input::insert_mention(a, "<@&9>".into(), w, cx);
         let area = a.composer.clone();
-        crate::ui::chat::rich_input::insert_at_cursor(a, &area, "<:cat:5>".into(), w, cx);
+        phoenix_app::ui::chat::rich_input::insert_at_cursor(a, &area, "<:cat:5>".into(), w, cx);
     });
     let (text, toks) = state(&mut h);
     assert_eq!(text, "hi <@42>there<#7><@&9><:cat:5>");
     assert_eq!(toks.iter().map(|t| t.1.as_str()).collect::<Vec<_>>(), ["<@42>", "<#7>", "<@&9>", "<:cat:5>"]);
-    h.act(|a, _, cx| assert!(!crate::ui::chat::rich_input::needs_sync(a, cx)));
+    h.act(|a, _, cx| assert!(!phoenix_app::ui::chat::rich_input::needs_sync(a, cx)));
 }
 
 fn caret_after(h: &mut Harness, text: &str, preview: bool) -> f32 {
@@ -148,7 +148,7 @@ fn caret_after(h: &mut Harness, text: &str, preview: bool) -> f32 {
             s.set_value(text.to_string(), w, cx);
             s.focus(w, cx);
         });
-        crate::ui::chat::rich_input::sync(a, cx);
+        phoenix_app::ui::chat::rich_input::sync(a, cx);
         w.refresh();
     });
     h.act(|_, w, _| w.refresh());
@@ -178,7 +178,7 @@ fn composer_inline_code_gets_the_code_font_and_a_bordered_box(cx: &mut TestAppCo
             && rich.iter().any(|s| s.text_box.as_ref().is_some_and(|b| b.border_width == gpui::px(1.)))
     });
     assert!(code);
-    let state = h.act(|a, _, cx| crate::ui::chat::rich_input::needs_sync(a, cx));
+    let state = h.act(|a, _, cx| phoenix_app::ui::chat::rich_input::needs_sync(a, cx));
     assert!(!state);
 }
 
@@ -191,13 +191,13 @@ fn composer_tokens_follow_the_preview_setting(cx: &mut TestAppContext) {
         a.prefs.synced.proto.insert("md-preview", 1);
         a.prefs.synced.proto.insert("legacy-input", 0);
         a.composer.update(cx, |s, cx| s.set_value(format!("go <#{}> now", ch.0), w, cx));
-        crate::ui::chat::rich_input::sync(a, cx);
+        phoenix_app::ui::chat::rich_input::sync(a, cx);
     });
     let name = h.act(|a, _, _| a.channels[&ch].name.to_string());
     assert_eq!(tokens(&mut h), vec![format!("#{name}")]);
     h.act(|a, _, cx| {
         a.prefs.synced.proto.insert("legacy-input", 1);
-        crate::ui::chat::rich_input::sync(a, cx);
+        phoenix_app::ui::chat::rich_input::sync(a, cx);
     });
     assert!(tokens(&mut h).is_empty());
 }
@@ -214,7 +214,7 @@ fn message_edit_uses_the_rich_composer(cx: &mut TestAppContext) {
         a.append_message(Message { id, channel: here, author: me, content: "a **b**\nsecond".into(), ..Default::default() }, cx);
         a.start_edit(id, w, cx);
     });
-    h.act(|a, _, cx| crate::ui::chat::rich_input::sync(a, cx));
+    h.act(|a, _, cx| phoenix_app::ui::chat::rich_input::sync(a, cx));
     let (value, bold) = h.act(|a, _, cx| {
         let s = a.chat.edit.as_ref().expect("editing").input.read(cx);
         (s.value().to_string(), s.decorations().iter().any(|d| d.style.font_weight == Some(gpui::FontWeight::BOLD)))
@@ -222,14 +222,14 @@ fn message_edit_uses_the_rich_composer(cx: &mut TestAppContext) {
     assert_eq!(value, "a **b**\nsecond");
     assert!(bold);
     h.act(|a, w, cx| {
-        crate::ui::pickers::open(a, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::Edit, w, cx);
-        crate::ui::pickers::pick(a, crate::ui::pickers::PickItem::Unicode(0), false, w, cx);
+        phoenix_app::ui::pickers::open(a, phoenix_app::ui::pickers::Tab::Emoji, phoenix_app::ui::pickers::EmojiTarget::Edit, w, cx);
+        phoenix_app::ui::pickers::pick(a, phoenix_app::ui::pickers::PickItem::Unicode(0), false, w, cx);
     });
     let (edit_len, composer) = h.act(|a, _, cx| (a.chat.edit.as_ref().unwrap().input.read(cx).value().len(), a.composer.read(cx).value().to_string()));
     assert!(edit_len > "a **b**\nsecond".len());
     assert!(composer.is_empty());
     h.act(|a, w, cx| a.cancel_edit(w, cx));
-    assert!(h.act(|a, _, cx| a.chat.edit.is_none() && !crate::ui::pickers::is_open(cx)));
+    assert!(h.act(|a, _, cx| a.chat.edit.is_none() && !phoenix_app::ui::pickers::is_open(cx)));
 }
 
 #[gpui::test]
@@ -247,9 +247,9 @@ fn voice_switch_warning_follows_the_setting(cx: &mut TestAppContext) {
     assert!(h.act(|a, _, _| a.voice_switch_needs_confirm(there)));
     assert!(!h.act(|a, _, _| a.voice_switch_needs_confirm(here)));
     h.act(|a, _, cx| a.select_channel(there, cx));
-    assert!(crate::actions::with_modal(|m| matches!(m, Some(crate::ui::modals::Modal::VoiceSwitch(_)))));
+    assert!(phoenix_app::actions::with_modal(|m| matches!(m, Some(phoenix_app::ui::modals::Modal::VoiceSwitch(_)))));
     assert_eq!(h.act(|a, _, _| a.vc.voice_channel), Some(here));
-    crate::actions::close_modal();
+    phoenix_app::actions::close_modal();
     h.act(|a, _, _| {
         a.prefs.local.ui.insert("vo-switch-warn".into(), 0);
     });
@@ -265,7 +265,7 @@ fn voice_switch_warning_follows_the_setting(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn server_preview_opens_a_readable_channel_and_returns_to_discovery(cx: &mut TestAppContext) {
-    use crate::{backend::AppEvent, ui::{discovery, join_flow}};
+    use phoenix_app::{backend::AppEvent, ui::{discovery, join_flow}};
 
     let mut h = setup(cx);
     h.act(|app, _, cx| {
@@ -278,7 +278,7 @@ fn server_preview_opens_a_readable_channel_and_returns_to_discovery(cx: &mut Tes
         let channel_id = channel.id;
         app.handle_event(AppEvent::GuildChannels { guild, channels: vec![channel] }, cx);
         assert_eq!(app.sel.channel, Some(channel_id));
-        assert!(crate::ui::chat::composer::channel_read_only(app));
+        assert!(phoenix_app::ui::chat::composer::channel_read_only(app));
 
         app.handle_event(AppEvent::GuildDelete(guild), cx);
         assert!(!join_flow::is_lurking(guild));
@@ -322,7 +322,7 @@ fn server_navigation_restores_its_last_channel_and_message_position(cx: &mut Tes
         let item_ix = 4;
         let message = app.messages[&channel].msgs[item_ix - 1].id;
         app.lists.message_list.scroll_to(gpui::ListOffset { item_ix, offset_in_item: gpui::px(7.) });
-        (guild, other_guild, crate::ui::home::data::ScrollPosition { message, offset: 7 })
+        (guild, other_guild, phoenix_app::ui::home::data::ScrollPosition { message, offset: 7 })
     });
     h.act(|app, _, cx| app.select_guild(Some(other_guild), cx));
     assert_eq!(h.act(|app, _, _| app.nav.scroll_positions.get(&channel).copied()), Some(position));
@@ -335,3 +335,15 @@ fn server_navigation_restores_its_last_channel_and_message_position(cx: &mut Tes
         assert_eq!(top.offset_in_item, gpui::px(7.));
     });
 }
+
+#[cfg(target_os = "linux")]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static ARM_BEFORE_MAIN: extern "C" fn() = {
+    extern "C" fn arm_before_main() {
+        phoenix_api::paths::sandbox();
+        phoenix_app::i18n::use_test_defaults();
+        phoenix_app::history_ui::use_inline_layout();
+    }
+    arm_before_main
+};

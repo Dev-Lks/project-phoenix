@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use gpui::{ListOffset, TestAppContext, VisualTestContext, WindowHandle, px};
 
-use crate::{
+use phoenix_app::{
     app::PhoenixApp,
     backend::*,
     mock::MockBackend,
@@ -141,7 +141,7 @@ fn a_page_that_arrives_after_the_click_replaces_the_placeholders(cx: &mut TestAp
         a.guild_channels[&g].iter().copied().filter(|c| a.channels[c].kind == ChannelKind::Text).nth(1).unwrap()
     });
     chat.act(|a, cx| {
-        crate::history_ui::preload(a, next, cx);
+        phoenix_app::history_ui::preload(a, next, cx);
         a.select_channel(next, cx);
     });
     chat.channel = next;
@@ -151,3 +151,15 @@ fn a_page_that_arrives_after_the_click_replaces_the_placeholders(cx: &mut TestAp
     assert!(!chat.read(rows::skeleton_shown), "the placeholders are still on screen once the page is in");
     assert_ne!(chat.read(|a| a.lists.message_list.is_scrolled_to_end()), Some(false), "the channel did not open on its newest message");
 }
+
+#[cfg(target_os = "linux")]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static ARM_BEFORE_MAIN: extern "C" fn() = {
+    extern "C" fn arm_before_main() {
+        phoenix_api::paths::sandbox();
+        phoenix_app::i18n::use_test_defaults();
+        phoenix_app::history_ui::use_inline_layout();
+    }
+    arm_before_main
+};

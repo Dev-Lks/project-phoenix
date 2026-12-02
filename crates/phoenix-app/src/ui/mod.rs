@@ -43,14 +43,6 @@ pub mod forum;
 pub mod group_dm;
 pub mod inbox;
 pub use phoenix_inbox_ui::inbox_unreads;
-#[cfg(test)]
-mod popout_tests;
-#[cfg(test)]
-mod input_qa_tests;
-#[cfg(test)]
-mod chat_list_tests;
-#[cfg(test)]
-mod settings_fx_tests;
 pub use phoenix_ui_kit::context_menu;
 pub use phoenix_ui_kit::controls;
 pub mod guild_menu;

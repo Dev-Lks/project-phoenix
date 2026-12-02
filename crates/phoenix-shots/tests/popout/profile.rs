@@ -10,12 +10,12 @@ fn own_status_sent_before_ready_reaches_the_user_panel(cx: &mut TestAppContext) 
     let me = ready.me.id;
     let status = window
         .update(cx, |app, _, cx| {
-            app.handle_event(crate::backend::AppEvent::PresenceUpdate { user: me, presence: crate::model::Presence::Dnd }, cx);
+            app.handle_event(phoenix_app::backend::AppEvent::PresenceUpdate { user: me, presence: phoenix_app::model::Presence::Dnd }, cx);
             app.apply_ready(ready, cx);
             app.presence_of(me)
         })
         .unwrap();
-    assert_eq!(status, crate::model::Presence::Dnd);
+    assert_eq!(status, phoenix_app::model::Presence::Dnd);
 }
 
 type OpenFull = fn(&mut PhoenixApp, Id, Option<Id>, Point<Pixels>, &mut gpui::Window, &mut gpui::Context<PhoenixApp>);
@@ -41,7 +41,7 @@ fn own_full_profile_is_the_editor_from_every_entry_point(cx: &mut TestAppContext
         ("dm panel", |a, u, _, _, _, cx| a.open_profile_modal(u, cx)),
         ("mention", |a, u, g, at, w, cx| {
             a.open_profile(u, g, at, w, cx);
-            a.open_profile_modal_at(u, crate::ui::profile::TAB_BOARD, cx);
+            a.open_profile_modal_at(u, phoenix_app::ui::profile::TAB_BOARD, cx);
         }),
         ("mod view", |a, u, g, at, w, cx| {
             a.open_profile(u, g, at, w, cx);

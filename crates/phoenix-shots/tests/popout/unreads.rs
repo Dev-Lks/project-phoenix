@@ -12,7 +12,7 @@ fn unreads_tab_shows_messages_without_acking(cx: &mut TestAppContext) {
         .collect();
     *h.probe.unreads.lock().unwrap() = entries.clone();
     h.act(|a, _, cx| {
-        a.parity.inbox.tab = crate::commands::state::InboxTab::Unreads;
+        a.parity.inbox.tab = phoenix_app::commands::state::InboxTab::Unreads;
         a.parity.inbox.open = false;
         a.toggle_inbox(cx);
     });
@@ -22,7 +22,7 @@ fn unreads_tab_shows_messages_without_acking(cx: &mut TestAppContext) {
     let (order, shown): (Vec<Id>, Vec<usize>) =
         h.read(|a| a.parity.inbox.unreads.iter().filter(|c| c.loaded).map(|c| (c.entry.channel, c.msgs.len())).unzip());
     assert_eq!(order, entries.iter().map(|e| e.channel).collect::<Vec<_>>(), "cards out of the backend order");
-    assert!(shown.iter().all(|n| (1..=crate::ui::inbox_unreads::SHOWN).contains(n)), "unexpected message counts {shown:?}");
+    assert!(shown.iter().all(|n| (1..=phoenix_app::ui::inbox_unreads::SHOWN).contains(n)), "unexpected message counts {shown:?}");
     assert_eq!(h.acks(), 0, "showing Inbox > Unreads sent a read marker");
 
     h.act(|a, _, cx| a.mark_inbox_read(cx));
@@ -41,7 +41,7 @@ fn unreads_mark_all_asks_first_and_cards_collapse(cx: &mut TestAppContext) {
         .collect();
     *h.probe.unreads.lock().unwrap() = entries.clone();
     h.act(|a, _, cx| {
-        a.parity.inbox.tab = crate::commands::state::InboxTab::Unreads;
+        a.parity.inbox.tab = phoenix_app::commands::state::InboxTab::Unreads;
         a.parity.inbox.open = false;
         a.toggle_inbox(cx);
     });
@@ -58,10 +58,10 @@ fn unreads_mark_all_asks_first_and_cards_collapse(cx: &mut TestAppContext) {
     assert_eq!(h.acks(), 0, "collapsing a card sent a read marker");
 
     h.act(|a, _, cx| a.confirm_mark_all_unreads(cx));
-    let asked = crate::actions::with_modal(|m| matches!(m, Some(crate::ui::modals::Modal::Form(_))));
+    let asked = phoenix_app::actions::with_modal(|m| matches!(m, Some(phoenix_app::ui::modals::Modal::Form(_))));
     assert!(asked, "Mark All as Read did not ask for confirmation");
     assert_eq!(h.acks(), 0, "Mark All as Read acked before the confirmation");
-    crate::actions::close_modal();
+    phoenix_app::actions::close_modal();
 
     h.act(|a, _, cx| a.mark_all_unread_cards_read(cx));
     assert_eq!(h.acks(), entries.len());
