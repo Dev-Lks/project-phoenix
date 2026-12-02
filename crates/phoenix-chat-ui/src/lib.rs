@@ -1,4 +1,5 @@
 pub mod announce;
+pub mod announce_view;
 pub mod autocomplete;
 pub mod autocomplete_view;
 pub mod autocomplete_state;
