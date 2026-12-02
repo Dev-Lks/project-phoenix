@@ -12,6 +12,7 @@ pub mod guide_editors;
 pub mod integrations;
 pub mod onboarding;
 pub mod onboarding_data;
+pub mod pages;
 pub mod presence;
 pub mod safety;
 pub mod tag;
@@ -19,6 +20,8 @@ pub mod tag_colors;
 pub mod tag_popout;
 pub mod template;
 pub mod view_as;
+
+pub use pages::{content, escape, modal, notice, open_sub, prepare};
 
 use std::{cell::RefCell, collections::HashMap};
 
