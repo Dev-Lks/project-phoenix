@@ -1,321 +1,45 @@
-use std::rc::Rc;
-
 use chrono::Local;
-use gpui::{
-    AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, div, prelude::*,
-};
+use gpui::{AppContext, Context, SharedString};
 use phoenix_api::{models::Snowflake, rest::guild_manage::AdminCall};
 
 pub use phoenix_chat_ui::scheduled::*;
+pub use phoenix_chat_ui::scheduled_view::{ScheduledHost, bar, menu_items, render};
 
 use crate::{
     actions::{ActionRequest, open_modal, with_modal},
     app::PhoenixApp,
     model::Id,
-    theme::{c, generated::idx, tok, z},
-    ui::{
-        context_menu::MenuItem,
-        controls::{BtnKind, button},
-        modals::{Modal, card, close_action, field_label},
-    },
+    ui::modals::Modal,
 };
 
-thread_local! {
-    static LIST_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
-}
-
-pub fn menu_items(e: &gpui::Entity<PhoenixApp>, channel: Id) -> Vec<MenuItem> {
-    let mut items: Vec<MenuItem> = presets(Local::now())
-        .into_iter()
-        .map(|(key, at)| {
-            let e = e.clone();
-            MenuItem::action(crate::t!(key), None, move |_, _, cx: &mut App| {
-                set_draft(channel, Some(at));
-                e.update(cx, |a, cx| {
-                    a.chat.attach_menu = false;
-                    cx.notify();
-                });
-            })
-        })
-        .collect();
-    items.push(MenuItem::Separator);
-    let e = e.clone();
-    items.push(MenuItem::action(
-        crate::t!("sched.custom"),
-        None,
-        move |_, _, cx: &mut App| {
-            e.update(cx, |a, cx| {
-                a.chat.attach_menu = false;
-                a.open_schedule(channel, cx)
-            })
-        },
-    ));
-    items
-}
-
-pub fn bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let ch = app.sel.channel?;
-    let at = draft(ch)?;
-    Some(
-        div()
-            .id("sched-bar")
-            .h(z(34.))
-            .rounded_t(z(8.))
-            .flex()
-            .items_center()
-            .cursor_pointer()
-            .on_click(cx.listener(move |a, _, _, cx| a.open_schedule(ch, cx)))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .ml(z(16.))
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .text_size(z(14.))
-                    .line_height(z(18.))
-                    .text_color(c(tok(idx::TEXT_DEFAULT)))
-                    .child(bar_text(at)),
-            )
-            .child(
-                div()
-                    .id("sched-clear")
-                    .mr(z(4.))
-                    .px(z(12.))
-                    .h(z(32.))
-                    .flex()
-                    .items_center()
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.stop_propagation();
-                        set_draft(ch, None);
-                        cx.notify();
-                    }))
-                    .child(
-                        gpui::svg()
-                            .path(crate::icons::path("close"))
-                            .size(z(16.))
-                            .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))),
-                    ),
-            )
-            .into_any_element(),
-    )
-}
-
-fn field(
-    id: &'static str,
-    value: SharedString,
-    open: bool,
-    which: u8,
-    cx: &mut Context<PhoenixApp>,
-) -> gpui::Stateful<gpui::Div> {
-    let base = if which == 0 {
-        date_field(id, value)
-    } else {
-        crate::ui::controls::select_field(id, value)
-    };
-    base.when(open, |d| d.border_color(c(tok(idx::INPUT_BORDER_ACTIVE))))
-        .on_click(cx.listener(move |_, _, _, cx| {
-            let mut at = None;
-            with_modal(|m| {
-                if let Some(Modal::Schedule(p)) = m {
-                    p.open = if p.open == Some(which) {
-                        None
-                    } else {
-                        Some(which)
-                    };
-                    p.month = None;
-                    at = (p.open == Some(1)).then_some(p.at);
-                }
-            });
-            if let Some(at) = at {
-                let ix = slots(local(at).date_naive())
-                    .iter()
-                    .position(|t| *t == at)
-                    .unwrap_or(0);
-                LIST_SCROLL.with(|h| h.scroll_to_top_of_item(ix));
+impl ScheduledHost for PhoenixApp {
+    fn with_picker(f: &mut dyn FnMut(&mut Picker)) {
+        with_modal(|m| {
+            if let Some(Modal::Schedule(p)) = m {
+                f(p);
             }
-            cx.notify();
-        }))
-}
-
-fn list(options: Vec<(SharedString, i64, bool)>, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let scroll = LIST_SCROLL.with(|h| h.clone());
-    time_list(
-        options,
-        &scroll,
-        Rc::new(|at| {
-            set_picker(|p| {
-                p.at = at;
-                p.open = None;
-            })
-        }),
-        cx,
-    )
-}
-
-fn set_picker(f: impl FnOnce(&mut Picker)) {
-    with_modal(|m| {
-        if let Some(Modal::Schedule(p)) = m {
-            f(p);
-        }
-    });
-}
-
-fn calendar(p: &Picker, now: i64, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let (first, last) = p.bounds(now);
-    let pick: Rc<dyn Fn(CalPick)> = Rc::new(|pk| {
-        set_picker(|p| match pk {
-            CalPick::Day(d) => {
-                p.at = with_day(p.at, d);
-                p.open = None;
-                p.month = None;
-            }
-            CalPick::Month(m) => p.month = Some(m),
-        })
-    });
-    calendar_view(
-        local(p.at).date_naive(),
-        p.month,
-        first,
-        last,
-        now,
-        pick,
-        cx,
-    )
-}
-
-pub fn render(p: &Picker, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let now = Local::now().timestamp();
-    let cur = local(p.at);
-    let err = p.problem(now);
-    let time_opts = slots(cur.date_naive())
-        .into_iter()
-        .map(|t| {
-            (
-                SharedString::from(crate::i18n::clock(local(t))),
-                t,
-                t == p.at,
-            )
-        })
-        .collect();
-    let date = div()
-        .flex_1()
-        .relative()
-        .flex()
-        .flex_col()
-        .child(field_label(crate::t!("sched.date"), true))
-        .child(field(
-            "sched-date",
-            crate::i18n::medium_date(cur.date_naive()).into(),
-            p.open == Some(0),
-            0,
-            cx,
-        ))
-        .when(p.open == Some(0), |d| {
-            d.child(div().relative().child(calendar(p, now, cx)))
         });
-    let time = div()
-        .flex_1()
-        .relative()
-        .flex()
-        .flex_col()
-        .child(field_label(crate::t!("sched.time"), true))
-        .child(field(
-            "sched-time",
-            p.time_label(),
-            p.open == Some(1),
-            1,
-            cx,
-        ))
-        .when_some(err, |d, k| {
-            d.child(
-                div()
-                    .mt(z(8.))
-                    .text_size(z(12.))
-                    .line_height(z(16.))
-                    .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
-                    .child(crate::t!(k)),
-            )
-        })
-        .when(p.open == Some(1), |d| {
-            d.child(div().relative().child(list(time_opts, cx)))
-        });
-    let body = div().flex().gap(z(16.)).pb(z(16.)).child(date).child(time);
-    let (channel, at, editing, existing, reminder, poll) = (
-        p.channel,
-        p.at,
-        p.editing && p.existing.is_none(),
-        p.existing,
-        p.reminder,
-        p.poll,
-    );
-    let close = close_action(cx);
-    let secondary = if editing {
-        crate::t!("sched.clear")
-    } else {
-        crate::t!("common.cancel")
-    };
-    let (title, primary) = if reminder.is_some() {
-        (
-            crate::t!("msg.remind_custom_title"),
-            crate::t!("common.save"),
-        )
-    } else if existing.is_some() {
-        (crate::t!("sched.update_title"), crate::t!("sched.update"))
-    } else {
-        (crate::t!("sched.title"), crate::t!("sched.set"))
-    };
-    let footer = div()
-        .w_full()
-        .flex()
-        .gap(z(8.))
-        .child(
-            button("sched-cancel", secondary, BtnKind::Secondary)
-                .flex_1()
-                .on_click(move |_, w, cx| {
-                    if poll {
-                        crate::actions::close_modal();
-                        crate::ui::modals::poll_create::restore(editing.then_some(None));
-                        w.refresh();
-                        return;
-                    }
-                    if editing {
-                        set_draft(channel, None);
-                    }
-                    close(w, cx)
-                }),
-        )
-        .child(
-            button("sched-set", primary, BtnKind::Primary)
-                .flex_1()
-                .when(err.is_some(), |d| d.opacity(0.5).cursor_default())
-                .on_click(cx.listener(move |a, _, _, cx| {
-                    if let Some(msg) = reminder {
-                        crate::actions::close_modal();
-                        a.remind_message(channel, msg, at.max(0) as u64, cx);
-                    } else if problem(at, Local::now().timestamp()).is_none() && poll {
-                        crate::actions::close_modal();
-                        crate::ui::modals::poll_create::restore(Some(Some(at)));
-                    } else if problem(at, Local::now().timestamp()).is_none() {
-                        crate::actions::close_modal();
-                        match existing {
-                            Some(id) => a.reschedule(id, at, cx),
-                            None => set_draft(channel, Some(at)),
-                        }
-                    }
-                    cx.notify();
-                })),
-        );
-    card(
-        480.,
-        title,
-        None,
-        body.into_any_element(),
-        Some(footer.into_any_element()),
-        cx,
-    )
+    }
+
+    fn drop_modal() {
+        crate::actions::close_modal();
+    }
+
+    fn restore_poll(at: Option<Option<i64>>) {
+        crate::ui::modals::poll_create::restore(at);
+    }
+
+    fn close_attach_menu(&mut self) {
+        self.chat.attach_menu = false;
+    }
+
+    fn open_schedule(&mut self, channel: Id, cx: &mut Context<Self>) {
+        PhoenixApp::open_schedule(self, channel, cx)
+    }
+
+    fn reschedule(&mut self, id: Id, at: i64, cx: &mut Context<Self>) {
+        PhoenixApp::reschedule(self, id, at, cx)
+    }
 }
 
 pub struct SchedEdit {

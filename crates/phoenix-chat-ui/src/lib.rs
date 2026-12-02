@@ -81,6 +81,7 @@ pub mod video_player;
 pub mod voice_message;
 pub mod voice_msg_view;
 pub mod scheduled;
+pub mod scheduled_view;
 pub mod wave;
 pub mod welcome;
 
