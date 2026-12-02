@@ -27,7 +27,9 @@ pub trait ChatHeaderHost: IntroHost + ChatHost + FriendsHost + phoenix_backend::
     fn hdr_topic_preview(&self, topic: &SharedString) -> SharedString;
     fn hdr_pins_open(&self) -> bool;
     fn hdr_toggle_members(&mut self);
-    fn hdr_select_channel(&mut self, ch: Id, cx: &mut Context<Self>);
+    fn hdr_select_channel(&mut self, ch: Id, cx: &mut Context<Self>) {
+        self.select_channel(ch, cx)
+    }
     fn hdr_ring_call(&mut self, ch: Id, cx: &mut Context<Self>);
     fn hdr_toggle_pins(&mut self, cx: &mut Context<Self>);
     fn hdr_add_to_dm(&mut self, ch: Id, cx: &mut Context<Self>);
@@ -35,8 +37,12 @@ pub trait ChatHeaderHost: IntroHost + ChatHost + FriendsHost + phoenix_backend::
     fn hdr_open_search(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn hdr_follow_button(ch: Id) -> AnyElement;
     fn hdr_dm_profile_fits() -> bool;
-    fn hdr_header_button(id: &'static str, path: SharedString, selected: bool, label: SharedString) -> gpui::Stateful<gpui::Div>;
-    fn hdr_button_disabled(id: &'static str, path: SharedString, label: SharedString) -> gpui::Stateful<gpui::Div>;
+    fn hdr_header_button(id: &'static str, path: SharedString, selected: bool, label: SharedString) -> gpui::Stateful<gpui::Div> {
+        phoenix_ui_kit::hover_buttons::header_button(id, path, selected, label)
+    }
+    fn hdr_button_disabled(id: &'static str, path: SharedString, label: SharedString) -> gpui::Stateful<gpui::Div> {
+        phoenix_ui_kit::hover_buttons::header_button_disabled(id, path, label)
+    }
     fn hdr_channel_menu(ch: Id, pos: Point<Pixels>, window: &mut Window);
     fn hdr_bell_open() -> bool;
     fn hdr_toggle_bell(ch: Id, pos: Point<Pixels>, window: &mut Window);

@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, Pixels, Point, SharedString, TextRun, Window};
+use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, Pixels, Point, SharedString, Window};
 use phoenix_api::rest::frecency::NewFavoriteGif;
 use phoenix_chat_ui::host::ChatHost;
 use phoenix_chat_ui::panels::MenuItemTarget;
@@ -10,7 +10,7 @@ use crate::app::PhoenixApp;
 use crate::media::StickerFormat;
 use crate::markdown::Mention;
 use crate::model::{Attachment, Id};
-use crate::richtext::{ClickTarget, RBlock, RichText};
+use crate::richtext::{RBlock, RichText};
 use crate::theme::{Palette, c};
 
 impl ChatHost for PhoenixApp {
@@ -32,24 +32,6 @@ impl ChatHost for PhoenixApp {
     }
     fn link_tip(entity: &Entity<Self>, label: &str, url: &str, cx: &App) -> SharedString {
         mention::link_tip(entity, label, url, cx)
-    }
-    fn anchor_at(ranges: &[Range<usize>], targets: &[ClickTarget], ix: usize) -> Option<(Range<usize>, SharedString)> {
-        mention::anchor_at(ranges, targets, ix)
-    }
-    fn set_anchor(msg: Id, bi: usize, scope: Range<usize>, r: Option<Range<usize>>, window: &mut Window) {
-        mention::set_anchor(msg, bi, scope, r, window)
-    }
-    fn anchor_runs(msg: Id, bi: usize, offset: usize, runs: &[TextRun]) -> Option<Vec<TextRun>> {
-        mention::anchor_runs(msg, bi, offset, runs)
-    }
-    fn hovered_runs(msg: Id, bi: usize, seed: u64, ranges: &[Range<usize>], targets: &[ClickTarget], runs: &[TextRun]) -> Option<Vec<TextRun>> {
-        mention::hovered_runs(msg, bi, seed, ranges, targets, runs)
-    }
-    fn on_hover(msg: Id, bi: usize, seed: u64, ranges: &[Range<usize>], targets: &[ClickTarget], ix: Option<usize>, window: &mut Window) {
-        mention::on_hover(msg, bi, seed, ranges, targets, ix, window)
-    }
-    fn leave(msg: Id, bi: usize, seed: Option<u64>, scope: Range<usize>, window: &mut Window) {
-        mention::leave(msg, bi, seed, scope, window)
     }
     fn mention_click(entity: &Entity<Self>, m: &Mention, window: &mut Window, cx: &mut App) {
         mention::click(entity, m, window, cx)
@@ -86,9 +68,6 @@ impl ChatHost for PhoenixApp {
     fn reveal_spoiler(&mut self, msg: Id, spoiler: usize, cx: &mut Context<Self>) {
         PhoenixApp::reveal_spoiler(self, msg, spoiler, cx)
     }
-    fn leave_guard(id: gpui::ElementId, msg: Id, bi: usize, seed: Option<u64>, scope: Range<usize>, child: AnyElement) -> gpui::Stateful<gpui::Div> {
-        mention::leave_guard(id, msg, bi, seed, scope, child)
-    }
     fn inline_attachments() -> bool {
         crate::ui::settings::effects::inline_attachments()
     }
@@ -100,9 +79,6 @@ impl ChatHost for PhoenixApp {
     }
     fn set_menu_media(url: SharedString) {
         panels::set_menu_media(url)
-    }
-    fn text_previewable(name: &str) -> bool {
-        plaintext::previewable(name)
     }
     fn text_preview(a: &Attachment, cx: &App) -> Option<AnyElement> {
         plaintext::render(a, cx)
@@ -188,9 +164,6 @@ impl phoenix_chat_ui::header::ChatHeaderHost for PhoenixApp {
     fn hdr_toggle_members(&mut self) {
         self.view.show_members = !self.view.show_members;
     }
-    fn hdr_select_channel(&mut self, ch: Id, cx: &mut Context<Self>) {
-        PhoenixApp::select_channel(self, ch, cx)
-    }
     fn hdr_ring_call(&mut self, ch: Id, cx: &mut Context<Self>) {
         self.blocked_write(crate::actions::guard::GuardedWrite::ring_call(ch.0), cx);
     }
@@ -211,12 +184,6 @@ impl phoenix_chat_ui::header::ChatHeaderHost for PhoenixApp {
     }
     fn hdr_dm_profile_fits() -> bool {
         crate::ui::title_bar::dm_profile_fits(crate::ui::title_bar::viewport_w_css())
-    }
-    fn hdr_header_button(id: &'static str, path: SharedString, selected: bool, label: SharedString) -> gpui::Stateful<gpui::Div> {
-        crate::ui::states::header_button(id, path, selected, label)
-    }
-    fn hdr_button_disabled(id: &'static str, path: SharedString, label: SharedString) -> gpui::Stateful<gpui::Div> {
-        crate::ui::states::header_button_disabled(id, path, label)
     }
     fn hdr_channel_menu(ch: Id, pos: Point<Pixels>, window: &mut Window) {
         crate::ui::nav_menus::open(crate::ui::nav_menus::Target::ChannelHeader(ch), pos, window)
@@ -269,9 +236,6 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     fn mv_ui_font() -> &'static str {
         crate::theme::FONT_UI()
     }
-    fn mv_hides_simple_embed_content(content: &str, embeds: &[crate::model::Embed]) -> bool {
-        crate::model::hides_simple_embed_content(content, embeds)
-    }
     fn mv_harm_context(&self, msg: &crate::model::Message) -> crate::ui::settings::effects::HarmContext {
         super::harm_context(self, msg)
     }
@@ -282,9 +246,6 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
             attachments: m.attachments.clone(),
             has_content: !m.content.is_empty(),
         }));
-    }
-    fn mv_is_visual(a: &Attachment) -> bool {
-        mosaic::is_visual(a)
     }
     fn mv_mosaic(items: &[&Attachment], cx: &App) -> AnyElement {
         mosaic::render(items, cx)
@@ -382,14 +343,5 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     }
     fn mv_toolbar(&self, entity: &Entity<Self>, msg: &crate::model::Message, shift: bool) -> AnyElement {
         message_ext::toolbar(self, entity, msg, shift)
-    }
-    fn mv_a11y_on() -> bool {
-        crate::ui::a11y::on()
-    }
-    fn mv_a11y_attachment(a: &Attachment) -> SharedString {
-        crate::ui::a11y::attachment(a)
-    }
-    fn mv_a11y_message(author: &str, replied: Option<&str>, content: &str, edited: bool, accessories: &[SharedString], time: &str) -> SharedString {
-        crate::ui::a11y::message(&crate::ui::a11y::MessageParts { author, replied_author: replied, content, edited, accessories, time })
     }
 }

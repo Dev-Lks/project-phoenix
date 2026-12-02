@@ -36,10 +36,14 @@ pub trait ChatViewHost: ChatHeaderHost + ComponentsHost + InviteHost + AppHost<C
     fn mv_system_hidden(&self, msg: &Message) -> bool;
     fn mv_new_divider(before_group: bool) -> AnyElement;
     fn mv_ui_font() -> &'static str;
-    fn mv_hides_simple_embed_content(content: &str, embeds: &[Embed]) -> bool;
+    fn mv_hides_simple_embed_content(content: &str, embeds: &[Embed]) -> bool {
+        phoenix_text::simple_embed::hides_simple_embed_content(content, embeds)
+    }
     fn mv_harm_context(&self, msg: &Message) -> phoenix_base::prefs::HarmContext;
     fn mv_set_media_owner(msg: Option<&Message>);
-    fn mv_is_visual(a: &Attachment) -> bool;
+    fn mv_is_visual(a: &Attachment) -> bool {
+        crate::mosaic::is_visual(a)
+    }
     fn mv_mosaic(items: &[&Attachment], cx: &App) -> AnyElement;
     fn mv_reactions(&self, entity: &Entity<Self>, msg: &Message, after_accessory: bool) -> AnyElement;
     fn mv_thread_chip(&self, entity: &Entity<Self>, t: &ThreadRef) -> AnyElement;
@@ -71,9 +75,15 @@ pub trait ChatViewHost: ChatHeaderHost + ComponentsHost + InviteHost + AppHost<C
     fn mv_op_tag() -> AnyElement;
     fn mv_thread_spine(top: f32) -> Div;
     fn mv_toolbar(&self, entity: &Entity<Self>, msg: &Message, shift: bool) -> AnyElement;
-    fn mv_a11y_on() -> bool;
-    fn mv_a11y_attachment(a: &Attachment) -> SharedString;
-    fn mv_a11y_message(author: &str, replied: Option<&str>, content: &str, edited: bool, accessories: &[SharedString], time: &str) -> SharedString;
+    fn mv_a11y_on() -> bool {
+        phoenix_ui_kit::a11y::on()
+    }
+    fn mv_a11y_attachment(a: &Attachment) -> SharedString {
+        phoenix_ui_kit::a11y::attachment(a)
+    }
+    fn mv_a11y_message(author: &str, replied: Option<&str>, content: &str, edited: bool, accessories: &[SharedString], time: &str) -> SharedString {
+        phoenix_ui_kit::a11y::message(&phoenix_ui_kit::a11y::MessageParts { author, replied_author: replied, content, edited, accessories, time })
+    }
 }
 
 pub fn row<H: ChatViewHost>(entity: &Entity<H>, ix: usize, cx: &mut App) -> AnyElement {
