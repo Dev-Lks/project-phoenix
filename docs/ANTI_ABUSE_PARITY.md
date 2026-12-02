@@ -15,13 +15,13 @@ The official references come from the cached JS only. No request was sent and no
 | 5 | Body: `tts`, `flags` | `tts: false` and `flags: 0` always present (`flags` defaults to 0 in `_sendMessage`). | Both omitted when false or zero | Fixed |
 | 6 | Body: reply reference | `{guild_id, channel_id, message_id}` (`getSendMessageOptionsForReply`). `fail_if_not_exists` is never sent. | `fail_if_not_exists: false` added, no `guild_id` | Fixed: `fail_if_not_exists` removed, `guild_id` taken from the channel cache (omitted in DMs like `getGuildId() ?? void 0`), keys serialized as `guild_id, channel_id, message_id` |
 | 7 | Body key order | `JSON.stringify` order: `mobile_network_type, content, nonce, tts, message_reference, allowed_mentions, flags, components, sticker_ids`. | `serde_json::Value` without `preserve_order` sorts keys alphabetically | Fixed for every send. Multipart is gone (see below), attachments are emitted in the `OW` key order |
-| 8 | TLS fingerprint (JA3/JA4) | Chromium 152 BoringSSL ClientHello: GREASE, permuted extensions, Chrome cipher list, ALPS, compressed certificates. | rustls ClientHello: a different, well-known non-browser fingerprint | Needs a user decision (see below) |
-| 9 | HTTP/2 fingerprint | Chromium SETTINGS values, window update and pseudo-header order `:method :authority :scheme :path`. | hyper/h2 defaults | Needs a user decision (see below) |
-| 10 | Header order | Chromium order (sec-ch-ua first, then authorization, x-super-properties…). | `HeaderMap` insertion order, close but not identical. In HTTP/2 the names are lowercase on both sides. | Not changed (it only matters together with item 9) |
+| 8 | TLS fingerprint (JA3/JA4) | Chromium 152 BoringSSL ClientHello: GREASE, permuted extensions, Chrome cipher list, ALPS, compressed certificates. | rustls ClientHello: a different, well-known non-browser fingerprint | Fixed (decision 2026-12-02): wreq + BoringSSL, see "Network fingerprint". JA4 part c still differs (ML-DSA signature algorithms) |
+| 9 | HTTP/2 fingerprint | Chromium SETTINGS values, window update and pseudo-header order `:method :authority :scheme :path`. | hyper/h2 defaults | Fixed: identical Akamai fingerprint, measured |
+| 10 | Header order | Chromium order, measured on the wire (see below). | `HeaderMap` insertion order, no `Accept-Encoding`, one joined `Cookie` header | Fixed: measured order, `accept-encoding: gzip, deflate, br, zstd`, one `cookie` field per cookie like Chromium over HTTP/2 |
 | 11 | `X-Context-Properties` on sends | Added when the send has an analytics location. Normal chat input sends likely have none, still to confirm on a live capture. | Not sent | To verify |
 | 12 | Science events | The client posts `/science` batches around sends (`SEND_MESSAGE_ROUNDTRIP`, 10 % sampled, queue metrics). | Science only with release consent, never for agents | Low impact, not changed |
 
-Checked and already identical: API path `/api/v9/channels/{id}/messages`, nonce format (snowflake from the current time, increment bits at zero), User-Agent, `X-Super-Properties` fields (same object and launch id for REST and gateway IDENTIFY, build number detected from the local install), `X-Discord-Locale`, `X-Discord-Timezone`, `X-Debug-Options: bugReporterEnabled`, `Referer`, `Origin` on non-GET, `Accept-Language`, `sec-ch-ua*`, `sec-fetch-*`, `priority`, cookies, `X-Failed-Requests` on retry.
+Checked and already identical: API path `/api/v9/channels/{id}/messages`, nonce format (snowflake from the current time, increment bits at zero), User-Agent, `X-Super-Properties` fields (same object and launch id for REST and gateway IDENTIFY, build number detected from the local install), `X-Discord-Locale`, `X-Discord-Timezone`, `X-Debug-Options: bugReporterEnabled`, `Referer`, `Origin` on non-GET, `Accept-Language`, `sec-ch-ua*`, `sec-fetch-*`, `priority`, `X-Failed-Requests` on retry. Cookies were only partly handled before 2026-12-02 (four names, memory only), see "Network fingerprint".
 
 ## Attachments
 
@@ -63,12 +63,52 @@ Phoenix before: one `/attachments` request for all files with ids `0..n`, the fi
 
 `crates/phoenix-discord/src/lib.rs`: `sending_resets_the_typing_throttle_like_the_client`.
 
-## Decision needed: TLS and HTTP/2 fingerprint
+## Network fingerprint (decision 2026-12-02)
 
-Even with an identical JSON body, Discord's edge (Cloudflare) sees a rustls ClientHello and hyper's HTTP/2 settings, which no official client produces. Options:
+The user decided that Phoenix requests must be as close as possible to the official client, TLS included. REST, uploads and the gateway WebSocket now go through `crates/phoenix-api/src/rest/net.rs`: `wreq` (BoringSSL) with the `wreq-util` Chrome 149 TLS and HTTP/2 profile, emulation headers off, every header set by Phoenix. The `chrome-tls` cargo feature (on by default) selects it; without the feature the old reqwest/rustls stack is used.
 
-1. Keep rustls. Nothing changes, the fingerprint stays different.
-2. Use a BoringSSL-based client that imitates Chrome (for example `rquest`/`wreq` with a Chrome 152 profile). This gives a matching JA3/JA4 and HTTP/2 fingerprint. It adds a C dependency (BoringSSL, cmake) and makes the build heavier.
-3. Send REST requests through the Chromium network stack (embedded CEF or a helper process). This is the closest match and by far the heaviest option.
+### How it was measured
 
-Option 2 is the realistic one if the user wants this closed. Nothing is implemented until the user decides.
+Nothing was sent to Discord. A local TLS server (`ClientHello` parser, JA3/JA4, HTTP/2 frame and HPACK dump) received:
+
+- the Chromium 152 network stack of the installed official client: the `Discord` binary of `~/.config/discord/app-1.0.172` (Electron 44.11.5, `Chrome/152.0.7977.169`) started with a private test app and a temporary profile, headless, doing `net.fetch`, a same-origin XHR with the client headers, and `new WebSocket()`;
+- Phoenix before (reqwest 0.12 + rustls, same builder as `RestClient`) and after (wreq profile above).
+
+Versions come from the local install: `resources/build_info.json` (1.0.172), `Preferences` and the CDP `/json/version` (`Chrome/152.0.7977.169`), the binary (Electron 44.11.5), the web cache (build 683143), `installer.db` (native build 99848). A passive CDP capture of the running client (Network domain, read only, 75 s) gave the reference header values and cookie names.
+
+### Results
+
+| | Chromium 152 (official) | Phoenix before | Phoenix after |
+|---|---|---|---|
+| JA4 | `t13d1516h2_8daaf6152771_7876f607db57` | `t13d1011h2_61a7ad8aa9b6_3a8073edd8ef` | `t13d1516h2_8daaf6152771_d8a2da3f94cd` |
+| JA3 with sorted extensions | `8e19337e7524d2573be54efb2b0784c9` | `24dd0f987266c37f39231f6f2130d12e` | `8e19337e7524d2573be54efb2b0784c9` |
+| Cipher suites / extensions | 15 / 16, GREASE, permuted | 10 / 11, no GREASE | 15 / 16, GREASE, permuted |
+| Groups | GREASE, X25519MLKEM768, X25519, P-256, P-384 | rustls defaults | identical |
+| HTTP/2 (Akamai) | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | `2:0;4:2097152;5:16384;6:16384\|5177345\|0\|m,s,a,p` | identical to Chromium |
+| HEADERS priority for `u=1, i` | exclusive, weight 220 | none | exclusive, weight 220 |
+
+Plain JA3 changes on every connection for both Chromium and Phoenix after (extension permutation), so the sorted form is the one to compare.
+
+Remaining TLS difference: Chromium 152 also offers the ML-DSA signature algorithms `0x0904 0x0905 0x0906` (and a GREASE value) before the usual eight. The BoringSSL fork used by wreq (`btls` 0.5.6, latest) has no ML-DSA, so JA4 part c differs. Closing it needs ML-DSA in that BoringSSL fork. Chrome 158 (checked with a local Google Chrome) adds one more extension (`0xca34`), so the profile has to follow the installed client, not the latest Chrome.
+
+### Header order on the wire (Chromium 152, HTTP/2)
+
+Measured with every optional header the client can send: `content-length, x-captcha-rqtoken, sec-ch-ua-platform, authorization, x-debug-options, sec-ch-ua, x-failed-requests, sec-ch-ua-mobile, x-discord-timezone, x-captcha-key, x-context-properties, x-super-properties, x-captcha-session-id, x-discord-locale, user-agent, content-type, x-fingerprint, accept, origin, sec-fetch-site, sec-fetch-mode, sec-fetch-dest, referer, accept-encoding, accept-language, cookie, priority`. Blink keeps request headers in a hash map, so this order is neither the insertion order of the JS (`Authorization`, `X-Super-Properties`, `X-Fingerprint`, `X-Discord-Locale`, `X-Discord-Timezone`, `X-Debug-Options`) nor alphabetical. Headers unknown to the table are placed with the custom ones, just before `user-agent`. Chromium sends one `cookie` field per cookie over HTTP/2 and `content-length` first on requests with a body. `net::chromium_order` applies this to every REST request.
+
+### Gateway WebSocket
+
+Chromium opens the gateway on its own HTTP/1.1 connection, ALPN `http/1.1` only (JA4 `t13d1516h1_8daaf6152771_…`), with `Host, Connection: Upgrade, Pragma: no-cache, Cache-Control: no-cache, User-Agent, Upgrade: websocket, Origin: https://discord.com, Sec-WebSocket-Version: 13, Accept-Encoding: gzip, deflate, br, zstd, Accept-Language, Sec-WebSocket-Key, Sec-WebSocket-Extensions: permessage-deflate; client_max_window_bits` in that order and case. Phoenix before: tungstenite over rustls with only `Host, Connection, Upgrade, Sec-WebSocket-Version, Sec-WebSocket-Key`, no User-Agent, no Origin. Phoenix now sends the same list through the same TLS profile and hands the upgraded stream to tungstenite. If the server ever accepts `permessage-deflate` (tungstenite cannot inflate it), Phoenix drops the connection and reconnects without offering it. Compression stays `compress=zstd-stream` (zlib fallback), like the client (`getAlgorithm()` returns `zstd-stream` when the native module supports it).
+
+### Cookies
+
+Captured on the official client: `__dcfduid`, `__sdcfduid` (host-only `discord.com`, path `/`), `__stripe_mid`, `cf_clearance`, `_cfuvid` (domain `.discord.com`), `dbind`, in creation order. Phoenix before kept four names in memory and sent them as one header. Now `rest/cookies.rs` stores every `Set-Cookie` from `discord.com` responses with domain, host-only flag, path (default path from the request URL), `Expires`/`Max-Age` and `Secure`, deletes on `Max-Age=0`, keeps the creation order on overwrite, and sends matching cookies longest path first like Chromium. Cookies with an expiry are saved to `<config>/network/cookies.json` (mode 0600, not in the keyring), shared by every account like the browser profile, and reloaded at start; session cookies (`__cfruid`, `_cfuvid`) stay in memory. Test servers and sandboxed runs get an empty memory jar. `__stripe_mid` is set by Stripe JS, not by a response, so Phoenix never has it.
+
+### Still different
+
+- HTTP/3: the official client talks to `discord.com` over QUIC (`h3` on every request of the capture), after the `Alt-Svc` upgrade. wreq has no HTTP/3, so Phoenix stays on HTTP/2. The first requests of a Chromium session are also HTTP/2, so this is a plausible but not identical pattern.
+- `Referer`: the client sends the current page (`https://discord.com/channels/@me/<channel>`). `RestClient::set_referer_route` exists, the app does not call it yet, so Phoenix still sends `/channels/@me`.
+- `Accept-Language` of the WebSocket upgrade uses the Discord locale (`fr` on this machine, same as Electron here). On other systems Electron may send a longer list.
+- Upload `PUT` to Cloud Storage uses the same TLS profile but not the cross-site `sec-fetch-*`/`origin` set of the client.
+- Experiments: the client calls `GET /experiments?with_guild_experiments=true` with `X-Context-Properties` (`location`) and, logged out, `X-Fingerprint` from local storage. Phoenix calls `/experiments` without the query. To align.
+- Windows and macOS builds of BoringSSL were not tested here (cmake, and NASM on Windows). If they fail, build with `--no-default-features` on `phoenix-api` to get the rustls stack back.
+- Build cost: `btls-sys` compiles BoringSSL with cmake (about 3 minutes with 3 jobs, about 200 MB more in the debug target) and needs libclang headers: on this machine `BINDGEN_EXTRA_CLANG_ARGS=-I/usr/lib/gcc/x86_64-linux-gnu/16/include` in `~/.cargo/config.toml`.

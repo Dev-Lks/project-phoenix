@@ -650,7 +650,10 @@ impl Runner {
     }
 }
 
-type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+type Ws = crate::rest::net::WsStream;
+
+static WS_CLIENT: std::sync::OnceLock<crate::rest::net::Client> = std::sync::OnceLock::new();
+static WS_DEFLATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 #[derive(Deserialize)]
 struct Incoming<'a> {
@@ -772,8 +775,16 @@ impl Runner {
 
     async fn connection(&mut self, url: &str) -> Outcome {
         let deadline = Instant::now() + self.config.hello_timeout;
-        let mut ws = match timeout_at(deadline, tokio_tungstenite::connect_async(url)).await {
-            Some(Ok((ws, _))) => ws,
+        let client = WS_CLIENT.get_or_init(crate::rest::net::client);
+        let lang = crate::props::os_discord_locale();
+        let deflate = WS_DEFLATE.load(std::sync::atomic::Ordering::Relaxed);
+        let connect = crate::rest::net::ws_connect(client, url, self.config.properties.user_agent(), &lang, deflate);
+        let mut ws = match timeout_at(deadline, connect).await {
+            Some(Ok(ws)) => ws,
+            Some(Err(crate::rest::net::WsConnectError::Deflate)) => {
+                WS_DEFLATE.store(false, std::sync::atomic::Ordering::Relaxed);
+                return self.errored("gateway accepted permessage-deflate, reconnecting without it".into());
+            }
             Some(Err(e)) => return self.errored(e.to_string()),
             None => return self.errored("connect timed out before HELLO".into()),
         };
