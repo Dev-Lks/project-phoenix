@@ -997,7 +997,6 @@ pub fn hero<H: ShopHost>(app: &H, home: &Home, block: usize, b: &Block, inner: f
     let now = chrono::Utc::now().timestamp();
     let active_sale = sale.as_ref().filter(|s| s.ends_at > now);
     div()
-        .node("region", || format!("shop-hero-{block}"))
         .relative()
         .w_full()
         .h(z(HERO_H))
@@ -1015,7 +1014,10 @@ pub fn hero<H: ShopHost>(app: &H, home: &Home, block: usize, b: &Block, inner: f
         )
         .child(
             div()
+                .node("region", move || format!("shop-hero-{block}"))
                 .relative()
+                .w_full()
+                .h(z(HERO_H))
                 .flex()
                 .flex_col()
                 .child(

@@ -1476,6 +1476,10 @@ impl Backend for MockBackend {
         })
     }
 
+    fn orbs_balance(&self) -> BoxFuture<Option<u64>> {
+        Box::pin(async { Ok(Some(114_444)) })
+    }
+
     fn send_voice_message(&self, channel: Id, voice: phoenix_backend::backend::VoiceUpload, reply: Option<(Id, bool)>, nonce: u64) -> BoxFuture<Message> {
         let _ = nonce;
         let inner = self.inner.clone();
