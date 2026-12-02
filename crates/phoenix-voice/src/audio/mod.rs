@@ -8,6 +8,8 @@ pub mod pulse;
 #[cfg(feature = "audio")]
 pub mod effects;
 #[cfg(feature = "audio")]
+pub mod qa_capture;
+#[cfg(feature = "audio")]
 pub mod processing;
 pub mod ogg;
 pub mod silence;

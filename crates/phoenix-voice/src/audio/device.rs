@@ -21,11 +21,19 @@ const RATE: u32 = 48_000;
 const MAX_OUT_MS: usize = 120;
 const OUT_TARGET_MS: usize = 60;
 
+pub fn host() -> cpal::Host {
+    #[cfg(target_os = "linux")]
+    if let Ok(h) = cpal::host_from_id(cpal::HostId::Alsa) {
+        return h;
+    }
+    cpal::default_host()
+}
+
 pub fn input_devices() -> Vec<String> {
     if let Some(v) = super::pulse::devices(true).filter(|v| !v.is_empty()) {
         return v.into_iter().map(|d| d.description).collect();
     }
-    let host = cpal::default_host();
+    let host = host();
     let mut v: Vec<String> = host.input_devices().map(|d| d.filter_map(|d| d.description().ok().map(|d| d.name().to_string())).collect()).unwrap_or_default();
     if let Some(n) = host.default_input_device().and_then(|d| d.description().ok().map(|d| d.name().to_string())) {
         v.retain(|x| *x != n);
@@ -38,7 +46,7 @@ pub fn output_devices() -> Vec<String> {
     if let Some(v) = super::pulse::devices(false).filter(|v| !v.is_empty()) {
         return v.into_iter().map(|d| d.description).collect();
     }
-    let host = cpal::default_host();
+    let host = host();
     let mut v: Vec<String> = host.output_devices().map(|d| d.filter_map(|d| d.description().ok().map(|d| d.name().to_string())).collect()).unwrap_or_default();
     if let Some(n) = host.default_output_device().and_then(|d| d.description().ok().map(|d| d.name().to_string())) {
         v.retain(|x| *x != n);
@@ -48,7 +56,7 @@ pub fn output_devices() -> Vec<String> {
 }
 
 fn find_device(input: bool, name: Option<&str>) -> Option<Device> {
-    let host = cpal::default_host();
+    let host = host();
     if let Some(name) = name {
         let found = if input { host.input_devices().ok() } else { host.output_devices().ok() }
             .and_then(|mut it| it.find(|d| d.description().is_ok_and(|d| d.name() == name)));
@@ -248,16 +256,29 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
         tracing::info!("capture devices are forbidden in this session, the mic stays closed");
         return None;
     }
-    let dev = find_device(true, name)?;
+    let (dev, live) = match super::qa_capture::requested() {
+        Some(wanted) => match super::qa_capture::device(&wanted) {
+            Ok(d) => (d, Some(super::qa_capture::watch(wanted))),
+            Err(e) => {
+                tracing::warn!(node = %wanted, reason = %e, "QA capture node refused, the mic stays closed");
+                return None;
+            }
+        },
+        None => (find_device(true, name)?, None),
+    };
     let sc = pick_config(&dev, true)?;
     let fmt = sc.sample_format();
     let cfg: StreamConfig = sc.into();
     let ch = cfg.channels as usize;
     let err = |e| tracing::warn!(error = %e, "audio input stream error");
+    let muted = move || live.as_ref().is_some_and(|l| !l.load(Ordering::SeqCst));
     let stream = match fmt {
         SampleFormat::F32 => dev.build_input_stream(
             cfg,
             move |d: &[f32], _: &_| {
+                if muted() {
+                    return;
+                }
                 let _ = tx.send(convert_channels(d, ch, 1));
             },
             err,
@@ -266,6 +287,9 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
         _ => dev.build_input_stream(
             cfg,
             move |d: &[i16], _: &_| {
+                if muted() {
+                    return;
+                }
                 let f: Vec<f32> = d.iter().map(|s| *s as f32 / 32768.0).collect();
                 let _ = tx.send(convert_channels(&f, ch, 1));
             },

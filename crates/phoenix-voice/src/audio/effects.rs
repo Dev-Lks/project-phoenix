@@ -218,7 +218,7 @@ fn output_config(dev: &cpal::Device) -> Option<cpal::SupportedStreamConfig> {
 }
 
 fn open() -> Option<Stream> {
-    let dev = cpal::default_host().default_output_device()?;
+    let dev = super::device::host().default_output_device()?;
     let cfg = output_config(&dev)?;
     let conf: StreamConfig = cfg.config();
     let (rate, ch) = (conf.sample_rate, conf.channels);

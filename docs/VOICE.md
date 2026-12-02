@@ -140,3 +140,30 @@ The v0.1.0-beta.2 release (4fe939cc) predates the receive work (b647f9a7, 0ad2f8
 Automated tests: `connection::receive_tests`, `audio::mixer::tests`, `rtp::jitter::tests`, `media::opus::tests`, `dave::session::tests`, `crypto::tests`.
 
 Without the full app: `PHX_VOICE=1 PHX_CHANNEL=1574900893613039696 PHX_VOICE_HOLD=30000 PHOENIX_SOUND_LOG=1 int-bin/real_shots …` joins the test channel off screen with the mic muted and a synthetic input, stays 30 s, prints `voice hold t=… others=… speaking=… received=…` each second next to the `voice-recv:` lines, then leaves.
+
+## QA capture from a virtual source (not validated for use yet)
+
+Status: code and unit tests only. Nobody runs a capture with it until the coordinator has validated it. Generic recorders (`arecord`, `parecord`, `pw-record`, `ffmpeg -f pulse/alsa`…) and hand-made capture tests stay forbidden: on 2026-12-02 `arecord -D pipewire` with `PIPEWIRE_NODE` ignored the variable and recorded the real microphone.
+
+`PHX_QA_CAPTURE_NODE=<exact source name>` replaces the microphone choice for every capture stream Phoenix opens (voice and voice messages, `audio::device::open_input`):
+
+1. `audio::qa_capture::check` reads `pactl -f json list sinks` and `list sources` and accepts the name only if a source has exactly that name (no trimming, no case folding, no prefix match) and it is either
+   - the monitor of a null sink: `monitor_of_sink` names a sink whose `factory.name` is `support.null-audio-sink`, the source itself also comes from that factory, and the name is `<sink>.monitor`, or
+   - an `Audio/Source/Virtual` node.
+   A node or its sink with any hardware marker (`device.api`, `api.alsa.path`, `api.alsa.card`, `alsa.card`, `api.bluez5.address`, `device.bus`, or a non-empty port list) is refused, even with the right class. `@DEFAULT_SOURCE@`, `input_default` and an empty value are refused as missing.
+2. The stream is opened through cpal's PulseAudio host, by `DeviceId` (the exact source name) among the input devices only. That host records with the source index, so there is no default device in the path.
+3. Any refusal (missing node, near name, hardware, other class, `pactl` not available, non-Linux) logs `QA capture node refused, the mic stays closed` and returns no stream. There is no fallback to the default or to the configured microphone.
+4. While the stream runs, a watcher re-runs the check every 250 ms. If the node changes or disappears, it mutes the stream for good (no sample leaves the callback) and logs `QA capture node changed or vanished`. Pulse can move a stream to the default source when its source is removed, so this is the second line of defence; the first is the script below, which ends the readers before it removes the node.
+
+Other cpal calls in Phoenix pin the ALSA host (`audio::device::host`, `phoenix-media` `alsa_host`) so turning on cpal's `pulseaudio` feature does not change which host the normal microphone and speakers use.
+
+Unit tests (`cargo test -p phoenix-voice --features audio qa_capture`): accepted null sink monitor and virtual source; missing node (absent, empty, `input_default`, `@DEFAULT_SOURCE@`, the sink name instead of its monitor, a monitor whose sink is gone); near names (one letter missing, case, spaces, suffix, `_` for `-`, prefixes); hardware devices (the ALSA mic named exactly, a speaker monitor, an ALSA node claiming `Audio/Source/Virtual`, a node with ports, a USB node); other classes.
+
+### scripts/qa/virtual-mic.sh
+
+- `check`: loads `module-null-sink sink_name=phoenix-qa-src`, prints the sink and `phoenix-qa-src.monitor` from `pactl list short`, then removes it. No playback, no capture.
+- `play [seconds]`: same sink, writes a 440 Hz mono WAV (48 kHz) to a temp dir and plays it with `pacat --playback --device=phoenix-qa-src`, then removes the sink. Phoenix would read it with `PHX_QA_CAPTURE_NODE=phoenix-qa-src.monitor`.
+- `down`: removes a sink left behind.
+- Before unloading, the script kills every source output reading `phoenix-qa-src.monitor` (`pactl kill-source-output`) so no reader is moved to the real microphone. It refuses to start if the sink already exists.
+
+Verified on 2026-12-02 with `check` only: the sink and its monitor appeared, then both were gone. No capture was opened.

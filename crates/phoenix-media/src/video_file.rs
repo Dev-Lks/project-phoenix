@@ -239,9 +239,17 @@ fn output_config(dev: &cpal::Device) -> Option<cpal::SupportedStreamConfig> {
         .map(|r| r.with_sample_rate(d.sample_rate()))
 }
 
+fn alsa_host() -> cpal::Host {
+    #[cfg(target_os = "linux")]
+    if let Ok(h) = cpal::host_from_id(cpal::HostId::Alsa) {
+        return h;
+    }
+    cpal::default_host()
+}
+
 fn device_format() -> Option<(u32, u16)> {
     use cpal::traits::HostTrait;
-    let dev = cpal::default_host().default_output_device()?;
+    let dev = alsa_host().default_output_device()?;
     let cfg = output_config(&dev)?;
     Some((cfg.sample_rate(), cfg.channels()))
 }
@@ -249,7 +257,7 @@ fn device_format() -> Option<(u32, u16)> {
 fn run_output(shared: Arc<AudioShared>, ready: SyncSender<bool>) {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let open = || -> Option<cpal::Stream> {
-        let dev = cpal::default_host().default_output_device()?;
+        let dev = alsa_host().default_output_device()?;
         let cfg = output_config(&dev)?;
         let conf: cpal::StreamConfig = cfg.config();
         let ch = usize::from(conf.channels);
