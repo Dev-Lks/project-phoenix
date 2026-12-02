@@ -34,3 +34,13 @@ pub async fn fetch_bytes(http: std::sync::Arc<dyn gpui::http_client::HttpClient>
     resp.body_mut().read_to_end(&mut bytes).await.ok()?;
     Some(bytes)
 }
+
+#[cfg(all(test, target_os = "linux"))]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static ARM_BEFORE_MAIN: extern "C" fn() = {
+    extern "C" fn arm_before_main() {
+        phoenix_i18n::use_test_defaults();
+    }
+    arm_before_main
+};
