@@ -5,7 +5,7 @@ use crate::app::PhoenixApp;
 use phoenix_settings_ui::my_account::AccountEdit;
 
 pub use phoenix_settings_ui::view::{
-    SettingsViewHost, go_to_page, render, reset_nav, select_page,
+    SettingsViewHost, go_to_page, render, reset_nav,
 };
 
 type Cx<'a> = Context<'a, PhoenixApp>;
