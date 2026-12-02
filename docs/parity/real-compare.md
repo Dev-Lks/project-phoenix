@@ -1045,3 +1045,21 @@ After ca8ac3b9 (same render, Onyx FR): section **11.5 %**, full window 18.3 %. H
 
 The 22:00 table above was already rendered after 90334c0f and is not affected.
 
+
+## Dump comparison pass (2026-12-02, measured against reference dump)
+
+Phoenix demo instance (int-bin `cad54fe4`, window 1280×800, zoom 1) compared with the official client dumps in `/mnt/windata/project-phoenix/dumps` (1280×700, French locale, channel sidebar resized to 335 px by the user). Positions are compared relative to their anchor (left edge, bottom edge, or neighbour), since the reference window is 100 px shorter and its sidebar 67 px wider. Tolerance: 1 px. Phoenix capture: `/mnt/windata/project-phoenix/compare/qa-dumps-20261202-guild-text.png` (private, not committed). Status: measured against reference dump, not live.
+
+| element | reference dump | reference | Phoenix | delta | state |
+|---|---|---|---|---|---|
+| Guild rail width, home item | vanilla-friends-all, vanilla-guild-text | 80 wide, item y 32 h 40 | 80, y 32 h 40 | 0 | ✅ measured against reference dump |
+| DM row (cozy) | vanilla-friends-all `interactive_` | y 300, h 48, inset 8 each side | y 300, h 48, inset 8 | 0 (x 1) | ✅ measured against reference dump |
+| Channel row container | vanilla-guild-text `containerDefault` | h 38, x 90, width = sidebar − 18 | h 38, x 90, width = sidebar − 18 | 0 | ✅ measured against reference dump |
+| Category row | vanilla-guild-text `containerDefault` | h 40 | h 40 | 0 | ✅ measured against reference dump |
+| Channel header | vanilla-guild-text `title_` | y 33, h 49 | y 33, h 48 | 1 | ✅ measured against reference dump |
+| User panel | vanilla-guild-text `panels_` | inset 10, h 57, bottom gap 10 | inset 11, h 56, bottom gap 11 | 1 | ✅ measured against reference dump |
+| Composer | vanilla-guild-text `channelTextArea` | inset 10 left, 11 right, h 57, bottom 10 | 11 / 12, h 56, bottom 11 | 1 | ✅ measured against reference dump |
+| Members list | vanilla-members `membersWrap`, `member_` | x 1012, w 268, rows 44 / 42 | x 1012, w 268, rows 44 / 42 | 0 | ✅ measured against reference dump |
+| Message context menu items | vanilla-menu-message `item_` | h 36, group separator step 52 | h 36, step 52.5 | 0.5 | ✅ measured against reference dump |
+| Message context menu width | vanilla-menu-message `menu_` | 293 (items 276) | 221 (items 204) | 72 | ⚠ 72 px narrower; the reference is French with longer labels and the quick-reaction row, so the width cannot be settled from this dump |
+| Member row width | vanilla-members `member_` | 252 at x 1020 | 260 at x 1012 (outer element) | 8 | ⚠ 8 px, Phoenix exposes the row without the 8 px inner margin; the inner box was not measurable through ui_tree |

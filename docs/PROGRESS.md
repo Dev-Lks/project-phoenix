@@ -328,3 +328,7 @@ Puis les critiques jamais prouvées : rejoindre et parler en vocal, répondre, e
 - Non conforme : à 940 px, la recherche ouverte avec un fil réduit le chat et le fil à quelques dizaines de pixels (texte coupé lettre par lettre). Comportement du client à mesurer.
 - Effets de profil hors focus : non testables hors écran. La fenêtre headless n'est jamais active (`is_active` renvoie false), donc depuis b4a4cd77 les effets restent figés dans real_shots. Reprise et mouvement réduit à vérifier dans l'application.
 - Ligne 46 (rafraîchissement d'historique) : toujours non reproduite.
+
+## Dump comparison pass (2026-12-02)
+
+The main layout (guild rail, DM list, channel list, header, user panel, composer, member list, message menu rows) was measured on the Phoenix demo instance against the official client dumps; 9 rows match within 1 px and 2 are ⚠. Proof and values: [real-compare.md](parity/real-compare.md#dump-comparison-pass-2026-12-02-measured-against-reference-dump). These rows are "measured against reference dump", not live; no feature changes level in the table above from this pass alone, because the layout features were already verified.
