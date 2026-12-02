@@ -1,3 +1,4 @@
+use phoenix_chat_ui::uploads::ChatStateHost;
 use gpui::{App, Bounds, Context, Entity, Focusable, Pixels, Window};
 use serde_json::{Value, json};
 
