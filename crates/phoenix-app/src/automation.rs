@@ -49,6 +49,18 @@ impl AutomationHost for PhoenixApp {
         self.sel.channel.and_then(|c| self.messages.get(&c))?.msgs.iter().position(|m| m.id.0 == id)
     }
 
+    fn side_thread(&self) -> Option<u64> {
+        self.chat.thread.as_ref().map(|t| t.thread.id.0)
+    }
+
+    fn thread_message_line(&self, id: u64) -> Option<(usize, String)> {
+        let msgs = &self.messages.get(&self.chat.thread.as_ref()?.thread.id)?.msgs;
+        let ix = msgs.iter().position(|m| m.id.0 == id)?;
+        let m = &msgs[ix];
+        let who = self.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
+        Some((ix, format!("{who}: {}", clip(&m.content, 200))))
+    }
+
     fn settings_bounds(&self) -> Option<Bounds<Pixels>> {
         self.settings.as_ref().map(|s| s.scroll.bounds())
     }

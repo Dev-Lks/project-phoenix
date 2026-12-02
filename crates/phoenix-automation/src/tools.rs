@@ -95,6 +95,8 @@ pub fn tree<H: AutomationHost>(cx: &Ctx<H>, app: &mut App) -> Result<Vec<Element
     }
     let mut seen: std::collections::HashSet<String> = out.iter().map(|e| e.id.clone()).collect();
     let has_chat_rows = out.iter().any(|e| e.id.starts_with("chat#"));
+    let side_thread = a.side_thread();
+    let chat_view = out.iter().find(|e| e.id == "chat").map(|e| e.bounds);
     let mut extra = Vec::new();
     for node in tagged.into_iter().rev() {
         let (id, b) = (node.id, scaled(node.bounds));
@@ -107,6 +109,12 @@ pub fn tree<H: AutomationHost>(cx: &Ctx<H>, app: &mut App) -> Result<Vec<Element
         {
             extra.push(Element { id: format!("chat#{}", ix + 1), role: "message", text: a.message_line(ix), bounds: b, style: Some(node.style.clone()) });
         }
+        if let Some(mid) = side_thread.and_then(|t| thread_message_of(&id, t))
+            && !chat_view.is_some_and(|v| v.contains(&b.center()))
+            && let Some((ix, line)) = a.thread_message_line(mid)
+        {
+            extra.push(Element { id: format!("thread-msg-{}", ix + 1), role: "message", text: Some(line), bounds: b, style: Some(node.style.clone()) });
+        }
         extra.push(Element { role: node.role.unwrap_or_else(|| tag_role(&id)), text: super::text_of(&id), id, bounds: b, style: Some(node.style) });
     }
     extra.reverse();
@@ -118,6 +126,11 @@ pub fn tree<H: AutomationHost>(cx: &Ctx<H>, app: &mut App) -> Result<Vec<Element
         }
     }
     Ok(out)
+}
+
+pub fn thread_message_of(tag: &str, thread: u64) -> Option<u64> {
+    let (ch, mid) = tag.strip_prefix("chat-messages-")?.split_once('-')?;
+    (ch.parse::<u64>().ok()? == thread).then(|| mid.parse().ok()).flatten()
 }
 
 pub fn tag_role(id: &str) -> &'static str {
@@ -470,6 +483,14 @@ mod tests {
         assert_eq!(tag_role("private-channels___9"), "dm");
         assert_eq!(tag_role("pins-popout"), "popout");
         assert_eq!(tag_role("composer"), "region");
+    }
+
+    #[test]
+    fn only_messages_of_the_open_thread_become_thread_rows() {
+        assert_eq!(thread_message_of("chat-messages-77-42", 77), Some(42));
+        assert_eq!(thread_message_of("chat-messages-1006-42", 77), None);
+        assert_eq!(thread_message_of("chat-messages-77-x", 77), None);
+        assert_eq!(thread_message_of("message-content-42", 77), None);
     }
 
     #[test]

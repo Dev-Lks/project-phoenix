@@ -202,15 +202,16 @@ def thread():
     time.sleep(1)
     mcp("type_text", {"text": f"{TAG} thread"})
     mcp("key", {"keys": "enter"})
-    hits = []
+    rows = []
     t0 = time.time()
-    while not hits and time.time() - t0 < 12:
+    while not rows and time.time() - t0 < 12:
         time.sleep(1)
-        hits = [e for e in tree() if f"qa {RUN} thread" in text_of(e)]
+        rows = [e for e in tree() if e["id"].startswith("thread-msg-") and e["role"] == "message"]
     s = state()
-    if not hits:
-        raise StepFailed(f"thread name not on screen; route {s.get('route')}")
-    return f"route {s.get('route')}"
+    if not rows:
+        raise StepFailed(f"no thread-msg-* rows in the thread panel; route {s.get('route')}")
+    starter = [e for e in rows if f"{TAG} text".lower() in text_of(e)]
+    return f"{len(rows)} thread messages, starter {'shown' if starter else 'absent'}, route {s.get('route')}"
 
 
 def poll():
