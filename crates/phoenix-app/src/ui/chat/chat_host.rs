@@ -17,9 +17,6 @@ impl ChatHost for PhoenixApp {
     fn mono_font() -> &'static str {
         crate::theme::FONT_MONO()
     }
-    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement {
-        crate::ui::emoji_text::label(text, font_px)
-    }
     fn inline_rich(&self, src: &str, base: Hsla, links: bool, weight: FontWeight) -> RichText {
         crate::ui::emoji_text::inline_rich(self, src, base, links, weight)
     }

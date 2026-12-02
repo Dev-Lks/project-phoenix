@@ -181,7 +181,7 @@ fn call_chat_header<H: ChatHeaderHost>(app: &H, cx: &mut Context<H>) -> gpui::Di
                 .line_height(z(20.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(tk(idx::TEXT_STRONG))
-                .child(<H as ChatHost>::emoji_label(name, 16.)),
+                .child(phoenix_ui_kit::emoji_text::label(name, 16.)),
         )
         .child(
             hdr_named::<H>("close-voice-chat", "close", ic)
@@ -280,7 +280,7 @@ pub fn header<H: ChatHeaderHost>(app: &H, cx: &mut Context<H>, in_voice_panel: b
                                 .line_height(z(20.))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(tk(idx::TEXT_STRONG))
-                                .child(<H as ChatHost>::emoji_label(name.clone(), 16.)),
+                                .child(phoenix_ui_kit::emoji_text::label(name.clone(), 16.)),
                         )
                         .child(
                             div().hidden().group_hover("gdm-name", |s| s.flex()).child(
@@ -335,7 +335,7 @@ pub fn header<H: ChatHeaderHost>(app: &H, cx: &mut Context<H>, in_voice_panel: b
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(tk(idx::TEXT_DEFAULT))
                             .on_click(cx.listener(move |a, _, _, cx| a.hdr_select_channel(pid, cx)))
-                            .child(<H as ChatHost>::emoji_label(pname, 16.)),
+                            .child(phoenix_ui_kit::emoji_text::label(pname, 16.)),
                     )
                     .child(
                         div().flex_none().mr(z(8.)).w(z(10.)).h(z(24.)).flex().items_center().justify_center().child(
@@ -358,7 +358,7 @@ pub fn header<H: ChatHeaderHost>(app: &H, cx: &mut Context<H>, in_voice_panel: b
                         .line_height(z(20.))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(tk(idx::TEXT_STRONG))
-                        .child(<H as ChatHost>::emoji_label(name.clone(), 16.)),
+                        .child(phoenix_ui_kit::emoji_text::label(name.clone(), 16.)),
                 ))
                 .when(is_dm && !is_group_dm && app.hdr_peer_in_voice(), |d| {
                     d.child(

@@ -493,7 +493,7 @@ fn profile_card<H: InviteHost>(
                                 .overflow_hidden()
                                 .whitespace_nowrap()
                                 .text_ellipsis()
-                                .child(H::emoji_label(name, 16.)),
+                                .child(phoenix_ui_kit::emoji_text::label(name, 16.)),
                         )
                         .when(features.iter().any(|f| f == "VERIFIED"), |d| d.child(verified_badge()))
                         .children(tag),
@@ -735,7 +735,7 @@ fn legacy_guild_card<H: InviteHost>(
                 .child(header_line(
                     Some(guild_icon(p, 48., 12., 16.)),
                     info(
-                        H::emoji_label(p.guild_name.clone(), 16.),
+                        phoenix_ui_kit::emoji_text::label(p.guild_name.clone(), 16.),
                         detail,
                         idx::TEXT_STRONG,
                         FontWeight::SEMIBOLD,

@@ -34,7 +34,6 @@ pub trait RailHost: AppHost + NavAccess {
     fn guild_features(&self, guild: Id) -> Vec<String> {
         self.backend().guild_features(guild)
     }
-    fn dm_a11y_label(&self, name: &str, mentions: u32, unread: bool) -> SharedString;
     fn home_pending(&self) -> u32 {
         self.nav_ref().pending_requests() + self.nav_ref().message_requests.len() as u32
     }
@@ -44,8 +43,6 @@ pub trait RailHost: AppHost + NavAccess {
     fn favorites_badge(&self) -> (bool, u32);
     fn favorites_voice_users(&self) -> Vec<Id>;
     fn open_favorites(&mut self, cx: &mut Context<Self>);
-    fn discovery_open(&self) -> bool;
-    fn open_discovery(&mut self, cx: &mut Context<Self>);
     fn hover_guild(&mut self, guild: Id, cx: &mut Context<Self>);
     fn toggle_folder(&mut self, id: u64, cx: &mut Context<Self>);
     fn open_join_server(&mut self, window: &mut Window, cx: &mut Context<Self>);
@@ -86,7 +83,6 @@ pub trait RailHost: AppHost + NavAccess {
         self.nav_ref().find_thread(id)
     }
     fn thread_unread(&self, id: Id) -> (bool, u32);
-    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
     fn toggle_category(&mut self, id: Id, cx: &mut Context<Self>);
     fn select_thread(&mut self, id: Id, cx: &mut Context<Self>);
     fn open_create_channel(&mut self, guild: Id, parent: Option<Id>, kind: phoenix_model::ChannelKind, cx: &mut Context<Self>);

@@ -735,10 +735,6 @@ impl SectionsHost for PhoenixApp {
         crate::ui::settings::connections::platform_label(kind)
     }
 
-    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement {
-        crate::ui::emoji_text::label(text, font_px)
-    }
-
     fn wishlist_add_open() -> bool {
         crate::ui::extra_menus::opened() == Some(crate::ui::extra_menus::Target::WishlistAdd)
     }

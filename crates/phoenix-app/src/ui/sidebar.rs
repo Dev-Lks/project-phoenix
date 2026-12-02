@@ -192,18 +192,6 @@ impl phoenix_nav_ui::sidebar_view::SidebarHost for PhoenixApp {
         crate::ui::boost_layer::open(guild)
     }
 
-    fn guild_permissions(&self, guild: Id) -> u64 {
-        self.backend.guild_permissions(guild)
-    }
-
-    fn channel_permissions(&self, channel: Id) -> Option<u64> {
-        self.backend.channel_permissions(channel)
-    }
-
-    fn overwrites_match(&self, a: Id, b: Id) -> Option<bool> {
-        self.backend.overwrites_match(a, b)
-    }
-
     fn guild_channel_ids(&self, guild: Id) -> Vec<Id> {
         self.guild_channels.get(&guild).cloned().unwrap_or_default()
     }
@@ -214,10 +202,6 @@ impl phoenix_nav_ui::sidebar_view::SidebarHost for PhoenixApp {
 
     fn batch_channel_update(&mut self, guild: Id, body: serde_json::Value, cx: &mut Context<Self>) {
         self.blocked_write(crate::actions::guard::GuardedWrite::batch_channel_update(guild.0, body), cx);
-    }
-
-    fn guild_boosts(&self, guild: Id) -> Option<(u32, bool)> {
-        self.backend.guild_boosts(guild)
     }
 
     fn is_admin(&self, guild: Id) -> bool {

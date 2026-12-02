@@ -1,5 +1,5 @@
 use gpui::{AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, Pixels, Point, SharedString, Styled, Window, div, prelude::*, px};
-use phoenix_backend::perms::has_perm;
+use phoenix_backend::{backend::Backend, perms::has_perm};
 use phoenix_model::Id;
 use phoenix_theme::{Palette, c, generated::idx, m, z};
 use phoenix_ui_kit::{
@@ -19,13 +19,9 @@ pub trait SidebarHost: RailHost {
     fn open_favorites_add(pos: Point<Pixels>, window: &mut Window);
     fn open_boost_bar_menu(guild: Id, pos: Point<Pixels>, window: &mut Window);
     fn open_boost_layer(guild: Id);
-    fn guild_permissions(&self, guild: Id) -> u64;
-    fn channel_permissions(&self, channel: Id) -> Option<u64>;
-    fn overwrites_match(&self, a: Id, b: Id) -> Option<bool>;
     fn guild_channel_ids(&self, guild: Id) -> Vec<Id>;
     fn favorites_guild() -> Id;
     fn batch_channel_update(&mut self, guild: Id, body: serde_json::Value, cx: &mut Context<Self>);
-    fn guild_boosts(&self, guild: Id) -> Option<(u32, bool)>;
     fn is_admin(&self, guild: Id) -> bool;
     fn has_guide(features: &[String]) -> bool;
     fn guide_open(&self, cx: &App) -> bool;
@@ -124,7 +120,7 @@ pub fn reorder_slots<H: SidebarHost>(app: &H, g: Id) -> Vec<channel_dnd::Slot> {
 pub fn reorderable<H: SidebarHost>(app: &H, entity: &Entity<H>, id: Id, el: AnyElement) -> AnyElement {
     let Some(ch) = app.channel(id) else { return el };
     let Some(g) = ch.guild.filter(|g| *g != H::favorites_guild()) else { return el };
-    if !has_perm(app.guild_permissions(g), 1 << 4) {
+    if !has_perm(app.backend().guild_permissions(g), 1 << 4) {
         return el;
     }
     let slots = reorder_slots(app, g);
@@ -179,7 +175,7 @@ fn drop_into_category<H: SidebarHost>(app: &mut H, g: Id, dragged: Id, d: channe
     let old_parent = app.channel(dragged).and_then(|c| c.parent);
     let moved = old_parent != d.parent;
     if moved && let Some(cat) = d.parent {
-        let ok = app.channel_permissions(cat).is_none_or(|p| p & (1 << 10) != 0 && p & (1 << 4) != 0);
+        let ok = app.backend().channel_permissions(cat).is_none_or(|p| p & (1 << 10) != 0 && p & (1 << 4) != 0);
         if !ok {
             return;
         }
@@ -187,12 +183,12 @@ fn drop_into_category<H: SidebarHost>(app: &mut H, g: Id, dragged: Id, d: channe
     let Some(body) = channel_dnd::move_body(slots, dragged, d.reference, d.parent) else { return };
     let category = d.parent.filter(|_| moved);
     let prompt = category.is_some_and(|cat| {
-        let roles = |c: Id| app.channel_permissions(c).is_some_and(|p| p & (1 << 28) != 0);
+        let roles = |c: Id| app.backend().channel_permissions(c).is_some_and(|p| p & (1 << 28) != 0);
         channel_dnd::wants_sync_prompt(
             roles(dragged) && roles(cat),
-            app.overwrites_match(dragged, cat),
+            app.backend().overwrites_match(dragged, cat),
             old_parent,
-            old_parent.and_then(|p| app.overwrites_match(dragged, p)),
+            old_parent.and_then(|p| app.backend().overwrites_match(dragged, p)),
         )
     });
     match category {
@@ -266,7 +262,7 @@ pub fn sync_prompt<H: SidebarHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEl
 pub fn guild_top<H: SidebarHost>(app: &H, entity: Entity<H>, cx: &App) -> impl IntoElement {
     let ev_entity = entity.clone();
     let boost_entity = entity.clone();
-    let perms = app.selected_guild().map(|g| app.guild_permissions(g)).unwrap_or(0);
+    let perms = app.selected_guild().map(|g| app.backend().guild_permissions(g)).unwrap_or(0);
     let mods = has_perm(perms, (1 << 1) | (1 << 2) | (1 << 5));
     let features = app.selected_guild().map(|g| app.guild_features(g)).unwrap_or_default();
     let has = |f: &str| features.iter().any(|x| x == f);
@@ -314,7 +310,7 @@ pub fn guild_top<H: SidebarHost>(app: &H, entity: Entity<H>, cx: &App) -> impl I
         .flex()
         .flex_col()
         .children(app.selected_guild().and_then(|g| {
-            let (n, on) = app.guild_boosts(g)?;
+            let (n, on) = app.backend().guild_boosts(g)?;
             let menu: Option<BoostMenu> = app.is_admin(g).then(|| {
                 Box::new(move |pos: Point<Pixels>, w: &mut Window, _: &mut App| H::open_boost_bar_menu(g, pos, w)) as BoostMenu
             });

@@ -175,10 +175,6 @@ impl FriendsHost for PhoenixApp {
         crate::ui::sidebar::channel_icon(kind)
     }
 
-    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement {
-        crate::ui::emoji_text::label(text, font_px)
-    }
-
     fn known_user(&self, id: Id) -> Option<&User> {
         self.users.get(&id)
     }

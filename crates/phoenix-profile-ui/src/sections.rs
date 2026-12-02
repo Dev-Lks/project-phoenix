@@ -11,7 +11,6 @@ use crate::parts::{mana_button, section_heading};
 pub trait SectionsHost: AppHost {
     fn connection_icon(kind: &str) -> Option<(String, bool)>;
     fn platform_label(kind: &str) -> &'static str;
-    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
     fn wishlist_add_open() -> bool;
     fn open_wishlist_menu(add: bool, pos: Point<Pixels>, window: &mut Window);
     fn open_shop(&mut self, cx: &mut Context<Self>);
@@ -197,7 +196,7 @@ pub fn mutual_row<H: SectionsHost>(
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(c(tok(idx::TEXT_STRONG)))
                                 .text_ellipsis()
-                                .child(H::emoji_label(name, 16.)),
+                                .child(phoenix_ui_kit::emoji_text::label(name, 16.)),
                         )
                         .children(tag),
                 )
