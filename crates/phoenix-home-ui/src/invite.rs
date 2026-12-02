@@ -8,6 +8,7 @@ use phoenix_i18n::t;
 use phoenix_model::{ChannelKind, Id};
 use phoenix_theme::{Palette, c, ca, generated::idx, icons, tok, z};
 use phoenix_ui_kit::controls::{self, BtnKind};
+use phoenix_ui_kit::tag::Tag as _;
 
 use crate::{
     host::FriendsHost,
@@ -198,9 +199,8 @@ pub fn modal<H: InviteHost>(id: &'static str, cx: &mut Context<H>, inner: gpui::
         .justify_center()
         .on_click(cx.listener(|a: &mut H, _, _, cx| a.close_overlay(cx)))
         .child(
-            div()
-                .id("modal-card")
-                .w(z(440.))
+            phoenix_ui_kit::a11y::role(div().id("modal-card").tag(|| "modal-card".into()), gpui::Role::Dialog)
+                .w(z(442.))
                 .rounded(z(12.))
                 .bg(c(tok(idx::MODAL_BACKGROUND)))
                 .border_1()
