@@ -454,9 +454,9 @@ mod tests {
 
     #[test]
     fn relative_times() {
-        assert_eq!(ago(1000, 1000), "now");
-        assert_eq!(ago(4000, 400), "1h ago");
-        assert_eq!(ago(200_000, 0), "2d ago");
+        assert_eq!(ago(1000, 1000), phoenix_i18n::t!("time.now").to_string());
+        assert_eq!(ago(4000, 400), phoenix_i18n::t!("time.hours_ago_short", n = 1).to_string());
+        assert_eq!(ago(200_000, 0), phoenix_i18n::t!("time.days_ago_short", n = 2).to_string());
     }
 
     #[test]
