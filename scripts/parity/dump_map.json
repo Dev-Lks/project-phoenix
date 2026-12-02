@@ -2603,6 +2603,108 @@
    "pairs": [],
    "view": "Guild chat: video player playing",
    "note": "scene base only, the specific state is not reproduced yet"
+  },
+  "vanilla-modal-create-guild.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "guildsnav___create-join-button",
+     "wait": 0.9
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "modal-card",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Add a server modal",
+   "drop": [
+    "user-panel",
+    "sidebar",
+    "channel-header",
+    "hdr-search",
+    "hdr-pin",
+    "hdr-threads",
+    "hdr-bell",
+    "hdr-members",
+    "chat",
+    "composer",
+    "members"
+   ]
+  },
+  "vanilla-modal-join-guild.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "guildsnav___create-join-button",
+     "wait": 0.9
+    },
+    {
+     "tool": "click",
+     "id": "add-server-go-join",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "modal-card",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Add a server modal > join a server",
+   "drop": [
+    "user-panel",
+    "sidebar",
+    "channel-header",
+    "hdr-search",
+    "hdr-pin",
+    "hdr-threads",
+    "hdr-bell",
+    "hdr-members",
+    "chat",
+    "composer",
+    "members"
+   ]
+  },
+  "vanilla-self-popout.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "user-panel",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Own profile popout (user panel avatar)",
+   "note": "ui_tree does not expose the account popout or its status toolbar yet (phoenix-profile-ui/src/toolbar.rs is frozen by another lot); pairs will be added after it merges"
+  },
+  "vanilla-self-popout-status-hover.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "user-panel",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Own profile popout, custom status bubble hovered (edit and clear buttons)",
+   "note": "ui_tree does not expose the account popout or its status toolbar yet (phoenix-profile-ui/src/toolbar.rs is frozen by another lot); pairs will be added after it merges"
+  },
+  "vanilla-modal-custom-status.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Custom status modal (container_dvN-MP 480 x 535)",
+   "note": "ui_tree does not expose the account popout or its status toolbar yet (phoenix-profile-ui/src/toolbar.rs is frozen by another lot); pairs will be added after it merges"
   }
  },
  "scenes": {

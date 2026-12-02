@@ -171,3 +171,16 @@ Reste :
 | sounds, shortcuts | sons d'activité / de stage ; modale Lo-fi Wumpus (animation Rive) | pas d'activités ; GPUI ne dessine pas Rive |
 | inventory | lecteur vidéo intégré (menus « … » et vitesse), Nouveautés, Centre familial complet | fonctions absentes de Phoenix |
 | settings | Avantages de boost : art de la barre de progression ; dégradés radiaux du profil de serveur | GPUI n'a pas de dégradé radial ; image du client |
+
+## New reference dumps, not measurable yet (2026-12-02)
+
+Read-only CDP captures at 1280 × 700 (zoom 125 %, dpr 1.5), stored in `/mnt/windata/project-phoenix/dumps` and listed in `scripts/parity/dump_map.json`.
+
+| dump | view | state in Phoenix (demo, `compare_dumps.py`) |
+|---|---|---|
+| `vanilla-modal-create-guild` | « Crée ton serveur » (rail +) | card `modal_CHlSZL root__KoJTP small__KoJTP` 443 × 562; `.small__KoJTP{width:var(--modal-width-small)}` = 442 px. Phoenix card now 442 wide (render, 884 px at scale 2); height 567 vs 562 (content), `ui_tree` still reports the inner 440 × 565 box of `modal-card` |
+| `vanilla-modal-join-guild` | « Rejoindre un serveur » step | card 443 × 461; the demo step `add-server-go-join` is not exposed in `ui_tree`, so the step cannot be replayed |
+| `vanilla-modal-custom-status` | « Définir ton statut » (pen of the status bubble) | card `container_dvN-MP size-md_dvN-MP` 480 × 535 (Phoenix card 480); the status toolbar is not in `ui_tree` (`phoenix-profile-ui/src/toolbar.rs` frozen by another lot) |
+| `vanilla-self-popout`, `vanilla-self-popout-status-hover` | own profile popout from the user panel avatar, bubble hovered (edit / clear buttons 26 × 24) | account popout not in `ui_tree` yet |
+
+Not captured: discovery (needs a route change), invite modal (opening it creates an invite, `POST /channels/{id}/invites`), autocomplete (typing in the composer sends typing), onboarding (route change). GIF picker, inbox, pins, image and add-reaction menus already have dumps; they wait for `ui_tree` exposure or depend on demo content.
