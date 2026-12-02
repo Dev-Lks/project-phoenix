@@ -19,7 +19,7 @@ Inbox: unreads, mentions and "for you". It holds the inbox state, the unreads ta
 
 ## Dependencies
 
-- Uses: `phoenix-actions`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-theme`, `phoenix-ui-kit`.
+- Uses: `phoenix-actions`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-modals-ui` (dropdown), `phoenix-model`, `phoenix-server-pages-ui` (reason area value), `phoenix-shell-ui`, `phoenix-theme`, `phoenix-ui-kit`.
 - Used by: `phoenix-app`, `phoenix-discord`, `phoenix-mock`.
 
 ## Testing

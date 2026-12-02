@@ -777,24 +777,8 @@ impl phoenix_inbox_ui::host::InboxHost for PhoenixApp {
         PhoenixApp::close_moderation(self, cx);
     }
 
-    fn reason_area_value(guild: Id, key: &str, cx: &App) -> Option<String> {
-        crate::ui::server_pages::area_value(guild, key, cx)
-    }
-
     fn reason_area_field(guild: Id, key: &str, rows: usize, h: f32, cx: &mut Context<Self>) -> gpui::Div {
         crate::ui::server_pages::area_field(guild, key, "", rows, h, cx)
-    }
-
-    fn dropdown(
-        id: &'static str,
-        options: Vec<SharedString>,
-        selected: usize,
-        open: bool,
-        toggle: std::rc::Rc<dyn Fn(&mut App)>,
-        pick: phoenix_inbox_ui::host::OnPick,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        crate::ui::modals::settings_form::dropdown(id, options, selected, open, toggle, pick, cx)
     }
 
     fn group_dm(&self) -> Option<&GroupDmPicker> {

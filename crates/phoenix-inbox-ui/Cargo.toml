@@ -16,9 +16,11 @@ phoenix-backend = { path = "../phoenix-backend" }
 phoenix-home-ui = { path = "../phoenix-home-ui" }
 phoenix-actions = { path = "../phoenix-actions" }
 phoenix-chat-ui = { path = "../phoenix-chat-ui" }
+phoenix-server-pages-ui = { path = "../phoenix-server-pages-ui" }
 phoenix-shell-ui = { path = "../phoenix-shell-ui" }
 phoenix-host = { path = "../phoenix-host" }
 phoenix-i18n = { path = "../phoenix-i18n" }
+phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
