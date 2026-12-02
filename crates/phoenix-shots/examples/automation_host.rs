@@ -103,6 +103,12 @@ mod imp {
         phoenix_shots::isolate_prefs();
         anyhow::ensure!(phoenix_app::automation::enabled(), "set {}=1 to start the automation host", phoenix_app::automation::AUTOMATION_ENV);
         let qa = qa_mode();
+        let private = transport::addr_from_env();
+        if std::env::var_os(transport::ADDR_ENV).is_some() {
+            anyhow::ensure!(private.is_some(), "{} must be an absolute socket path", transport::ADDR_ENV);
+            anyhow::ensure!(!qa, "a private instance never uses the real account, unset {QA_ENV}");
+            anyhow::ensure!(std::env::var_os("PHOENIX_MOCK").is_some_and(|v| v == "1"), "a private instance needs PHOENIX_MOCK=1");
+        }
         let name = if qa { QA_NAME.to_owned() } else { std::env::var("PHX_AUTOMATION_NAME").unwrap_or_else(|_| format!("demo-{}", std::process::id())) };
         if qa {
             let live = transport::dir().is_some_and(|d| std::os::unix::net::UnixStream::connect(d.join(format!("{QA_NAME}.sock"))).is_ok());
@@ -166,7 +172,10 @@ mod imp {
             })?;
             pump(&mut cx, win, 30);
         }
-        let server = transport::start(&name)?;
+        let server = match private {
+            Some(path) => transport::start_at(path)?,
+            None => transport::start(&name)?,
+        };
         println!("automation host ready on {}", server.socket.display());
         let ctx = tools::Ctx { win, app, offline: !qa };
         let mut last = std::time::Instant::now();

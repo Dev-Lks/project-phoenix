@@ -10,7 +10,9 @@ use serde_json::{Value, json};
 
 pub const DIR_NAME: &str = "discord-phoenix-automation";
 const REPLY_TIMEOUT: Duration = Duration::from_secs(120);
-const LEASE: Duration = Duration::from_secs(180);
+const IDLE: Duration = Duration::from_secs(120);
+const PASSIVE: [&str; 3] = ["state", "logs", "ping"];
+pub const ADDR_ENV: &str = "PHX_AUTOMATION_ADDR";
 const MAX_LINE: u64 = 1 << 20;
 
 pub struct Request {
@@ -27,7 +29,7 @@ impl Request {
 
 struct Lease {
     owner: String,
-    until: Instant,
+    active: Instant,
 }
 
 pub struct Server {
@@ -68,11 +70,19 @@ fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+pub fn addr_from_env() -> Option<PathBuf> {
+    std::env::var_os(ADDR_ENV).map(PathBuf::from).filter(|p| p.is_absolute())
+}
+
 pub fn start(name: &str) -> std::io::Result<Server> {
     let dir = dir().ok_or_else(|| std::io::Error::other("XDG_RUNTIME_DIR is not set"))?;
-    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
-    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
-    let socket = dir.join(format!("{name}.sock"));
+    start_at(dir.join(format!("{name}.sock")))
+}
+
+pub fn start_at(socket: PathBuf) -> std::io::Result<Server> {
+    let dir = socket.parent().ok_or_else(|| std::io::Error::other("the socket path has no parent directory"))?;
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
     let token_file = token_path(&socket);
     if UnixStream::connect(&socket).is_ok() {
         return Err(std::io::Error::new(std::io::ErrorKind::AddrInUse, format!("{} is already served", socket.display())));
@@ -95,17 +105,35 @@ pub fn start(name: &str) -> std::io::Result<Server> {
     Ok(Server { rx, socket, token_file })
 }
 
-fn claim(lease: &Mutex<Option<Lease>>, session: &str, release: bool) -> Result<(), String> {
+fn claim(lease: &Mutex<Option<Lease>>, session: &str, tool: &str) -> Result<(), String> {
+    claim_at(lease, session, tool, Instant::now())
+}
+
+fn claim_at(lease: &Mutex<Option<Lease>>, session: &str, tool: &str, now: Instant) -> Result<(), String> {
     let mut l = lease.lock().unwrap_or_else(|e| e.into_inner());
-    let now = Instant::now();
-    if let Some(cur) = l.as_ref()
-        && cur.owner != session
-        && cur.until > now
-    {
-        return Err(format!("instance busy: another session holds it for {} s more", (cur.until - now).as_secs()));
+    if l.as_ref().is_some_and(|cur| now.saturating_duration_since(cur.active) >= IDLE) {
+        *l = None;
     }
-    *l = (!release).then(|| Lease { owner: session.to_owned(), until: now + LEASE });
-    Ok(())
+    match l.as_mut() {
+        Some(cur) if cur.owner != session => {
+            let left = IDLE.saturating_sub(now.saturating_duration_since(cur.active));
+            Err(format!("instance busy: another session holds it, it frees after {} s without use", left.as_secs().max(1)))
+        }
+        _ if tool == "release" => {
+            *l = None;
+            Ok(())
+        }
+        Some(cur) => {
+            if !PASSIVE.contains(&tool) {
+                cur.active = now;
+            }
+            Ok(())
+        }
+        None => {
+            *l = Some(Lease { owner: session.to_owned(), active: now });
+            Ok(())
+        }
+    }
 }
 
 fn serve(stream: UnixStream, tx: &Sender<Request>, token: &str, lease: &Mutex<Option<Lease>>) {
@@ -146,7 +174,7 @@ fn handle(msg: &Value, tx: &Sender<Request>, token: &str, lease: &Mutex<Option<L
     }
     let tool = msg.get("tool").and_then(Value::as_str).ok_or("missing tool")?.to_owned();
     let session = msg.get("session").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("anonymous");
-    claim(lease, session, tool == "release")?;
+    claim(lease, session, &tool)?;
     if tool == "release" {
         return Ok(json!({ "released": true }));
     }
@@ -183,11 +211,34 @@ mod tests {
     #[test]
     fn a_lease_keeps_other_sessions_out_until_released() {
         let l = Mutex::new(None);
-        assert!(claim(&l, "a", false).is_ok());
-        assert!(claim(&l, "a", false).is_ok());
-        assert!(claim(&l, "b", false).is_err());
-        assert!(claim(&l, "b", true).is_err());
-        assert!(claim(&l, "a", true).is_ok());
-        assert!(claim(&l, "b", false).is_ok());
+        assert!(claim(&l, "a", "click").is_ok());
+        assert!(claim(&l, "a", "click").is_ok());
+        assert!(claim(&l, "b", "click").is_err());
+        assert!(claim(&l, "b", "release").is_err());
+        assert!(claim(&l, "a", "release").is_ok());
+        assert!(claim(&l, "b", "click").is_ok());
+    }
+
+    #[test]
+    fn a_keepalive_does_not_hold_the_lease_forever() {
+        let l = Mutex::new(None);
+        let t0 = Instant::now();
+        assert!(claim_at(&l, "a", "click", t0).is_ok());
+        for s in (10..=110).step_by(10) {
+            assert!(claim_at(&l, "a", "state", t0 + Duration::from_secs(s)).is_ok());
+            assert!(claim_at(&l, "b", "click", t0 + Duration::from_secs(s)).is_err());
+        }
+        assert!(claim_at(&l, "b", "click", t0 + IDLE).is_ok());
+        assert!(claim_at(&l, "a", "state", t0 + IDLE).is_err());
+    }
+
+    #[test]
+    fn real_use_keeps_the_lease() {
+        let l = Mutex::new(None);
+        let t0 = Instant::now();
+        assert!(claim_at(&l, "a", "click", t0).is_ok());
+        assert!(claim_at(&l, "a", "ui_tree", t0 + Duration::from_secs(100)).is_ok());
+        assert!(claim_at(&l, "b", "click", t0 + Duration::from_secs(200)).is_err());
+        assert!(claim_at(&l, "b", "click", t0 + Duration::from_secs(220)).is_ok());
     }
 }

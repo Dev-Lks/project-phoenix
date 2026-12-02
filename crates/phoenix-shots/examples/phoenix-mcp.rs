@@ -19,6 +19,13 @@ mod imp {
     }
 
     fn candidates() -> anyhow::Result<Vec<PathBuf>> {
+        if let Ok(t) = std::env::var("PHX_MCP_TARGET") {
+            if t.contains('/') {
+                return Ok(vec![PathBuf::from(t)]);
+            }
+            let dir = transport::dir().ok_or_else(|| anyhow::anyhow!("XDG_RUNTIME_DIR is not set"))?;
+            return Ok(vec![dir.join(format!("{t}.sock"))]);
+        }
         if let Some(p) = std::env::var_os("PHX_AUTOMATION_SOCKET") {
             return Ok(vec![PathBuf::from(p)]);
         }

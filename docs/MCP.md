@@ -25,7 +25,7 @@ Note that on the on-screen client, `screenshot` returns an error: the window sur
 
 ## Connecting a client
 
-The bridge picks the socket in this order: `PHX_AUTOMATION_SOCKET` (full path), `PHX_AUTOMATION_NAME` (`$XDG_RUNTIME_DIR/discord-phoenix-automation/<name>.sock`), the shared `demo` instance, then the newest socket. `PHX_MCP_SESSION` gives the client a stable session name for the lease.
+The bridge picks the socket in this order: `PHX_MCP_TARGET` (a socket path, or a name in the automation directory), `PHX_AUTOMATION_SOCKET` (full path), `PHX_AUTOMATION_NAME` (`$XDG_RUNTIME_DIR/discord-phoenix-automation/<name>.sock`), the shared `demo` instance, then the newest socket. `PHX_MCP_SESSION` gives the client a stable session name for the lease.
 
 Claude Code:
 
@@ -103,7 +103,7 @@ What they return:
 ## Guards
 
 - **Writes.** `key` refuses a plain `Enter`, `type_text` refuses a newline and `attach_file` refuses to run unless the open channel is the test text channel `1576039645127385188` or the test voice channel `1574900893613039696`. The offline demo host allows them everywhere, since it has no network. When an action comes from the server, the REST client also refuses every write outside those channels (and threads created in them), acks are not sent, protected actions are refused and voice joins elsewhere are refused. There is no setting to loosen this. With `PHX_AUTOMATION=1` the guard covers the whole process. With the setting, it only covers what the server injects: while a tool runs (clicks, keys, typed text, navigation) and for 2 seconds after its last step, so that requests started by those inputs are caught too. Your own clicks and keys outside that window behave as usual: messages go anywhere, reads are acked, and "Allow protected actions" keeps whatever you set. If you click while an agent is driving, your click falls inside the window and gets the same guard. Turning the setting off ends the window at once.
-- **Shared instance and lease.** One client at a time. The first call takes a 180 s lease that every call renews. Other sessions get `instance busy` with the time left until the holder calls `release` (the bridge also releases when its stdin closes) or the lease runs out.
+- **Shared instance and lease.** One client at a time. The first call takes the lease. It frees itself after 120 s without real use: `state`, `logs` and `ping` do not count as use, so a keepalive that only polls them cannot hold the instance. Other sessions get `instance busy` with the time left until the holder calls `release` (the bridge also releases when its stdin closes) or goes idle. Agents should not queue on the shared instance at all: see the next section.
 - **Demo or real account.** `switch_account` accepts only `demo`. It never signs out or changes the account of a Phoenix that a person is using: on the on-screen client it is refused unless the demo is already active. The real-account QA host (`PHX_QA_REAL=1`) is started by hand, one at a time, and never opens the mic, camera or screen capture.
 - `navigate` refuses invites and templates.
 
@@ -114,3 +114,19 @@ What they return:
 - What an agent can see: everything shown in the window (messages, names, avatars, servers, DMs, settings pages), the text of on-screen elements, the composer text, the current route and the redacted log. With the setting on, what it does goes through the guards above: it can open menus, pages and settings, but anything that writes to Discord outside the test channels is refused, and so are protected actions.
 - What it cannot see: the login token, the keyring, request headers and files outside the QA assets folder. No tool reads them.
 - Turning the setting off makes the server refuse every request right away; nothing it did leaves a guard behind.
+
+## Private demo instances for agents
+
+Every agent that tests through MCP starts its own throwaway demo instance instead of waiting for the shared `demo` one:
+
+```sh
+eval "$(scripts/qa/private-demo.sh | grep ^PHX_MCP_TARGET=)"; export PHX_MCP_TARGET
+```
+
+The script prints `PHX_MCP_TARGET=<socket>` and a `stop:` line. What it does:
+
+- starts its own Xvfb on a free display and waits for `xdpyinfo` to answer before Phoenix starts;
+- runs `int-bin/automation_host` with `PHOENIX_MOCK=1`, `PHOENIX_MULTI_INSTANCE=1`, `PHX_AGENT=1`, `PHX_AUTOMATION=1`, its own `PHOENIX_CONFIG_DIR` and its own socket in `PHX_AUTOMATION_ADDR` (`$XDG_RUNTIME_DIR/discord-phoenix-automation/private/<id>/demo.sock`);
+- refuses to start with `PHX_QA_REAL=1` or `PHOENIX_MOCK` other than `1`. `automation_host` refuses the same thing on its side whenever `PHX_AUTOMATION_ADDR` is set, so a private instance never reaches the real account.
+
+Point the bridge at it with `PHX_MCP_TARGET=<socket>` (in the MCP client config, or in the environment of `phoenix-mcp call ...`). An optional first argument gives the instance id, `$$` by default. When you are done, run `"$(dirname "$PHX_MCP_TARGET")/stop.sh"`: it kills the host and its Xvfb and removes the directory.
