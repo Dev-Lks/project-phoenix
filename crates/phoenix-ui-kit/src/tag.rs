@@ -193,6 +193,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "timing benchmark, run with --ignored"]
     fn disabled_nodes_add_only_a_flag_check() {
         if enabled() {
             return;
