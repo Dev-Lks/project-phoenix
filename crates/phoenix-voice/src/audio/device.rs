@@ -5,7 +5,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{Device, SampleFormat, SampleRate, Stream, StreamConfig, SupportedStreamConfig};
+use cpal::{Device, SampleFormat, Stream, StreamConfig, SupportedStreamConfig};
 use tokio::sync::mpsc;
 
 use super::dsp::{NoiseGate, Resampler, convert_channels, level_db, to_i16};
@@ -26,8 +26,8 @@ pub fn input_devices() -> Vec<String> {
         return v.into_iter().map(|d| d.description).collect();
     }
     let host = cpal::default_host();
-    let mut v: Vec<String> = host.input_devices().map(|d| d.filter_map(|d| d.name().ok()).collect()).unwrap_or_default();
-    if let Some(n) = host.default_input_device().and_then(|d| d.name().ok()) {
+    let mut v: Vec<String> = host.input_devices().map(|d| d.filter_map(|d| d.description().ok().map(|d| d.name().to_string())).collect()).unwrap_or_default();
+    if let Some(n) = host.default_input_device().and_then(|d| d.description().ok().map(|d| d.name().to_string())) {
         v.retain(|x| *x != n);
         v.insert(0, n);
     }
@@ -39,8 +39,8 @@ pub fn output_devices() -> Vec<String> {
         return v.into_iter().map(|d| d.description).collect();
     }
     let host = cpal::default_host();
-    let mut v: Vec<String> = host.output_devices().map(|d| d.filter_map(|d| d.name().ok()).collect()).unwrap_or_default();
-    if let Some(n) = host.default_output_device().and_then(|d| d.name().ok()) {
+    let mut v: Vec<String> = host.output_devices().map(|d| d.filter_map(|d| d.description().ok().map(|d| d.name().to_string())).collect()).unwrap_or_default();
+    if let Some(n) = host.default_output_device().and_then(|d| d.description().ok().map(|d| d.name().to_string())) {
         v.retain(|x| *x != n);
         v.insert(0, n);
     }
@@ -51,7 +51,7 @@ fn find_device(input: bool, name: Option<&str>) -> Option<Device> {
     let host = cpal::default_host();
     if let Some(name) = name {
         let found = if input { host.input_devices().ok() } else { host.output_devices().ok() }
-            .and_then(|mut it| it.find(|d| d.name().is_ok_and(|n| n == name)));
+            .and_then(|mut it| it.find(|d| d.description().is_ok_and(|d| d.name() == name)));
         if found.is_some() {
             return found;
         }
@@ -73,10 +73,10 @@ fn pick_config(dev: &Device, input: bool) -> Option<SupportedStreamConfig> {
     let ok_fmt = |f: SampleFormat| matches!(f, SampleFormat::F32 | SampleFormat::I16);
     let mut best = None;
     for r in &ranges {
-        if ok_fmt(r.sample_format()) && r.min_sample_rate().0 <= RATE && r.max_sample_rate().0 >= RATE && r.channels() <= 2 {
+        if ok_fmt(r.sample_format()) && r.min_sample_rate() <= RATE && r.max_sample_rate() >= RATE && r.channels() <= 2 {
             let pref = (r.sample_format() == SampleFormat::F32) as u8 * 2 + (r.channels() == if input { 1 } else { 2 }) as u8;
             if best.as_ref().is_none_or(|(p, _)| pref > *p) {
-                best = Some((pref, (*r).with_sample_rate(SampleRate(RATE))));
+                best = Some((pref, (*r).with_sample_rate(RATE)));
             }
         }
     }
@@ -256,7 +256,7 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
     let err = |e| tracing::warn!(error = %e, "audio input stream error");
     let stream = match fmt {
         SampleFormat::F32 => dev.build_input_stream(
-            &cfg,
+            cfg,
             move |d: &[f32], _: &_| {
                 let _ = tx.send(convert_channels(d, ch, 1));
             },
@@ -264,7 +264,7 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
             None,
         ),
         _ => dev.build_input_stream(
-            &cfg,
+            cfg,
             move |d: &[i16], _: &_| {
                 let f: Vec<f32> = d.iter().map(|s| *s as f32 / 32768.0).collect();
                 let _ = tx.send(convert_channels(&f, ch, 1));
@@ -275,7 +275,7 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
     };
     let stream = stream.map_err(|e| tracing::warn!(error = %e, "open microphone")).ok()?;
     stream.play().map_err(|e| tracing::warn!(error = %e, "start microphone")).ok()?;
-    Some((stream, (cfg.sample_rate.0, ch)))
+    Some((stream, (cfg.sample_rate, ch)))
 }
 
 fn open_output(name: Option<&str>, q: Arc<Mutex<VecDeque<f32>>>) -> Option<(Stream, (u32, usize))> {
@@ -287,7 +287,7 @@ fn open_output(name: Option<&str>, q: Arc<Mutex<VecDeque<f32>>>) -> Option<(Stre
     let err = |e| tracing::warn!(error = %e, "audio output stream error");
     let stream = match fmt {
         SampleFormat::F32 => dev.build_output_stream(
-            &cfg,
+            cfg,
             move |d: &mut [f32], _: &_| {
                 let mut q = lock(&q);
                 for s in d.iter_mut() {
@@ -298,7 +298,7 @@ fn open_output(name: Option<&str>, q: Arc<Mutex<VecDeque<f32>>>) -> Option<(Stre
             None,
         ),
         _ => dev.build_output_stream(
-            &cfg,
+            cfg,
             move |d: &mut [i16], _: &_| {
                 let mut q = lock(&q);
                 for s in d.iter_mut() {
@@ -311,7 +311,7 @@ fn open_output(name: Option<&str>, q: Arc<Mutex<VecDeque<f32>>>) -> Option<(Stre
     };
     let stream = stream.map_err(|e| tracing::warn!(error = %e, "open speakers")).ok()?;
     stream.play().map_err(|e| tracing::warn!(error = %e, "start speakers")).ok()?;
-    Some((stream, (cfg.sample_rate.0, ch)))
+    Some((stream, (cfg.sample_rate, ch)))
 }
 
 pub struct Processor {

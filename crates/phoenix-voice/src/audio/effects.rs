@@ -205,18 +205,30 @@ fn prepare() {
     }
 }
 
+fn output_config(dev: &cpal::Device) -> Option<cpal::SupportedStreamConfig> {
+    use cpal::traits::DeviceTrait;
+    let d = dev.default_output_config().ok()?;
+    if matches!(d.sample_format(), cpal::SampleFormat::F32 | cpal::SampleFormat::I16) {
+        return Some(d);
+    }
+    dev.supported_output_configs()
+        .ok()?
+        .find(|r| r.sample_format() == cpal::SampleFormat::F32 && r.channels() == d.channels() && r.contains_rate(d.sample_rate()))
+        .map(|r| r.with_sample_rate(d.sample_rate()))
+}
+
 fn open() -> Option<Stream> {
     let dev = cpal::default_host().default_output_device()?;
-    let cfg = dev.default_output_config().ok()?;
+    let cfg = output_config(&dev)?;
     let conf: StreamConfig = cfg.config();
-    let (rate, ch) = (conf.sample_rate.0, conf.channels);
+    let (rate, ch) = (conf.sample_rate, conf.channels);
     let err = |e| tracing::warn!(error = %e, "sound effect output error");
     let stream = match cfg.sample_format() {
-        SampleFormat::F32 => dev.build_output_stream(&conf, move |d: &mut [f32], _| mix(d), err, None).ok()?,
+        SampleFormat::F32 => dev.build_output_stream(conf, move |d: &mut [f32], _| mix(d), err, None).ok()?,
         SampleFormat::I16 => {
             let mut tmp = Vec::new();
             dev.build_output_stream(
-                &conf,
+                conf,
                 move |d: &mut [i16], _| {
                     tmp.resize(d.len(), 0.);
                     mix(&mut tmp);

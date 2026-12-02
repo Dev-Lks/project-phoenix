@@ -227,28 +227,40 @@ fn fill(shared: &AudioShared, out: &mut [f32], channels: usize) {
     shared.played.fetch_add((n / channels.max(1)) as u64, Ordering::Relaxed);
 }
 
+fn output_config(dev: &cpal::Device) -> Option<cpal::SupportedStreamConfig> {
+    use cpal::traits::DeviceTrait;
+    let d = dev.default_output_config().ok()?;
+    if matches!(d.sample_format(), cpal::SampleFormat::F32 | cpal::SampleFormat::I16) {
+        return Some(d);
+    }
+    dev.supported_output_configs()
+        .ok()?
+        .find(|r| r.sample_format() == cpal::SampleFormat::F32 && r.channels() == d.channels() && r.contains_rate(d.sample_rate()))
+        .map(|r| r.with_sample_rate(d.sample_rate()))
+}
+
 fn device_format() -> Option<(u32, u16)> {
-    use cpal::traits::{DeviceTrait, HostTrait};
+    use cpal::traits::HostTrait;
     let dev = cpal::default_host().default_output_device()?;
-    let cfg = dev.default_output_config().ok()?;
-    Some((cfg.sample_rate().0, cfg.channels()))
+    let cfg = output_config(&dev)?;
+    Some((cfg.sample_rate(), cfg.channels()))
 }
 
 fn run_output(shared: Arc<AudioShared>, ready: SyncSender<bool>) {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let open = || -> Option<cpal::Stream> {
         let dev = cpal::default_host().default_output_device()?;
-        let cfg = dev.default_output_config().ok()?;
+        let cfg = output_config(&dev)?;
         let conf: cpal::StreamConfig = cfg.config();
         let ch = usize::from(conf.channels);
         let err = |e| tracing::warn!(error = %e, "video audio output error");
         let s = shared.clone();
         let stream = match cfg.sample_format() {
-            cpal::SampleFormat::F32 => dev.build_output_stream(&conf, move |d: &mut [f32], _| fill(&s, d, ch), err, None).ok()?,
+            cpal::SampleFormat::F32 => dev.build_output_stream(conf, move |d: &mut [f32], _| fill(&s, d, ch), err, None).ok()?,
             cpal::SampleFormat::I16 => {
                 let mut tmp = Vec::new();
                 dev.build_output_stream(
-                    &conf,
+                    conf,
                     move |d: &mut [i16], _| {
                         tmp.resize(d.len(), 0.);
                         fill(&s, &mut tmp, ch);
