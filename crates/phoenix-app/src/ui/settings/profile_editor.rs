@@ -10,7 +10,6 @@ use crate::{
 type Cx<'a> = Context<'a, PhoenixApp>;
 
 pub use phoenix_settings_ui::editor::EditorState;
-pub use phoenix_profile_ui::editor::*;
 pub use phoenix_profile_ui::editor_view::EditorHost;
 
 pub use phoenix_profile_ui::editor_flow::{EditorFlowHost, open_modal, open_scoped};
