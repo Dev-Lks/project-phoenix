@@ -225,7 +225,7 @@ impl MockBackend {
                 pos += 1;
                 for (cn, kind) in chans.iter() {
                     cid += 1;
-                    let voice_users = if *cn == "Lounge" {
+                    let voice_users = if *cn == "Lounge" && gi == 0 {
                         vec![Id(3), Id(4), Id(7)]
                     } else if *cn == "Pair Programming" && gi == 0 {
                         vec![Id(6)]
