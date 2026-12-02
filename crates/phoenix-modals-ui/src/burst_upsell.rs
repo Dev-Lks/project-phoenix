@@ -22,8 +22,6 @@ const WIDTH: f32 = 480.;
 const PAD: f32 = 32.;
 const ART_W: f32 = 288.;
 const ART_PX: u32 = 432;
-const COLS: usize = 24;
-const ROWS: usize = 12;
 
 enum Art {
     Loading,
@@ -89,34 +87,8 @@ fn art<H: BurstUpsellHost>(cx: &mut Context<H>) -> Option<Arc<RenderImage>> {
     None
 }
 
-pub fn mask_alpha(x: f32, y: f32) -> f32 {
-    let d = ((x - 0.5).powi(2) + (y - 1.).powi(2)).sqrt();
-    ((d - 0.6) / 0.4).clamp(0., 1.)
-}
-
-fn mix(a: gpui::Hsla, b: gpui::Hsla, t: f32) -> gpui::Hsla {
-    let (a, b) = (gpui::Rgba::from(a), gpui::Rgba::from(b));
-    let l = |x: f32, y: f32| x + (y - x) * t;
-    gpui::Rgba { r: l(a.r, b.r), g: l(a.g, b.g), b: l(a.b, b.b), a: l(a.a, b.a) }.into()
-}
-
 fn wash() -> AnyElement {
-    let start = c(tok(idx::EXPRESSIVE_GRADIENT_NITRO_PINK_START));
-    let end = c(tok(idx::EXPRESSIVE_GRADIENT_NITRO_PINK_END));
-    div()
-        .absolute()
-        .inset_0()
-        .flex()
-        .flex_col()
-        .children((0..ROWS).map(|r| {
-            let y = (r as f32 + 0.5) / ROWS as f32;
-            div().flex_1().w_full().flex().children((0..COLS).map(move |k| {
-                let x = (k as f32 + 0.5) / COLS as f32;
-                let col = mix(start, end, x);
-                div().flex_1().h_full().bg(col.opacity(mask_alpha(x, y)))
-            }))
-        }))
-        .into_any_element()
+    phoenix_ui_kit::header_wash::wash(c(tok(idx::EXPRESSIVE_GRADIENT_NITRO_PINK_START)), c(tok(idx::EXPRESSIVE_GRADIENT_NITRO_PINK_END)))
 }
 
 fn subtitle<H: BurstUpsellHost>(e: gpui::Entity<H>) -> AnyElement {
@@ -247,17 +219,4 @@ pub fn render<H: BurstUpsellHost>(cx: &mut Context<H>) -> AnyElement {
                 .child(gpui::svg().path(icons::path("close")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
         );
     frame("burst-upsell-backdrop", close, card)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wash_fades_in_towards_the_top_corners() {
-        assert_eq!(mask_alpha(0.5, 1.), 0.);
-        assert_eq!(mask_alpha(0.5, 0.45), 0.);
-        assert!(mask_alpha(0., 0.) > 0.9);
-        assert!(mask_alpha(0.5, 0.) > 0.9);
-    }
 }

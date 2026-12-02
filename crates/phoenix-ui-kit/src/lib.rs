@@ -12,6 +12,7 @@ pub mod deco;
 pub mod emoji_text;
 pub mod focus_ring;
 pub mod guild_icon;
+pub mod header_wash;
 pub mod hover;
 pub mod hover_buttons;
 pub mod hover_icon;

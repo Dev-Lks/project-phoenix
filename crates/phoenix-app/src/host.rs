@@ -706,3 +706,5 @@ impl phoenix_actions::ActionHost for PhoenixApp {
         phoenix_backend::reducers::members::member_mut(&mut self.members, guild, user).map(|m| &mut m.roles)
     }
 }
+
+impl phoenix_captcha::CaptchaHost for PhoenixApp {}

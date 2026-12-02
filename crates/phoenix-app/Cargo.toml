@@ -25,6 +25,7 @@ phoenix-actions = { path = "../phoenix-actions" }
 phoenix-api = { path = "../phoenix-api" }
 phoenix-automation = { path = "../phoenix-automation" }
 phoenix-backend = { path = "../phoenix-backend" }
+phoenix-captcha = { path = "../phoenix-captcha" }
 phoenix-chat-ui = { path = "../phoenix-chat-ui" }
 phoenix-discord = { path = "../phoenix-discord" }
 phoenix-desktop = { path = "../phoenix-desktop" }
@@ -80,6 +81,7 @@ wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 [features]
 hot-reload = ["dep:notify", "phoenix-theme/hot-reload"]
 dev-tools = []
+captcha-webview = ["phoenix-captcha/webview"]
 
 [dev-dependencies]
 phoenix-voice-session = { path = "../phoenix-voice-session", features = ["testing"] }

@@ -19,45 +19,8 @@ pub(super) fn mfa_required(inner: &Inner, ticket: String, login_instance_id: Opt
     Err(err(""))
 }
 
-pub(super) fn open_browser(url: &str) {
-    #[cfg(target_os = "windows")]
-    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
-    #[cfg(target_os = "macos")]
-    let r = std::process::Command::new("open").arg(url).spawn();
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    let r = std::process::Command::new("xdg-open").arg(url).spawn();
-    if let Err(e) = r {
-        tracing_warn(&format!("captcha: could not open the browser: {e}"));
-    }
-}
-
-fn captcha_text() -> phoenix_api::captcha::PageText {
-    phoenix_api::captcha::PageText {
-        lang: phoenix_i18n::locale().split(['-', '_']).next().unwrap_or("en").to_owned(),
-        title: phoenix_i18n::t!("captcha.title").to_string(),
-        subtitle: phoenix_i18n::t!("captcha.subtitle").to_string(),
-        done: phoenix_i18n::t!("captcha.done").to_string(),
-        cancel: phoenix_i18n::t!("common.cancel").to_string(),
-    }
-}
-
-pub(super) fn captcha_solver() -> phoenix_api::captcha::Solver {
-    phoenix_api::captcha::solver(|body| async move { phoenix_api::captcha::solve(&body, &captcha_text(), open_browser).await })
-}
-
 pub(super) async fn password_login(rest: &RestClient, login: &str, password: &str, undelete: bool) -> Result<phoenix_api::rest::LoginResponse, ApiError> {
-    let solver = captcha_solver();
-    let mut solution = None;
-    for _ in 0..3 {
-        match rest.login_undelete(login, password, undelete, solution.as_ref()).await {
-            Err(ApiError::CaptchaRequired { body, sitekey }) => match solver((*body).clone()).await {
-                Some(s) => solution = Some(s),
-                None => return Err(ApiError::CaptchaRequired { body, sitekey }),
-            },
-            other => return other,
-        }
-    }
-    rest.login_undelete(login, password, undelete, solution.as_ref()).await
+    rest.login_undelete(login, password, undelete, None).await
 }
 
 pub(super) fn keep_suspended(inner: &Inner, e: ApiError) -> ApiError {
@@ -213,7 +176,7 @@ impl DiscordBackend {
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
             let rest = RestClient::unauthenticated(inner.props.clone());
             rest.ensure_fingerprint().await;
-            let task = tokio::spawn(remote_auth::run(rest, tx, Some(captcha_solver())));
+            let task = tokio::spawn(remote_auth::run(rest, tx, None));
             *inner.remote_auth.lock() = Some(task.abort_handle());
             while let Some(ev) = rx.recv().await {
                 match ev {

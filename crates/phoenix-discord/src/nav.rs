@@ -486,11 +486,7 @@ pub fn on_gateway(cache: &Cache, ev: &GatewayEvent) -> Vec<AppEvent> {
 
 fn api_err(e: phoenix_api::Error) -> BackendError {
     let s = e.to_string();
-    BackendError(if s.contains("captcha") || s.contains("Captcha") {
-        "Discord asked for a captcha. Join from the official client once.".into()
-    } else {
-        s
-    })
+    BackendError(if e.captcha().is_some() { phoenix_i18n::t!("login.captcha_failed").to_string() } else { s })
 }
 
 fn template_refused(e: &phoenix_api::Error) -> bool {
@@ -721,7 +717,7 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             let (m, path, body) = rel_request(user.0, &action);
             if matches!(action, RelAction::AddByTag { .. } | RelAction::Accept) {
                 let context = rel_context(&action);
-                return match send_with_captcha(&rest, m, &path, body, &context).await {
+                return match rest.request_json_with(m, &path, body, &context).await {
                     Ok(_) => Ok(NavReply::Done),
                     Err(e) => {
                         tracing::warn!(path, error = %e, "relationship request failed");
@@ -879,29 +875,6 @@ pub fn rel_context(action: &RelAction) -> Vec<(&'static str, String)> {
     vec![("x-context-properties", base64::engine::general_purpose::STANDARD.encode(raw))]
 }
 
-async fn send_with_captcha(
-    rest: &phoenix_api::rest::RestClient,
-    m: Method,
-    path: &str,
-    body: Option<Value>,
-    context: &[(&'static str, String)],
-) -> Result<Value, phoenix_api::Error> {
-    let solver = super::account::captcha_solver();
-    let mut extra = context.to_vec();
-    for _ in 0..3 {
-        match rest.request_json_with(m.clone(), path, body.clone(), &extra).await {
-            Err(phoenix_api::Error::CaptchaRequired { body: challenge, sitekey }) => match solver((*challenge).clone()).await {
-                Some(s) => {
-                    extra = context.to_vec();
-                    extra.extend(s.headers());
-                }
-                None => return Err(phoenix_api::Error::CaptchaRequired { body: challenge, sitekey }),
-            },
-            other => return other,
-        }
-    }
-    rest.request_json_with(m, path, body, &extra).await
-}
 
 fn add_friend_failure(e: &phoenix_api::Error) -> phoenix_backend::rest::add_friend::Failure {
     use phoenix_backend::rest::add_friend::Failure;

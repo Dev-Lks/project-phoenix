@@ -406,6 +406,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn any_request_is_replayed_with_the_solved_captcha() {
+        let (rest, server) = serve(vec![
+            ("400 Bad Request", r#"{"captcha_key":["captcha-required"],"captcha_sitekey":"site","captcha_service":"hcaptcha","captcha_rqtoken":"rqt","captcha_session_id":"sid"}"#),
+            ("200 OK", r#"{"guild":{"id":"1"}}"#),
+            ("400 Bad Request", r#"{"captcha_key":["captcha-required"],"captcha_sitekey":"site"}"#),
+        ])
+        .await;
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let n = calls.clone();
+        rest.set_captcha_solver(Some(crate::captcha::solver(move |body| {
+            let first = n.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0;
+            async move { first.then(|| CaptchaSolution::from_challenge("P1_ok".into(), &body)) }
+        })));
+        let v = timeout(rest.request_json(Method::POST, "/invites/abc", Some(json!({"session_id":null})))).await.unwrap();
+        assert_eq!(v["guild"]["id"], "1");
+        let cancelled = timeout(rest.request_json(Method::POST, "/channels/2/messages", Some(json!({"content":"hi"})))).await.unwrap_err();
+        assert!(cancelled.captcha().is_some());
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 2);
+        let seen = server.await.unwrap();
+        assert_eq!(seen.len(), 3);
+        assert!(!seen[0].2.contains("x-captcha-key"));
+        assert!(seen[1].0.starts_with("POST /invites/abc ") && seen[1].1 == json!({"session_id":null}));
+        assert!(seen[1].2.contains("x-captcha-key: p1_ok") && seen[1].2.contains("x-captcha-rqtoken: rqt") && seen[1].2.contains("x-captcha-session-id: sid"));
+    }
+
+    #[tokio::test]
     async fn remote_auth_without_solver_reports_the_captcha() {
         let (rest, server) = serve(vec![(
             "400 Bad Request",

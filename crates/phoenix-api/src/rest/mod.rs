@@ -299,6 +299,7 @@ struct Inner {
     pacer: ratelimit::SendPacer,
     ack_token: parking_lot::Mutex<Option<String>>,
     send_queue: tokio::sync::Mutex<()>,
+    captcha: parking_lot::RwLock<Option<crate::captcha::Solver>>,
 }
 
 #[derive(Clone, Default)]
@@ -421,6 +422,7 @@ impl RestClient {
                 pacer: ratelimit::SendPacer::new(guard::agent_session()),
                 ack_token: Default::default(),
                 send_queue: Default::default(),
+                captcha: Default::default(),
             }),
         }
     }
@@ -503,8 +505,36 @@ impl RestClient {
         self.raw_with(method, path, body, failed, &[]).await
     }
 
+    pub fn set_captcha_solver(&self, solver: Option<crate::captcha::Solver>) {
+        *self.inner.captcha.write() = solver;
+    }
+
+    fn captcha_solver(&self) -> Option<crate::captcha::Solver> {
+        self.inner.captcha.read().clone().or_else(crate::captcha::global)
+    }
+
     async fn raw_with(&self, method: Method, path: &str, body: Body, failed: u32, extra: &[(&'static str, String)]) -> Result<(StatusCode, Vec<u8>)> {
-        let sent = match &body {
+        let mut headers = extra.to_vec();
+        let mut solves = 0;
+        loop {
+            match self.raw_once(method.clone(), path, &body, failed, &headers).await {
+                Err(Error::CaptchaRequired { sitekey, body: challenge }) if solves < crate::captcha::MAX_SOLVES => {
+                    let Some(solve) = self.captcha_solver() else { return Err(Error::CaptchaRequired { sitekey, body: challenge }) };
+                    let Some(solution) = solve((*challenge).clone()).await else {
+                        return Err(Error::CaptchaRequired { sitekey, body: challenge });
+                    };
+                    solves += 1;
+                    headers.retain(|(k, _)| !k.starts_with("x-captcha-"));
+                    headers.extend(solution.headers());
+                    tracing::info!(%method, path, "captcha solved, replaying the request");
+                }
+                other => return other,
+            }
+        }
+    }
+
+    async fn raw_once(&self, method: Method, path: &str, body: &Body, failed: u32, extra: &[(&'static str, String)]) -> Result<(StatusCode, Vec<u8>)> {
+        let sent = match body {
             Body::Json(v) | Body::Ordered(v, _) => Some(v),
             Body::None | Body::Form(_) => None,
         };
@@ -544,7 +574,7 @@ impl RestClient {
             for (name, value) in extra {
                 req = req.header(*name, value.as_str());
             }
-            req = match &body {
+            req = match body {
                 Body::None if matches!(method, Method::POST | Method::PUT | Method::PATCH) => req.header(reqwest::header::CONTENT_LENGTH, "0"),
                 Body::None => req,
                 Body::Json(v) => req.json(v),

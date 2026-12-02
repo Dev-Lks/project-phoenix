@@ -1,5 +1,6 @@
 pub mod actions_mock;
 pub mod admin_mock;
+pub mod captcha_mock;
 pub mod demo_account;
 pub mod demo_media;
 pub mod server_mock;
@@ -73,6 +74,7 @@ struct Inner {
     members: HashMap<Id, Vec<Member>>,
     roles: Vec<(Id, Vec<Role>)>,
     sent_uploads: Vec<Vec<Upload>>,
+    captcha_replays: Vec<Vec<(&'static str, String)>>,
     mfa: Option<phoenix_backend::types::auth::MfaOptions>,
     ip_authorized: bool,
     suspended: Option<String>,
@@ -327,6 +329,7 @@ impl MockBackend {
                 members,
                 roles,
                 sent_uploads: Vec::new(),
+                captcha_replays: Vec::new(),
                 mfa: None,
                 ip_authorized: false,
                 suspended: None,
@@ -341,8 +344,63 @@ impl MockBackend {
         crate::stage::channel(&inner.channels)
     }
 
+    pub fn captcha_replays(&self) -> Vec<Vec<(&'static str, String)>> {
+        self.inner.lock().map(|i| i.captcha_replays.clone()).unwrap_or_default()
+    }
+
     pub fn sent_uploads(&self) -> Vec<Vec<Upload>> {
         self.inner.lock().map(|i| i.sent_uploads.clone()).unwrap_or_default()
+    }
+
+    fn send_message_now(&self, channel: Id, content: String, reply_to: Option<Id>) -> BoxFuture<Message> {
+        let inner = self.inner.clone();
+        let msg = {
+            let Ok(mut i) = inner.lock() else {
+                return Box::pin(async { Err(BackendError("poisoned".into())) });
+            };
+            i.next_id += 1;
+            let m = Message {
+                id: Id(i.next_id),
+                channel,
+                author: ME,
+                timestamp: now(),
+                edited: false,
+                content: content.clone().into(),
+                reply_to,
+                embeds: vec![],
+                attachments: vec![],
+                reactions: vec![],
+                ..Default::default()
+            };
+            i.history.entry(channel).or_default().push(m.clone());
+            m
+        };
+        if content.to_lowercase().contains("wumpus") || content.ends_with('?') {
+            self.emit_later(Duration::from_millis(400), move || AppEvent::TypingStart { channel, user: Id(2), nick: None });
+            let inner2 = self.inner.clone();
+            let reply_to = msg.id;
+            self.emit_later(Duration::from_millis(2600), move || {
+                let id = inner2.lock().map(|mut i| {
+                    i.next_id += 1;
+                    i.next_id
+                });
+                AppEvent::MessageCreate(Message {
+                    id: Id(id.unwrap_or(1)),
+                    channel,
+                    author: Id(2),
+                    timestamp: now(),
+                    edited: false,
+                    content: "*wumpus noises* — this is a **mock** reply from the fake backend".into(),
+                    reply_to: Some(reply_to),
+                    embeds: vec![],
+                    attachments: vec![],
+                    reactions: vec![Reaction { emoji: "💜".into(), count: 1, me: false, emoji_id: None, ..Default::default() }],
+                    ..Default::default()
+                })
+            });
+        }
+        let out = msg.clone();
+        self.delayed(move || out)
     }
 
     pub fn synchronous() -> Self {
@@ -1325,54 +1383,19 @@ impl Backend for MockBackend {
     }
 
     fn send_message(&self, channel: Id, content: String, reply_to: Option<Id>) -> BoxFuture<Message> {
-        let inner = self.inner.clone();
-        let msg = {
-            let Ok(mut i) = inner.lock() else {
-                return Box::pin(async { Err(BackendError("poisoned".into())) });
-            };
-            i.next_id += 1;
-            let m = Message {
-                id: Id(i.next_id),
-                channel,
-                author: ME,
-                timestamp: now(),
-                edited: false,
-                content: content.clone().into(),
-                reply_to,
-                embeds: vec![],
-                attachments: vec![],
-                reactions: vec![],
-                ..Default::default()
-            };
-            i.history.entry(channel).or_default().push(m.clone());
-            m
-        };
-        if content.to_lowercase().contains("wumpus") || content.ends_with('?') {
-            self.emit_later(Duration::from_millis(400), move || AppEvent::TypingStart { channel, user: Id(2), nick: None });
-            let inner2 = self.inner.clone();
-            let reply_to = msg.id;
-            self.emit_later(Duration::from_millis(2600), move || {
-                let id = inner2.lock().map(|mut i| {
-                    i.next_id += 1;
-                    i.next_id
-                });
-                AppEvent::MessageCreate(Message {
-                    id: Id(id.unwrap_or(1)),
-                    channel,
-                    author: Id(2),
-                    timestamp: now(),
-                    edited: false,
-                    content: "*wumpus noises* — this is a **mock** reply from the fake backend".into(),
-                    reply_to: Some(reply_to),
-                    embeds: vec![],
-                    attachments: vec![],
-                    reactions: vec![Reaction { emoji: "💜".into(), count: 1, me: false, emoji_id: None, ..Default::default() }],
-                    ..Default::default()
-                })
+        if captcha_mock::wants(&content) {
+            let this = self.clone();
+            return Box::pin(async move {
+                let Some(solution) = captcha_mock::solve().await else {
+                    return Err(BackendError(phoenix_i18n::t!("login.captcha_failed").to_string()));
+                };
+                if let Ok(mut i) = this.inner.lock() {
+                    i.captcha_replays.push(solution.headers());
+                }
+                this.send_message_now(channel, content, reply_to).await
             });
         }
-        let out = msg.clone();
-        self.delayed(move || out)
+        self.send_message_now(channel, content, reply_to)
     }
 
     fn edit_message(&self, channel: Id, id: Id, content: String) -> BoxFuture<Message> {
@@ -1655,6 +1678,26 @@ static ARM_BEFORE_MAIN: extern "C" fn() = {
 mod tests {
     use super::*;
     use phoenix_backend::types::synced::SettingsPatch;
+
+    #[test]
+    fn captcha_message_is_sent_once_the_challenge_is_solved() {
+        let b = MockBackend::synchronous();
+        let ch = Id(4242);
+        phoenix_api::captcha::set_global(None);
+        assert!(futures::executor::block_on(b.send_message(ch, "!captcha hello".into(), None)).is_err());
+        assert!(b.captcha_replays().is_empty());
+        phoenix_api::captcha::set_global(Some(phoenix_api::captcha::solver(|body| async move {
+            assert_eq!(body.captcha_sitekey.as_deref(), Some(captcha_mock::TEST_SITEKEY));
+            Some(phoenix_api::rest::CaptchaSolution::from_challenge("P1_mock".into(), &body))
+        })));
+        let m = futures::executor::block_on(b.send_message(ch, "!captcha hello".into(), None)).unwrap();
+        phoenix_api::captcha::set_global(None);
+        assert_eq!(m.content.as_ref(), "!captcha hello");
+        let replays = b.captcha_replays();
+        assert_eq!(replays.len(), 1);
+        assert!(replays[0].contains(&("x-captcha-key", "P1_mock".to_owned())));
+        assert!(replays[0].contains(&("x-captcha-rqtoken", "mock-rqtoken".to_owned())));
+    }
 
     #[test]
     fn every_demo_tag_has_a_badge() {

@@ -217,3 +217,29 @@ calls `switchAccountToken`, which only then dispatches `LOGOUT {isSwitchingAccou
 | A2F, disabled, deletion, new location | rendered inside the same modal | the matching login cards, in a modal frame | ✅ |
 | Suspended | `useEffect(() => { null != suspendedUserToken && onClose() })` in 365225: the modal closes and the suspended flow starts | the login error closes `Modal::AddAccount`, ends the add flow and shows `suspended_page` over the running session; « Log In » on an expired token drops it and goes back to the app | ✅ (30/11) |
 | 5 accounts | 623161: « Add an account » with `multiAccountUsers.length >= 5` sets the error instead of opening the modal; critical `InlineNotice` `HAuRSM` (`maxNumAccounts: 5`, « Sorry, you can only add 5 accounts. » / « Désolé, tu ne peux pas ajouter plus de 5 comptes. ») in `infoMessage_0D68cc` (margin-bottom 16) above the account list; reset when Switch accounts opens again | `accounts::request_add` with the saved account count, `accounts.limit` above the list, reset in `open_switch_accounts`; demo `views out.png dark modal-accounts-limit` | ✅ (30/11) |
+
+## Captcha modal and replay on every request (02/12)
+
+- Client: `web.b63d846b329d6470.js` HTTP layer: any `400` with `captcha_key` loads chunk 536037
+  (`b1d03f64dd3781dc.js`, module 165508 `showCaptchaAsync`), then replays the request with `X-Captcha-Key`,
+  `X-Captcha-Rqtoken` (when set) and `X-Captcha-Session-Id` (when set). The modal is module 198725 in chunk 846522
+  (`f97b8a4e1b91e074.js`): the shared header modal `h.k` (same as the Super upsell, module 772707) with `size:"sm"`,
+  `gradientColor:"blue"`, `graphic:{type:"image",src:"/assets/a1c385fb82c39bab.svg"}`, title `FpoiHe`
+  « Wait! Are you human? » / « Attends ! Es-tu un être humain ? », subtitle `/CidxO` « Please confirm you’re not a robot. » /
+  « Confirme que tu n’es pas un robot. », body = the hCaptcha widget (normal 304 × 78). Escape (`LAYER_POP_ESCAPE_KEY`)
+  and closing reject with `CaptchaError.CANCEL`.
+- Measured on `compare/captcha-ref/official-captcha-modal.png` (dpr 1.5): card 400 wide, 1 px border, graphic box
+  limited to 15vh (104 px at a 695 px tall window), title two lines of 24/32, widget 16 below the header and 32 above
+  the bottom edge, close button top-right.
+- Phoenix: `RestClient::raw_with` asks the global solver (`phoenix_api::captcha::set_global`, installed by
+  `phoenix_captcha::install`) on every request, so login, QR login, friend requests, invite accept and message send all
+  replay the same way (up to 3 solves). `send_with_captcha` and the login retry loop are gone. Test:
+  `rest::auth::tests::any_request_is_replayed_with_the_solved_captcha`, mock `!captcha` in a message
+  (`captcha_message_is_sent_once_the_challenge_is_solved`).
+
+| Item | Client | Phoenix | State |
+| --- | --- | --- | --- |
+| Header modal sm, blue wash, graphic, title, subtitle | 198725 / 772707 | `phoenix_captcha::modal` (`header_wash::wash` with `EXPRESSIVE_GRADIENT_BLUE_*`) | ✅ (02/12) |
+| hCaptcha widget inside the modal | iframe in the modal | Windows and macOS with `--features captcha-webview`: transparent wry child webview with the same modal (`/embed` page) | ✅ code, ❌ not built by the Linux integrator |
+| Linux | same | native modal; the widget slot opens the challenge in the browser (wry needs WebKitGTK and X11 for child views; GPUI has no GTK widget tree) | ❌ (browser) |
+| Escape closes | `LAYER_POP_ESCAPE_KEY` | backdrop click and × only in the native modal; Escape in the webview page | ❌ native Escape |
