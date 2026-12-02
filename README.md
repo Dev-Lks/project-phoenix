@@ -63,7 +63,7 @@ tables in [`docs/parity/`](docs/parity) track about 1,950 checked items.
 | Moderation | Mostly works | Mod View, timeout, kick and ban, report flows, View Server As Role. |
 | Discover, Quests, Shop, Nitro | Partial | Real data is shown; nothing can be bought. |
 | Notifications | Works | Desktop notifications with the client's rules, taskbar badge, tray icon, sound effects. |
-| Themes, zoom, languages | Works | Light, Ash, Dark, Onyx, high contrast, density, font size, page zoom, English and French plus the client's own translations. |
+| Themes, zoom, languages | Works | Light, Ash, Dark, Onyx, high contrast, density, font size, page zoom, English and French plus the client's own translations. Arabic since 0.1.0-beta.3.2, with right-to-left text. |
 | Platforms | Mostly works | Linux (AppImage, `.deb`, tarball), Windows and macOS builds, built-in updater. Linux is the most tested. |
 
 ## Features
@@ -116,6 +116,7 @@ tables in [`docs/parity/`](docs/parity) track about 1,950 checked items.
 **Settings and desktop**
 - The 2026 settings modal with page search, synced with your other clients.
 - Appearance, accessibility, notifications, voice and video, language, Streamer Mode, keybinds.
+- Arabic (العربية) since 0.1.0-beta.3.2. The official client does not ship it, so Phoenix has its own translation. Text is right-aligned and mixed Arabic/Latin lines are reordered with the Unicode bidi rules. The layout itself is not mirrored yet: the server list stays on the left.
 - Server and channel settings on the 2026 layout.
 - Discover, Quests, Shop, Nitro and Server Boost pages with real data.
 - Desktop notifications, taskbar badge, tray icon, sound effects, Lottie hover animations.
