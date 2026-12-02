@@ -49,16 +49,20 @@ dpkg-deb --root-owner-group --build "$DEB" "$OUT/discord-phoenix_${DEBVER}_${DEB
 if [ "${SKIP_APPIMAGE:-0}" != 1 ]; then
   APPDIR="$WORK/AppDir"
   cp -r "$WORK/fhs" "$APPDIR"
+  chmod 755 "$APPDIR"
   cp "$HERE/discord-phoenix.desktop" "$APPDIR/"
   if [ -f "$ICON" ]; then cp "$ICON" "$APPDIR/io.github.RoxasYTB.DiscordPhoenix.png"; else
     printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\rIDATx\x9cc\xf8\x0f\0\0\x01\x01\0\x05\x18\xd8N\0\0\0\0IEND\xaeB`\x82' > "$APPDIR/io.github.RoxasYTB.DiscordPhoenix.png"
   fi
+  "$HERE/bundle-libs.sh" "$APPDIR/usr/bin/discord-phoenix" "$APPDIR/usr/lib"
   cat > "$APPDIR/AppRun" <<'RUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec "$HERE/usr/bin/discord-phoenix" "$@"
 RUN
   chmod +x "$APPDIR/AppRun"
+  chmod -R a+rX "$APPDIR"
   TOOL="$WORK/appimagetool"
   curl -fsSL -o "$TOOL" \
     "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
