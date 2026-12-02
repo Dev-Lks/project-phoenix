@@ -790,7 +790,9 @@ About 34,087 lines.
 
 `message_view.rs` holds the full message line, the list row (intro, blocked bars, wave block) and the system message frame, generic over `H: ChatViewHost` (implemented by the app in `ui/chat/chat_host.rs`).
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-nav-ui`, `phoenix-profile-ui`, `phoenix-server-pages-ui`, `phoenix-spell`. [README](../crates/phoenix-chat-ui/README.md)
+The composer (`composer_view.rs`, `ComposerHost`) and the chat panels (`panels_view.rs`, `ChatPanelsHost`: overlays, confirmations, thread side panel, bars, drop overlay) render here; the app keeps the impls.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-nav-ui`, `phoenix-profile-ui`, `phoenix-server-pages-ui`, `phoenix-spell`. [README](../crates/phoenix-chat-ui/README.md)
 
 ### `phoenix-forum-ui`
 

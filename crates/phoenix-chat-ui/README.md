@@ -13,7 +13,7 @@ Chat view components: message rows, reactions and burst reactions, replies, forw
 
 ## Dependencies
 
-- Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`.
+- Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`.
 - Used by: `phoenix-app`, `phoenix-mock`.
 
 ## Testing
@@ -26,6 +26,8 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 
 ## Host traits
 
+- `composer_view::ComposerHost: AnnounceHost + VoiceMsgHost + ChatSlices` renders the composer (reply bar, upload tray, attach menu, DM notices, slowmode, typing line); `ChatSlices` gives direct reads of `nav`, `chat` and `composing`. The app implements both in `ui/chat/composer.rs`.
+- `panels_view::ChatPanelsHost: ComposerHost + ChatViewHost + …` renders the message menu overlays, delete and pin confirmations, the thread side panel with its forum post bar, the new messages and jump bars and the drop overlay. The app implements it in `ui/chat/panels.rs`.
 - `rows::RowsHost: HistoryHost` drives the message list rows: height cache and measure-ahead, prepend anchor, skeleton detection and loading older pages when the top is on screen.
 - `pending::PendingHost: RowsHost` handles optimistic sends: local copies, gateway echo matching, failed sends with the Clyde notice, retry and dismiss of local or ephemeral messages.
 - `media_actions::MediaActionsHost: HistoryHost` renders the edit, remove and download buttons on attachments and patches them; the app opens the edit and remove forms.
