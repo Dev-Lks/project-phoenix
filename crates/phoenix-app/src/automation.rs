@@ -20,14 +20,14 @@ impl AutomationHost for PhoenixApp {
     fn row(&self, list: &str, ix: usize) -> Option<(&'static str, Option<String>)> {
         let channel_name = |id| self.channels.get(&id).map(|c| c.name.to_string());
         match list {
-            "sidebar" => Some(match self.lists.sidebar_rows.get(ix) {
+            "sidebar" => Some(match below_header(&self.lists.sidebar_rows, ix) {
                 Some(SidebarRow::Category(id)) => ("category", channel_name(*id)),
                 Some(SidebarRow::Channel(id)) => ("channel", channel_name(*id)),
                 Some(SidebarRow::Thread(id)) => ("thread", channel_name(*id)),
                 Some(SidebarRow::VoiceUser { user }) => ("voice_user", self.users.get(user).map(|u| u.display_name.to_string())),
                 Some(SidebarRow::StageAudience(_)) | None => ("channel", None),
             }),
-            "members" => match self.lists.member_rows.get(ix) {
+            "members" => match below_header(&self.lists.member_rows, ix) {
                 Some(MemberRow::Header(t)) => Some(("header", Some(t.to_string()))),
                 _ => None,
             },

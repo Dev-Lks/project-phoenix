@@ -23,6 +23,10 @@ pub struct ListView<'a> {
     pub state: &'a ListState,
 }
 
+pub fn below_header<T>(rows: &[T], ix: usize) -> Option<&T> {
+    rows.get(ix.checked_sub(1)?)
+}
+
 pub trait AutomationHost: Sized + 'static {
     fn lists(&self) -> [ListView<'_>; 4];
     fn row(&self, list: &str, ix: usize) -> Option<(&'static str, Option<String>)>;
@@ -117,6 +121,15 @@ pub fn serve<H: AutomationHost>(win: gpui::AnyWindowHandle, app: Entity<H>, cx: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rows_below_a_header_row_are_shifted_by_one() {
+        let rows = ["Wumpus", "Clyde", "help"];
+        assert_eq!(below_header(&rows, 0), None);
+        assert_eq!(below_header(&rows, 1), Some(&"Wumpus"));
+        assert_eq!(below_header(&rows, 2), Some(&"Clyde"));
+        assert_eq!(below_header(&rows, 4), None);
+    }
 
     #[test]
     fn automation_stays_off_without_the_variable() {
