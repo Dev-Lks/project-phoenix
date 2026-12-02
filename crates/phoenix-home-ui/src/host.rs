@@ -47,7 +47,6 @@ pub trait FriendsHost: AppHost {
     fn activity_text(a: &Activity) -> Option<SharedString>;
     fn status_emoji(token: &str, size: f32) -> gpui::Div;
     fn channel_icon(kind: ChannelKind) -> Icon;
-    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
     fn known_user(&self, id: Id) -> Option<&User>;
     fn all_activities(&self) -> Box<dyn Iterator<Item = (Id, &[Activity])> + '_>;
     fn voice_channel_of(&self, user: Id) -> Option<Id>;

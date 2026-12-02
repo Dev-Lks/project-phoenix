@@ -33,7 +33,6 @@ pub trait InviteHost: AppHost {
     fn invite_voice_user_row(&self, entity: &Entity<Self>, user: Id) -> AnyElement;
     fn invite_rsvped(event: Id) -> bool;
     fn invite_toggle_rsvp(&mut self, guild: Id, event: Id, cx: &mut Context<Self>);
-    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
     fn lab_shift(rgb: u32, d: f32) -> u32;
 }
 
@@ -495,7 +494,7 @@ fn profile_card<H: InviteHost>(
                                 .overflow_hidden()
                                 .whitespace_nowrap()
                                 .text_ellipsis()
-                                .child(H::emoji_label(name, 16.)),
+                                .child(phoenix_ui_kit::emoji_text::label(name, 16.)),
                         )
                         .when(features.iter().any(|f| f == "VERIFIED"), |d| d.child(verified_badge()))
                         .children(tag),
@@ -737,7 +736,7 @@ fn legacy_guild_card<H: InviteHost>(
                 .child(header_line(
                     Some(guild_icon(p, 48., 12., 16.)),
                     info(
-                        H::emoji_label(p.guild_name.clone(), 16.),
+                        phoenix_ui_kit::emoji_text::label(p.guild_name.clone(), 16.),
                         detail,
                         idx::TEXT_STRONG,
                         FontWeight::SEMIBOLD,

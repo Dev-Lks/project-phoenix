@@ -49,7 +49,7 @@ pub fn render<H: FriendsHost>(app: &H, ch: Id, cx: &mut Context<H>) -> AnyElemen
                         .line_height(z(20.))
                         .text_color(c(tok(idx::TEXT_SUBTLE)))
                         .child(phoenix_ui_kit::icon::icon(H::channel_icon(channel.kind), 18. * phoenix_theme::zoom(), c(tok(idx::TEXT_SUBTLE))))
-                        .child(div().min_w_0().text_ellipsis().child(H::emoji_label(channel.name.clone(), 16.))),
+                        .child(div().min_w_0().text_ellipsis().child(phoenix_ui_kit::emoji_text::label(channel.name.clone(), 16.))),
                 ),
         )
         .child(

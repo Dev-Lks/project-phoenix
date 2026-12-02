@@ -58,7 +58,7 @@ pub fn category_row<H: RailHost>(app: &H, entity: &Entity<H>, id: Id) -> AnyElem
                         .font_weight(FontWeight::MEDIUM)
                         .text_ellipsis()
                         .when(muted, |d| d.opacity(0.5))
-                        .child(H::emoji_label(ch.name.clone(), 14.)),
+                        .child(phoenix_ui_kit::emoji_text::label(ch.name.clone(), 14.)),
                 )
                 .child(
                     icon(Icon::Chevron, 12., t(rest))
@@ -152,7 +152,7 @@ pub fn thread_row<H: RailHost>(app: &H, entity: &Entity<H>, id: Id) -> AnyElemen
                     cx.stop_propagation();
                     H::open_rail_menu(RailMenu::Thread(id), ev.position, w)
                 })
-                .child(div().flex_1().min_w_0().text_ellipsis().child(H::emoji_label(th.name.clone(), 14.)))
+                .child(div().flex_1().min_w_0().text_ellipsis().child(phoenix_ui_kit::emoji_text::label(th.name.clone(), 14.)))
                 .when(mentions > 0, |d| d.child(badge(mentions).bg(c(Palette::NOTIFICATION)))),
         )
         .into_any_element()

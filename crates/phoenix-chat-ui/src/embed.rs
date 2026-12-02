@@ -513,7 +513,7 @@ pub fn embed_for_msg<H: ChatHost>(app: &H, entity: &Entity<H>, e: &Embed, sel: O
                     .text_color(tk(idx::TEXT_DEFAULT))
                     .children(parts.into_iter().enumerate().flat_map(|(i, p)| {
                         let sep = (i > 0).then(|| div().mx(z(4.)).child("\u{2022}").into_any_element());
-                        sep.into_iter().chain(std::iter::once(div().child(H::emoji_label(SharedString::from(p), 12.)).into_any_element()))
+                        sep.into_iter().chain(std::iter::once(div().child(phoenix_ui_kit::emoji_text::label(SharedString::from(p), 12.)).into_any_element()))
                     })),
             )
     });
@@ -535,7 +535,7 @@ pub fn embed_for_msg<H: ChatHost>(app: &H, entity: &Entity<H>, e: &Embed, sel: O
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(tk(idx::TEXT_STRONG))
                     .when(url.is_some(), |d| d.hover(|s| s.underline()))
-                    .child(H::emoji_label(a.name.clone(), 14.)),
+                    .child(phoenix_ui_kit::emoji_text::label(a.name.clone(), 14.)),
             )
             .when_some(url, |d, u| d.cursor_pointer().on_click(move |_, _, cx| cx.open_url(&u)))
     });
@@ -606,7 +606,7 @@ pub fn embed_for_msg<H: ChatHost>(app: &H, entity: &Entity<H>, e: &Embed, sel: O
                                             .hover(|s| s.underline().text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
                                             .on_click(move |_, _, cx| cx.open_url(&u))
                                     })
-                                    .child(H::emoji_label(p, 12.)),
+                                    .child(phoenix_ui_kit::emoji_text::label(p, 12.)),
                             )
                         })
                         .children(author)

@@ -36,10 +36,6 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         ui::server_bar::unread_dm_ids(self)
     }
 
-    fn dm_a11y_label(&self, name: &str, mentions: u32, unread: bool) -> SharedString {
-        ui::a11y::channel(ui::a11y::Kind::Dm, name, &ui::a11y::ChannelInfo { mentions, unread, ..Default::default() })
-    }
-
     fn home_label(&self) -> SharedString {
         ui::server_bar::home_label(self)
     }
@@ -62,14 +58,6 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
 
     fn open_favorites(&mut self, cx: &mut Context<Self>) {
         ui::favorites::open(self, cx)
-    }
-
-    fn discovery_open(&self) -> bool {
-        ui::discovery::current().is_some()
-    }
-
-    fn open_discovery(&mut self, _: &mut Context<Self>) {
-        ui::discovery::open(ui::discovery::Tab::Servers)
     }
 
     fn hover_guild(&mut self, guild: Id, cx: &mut Context<Self>) {
@@ -136,10 +124,6 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
 
     fn thread_unread(&self, id: Id) -> (bool, u32) {
         ui::sidebar::thread_unread(self, id)
-    }
-
-    fn emoji_label(text: SharedString, font_px: f32) -> gpui::AnyElement {
-        ui::emoji_text::label(text, font_px)
     }
 
     fn toggle_category(&mut self, id: Id, cx: &mut Context<Self>) {

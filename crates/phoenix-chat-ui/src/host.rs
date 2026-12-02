@@ -13,7 +13,6 @@ use crate::panels::MenuItemTarget;
 
 pub trait ChatHost: AppHost {
     fn mono_font() -> &'static str;
-    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
     fn inline_rich(&self, src: &str, base: Hsla, links: bool, weight: FontWeight) -> RichText;
     fn parse_embed_blocks(&self, src: &str) -> Vec<RBlock>;
     fn format_time_full(ts: i64) -> SharedString;

@@ -467,7 +467,7 @@ pub fn event_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePrevi
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
-                            .child(H::emoji_label(guild_name, 14.)),
+                            .child(phoenix_ui_kit::emoji_text::label(guild_name, 14.)),
                     ),
                 )
                 .children(place.map(|(icon, name)| {

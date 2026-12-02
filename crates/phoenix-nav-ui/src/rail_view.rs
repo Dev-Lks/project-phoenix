@@ -106,8 +106,8 @@ pub fn render<H: RailHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
             let e = entity.clone();
             action(app, &entity, "discover", Icon::Compass, phoenix_i18n::t!("rail.discover"))
                 .on_click(move |_, _, cx| {
-                    e.update(cx, |a, cx| {
-                        a.open_discovery(cx);
+                    e.update(cx, |_, cx| {
+                        phoenix_home_ui::discovery_page::open(phoenix_home_ui::discovery::Tab::Servers);
                         cx.notify();
                     })
                 })
@@ -256,7 +256,7 @@ pub fn unread_dm_items<H: RailHost>(app: &H, entity: &Entity<H>) -> Vec<AnyEleme
             let name = u.map(|u| u.display_name.clone()).unwrap_or_else(|| ch.name.clone());
             let e = entity.clone();
             a11y::named(row(("rail-dm", id.0), key, entity).tag(move || format!("guildsnav___{}", id.0)), gpui::Role::TreeItem, || {
-                app.dm_a11y_label(&name, ch.mentions, ch.unread)
+                phoenix_ui_kit::a11y::channel(phoenix_ui_kit::a11y::Kind::Dm, &name, &phoenix_ui_kit::a11y::ChannelInfo { mentions: ch.mentions, unread: ch.unread, ..Default::default() })
             })
                 .on_click(move |_, _, cx| {
                     e.update(cx, |a, cx| {
@@ -273,7 +273,7 @@ pub fn unread_dm_items<H: RailHost>(app: &H, entity: &Entity<H>) -> Vec<AnyEleme
 }
 
 pub fn home<H: RailHost>(app: &H, entity: &Entity<H>) -> AnyElement {
-    let selected = app.selected_guild().is_none() && !app.side().favorites_view && !app.discovery_open();
+    let selected = app.selected_guild().is_none() && !app.side().favorites_view && !phoenix_home_ui::discovery_page::current().is_some();
     let hover = hovered(HOME_KEY);
     let pending = app.home_pending();
     let e = entity.clone();
@@ -537,7 +537,7 @@ pub fn folder<H: RailHost>(
 pub fn action<H: RailHost>(app: &H, entity: &Entity<H>, id: &'static str, i: Icon, label: SharedString) -> gpui::Stateful<gpui::Div> {
     let key = if id == "add-server" { ADD_KEY } else { DISCOVER_KEY };
     let hover = hovered(key);
-    let selected = key == DISCOVER_KEY && app.discovery_open();
+    let selected = key == DISCOVER_KEY && phoenix_home_ui::discovery_page::current().is_some();
     a11y::named(row(id, key, entity).tag(move || format!("guildsnav___{}", if id == "add-server" { "create-join-button" } else { "guild-discover-button" })), gpui::Role::Button, || label.clone())
         .child(pill(key, selected, hover, false))
         .child(
