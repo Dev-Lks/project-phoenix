@@ -43,10 +43,10 @@ LABELS = {
     "missing": "missing / not applicable",
 }
 THEMES = {
-    "dark": {"bg": "#0d1117", "fg": "#e6edf3", "muted": "#9198a1", "line": "#30363d", "label_bg": "#0d1117", "edge": "#6e7681",
+    "dark": {"bg": "#0d1117", "fg": "#e6edf3", "muted": "#9198a1", "line": "#30363d", "tile_bg": "#161b22", "head_bg": "#21262d", "head_fg": "#e6edf3", "edge": "#8b949e",
              "verified": "#2ea043", "coded": "#7ee2a0", "partial": "#d29922", "broken": "#da3633",
              "missing": "#484f58", "badge_l": "#30363d", "badge_r": "#2ea043", "badge_fg": "#ffffff"},
-    "light": {"bg": "#ffffff", "fg": "#1f2328", "muted": "#59636e", "line": "#d1d9e0", "label_bg": "#ffffff", "edge": "#818b98",
+    "light": {"bg": "#ffffff", "fg": "#1f2328", "muted": "#59636e", "line": "#d1d9e0", "tile_bg": "#f6f8fa", "head_bg": "#e7ecf0", "head_fg": "#1f2328", "edge": "#6e7781",
               "verified": "#1a7f37", "coded": "#8fd8a5", "partial": "#bf8700", "broken": "#cf222e",
               "missing": "#c8d1da", "badge_l": "#59636e", "badge_r": "#1a7f37", "badge_fg": "#ffffff"},
 }
@@ -54,6 +54,9 @@ THEMES = {
 W = 900
 PAD = 12
 CELL = 7
+GUTTER = 4
+INSET = 2
+HEAD = 14
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 
 
@@ -145,27 +148,28 @@ class Svg:
         self.text(x + lw + 6, y + 14, right, 12, self.t["badge_fg"], "bold")
         return lw + rw
 
-    def tile(self, x, y, cols, rows, size, name, counts):
+    def tile(self, x, y, w, h, cols, rows, name, counts):
         t = self.t
-        w, h = cols * size, rows * size
+        gx = (w - 2 * INSET) / cols
+        gy = (h - HEAD - INSET) / rows
+        self.add(f'<rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" rx="3" fill="{t["tile_bg"]}"/>')
+        self.add(f'<rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{HEAD + 1:.2f}" rx="3" fill="{t["head_bg"]}"/>')
         k = 0
         for state in ORDER:
             for _ in range(counts.get(state, 0)):
-                cx = x + (k % cols) * size
-                cy = y + (k // cols) * size
-                self.add(f'<rect x="{cx + 1:.2f}" y="{cy + 1:.2f}" width="{size - 1.5:.2f}" '
-                         f'height="{size - 1.5:.2f}" fill="{t[state]}"/>')
+                cx = x + INSET + (k % cols) * gx
+                cy = y + HEAD + (k // cols) * gy
+                self.add(f'<rect x="{cx + 0.5:.2f}" y="{cy + 0.5:.2f}" width="{gx - 1:.2f}" '
+                         f'height="{gy - 1:.2f}" fill="{t[state]}"/>')
                 k += 1
-        self.add(f'<rect x="{x + 0.5:.2f}" y="{y + 0.5:.2f}" width="{w - 1:.2f}" height="{h - 1:.2f}" '
-                 f'fill="none" stroke="{t["edge"]}" stroke-width="1.5"/>')
-        if w > 26 and h >= 18:
+        self.add(f'<rect x="{x + 0.5:.2f}" y="{y + 0.5:.2f}" width="{w - 1:.2f}" height="{h - 1:.2f}" rx="3" '
+                 f'fill="none" stroke="{t["edge"]}" stroke-width="1"/>')
+        if w > 20:
             self.clip += 1
             cid = f"c{self.clip}"
-            self.add(f'<clipPath id="{cid}"><rect x="{x:.2f}" y="{y:.2f}" width="{w - 2:.2f}" height="{h:.2f}"/></clipPath>')
-            lw = min(w - 4, 6.2 * len(name) + 6)
-            self.add(f'<g clip-path="url(#{cid})"><rect x="{x + 2:.2f}" y="{y + 2:.2f}" width="{lw:.2f}" height="14" '
-                     f'rx="2" fill="{t["label_bg"]}" fill-opacity="0.8"/>')
-            self.text(x + 5, y + 13, name, 10.5)
+            self.add(f'<clipPath id="{cid}"><rect x="{x:.2f}" y="{y:.2f}" width="{w - 3:.2f}" height="{HEAD:.2f}"/></clipPath>')
+            self.add(f'<g clip-path="url(#{cid})">')
+            self.text(x + 4, y + HEAD - 3.5, name, 10, t["head_fg"], "600")
             self.add("</g>")
 
     def render(self, height):
@@ -253,10 +257,14 @@ def section(svg, y, title, rects, cell=CELL):
         floors = [math.ceil((6.2 * len(r["name"]) + 14) / size) for r in rects[i:j]]
         cols = split(total_cols, j - i, sizes[i:j], floors)
         x = PAD
+        h = HEAD + INSET + rows * size
         for r, c in zip(rects[i:j], cols):
-            svg.tile(x, y, c, rows, size, r["name"], scaled_counts(r["items"], c * rows))
+            left = 0 if x <= PAD else GUTTER / 2
+            right = 0 if x + c * size >= W - PAD - 0.01 else GUTTER / 2
+            svg.tile(x + left, y, c * size - left - right, h, c, rows, r["name"],
+                     scaled_counts(r["items"], c * rows))
             x += c * size
-        y += rows * size
+        y += h + GUTTER
     return y + 14
 
 
