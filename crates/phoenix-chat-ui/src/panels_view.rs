@@ -35,7 +35,9 @@ pub trait ChatPanelsHost: ComposerHost + ChatViewHost + MessageExtHost + ThreadH
     fn pan_drag_start(zone: Zone) -> Option<Instant>;
     fn pan_shift_held() -> bool;
     fn pan_drop_ended();
-    fn pan_reduced_motion() -> bool;
+    fn pan_reduced_motion() -> bool {
+        phoenix_base::prefs::reduced_motion()
+    }
     fn pan_drop_in_thread(&mut self, thread: Id, paths: Vec<std::path::PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
         crate::actions::ChatActionsHost::drop_in_thread(self, thread, paths, direct, window, cx)
     }

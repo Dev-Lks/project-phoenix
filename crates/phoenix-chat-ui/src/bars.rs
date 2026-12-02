@@ -141,8 +141,12 @@ impl RenderOnce for JumpBar {
 }
 
 pub trait BarsHost: crate::actions::ChatActionsHost {
-    fn bar_time_short(ts: i64) -> SharedString;
-    fn bar_day(ts: i64) -> SharedString;
+    fn bar_time_short(ts: i64) -> SharedString {
+        phoenix_i18n::stamps::format_time_short(ts)
+    }
+    fn bar_day(ts: i64) -> SharedString {
+        phoenix_i18n::stamps::format_day(ts)
+    }
     fn bar_jump_to_first_unread(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) {
         crate::actions::ChatActionsHost::jump_to_first_unread(self, window, cx)
     }

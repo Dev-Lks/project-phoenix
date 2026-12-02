@@ -13,7 +13,7 @@ use phoenix_chat_ui::thread_panel::ThreadHost;
 use phoenix_chat_ui::favorites::apply_favorite;
 
 use crate::{
-    app::{PhoenixApp, format_time_short},
+    app::PhoenixApp,
     model::Message,
     theme::z,
     ui::context_menu,
@@ -200,14 +200,6 @@ impl ThreadHost for PhoenixApp {
 }
 
 impl phoenix_chat_ui::bars::BarsHost for PhoenixApp {
-    fn bar_time_short(ts: i64) -> SharedString {
-        format_time_short(ts)
-    }
-
-    fn bar_day(ts: i64) -> SharedString {
-        crate::app::format_day(ts)
-    }
-
     fn bar_mark_read(&mut self, cx: &mut Context<Self>) {
         PhoenixApp::mark_channel_read(self, cx)
     }
@@ -271,9 +263,5 @@ impl ChatPanelsHost for PhoenixApp {
 
     fn pan_drop_ended() {
         super::file_drop::ended()
-    }
-
-    fn pan_reduced_motion() -> bool {
-        crate::ui::settings::effects::reduced_motion()
     }
 }
