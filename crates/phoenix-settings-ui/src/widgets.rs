@@ -1,6 +1,6 @@
 use gpui::{AnyElement, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div};
 use phoenix_theme::{c, generated::idx, tok, z};
-use phoenix_ui_kit::tag::{Tag as _, id_for, slug};
+use phoenix_ui_kit::tag::{Tag as _, id_for, note_text, slug};
 
 pub fn text(size: f32, line: f32, weight: FontWeight, color: usize, t: impl Into<SharedString>) -> Div {
     div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(t.into())
@@ -59,6 +59,10 @@ pub fn links(t: SharedString, color: usize, size: f32, line: f32) -> AnyElement 
 pub fn session_row(icon: &'static str, muted: bool, label: SharedString, sub: Option<SharedString>, desc: AnyElement, trailing: Option<AnyElement>) -> Div {
     let nid = id_for(|| format!("setting-row-{}", slug(&label)));
     let tid = nid.as_ref().map(|n| format!("{n}-title"));
+    if let (Some(n), Some(t)) = (&nid, &tid) {
+        note_text(n, &label);
+        note_text(t, &label);
+    }
     div()
         .node_opt("setting-row", nid)
         .flex()

@@ -578,7 +578,13 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
     };
     let label: SharedString = label.into();
     let id: ElementId = id.into();
-    let nid = crate::tag::id_for(|| format!("button-{id}"));
+    let nid = crate::tag::id_for(|| {
+        let n = format!("button-{id}");
+        if !label.is_empty() {
+            crate::tag::note_text(&n, &label);
+        }
+        n
+    });
     let k = crate::hover::key(("mana-btn", &id));
     let fading = crate::hover::state(k).is_some_and(|(on, at)| on && at.elapsed() < std::time::Duration::from_millis(MANA_HOVER_MS));
     let root = crate::hover::track(crate::a11y::named(div().id(id), gpui::Role::Button, || label.clone()), k).relative();
@@ -647,6 +653,10 @@ pub fn button_icon(id: impl Into<ElementId>, icon: &'static str, label: impl Int
         BtnKind::OverlayPrimary => idx::CONTROL_OVERLAY_PRIMARY_TEXT_DEFAULT,
     };
     let label: SharedString = label.into();
+    let id: ElementId = id.into();
+    if let Some(n) = crate::tag::id_for(|| format!("button-{id}")) {
+        crate::tag::note_text(&n, &label);
+    }
     let b = button(id, SharedString::default(), kind);
     b.gap(z(4.)).child(gpui::svg().path(phoenix_theme::icons::path(icon)).flex_none().size(z(20.)).text_color(c(tok(fg)))).child(label)
 }
@@ -695,6 +705,14 @@ pub fn control_item(title: impl Into<SharedString>, desc: Option<SharedString>, 
     let title: SharedString = title.into();
     let nid = crate::tag::id_for(|| format!("setting-row-{}", crate::tag::slug(&title)));
     let tid = nid.as_ref().map(|n| format!("{n}-title"));
+    let did = nid.as_ref().map(|n| format!("{n}-desc"));
+    if let (Some(n), Some(t)) = (&nid, &tid) {
+        crate::tag::note_text(n, &title);
+        crate::tag::note_text(t, &title);
+        if let (Some(d), Some(text)) = (&did, desc.as_ref()) {
+            crate::tag::note_text(d, text);
+        }
+    }
     div()
         .flex()
         .gap(z(12.))
@@ -721,7 +739,7 @@ pub fn control_item(title: impl Into<SharedString>, desc: Option<SharedString>, 
                         .child(title),
                 )
                 .children(desc.filter(|d| !d.is_empty()).map(|d| {
-                    div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(d)
+                    div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE))).node_opt("description", did).child(d)
                 })),
         )
         .children(trailing.map(|t| div().flex_none().flex().items_center().justify_center().child(t)))

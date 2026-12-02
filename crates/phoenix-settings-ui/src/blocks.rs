@@ -2,6 +2,7 @@ use gpui::{AnyElement, Context, Div, ElementId, FontWeight, InteractiveElement, 
 use phoenix_backend::types::{local_prefs::LocalPrefs, synced::{SettingsPatch, SyncedSettings}};
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::{self, BtnKind};
+use phoenix_ui_kit::tag::Tag as _;
 
 use crate::{host::SettingsHost, state::Page};
 
@@ -109,7 +110,12 @@ pub fn title_text(t: SharedString) -> Div {
 }
 
 pub fn desc_text(t: SharedString) -> Div {
-    phoenix_ui_kit::bidi::sentence(t).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE)))
+    let nid = phoenix_ui_kit::tag::id_for(|| {
+        let n = format!("setting-desc-{}", phoenix_ui_kit::tag::slug(&t.chars().take(48).collect::<String>()));
+        phoenix_ui_kit::tag::note_text(&n, &t);
+        n
+    });
+    phoenix_ui_kit::bidi::sentence(t).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE))).node_opt("description", nid)
 }
 
 pub fn item(title: SharedString, desc: Option<AnyElement>, trailing: Option<AnyElement>, top: bool) -> Div {
@@ -117,7 +123,15 @@ pub fn item(title: SharedString, desc: Option<AnyElement>, trailing: Option<AnyE
 }
 
 pub fn item_ex(title: SharedString, desc: Option<AnyElement>, trailing: Option<AnyElement>, top: bool, dim: bool) -> Div {
+    let nid = phoenix_ui_kit::tag::id_for(|| format!("setting-row-{}", phoenix_ui_kit::tag::slug(&title)));
+    let tid = nid.as_ref().map(|n| format!("{n}-title"));
+    let did = nid.as_ref().map(|n| format!("{n}-desc"));
+    if let (Some(n), Some(t)) = (&nid, &tid) {
+        phoenix_ui_kit::tag::note_text(n, &title);
+        phoenix_ui_kit::tag::note_text(t, &title);
+    }
     div()
+        .node_opt("setting-row", nid)
         .flex()
         .gap(z(12.))
         .mx(z(-12.))
@@ -125,7 +139,7 @@ pub fn item_ex(title: SharedString, desc: Option<AnyElement>, trailing: Option<A
         .when(top, |d| d.py(z(10.)).min_h(z(48.)))
         .when(!top, |d| d.py(z(12.)).min_h(z(48.)))
         .rounded(z(16.))
-        .child(div().flex_1().min_w_0().flex().flex_col().justify_center().gap(z(4.)).child(title_text(title).when(dim, |d| d.opacity(0.5))).children(desc.map(|d| div().when(top, |d| d.max_w(z(572.))).child(d))))
+        .child(div().flex_1().min_w_0().flex().flex_col().justify_center().gap(z(4.)).child(title_text(title).when(dim, |d| d.opacity(0.5)).node_opt("title", tid)).children(desc.map(|d| div().when(top, |d| d.max_w(z(572.))).node_opt("description", did).child(d))))
         .children(trailing.map(|t| {
             let d = div().flex_none().flex();
             if top { d.items_start().child(t) } else { d.items_center().child(t) }
