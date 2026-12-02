@@ -1,7 +1,6 @@
 use crate::ui::chat::state::ChatActionsHost;
-use std::collections::HashSet;
 
-use gpui::{Context, ListState};
+use gpui::Context;
 pub use phoenix_chat_ui::history::{
     PageResolver, hover_channel, hover_guild, load_first_page, load_older, on_refresh, page_resolver, preload, render_page,
     unknown_channel_mentions, warm_recent,
@@ -10,46 +9,19 @@ use phoenix_chat_ui::history::HistoryHost;
 use phoenix_text::markdown::MentionResolver;
 
 use crate::{
-    app::{ChannelMessages, PhoenixApp},
-    model::{Channel, ChannelKind, Id, Message},
+    app::PhoenixApp,
+    model::{Channel, Id, Message},
 };
 
 impl HistoryHost for PhoenixApp {
     fn history_backend(&self) -> &std::sync::Arc<dyn crate::backend::Backend> {
         &self.backend
     }
-    fn is_last_channel(&self, id: Id) -> bool {
-        self.sel.last_channel.values().any(|c| *c == id)
-    }
-    fn channel_kind(&self, id: Id) -> Option<ChannelKind> {
-        self.channels.get(&id).map(|c| c.kind)
-    }
     fn guild_target(&self, guild: Option<Id>) -> Option<Id> {
         PhoenixApp::guild_target(self, guild)
     }
-    fn history(&self, id: Id) -> Option<&ChannelMessages> {
-        self.messages.get(&id)
-    }
-    fn history_entry(&mut self, id: Id) -> &mut ChannelMessages {
-        self.messages.entry(id).or_default()
-    }
-    fn drop_history(&mut self, id: Id) {
-        self.messages.remove(&id);
-    }
     fn load_first_page(&mut self, id: Id, cx: &mut Context<Self>) {
         load_first_page(self, id, cx);
-    }
-    fn message_list(&self) -> &ListState {
-        &self.lists.message_list
-    }
-    fn chat_at_bottom(&self) -> bool {
-        self.chat.at_bottom
-    }
-    fn utc_offset(&self) -> i64 {
-        self.view.utc_offset
-    }
-    fn revealed(&self) -> &HashSet<(Id, usize)> {
-        &self.view.revealed
     }
     fn lookup_channel(&self, id: Id) -> Option<&Channel> {
         self.channels.get(&id).or_else(|| self.nav.find_thread(id))
@@ -87,32 +59,14 @@ impl HistoryHost for PhoenixApp {
     fn resume_pending_jump(&mut self, id: Id, cx: &mut Context<Self>) {
         ChatActionsHost::resume_pending_jump(self, id, cx);
     }
-    fn prepend_rows(&self, id: Id, n: usize, len: usize) {
-        crate::ui::chat::rows::prepend(&self.lists.message_list, id, n, len);
-    }
     fn layout_inline(&self) -> bool {
         cfg!(test)
-    }
-    fn take_history(&mut self, id: Id) -> Option<ChannelMessages> {
-        self.messages.remove(&id)
-    }
-    fn history_channel_guild(&self, id: Id) -> Option<Id> {
-        self.channels.get(&id).and_then(|ch| ch.guild)
     }
     fn lurking(&self, guild: Id) -> bool {
         crate::ui::join_flow::is_lurking(guild)
     }
-    fn scroll_positions(&mut self) -> &mut std::collections::HashMap<Id, crate::ui::home::data::ScrollPosition> {
-        &mut self.nav.scroll_positions
-    }
     fn save_nav_prefs(&mut self) {
         PhoenixApp::save_nav_prefs(self);
-    }
-    fn set_chat_at_bottom(&mut self, at: bool) {
-        self.chat.at_bottom = at;
-    }
-    fn clear_new_messages(&mut self) {
-        self.chat.new_messages = None;
     }
     fn render_row(&self, m: &Message, prev: Option<&Message>) -> crate::richtext::RenderedMessage {
         self.render_msg(m, prev)

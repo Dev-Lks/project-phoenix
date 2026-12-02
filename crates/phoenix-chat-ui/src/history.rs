@@ -42,19 +42,37 @@ impl ChannelMessages {
     }
 }
 
-pub trait HistoryHost: AppHost + phoenix_backend::state::Slices {
+pub trait HistoryHost: AppHost<Chat = crate::state::ChatState> + crate::composer_view::ChatSlices {
     fn history_backend(&self) -> &Arc<dyn Backend>;
-    fn is_last_channel(&self, id: Id) -> bool;
-    fn channel_kind(&self, id: Id) -> Option<ChannelKind>;
+    fn is_last_channel(&self, id: Id) -> bool {
+        self.sel().last_channel.values().any(|c| *c == id)
+    }
+    fn channel_kind(&self, id: Id) -> Option<ChannelKind> {
+        self.channel(id).map(|c| c.kind)
+    }
     fn guild_target(&self, guild: Option<Id>) -> Option<Id>;
-    fn history(&self, id: Id) -> Option<&ChannelMessages>;
-    fn history_entry(&mut self, id: Id) -> &mut ChannelMessages;
-    fn drop_history(&mut self, id: Id);
+    fn history(&self, id: Id) -> Option<&ChannelMessages> {
+        self.messages().get(&id)
+    }
+    fn history_entry(&mut self, id: Id) -> &mut ChannelMessages {
+        self.messages_mut().entry(id).or_default()
+    }
+    fn drop_history(&mut self, id: Id) {
+        self.messages_mut().remove(&id);
+    }
     fn load_first_page(&mut self, id: Id, cx: &mut Context<Self>);
-    fn message_list(&self) -> &ListState;
-    fn chat_at_bottom(&self) -> bool;
-    fn utc_offset(&self) -> i64;
-    fn revealed(&self) -> &HashSet<(Id, usize)>;
+    fn message_list(&self) -> &ListState {
+        &self.sidebar_lists().message_list
+    }
+    fn chat_at_bottom(&self) -> bool {
+        self.chat().at_bottom
+    }
+    fn utc_offset(&self) -> i64 {
+        self.view().utc_offset
+    }
+    fn revealed(&self) -> &HashSet<(Id, usize)> {
+        &self.view().revealed
+    }
     fn lookup_channel(&self, id: Id) -> Option<&Channel>;
     fn user_name(&self, id: Id) -> Option<String>;
     fn role_mention(&self, id: u64) -> Option<(String, Option<u32>, bool)>;
@@ -66,17 +84,29 @@ pub trait HistoryHost: AppHost + phoenix_backend::state::Slices {
         crate::detached::restore(self, id, cx);
     }
     fn resume_pending_jump(&mut self, id: Id, cx: &mut Context<Self>);
-    fn prepend_rows(&self, id: Id, n: usize, len: usize);
+    fn prepend_rows(&self, id: Id, n: usize, len: usize) {
+        crate::rows::prepend(&self.sidebar_lists().message_list, id, n, len);
+    }
     fn layout_inline(&self) -> bool {
         false
     }
-    fn take_history(&mut self, id: Id) -> Option<ChannelMessages>;
-    fn history_channel_guild(&self, id: Id) -> Option<Id>;
+    fn take_history(&mut self, id: Id) -> Option<ChannelMessages> {
+        self.messages_mut().remove(&id)
+    }
+    fn history_channel_guild(&self, id: Id) -> Option<Id> {
+        self.channel(id).and_then(|ch| ch.guild)
+    }
     fn lurking(&self, guild: Id) -> bool;
-    fn scroll_positions(&mut self) -> &mut HashMap<Id, ScrollPosition>;
+    fn scroll_positions(&mut self) -> &mut HashMap<Id, ScrollPosition> {
+        &mut self.nav_mut().scroll_positions
+    }
     fn save_nav_prefs(&mut self);
-    fn set_chat_at_bottom(&mut self, at: bool);
-    fn clear_new_messages(&mut self);
+    fn set_chat_at_bottom(&mut self, at: bool) {
+        self.chat_mut().at_bottom = at;
+    }
+    fn clear_new_messages(&mut self) {
+        self.chat_mut().new_messages = None;
+    }
     fn render_row(&self, m: &Message, prev: Option<&Message>) -> RenderedMessage;
     fn insert_latest(&mut self, id: Id, page: Vec<Message>, cx: &mut Context<Self>);
     fn flash(&mut self, id: Id, cx: &mut Context<Self>);

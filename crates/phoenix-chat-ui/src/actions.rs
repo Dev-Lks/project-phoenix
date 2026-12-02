@@ -1,11 +1,10 @@
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
+use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use gpui::{App, AppContext, Context, Entity, ListState, SharedString, Window};
 use gpui_component::input::{InputEvent, InputState, TextareaState};
 use phoenix_backend::backend::{Backend as _, BoxFuture, Upload};
 use phoenix_model::{ChannelKind, Id, Message, Reaction, ThreadRef};
 
-use crate::history::ChannelMessages;
 use crate::state::{EditState, FLASH_HOLD, JUMP_MAX_PAGES, PinsState, Sending, ThreadPanel, Tray, apply_reaction, check_direct, read_paths, to_upload};
 use crate::uploads::ChatStateHost;
 
@@ -22,10 +21,9 @@ impl<T: Send + 'static> DetachChat for BoxFuture<T> {
 }
 
 pub trait ChatActionsHost: ChatStateHost {
-    fn messages(&self) -> &HashMap<Id, ChannelMessages>;
-    fn messages_mut(&mut self) -> &mut HashMap<Id, ChannelMessages>;
-    fn message_list(&self) -> &ListState;
-    fn composer(&self) -> &Entity<TextareaState>;
+    fn message_list(&self) -> &ListState {
+        &self.sidebar_lists().message_list
+    }
     fn take_replying_to(&mut self) -> Option<Id>;
     fn can_edit(&self, m: &Message) -> bool;
     fn is_local(m: &Message) -> bool;

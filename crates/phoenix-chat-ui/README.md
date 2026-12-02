@@ -27,7 +27,7 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 
 ## Host traits
 
-- `composer_view::ComposerHost: AnnounceHost + VoiceMsgHost + ChatSlices` renders the composer (reply bar, upload tray, attach menu, DM notices, slowmode, typing line); `ChatSlices` gives direct reads of `nav`, `chat` and `composing`. The app implements both in `ui/chat/composer.rs`.
+- `composer_view::ComposerHost: AnnounceHost + VoiceMsgHost + ChatSlices` renders the composer (reply bar, upload tray, attach menu, DM notices, slowmode, typing line); `ChatSlices` gives direct reads of `nav`, `chat`, `composing` and `messages`; `ChatStateHost` and `HistoryHost` build on it, so their history, message list, scroll and view reads are default methods. The app implements both in `ui/chat/composer.rs`.
 - `panels_view::ChatPanelsHost: ComposerHost + ChatViewHost + …` renders the message menu overlays, delete and pin confirmations, the thread side panel with its forum post bar, the new messages and jump bars and the drop overlay. The app implements it in `ui/chat/panels.rs`.
 - `rows::RowsHost: HistoryHost` drives the message list rows: height cache and measure-ahead, prepend anchor, skeleton detection and loading older pages when the top is on screen.
 - `pending::PendingHost: RowsHost` handles optimistic sends: local copies, gateway echo matching, failed sends with the Clyde notice, retry and dismiss of local or ephemeral messages.
