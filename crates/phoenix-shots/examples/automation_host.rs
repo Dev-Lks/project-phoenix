@@ -115,6 +115,7 @@ mod imp {
             anyhow::ensure!(!live, "a qa host is already running, only one real-account instance is allowed");
             phoenix_voice::capture_guard::forbid_devices();
         } else {
+            phoenix_voice::capture_guard::forbid_devices();
             phoenix_app::demo_account::start_offline();
         }
         let text = gpui_platform::current_platform(true).text_system();

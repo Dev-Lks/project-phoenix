@@ -1476,6 +1476,37 @@ impl Backend for MockBackend {
         })
     }
 
+    fn send_voice_message(&self, channel: Id, voice: phoenix_backend::backend::VoiceUpload, reply: Option<(Id, bool)>, nonce: u64) -> BoxFuture<Message> {
+        let _ = nonce;
+        let inner = self.inner.clone();
+        Box::pin(async move {
+            let mut i = inner.lock().map_err(|_| BackendError("poisoned".into()))?;
+            i.next_id += 1;
+            let id = Id(i.next_id);
+            let attachment = Attachment {
+                id,
+                filename: "voice-message.ogg".into(),
+                url: format!("data:audio/ogg;mock,{}", id.0).into(),
+                size: voice.ogg.len() as u64,
+                kind: AttachmentKind::Audio,
+                voice: Some(phoenix_model::VoiceMeta { duration_secs: voice.duration_secs, waveform: voice.waveform.into() }),
+                ..Default::default()
+            };
+            let m = Message {
+                id,
+                channel,
+                author: ME,
+                timestamp: now(),
+                reply_to: reply.map(|(r, _)| r),
+                attachments: vec![attachment],
+                flags: 1 << 13,
+                ..Default::default()
+            };
+            i.history.entry(channel).or_default().push(m.clone());
+            Ok(m)
+        })
+    }
+
     fn send_message(&self, channel: Id, content: String, reply_to: Option<Id>) -> BoxFuture<Message> {
         if captcha_mock::wants(&content) {
             let this = self.clone();
