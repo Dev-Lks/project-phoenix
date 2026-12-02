@@ -90,6 +90,25 @@ class Instance:
             f.unlink(missing_ok=True)
 
 
+def slug(s):
+    out = ""
+    for ch in (s or "").lower():
+        if ch.isalnum():
+            out += ch
+        elif out and not out.endswith("-"):
+            out += "-"
+    return out.rstrip("-")
+
+
+def has(n, key, want):
+    if want is None:
+        return True
+    wants = want if isinstance(want, list) else [want]
+    if key == "cls":
+        return any(c.startswith(w) for w in wants for c in n["cls"].split())
+    return n.get(key) in wants
+
+
 def norm(s):
     return re.sub(r"\s+", " ", (s or "").replace(" ", " ")).strip().lower()
 
@@ -137,6 +156,67 @@ class Dump:
             if hit is not None and hit not in out:
                 out.append(hit)
         return out
+
+
+def climb_to(dump, n, climb):
+    if not climb:
+        return n
+    return next((a for a in dump.ancestors(n) if has(a, "role", climb) or has(a, "cls", climb)), None)
+
+
+def inside(box, area):
+    cx, cy = box[0] + box[2] / 2, box[1] + box[3] / 2
+    return area[0] <= cx <= area[0] + area[2] and area[1] <= cy <= area[1] + area[3]
+
+
+def detail_pairs(rules, dump, tree, seen):
+    pairs = []
+    view = [0, 0, *dump.viewport]
+    for rule in rules:
+        sc = rule.get("scope")
+        pscope = phoenix_find(tree, sc["phoenix"]) if sc else None
+        dscope = dump.find(sc["dump"]) if sc else None
+        if sc and (pscope is None or not dscope):
+            continue
+        parea = pscope["bounds"] if pscope else view
+        darea = dscope[0]["box"] if dscope else view
+        sel = rule["dump"]
+        cands = []
+        for n in dump.nodes:
+            b = n["box"]
+            if b[2] <= 0 or b[3] <= 0 or not has(n, "role", sel.get("role")) or not has(n, "tag", sel.get("tag")):
+                continue
+            if "cls" in sel and not has(n, "cls", sel["cls"]):
+                continue
+            if rule["by"] != "order" and not (n.get("text") or "").strip():
+                continue
+            hit = climb_to(dump, n, sel.get("climb"))
+            if hit is None or not inside(hit["box"], darea) or not inside(hit["box"], view):
+                continue
+            if all(h is not hit for h, _ in cands):
+                cands.append((hit, n))
+        mine = [e for e in tree if fnmatch.fnmatchcase(e["id"], rule["glob"]) and e["id"] not in seen
+                and (not rule.get("role") or e["role"] in rule["role"]) and inside(e["bounds"], parea) and inside(e["bounds"], view)]
+        mine = list({e["id"]: e for e in mine}.values())
+        found = []
+        if rule["by"] == "order":
+            mine.sort(key=lambda e: (round(e["bounds"][1]), e["bounds"][0]))
+            cands.sort(key=lambda hn: (hn[0]["box"][1], hn[0]["box"][0]))
+            if mine and len(mine) == len(cands):
+                found = list(zip(mine, cands))
+        else:
+            for e in mine:
+                suffix = e["id"][len(rule["glob"].rstrip("*")):]
+                key = slug(e.get("text")) if rule["by"] == "text" and e.get("text") else suffix
+                key = key.removesuffix(rule.get("strip", "")) if rule.get("strip") else key
+                hits = [hn for hn in cands if slug(hn[1]["text"]) == key]
+                if len(hits) == 1:
+                    found.append((e, hits[0]))
+        for e, (hit, leaf) in found:
+            seen.add(e["id"])
+            pairs.append({"phoenix": e["id"], "node": hit, "leaf": leaf if rule["by"] != "order" else None, "auto": f"detail:{rule['by']}",
+                          "anchor": (parea, darea) if sc and rule.get("relative") else (None, None), "ignore": rule.get("ignore", [])})
+    return pairs
 
 
 def phoenix_find(tree, sel):
@@ -191,11 +271,13 @@ def px(v):
     return float(m.group()) if m else None
 
 
-def style_gaps(dump_node, pe):
+def style_gaps(dump_node, pe, leaf=None):
     ps = pe.get("style") or {}
     ds = style_of(dump_node)
     gaps = []
-    if dump_node.get("text") and pe.get("text"):
+    text_node = leaf if leaf is not None else dump_node
+    if text_node.get("text") and pe.get("text"):
+        ds = {**ds, **{k: v for k, v in style_of(text_node).items() if k in ("color", "font_size", "font_weight", "font_family")}}
         dc, pc = rgba(ds["color"]), rgba(ps.get("color"))
         if dc and pc and (max(abs(a - b) for a, b in zip(dc[:3], pc[:3])) > 2 or abs(dc[3] - pc[3]) > 0.02):
             gaps.append(f"color {ps.get('color')} vs {ds['color']}")
@@ -230,6 +312,7 @@ def compare(spec, dump, tree, labels):
     panchor = pa["bounds"] if pa else [0, 0, 0, 0]
     pairs = list(spec.get("pairs", []))
     seen = {p["phoenix"] if isinstance(p["phoenix"], str) else json.dumps(p["phoenix"]) for p in pairs}
+    pairs += detail_pairs(spec.get("detail", []), dump, tree, seen)
     for e in tree:
         key = e["id"]
         if key in seen:
@@ -248,23 +331,30 @@ def compare(spec, dump, tree, labels):
         if pe is None:
             rows.append({"element": name, "status": "missing in Phoenix"})
             continue
-        cands = dump.find(p["dump"])
-        if not cands:
-            if not p.get("auto"):
-                rows.append({"element": name, "status": "missing in dump"})
-            continue
-        pb = rel(pe["bounds"], panchor)
-        shift = unscroll(dump, p["dump"].get("unscroll"))
-        boxes = [(n, rel([n["box"][0], n["box"][1] + shift, *n["box"][2:]], da)) for n in cands]
-        best, db = min(boxes, key=lambda nb: sum(abs(a - b) for a, b in zip(nb[1], pb)))
+        if "node" in p:
+            pa_, da_ = p["anchor"]
+            pb = rel(pe["bounds"], pa_ or panchor)
+            best, db = p["node"], rel(p["node"]["box"], da_ or da)
+        else:
+            cands = dump.find(p["dump"])
+            if not cands:
+                if not p.get("auto"):
+                    rows.append({"element": name, "status": "missing in dump"})
+                continue
+            pb = rel(pe["bounds"], panchor)
+            shift = unscroll(dump, p["dump"].get("unscroll"))
+            boxes = [(n, rel([n["box"][0], n["box"][1] + shift, *n["box"][2:]], da)) for n in cands]
+            best, db = min(boxes, key=lambda nb: sum(abs(a - b) for a, b in zip(nb[1], pb)))
         delta = [round(a - b, 1) for a, b in zip(pb, db)]
-        worst = max(abs(v) for v in delta)
-        sg = style_gaps(best, pe)
+        skip = {"x": 0, "y": 1, "w": 2, "h": 3}
+        worst = max((abs(v) for k, v in enumerate(delta) if k not in {skip[a] for a in p.get("ignore", [])}), default=0)
+        sg = style_gaps(best, pe, p.get("leaf"))
         rows.append({
             "element": name, "match": p.get("auto", "map"), "dump_node": best["i"], "dump_cls": best["cls"][:60],
             "phoenix": [round(v, 1) for v in pb], "dump": db, "delta": delta, "worst": worst,
             "status": "OK" if worst <= TOL and not sg else "⚠", "geometry_ok": worst <= TOL, "style_gaps": sg,
-            "dump_style": style_of(best), "phoenix_style": pe.get("style"),
+            "dump_style": style_of(best), "phoenix_style": pe.get("style"), "dump_text": (p.get("leaf") or best).get("text", "")[:80],
+            **({"ignored": p["ignore"]} if p.get("ignore") else {}),
         })
     return rows
 
@@ -275,6 +365,7 @@ def resolve(cfg, name):
     spec["steps"] = list(scene.get("steps", [])) + list(spec.get("steps", []))
     spec["pairs"] = [p for p in scene.get("pairs", []) if p["phoenix"] not in spec.get("drop", [])] + list(spec.get("pairs", []))
     spec.setdefault("view", scene.get("view", ""))
+    spec["detail"] = list(spec.get("detail", [])) + list(scene.get("detail", [])) + list(cfg.get("detail", []))
     return spec
 
 
@@ -395,20 +486,37 @@ def apply_row_map(results, when):
             if not any(fnmatch.fnmatch(name, g) for g in row["dumps"]):
                 continue
             by = {r["element"]: r for r in rows}
-            res = [by.get(e) for e in row["elements"]]
+            res = []
+            for e in row["elements"]:
+                if "*" in e:
+                    res += [r for k, r in by.items() if fnmatch.fnmatchcase(k, e) and "delta" in r and str(r.get("match", "")).startswith(tuple(row.get("match", [""])))] or [None]
+                else:
+                    res.append(by.get(e))
             if all(r is not None and "delta" in r for r in res):
                 hits.append((name, res))
         if not hits:
             continue
+        check = row.get("check")
+        if check:
+            axes = {"x": 0, "y": 1, "w": 2, "h": 3}
+            hits = [(n, [{**r, "delta": [v if k in [axes[c] for c in check if c in axes] else 0 for k, v in enumerate(r["delta"])],
+                          "style_gaps": r["style_gaps"] if "style" in check else []} for r in res]) for n, res in hits]
+            for _, res in hits:
+                for r in res:
+                    r["geometry_ok"] = max(abs(v) for v in r["delta"]) <= TOL
+                    r["status"] = "OK" if r["geometry_ok"] and not r["style_gaps"] else "⚠"
         bad = [(n, r) for n, res in hits for r in res if r["status"] != "OK"]
         if not bad:
             name = hits[0][0]
-            proof = f"✅ measured {when}: measured against reference dump {name} ({len(row['elements'])} elements within {TOL:g} px, same colour and font, {len(hits)} dumps)"
+            what = f"{', '.join(check)} of {sum(len(r) for _, r in hits)} elements" if check else f"{len(row['elements'])} elements within {TOL:g} px, same colour and font"
+            proof = f"✅ measured {when}: measured against reference dump {name} ({what}, {len(hits)} dumps)"
             make = lambda c: None if not c.startswith("✅") or "✅ measured" in c else f"{proof}{'; ' + c[1:].strip(' ,;') if c[1:].strip(' ,;') else ''}"
         else:
             name, r = bad[0]
             warn = f"⚠ measured {when} against reference dump {name}: {gap_text(r)}"
-            make = lambda c: None if not (c.startswith("✅") or c.startswith("⚠ measured")) else f"{warn}{'; was ' + c if c.startswith('✅') else ''}"
+            gap = gap_text(r)
+            make = lambda c: (f"{warn}; was {c}" if c.startswith("✅") and not c.startswith("✅ measured") else
+                              f"{c}; {when} {name}: {gap}" if c.startswith("⚠ measured") and gap not in c else None)
         ref = set_cell(row["doc"], row["contains"], make)
         if ref:
             changed.append(ref)
@@ -420,6 +528,7 @@ def main():
     ap.add_argument("dumps", nargs="*", help="dump names or globs (default: every mapped dump)")
     ap.add_argument("--apply", action="store_true", help="mark mapped docs/parity rows whose elements are all within tolerance")
     ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--recompare", type=Path, default=None, help="pair and compare again the Phoenix trees saved by an earlier run (no new measurement)")
     ap.add_argument("--reuse", type=Path, default=None, help="apply the row table to the reports of an earlier run instead of measuring")
     a = ap.parse_args()
     cfg = json.loads(MAP.read_text())
@@ -427,6 +536,28 @@ def main():
         results = {json.loads(f.read_text())["dump"]: json.loads(f.read_text())["elements"] for f in sorted(a.reuse.glob("*.json")) if f.name != "summary.json"}
         changed = apply_row_map(results, json.loads((a.reuse / "summary.json").read_text())["measured"]) if a.apply else []
         print("updated rows:", *changed, sep="\n  ")
+        return
+    if a.recompare:
+        out = a.out or a.recompare
+        out.mkdir(parents=True, exist_ok=True)
+        results, when = {}, None
+        for f in sorted(a.recompare.glob("*.json")):
+            if f.name == "summary.json":
+                continue
+            saved = json.loads(f.read_text())
+            n = saved["dump"]
+            if n not in cfg["dumps"] or (a.dumps and not any(fnmatch.fnmatch(n, g) or fnmatch.fnmatch(n, g + ".json") for g in a.dumps)):
+                continue
+            spec, when = resolve(cfg, n), saved["measured"]
+            rows = compare(spec, Dump(DUMPS / n), saved["phoenix_tree"], cfg.get("labels", {}))
+            (out / f.name).write_text(json.dumps({**saved, "elements": rows}, indent=1, ensure_ascii=False))
+            (out / f"{f.stem}.md").write_text(report_md(n, spec, rows, when))
+            results[n] = rows
+            print(f"{n}: {sum(r['status'] == 'OK' for r in rows)}/{len(rows)} OK, {sum(str(r.get('match', '')).startswith('detail') for r in rows)} detail pairs")
+        if out != a.recompare and (a.recompare / "summary.json").exists():
+            shutil.copy(a.recompare / "summary.json", out / "summary.json")
+        if a.apply and when:
+            print("updated rows:", *apply_row_map(results, when), sep="\n  ")
         return
     names = [n for n in cfg["dumps"] if not a.dumps or any(fnmatch.fnmatch(n, g) or fnmatch.fnmatch(n, g + ".json") for g in a.dumps)]
     when = datetime.date.today().isoformat()

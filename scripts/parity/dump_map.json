@@ -1303,7 +1303,26 @@
      }
     }
    ],
-   "view": "User profile popout"
+   "view": "User profile popout",
+   "detail": [
+    {
+     "glob": "avatar-*",
+     "by": "order",
+     "role": [
+      "avatar"
+     ],
+     "scope": {
+      "phoenix": "user-popout",
+      "dump": {
+       "role": "dialog"
+      }
+     },
+     "relative": true,
+     "dump": {
+      "cls": "avatar_WRLIGC"
+     }
+    }
+   ]
   },
   "vanilla-quickswitcher.json": {
    "scene": "guild-chat",
@@ -2259,7 +2278,7 @@
     {
      "phoenix": "sidebar",
      "dump": {
-      "cls": "privateChannels_"
+      "cls": "scroller_Bce46W"
      }
     },
     {
@@ -2337,7 +2356,7 @@
     {
      "phoenix": "sidebar",
      "dump": {
-      "cls": "privateChannels_"
+      "cls": "scroller_Bce46W"
      }
     }
    ]
@@ -2360,5 +2379,106 @@
     }
    ]
   }
- }
+ },
+ "detail": [
+  {
+   "glob": "menu-item-*",
+   "by": "text",
+   "scope": {
+    "phoenix": "menu",
+    "dump": {
+     "cls": "menu_M3qk4j"
+    }
+   },
+   "relative": true,
+   "dump": {
+    "climb": [
+     "menuitem",
+     "menuitemcheckbox",
+     "menuitemradio"
+    ]
+   }
+  },
+  {
+   "glob": "setting-row-*-title",
+   "by": "slug",
+   "strip": "-title",
+   "scope": {
+    "phoenix": "settings-content",
+    "dump": {
+     "cls": "contentBody_"
+    }
+   },
+   "dump": {
+    "cls": [
+     "label_VhFsFg",
+     "heading-sm/"
+    ]
+   }
+  },
+  {
+   "glob": "setting-row-*",
+   "by": "slug",
+   "scope": {
+    "phoenix": "settings-content",
+    "dump": {
+     "cls": "contentBody_"
+    }
+   },
+   "dump": {
+    "cls": "label_VhFsFg",
+    "climb": "container_VhFsFg"
+   }
+  },
+  {
+   "glob": "heading-*",
+   "by": "slug",
+   "scope": {
+    "phoenix": "settings-content",
+    "dump": {
+     "cls": "contentBody_"
+    }
+   },
+   "dump": {
+    "tag": [
+     "h1",
+     "h2",
+     "h3",
+     "legend"
+    ]
+   }
+  },
+  {
+   "glob": "switch-*",
+   "by": "order",
+   "role": [
+    "switch",
+    "switch-on"
+   ],
+   "scope": {
+    "phoenix": "settings-content",
+    "dump": {
+     "cls": "contentBody_"
+    }
+   },
+   "dump": {
+    "role": "switch",
+    "tag": "input",
+    "climb": "container_9AraPt"
+   }
+  },
+  {
+   "glob": "settings-separator-*",
+   "by": "order",
+   "scope": {
+    "phoenix": "settings-content",
+    "dump": {
+     "cls": "contentBody_"
+    }
+   },
+   "dump": {
+    "cls": "divider_ZaYWLb"
+   }
+  }
+ ]
 }
