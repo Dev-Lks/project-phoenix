@@ -248,6 +248,49 @@ pub fn stream_still(width: u32, height: u32) -> Arc<gpui::RenderImage> {
     Arc::new(gpui::RenderImage::new(vec![frame]))
 }
 
+pub const VIEWER_SAMPLES: &[(&str, u32, u32)] = &[("panorama.png", 7680, 1920), ("tower.png", 1080, 4320), ("thumb.png", 300, 200)];
+
+fn viewer_sample_path(name: &str, w: u32, h: u32) -> Option<std::path::PathBuf> {
+    let dir = std::env::temp_dir().join("phoenix-mock-viewer");
+    let path = dir.join(name);
+    if path.exists() {
+        return Some(path);
+    }
+    std::fs::create_dir_all(&dir).ok()?;
+    let img = image::RgbImage::from_fn(w, h, |x, y| {
+        let (fx, fy) = (x as f32 / w as f32, y as f32 / h as f32);
+        let grid = x % 120 < 4 || y % 120 < 4;
+        let edge = x < 12 || y < 12 || x + 12 >= w || y + 12 >= h;
+        if edge {
+            image::Rgb([255, 255, 255])
+        } else if grid {
+            image::Rgb([20, 20, 28])
+        } else {
+            image::Rgb([(88. + 140. * fx) as u8, (101. + 80. * fy) as u8, (242. - 120. * fx) as u8])
+        }
+    });
+    let tmp = dir.join(format!(".{name}.tmp"));
+    img.save_with_format(&tmp, image::ImageFormat::Png).ok()?;
+    std::fs::rename(&tmp, &path).ok()?;
+    Some(path)
+}
+
+pub fn viewer_samples() -> Vec<phoenix_model::Attachment> {
+    VIEWER_SAMPLES
+        .iter()
+        .map(|&(name, w, h)| phoenix_model::Attachment {
+            filename: name.into(),
+            url: viewer_sample_path(name, w, h).map_or_else(|| format!("https://example.invalid/{name}"), |p| format!("local/{}", p.display())).into(),
+            width: w,
+            height: h,
+            is_image: true,
+            size: u64::from(w) * u64::from(h) / 4,
+            kind: phoenix_model::AttachmentKind::Image,
+            ..Default::default()
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

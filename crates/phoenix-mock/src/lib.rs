@@ -464,6 +464,13 @@ impl MockBackend {
                 phoenix_discord::message_store::record(&m);
             }
         }
+        if channel == Id(900) {
+            for a in crate::demo_media::viewer_samples() {
+                ts += 60;
+                inner.next_id += 1;
+                out.push(Message { id: Id(inner.next_id), channel, author: Id(2), timestamp: ts, attachments: vec![a], ..Default::default() });
+            }
+        }
         if let Some(ch) = inner.channels.iter().find(|c| c.id == channel && c.name == "showcase" && c.guild == inner.guilds.first().map(|g| g.id)) {
             let (guild, general) = (ch.guild.unwrap_or_default(), inner.channels.iter().find(|c| c.guild == ch.guild && c.name == "general").map_or(channel, |c| c.id));
             out.extend(crate::showcase::messages(channel, guild, general, &mut inner.next_id, ts));
