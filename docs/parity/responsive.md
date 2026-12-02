@@ -106,7 +106,7 @@ Zoom is not a CSS class: it is Chromium page zoom, so a zoom level is just anoth
 | Username / content | 16 / 22 | 1rem / 1.375rem (12/16.5, 14/19.25, 18/24.75, 24/33) | `fz`; text with emoji (`rich_with_emoji_scaled`) | ✅ (text carrying an emoji stayed at 16px: seen on a `real_shots` render at PHX_FONT=24, fixed) |
 | Cozy timestamp | 12 / 22 | .75rem (9, 10.5, 13.5, 18) | chat.rs `message` | ✅ (was 12 fixed) |
 | Composer | text area 56 tall, margin-bottom 6 / 8 / 10 (`--space-xs`), form padding-inline `--space-xs`; attach 32 (margin 0 10 0 −16), buttons 32 | slate 1rem / 1.375rem, padding-block (56 − 1.375rem) / 2 = 19.75 / 18.375 / 15.625 / 11.5; box stays 56 | composer.rs `text_pad_y` | ✅ (text was 16px fixed) |
-| Member list | width 256 / 264 / 268; group header padding 16 4 4 12 / 20 4 4 16 / 24 4 4 20 (`--space-lg`, `--space-md`), 14/18 | unchanged (member list is px) | `m::member_list_w`, members.rs | ✅ (was 268 / 24 4 4 20 fixed). The 1px `border-inline-start` of `container_86es0b` sits outside that width: the container is 269 wide (dumps vanilla-guild-text / chat-busy: container x 1011 w 269, membersWrap x 1012 w 268), so the panel is `member_list_w + 1`. Correction (wt/text-rest): the computed `border-left` is `0.666667px` at DPR 1.5 (Chromium floors border widths to whole device pixels), so the container is 268.667, not 269 (screenshot: border pixel at x 1011.33). GPUI snaps borders the same way in layout (`round_stroke_to_device_pixel`), so members.rs and group_dm.rs now give the 268 to an inner box and keep the border outside it |
+| Member list | width 256 / 264 / 268; group header padding 16 4 4 12 / 20 4 4 16 / 24 4 4 20 (`--space-lg`, `--space-md`), 14/18 | unchanged (member list is px) | `m::member_list_w`, members.rs | ✅ (was 268 / 24 4 4 20 fixed). The 1px `border-inline-start` of `container_86es0b` sits outside that width: the container is 269 wide (dumps vanilla-guild-text / chat-busy: container x 1011 w 269, membersWrap x 1012 w 268), so the panel is `member_list_w + 1`. Correction (wt/text-rest): the computed `border-left` is `0.666667px` at DPR 1.5 (Chromium floors border widths to whole device pixels), so the container is 268.667, not 269 (screenshot: border pixel at x 1011.33). GPUI snaps borders the same way in layout (`round_stroke_to_device_pixel`), so members.rs and group_dm.rs now give the 268 to an inner box and keep the border outside it; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: member list 1012,82,268,618 on both at 1280 px) |
 | Member row | 44 tall, padding 1 0, ml 8, width list − 16; child padding-left `--space-xs` | unchanged | members.rs | ✅ |
 | Channel list rows | category row padding-top 8 compact, 16 otherwise; channel name 14/18 | unchanged | sidebar.rs, `theme::space::{channels_name_lh, spine_left, category_before}` | ✅ (wt/sounds) from the cached CSS: `.density-compact|default|cozy{--channels-name-line-height:20/24/28px; --channels-spine-offset-left:20/24/28px}`, `:root{--custom-category-channel-space-before-category:16px}` and `.density-compact{…:var(--space-8)}` on `containerDefault_yOdhm_`. Channel rows are name line-height + 8 (28/32/36), connected voice rows + 24, thread rows + 8 with the spine at the offset, thread inset `--space-xs` |
 | Compact message display | CSS (`738015`, `419070`): `--custom-message-margin-compact-indent: 5rem`, `--custom-message-padding-vertical-container-compact: .125rem`, `.compact_ .timestamp_` `.6875rem` / `margin-inline-end: .25rem`, `.compact_ .avatar_` inline `1em × 1em` (`margin-inline: .1em .25em`) | chat.rs compact branch: `5rem` indent, `.6875rem` timestamp, `.125rem` padding, and inline `1em` avatar (`ml .1em`, `mr .25em`) all follow `fz` | ✅ (CSS verified; inline `1em` compact avatar aligned, was 40px absolute) |
@@ -186,3 +186,72 @@ small window, see "How zoom works"). Demo renders at the six sizes (`views`, dpr
 | DM profile panel | `innerWidth >= 1132` | `title_bar::dm_profile_fits` | ✅ (render at 940: header button disabled, no panel; 1280: panel shown) |
 | Chat column | composer buttons at 450, header search clamp, member list never auto-hidden, thread floating ≤ 765 | see the tables above | ✅ (renders at 940 × 500 and 1280 × 720 follow them) |
 | Dead rules | `.mutualGuilds_nByiE3` (`max-width: 1040px`) is not exported by any loaded JS module; `.newTopicsBarCompact_j9Vvzj` (914), `.marketingRefreshTier1Graphic_pMt7p-` (920) sit below the window minimum at 100 % | — | ➖ |
+
+## Needs live CDP
+
+✅ rows of this page that are coded but were not measured on 2026-12-02. Rows marked "dump, not measurable" have an official dump but the demo host cannot show or measure that element (no client-side window buttons, no styles in `ui_tree`, view absent from the demo data, hover or animation only); the others have no official measured reference yet.
+
+- line 28: Levels (`ZOOM_SCALES:[50,67,75,80,90,100,110,125,150,175,200]`, `ZOO)
+- line 29: Ctrl + / Ctrl - (module 406975: `ZOOM_SCALES[max(0, min(indexOf(zoom) + d, le)
+- line 30: Ctrl 0 (`mod+0` → `ACCESSIBILITY_SET_ZOOM` with `ZOOM_DEFAULT`)
+- line 31: Ctrl + wheel (no handler in the web app nor in `core.asar` (no `zoom-chang)
+- line 32: Store (`ACCESSIBILITY_SET_ZOOM` ignores values outside 50..200 or e)
+- line 33: Native (`setZoomFactor(f){webFrame.setZoomFactor(f/100)}`: Chromium )
+- line 34: Accessibility slider (`APPEARANCE_ZOOM`: markers = `ZOOM_SCALES` (plain numbers), )
+- line 35: Strings (title `i19n5L` « Niveau de zoom », subtitle `x9PK/3` « … ave)
+- line 36: Persistence (local accessibility store (per install, not synced))
+- line 51: Member list (Never hidden by width. Stays 268 px down to `innerWidth` 480)
+- line 52: Channel list + rail (Fixed (416 px here, the dragged width); never shrinks with t)
+- line 53: Header search (`clamp(64, header content width − 320, 244)`; content width )
+- line 54: Header toolbar buttons (Threads, notifications, pins, member list: all four stay at )
+- line 55: Channel title (`titleWrapper_` is flex-shrink 0: the title keeps its full w)
+- line 56: Composer buttons (`channelTextArea_` ≥ 450 px: gift, GIF, sticker, emoji, apps)
+- line 57: Server rail badges (Icon 40 px; `upperBadge_` 16 px at (24, 0) (icon choice: win)
+- line 74: Groups and counts (hoisted roles in server order, then "Hors ligne — 25")
+- line 75: Offline group (present below the role groups for this guild size)
+- line 76: Owner crown (no `ownerIcon_` when the owner sits in a hoisted role group;) (dump, not measurable)
+- line 77: List per channel (Live 2026-11-24, guild PGE (44 members), `💬┆discussion`: Act)
+- line 80: Activity section (Live 2026-11-24 (wt/sweep): the section only exists when at )
+- line 81: Activity card timer (entry with trait 3 `is_live: true`: green timer = now − `sta)
+- line 99: `--space-xxs…xxl` (4 6 10 12 16 20 26 / 4 8 12 16 20 24 32 / 4 10 16 20 24 30 4)
+- line 100: Header section (padding-left 12 / 16 / 20 (`--space-md`), height 49)
+- line 101: Header toolbar (gap and padding-left 6 / 8 / 10 (`--space-xs`); buttons 32, )
+- line 102: Header search (244 × 28 / 32 / 32)
+- line 103: Guild rail (64 / 72 / 80 (40 + 2 × `--space-md`); the channel list widen)
+- line 104: Message row (group start) (padding 2 20 2 64 / 2 24 2 72 / 2 30 2 80 (`--space-xl`, 40 )
+- line 105: Avatar (40, margin-top 2)
+- line 106: Username / content (16 / 22) (dump, not measurable)
+- line 107: Cozy timestamp (12 / 22)
+- line 108: Composer (text area 56 tall, margin-bottom 6 / 8 / 10 (`--space-xs`), )
+- line 110: Member row (44 tall, padding 1 0, ml 8, width list − 16; child padding-l)
+- line 111: Channel list rows (category row padding-top 8 compact, 16 otherwise; channel na)
+- line 112: Compact message display (CSS (`738015`, `419070`): `--custom-message-margin-compact-i)
+- line 126: DM profile panel (`9fbf85fbb6aa2c59.js` `l1()`: `useState(window.innerWidth>=1)
+- line 127: Friends: Active Now column (`599618.*.css` `@media (max-width:1200px){.nowPlayingColumn_)
+- line 128: Friends: invite toolbar (new group DM) (same file, `@media (max-width:940px){.inviteToolbar_zrUwGA{d)
+- line 129: Title bar title (`761444.*.css` `.title_LnjVAX{display:inline-flex;gap:var(--)
+- line 130: Member list (no width media query in the chat layout (the only `membersWr)
+- line 131: Channel drawer (none in the client)
+- line 132: Window minimum (`core.asar`: 940 × 500 DIP, default 1280 × 720)
+- line 133: Call PiP (live 2026-11-25: `[class*=pictureInPicture_]` stays empty fo)
+- line 134: Title vs title-bar buttons (`Emulation.setDeviceMetricsOverride` 588 / 783 DIP at zoom 1)
+- line 135: Message header (name, tags and time are inline in `.header_`, so the time wr)
+- line 149: Search vs thread (`ChannelSectionStore.getSection` (`web.b63d846b329d6470.js`))
+- line 150: Opening a thread during a search (`SIDEBAR_VIEW_CHANNEL` sets the search flag to false)
+- line 151: Search results width (`.searchResultsWrap_QHVbp3{flex:0 0 auto;width:418px;border-)
+- line 152: Thread sidebar width (`ChannelChatResizableSidebar` (`1c44b4290d7ddc85.js`): `minW)
+- line 153: Floating thread (`maxWidth <= minWidth` (`743898`) → `floating_FrbQJp`: absol)
+- line 154: Thread resize handle (`resizeHandle_FrbQJp{cursor:ew-resize;inset-block:0;inset-in)
+- line 155: Search across channel switches (`ChannelSectionStore`: `CHANNEL_SELECT` does not touch the s)
+- line 156: Escape with a thread behind the search (one Escape clears the search (`SEARCH_MESSAGES_CLEAR`), the )
+- line 157: Narrow window with results (`.searchResultsWrap_` is `flex:0 0 auto;width:418px` with no)
+- line 158: Header button tooltips (`Tooltip` `defaultProps.hideOnClick:!0` (`web.b63d846b329d64)
+- line 177: Window minimum (`core.asar`: 940 × 500 DIP)
+- line 178: User settings modal (`409495.*.css` `.modal__F9ieB`: `--custom-viewport-padding: )
+- line 179: Responsive density (proto `ui_density` 1 COMPACT, 2 COZY, 3 RESPONSIVE, 4 DEFAUL)
+- line 180: Shop header search (`6b4565136c5e825f.js` `em`: `ResizeObserver` on the header b)
+- line 181: Shop filter bar (same chunk `nI` / `n_` / `ni`: `isSmallScreen = innerWidth <)
+- line 184: Profile modal v2 (`f4f30bf79660bbe0.css` `.root_ZhNJfE`: 100vw × 100vh below 9)
+- line 185: Friends (Active Now hidden ≤ 1200, invite toolbar hidden ≤ 940)
+- line 186: DM profile panel (`innerWidth >= 1132`)
+- line 187: Chat column (composer buttons at 450, header search clamp, member list ne)
