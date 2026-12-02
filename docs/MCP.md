@@ -95,6 +95,7 @@ Coordinates are logical window pixels after page zoom. Elements are addressed by
 What they return:
 
 - `ui_tree`: `zoom` and `elements`, each with `id`, `role`, `text` and `bounds` `[x, y, w, h]`. With `accessibility: true`, the AccessKit tree too, when an assistive technology made it available.
+  - Tagged nodes (everything except `window`, the four lists and their `name#ix` rows, and `settings`) also carry `style`: `background`, `color` (`rgb(r, g, b)` or `rgba(r, g, b, a)`, the same format as a computed style in the reference dumps), `font_size` and `radius` (`"16px"`), `font_weight` (number), `font_family` and `opacity`. `color`, `font_*` are the text style the node's children inherit; `background`, `radius` and `opacity` are the base style set on the node itself, so hover and active states are not reflected. A field is `null` when the node does not set it.
 - Pointer tools return the point they used. `drag` returns `from` and `to`.
 - `state`: route, screen, account, guild and channel, open menus and modal, focus, composer text, version, fps and frame time over the last 2 s, RSS in MB.
 - `screenshot`: an image block plus `width`, `height` and `scale`.
@@ -130,3 +131,31 @@ The script prints `PHX_MCP_TARGET=<socket>` and a `stop:` line. What it does:
 - refuses to start with `PHX_QA_REAL=1` or `PHOENIX_MOCK` other than `1`. `automation_host` refuses the same thing on its side whenever `PHX_AUTOMATION_ADDR` is set, so a private instance never reaches the real account.
 
 Point the bridge at it with `PHX_MCP_TARGET=<socket>` (in the MCP client config, or in the environment of `phoenix-mcp call ...`). An optional first argument gives the instance id, `$$` by default. When you are done, run `"$(dirname "$PHX_MCP_TARGET")/stop.sh"`: it kills the host and its Xvfb and removes the directory.
+
+## ui_tree nodes
+
+Nodes are recorded during paint through `phoenix_ui_kit::tag::Tag` (`tag`, `node`, `node_opt`). When automation is off, a node costs one flag check and its id closure never runs (`id_for` and `seq` return `None`). Ids are stable across frames: they come from the element id or from a slug of the visible label (`tag::slug`: lowercase, runs of non-alphanumerics become `-`). Elements without a natural key use a per-frame sequence in paint order (`seq`, for example `guild-separator-2`).
+
+| id | role | where |
+|---|---|---|
+| `button-<element id>` | `button` | every `controls::button`, `button_sm`, `button_icon` |
+| `switch-<element id>` | `switch` / `switch-on` | `controls::switch` |
+| `checkbox-<element id>`, `radio-<element id>` | `checkbox(-on)`, `radio(-on)` | `controls::checkbox_option`, `radio_option` |
+| `field-<element id>` | `field` | `controls::select_field` |
+| `setting-row-<slug>`, `setting-row-<slug>-title` | `setting-row`, `title` | `controls::control_item`, settings `session_row` |
+| `heading-<slug>` | `heading` | `controls::section_title` |
+| `settings-header-<slug>`, `settings-header-<slug>-title` | `header`, `heading` | settings `cat_header` |
+| `settings-group-<slug>`, `settings-group-<slug>-title` | `group`, `heading` | settings `group` |
+| `settings-separator-N`, `channel-settings-separator-N` | `separator` | user settings and server or channel settings dividers |
+| `menu-item-<menu>-<ix>` | `menuitem` | context menu rows (text = label) |
+| `menu-separator-<menu>-<ix>` | `separator` | context menu separators |
+| `avatar-<user id>`, `avatar-<user id>-status` | `avatar`, `badge` | `avatar::avatar_with_status*` (member list, DMs, user panel, profiles, voice rows) |
+| `profile-tab-<n>` | `tab` / `tab-selected` | profile modal tabs |
+| `modal-<slug of title>` (`modal-bare` without one), `modal-title-<slug>`, `modal-close` | `card`, `heading`, `button` | modal cards (`phoenix-modals-ui::card`) |
+| `guild-card-N`, `guild-separator-N` | `card`, `separator` | server pages (`phoenix-server-pages-ui`) |
+| `inbox-title`, `inbox-tab-<tab>` (`inbox-tab-mentions`…), `inbox-channel-head-<channel>` | `heading`, `tab(-selected)`, `header` | inbox popout |
+| `call-<button id>`, `call-tray-<id>`, `call-section-N`, `call-tile-<user>-<stream>` | `button(-on)`, `button`, `card`, `card` | call view controls and tiles |
+| `report-row-<slug of element id>`, `report-check-<ix>` | `menuitem`, `checkbox(-on)` | report modal |
+
+Older tags (`chat-messages-*`, `message-*`, `channels___*`, `guildsnav___*`, `hdr-*`, popouts) keep their ids and now carry `style` too.
+
