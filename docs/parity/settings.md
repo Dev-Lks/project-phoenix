@@ -56,18 +56,18 @@ Dump `vanilla-settings-profile-editor` (+ `-scrolled`, `-switcher`), 2026-11-23,
 
 | element | dump node | property | CSS value | our code | status |
 |---|---|---|---|---|---|
-| layer / root | #3153 `layer_C_WHpX`, #3161 `layoutContainer_s3DB6Y` | layout | 1184 wide, 48 each side, full height | `render` max_w 1184 mx 48 | ✅ |
-| styles panel | #3170 `panel_BfN7RR editingPanel_` | box | 242 wide, padding-top 32, --background-base-lowest, 1px --border-subtle left/right | `styles_panel` | ✅ |
+| layer / root | #3153 `layer_C_WHpX`, #3161 `layoutContainer_s3DB6Y` | layout | 1184 wide, 48 each side, full height | `render` max_w 1184 mx 48 | ✅ measured 2026-12-02: live CDP profile editor (1280x700 @1.5, Midnight both sides): card and styles panel land on the same x (card 338, group labels 66) as the client |
+| styles panel | #3170 `panel_BfN7RR editingPanel_` | box | 242 wide, padding-top 32, --background-base-lowest, 1px --border-subtle left/right | `styles_panel` | ⚠ measured 2026-12-02: live CDP profile editor: geometry matches (labels at x 66, y 100 vs 100.7), panel background rgb(18,18,19) vs client rgb(26,26,29) and right column rgb(0,0,0) vs rgb(18,18,19) |
 | profile switcher | #3178 `header_cuaHiV`, #3185 `selectButton_VrghH6` | header | padding 4 8, border-bottom; button padding 8 4 4 8, r8, 16/20 500 | `styles_panel` header | ✅ |
 | switcher popout | `-switcher` dump | rows | main profile (Discord glyph + check) then one row per server with the per-server name | `switcher` (painted by `render` so it overflows the panel) | ✅ structure; ✅ box: #3188 `selectDropdown_vWC4bk` 264x221 at panel (9,80), --background-surface-higher, 1px --border-subtle, r8, shadow 0 2 8 --opacity-black-16; #3189 listbox p4; #3193 `listBoxItem_` r4 hover --background-mod-normal, 40 single / 44 two-line rows; `guildOptionRow_` p 4 4 4 8, leading 32 (ml -8), check 20 + 4 inline. Offscreen `PHX_SWITCHER=1`: popout bg box 57..320 x 80..301 = dump (colour differs only by theme: dump is midnight) |
-| groups | #3189 `content_UqVm6V`, #3192 `group_Z5MObs` | spacing | padding 16, gap 24, label h3 14/18 500 --text-strong, gap 8 | `group_label` / `content` | ✅ |
+| groups | #3189 `content_UqVm6V`, #3192 `group_Z5MObs` | spacing | padding 16, gap 24, label h3 14/18 500 --text-strong, gap 8 | `group_label` / `content` | ✅ measured 2026-12-02: live CDP profile editor: group label at (66, 100.7) vs (66, 100), text rgb(220,220,223) on both |
 | tiles | #3195/#3231 `tile_HhFoZE` | box | bar 208x42, square 100x100, gap 8, r8, --background-mod-subtle | `tile` | ✅ |
 | theme tile | #3281 `gradient_Z2TFt5`, #3284 `swatchInner_` | swatches | two 24px swatches, 2px white border, r8, on a primary→accent gradient | `theme_tile` | ✅ |
-| card | #3330 `profile_s3DB6Y` | box | 400 wide, r 16 16 0 0, banner 140, avatar 120 at (32,80) | `card` | ✅ |
+| card | #3330 `profile_s3DB6Y` | box | 400 wide, r 16 16 0 0, banner 140, avatar 120 at (32,80) | `card` | ✅ measured 2026-12-02: live CDP profile editor: card at (338, 80), 400 wide on both sides |
 | card body | #3373 `profileBody_` | spacing | padding 4 24 32 32, gap 24; name 24/32 600; username 14/18 + 4px dot + pronouns | `card` body | ✅ |
 | inline fields | #3383/#3405/#3443 `container_CJLDJI` / `editable_IEutSJ` | editing | display name, pronouns, bio edited in place on the card | `inline_field` + Input/Textarea | ✅ |
-| tabs | #3479 `tabBarItem_y4ZEM5` | layout | Board / Activity / Wishlist, padding-bottom 16, 30 apart; "Your widgets" 14/18 600 + "Add widget" | `tabs` | ✅ structure, ✅ widget cards from CSS (`widgetContainer_zEJODa`, see *app widget* row; contents are user data) |
-| close | #3164 `modalHeaderButtons_` | box | 31px secondary button, top 40, right 8 | `close` | ✅ |
+| tabs | #3479 `tabBarItem_y4ZEM5` | layout | Board / Activity / Wishlist, padding-bottom 16, 30 apart; "Your widgets" 14/18 600 + "Add widget" | `tabs` | ⚠ measured 2026-12-02: live CDP profile editor: labels at (770.7, 102) vs (770, 102), colours identical (220/150), selected underline 1.3 px lower (130 vs 128.7) |
+| close | #3164 `modalHeaderButtons_` | box | 31px secondary button, top 40, right 8 | `close` | ⚠ measured 2026-12-02: live CDP profile editor: icon 2 px higher (49.3 vs 51.3) and 1.3 px left (1202.7 vs 1204) |
 | unsaved bar | #3327 `profileCardToastContainer_` | content | not dumped (typing into a field is a real edit, skipped as unsafe); reproduced from CSS: `profileCardToastContainer_s3DB6Y` left --custom-modal-v2-padding 48, top 48 + max(system bar 0, private banner 0) + --space-8 = 56, width --custom-modal-v2-profile-width 400, z 7; toast `container_aTnRjo` --background-surface-highest, 1px --border-subtle, --radius-sm 8, padding 10 / 16 10, `actions_aTnRjo` gap 10, `message_aTnRjo` --text-default ellipsis, `resetButton_` padding-inline 0 | `unsaved_bar` | ✅ from CSS (offscreen `dirty`) |
 | Nitro locks | n/a (account has Nitro) | locked tiles | `tile_HhFoZE` has no lock badge in the CSS: Nitro-only groups carry the Nitro glyph on the label, `disabled_HhFoZE` opacity .5 (content .6); `tileInner_:after` inset 1px --border-muted. Collectible tiles (nameplate, decoration, effect, frame) stay enabled (shop items) | `tile(…, locked)` on name style + banner, theme tile .5 | ✅ from CSS (mock `PHX_NO_PREMIUM=1`) |
 
@@ -262,7 +262,7 @@ Client: the user's running Discord, settings opened over the current route with 
 
 | element | client source | fix | status |
 |---|---|---|---|
-| category title → first row | `stack_TWWX0S` header (h2 32 + pb 24), 1px spacer, rows stack; first `baseSettingWrapper` label at title+67 on every page | title block pb 15 (+ column gap 10 + 1) | ✅ (was +76) |
+| category title → first row | `stack_TWWX0S` header (h2 32 + pb 24), 1px spacer, rows stack; first `baseSettingWrapper` label at title+67 on every page | title block pb 15 (+ column gap 10 + 1) | ⚠ measured 2026-12-02: live CDP, 18 pages: first row label 62 px under the title top vs 57.3 in the client (+4.7; Données +3.4, Développeur +6.7 from the 3rd row) |
 | page lead | `body-sm/normal` 4px under the title, header pb 24 + 1px before the rows | lead mt -21, pb 15 | ✅ |
 | switch rows | `.baseSettingWrapper_4Z2WJy{min-height:48px}`, padding 10 0, rows 58px apart | `item_ex` top rows min-h 48 | ✅ (was 54px apart) |
 | sidebar label | `Cz07t8` « Permissions de messagerie » | discord.yml mapping (was `+o1pDZ` « Contenu et social ») | ✅ |
@@ -447,3 +447,21 @@ Phoenix demo instance (int-bin `cad54fe4`, window 1280×800, English locale) aga
 | 14b Connected Apps | Nitro Rewards header | 39 below the last button row | 10 below | 29 | ⚠ the section gap before Nitro Rewards is 29 px short |
 | 14b Connected Apps | Nitro Rewards card | 44 under header, h 121, CTA 45 from top, right 1090 | 44.5, 120, 44.5, 1089 | ≤ 1 | ✅ measured against reference dump |
 | 15 Developer | switches | 164 / 254 | 163 / 253 | 1 | ✅ measured against reference dump (Phoenix adds "Allow protected actions") |
+
+## Live CDP pass, read-only (2026-12-02, wt/live-a)
+
+Client: the user's Discord, settings opened from the user panel cog over the current route, pages switched from the sidebar, closed with Escape; window 1280x700 @1.5, Midnight theme. Phoenix: private offscreen `automation_host` (demo data) at the same size, switched to Midnight. Text bands, x offsets and colours read from both screenshots (private, `compare/live-0212-a`). Text colours match on every page (titles and row labels rgb(220,220,223), content header rgb(212,213,216)), so only geometry is off.
+
+| element | client | Phoenix | status |
+|---|---|---|---|
+| sidebar width | content header text at x 322 (sidebar 264.6 wide, `contentHeader_3Rvb29` at 304.6) | x 310.7 (content at 293.3) | ⚠ measured 2026-12-02: live CDP settings, sidebar 11.3 px narrower on all 18 pages |
+| sidebar item | `item_xyJHva` 36 high, 40 pitch (Compte 181, sub-items 36 pitch) | tabs 40 high, 44 pitch (ui_tree) | ⚠ measured 2026-12-02: live CDP settings, +4 px per item |
+| content column | titles and rows at x 425 | x 419.3 | ⚠ measured 2026-12-02: live CDP settings, 5.7 px left (follows the sidebar width) |
+| text colours | title, row label, header | same values | ✅ measured 2026-12-02: live CDP settings (Midnight on both sides) |
+| Compte rows | `baseControlItem_FiiQ6I` 63.3 high, labels 71.3 apart | 73.7 apart | ⚠ measured 2026-12-02: live CDP Compte, +2.4 px per row |
+| Facturation | « Modes de paiement » + country lead at +30, payment rows | no lead, no payment row in the demo | ⚠ measured 2026-12-02: live CDP Facturation, title matches (160), rest not comparable on demo data |
+| Nitro / Inventaire des cadeaux | hero at y 184 / title + code field | hero at 195.3 / hero only | ⚠ measured 2026-12-02: live CDP, Nitro hero 11.3 px lower |
+
+Note: the 2 Dec dump pass above (nav items 40 high, content at x 418) used the older `vanilla-settings-*` dumps; the live client of 2 Dec measures 36-high items and a 264.6 wide sidebar, so the live rows take precedence.
+
+The pass on Apparence or Voix & Vidéo logged one `PATCH /users/@me/settings-proto/1` (same as the 25/11 note above); do not reopen those pages over CDP.
