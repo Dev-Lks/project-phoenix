@@ -27,10 +27,12 @@ phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-settings-ui = { path = "../phoenix-settings-ui" }
 phoenix-shop-ui = { path = "../phoenix-shop-ui" }
+phoenix-shell-ui = { path = "../phoenix-shell-ui" }
 phoenix-server-pages-ui = { path = "../phoenix-server-pages-ui" }
 phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }
+phoenix-voice-ui = { path = "../phoenix-voice-ui" }
 
 [dev-dependencies]
 png = "0.18"

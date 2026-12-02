@@ -136,6 +136,7 @@ graph BT
   phoenix_members_ui --> phoenix_ui_kit
   phoenix_menus_ui --> phoenix_api
   phoenix_menus_ui --> phoenix_backend
+  phoenix_menus_ui --> phoenix_base
   phoenix_menus_ui --> phoenix_chat_ui
   phoenix_menus_ui --> phoenix_forum_ui
   phoenix_menus_ui --> phoenix_home_ui
@@ -218,9 +219,12 @@ graph BT
   phoenix_profile_ui --> phoenix_model
   phoenix_profile_ui --> phoenix_server_pages_ui
   phoenix_profile_ui --> phoenix_settings_ui
+  phoenix_profile_ui --> phoenix_shell_ui
+  phoenix_profile_ui --> phoenix_shop_ui
   phoenix_profile_ui --> phoenix_text
   phoenix_profile_ui --> phoenix_theme
   phoenix_profile_ui --> phoenix_ui_kit
+  phoenix_profile_ui --> phoenix_voice_ui
   phoenix_search_ui --> phoenix_api
   phoenix_search_ui --> phoenix_backend
   phoenix_search_ui --> phoenix_host
@@ -359,7 +363,7 @@ About 1,111 lines.
 
 `paths.rs`, `logging.rs`, `perf.rs`, `memory.rs`, `idle.rs`, `prefs.rs`, `discord_cache.rs` (finds the local Discord install and cache).
 
-Depends on: `phoenix-api`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-base/README.md)
+Depends on: `phoenix-api`. Used by: `phoenix-app`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-menus-ui`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-base/README.md)
 
 ### `phoenix-i18n`
 
@@ -413,11 +417,11 @@ Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `pho
 
 The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum, state slices kept by the app, pure reducers, and the shared data types used as component props.
 
-About 8,328 lines.
+About 8,331 lines.
 
 **Contents**
 
-`backend.rs` (`Backend`, `AppEvent`, `EventSink`), `state/` (compose, side, lists, selection, voice and view slices, plus the `Slices` trait that UI crates read them through instead of one host method per field), `reducers/` (channel order, pins, unread, parse), `types/` (settings, sessions, billing, profile editor, voice, polls…), `perms.rs`, `reminders.rs`, `slash.rs`, `builtin_commands.rs` (built-in slash commands: list, option readers, text rewrites; the permission context is built by the app), `guard.rs`, `sidebar_rules.rs` (hide muted channels: which category headers stay, moved from phoenix-discord and re-exported there).
+`backend.rs` (`Backend`, `AppEvent`, `EventSink`), `state/` (compose, side, lists, selection, voice and view slices, plus the `Slices` trait that UI crates read them through instead of one host method per field: sel, vc, view, my_id, sidebar_lists), `reducers/` (channel order, pins, unread, parse), `types/` (settings, sessions, billing, profile editor, voice, polls…), `perms.rs`, `reminders.rs`, `slash.rs`, `builtin_commands.rs` (built-in slash commands: list, option readers, text rewrites; the permission context is built by the app), `guard.rs`, `sidebar_rules.rs` (hide muted channels: which category headers stay, moved from phoenix-discord and re-exported there).
 
 Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`. Used by: `phoenix-actions`, `phoenix-app`, `phoenix-chat-ui`, `phoenix-desktop`, `phoenix-discord`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-members-ui`, `phoenix-menus-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shop-ui`, `phoenix-voice-session`, `phoenix-voice-ui`. [README](../crates/phoenix-backend/README.md)
 
@@ -585,7 +589,7 @@ About 1,524 lines.
 - `easter`: the keyboard shortcuts easter eggs (lo-fi loop on Ctrl+Alt+Shift+W, arrow keys with their sounds, the raging demon combo with its rays and screen shake). `on_key<H: EasterHost>` and `render_demon<H: EasterHost>`; the host says whether the shortcuts help is open and closes it.
 - `frame`: the order of the per-frame sync run at the start of every root render, through `FrameHost`.
 
-Depends on: `phoenix-base`, `phoenix-desktop`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-members-ui`, `phoenix-settings-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-shell-ui/README.md)
+Depends on: `phoenix-base`, `phoenix-desktop`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-members-ui`, `phoenix-profile-ui`, `phoenix-settings-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-shell-ui/README.md)
 
 ### `phoenix-members-ui`
 
@@ -606,11 +610,12 @@ Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, 
 
 User settings pages built on `AppHost`: devices, sessions, billing, boosts, subscriptions, games, platforms, profile activity, rewards, plus the settings state and shared widgets.
 
-About 10,269 lines.
+About 10,468 lines.
 
 **Contents**
 
 `state.rs` (`SettingsState`, `Prefs`), `widgets.rs`, `dropdown.rs`, `editor.rs`, `voice_video.rs` (noise suppression modes, camera list, video backgrounds), `voice_page.rs` (the Voice and Video page behind the `VoicePageHost` trait: device selects, volume sliders, mic test, sensitivity, push-to-talk, input profile, camera preview, backgrounds, stream attenuation; the app keeps the block table, the entrance sound and the camera picker), one file per page. `billing_view.rs` renders the billing page (`Billing::<H>::PAGE`); `appearance.rs` holds the client theme resolution (`client_source`, `client_preset`, `effective_theme`), the theme banner, the limited theme with its countdown, the Nitro color themes and the Nitro app icon picker. `keybinds_view.rs` renders the custom keybinds editor behind the `KeybindsHost` trait (recording, push-to-talk labels, the portal notices and the voice channel picker); `system_view.rs` holds the hardware acceleration banner, the language picker, the connection tiles, the accessibility preview and `slider_row`. `gift.rs` renders the gift inventory blocks (Nitro gift promo, code redeem, gift badges, purchased gifts) and the subscriptions page (cards, payment section, squad card, credits). `nested.rs` renders the nested account pages (devices, account standing, two-factor setup with security keys, Family Center) behind the `NestedHost` trait, and keeps the account standing fetch. `view.rs` renders the settings frame behind the `SettingsViewHost` trait (sidebar with search and sub-sections, footer, content header, logout, hardware acceleration and changelog modals, sliders, theme cards, the devices page); the app keeps the page dispatch. `my_account.rs` renders the My Account page behind the `MyAccountHost` trait (info, security, standing, Family Center and removal rows); the app maps `AccountEdit` to its account edit flows and runs the removal checks. `pages.rs` holds the block tables of the remaining pages (data, appearance, accessibility, system and keybinds, language, activity, connections, developer, profiles, games, Nitro, boost, gifts, billing, voice sounds) as `Pages::<H>` constants behind the `PagesHost` trait; the app supplies the clips and overlay tables, connections, authorized apps and the update modal. `platforms.rs` maps connection tiles to their connect flow (`platform_kind`, `authorize_path`). `connections.rs` holds the linked accounts list, its fetch and the connect flow; `authorized_apps.rs` the authorized apps page with its deauthorize confirm; `account_view.rs` the My Account rows (masked values, reveal button, account standing, team ownership check). `blocks::save` applies a synced settings patch and rolls it back on error.
+- `voice_sounds`: soundboard volume, entrance sound pickers and camera select of the Voice & Video page, generic over `VoicePageHost`.
 
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-desktop`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-profile-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-settings-ui/README.md)
 
@@ -631,7 +636,7 @@ Depends on: `phoenix-actions`, `phoenix-api`, `phoenix-backend`, `phoenix-base`,
 
 Home views: friends, DM home, shop, quests, Nitro, discovery. It holds the navigation state and saved navigation prefs, the whole friends page (header, tabs, list, rows, empty states, Add Friend panel, Active Now column), the message requests page, the channel topic popout, the Nitro page, the discovery page (generic over `DiscoveryHost`), the app launcher views and the Add a Server modal. phoenix-app keeps the glue (`ui/home/home_host.rs`, prefs file path, `PhoenixApp` navigation methods).
 
-About 6,921 lines.
+About 7,040 lines.
 
 **Contents**
 
@@ -646,18 +651,21 @@ About 6,921 lines.
 - `nitro/`, `requests/`, `add_friend.rs`, `app_launcher*.rs`.
 - `discovery.rs` (parsing and layout math), `discovery_view.rs` (stateless pieces), `discovery_page.rs` (server and app directory pages).
 
+- `nav.rs`: overlay resets, folder toggles, saved navigation prefs and DM ordering on `NavState`.
+
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-menus-ui`, `phoenix-nav-ui`, `phoenix-server-pages-ui`. [README](../crates/phoenix-home-ui/README.md)
 
 ### `phoenix-login-ui`
 
 Login, MFA, suspension and appeal screens. For now it holds the login texts; the screens are still in phoenix-app.
 
-About 2,255 lines.
+About 2,551 lines.
 
 **Contents**
 
 `text.rs`.
 - `state::qr_matrix`: draws the remote auth QR code at level M like the client.
+- `gate_flow.rs`: phone authorization and suspended account flows (code entry, hub loading, appeal steps), generic over `LoginHost`.
 
 Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-login-ui/README.md)
 
@@ -683,7 +691,7 @@ Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-media`, 
 
 Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search, picker preferences and the soundboard popout.
 
-About 3,811 lines.
+About 3,810 lines.
 
 **Contents**
 
@@ -719,13 +727,13 @@ About 5,928 lines.
 - `quest_modals.rs`: the quest video modal and the disclosure modal.
 - `QuestHost: ShopHost` in `host.rs`: guarded quest writes, quest menus, the orbs shop route, the verified badge and the viewport height.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-menus-ui`. [README](../crates/phoenix-shop-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-menus-ui`, `phoenix-profile-ui`. [README](../crates/phoenix-shop-ui/README.md)
 
 ### `phoenix-voice-ui`
 
 Voice and call UI components: call view layout, call toasts, activities, Go Live, voice effects and the voice panel pieces (icons, layout box, speaking rings, connection and privacy popout bodies).
 
-About 12,159 lines.
+About 12,156 lines.
 
 **Contents**
 
@@ -757,13 +765,13 @@ About 12,159 lines.
 
 `call_toasts_view.rs` renders the chat toasts of a call (one line previews, stickers, reply placeholders and their trailing icons) over `H: ToastHost`, implemented by `PhoenixApp` in `ui/call_toasts.rs`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-desktop`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-chat-ui`. [README](../crates/phoenix-voice-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-desktop`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-profile-ui`. [README](../crates/phoenix-voice-ui/README.md)
 
 ### `phoenix-chat-ui`
 
 Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, composer pieces, skeletons, the chat state and the unread and mention pills of the channel list (`channel_unread_bar.rs`, generic over `host::UnreadBarHost`).
 
-About 34,697 lines.
+About 35,034 lines.
 
 **Contents**
 
@@ -790,6 +798,7 @@ About 34,697 lines.
 - `system_view::SysHost: AppHost` renders every system message line: joins with the wave button, pins, calls, threads, poll results and the generic types (author chip, links, bot tag). The app only supplies the context, thread lookup and navigation hooks.
 - `components_view::ComponentsHost: ChatHost` renders interactive message components (action rows, buttons, select menus, sections, containers, thumbnails, galleries, files) with `render` and `render_static`. The host supplies the component store, markdown, select state, mosaic grid and the interaction requests.
 - `poll_view` renders message polls (answers, results, vote buttons) through the same `ComponentsHost`.
+- `components_state` holds the select menu, poll tick and auto option logic shared by the component and poll views.
 - `interaction_modal` holds the bot modal window (`Field`, `ModalView`, `build_modal`, `collect_fields`, `modal_el`), also driven by `ComponentsHost`; the app only sends the submit request.
 - `popout_host::PopoutHost: AppHost` lets the emoji and sticker popouts lurk or open a guild, open the Nitro upsell, load sticker packs and open the sticker picker.
 - `burst_tip::BurstTipHost: PopoutHost` backs the hover card of reaction and burst reaction pills (reactor names cache, delays, Nitro footer). The app implements it in `ui/chat/burst_tip.rs`.
@@ -833,7 +842,7 @@ Depends on: `phoenix-actions`, `phoenix-api`, `phoenix-backend`, `phoenix-base`,
 
 Navigation pieces: guild rail and channel list drag and drop, guild badges.
 
-About 6,699 lines.
+About 6,686 lines.
 
 **Contents**
 
@@ -869,7 +878,7 @@ Depends on: `phoenix-base`, `phoenix-chat-ui`, `phoenix-i18n`, `phoenix-text`. U
 
 Context menus and member list pieces that do not need `PhoenixApp`.
 
-About 2,171 lines.
+About 2,392 lines.
 
 **Contents**
 
@@ -881,10 +890,10 @@ About 2,171 lines.
 - `extra_view.rs`: textarea and spellcheck menu, search result menu, quest menus and security key menu, generic over `ExtraMenusHost: MenusHost`.
 - `extra_state.rs`: open state and `Target` of the extra menus, anchored placement, relationship and security key confirmations, image copy and save-as downloads (default methods of `MenusHost` and `ExtraMenusHost`).
 - `nav_view.rs`: nav menu target and open state, bell toggles, mute and notification level items, forum post and server flag checks, generic over `NavMenusHost`.
-- `nav_build.rs`: full nav context menus (channel, DM, category, server, folder, bells, voice header) and the server dropdown, generic over `NavBuildHost` (on top of `NavMenusHost`, `MenusHost` and `NavAccess`).
+- `nav_build.rs`: full nav context menus (channel, DM, category, server, folder, bells, voice header) and the server dropdown, generic over `NavBuildHost` (on top of `NavMenusHost`, `MenusHost` and `UiSlices`).
 - Tags, activity summaries, group titles and row dimming live in `phoenix-members-ui`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-nav-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-menus-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-nav-ui`, `phoenix-shop-ui`, `phoenix-spell`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-menus-ui/README.md)
 
 ### `phoenix-server-pages-ui`
 
@@ -898,20 +907,21 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-home-u
 
 Profile popouts, panels and editor pieces: bio, notes, games, profile backgrounds and effects.
 
-About 9,036 lines.
+About 9,919 lines.
 
 **Contents**
 
 `app_directory.rs` (App Directory profile page: parsing of the directory JSON, permission order and labels, banner, carousel, overview, commands, data access, similar apps, generic over `AppProfileHost`), `bio.rs`, `note.rs`, `games.rs`, `profile_bg.rs`, `fx.rs`, `toolbar.rs` (custom status bubble, react/reply toolbar and toast, generic over `ToolbarHost`), `voice.rs` (voice channel card, generic over `VoiceCardHost`), `roles.rs` (role pills, role dot, add/remove role buttons, generic over `RolesHost`), `sections.rs` (member since, connections, wishlist and mutual rows, generic over `SectionsHost`), `card.rs` (popout and full profile modal shells, tabs, tab bar and panel scrollers, close and message buttons, generic over `CardHost`), `editor.rs` (profile editor leaves: swatches, colour maths for the themed gradient button, tiles, overlay and section labels, bio link markup, badges row, styles panel slide timing, unsaved changes bar), `editor_view.rs` (profile editor styles panel, scope switcher, preview card, tabs and page or modal layout, generic over `EditorHost`; saving and fetching stay in the app), `game_draft.rs` (new game widget cards in the editor: game search picker, suggestions, widget request body, generic over `EditorHost`), `collectible_picker.rs` (profile editor collectibles picker: decoration, effect, frame and nameplate tiles, the live preview card, apply and cancel, generic over `PickerHost` = `EditorHost + StatusHost`), `status_picker.rs` (account popout menus: status, accounts and Orbs wallet submenus, menu rows and groups, status labels, generic over `StatusHost`; the popout card itself stays in the app).
 - `status_view.rs`: the account popout above the user panel (profile header, status, orbs, accounts and copy rows), generic over `StatusViewHost: StatusHost + HeaderHost + ToolbarHost + ShopHost`.
+- `dm_view.rs`: the DM profile side panel (activity cards, friend and game requests, blocked, private and provisional notices, hidden panel), generic over `DmProfileHost`; profile fetching stays in the app.
 
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-members-ui`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Dev-dependency of: `phoenix-shots`. [README](../crates/phoenix-profile-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-members-ui`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice-ui`. Used by: `phoenix-app`. Dev-dependency of: `phoenix-shots`. [README](../crates/phoenix-profile-ui/README.md)
 
 ### `phoenix-app`
 
 The desktop application and the only binary: `PhoenixApp`, the window, `AppHost` implementation, event handling and render root, plus every UI module not yet moved to a feature crate (see docs/REFACTOR_PLAN.md).
 
-About 31,091 lines.
+About 29,258 lines.
 
 **Contents**
 
