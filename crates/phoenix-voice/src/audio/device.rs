@@ -273,14 +273,10 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
     let cfg: StreamConfig = sc.into();
     let ch = cfg.channels as usize;
     let err = |e| tracing::warn!(error = %e, "audio input stream error");
-    let muted = move || live.as_ref().is_some_and(|l| !l.load(Ordering::SeqCst));
     let stream = match fmt {
         SampleFormat::F32 => dev.build_input_stream(
             cfg,
             move |d: &[f32], _: &_| {
-                if muted() {
-                    return;
-                }
                 let _ = tx.send(convert_channels(d, ch, 1));
             },
             err,
@@ -289,9 +285,6 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
         _ => dev.build_input_stream(
             cfg,
             move |d: &[i16], _: &_| {
-                if muted() {
-                    return;
-                }
                 let f: Vec<f32> = d.iter().map(|s| *s as f32 / 32768.0).collect();
                 let _ = tx.send(convert_channels(&f, ch, 1));
             },
