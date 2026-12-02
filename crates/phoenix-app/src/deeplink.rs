@@ -102,7 +102,7 @@ impl DeepLinkHost for PhoenixApp {
     }
 
     fn jump_to_message(&mut self, channel: Id, message: Id, cx: &mut Context<Self>) {
-        PhoenixApp::jump_to_message(self, channel, message, cx);
+        ChatActionsHost::jump_to_message(self, channel, message, cx);
     }
 
     fn leave_overlays_for_route(&mut self) {
