@@ -445,16 +445,6 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         crate::keybinds::edit(self, keybind, |b| b.channel = Some(channel.0), cx);
     }
 
-    fn set_voice_switch_warn(&mut self, warn: bool, cx: &mut Context<Self>) {
-        crate::ui::settings::update_local(
-            self,
-            |p| {
-                p.ui.insert("vo-switch-warn".into(), u64::from(warn));
-            },
-            cx,
-        );
-    }
-
     fn enter_voice_channel(&mut self, channel: Id, cx: &mut Context<Self>) {
         PhoenixApp::enter_voice_channel(self, channel, cx);
     }
@@ -469,9 +459,5 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
 
     fn open_emoji_field(&mut self, field: phoenix_modals_ui::host::Field, window: &mut Window, cx: &mut Context<Self>) {
         crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::Field(field), window, cx);
-    }
-
-    fn set_guild_privacy(&mut self, guild: Id, key: &'static str, restricted: bool, current: serde_json::Value, cx: &mut Context<Self>) {
-        phoenix_actions::admin::set_guild_privacy(self, guild, key, restricted, current, cx);
     }
 }

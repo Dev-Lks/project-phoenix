@@ -44,7 +44,10 @@ pub trait ModalsHost: AppHost + phoenix_actions::ActionHost + phoenix_host::Shar
     fn create_channel(&mut self, guild: Id, parent: Option<Id>, kind: phoenix_model::ChannelKind, name: String, private: bool, members: Vec<(Id, u8)>, cx: &mut Context<Self>);
     fn save_nickname(&mut self, cx: &mut Context<Self>);
     fn set_keybind_channel(&mut self, keybind: u64, channel: Id, cx: &mut Context<Self>);
-    fn set_voice_switch_warn(&mut self, warn: bool, cx: &mut Context<Self>);
+    fn set_voice_switch_warn(&mut self, warn: bool, cx: &mut Context<Self>) {
+        self.local_prefs_mut().ui.insert("vo-switch-warn".into(), u64::from(warn));
+        self.local_prefs_changed(cx);
+    }
     fn enter_voice_channel(&mut self, channel: Id, cx: &mut Context<Self>);
     fn channel_kind_icon(kind: phoenix_model::ChannelKind) -> phoenix_ui_kit::icon::Icon;
     fn group_avatar(&self, channel: Id, size: f32, ring: gpui::Hsla) -> AnyElement;
@@ -55,5 +58,7 @@ pub trait ModalsHost: AppHost + phoenix_actions::ActionHost + phoenix_host::Shar
     }
     fn open_profile_settings(&mut self, cx: &mut Context<Self>);
     fn open_emoji_field(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>);
-    fn set_guild_privacy(&mut self, guild: Id, key: &'static str, restricted: bool, current: Value, cx: &mut Context<Self>);
+    fn set_guild_privacy(&mut self, guild: Id, key: &'static str, restricted: bool, current: Value, cx: &mut Context<Self>) {
+        phoenix_actions::admin::set_guild_privacy(self, guild, key, restricted, current, cx);
+    }
 }
