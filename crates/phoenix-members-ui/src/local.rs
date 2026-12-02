@@ -28,8 +28,11 @@ pub fn local_rows(roles: &[Role], members: &[Member], users: &HashMap<Id, User>)
         }
         b.sort_by_cached_key(|x| users.get(&members[*x].user).map(|u| u.display_name.to_lowercase()));
         let role = hoisted.get(bi).copied();
-        let header = local_member_header(role, bi > hoisted.len(), b.len());
-        rows.push(MemberRow::Header(header.into()));
+        let count = b.len();
+        rows.push(match role {
+            Some(role) => MemberRow::Header(local_member_header(Some(role), false, count).into()),
+            None => MemberRow::Presence { offline: bi > hoisted.len(), count },
+        });
         rows.extend(b.into_iter().map(MemberRow::Member));
     }
     rows
@@ -74,5 +77,11 @@ mod tests {
             connection: false,
         };
         assert_eq!(local_member_header(Some(&role), false, 2), "Demo Moderators — 2");
+    }
+
+    #[test]
+    fn presence_header_is_translated_when_rendered() {
+        let row = MemberRow::Presence { offline: false, count: 8 };
+        assert_eq!(row.header_text().as_deref(), Some(format!("{} — 8", t!("status.online")).as_str()));
     }
 }

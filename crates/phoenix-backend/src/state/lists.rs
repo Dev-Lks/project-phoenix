@@ -13,7 +13,21 @@ pub enum SidebarRow {
 #[derive(Clone, Debug)]
 pub enum MemberRow {
     Header(SharedString),
+    Presence { offline: bool, count: usize },
     Member(usize),
+}
+
+impl MemberRow {
+    pub fn header_text(&self) -> Option<SharedString> {
+        match self {
+            MemberRow::Header(t) => Some(t.clone()),
+            MemberRow::Presence { offline, count } => {
+                let title = if *offline { phoenix_i18n::t!("status.offline") } else { phoenix_i18n::t!("status.online") };
+                Some(format!("{title} — {count}").into())
+            }
+            MemberRow::Member(_) => None,
+        }
+    }
 }
 
 pub struct ListsSlice {

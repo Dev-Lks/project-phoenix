@@ -25,7 +25,7 @@ impl MembersHost for PhoenixApp {
     }
     fn fallback_row(&self, entity: &Entity<Self>, g: Id, ix: usize) -> AnyElement {
         match self.lists.member_rows.get(ix) {
-            Some(MemberRow::Header(t)) => header(t.clone()),
+            Some(r @ (MemberRow::Header(_) | MemberRow::Presence { .. })) => header(r.header_text().unwrap_or_default()),
             Some(MemberRow::Member(i)) => match self.members.get(&g).and_then(|ms| ms.get(*i)) {
                 Some(mem) => member_row(self, entity, g, mem, None),
                 None => div().into_any_element(),

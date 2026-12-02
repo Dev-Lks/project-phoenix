@@ -28,7 +28,7 @@ impl AutomationHost for PhoenixApp {
                 Some(SidebarRow::StageAudience(_)) | None => ("channel", None),
             }),
             "members" => match below_header(&self.lists.member_rows, ix) {
-                Some(MemberRow::Header(t)) => Some(("header", Some(t.to_string()))),
+                Some(r @ (MemberRow::Header(_) | MemberRow::Presence { .. })) => Some(("header", r.header_text().map(|t| t.to_string()))),
                 _ => None,
             },
             _ => None,
