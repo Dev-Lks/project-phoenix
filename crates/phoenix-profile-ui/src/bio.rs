@@ -152,6 +152,10 @@ pub fn bio(bio: &str, clamp: bool, color: Hsla) -> Div {
         h.finish() >> 16
     };
     let whole = whole_rich(bio, color);
+    if clamp && whole.emoji.is_empty() && !line_ranges(&whole.text).iter().any(|r| paragraph_rtl(&whole.text[r.clone()])) {
+        let len = whole.text.len();
+        return div().w_full().min_w_0().text_size(z(14.)).line_height(z(18.)).text_color(color).line_clamp(3).text_ellipsis().child(text_el(id, &whole, 0..len));
+    }
     let lines = line_ranges(&whole.text);
     let mut col = div().flex().flex_col().min_w_0().text_size(z(14.)).line_height(z(18.)).text_color(color);
     for (n, r) in lines.into_iter().enumerate() {
