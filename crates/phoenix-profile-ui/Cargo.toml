@@ -26,6 +26,7 @@ phoenix-members-ui = { path = "../phoenix-members-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-settings-ui = { path = "../phoenix-settings-ui" }
+phoenix-shop-ui = { path = "../phoenix-shop-ui" }
 phoenix-server-pages-ui = { path = "../phoenix-server-pages-ui" }
 phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }

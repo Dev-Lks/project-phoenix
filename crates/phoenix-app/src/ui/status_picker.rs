@@ -1,21 +1,9 @@
-use crate::theme::z;
-use gpui::{
-    AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, anchored, deferred, div,
-    point, prelude::*, px, svg,
-};
+use gpui::{AnyElement, Context, Window, prelude::*};
 use gpui_component::input::{InputEvent, InputState};
 
-pub use phoenix_profile_ui::status_picker::*;
+pub use phoenix_profile_ui::{status_picker::*, status_view::{StatusViewHost, render}};
 
-use crate::{
-    app::PhoenixApp,
-    model::Presence,
-    theme::{c, generated::idx, tok},
-    ui::{
-        profile::{avatar_block, banner, ensure_avatar_colour, info, name_block, theme_backdrop},
-        status_dot,
-    },
-};
+use crate::{app::PhoenixApp, model::Presence};
 
 impl PhoenixApp {
     pub fn toggle_status_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -57,7 +45,6 @@ impl PhoenixApp {
     }
 }
 
-
 impl StatusHost for PhoenixApp {
     fn set_own_status(&mut self, p: Presence, cx: &mut Context<Self>) {
         self.presence = p;
@@ -96,194 +83,20 @@ impl StatusHost for PhoenixApp {
     }
 }
 
-pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let theme = app.people.profiles.get(&app.me.id).and_then(|p| p.theme);
-    crate::ui::profile_theme::scoped(theme, || render_inner(app, window, cx))
-}
-
-fn render_inner(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let me = app.me.id;
-    ensure_avatar_colour(app, me, cx);
-    let i = info(app, me, None);
-    let theme = i.prof.and_then(|p| p.theme);
-    let surface = tok(idx::BACKGROUND_SURFACE_HIGH);
-    let ring = theme.map(|(p, _)| {
-        let ch = |sh: u32| (((p >> sh) & 0xFF) as f32 * 0.4).round() as u32;
-        (ch(16) << 16) | (ch(8) << 8) | ch(0)
-    });
-    let header = div()
-        .relative()
-        .flex_none()
-        .h(z(151.))
-        .child(banner::<PhoenixApp>(&i, 105., 6.))
-        .child(div().absolute().left(z(8.)).top(z(53.)).child(avatar_block::<PhoenixApp>(&i, 80., 6., ring.unwrap_or(surface))));
-    let bubble = crate::ui::profile_toolbar::status(app, me, None, crate::ui::profile_toolbar::Layout::Popout, theme.is_some(), i.custom.clone(), cx)
-        .map(|s| div().absolute().left(z(105.)).top(z(98.)).child(s));
-
-    let username = app.me.name.to_string();
-    let copy_name = div()
-        .id("acct-copy-username")
-        .size(z(24.))
-        .p(z(4.))
-        .rounded_full()
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .opacity(0.)
-        .group_hover(CARD_GROUP, |s| s.opacity(1.))
-        .on_click(cx.listener(move |_, _, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(username.clone()))))
-        .child(icon("chat/copy"))
-        .into_any_element();
-
-    let dnd = app.presence == Presence::Dnd;
-    let sub_open = status_open();
-    let status_row = pop_row(
-        "acct-status",
-        status_dot(app.presence, 12., c(tok(idx::BACKGROUND_SURFACE_HIGH))).into_any_element(),
-        text(status_label(app.presence)),
-        dnd.then(|| svg().path(crate::icons::path("bell-slash")).size(z(12.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).into_any_element()),
-        true,
-    )
-    .relative()
-    .on_hover(|h, w, _| {
-        if *h {
-            set_sub(true, w)
-        }
-    })
-    .on_click(|_, w, _| set_sub(!phoenix_profile_ui::status_picker::status_open(), w))
-    .when(sub_open, |d| {
-        d.child(deferred(
-            anchored().position_mode(gpui::AnchoredPositionMode::Local).position(point(px(252. + 12.), px(-14.))).snap_to_window().child(status_submenu(app, cx)),
-        ))
-    });
-    let hover_off = |id: &'static str, ic: &str, label: SharedString| {
-        pop_row(id, icon(ic), text(label), None, false).on_hover(|h, w, _| {
-            if *h {
-                set_sub(false, w)
-            }
-        })
-    };
-    let edit = hover_off("acct-edit", "pen", crate::t!("status.edit_profile")).on_click(cx.listener(|a, _, _, cx| {
-        a.people.close_overlays();
-        crate::ui::settings::open(a, cx);
-        if let Some(s) = a.settings.as_mut() {
+impl StatusViewHost for PhoenixApp {
+    fn open_profile_settings(&mut self, cx: &mut Context<Self>) {
+        crate::ui::settings::open(self, cx);
+        if let Some(s) = self.settings.as_mut() {
             s.page = crate::ui::settings::Page::Profiles;
         }
-    }));
-    let badges = hover_off("acct-badges", "ribbon", crate::t!("status.badges"))
-        .on_click(cx.listener(|a, _, _, cx| a.stub(&crate::t!("status.badges"), cx)));
-    let wallet_open = wallet_open();
-    let orbs = crate::ui::shop_page::orbs_balance(app, cx).map(|n| {
-        pop_row("acct-orbs", icon("orbs"), text(crate::t!("quests.orbs", n = n)), None, true)
-            .relative()
-            .on_hover(|h, w, _| {
-                if *h {
-                    set_wallet(true, w)
-                }
-            })
-            .on_click(|_, w, _| set_wallet(!phoenix_profile_ui::status_picker::wallet_open(), w))
-            .when(wallet_open, |d| {
-                d.child(deferred(anchored().position_mode(gpui::AnchoredPositionMode::Local).position(point(px(252. + 12.), px(-16.))).snap_to_window().child(orb_wallet(n, cx))))
-            })
-    });
-    let accounts_open = accounts_open();
-    let switch = pop_row("acct-switch", icon("user-circle"), text(crate::t!("status.switch_accounts")), None, true)
-        .relative()
-        .on_hover(|h, w, _| {
-            if *h {
-                set_accounts_sub(true, w)
-            }
-        })
-        .on_click(cx.listener(|a, _, w, cx| {
-            set_accounts_sub(false, w);
-            a.open_switch_accounts(cx);
-        }))
-        .when(accounts_open, |d| {
-            d.child(deferred(
-                anchored().position_mode(gpui::AnchoredPositionMode::Local).position(point(px(252. + 12.), px(-8.))).snap_to_window().child(accounts_submenu(app, cx)),
-            ))
-        });
-    let my_id = me.0.to_string();
-    let copy = hover_off("acct-copy-id", "id", crate::t!("common.copy_user_id")).on_click(cx.listener(move |a, _, _, cx| {
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(my_id.clone()));
-        a.people.close_overlays();
-        cx.notify();
-    }));
-    let menus = div()
-        .flex()
-        .flex_col()
-        .gap(z(12.))
-        .child(pop_group([edit.into_any_element(), status_row.into_any_element(), badges.into_any_element()].into_iter().chain(orbs.map(IntoElement::into_any_element)).collect()))
-        .child(pop_group(vec![switch.into_any_element(), copy.into_any_element()]));
-
-    let mut body = div()
-        .id("acct-body")
-        .flex_1()
-        .min_h_0()
-        .overflow_y_scroll()
-        .track_scroll(&crate::ui::chat::scrollbar::handle("acct-body"))
-        .pt(z(4.))
-        .pr(z(8.))
-        .pb(z(16.))
-        .pl(z(16.))
-        .flex()
-        .flex_col()
-        .gap(z(12.))
-        .child(div().mb(z(-4.)).child(name_block::<PhoenixApp>(&i, false, Some(copy_name))));
-    if let Some(bio) = i.prof.map(|p| p.bio.clone()).filter(|b| !b.is_empty()) {
-        body = body.child(crate::ui::profile::bio_block::<PhoenixApp>(bio, true, None));
     }
-    if let Some(w) = crate::ui::profile_board::get(app, me, cx).widgets.first() {
-        let col = crate::ui::settings::profile_widgets::WidgetColors {
-            strong: c(tok(idx::TEXT_STRONG)),
-            muted: c(tok(idx::TEXT_MUTED)),
-            card: c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND)),
-            more: false,
-        };
-        body = body.child(crate::ui::settings::profile_widgets::render_compact(w, &col));
-    }
-    if app.presence != Presence::Offline {
-        for a in i.acts {
-            if let Some(b) = crate::ui::profile::activity_block(a, false, false) {
-                body = body.child(div().pb(z(8.)).child(b));
-            }
-        }
-        body = match crate::ui::voice_row::stream_activity_card(app, me, cx.entity(), cx) {
-            Some(card) => body.child(card),
-            None => body.children(crate::ui::voice_row::voice_activity_card(app, me, cx.entity())),
-        };
-    }
-    let body = body.child(menus);
 
-    let max_h = window.viewport_size().height - px(116.);
-    let card = div()
-        .id("status-picker")
-        .group(CARD_GROUP)
-        .relative()
-        .w(z(304.))
-        .max_h(max_h)
-        .p(z(2.))
-        .rounded(z(8.))
-        .overflow_hidden()
-        .when(theme.is_none(), |d| d.bg(c(surface)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))))
-        .when_some(theme, |d, t| d.children(theme_backdrop(t, 0.)))
-        .shadow_lg()
-        .occlude()
-        .child(
-            div()
-                .relative()
-                .max_h(max_h - px(4.))
-                .rounded(z(6.))
-                .overflow_hidden()
-                .when_some(theme, |d, t| d.bg(crate::ui::profile_theme::overlay(t)))
-                .pb(z(4.))
-                .flex()
-                .flex_col()
-                .gap(z(8.))
-                .child(header.children(bubble))
-                .child(crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::Thin).flex_1().min_h_0().child(body).children(crate::ui::chat::scrollbar::bar_for("acct-body", crate::ui::chat::scrollbar::Bar::Thin))),
-        );
+    fn open_status_badges(&mut self, cx: &mut Context<Self>) {
+        self.stub(&crate::t!("status.badges"), cx)
+    }
 
-    div().absolute().left(px(10.)).bottom(px(76.)).child(card).into_any_element()
+    fn own_activity_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let me = self.me.id;
+        crate::ui::voice_row::stream_activity_card(self, me, cx.entity(), cx).or_else(|| crate::ui::voice_row::voice_activity_card(self, me, cx.entity()))
+    }
 }
