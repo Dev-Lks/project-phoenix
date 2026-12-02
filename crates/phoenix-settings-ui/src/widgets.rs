@@ -1,12 +1,16 @@
 use gpui::{AnyElement, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div};
 use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::tag::{Tag as _, id_for, slug};
 
 pub fn text(size: f32, line: f32, weight: FontWeight, color: usize, t: impl Into<SharedString>) -> Div {
     div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(t.into())
 }
 
 pub fn cat_header(title: SharedString, subtitle: Option<AnyElement>, trailing: Option<AnyElement>) -> Div {
+    let nid = id_for(|| format!("settings-header-{}", slug(&title)));
+    let tid = nid.as_ref().map(|n| format!("{n}-title"));
     div()
+        .node_opt("header", nid)
         .pb(z(24.))
         .flex()
         .items_center()
@@ -18,7 +22,7 @@ pub fn cat_header(title: SharedString, subtitle: Option<AnyElement>, trailing: O
                 .flex()
                 .flex_col()
                 .gap(z(4.))
-                .child(text(24., 32., FontWeight::MEDIUM, idx::TEXT_STRONG, title))
+                .child(text(24., 32., FontWeight::MEDIUM, idx::TEXT_STRONG, title).node_opt("heading", tid))
                 .children(subtitle),
         )
         .children(trailing.map(|t| div().flex_none().flex().gap(z(16.)).child(t)))
@@ -53,7 +57,10 @@ pub fn links(t: SharedString, color: usize, size: f32, line: f32) -> AnyElement 
 }
 
 pub fn session_row(icon: &'static str, muted: bool, label: SharedString, sub: Option<SharedString>, desc: AnyElement, trailing: Option<AnyElement>) -> Div {
+    let nid = id_for(|| format!("setting-row-{}", slug(&label)));
+    let tid = nid.as_ref().map(|n| format!("{n}-title"));
     div()
+        .node_opt("setting-row", nid)
         .flex()
         .items_center()
         .gap(z(16.))
@@ -80,7 +87,7 @@ pub fn session_row(icon: &'static str, muted: bool, label: SharedString, sub: Op
                     div()
                         .flex()
                         .gap(z(10.))
-                        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, label))
+                        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, label).node_opt("title", tid))
                         .children(sub.map(|s| {
                             div()
                                 .flex()
@@ -95,12 +102,15 @@ pub fn session_row(icon: &'static str, muted: bool, label: SharedString, sub: Op
 }
 
 pub fn group(title: SharedString, rows: Vec<AnyElement>) -> Div {
+    let nid = id_for(|| format!("settings-group-{}", slug(&title)));
+    let tid = nid.as_ref().map(|n| format!("{n}-title"));
     div()
+        .node_opt("group", nid)
         .py(z(18.))
         .flex()
         .flex_col()
         .gap(z(30.))
-        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_MUTED, title))
+        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_MUTED, title).node_opt("heading", tid))
         .child(div().flex().flex_col().gap(z(30.)).children(rows))
 }
 

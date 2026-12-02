@@ -29,17 +29,35 @@ pub struct Element {
     pub role: &'static str,
     pub text: Option<String>,
     pub bounds: Bounds<Pixels>,
+    pub style: Option<phoenix_ui_kit::tag::NodeStyle>,
+}
+
+pub fn style_json(s: &phoenix_ui_kit::tag::NodeStyle) -> Value {
+    use phoenix_ui_kit::tag::{css_color, css_px};
+    json!({
+        "background": s.background.map(css_color),
+        "color": s.color.map(css_color),
+        "font_size": s.font_size.map(css_px),
+        "font_weight": s.font_weight.map(|w| w.round() as i64),
+        "font_family": s.font_family,
+        "radius": s.radius.map(css_px),
+        "opacity": s.opacity,
+    })
 }
 
 impl Element {
     fn json(&self) -> Value {
         let b = self.bounds;
-        json!({
+        let mut v = json!({
             "id": self.id,
             "role": self.role,
             "text": self.text,
             "bounds": [f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height)],
-        })
+        });
+        if let Some(s) = &self.style {
+            v["style"] = style_json(s);
+        }
+        v
     }
 }
 
@@ -55,16 +73,16 @@ pub fn tree<H: AutomationHost>(cx: &Ctx<H>, app: &mut App) -> Result<Vec<Element
     let (vp, zoom) = app.update_window(cx.win, |_, w, _| (w.viewport_size(), w.page_zoom())).map_err(|e| e.to_string())?;
     let scaled = |b: Bounds<Pixels>| Bounds { origin: point(b.origin.x * zoom, b.origin.y * zoom), size: gpui::size(b.size.width * zoom, b.size.height * zoom) };
     let visible = |b: &Bounds<Pixels>| b.size.width > px(0.) && b.size.height > px(0.) && b.origin.y < vp.height * zoom && b.origin.y + b.size.height > px(0.);
-    let tagged = super::tags();
+    let tagged = phoenix_ui_kit::tag::nodes();
     let a = cx.app.read(app);
-    let mut out = vec![Element { id: "window".into(), role: "window", text: None, bounds: Bounds { origin: point(px(0.), px(0.)), size: vp } }];
+    let mut out = vec![Element { id: "window".into(), role: "window", text: None, bounds: Bounds { origin: point(px(0.), px(0.)), size: vp }, style: None }];
     for view in a.lists() {
         let (name, role, list) = (view.name, view.role, view.state);
         let view = scaled(list.viewport_bounds());
         if !visible(&view) {
             continue;
         }
-        out.push(Element { id: name.into(), role: "list", text: None, bounds: view });
+        out.push(Element { id: name.into(), role: "list", text: None, bounds: view, style: None });
         let n = list.item_count();
         for ix in 0..n {
             let Some(b) = list.bounds_for_item(ix).map(scaled).filter(visible) else { continue };
@@ -72,14 +90,14 @@ pub fn tree<H: AutomationHost>(cx: &Ctx<H>, app: &mut App) -> Result<Vec<Element
                 "chat" if n == a.message_count() => (role, a.message_line(ix)),
                 _ => a.row(name, ix).unwrap_or((role, None)),
             };
-            out.push(Element { id: format!("{name}#{ix}"), role, text, bounds: b });
+            out.push(Element { id: format!("{name}#{ix}"), role, text, bounds: b, style: None });
         }
     }
     let mut seen: std::collections::HashSet<String> = out.iter().map(|e| e.id.clone()).collect();
     let has_chat_rows = out.iter().any(|e| e.id.starts_with("chat#"));
     let mut extra = Vec::new();
-    for (id, b) in tagged.into_iter().rev() {
-        let b = scaled(b);
+    for node in tagged.into_iter().rev() {
+        let (id, b) = (node.id, scaled(node.bounds));
         if !visible(&b) || !seen.insert(id.clone()) {
             continue;
         }
@@ -87,16 +105,16 @@ pub fn tree<H: AutomationHost>(cx: &Ctx<H>, app: &mut App) -> Result<Vec<Element
             && let Some(mid) = id.strip_prefix("chat-messages-").and_then(|r| r.rsplit('-').next()).and_then(|m| m.parse::<u64>().ok())
             && let Some(ix) = a.message_index(mid)
         {
-            extra.push(Element { id: format!("chat#{}", ix + 1), role: "message", text: a.message_line(ix), bounds: b });
+            extra.push(Element { id: format!("chat#{}", ix + 1), role: "message", text: a.message_line(ix), bounds: b, style: Some(node.style.clone()) });
         }
-        extra.push(Element { id: id.clone(), role: tag_role(&id), text: super::text_of(&id), bounds: b });
+        extra.push(Element { role: node.role.unwrap_or_else(|| tag_role(&id)), text: super::text_of(&id), id, bounds: b, style: Some(node.style) });
     }
     extra.reverse();
     out.extend(extra);
     if let Some(b) = a.settings_bounds() {
         let b = scaled(b);
         if visible(&b) {
-            out.push(Element { id: "settings".into(), role: "page", text: None, bounds: b });
+            out.push(Element { id: "settings".into(), role: "page", text: None, bounds: b, style: None });
         }
     }
     Ok(out)

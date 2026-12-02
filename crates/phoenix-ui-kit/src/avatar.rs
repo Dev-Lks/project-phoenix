@@ -2,6 +2,7 @@ use gpui::{AnyElement, Div, Hsla, IntoElement, ParentElement, SharedString, Styl
 use phoenix_model::{ImageRef, Presence, User};
 use phoenix_theme::{DEFAULT_AVATAR, Palette, c};
 
+use crate::tag::Tag as _;
 use crate::{blob_mask, deco, status_svg};
 
 pub fn avatar(user: Option<&User>, size: f32) -> AnyElement {
@@ -78,19 +79,23 @@ pub fn avatar_with_status_speaking(
     speaking: Option<AnyElement>,
 ) -> Div {
     let (cx, _, s) = status_svg::geometry(size);
+    let nid = crate::tag::id_for(|| format!("avatar-{}", user.map_or(0, |u| u.id.0)));
     if user.is_some_and(User::is_system) {
         return div()
             .relative()
             .flex_none()
             .size(px(size))
+            .node_opt("avatar", nid)
             .child(avatar_hover(user, size, play))
             .children(speaking)
             .when_some(deco, |d, src| d.child(deco::layer(src, size)));
     }
+    let dot = nid.as_ref().map(|n| format!("{n}-status"));
     div()
         .relative()
         .flex_none()
         .size(px(size))
+        .node_opt("avatar", nid)
         .child(blob_mask::cut(
             div()
                 .relative()
@@ -100,7 +105,7 @@ pub fn avatar_with_status_speaking(
                 .when_some(deco, |d, src| d.child(deco::layer(src, size))),
             [blob_mask::status_hole(size)],
         ))
-        .child(div().absolute().left(px(cx - s / 2.)).top(px(cx - s / 2.)).child(status_dot(p, s, ring)))
+        .child(div().absolute().left(px(cx - s / 2.)).top(px(cx - s / 2.)).node_opt("badge", dot).child(status_dot(p, s, ring)))
 }
 
 pub struct TypingGeometry {

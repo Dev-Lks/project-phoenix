@@ -471,13 +471,6 @@ pub fn panel(id: &'static str, items: Vec<MenuItem>, dismiss: Dismiss) -> gpui::
 fn row(id: (&'static str, usize), label: Option<SharedString>, lit: bool, danger: bool) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
-        .tag(move || {
-            let tag = format!("menu-item-{}-{}", id.0, id.1);
-            if let Some(l) = label {
-                crate::tag::note_text(&tag, &l);
-            }
-            tag
-        })
         .flex_none()
         .min_h(z(32.))
         .p(z(8.))
@@ -491,6 +484,13 @@ fn row(id: (&'static str, usize), label: Option<SharedString>, lit: bool, danger
         .text_color(c(tok(if danger { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_STRONG })))
         .when(lit, |d| {
             d.bg(c(tok(if danger { idx::BACKGROUND_FEEDBACK_MOD_CRITICAL } else { idx::INTERACTIVE_BACKGROUND_HOVER })))
+        })
+        .node("menuitem", move || {
+            let tag = format!("menu-item-{}-{}", id.0, id.1);
+            if let Some(l) = label {
+                crate::tag::note_text(&tag, &l);
+            }
+            tag
         })
         .when(!lit, |d| d.hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))))
         .active(move |s| s.bg(c(tok(if danger { idx::BACKGROUND_FEEDBACK_MOD_CRITICAL } else { idx::BACKGROUND_MOD_SUBTLE }))))
@@ -522,7 +522,13 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
         y += row_h(&item);
         list = list.child(match item {
             MenuItem::Separator => {
-                div().flex_none().my(z(8.)).h(gpui::px(HAIRLINE.with(|h| h.get()))).bg(c(tok(idx::BORDER_SUBTLE))).into_any_element()
+                div()
+                    .flex_none()
+                    .my(z(8.))
+                    .h(gpui::px(HAIRLINE.with(|h| h.get())))
+                    .bg(c(tok(idx::BORDER_SUBTLE)))
+                    .node("separator", || format!("menu-separator-{id}-{ix}"))
+                    .into_any_element()
             }
             MenuItem::Custom(el) => el,
             MenuItem::Submenu { label, items, icon, subtext, danger, on_click } => {

@@ -1,8 +1,29 @@
+use gpui::{AbsoluteLength, Bounds, Hsla, Pixels, StyleRefinement};
+
 static ENABLED: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
 
 thread_local! {
-    static TAGS: std::cell::RefCell<Vec<(String, gpui::Bounds<gpui::Pixels>)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static TAGS: std::cell::RefCell<Vec<Node>> = const { std::cell::RefCell::new(Vec::new()) };
     static TEXTS: std::cell::RefCell<std::collections::HashMap<String, String>> = std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NodeStyle {
+    pub background: Option<Hsla>,
+    pub color: Option<Hsla>,
+    pub font_size: Option<f32>,
+    pub font_weight: Option<f32>,
+    pub font_family: Option<String>,
+    pub radius: Option<f32>,
+    pub opacity: Option<f32>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Node {
+    pub id: String,
+    pub role: Option<&'static str>,
+    pub bounds: Bounds<Pixels>,
+    pub style: NodeStyle,
 }
 
 pub fn set_enabled(f: fn() -> bool) {
@@ -13,21 +34,88 @@ pub fn enabled() -> bool {
     ENABLED.get().is_some_and(|f| f())
 }
 
-pub trait Tag: gpui::ParentElement + Sized {
-    fn tag(self, id: impl FnOnce() -> String) -> Self {
-        if !enabled() {
-            return self;
-        }
-        use gpui::Styled as _;
-        let id = id();
-        self.child(gpui::canvas(move |b, _, _| TAGS.with(|t| t.borrow_mut().push((id, b))), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
+struct Own {
+    background: Option<Hsla>,
+    radius: Option<AbsoluteLength>,
+    opacity: Option<f32>,
+}
+
+fn own(s: &StyleRefinement) -> Own {
+    Own {
+        background: s.background.as_ref().and_then(|f| f.color()).and_then(|b| b.as_solid()),
+        radius: s.corner_radii.top_left.or(s.corner_radii.top_right).or(s.corner_radii.bottom_left).or(s.corner_radii.bottom_right),
+        opacity: s.opacity,
     }
 }
 
-impl<T: gpui::ParentElement> Tag for T {}
+fn record(id: String, role: Option<&'static str>, own: Own, bounds: Bounds<Pixels>, window: &gpui::Window) {
+    let rem = window.rem_size();
+    let text = window.text_style();
+    let style = NodeStyle {
+        background: own.background,
+        color: Some(text.color),
+        font_size: Some(f32::from(text.font_size.to_pixels(rem))),
+        font_weight: Some(text.font_weight.0),
+        font_family: Some(text.font_family.to_string()),
+        radius: own.radius.map(|r| f32::from(r.to_pixels(rem))),
+        opacity: own.opacity,
+    };
+    TAGS.with(|t| t.borrow_mut().push(Node { id, role, bounds, style }));
+}
 
-pub fn tags() -> Vec<(String, gpui::Bounds<gpui::Pixels>)> {
+pub trait Tag: gpui::ParentElement + gpui::Styled + Sized {
+    fn tag(self, id: impl FnOnce() -> String) -> Self {
+        self.node_as(None, id)
+    }
+
+    fn node(self, role: &'static str, id: impl FnOnce() -> String) -> Self {
+        self.node_as(Some(role), id)
+    }
+
+    fn node_opt(self, role: &'static str, id: Option<String>) -> Self {
+        match id {
+            Some(id) => self.node_as(Some(role), || id),
+            None => self,
+        }
+    }
+
+    fn node_as(mut self, role: Option<&'static str>, id: impl FnOnce() -> String) -> Self {
+        if !enabled() {
+            return self;
+        }
+        let id = id();
+        let own = own(self.style());
+        self.child(gpui::canvas(move |b, w, _| record(id, role, own, b, w), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
+    }
+}
+
+impl<T: gpui::ParentElement + gpui::Styled> Tag for T {}
+
+pub fn id_for(f: impl FnOnce() -> String) -> Option<String> {
+    enabled().then(f)
+}
+
+pub fn slug(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars().flat_map(char::to_lowercase) {
+        if ch.is_alphanumeric() {
+            out.push(ch);
+        } else if !out.ends_with('-') && !out.is_empty() {
+            out.push('-');
+        }
+    }
+    while out.ends_with('-') {
+        out.pop();
+    }
+    out
+}
+
+pub fn nodes() -> Vec<Node> {
     TAGS.with(|t| t.borrow().clone())
+}
+
+pub fn tags() -> Vec<(String, Bounds<Pixels>)> {
+    TAGS.with(|t| t.borrow().iter().map(|n| (n.id.clone(), n.bounds)).collect())
 }
 
 pub fn note_text(id: &str, text: &str) {
@@ -41,4 +129,66 @@ pub fn text_of(id: &str) -> Option<String> {
 pub fn clear() {
     TAGS.with(|t| t.borrow_mut().clear());
     TEXTS.with(|t| t.borrow_mut().clear());
+}
+
+pub fn css_color(c: Hsla) -> String {
+    let r = c.to_rgb();
+    let ch = |v: f32| (v.clamp(0., 1.) * 255.).round() as u8;
+    if r.a >= 0.999 {
+        format!("rgb({}, {}, {})", ch(r.r), ch(r.g), ch(r.b))
+    } else {
+        format!("rgba({}, {}, {}, {})", ch(r.r), ch(r.g), ch(r.b), (r.a * 1000.).round() / 1000.)
+    }
+}
+
+pub fn css_px(v: f32) -> String {
+    let v = (v * 100.).round() / 100.;
+    format!("{v}px")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{Styled, div, px, rgb};
+
+    #[test]
+    fn colours_print_like_computed_css() {
+        assert_eq!(css_color(rgb(0x5865f2).into()), "rgb(88, 101, 242)");
+        assert_eq!(css_color(gpui::hsla(0., 0., 0., 0.5)), "rgba(0, 0, 0, 0.5)");
+        assert_eq!(css_px(16.), "16px");
+        assert_eq!(css_px(13.333_33), "13.33px");
+    }
+
+    #[test]
+    fn own_style_reads_background_radius_and_opacity() {
+        let mut d = div().bg(rgb(0x2b2d31)).rounded(px(8.)).opacity(0.5);
+        let o = own(gpui::Styled::style(&mut d));
+        assert_eq!(o.background.map(css_color).as_deref(), Some("rgb(43, 45, 49)"));
+        assert_eq!(o.radius, Some(AbsoluteLength::Pixels(px(8.))));
+        assert_eq!(o.opacity, Some(0.5));
+        let mut plain = div();
+        let o = own(gpui::Styled::style(&mut plain));
+        assert!(o.background.is_none() && o.radius.is_none() && o.opacity.is_none());
+    }
+
+    #[test]
+    fn slugs_are_stable_ids() {
+        assert_eq!(slug("Show Embeds & Link Previews"), "show-embeds-link-previews");
+        assert_eq!(slug("  Thème  "), "thème");
+        assert_eq!(slug("---"), "");
+    }
+
+    #[test]
+    fn tagging_is_free_when_automation_is_off() {
+        if !enabled() {
+            let mut called = false;
+            let _ = div().tag(|| {
+                called = true;
+                "x".into()
+            });
+            assert!(!called);
+            assert!(id_for(|| unreachable!()).is_none());
+            assert!(nodes().is_empty());
+        }
+    }
 }

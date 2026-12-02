@@ -8,6 +8,8 @@ use gpui::{
 
 use phoenix_theme::{c, generated::idx, tok};
 
+use crate::tag::Tag as _;
+
 
 pub type OnSet = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
@@ -339,6 +341,7 @@ fn switch_icon(p: f32) -> gpui::Canvas<()> {
 pub fn switch(id: impl Into<ElementId>, on: bool) -> gpui::Stateful<Div> {
     use gpui::AnimationExt;
     let id: ElementId = id.into();
+    let nid = crate::tag::id_for(|| format!("switch-{id}"));
     let k = crate::hover::key(("phx-switch", &id));
     let generation = SWITCH_STATE.with(|m| {
         let mut m = m.borrow_mut();
@@ -371,7 +374,7 @@ pub fn switch(id: impl Into<ElementId>, on: bool) -> gpui::Stateful<Div> {
         }
         _ => switch_body(on, if on { 1. } else { 0. }, reduced).into_any_element(),
     };
-    div().id(id).group(SWITCH_GROUP).relative().flex_none().w(z(48.)).h(z(24.)).cursor_pointer().child(body)
+    div().id(id).group(SWITCH_GROUP).relative().flex_none().w(z(48.)).h(z(24.)).cursor_pointer().child(body).node_opt(if on { "switch-on" } else { "switch" }, nid)
 }
 
 pub fn radio_indicator(selected: bool) -> Div {
@@ -395,7 +398,9 @@ pub fn radio_indicator(selected: bool) -> Div {
 
 pub fn checkbox_option(id: impl Into<ElementId>, label: impl Into<SharedString>, selected: bool) -> gpui::Stateful<Div> {
     let label: SharedString = label.into();
-    crate::a11y::check(checkbox_option_el(id, label.clone().into_any_element(), selected), gpui::Role::CheckBox, label, selected)
+    let id: ElementId = id.into();
+    let nid = crate::tag::id_for(|| format!("checkbox-{id}"));
+    crate::a11y::check(checkbox_option_el(id, label.clone().into_any_element(), selected), gpui::Role::CheckBox, label, selected).node_opt(if selected { "checkbox-on" } else { "checkbox" }, nid)
 }
 
 pub fn checkbox_option_el(id: impl Into<ElementId>, label: gpui::AnyElement, selected: bool) -> gpui::Stateful<Div> {
@@ -444,7 +449,10 @@ pub fn checkbox_option_el(id: impl Into<ElementId>, label: gpui::AnyElement, sel
 
 pub fn radio_option(id: impl Into<ElementId>, label: impl Into<SharedString>, selected: bool) -> gpui::Stateful<Div> {
     let label: SharedString = label.into();
-    crate::a11y::check(div().id(id.into()), gpui::Role::RadioButton, label.clone(), selected)
+    let id: ElementId = id.into();
+    let nid = crate::tag::id_for(|| format!("radio-{id}"));
+    crate::a11y::check(div().id(id), gpui::Role::RadioButton, label.clone(), selected)
+        .node_opt(if selected { "radio-on" } else { "radio" }, nid)
         .flex()
         .items_center()
         .gap(z(12.))
@@ -570,6 +578,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
     };
     let label: SharedString = label.into();
     let id: ElementId = id.into();
+    let nid = crate::tag::id_for(|| format!("button-{id}"));
     let k = crate::hover::key(("mana-btn", &id));
     let fading = crate::hover::state(k).is_some_and(|(on, at)| on && at.elapsed() < std::time::Duration::from_millis(MANA_HOVER_MS));
     let root = crate::hover::track(crate::a11y::named(div().id(id), gpui::Role::Button, || label.clone()), k).relative();
@@ -613,6 +622,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
         .font_weight(FontWeight::MEDIUM)
         .whitespace_nowrap()
         .max_w_full()
+        .node_opt("button", nid)
         .map(|d| {
             let text = div().relative().min_w_0().truncate().child(label);
             if fading {
@@ -648,7 +658,9 @@ pub fn button_sm(id: impl Into<ElementId>, label: impl Into<SharedString>, kind:
 pub fn select_field(id: impl Into<ElementId>, value: impl Into<SharedString>) -> gpui::Stateful<Div> {
     let value: SharedString = value.into();
     let spoken = value.clone();
-    crate::a11y::role(div().id(id.into()), gpui::Role::ComboBox)
+    let id: ElementId = id.into();
+    let nid = crate::tag::id_for(|| format!("field-{id}"));
+    crate::a11y::role(div().id(id), gpui::Role::ComboBox)
         .when(crate::a11y::on(), move |d| d.aria_value(spoken))
         .h(z(40.))
         .pl(z(12.))
@@ -660,6 +672,7 @@ pub fn select_field(id: impl Into<ElementId>, value: impl Into<SharedString>) ->
         .hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER))))
         .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
         .cursor_pointer()
+        .node_opt("field", nid)
         .child(
             div()
                 .flex_1()
@@ -679,6 +692,9 @@ pub fn select_field(id: impl Into<ElementId>, value: impl Into<SharedString>) ->
 }
 
 pub fn control_item(title: impl Into<SharedString>, desc: Option<SharedString>, trailing: Option<gpui::AnyElement>) -> Div {
+    let title: SharedString = title.into();
+    let nid = crate::tag::id_for(|| format!("setting-row-{}", crate::tag::slug(&title)));
+    let tid = nid.as_ref().map(|n| format!("{n}-title"));
     div()
         .flex()
         .gap(z(12.))
@@ -686,6 +702,7 @@ pub fn control_item(title: impl Into<SharedString>, desc: Option<SharedString>, 
         .p(z(12.))
         .min_h(z(48.))
         .rounded(z(16.))
+        .node_opt("setting-row", nid)
         .child(
             div()
                 .flex_1()
@@ -700,7 +717,8 @@ pub fn control_item(title: impl Into<SharedString>, desc: Option<SharedString>, 
                         .line_height(z(20.))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(c(tok(idx::TEXT_STRONG)))
-                        .child(title.into()),
+                        .node_opt("title", tid)
+                        .child(title),
                 )
                 .children(desc.filter(|d| !d.is_empty()).map(|d| {
                     div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(d)
@@ -710,13 +728,16 @@ pub fn control_item(title: impl Into<SharedString>, desc: Option<SharedString>, 
 }
 
 pub fn section_title(t: impl Into<SharedString>) -> Div {
+    let t: SharedString = t.into();
+    let nid = crate::tag::id_for(|| format!("heading-{}", crate::tag::slug(&t)));
     div()
         .pb(z(24.))
         .text_size(z(24.))
         .line_height(z(32.))
         .font_weight(FontWeight::MEDIUM)
         .text_color(c(tok(idx::TEXT_STRONG)))
-        .child(t.into())
+        .node_opt("heading", nid)
+        .child(t)
 }
 
 #[cfg(test)]
