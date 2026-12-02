@@ -110,6 +110,7 @@ pub mod user_menu;
 pub mod view_as;
 pub mod voice_effects;
 pub use phoenix_chat_ui::burst;
+pub mod test_mode;
 pub mod voice_elsewhere;
 pub mod no_input;
 pub mod game_mention;

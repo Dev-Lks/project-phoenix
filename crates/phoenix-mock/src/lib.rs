@@ -1040,6 +1040,9 @@ impl Backend for MockBackend {
     fn has_premium(&self) -> bool {
         std::env::var_os("PHX_NO_PREMIUM").is_none()
     }
+    fn activity_test_mode(&self, app: Id) -> BoxFuture<Option<String>> {
+        Box::pin(async move { Ok((app.0 > 1).then(|| format!("Phoenix Demo App {}", app.0))) })
+    }
     fn subscriptions(&self) -> BoxFuture<Option<phoenix_backend::types::subscriptions::Subs>> {
         
         let has_nitro = self.nitro_tier() == Some(2);

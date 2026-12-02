@@ -123,7 +123,7 @@ Sorted by impact (weight × distance to "verified for real"):
 2. Voice: switching channel (broken)
 3. Own status visible to others (fix never verified)
 4. Stability: memory leak (fix not remeasured)
-5. Spellcheck (missing)
+5. Spellcheck (present, not verified)
 6. Noise suppression and echo cancellation (missing)
 7. Stage channels, activities, `discord://` links, screen reader (missing)
 
@@ -212,7 +212,7 @@ Then the critical flows never proven: joining and speaking in voice, replying, s
 | 55 | Forward a message | detail | verified for real | input QA of 28/11 on the new #phoenix (`1576039645127385188`, int-bin `6d24e386`/`eb489280`), checked with GET: F key on a message, search "phoenix", channel checkbox, Send; forwarded message with a snapshot (flags 16384) |
 | 56 | Create a thread, a poll, a scheduled message, a reminder | important | verified for real | input QA of 28/11 on the new #phoenix (`1576039645127385188`, int-bin `6d24e386`/`eb489280`), checked with GET: thread from the + menu and from the context menu (first message and reply in the thread), poll, scheduled message "Today at 9 am" present in `/users/@me/scheduled-messages`; reminders not tested; the thread created from the + menu did not open and the banner showed the date instead of the time: fixed and proven again on `a4e9db40` (thread open in the panel, two messages in the thread, banner "on 28 November at 13:00"); the message scheduled for 9 am was indeed posted at 9 am |
 | 57 | Pins (view, pin, unpin) | detail | verified for real | QA 28/11 8 pm on #phoenix (`1576039645127385188`, int-bin `dea5858e`), each action checked with GET: "Pin message" from the menu (Shift+F10) + modal + Enter (…165), P key + modal + Enter (…175), Shift+P without modal (…425), popout cross + modal + Enter (…165 removed), Shift+click on the cross without modal (…425 removed). Left: the Pins button tooltip stays behind the popout |
-| 58 | Spellcheck | important | missing | inventory.md: no spellchecker (no suggestions, no dictionary) |
+| 58 | Spellcheck | important | present, not verified | spellcheck.md: `phoenix-spell` (spellbook, Hunspell dictionaries from the system), underline in the composer and edit box, right-click suggestions, personal dictionary, languages; the squiggle shape still differs (GPUI shader) |
 | 59 | Announcement channels: publish, follow | detail | present, not verified | `chat/announce.rs`, `modals/follow.rs` |
 | 60 | Voice message: record and send | detail | verified for real | input QA of 28/11 on the new #phoenix (`1576039645127385188`, int-bin `6d24e386`/`eb489280`), checked with GET: Alt+R with `PHOENIX_VOICE_MESSAGE_TONE=3` (generated 440 Hz tone, never the microphone), Enter, voice message sent (flags 8192, 1 file) |
 

@@ -1784,6 +1784,9 @@ impl Backend for DiscordBackend {
     fn billing(&self) -> BoxFuture<Option<phoenix_backend::types::billing::Billing>> {
         self.billing_impl()
     }
+    fn activity_test_mode(&self, app: phoenix_model::Id) -> BoxFuture<Option<String>> {
+        self.activity_test_mode_impl(app)
+    }
     fn billing_history(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<phoenix_backend::types::billing::History>> {
         self.billing_history_impl(before, limit)
     }

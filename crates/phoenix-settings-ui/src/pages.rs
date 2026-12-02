@@ -376,7 +376,7 @@ impl<H: PagesHost> Pages<H> {
             "sp.dv.mode_d",
             Bind::Synced(|s| s.developer_mode, SettingsPatch::DeveloperMode),
         ),
-        B::Switch("app-test", "sp.dv.test", "sp.dv.test_d", Bind::Ui(false)),
+        B::Switch(crate::test_mode::ID, "sp.dv.test", "sp.dv.test_d", Bind::Os(crate::test_mode::is_active, crate::test_mode::request)),
         B::Switch(
             PROTECTED_WRITES,
             "sp.dv.protected",

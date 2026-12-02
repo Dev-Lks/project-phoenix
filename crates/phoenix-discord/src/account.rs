@@ -437,6 +437,21 @@ impl DiscordBackend {
         })
     }
 
+    pub(super) fn activity_test_mode_impl(&self, app: phoenix_model::Id) -> BoxFuture<Option<String>> {
+        self.with_session(move |_, s| async move {
+            if s.rest.request_json(reqwest::Method::GET, &format!("/activities/{}/test-mode", app.0), None).await.is_err() {
+                return Ok(None);
+            }
+            let name = s
+                .rest
+                .request_json(reqwest::Method::GET, &format!("/oauth2/applications/{}/rpc", app.0), None)
+                .await
+                .ok()
+                .and_then(|v| v.get("name").and_then(serde_json::Value::as_str).map(str::to_owned));
+            Ok(Some(name.unwrap_or_else(|| app.0.to_string())))
+        })
+    }
+
     pub(super) fn billing_history_impl(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<phoenix_backend::types::billing::History>> {
         use phoenix_backend::types::billing as b;
         self.with_session(move |_, s| async move {

@@ -540,6 +540,9 @@ pub trait Backend: Send + Sync + 'static {
     fn billing(&self) -> BoxFuture<Option<crate::types::billing::Billing>> {
         Box::pin(async { Ok(None) })
     }
+    fn activity_test_mode(&self, _app: Id) -> BoxFuture<Option<String>> {
+        Box::pin(async { Ok(None) })
+    }
     fn billing_history(&self, _before: Option<String>, _limit: u32) -> BoxFuture<Option<crate::types::billing::History>> {
         Box::pin(async { Ok(None) })
     }

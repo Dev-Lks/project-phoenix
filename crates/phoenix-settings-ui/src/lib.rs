@@ -28,6 +28,7 @@ pub mod slider;
 pub mod state;
 pub mod subscriptions;
 pub mod system_view;
+pub mod test_mode;
 pub mod widget_add;
 pub mod voice_page;
 pub mod view;
