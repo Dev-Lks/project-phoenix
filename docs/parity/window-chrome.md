@@ -98,3 +98,42 @@ Source: web bundle `GuildMediaStateStore.getGuildMediaState` and the badge facto
 | Folder (collapsed) | only the selected voice guild: audio = !video, video, own screenshare, green | `folder_media` | ✅ |
 
 - ✅ (28/11) Main window opens maximized on the primary display (`WindowBounds::Maximized`, `display_id` = `cx.primary_display()`); un-maximizing restores 1280×720 (clamped to the visible area) centered on that display. No saved geometry overrides it. On Wayland gpui sends `set_maximized` before the first buffer, so no small-then-maximized flash. Call popout, overlay and splash unchanged.
+
+## Needs live CDP
+
+✅ rows of this page that are coded but were not measured on 2026-12-02. Rows marked "dump, not measurable" have an official dump but the demo host cannot show or measure that element (no client-side window buttons, no styles in `ui_tree`, view absent from the demo data, hover or animation only); the others have no official measured reference yet.
+
+- line 7: window (Electron `frame: false`)
+- line 8: top bar (`bar_3zSH5d`)
+- line 9: top bar (`bar_3zSH5d`)
+- line 10: bar buttons (`clickable_` / `winButtons_`)
+- line 11: win buttons (`winButtons_3zSH5d`)
+- line 12: divider (`winButtonsWithDivider_:before`)
+- line 13: button (`winButton_3zSH5d`)
+- line 14: glyph (dump #48/#50/#52) (dump, not measurable)
+- line 15: minimize glyph (dump #48) (dump, not measurable)
+- line 16: maximize glyph (dump #50) (dump, not measurable)
+- line 17: update button (`aT` render (web.55063002, AutoUpdateStore `UPDATE_AVAILABLE)
+- line 18: close glyph (dump #52) (dump, not measurable)
+- line 19: color (`winButtons_`)
+- line 20: min/max hover (`winButtonMinMax_:hover`)
+- line 21: min/max active (`winButtonMinMax_:active`)
+- line 22: close hover (`winButtonClose_:hover`)
+- line 23: resize edges (Chromium frameless Linux)
+- line 24: maximized (—)
+- line 25: Windows buttons (Electron `frame: false` on win32, `winButton_`) (dump, not measurable)
+- line 37: Protocol (Electron `Tray` on Linux = StatusNotifierItem + dbusmenu)
+- line 38: Left click (`click` → `onTrayClicked` (show the window))
+- line 39: Tooltip (`setToolTip(appName)`)
+- line 40: Menu (`[Open {app}]`, then, connected only, `Rendre muet` / `Mettr)
+- line 41: Icons (`tray`, `tray-unread`, `tray-connected`, `tray-speaking`, `t)
+- line 81: Badge count (web `setBadge(n)`: macOS `dock.setBadge`, Windows `APP_BADGE)
+- line 82: Overlay icons on Linux (none: `setOverlayIcon` is Windows only, no `setIcon` call in)
+- line 84: App icon (desktop entry, packages, .ico, .icns, window icon) (Discord's launcher icon in the user's theme (MacTahoeLiquidK)
+- line 85: KDE Plasma task manager (draws the count badge from LauncherEntry and its own audio s)
+- line 93: Icon priority (event → Calendar, live stage → Stage, screenshare → `ScreenI)
+- line 94: Colour (`iconBadge_` `--icon-overlay-dark`, `isCurrentUserConnected_)
+- line 95: Not connected to the guild (audio: any voice state of a non-blocked, non-ignored user in)
+- line 96: Muted guild (no badge unless the user is connected there)
+- line 97: Connected guild (audio on, video = the voice channel has a camera on, screens)
+- line 98: Folder (collapsed) (only the selected voice guild: audio = !video, video, own sc)
