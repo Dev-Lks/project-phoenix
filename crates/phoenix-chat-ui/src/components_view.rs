@@ -14,7 +14,6 @@ pub type ComponentsFn<'a> = dyn FnMut(Id, u64, &[api::Component]) -> Option<AnyE
 
 pub trait ComponentsHost: ChatHost {
     fn with_components(msg: Id, f: &mut ComponentsFn<'_>) -> Option<AnyElement>;
-    fn component_guild(&self, channel: Id) -> Option<Id>;
     fn component_markdown(&self, text: &str, reduced: bool, entity: &Entity<Self>, msg: Id) -> AnyElement;
     fn component_pending(&self, msg: Id, custom_id: &str) -> bool;
     fn select_open(&self, key: &(Id, String)) -> bool;
@@ -27,7 +26,6 @@ pub trait ComponentsHost: ChatHost {
     fn poll_of(msg: Id) -> Option<PollView>;
     fn poll_results_shown(&self, msg: Id) -> bool;
     fn poll_choice(&self, msg: Id) -> HashSet<u32>;
-    fn poll_markdown(&self, src: &str, base: gpui::Hsla, weight: FontWeight, font_px: f32, custom: bool) -> AnyElement;
     fn tick_poll_answer(&mut self, msg: Id, answer: u32, multi: bool, cx: &mut Context<Self>);
     fn poll_show_results(&mut self, channel: Id, msg: Id, on: bool, cx: &mut Context<Self>);
     fn vote_poll(&mut self, channel: Id, msg: Id, answers: Vec<u32>, cx: &mut Context<Self>);
@@ -74,7 +72,7 @@ fn render_with<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message, in
         let v2 = flags & api::FLAG_IS_COMPONENTS_V2 != 0;
         let k = CompCtx {
             entity: entity.clone(),
-            guild: app.component_guild(msg.channel),
+            guild: app.channel(msg.channel).and_then(|c| c.guild),
             channel: msg.channel,
             message: msg.id,
             app: app_id,

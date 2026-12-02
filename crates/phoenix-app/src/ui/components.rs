@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use gpui::{AnyElement, App, Entity, FontWeight, Window};
+use gpui::{AnyElement, App, Entity, Window};
 
 use phoenix_api::models as api;
 pub use phoenix_chat_ui::message_components::*;
@@ -63,9 +63,6 @@ impl ComponentsHost for PhoenixApp {
         f(parts.app, parts.flags, &parts.components)
     }
 
-    fn component_guild(&self, channel: Id) -> Option<Id> {
-        self.channels.get(&channel).and_then(|c| c.guild)
-    }
 
     fn component_markdown(&self, text: &str, reduced: bool, entity: &Entity<Self>, msg: Id) -> AnyElement {
         phoenix_chat_ui::rich_text_view::markdown_sized(self, text, reduced, Some((entity, msg)), None)
@@ -84,37 +81,20 @@ impl ComponentsHost for PhoenixApp {
     }
 
     fn select_auto_options(&self, kind: api::SelectKind, guild: Option<Id>) -> Vec<api::SelectOption> {
-            let app = self;
-        use api::SelectKind as K;
-        let opt = |label: String, value: u64| api::SelectOption { label, value: value.to_string(), ..Default::default() };
-        let mut out = Vec::new();
-        if matches!(kind, K::User | K::Mentionable) {
-            let members: Vec<Id> = match guild {
-                Some(g) => app.members.get(&g).map(|m| m.iter().map(|m| m.user).collect()).unwrap_or_default(),
-                None => app.users.keys().copied().collect(),
-            };
-            out.extend(members.iter().filter_map(|u| app.users.get(u)).map(|u| opt(u.display_name.to_string(), u.id.0)));
-        }
-        if matches!(kind, K::Role | K::Mentionable)
-            && let Some(g) = guild
-        {
-            out.extend(app.roles.get(&g).into_iter().flatten().map(|r| opt(format!("@{}", r.name), r.id.0)));
-        }
-        if kind == K::Channel
-            && let Some(g) = guild
-        {
-            out.extend(
-                app.guild_channels
-                    .get(&g)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|c| app.channels.get(c))
-                    .filter(|c| c.kind != phoenix_model::ChannelKind::Category)
-                    .map(|c| opt(format!("#{}", c.name), c.id.0)),
-            );
-        }
-        out.truncate(25);
-        out
+        let members: Vec<Id> = match guild {
+            Some(g) => self.members.get(&g).map(|m| m.iter().map(|m| m.user).collect()).unwrap_or_default(),
+            None => self.users.keys().copied().collect(),
+        };
+        let users = members.into_iter().filter_map(|u| self.users.get(&u)).map(|u| (u.id, &*u.display_name));
+        let roles = guild.and_then(|g| self.roles.get(&g)).into_iter().flatten().map(|r| (r.id, &*r.name));
+        let channels = guild
+            .and_then(|g| self.guild_channels.get(&g))
+            .into_iter()
+            .flatten()
+            .filter_map(|c| self.channels.get(c))
+            .filter(|c| c.kind != phoenix_model::ChannelKind::Category)
+            .map(|c| (c.id, &*c.name));
+        phoenix_chat_ui::components_state::auto_options(kind, users, roles, channels)
     }
 
     fn mosaic_grid(items: &[&crate::model::Attachment], max_w: f32, cx: &App) -> gpui::Div {
@@ -151,30 +131,19 @@ impl ComponentsHost for PhoenixApp {
     }
 
     fn toggle_select(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, max: u32, cx: &mut gpui::Context<Self>) {
-        let was_open = self.parity.open_select.as_ref() == Some(&key);
-        self.parity.open_select = if was_open { None } else { Some(key.clone()) };
-        if was_open
-            && max > 1
-            && let Some(v) = self.parity.select_values.get(&key).cloned()
-        {
-            self.send_component(k, key.1.clone(), kind, Some(v), cx);
+        let custom_id = key.1.clone();
+        if let Some(v) = phoenix_chat_ui::components_state::toggle_select(&mut self.parity.open_select, &self.parity.select_values, key, max) {
+            self.send_component(k, custom_id, kind, Some(v), cx);
         }
         self.refresh_message(k.channel, k.message);
         cx.notify();
     }
 
     fn pick_option(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, value: String, max: u32, cx: &mut gpui::Context<Self>) {
-        if max <= 1 {
-            self.parity.select_values.insert(key.clone(), vec![value.clone()]);
-            self.parity.open_select = None;
-            self.send_component(k, key.1, kind, Some(vec![value]), cx);
-        } else {
-            let v = self.parity.select_values.entry(key).or_default();
-            if let Some(p) = v.iter().position(|x| *x == value) {
-                v.remove(p);
-            } else if (v.len() as u32) < max {
-                v.push(value);
-            }
+        let custom_id = key.1.clone();
+        let p = &mut self.parity;
+        if let Some(v) = phoenix_chat_ui::components_state::pick_option(&mut p.open_select, &mut p.select_values, key, value, max) {
+            self.send_component(k, custom_id, kind, Some(v), cx);
         }
         self.refresh_message(k.channel, k.message);
         cx.notify();
@@ -192,29 +161,15 @@ impl ComponentsHost for PhoenixApp {
         self.parity.poll_choice.get(&msg).cloned().unwrap_or_default()
     }
 
-    fn poll_markdown(&self, src: &str, base: gpui::Hsla, weight: FontWeight, font_px: f32, custom: bool) -> AnyElement {
-        crate::ui::emoji_text::inline_markdown(self, src, base, weight, font_px, custom)
-    }
 
     fn poll_show_results(&mut self, channel: Id, msg: Id, on: bool, cx: &mut gpui::Context<Self>) {
-        if on {
-            self.parity.poll_show_results.insert(msg);
-        } else {
-            self.parity.poll_show_results.remove(&msg);
-        }
+        phoenix_chat_ui::components_state::set_shown(&mut self.parity.poll_show_results, msg, on);
         self.refresh_message(channel, msg);
         cx.notify();
     }
 
     fn tick_poll_answer(&mut self, msg: Id, answer: u32, multi: bool, cx: &mut gpui::Context<Self>) {
-        let set = self.parity.poll_choice.entry(msg).or_default();
-        if multi {
-            if !set.remove(&answer) {
-                set.insert(answer);
-            }
-        } else {
-            *set = HashSet::from([answer]);
-        }
+        phoenix_chat_ui::components_state::tick_answer(self.parity.poll_choice.entry(msg).or_default(), answer, multi);
         if let Some(ch) = self.sel.channel {
             self.refresh_message(ch, msg);
         }

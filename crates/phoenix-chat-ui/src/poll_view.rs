@@ -67,7 +67,7 @@ pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message
                     .text_size(px(14.))
                     .line_height(px(18.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(app.poll_markdown(&a.text, c(tok(idx::TEXT_DEFAULT)), FontWeight::SEMIBOLD, 14., false)),
+                    .child(app.inline_markdown(&a.text, c(tok(idx::TEXT_DEFAULT)), FontWeight::SEMIBOLD, 14., false)),
             )
             .when(results, |d| {
                 d.child(
@@ -191,7 +191,7 @@ pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message
                             .line_height(px(20.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(c(tok(idx::TEXT_STRONG)))
-                            .child(app.poll_markdown(&poll.question, c(tok(idx::TEXT_STRONG)), FontWeight::MEDIUM, 16., false)),
+                            .child(app.inline_markdown(&poll.question, c(tok(idx::TEXT_STRONG)), FontWeight::MEDIUM, 16., false)),
                     )
                     .when_some(prompt, |d, p| d.child(div().mt(px(4.)).text_size(px(14.)).line_height(px(18.)).text_color(muted).child(p))),
             )
