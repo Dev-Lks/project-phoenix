@@ -479,3 +479,17 @@ Client: the user's Discord, settings opened from the user panel cog over the cur
 Note: the 2 Dec dump pass above (nav items 40 high, content at x 418) used the older `vanilla-settings-*` dumps; the live client of 2 Dec measures 36-high items and a 264.6 wide sidebar, so the live rows take precedence.
 
 The pass on Apparence or Voix & Vidéo logged one `PATCH /users/@me/settings-proto/1` (same as the 25/11 note above); do not reopen those pages over CDP.
+
+## Dump gaps fixed after the 2026-12-02 pass (not re-measured yet)
+
+Gaps from `parity-20261202-224529`, fixed from the dumps; a fresh `compare_dumps.py` run on a new `automation_host` is still needed before any row becomes `✅ measured`.
+
+| gap | dump evidence | fix | status |
+|---|---|---|---|
+| text size slider row 128 vs 118 | 09 `baseSettingWrapper_4Z2WJy` p10 0, label block 42 + mb 8, slider 48 | `slider_row` py 10, slider box 52 | ⚠ fixed, to measure |
+| switch rows 720 wide at x 406 | `baseSettingWrapper_4Z2WJy` 696 at x 418 | `item_ex` drops the -12/+12 horizontal bleed | ⚠ fixed, to measure |
+| hardware acceleration row 98 vs 143 | 10: `warning_vb4RFD` (37) inside the row stack, gap 8 | banner rendered inside the switch row (`item_full`); comparator writes `ui.hwaccel = 0` when the dump shows the banner | ⚠ fixed, to measure |
+| headings 47 vs 56/79/114 | heading `stack_TWWX0S` pb 24, includes the lead text (gap 4, 19 tall) | `section_heading` (title + lead, pb 24, mb -9 to keep the 10px column gap) | ⚠ fixed, to measure; Billing country line and Appearance theme title still separate |
+| Billing offset 74/75 | 06c: one `paymentSourceRow_d3LvfJ` (42) + country | mock returns `PHX_MOCK_BILLING` PayPal sources; comparator counts the dump rows | ⚠ fixed, to measure |
+| buttons 2-3 px wide | `button_F7qvhY` sm: pad 11 + 0.67 border; md: pad 15 + 0.67 border | sm px 10.67, md px 14.67 | ⚠ fixed, to measure |
+| profile editor tiles 98 vs 100, theme tile missing | `tile_HhFoZE` 100x100, `gradient_Z2TFt5` | the 98 came from an int-bin without the border-box tag fix (87dc410b9); theme tile now tagged `pe-tile-theme`; 8 tile pairs in `dump_map.json` | ⚠ to measure |

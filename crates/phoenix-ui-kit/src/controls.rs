@@ -2,7 +2,7 @@ use phoenix_theme::z;
 use std::rc::Rc;
 
 use gpui::{
-    App, Div, ElementId, FontWeight, InteractiveElement, MouseButton, ParentElement, SharedString,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement, MouseButton, ParentElement, SharedString,
     Styled, Window, div, prelude::*, relative,
 };
 
@@ -618,7 +618,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bt
         .justify_center()
         .h(z(40.))
         .min_w(z(100.))
-        .px(z(16.))
+        .px(z(14.67))
         .rounded(z(8.))
         .border_1()
         .active(move |s| s.bg(c(tok(abg))).text_color(c(tok(afg))).border_color(c(tok(aborder))))
@@ -662,7 +662,7 @@ pub fn button_icon(id: impl Into<ElementId>, icon: &'static str, label: impl Int
 }
 
 pub fn button_sm(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: BtnKind) -> gpui::Stateful<Div> {
-    button(id, label, kind).h(z(32.)).min_w(z(60.)).px(z(12.)).text_size(z(14.)).line_height(z(18.))
+    button(id, label, kind).h(z(32.)).min_w(z(60.)).px(z(10.67)).text_size(z(14.)).line_height(z(18.))
 }
 
 pub fn select_field(id: impl Into<ElementId>, value: impl Into<SharedString>) -> gpui::Stateful<Div> {
@@ -743,6 +743,19 @@ pub fn control_item(title: impl Into<SharedString>, desc: Option<SharedString>, 
                 })),
         )
         .children(trailing.map(|t| div().flex_none().flex().items_center().justify_center().child(t)))
+}
+
+pub fn section_heading(t: impl Into<SharedString>, desc: Option<AnyElement>) -> Div {
+    let t: SharedString = t.into();
+    let nid = crate::tag::id_for(|| format!("heading-{}", crate::tag::slug(&t)));
+    div()
+        .node_opt("heading", nid)
+        .flex()
+        .flex_col()
+        .gap(z(4.))
+        .pb(z(24.))
+        .child(div().text_size(z(24.)).line_height(z(32.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(t))
+        .children(desc)
 }
 
 pub fn section_title(t: impl Into<SharedString>) -> Div {

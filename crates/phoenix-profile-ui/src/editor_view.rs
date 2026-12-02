@@ -13,6 +13,7 @@ use phoenix_ui_kit::avatar::{avatar, avatar_with_status};
 use phoenix_ui_kit::controls::{self, BtnKind};
 use phoenix_ui_kit::guild_icon::guild_icon;
 use phoenix_ui_kit::tooltip;
+use phoenix_ui_kit::tag::Tag as _;
 
 use crate::editor::*;
 use crate::parts::{ModalBox, modal_box};
@@ -206,6 +207,7 @@ pub fn styles_panel<H: EditorHost>(app: &H, e: &EditorState, modal: Option<Modal
     };
     let theme = e.theme.unwrap_or((banner_bg, banner_bg));
     let theme_tile = div()
+        .tag(|| "pe-tile-theme".into())
         .relative()
         .w(z(100.))
         .h(z(100.))

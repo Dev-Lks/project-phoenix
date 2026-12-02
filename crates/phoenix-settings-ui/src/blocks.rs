@@ -123,6 +123,10 @@ pub fn item(title: SharedString, desc: Option<AnyElement>, trailing: Option<AnyE
 }
 
 pub fn item_ex(title: SharedString, desc: Option<AnyElement>, trailing: Option<AnyElement>, top: bool, dim: bool) -> Div {
+    item_full(title, desc, trailing, top, dim, None)
+}
+
+pub fn item_full(title: SharedString, desc: Option<AnyElement>, trailing: Option<AnyElement>, top: bool, dim: bool, below: Option<AnyElement>) -> Div {
     let nid = phoenix_ui_kit::tag::id_for(|| format!("setting-row-{}", phoenix_ui_kit::tag::slug(&title)));
     let tid = nid.as_ref().map(|n| format!("{n}-title"));
     let did = nid.as_ref().map(|n| format!("{n}-desc"));
@@ -130,20 +134,22 @@ pub fn item_ex(title: SharedString, desc: Option<AnyElement>, trailing: Option<A
         phoenix_ui_kit::tag::note_text(n, &title);
         phoenix_ui_kit::tag::note_text(t, &title);
     }
-    div()
-        .node_opt("setting-row", nid)
+    let row = div()
         .flex()
         .gap(z(12.))
-        .mx(z(-12.))
-        .px(z(12.))
-        .when(top, |d| d.py(z(10.)).min_h(z(48.)))
-        .when(!top, |d| d.py(z(12.)).min_h(z(48.)))
-        .rounded(z(16.))
         .child(div().flex_1().min_w_0().flex().flex_col().justify_center().gap(z(4.)).child(title_text(title).when(dim, |d| d.opacity(0.5)).node_opt("title", tid)).children(desc.map(|d| div().when(top, |d| d.max_w(z(572.))).node_opt("description", did).child(d))))
         .children(trailing.map(|t| {
             let d = div().flex_none().flex();
             if top { d.items_start().child(t) } else { d.items_center().child(t) }
-        }))
+        }));
+    let Some(below) = below else {
+        return row
+            .node_opt("setting-row", nid)
+            .when(top, |d| d.py(z(10.)).min_h(z(48.)))
+            .when(!top, |d| d.py(z(12.)).min_h(z(48.)))
+            .rounded(z(16.));
+    };
+    div().node_opt("setting-row", nid).flex().flex_col().gap(z(8.)).py(z(10.)).rounded(z(16.)).child(row).child(below)
 }
 
 pub fn select_width(opts: &[SharedString], cx: &gpui::App) -> f32 {
@@ -247,7 +253,8 @@ pub fn switch_row<H: SettingsHost>(app: &H, id: &'static str, title: SharedStrin
         );
         return a11y(row.id(eid(format!("sw-{id}")))).cursor(gpui::CursorStyle::OperationNotAllowed).into_any_element();
     }
-    a11y(item(title, desc, Some(controls::switch(eid(format!("sw-knob-{id}")), on).into_any_element()), true).id(eid(format!("sw-{id}"))))
+    let below = (id == HWACCEL_PREF && !on).then(|| crate::system_view::hwaccel_banner(app, cx));
+    a11y(item_full(title, desc, Some(controls::switch(eid(format!("sw-knob-{id}")), on).into_any_element()), true, false, below).id(eid(format!("sw-{id}"))))
         .group(controls::SWITCH_ROW)
         .cursor_pointer()
         .on_click(cx.listener(move |a, _, _, cx| set_bool(a, id, b, !on, cx)))
@@ -394,7 +401,7 @@ pub fn related<H: SettingsHost>(app: &H, icon: &'static str, title: &'static str
 
 pub fn render_block<H: SettingsHost>(app: &H, b: &'static B<H>, out: &mut Vec<AnyElement>, cx: &mut Context<H>) {
     match b {
-        B::Title(t) => out.push(controls::section_title(tr(t)).pb(z(15.)).into_any_element()),
+        B::Title(t) => out.push(controls::section_heading(tr(t), None).mb(z(-9.)).into_any_element()),
         B::Lead(t) => out.push(div().mt(z(-21.)).pb(z(15.)).child(desc_text(tr(t))).into_any_element()),
         B::Legend(t) => out.push(
             div()
@@ -579,7 +586,15 @@ pub fn render_block<H: SettingsHost>(app: &H, b: &'static B<H>, out: &mut Vec<An
 pub fn render<H: SettingsHost>(app: &H, blocks: &'static [B<H>], cx: &mut Context<H>) -> Div {
     let q = query(app, cx);
     let mut out = Vec::new();
-    for b in filter(blocks, &q) {
+    let kept = filter(blocks, &q);
+    let mut it = kept.into_iter().peekable();
+    while let Some(b) = it.next() {
+        if let (B::Title(t), Some(B::Lead(l))) = (b, it.peek()) {
+            let lead = div().pt(z(1.)).child(desc_text(tr(l))).into_any_element();
+            out.push(controls::section_heading(tr(t), Some(lead)).mb(z(-9.)).into_any_element());
+            it.next();
+            continue;
+        }
         render_block(app, b, &mut out, cx);
     }
     div().flex().flex_col().gap(z(10.)).children(out)

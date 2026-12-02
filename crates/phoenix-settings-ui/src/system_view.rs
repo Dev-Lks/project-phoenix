@@ -24,12 +24,11 @@ pub fn slider_row(title: &'static str, desc: &'static str, s: Div) -> AnyElement
         .node_opt("setting-row", nid)
         .flex()
         .flex_col()
-        .pt(z(10.))
-        .mb(z(-10.))
+        .py(z(10.))
         .gap(z(4.))
         .child(title_text(title).node_opt("title", tid))
         .child(desc_text(tr(desc)))
-        .child(div().pt(z(4.)).child(s.node_opt("slider", sid)))
+        .child(div().pt(z(4.)).h(z(52.)).child(s.node_opt("slider", sid)))
         .into_any_element()
 }
 

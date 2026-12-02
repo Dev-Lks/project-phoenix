@@ -2285,7 +2285,120 @@
      "wait": 0.6
     }
    ],
-   "pairs": [],
+   "pairs": [
+    {
+     "phoenix": "pe-tile-nameplate",
+     "dump": {
+      "cls": "tile_HhFoZE",
+      "within": [
+       123,
+       124
+      ],
+      "x_within": [
+       65,
+       66
+      ]
+     }
+    },
+    {
+     "phoenix": "pe-tile-avatar",
+     "dump": {
+      "cls": "tile_HhFoZE",
+      "within": [
+       215,
+       216
+      ],
+      "x_within": [
+       65,
+       66
+      ]
+     }
+    },
+    {
+     "phoenix": "pe-tile-decoration",
+     "dump": {
+      "cls": "tile_HhFoZE",
+      "within": [
+       215,
+       216
+      ],
+      "x_within": [
+       173,
+       174
+      ]
+     }
+    },
+    {
+     "phoenix": "pe-tile-name-style",
+     "dump": {
+      "cls": "tile_HhFoZE",
+      "within": [
+       365,
+       366
+      ],
+      "x_within": [
+       65,
+       66
+      ]
+     }
+    },
+    {
+     "phoenix": "pe-tile-theme",
+     "dump": {
+      "cls": "gradient_Z2TFt5",
+      "within": [
+       457,
+       458
+      ],
+      "x_within": [
+       65,
+       66
+      ]
+     }
+    },
+    {
+     "phoenix": "pe-tile-banner",
+     "dump": {
+      "cls": "tile_HhFoZE",
+      "within": [
+       457,
+       458
+      ],
+      "x_within": [
+       173,
+       174
+      ]
+     }
+    },
+    {
+     "phoenix": "pe-tile-effect",
+     "dump": {
+      "cls": "tile_HhFoZE",
+      "within": [
+       607,
+       608
+      ],
+      "x_within": [
+       65,
+       66
+      ]
+     }
+    },
+    {
+     "phoenix": "pe-tile-frame",
+     "dump": {
+      "cls": "tile_HhFoZE",
+      "within": [
+       607,
+       608
+      ],
+      "x_within": [
+       173,
+       174
+      ]
+     }
+    }
+   ],
    "view": "User Settings > Profiles editor",
    "note": "profile editor; switcher/activity/scroll sub-states not reproduced yet"
   },

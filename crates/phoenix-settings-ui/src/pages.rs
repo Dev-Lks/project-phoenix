@@ -258,7 +258,6 @@ impl<H: PagesHost> Pages<H> {
         B::Switch("startup", "sp.sy.startup", "", Bind::Os(phoenix_desktop::autostart::is_installed, phoenix_desktop::autostart::set)),
         B::Switch("tray", "sp.sy.tray", "sp.sy.tray_d", Bind::Local(|p| p.minimize_to_tray, |p, v| p.minimize_to_tray = v)),
         B::Switch("hwaccel", "sp.sy.hwaccel", "sp.sy.hwaccel_d", Bind::Pref(true)),
-        B::Custom("sp.sy.hwaccel", crate::system_view::hwaccel_banner::<H>),
         B::Divider,
         B::Title("sp.sy.updates"),
         B::Switch("beta-channel", "sp.sy.beta_channel", "sp.sy.beta_channel_d", Bind::Local(|p| p.beta_channel, |p, v| p.beta_channel = v)),

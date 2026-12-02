@@ -34,8 +34,13 @@ class Instance:
         if self.run.exists():
             shutil.rmtree(self.run)
         (self.run / "config").mkdir(parents=True, mode=0o700)
+        ui = {}
         if "theme" in widths:
-            (self.run / "config" / "settings.json").write_text(json.dumps({"ui": {"theme-local": widths["theme"], "theme-devices": 0}}))
+            ui.update({"theme-local": widths["theme"], "theme-devices": 0})
+        if "hwaccel" in widths:
+            ui["hwaccel"] = widths["hwaccel"]
+        if ui:
+            (self.run / "config" / "settings.json").write_text(json.dumps({"ui": ui}))
         if widths.get("thread"):
             (self.run / "config" / "thread_sidebar_width").write_text(f"{widths['thread']:g}\n")
         d = 300 + os.getpid() % 500
@@ -53,6 +58,8 @@ class Instance:
                    PHOENIX_LOCALE=os.environ.get("PHOENIX_LOCALE", "fr"))
         if PARITY_MOCK.exists():
             env["PHX_MOCK_PARITY"] = str(PARITY_MOCK)
+        if widths.get("billing"):
+            env["PHX_MOCK_BILLING"] = str(widths["billing"])
         if widths.get("sidebar"):
             env["PHX_SIDEBAR_W"] = f"{widths['sidebar']:g}"
         self.log = open(self.run / "host.log", "w")
@@ -127,6 +134,11 @@ class Dump:
         theme = next((i for c, i in (("theme-midnight", 3), ("theme-darker", 2), ("theme-light", 0), ("theme-dark", 1)) if c in cls), None)
         if theme is not None:
             self.widths["theme"] = theme
+        if self.width("warning_vb4RFD"):
+            self.widths["hwaccel"] = 0
+        sources = sum(1 for n in self.nodes if "paymentSourceRow_" in n["cls"] and n["box"][3] == 42)
+        if sources:
+            self.widths["billing"] = sources
 
     def width(self, cls):
         return next((n["box"][2] for n in self.nodes if n["box"][2] > 0 and any(c.startswith(cls) for c in n["cls"].split())), None)

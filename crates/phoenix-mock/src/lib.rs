@@ -1051,6 +1051,16 @@ impl Backend for MockBackend {
     fn activity_test_mode(&self, app: Id) -> BoxFuture<Option<String>> {
         Box::pin(async move { Ok((app.0 > 1).then(|| format!("Phoenix Demo App {}", app.0))) })
     }
+    fn billing(&self) -> BoxFuture<Option<phoenix_backend::types::billing::Billing>> {
+        let n: usize = std::env::var("PHX_MOCK_BILLING").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        Box::pin(async move {
+            Ok((n > 0).then(|| phoenix_backend::types::billing::Billing {
+                country: Some("US".into()),
+                sources: (0..n).map(|i| phoenix_backend::types::billing::Source { brand: "PayPal".into(), sub: "demo@example.com".into(), default: i == 0 }).collect(),
+                ..Default::default()
+            }))
+        })
+    }
     fn subscriptions(&self) -> BoxFuture<Option<phoenix_backend::types::subscriptions::Subs>> {
         
         let has_nitro = self.nitro_tier() == Some(2);
