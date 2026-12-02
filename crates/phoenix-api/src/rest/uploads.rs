@@ -305,11 +305,7 @@ impl RestClient {
         if let Some(e) = crate::offline::refusal(&reqwest::Method::PUT, "/attachments/upload") {
             return Err(e);
         }
-        let http = reqwest::Client::builder()
-            .user_agent(self.inner.props.user_agent())
-            .use_rustls_tls()
-            .redirect(reqwest::redirect::Policy::none())
-            .build()?;
+        let http = super::net::builder().redirect(super::net::redirect::Policy::none()).build()?;
         let chunk = chunk.clamp(1, bytes.len().max(1));
         let parts: Vec<Vec<u8>> = bytes.chunks(chunk).map(<[u8]>::to_vec).collect();
         let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -326,9 +322,10 @@ impl RestClient {
         }));
         let req = http
             .put(url)
-            .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
-            .header(reqwest::header::CONTENT_LENGTH, bytes.len())
-            .body(reqwest::Body::wrap_stream(stream))
+            .header(super::net::header::CONTENT_LENGTH, bytes.len())
+            .header(super::net::header::USER_AGENT, self.inner.props.user_agent())
+            .header(super::net::header::CONTENT_TYPE, "application/octet-stream")
+            .body(super::net::Body::wrap_stream(stream))
             .send();
         tokio::pin!(req);
         let resp = loop {
@@ -715,5 +712,42 @@ mod tests {
         let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), "http://127.0.0.1:9");
         let r = rt.block_on(rest.put_upload("https://example.com/x", b"abc", UPLOAD_CHUNK, &|_| true));
         assert!(matches!(r, Err(Error::Protocol(_))));
+    }
+
+    #[tokio::test]
+    async fn requests_carry_chromium_headers_and_return_cookies() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let cookies = "set-cookie: __dcfduid=d1; Max-Age=100; Path=/; HttpOnly\r\nset-cookie: __sdcfduid=s1; Max-Age=100; Path=/\r\nset-cookie: other=o; Path=/elsewhere\r\n";
+            let a = serve_one(&listener, "200 OK", cookies, "{}").await;
+            let b = serve_one(&listener, "200 OK", "", "{}").await;
+            vec![a, b]
+        });
+        let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
+        rest.request_json(Method::GET, "/experiments", None).await.unwrap();
+        rest.request_json(Method::POST, "/channels/7/typing", None).await.unwrap();
+        let reqs = server.await.unwrap();
+        let names = |head: &str| -> Vec<String> {
+            head.lines().skip(1).filter_map(|l| l.split_once(':')).map(|(n, _)| n.trim().to_ascii_lowercase()).filter(|n| n != "host").collect()
+        };
+        let first = names(&reqs[0].0);
+        let expected: Vec<String> = super::super::net::REST_ORDER.iter().map(|s| s.to_string()).filter(|n| first.contains(n)).collect();
+        assert_eq!(first, expected, "{}", reqs[0].0);
+        assert!(!first.contains(&"cookie".to_string()));
+        assert!(!first.contains(&"origin".to_string()));
+        let lower = reqs[0].0.to_ascii_lowercase();
+        assert!(lower.contains("user-agent: mozilla/5.0"), "{lower}");
+        if super::super::net::CHROME_TLS {
+            assert!(lower.contains("accept-encoding: gzip, deflate, br, zstd"), "{lower}");
+        }
+        let second = names(&reqs[1].0);
+        assert_eq!(second.first().map(String::as_str), Some("content-length"));
+        let crumbs: Vec<&str> = reqs[1].0.lines().filter_map(|l| l.strip_prefix("cookie: ").or_else(|| l.strip_prefix("Cookie: "))).collect();
+        assert_eq!(crumbs, ["__dcfduid=d1", "__sdcfduid=s1"]);
+        let at = |n: &str| second.iter().position(|x| x == n).unwrap();
+        assert!(at("origin") < at("referer"));
+        assert!(at("accept-language") < at("cookie") && at("cookie") < at("priority"));
+        assert_eq!(rest.cookie_names(), ["__dcfduid", "__sdcfduid", "other"]);
     }
 }

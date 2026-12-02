@@ -2,9 +2,9 @@ use base64::Engine;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub const DEFAULT_ELECTRON_VERSION: &str = "44.11.4";
-pub const DEFAULT_CLIENT_VERSION: &str = "1.0.171";
-pub const DEFAULT_BUILD_NUMBER: u64 = 681_709;
+pub const DEFAULT_ELECTRON_VERSION: &str = "44.11.5";
+pub const DEFAULT_CLIENT_VERSION: &str = "1.0.172";
+pub const DEFAULT_BUILD_NUMBER: u64 = 683_143;
 pub const DEFAULT_CHROME_VERSION: &str = "152.0.7977.169";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
