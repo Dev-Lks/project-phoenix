@@ -17,10 +17,6 @@ impl FavoritesHost for PhoenixApp {
         self.channels.entry(id).or_insert_with(|| category(id)).name = name;
     }
 
-    fn rebuild_sidebar(&mut self) {
-        PhoenixApp::rebuild_sidebar(self);
-    }
-
     fn open_channel_chat(&mut self, channel: Id, cx: &mut Context<Self>) {
         PhoenixApp::open_channel_chat(self, channel, cx);
     }

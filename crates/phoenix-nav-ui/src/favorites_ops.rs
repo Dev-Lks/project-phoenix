@@ -15,7 +15,6 @@ use crate::{
 pub trait FavoritesHost: FavoriteChannelsHost + FormHost + ForwardHost + FriendsHost + NavAccess {
     fn side_mut(&mut self) -> &mut SideState;
     fn seed_favorite_category(&mut self, id: Id, name: SharedString);
-    fn rebuild_sidebar(&mut self);
     fn open_channel_chat(&mut self, channel: Id, cx: &mut Context<Self>);
     fn show_empty_favorites(&mut self);
     fn open_favorite_threads(settings: ThreadSettings);
