@@ -8,7 +8,7 @@ license = "MIT OR Apache-2.0"
 [features]
 default = []
 opus = ["dep:audiopus"]
-audio = ["opus", "dep:cpal", "dep:sonora", "dep:nnnoiseless"]
+audio = ["opus", "dep:cpal", "dep:sonora", "dep:nnnoiseless", "dep:pulseaudio"]
 deepfilter = ["audio", "dep:deep-filter-rt", "dep:ndarray"]
 ffmpeg = []
 vaapi = []
@@ -39,7 +39,7 @@ openmls_basic_credential = "0.6"
 futures-executor = "0.3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-cpal = { version = "0.18", optional = true, features = ["pulseaudio"] }
+pulseaudio = { version = "0.3", optional = true }
 ashpd = { version = "0.14", default-features = false, features = ["async-io", "global_shortcuts", "screencast"] }
 
 [target.'cfg(windows)'.dependencies]

@@ -251,34 +251,32 @@ fn synthetic_source(tx: std_mpsc::Sender<Vec<f32>>, stop: Arc<AtomicBool>, voice
     }
 }
 
-pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> Option<(Stream, (u32, usize))> {
+pub(crate) type InputStream = Box<dyn std::any::Any>;
+
+pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> Option<(InputStream, (u32, usize))> {
     if !crate::capture_guard::devices_allowed() {
         tracing::info!("capture devices are forbidden in this session, the mic stays closed");
         return None;
     }
-    let (dev, live) = match super::qa_capture::requested() {
-        Some(wanted) => match super::qa_capture::device(&wanted) {
-            Ok(d) => (d, Some(super::qa_capture::watch(wanted))),
+    if let Some(wanted) = super::qa_capture::requested() {
+        return match super::qa_capture::open(&wanted, tx) {
+            Ok(s) => Some((Box::new(s) as InputStream, (super::qa_capture::RATE, 1))),
             Err(e) => {
                 tracing::warn!(node = %wanted, reason = %e, "QA capture node refused, the mic stays closed");
-                return None;
+                None
             }
-        },
-        None => (find_device(true, name)?, None),
-    };
+        };
+    }
+    let dev = find_device(true, name)?;
     let sc = pick_config(&dev, true)?;
     let fmt = sc.sample_format();
     let cfg: StreamConfig = sc.into();
     let ch = cfg.channels as usize;
     let err = |e| tracing::warn!(error = %e, "audio input stream error");
-    let muted = move || live.as_ref().is_some_and(|l| !l.load(Ordering::SeqCst));
     let stream = match fmt {
         SampleFormat::F32 => dev.build_input_stream(
             cfg,
             move |d: &[f32], _: &_| {
-                if muted() {
-                    return;
-                }
                 let _ = tx.send(convert_channels(d, ch, 1));
             },
             err,
@@ -287,9 +285,6 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
         _ => dev.build_input_stream(
             cfg,
             move |d: &[i16], _: &_| {
-                if muted() {
-                    return;
-                }
                 let f: Vec<f32> = d.iter().map(|s| *s as f32 / 32768.0).collect();
                 let _ = tx.send(convert_channels(&f, ch, 1));
             },
@@ -299,7 +294,7 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
     };
     let stream = stream.map_err(|e| tracing::warn!(error = %e, "open microphone")).ok()?;
     stream.play().map_err(|e| tracing::warn!(error = %e, "start microphone")).ok()?;
-    Some((stream, (cfg.sample_rate, ch)))
+    Some((Box::new(stream) as InputStream, (cfg.sample_rate, ch)))
 }
 
 fn open_output(name: Option<&str>, q: Arc<Mutex<VecDeque<f32>>>) -> Option<(Stream, (u32, usize))> {

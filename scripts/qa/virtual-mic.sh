@@ -7,6 +7,7 @@ MODE=${1:-check}
 SECONDS_PLAY=${2:-30}
 WORK=$(mktemp -d)
 MODULE=""
+OWNED=""
 
 usage() {
     echo "usage: $0 check | play [seconds] | down" >&2
@@ -37,7 +38,7 @@ down() {
 }
 
 cleanup() {
-    [ -n "$MODULE" ] && down
+    if [ -n "$OWNED" ] || [ -n "$MODULE" ]; then down; fi
     rm -rf "$WORK"
 }
 
@@ -46,8 +47,9 @@ up() {
         echo "$SINK already exists, run '$0 down' first" >&2
         exit 1
     fi
-    MODULE=$(pactl load-module module-null-sink "sink_name=$SINK" "sink_properties=device.description=Phoenix-QA-virtual-source")
     trap cleanup EXIT INT TERM
+    OWNED=1
+    MODULE=$(pactl load-module module-null-sink "sink_name=$SINK" "sink_properties=device.description=Phoenix-QA-virtual-source")
     for _ in $(seq 20); do
         pactl list short sources | awk '{ print $2 }' | grep -qx "$SOURCE" && return 0
         sleep 0.1
