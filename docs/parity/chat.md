@@ -296,3 +296,17 @@ velocity and restarts from the current scrollTop).
 - ❌ Rate-limit error text (`Whhv4w`) and the `HAS_ONLY_SYSTEM_MESSAGES` channel flag are not mirrored yet; nameplate rows keep the plain secondary style instead of overlay-secondary.
 
 | text selection rendering | CDP 01/12, focused window, dpr 1.5, no chat `::selection` rule (Chromium default). Text: highlight rgb(0,52,158) over the black background, rgb(4,56,169) over a mention pill, i.e. #0041c6 at 80 %, glyph colour unchanged. Each inline box is filled (21 px content box for 16 px text), no fill in the gutters between messages. Server tag pills keep their own background (not highlighted, the gaps around them are). Images, emoji, role icons and badges get the same colour painted OVER them (white emoji pixel → rgb(49,95,195)). Avatars and reply avatars are never highlighted. References in `/mnt/windata/project-phoenix/compare/selection-ref/` | `selection::overlay()` on emoji (inline and message content) and role icons, tag chip left alone, `SELECTION_RGBA` 0x0041c6cc | ✅ (1 px taller rows: GPUI fills the 22 px line height) |
+
+## Read-only layout check (2026-12-02)
+
+Official client measured by CDP on the route the user already had open (no navigation, no write), page zoom 125 %, CSS px. Phoenix measured with MCP `ui_tree` on the demo account, window 1280x800. Captures (private): `/mnt/windata/project-phoenix/compare/qa-readonly-0212/official-chat.png`, `phoenix-demo-chat.png`.
+
+| item | official | Phoenix | state |
+|---|---|---|---|
+| Message avatar | 40x40 | 40x40 | ✅ verified 2026-12-02 |
+| Channel header height | 49 (48 + 1 border) | 48 | ✅ verified 2026-12-02 |
+| Composer height | 57 | 56 | ✅ verified 2026-12-02 (1 px border) |
+| User panel height | 57 | 56 | ✅ verified 2026-12-02 (1 px border) |
+| Guild rail width | 72 | 80 | ⚠ 8 px wider in Phoenix (`guilds` region) |
+| User panel width | 318 | 326 | ⚠ 8 px wider, follows the rail gap |
+| Member list width | 264 | 268 | ⚠ 4 px wider |

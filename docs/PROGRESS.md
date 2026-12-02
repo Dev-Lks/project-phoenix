@@ -328,3 +328,7 @@ Puis les critiques jamais prouvées : rejoindre et parler en vocal, répondre, e
 - Non conforme : à 940 px, la recherche ouverte avec un fil réduit le chat et le fil à quelques dizaines de pixels (texte coupé lettre par lettre). Comportement du client à mesurer.
 - Effets de profil hors focus : non testables hors écran. La fenêtre headless n'est jamais active (`is_active` renvoie false), donc depuis b4a4cd77 les effets restent figés dans real_shots. Reprise et mouvement réduit à vérifier dans l'application.
 - Ligne 46 (rafraîchissement d'historique) : toujours non reproduite.
+
+## Read-only QA (2026-12-02)
+
+The account is flagged, so this pass made no write at all. Only the chat layout could be compared, on the route the user already had open in the official client. No feature changes state: #23 was already verified. New layout gaps (rail +8 px, member list +4 px) are listed in [chat.md](parity/chat.md#read-only-layout-check-2026-12-02). Inbox, settings, popouts, search and the viewer were not compared because the user was not on those views and navigating there in the official client is not allowed.
