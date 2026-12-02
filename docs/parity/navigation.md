@@ -8,16 +8,16 @@ Dumps: `vanilla-guild-text` (guild text channel, open folder in the rail), `vani
 
 | element | dump node | property | dump value | our code | status |
 |---|---|---|---|---|---|
-| title bar | guild-text #25 `bar_3zSH5d` | height | 32, no fill | title_bar.rs `render` | ✅ |
-| back / forward | #31..#35 | box | leading 80; buttons 26×24 at x 13/41, 18px glyph | title_bar.rs `nav_arrow` | ✅ |
-| title (guild) | #27..#29 | icon / text | 16px guild icon + `body-sm/medium` guild name | title_bar.rs | ✅ |
-| title (DM) | dm #27..#29 | text | always "Messages privés" (18px glyph), never the DM name | title_bar.rs `title` | ✅ (was the DM name) |
-| trailing | #36..#45 | buttons | inbox, help: 24 r6, 18px glyph, gap 12 | title_bar.rs `bar_button` | ✅ |
+| title bar | guild-text #25 `bar_3zSH5d` | height | 32, no fill | title_bar.rs `render` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: bar 0..32, rail and header start at 32/33 on both) |
+| back / forward | #31..#35 | box | leading 80; buttons 26×24 at x 13/41, 18px glyph | title_bar.rs `nav_arrow` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: back/forward glyph ink 21..34 and 45..58 inside svg boxes 19..37 / 43..61) |
+| title (guild) | #27..#29 | icon / text | 16px guild icon + `body-sm/medium` guild name | title_bar.rs | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: icon 16 + name at x 572, y 7..25 on both) |
+| title (DM) | dm #27..#29 | text | always "Messages privés" (18px glyph), never the DM name | title_bar.rs `title` | ✅ (was the DM name); measured against reference dump vanilla-dm.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: DM title block 577..701, dump 578..702) |
+| trailing | #36..#45 | buttons | inbox, help: 24 r6, 18px glyph, gap 12 | title_bar.rs `bar_button` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: inbox/help stride 35 by glyph ink, dump 36; within 1 px) |
 | help glyph | #45 | svg | CircleQuestionIcon, backdrop circle `fill=transparent` | icons/extract.rs drops `secondaryColor` shapes | ✅ (rendered as a filled disc) |
 | window buttons | #46..#52 `winButtons_3zSH5d winButtonsWithDivider` | layout | gap 4, divider 1px `--border-subtle` h 20 mx 4, 32×32 buttons, 12px glyph `--interactive-text-default`; close hover `--control-critical-primary-*` | title_bar.rs `win_buttons` (only with client-side decorations) | ✅ |
 | Vencord-only | old #24..#38 | toolbox icon, macOS buttons | not in vanilla | — | removed / never ported |
-| guild list | #55/#60 | width / gap / padding | 80 / 10 / 0 0 26 | server_bar.rs | ✅ |
-| separator | #71 | size / color | 32×1 r1 `#97979f33` | server_bar.rs `separator` | ✅ |
+| guild list | #55/#60 | width / gap / padding | 80 / 10 / 0 0 26 | server_bar.rs | ⚠; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: width 80 and stride 50 match; rail list height 600 vs 617, 17 px short) |
+| separator | #71 | size / color | 32×1 r1 `#97979f33` | server_bar.rs `separator` | ⚠; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: 32×1 at 24,82 matches; colour (34,34,37) vs ≈(44,44,47) for #97979f33 over the rail, 10/255 darker) |
 | open folder | #74 `folderGroupBackground` | bg / border / radius | folder colour 15%, 1px `#97979f29`, 16 | server_bar.rs `folder` | ✅ |
 | folder header | #78 | size | 48×48 | server_bar.rs `folder` | ✅ |
 | Home button logo | live CDP 2026-11-24 `wrapper_JJ-hgR` > `childWrapper_JJ-hgR` | glyph size | 40×40 tile, 24×24 glyph (viewBox 24) at 8,8, no padding; was 30 | server_bar.rs `home` | ✅ user report "logo trop grand"; the title bar has no logo (back/forward buttons only) |
@@ -29,51 +29,51 @@ Dumps: `vanilla-guild-text` (guild text channel, open folder in the rail), `vani
 | channel list pills, live study 29/11 (wt/pilules) | live CDP 29/11 on the real account, mentions marked unread with Alt+click in Aperture Sciences (community: 〢💬・général, 〢💬・phoenix, ticket-shiro740), Project Phoenix (not community: 💬・discussion, 🎙️・campfire voice chat), Tango's Decomp Jamboree (muted, not community); sweeps every 120 / 60 px of `scrollTop`, rAF scroll trace of a pill click; GuildChannels action rows `useGuildActionRows` in `6b05ca0762af596a.js` | rule / click / row | community: « 3 NOUVELLES MENTIONS » sums the mentions out of view, top and bottom never both, same box (≈156×25 at 147..309) and text as Phoenix; not community: full width « NOUVELLES MENTIONS » / « NOUVEAUX MESSAGES NON LUS » bars, the hidden bar switches to the grey text while it slides out. A voice channel with a mention in its text chat shows the red count on its row (aria « 1 mention, non lu(s) », no unread pill, name stays muted) and adds to the server badge (rail 2, Phoenix had 1 and no row badge). Click on the bottom pill: the list scrolls 120 → 728 in ≈640 ms (ease out, no overshoot) and leaves the mentioned row 32 px above the bottom; the bar takes the click (`pointer-events: auto`), Phoenix let it through to the row under it (opened the « Mass Recovery » thread). The « Membres » top row needs `canAccessMemberSafety` and COMMUNITY or ENABLED_MODERATION_EXPERIENCE_FOR_NON_COMMUNITY (or MEMBER_VERIFICATION_MANUAL_APPROVAL with the applications permission): not shown in Project Phoenix | convert.rs `ReadCtx::unread`, channel_unread_bar.rs `store_el` / `legacy_el`, server_bar.rs `unread_bar`, sidebar.rs `guild_top` | ✅ voice mentions kept (test `voice_channel_chat_keeps_its_mentions_but_never_reads_as_unread`), ✅ pills and the rail « nouveau » bar `occlude`, ✅ Members row rule (applications permission approximated by the moderation permissions); ⚠ the client list is 71 px shorter because of the quest progress card above the user panel, which Phoenix does not draw, so pills switch at other offsets; ⚠ collapsing a category writes the guild settings, not tested live; the rail only scrolls 26 px on this account, its pill was not reachable |
 | chat « Tu visualises une réponse » (wt/pills) | `renderStream` (`ceb73656db6e6af4.js`): with `hasMoreAfter`, `jumpReturnTargetId` set by a reply jump gives `on.Ab` type REPLY: `1J6Xq7` « Tu visualises une réponse. » and `k3RM8z` « Aller au message original », which jumps back to the reply | text / click | ui/chat/state.rs `jump_to_reply`, `reply_return`; panels.rs `jump_bar` | ✅ (cleared by any other jump and by « Revenir aux messages les plus récents ») ❌ the loading variant (pulsing ellipsis while jumping to present) is not drawn |
 | channel list | #610 `sidebarList_pog62O` | border / radius | 1px left `#97979f33`, 12 top-left (width 336 = user resize) | sidebar.rs `render`, sidebar_resize.rs | ✅ drag handle `sidebarResizeHandle_pog62O` 4px, mt 12, ew-resize, hover --background-mod-strong; range aria 264–432 (incl. 80 rail) → 184–352; persisted in ~/.config/discord-phoenix/sidebar_width; real_shots reads the live `sidebarList_` width (compare 20261123-145943: both lists 336) |
-| guild header | #613..#635 | height / padding / dropdown / invite | 49 / 10 / 32 r8 gap 2 / 32 r8 20px glyph; Discovery badge 18px before the name | sidebar.rs `header` | ✅ (vanilla-guild-text #616 gap 10, #617 20px box / #619 18px badge; name nowrap; Discovery badge = client `GuildBadge` DISCOVERABLE → `ExperimentalWebBadgeIcon`, two tones --badge-inverted-background / --badge-inverted-text, extracted at runtime (`discovery-badge`, `discovery-badge-fg` via `#secondary`) ✅ compare 20261123-152127 header 8.1 %) |
+| guild header | #613..#635 | height / padding / dropdown / invite | 49 / 10 / 32 r8 gap 2 / 32 r8 20px glyph; Discovery badge 18px before the name | sidebar.rs `header` | ✅ (vanilla-guild-text #616 gap 10, #617 20px box / #619 18px badge; name nowrap; Discovery badge = client `GuildBadge` DISCOVERABLE → `ExperimentalWebBadgeIcon`, two tones --badge-inverted-background / --badge-inverted-text, extracted at runtime (`discovery-badge`, `discovery-badge-fg` via `#secondary`) ✅ compare 20261123-152127 header 8.1 %); measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: channel scroller starts at 82 vs 81, header 50 vs 49) |
 | boost goal | #653..#662 `container_BFMMcK` | bar | 311×26 pill, margin 0 0 12 8, padding 4 4 16, border-bottom `#97979f33`, 12px semibold text | sidebar.rs `boost_goal` | ✅ shown when `premium_progress_bar_enabled` && boosts > 0 (client `GUILD_PREMIUM_PROGRESS_BAR` rule); progress `calc(n/max% - 4px)`, pink-refresh gradient 40→10 %, count text opacity .7; max computed like client `tg` (module 616740): 14 (`M2T[TIER_3]`, 0 with PREMIUM_TIER_3_OVERRIDE) + standalone power-up prices 22 (module 568065, static) = 36, matches live "18/36". real_shots side by side on 1369382919948210248: same text, pill and layout (compare 20261123-143926, channel list 33.1 % before the width fix) |
 | top rows | #663..#678 | rows | Events / Members / Server Boosts, same `wrapper_TNyK-N` rows as channels | sidebar.rs `guild_top` | ✅ (new) |
 | top divider | #679 `sectionDivider_ysO7Gy` | line | 296×1 at x+20, then 12px gap | sidebar.rs `guild_top` | ✅ (new) |
-| channel row | #664/#665 | wrapper / link | margin-left 10, padding 1 0 / 36, padding 4 10, r 8, gap 10 | sidebar.rs `channel_row` | ✅ |
+| channel row | #664/#665 | wrapper / link | margin-left 10, padding 1 0 / 36, padding 4 10, r 8, gap 10 | sidebar.rs `channel_row` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: rows 38 high at x 90, link 318×36 vs 317×36) |
 | channel name | #667 | font | 16/28 500 `#7a7b83` (`--channels-default`) | sidebar.rs | ✅ |
 | row actions | #691..#696 `children_TNyK-N` | layout | margin -4 -4 -4 0; 24px items (padding 4, 16px): Invite, Edit Channel (manage rights) | sidebar.rs `invite_hover` | ✅ (gear was missing) |
-| category | #716 | row | 24, padding 0 6 0 20 | sidebar.rs `row` | ✅ |
+| category | #716 | row | 24, padding 0 6 0 20 | sidebar.rs `row` | ⚠; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: height 40 matches; category row 336 wide vs 327, 9 px wider (client scrollbar gutter)) |
 | category add | #722 | position | 24px, right edge of the row (x 377 of 407) | sidebar.rs `row` (`.w_full()`) | ✅ (was next to the chevron) |
 | voice channel | voice-sidebar | row / users / timer | same 36px row; connected users 24px avatar rows; elapsed timer `47:50:07` monospace on the right | voice_panel.rs `voice_user_row`, sidebar.rs `channel_row` timer | ✅ rows; ✅ timer: `channelInfo_Wx6SnQ` ml 12 pr 4, 12/16 mono `--text-feedback-positive`, `H:MM:SS` from `voice_start_time` (gateway op 43 REQUEST_CHANNEL_INFO → CHANNEL_INFO / VOICE_CHANNEL_START_TIME_UPDATE, voice/start_time.rs). Evidence: guild 1366311080011501578 "Général" occupied — Discord 22:38 (compare 20261123-145943) vs real_shots 31:35 nine minutes later, same green mono right-aligned. User-limit pill `wrapper_QQRrAh` (h 20, 1px --border-normal, --radius-md, users_ 28px --background-base-low, total_ 20px --background-mod-strong + 6px slant, 12/16 medium --interactive-text-default) ✅ real_shots render matches Travaux Groupe #1–#6 "00 │ 06/07". Connected channel icon --text-feedback-positive (`iconLive_Wx6SnQ`) implemented. Locked icons ✅: client rule (icon picker `gU` → helper module 148719) = guild channel where @everyone (role perms − overwrite.deny + allow) lacks CONNECT for voice/stage, or the @everyone overwrite denies VIEW_CHANNEL; NSFW wins over lock. Implemented in discord_backend/nav.rs `extra`, glyphs text-lock/voice-lock/announcement-lock/forum-lock/stage-lock via icons/names.rs, sidebar.rs `decorated_icon`. Evidence: compare 20261123-152813 (channel list 14.7 % mismatch) — Phoenix shows TextLockIcon on "🔑┆moderation", live aria "moderation (salon textuel), Salon privé (verrouillé)"; Général / Travaux Groupe #1–#3 flagged locked live, now matched by the CONNECT rule |
 | guild menu | guild-menu | items | Boost, Server Tag (chip), Invite, Settings, Insights, Create Channel / Category / Event, Active Threads, App Directory, Show All Channels (checkbox), Notification Settings, Privacy Settings, Edit Per-server Profile, Hide Muted Channels (checkbox) | guild_menu.rs (other owner) | see popouts.md |
-| panels card | #987 | box | x 10, 396 wide (spans under the guild rail), r 8, 1px `#97979f29` | sidebar.rs `panels` | ✅ |
-| user panel | #990/#991 | container / account | 56, padding 14, gap 10 / 36, padding 5 6, margin-left -6, r 4 | sidebar.rs `user_panel` | ✅ |
+| panels card | #987 | box | x 10, 396 wide (spans under the guild rail), r 8, 1px `#97979f29` | sidebar.rs `panels` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: user panel container 11,633,394,56 vs 10,633,395,56) |
+| user panel | #990/#991 | container / account | 56, padding 14, gap 10 / 36, padding 5 6, margin-left -6, r 4 | sidebar.rs `user_panel` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: container 11,633,394,56 vs 10,633,395,56) |
 | user subtext | panel | text | custom status text instead of "Online" | sidebar.rs `user_panel` + convert.rs `self_activities` (settings proto / READY sessions) | ✅ |
 | self mute / deaf | panel | state | red slashed mic + headset | voice_panel.rs `audio_button` | ✅ state persisted in voice.json; real_shots reads the live panel switches (`audioButtonWithMenu_` aria-checked, or `PHX_AUDIO`): red slashed mic + headset on both sides (compare 20261123-143403) |
 | DM nav | dm #604..#644 | rows | Amis / Ton Nitro / Boutique / Quêtes, 40px rows; promo card under Quêtes | sidebar.rs `dm_top` | ✅ the "promo" is `questHomeHeroBackgroundImage_hjotnx` at opacity 0 at rest (#657), shown on hover only; hover text `--text-strong` done. Hero image itself needs quest data (not wired) |
-| DM rows | dm #661.. | li | 50 tall | sidebar.rs `channel_row` | ✅ |
+| DM rows | dm #661.. | li | 50 tall | sidebar.rs `channel_row` | ✅; measured against reference dump vanilla-dm.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: DM rows 88,300,320,48 vs 89,300,319,48) |
 
 ## Dump-verified (density-cozy, with Vencord — superseded)
 
 |---|---|---|---|---|---|
-| title bar | N-N #13 `bar_3zSH5d` | height / background | 32 / none (app bg) | title_bar.rs `render` | ✅ |
-| back / forward | N-N #19..#23 `backForwardButtons_nS9Yqn` | box / padding / radius / glyph | 80px leading, 26×24, `0 2 0 6`/`0 6 0 2`, 6px outer, 18px `--interactive-icon-default` | title_bar.rs `nav_arrow` | ✅ (history not wired) |
-| title | N-N #15..#17 `title_LnjVAX` | gap / icon / text | 8 / 16px guild icon r4 / 14/500 `--text-strong` | title_bar.rs | ✅ |
-| trailing | N-N #24..#38 | gap / button / glyph | 12 / 24 r6 / 18 `--icon-muted` | title_bar.rs `bar_button`, `win_buttons` | ✅ vanilla has no Quests button (Inbox, Help, then `winButtonsWithDivider_` 3×32px, 12px glyph, flush right); trailing pr 12 only without client decorations |
+| title bar | N-N #13 `bar_3zSH5d` | height / background | 32 / none (app bg) | title_bar.rs `render` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: bar height 32 on both) |
+| back / forward | N-N #19..#23 `backForwardButtons_nS9Yqn` | box / padding / radius / glyph | 80px leading, 26×24, `0 2 0 6`/`0 6 0 2`, 6px outer, 18px `--interactive-icon-default` | title_bar.rs `nav_arrow` | ✅ (history not wired); measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: glyph ink matches the dump svg boxes within 1 px) |
+| title | N-N #15..#17 `title_LnjVAX` | gap / icon / text | 8 / 16px guild icon r4 / 14/500 `--text-strong` | title_bar.rs | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: icon 16 + text at x 572 on both) |
+| trailing | N-N #24..#38 | gap / button / glyph | 12 / 24 r6 / 18 `--icon-muted` | title_bar.rs `bar_button`, `win_buttons` | ✅ vanilla has no Quests button (Inbox, Help, then `winButtonsWithDivider_` 3×32px, 12px glyph, flush right); trailing pr 12 only without client decorations; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: button stride within 1 px) |
 | guild list | N-N #50 `nav.guilds_` | width | 80 (40 + 2×20, `--space-md` cozy) | `m::SERVER_BAR_W` | ✅; ⚠ live CDP 2026-12-02: the real account runs `density-default` (`--space-md` 16), `nav.guilds_` is 72 wide and the home tile sits at x 16; Phoenix keeps 80 (const `SERVER_BAR_W`, tile at x 20), 8 px gap that shifts every column to the right |
 | guild list | N-N #50 `nav.guilds_`, 419070 `:root` `--custom-guild-list-width` | width | `--guildbar-avatar-size` 40 + 2×`--space-md`: compact 64, default 72, cozy 80 | `m::server_bar_w()` / `m::rail_w(density)`, rail focus ring inset follows it; the stored sidebar width is the total (web `S4`: 264–432, `--custom-guild-sidebar-width` includes the rail, `sidebarList_` = total − rail − 1), so the channel column absorbs the difference and the chat does not move | ✅ measured 2026-12-02: live CDP default density `nav.guilds_` 72, home tile x 16; Phoenix demo ui_tree default `guilds` 72, sidebar 72→348, chat x 348; cozy 80; compact 64 by test `guild_rail_follows_the_density` |
-| guild list | N-N #55 `scroller_5dqHTG` | gap / padding | 10 / `0 0 26` (linux) | server_bar.rs `GAP`, `PAD_*` | ✅ |
-| guild icon | N-N #160..#163 | size / mask | 40 / squircle | server_bar.rs `ICON` | ✅ |
-| separator | N-N #66 `guildSeparator_3WHVfy` | size / color | 32×1 / `#97979f33` | server_bar.rs `separator` | ✅ |
+| guild list | N-N #55 `scroller_5dqHTG` | gap / padding | 10 / `0 0 26` (linux) | server_bar.rs `GAP`, `PAD_*` | ⚠; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: stride 50 matches; list height 600 vs 617, 17 px short) |
+| guild icon | N-N #160..#163 | size / mask | 40 / squircle | server_bar.rs `ICON` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: 40×40 tiles every 50 px from y 93 on both) |
+| separator | N-N #66 `guildSeparator_3WHVfy` | size / color | 32×1 / `#97979f33` | server_bar.rs `separator` | ⚠; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: 32×1 matches; colour 10/255 darker than the dump token) |
 | folder | N-N #68..#81 | header / bg / radius / list | 48 / folder colour 15% / 16 / first item margin-top 6, gap 10 | server_bar.rs `folder` | ✅ |
 | channel list | N-N #585 `sidebarList_pog62O` | border / radius | 1px top+left `--border-subtle`, 12px top-left | sidebar.rs `render` | ✅ (width is user-resized 336 in the dump; default 268, now resizable) |
-| guild header | N-N #588 `header_XH4OpX` | height / padding / border | 49 / 10 / 1px `--border-subtle` | sidebar.rs `header` | ✅ |
+| guild header | N-N #588 `header_XH4OpX` | height / padding / border | 49 / 10 / 1px `--border-subtle` | sidebar.rs `header` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: header 50 vs 49) |
 | guild dropdown | N-N #590 `guildDropdown_XH4OpX` | height / padding / radius / gap | 32 / 0 10 / 8 / 2 | sidebar.rs `header` | ✅ |
 | guild name | N-N #605 | font | 16/20 600 `--text-strong` + 16px chevron | sidebar.rs `header` | ✅ |
 | invite button | N-N #609 `inviteButton_XH4OpX` | size / radius / glyph | 32 / 8 / 20 | sidebar.rs `header` (icon `invite`) | ✅ |
-| channel row | N-N #628 `wrapper_TNyK-N` | margin-left / padding | 10 / 1 0 | sidebar.rs `channel_row` | ✅ |
-| channel link | N-N #629/#638 `link_TNyK-N` | height / padding / radius / gap | 36 / 4 10 / 8 / 10 | sidebar.rs `channel_row` | ✅ |
+| channel row | N-N #628 `wrapper_TNyK-N` | margin-left / padding | 10 / 1 0 | sidebar.rs `channel_row` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: wrapper 38 at x 90 on both) |
+| channel link | N-N #629/#638 `link_TNyK-N` | height / padding / radius / gap | 36 / 4 10 / 8 / 10 | sidebar.rs `channel_row` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: link 318×36 vs 317×36) |
 | channel name | N-N #643 | font | 16 / 500 / line 28, `--channels-default` | sidebar.rs `channel_row` | ✅ |
 | channel selected | N-N #858 | bg / color | `#97979f3d` / `--text-strong` | `INTERACTIVE_BACKGROUND_SELECTED` | ✅ |
 | channel hover actions | N-N #865 `children_TNyK-N` | size | 2×24 at margin -4 | sidebar.rs `invite_hover` | ✅ |
-| category | N-N #655..#663 | padding-top / height / padding / font | 16 / 24 / 0 6 0 20 / 14/18 500 | sidebar.rs `row` | ✅ |
+| category | N-N #655..#663 | padding-top / height / padding / font | 16 / 24 / 0 6 0 20 / 14/18 500 | sidebar.rs `row` | ⚠; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: height 40 matches; width 336 vs 327, 9 px) |
 | category add | N-N #662 `addButton forceVisible` | size / visibility | 24 (padding 4, 16 glyph) / always | sidebar.rs `row` | ✅ |
-| panels card | N-N #976 `panels_pog62O` | inset / radius / border | 10 / 8 / 1px `--border-muted` | sidebar.rs `panels_card` | ✅ |
-| user panel | N-N #979 `container_g6VwXp` | height / padding / gap | 56 / 14 / 10 | sidebar.rs `user_panel` | ✅ |
+| panels card | N-N #976 `panels_pog62O` | inset / radius / border | 10 / 8 / 1px `--border-muted` | sidebar.rs `panels_card` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: card at 10..11,633, 394..395×56..57) |
+| user panel | N-N #979 `container_g6VwXp` | height / padding / gap | 56 / 14 / 10 | sidebar.rs `user_panel` | ✅; measured against reference dump vanilla-guild-text.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: container height 56 on both) |
 | account button | N-N #980 | margin / padding / gap / radius | -6 / 5 6 / 8 / 4 | sidebar.rs `user_panel` | ✅ |
 | name / subtext | N-N #985 / #989 | font | 16/22 500 `--text-strong` / 12/13 500 `--interactive-text-default` | sidebar.rs `user_panel` | ✅ |
 | mic / deafen | N-N #999..#1016 | button / chevron | 32 (r `8 0 0 8`) + 1 + 16 (r `0 8 8 0`), red 12% when muted | voice_panel.rs `audio_button` | ✅ |
@@ -83,7 +83,7 @@ Dumps: `vanilla-guild-text` (guild text channel, open folder in the rail), `vani
 | DM nav selected | me #598 | bg / color | `--background-mod-strong` / `--text-default` | sidebar.rs `dm_top` | ✅ |
 | DM divider | me #648 `sectionDivider_u88IQl` | margin / color | 12 8 / `--border-subtle` | sidebar.rs `dm_top` | ✅ |
 | DM header | me #649 `privateChannelsHeaderContainer_Bce46W` | height / padding / font | 24 / 0 6 4 20 / 14/18 500 `--channels-default` | sidebar.rs `dm_top` | ✅ |
-| DM row | me #656..#665 `dm_zln_tS` | li / link / avatar | 50 (margin-left 8) / 48, pl 10 / 32 + margin 12 | sidebar.rs `channel_row` | ✅ |
+| DM row | me #656..#665 `dm_zln_tS` | li / link / avatar | 50 (margin-left 8) / 48, pl 10 / 32 + margin 12 | sidebar.rs `channel_row` | ✅; measured against reference dump vanilla-dm.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: rows 88,300,320,48 vs 89,300,319,48) |
 | DM row typing avatar | web bundle `eH` / `D` / mask builder `k`: `isTyping` = the recipient is in `TypingStore` (group: anyone but me); mask `svg-mask-avatar-status-typing-32` (size 32, status 10, stroke 3: hole 31×16 at 11.5,19, rx 8), status pill 25×10 at 14.5,22 (`svg-mask-status-typing`, rx .2 / ry .5) in the status colour, dots `264701` / `863610` (radius status/4 at 18.25,24.5, spacing 2.5, `dots_C1dbpS` `--white`, `dotCycle` +4 per 2.4 s, triangle wave per dot with a .25 phase, r .8 → 1 and opacity .3 → 1 over [.4, .8]); a group DM with an icon gets the same cut-out with the online status | `ui::typing_geometry`, `typing_dot_frame`, `typing_cutout`, `avatar_typing` (tests) | ✅ ⚠ the CSS dots experiment variant (`d.Om`) is not drawn. ✅ (wt/home-now) the group facepile without an icon (`DiagonalFacepile` chunk `479abc9ff57878c5.js`: same back/front avatars, mask `typing` + pill at the `Rb` status coords in the ONLINE colour, dots radius .25·h) = `typing_cutout(group_avatar)`; dots freeze at full radius and opacity 1 while the window is unfocused (module 863610: `d ? e : t`, `d ? e : 1`), `media::emoji::window_focused` |
 | Member row typing avatar | chunk `9b3cd218fe829ac6.js` member row: `isTyping = TypingStore.isTyping(channel.id, user.id)` (me included); chunk `9fb052bb9a0957b3.js` `J`: status is `STREAMING` when streaming, `undefined` when offline; web bundle avatar `D` mask builder returns `AVATAR_DEFAULT` when the status is null, so an offline member never shows the pill, and the typing mask wins over the mobile one | `members::member_typing` + `ui::typing_cutout_colored` (pill in the status colour, `--platform-twitch` when streaming, streaming badge hidden); same geometry and dot cycle as the DM row | ✅ `member_row_shows_typing_only_for_the_open_channel_and_online_members` (2026-11-30) |
 | Member row dimming and group DM presence | chunk `9fb052bb9a0957b3.js` module 110574: `offline_Iy0c7A` (`opacity:.3`, `:hover` 1) only when `status===OFFLINE && !selected`; chunk `9b3cd218fe829ac6.js` group DM member list: recipients plus the current user sorted by username under one `Members—N` header, `isFriend(id) \|\| id===currentUser.id` keeps `getStatus`/`getActivities`, everyone else gets `OFFLINE` and no activities; the current user keeps the local status (`INVISIBLE` is not `OFFLINE`), so the own row is never dimmed (PR #84) | `members_ui::view::dim_member_row` (offline, not selected, not me) + `group_dm_presence`, used by `group_dm::members_panel`; demo group DM `Weekend crew` behind `PHX_MOCK_GROUP_DM` | ✅ `group_dm_non_friends_show_offline_and_dimmed`, `group_dm_friends_and_self_follow_their_presence`, `selected_rows_are_never_dimmed`, `invisible_current_user_keeps_full_opacity` (2026-12-02) |
@@ -320,3 +320,214 @@ Demo renders: `views modal-onboarding`, `modal-onboarding-q`, `modal-onboarding-
 - ✅ Channel list column width: `PHX_SIDEBAR_W` is the client's `.sidebarList_` width (`calc(var(--custom-guild-sidebar-width) - var(--custom-guild-list-width) - 1px)` + 1 px border, measured 261.7 at `--custom-guild-sidebar-width: 334px`), so `SERVER_BAR_W - server_bar_w()` (8 px) is taken off before it becomes the list width. Before: 270.7 px column for 261.7.
 - ✅ Collapsed categories in real_shots mirror the client's `#channels [aria-expanded]` (chevron rotated -90° via `.collapsed_yOdhm_ .icon_yOdhm_ { --custom-icon-collapse-rotate: -90deg }`).
 - ❌ Channel list / chat heights: the client's `#channels` scroller runs under the floating user panel (bottom 646.7 vs Phoenix 632.7) and the messages scroller under the composer (650.7 vs 634.7). Structural, not done.
+
+## Needs live CDP
+
+✅ rows of this page that are coded but were not measured on 2026-12-02. Rows marked "dump, not measurable" have an official dump but the demo host cannot show or measure that element (no client-side window buttons, no styles in `ui_tree`, view absent from the demo data, hover or animation only); the others have no official measured reference yet.
+
+- line 16: help glyph (#45) (dump, not measurable)
+- line 17: window buttons (#46..#52 `winButtons_3zSH5d winButtonsWithDivider`) (dump, not measurable)
+- line 21: open folder (#74 `folderGroupBackground`) (dump, not measurable)
+- line 22: folder header (#78) (dump, not measurable)
+- line 23: Home button logo (live CDP 2026-11-24 `wrapper_JJ-hgR` > `childWrapper_JJ-hgR`)
+- line 24: "nouveau" bar (vanilla-guild-text #56/#57 top, #607/#608 bottom `unreadMent) (dump, not measurable)
+- line 25: "nouveau" bar: when it shows (wt/rail-new) (web bundle `tC` (GuildsBar) + module 173860 (indicator), `rt)
+- line 26: channel list unread pills (wt/unread-pills) (`ChannelListUnreadsStore` `rh` + `rS` in `6b05ca0762af596a.j)
+- line 27: chat « Aller au présent » (wt/unread-pills-2) (`renderStream` in `ceb73656db6e6af4.js` (`o.hasMoreAfter&&N()
+- line 28: channel list pills, recheck 29/11 (wt/pills) (`rh`/`rS`/`r_` in `6b05ca0762af596a.js`, GuildChannels `ei`/)
+- line 29: channel list pills, live study 29/11 (wt/pilules) (live CDP 29/11 on the real account, mentions marked unread w)
+- line 30: chat « Tu visualises une réponse » (wt/pills) (`renderStream` (`ceb73656db6e6af4.js`): with `hasMoreAfter`,)
+- line 31: channel list (#610 `sidebarList_pog62O`) (dump, not measurable)
+- line 33: boost goal (#653..#662 `container_BFMMcK`) (dump, not measurable)
+- line 34: top rows (#663..#678) (dump, not measurable)
+- line 35: top divider (#679 `sectionDivider_ysO7Gy`) (dump, not measurable)
+- line 37: channel name (#667) (dump, not measurable)
+- line 38: row actions (#691..#696 `children_TNyK-N`) (dump, not measurable)
+- line 40: category add (#722) (dump, not measurable)
+- line 41: voice channel (voice-sidebar) (dump, not measurable)
+- line 45: user subtext (panel)
+- line 46: self mute / deaf (panel) (dump, not measurable)
+- line 47: DM nav (dm #604..#644) (dump, not measurable)
+- line 62: folder (N-N #68..#81) (dump, not measurable)
+- line 63: channel list (N-N #585 `sidebarList_pog62O`) (dump, not measurable)
+- line 65: guild dropdown (N-N #590 `guildDropdown_XH4OpX`) (dump, not measurable)
+- line 66: guild name (N-N #605) (dump, not measurable)
+- line 67: invite button (N-N #609 `inviteButton_XH4OpX`) (dump, not measurable)
+- line 70: channel name (N-N #643) (dump, not measurable)
+- line 71: channel selected (N-N #858) (dump, not measurable)
+- line 72: channel hover actions (N-N #865 `children_TNyK-N`) (dump, not measurable)
+- line 74: category add (N-N #662 `addButton forceVisible`) (dump, not measurable)
+- line 77: account button (N-N #980) (dump, not measurable)
+- line 78: name / subtext (N-N #985 / #989) (dump, not measurable)
+- line 79: mic / deafen (N-N #999..#1016) (dump, not measurable)
+- line 80: settings (N-N #1017) (dump, not measurable)
+- line 81: DM search (me #587/#588 `searchBar_u88IQl`) (dump, not measurable)
+- line 82: DM nav rows (me #597..#625 `channel_zln_tS`) (dump, not measurable)
+- line 83: DM nav selected (me #598) (dump, not measurable)
+- line 84: DM divider (me #648 `sectionDivider_u88IQl`) (dump, not measurable)
+- line 85: DM header (me #649 `privateChannelsHeaderContainer_Bce46W`) (dump, not measurable)
+- line 87: DM row typing avatar (web bundle `eH` / `D` / mask builder `k`: `isTyping` = the r)
+- line 88: Member row typing avatar (chunk `9b3cd218fe829ac6.js` member row: `isTyping = TypingSt)
+- line 97: title bar (419070 `:root`)
+- line 98: title bar (300559 `bar_3zSH5d`)
+- line 99: title bar title (300559 `title_3zSH5d`)
+- line 100: title bar trailing (300559 `trailing_3zSH5d`)
+- line 101: title bar button (`clickable_fErCLM`)
+- line 102: title bar button (`clickable_fErCLM`)
+- line 103: guild list (419070 `:root`)
+- line 104: guild list (703298 `wrapper_5dqHTG`)
+- line 105: guild list (703298 `scroller_5dqHTG`)
+- line 106: guild list (703298 `scroller_5dqHTG>[hidden]`)
+- line 107: guild item (607986 `listItem_rwEpIL`)
+- line 108: guild icon (343178 `wrapper_JJ-hgR`, `icon_JJ-hgR`)
+- line 109: guild icon (`--radius-md` (squircle mask))
+- line 110: guild icon (acronym) (343178 `childWrapper_JJ-hgR`)
+- line 111: guild icon hover/selected (343178 `wrapper:hover .childWrapper`)
+- line 112: acronym (343178 `acronym_JJ-hgR`)
+- line 113: pill (441674 `wrapper__o8_Xq` / `item__o8_Xq`)
+- line 114: pill (441674 `item__o8_Xq`)
+- line 115: pill (441674 `.visible/.hovered/.selected`)
+- line 116: pill (441674 `.full-motion .item`)
+- line 117: separator (878504 `guildSeparator_3WHVfy`)
+- line 118: rail badges cut-out (BlobMask, module 862328 (`Q`: `badgeMaskSize` = viewBox / 2,)
+- line 119: rail DM voice badge (GuildsBar `tq` / `tz` / `tX` (web bundle, module 255676): th) (dump, not measurable)
+- line 120: DM list typing avatar (Avatar `D` / `b` (web bundle ~2846000): with `isTyping` the )
+- line 121: rail badges animation (862328: no transition on the mask; the wrapper key is `${has)
+- line 122: count badge (812993 `hV` (`numberBadge_lMvXrQ`, body-xs/semibold), `o6`: )
+- line 123: icon badge (812993 `fk` + 771640 `N` (calendar, stage, screen, video, vo)
+- line 124: avatar status cut-out (status mask of the avatar (same hole as the decoration))
+- line 125: badge (5257 `base_lMvXrQ` / `baseShapeRound`)
+- line 126: add / discover (607986 `circleIconButton_g8YUxD`)
+- line 127: add / discover hover (607986 `circleIconButton:hover`)
+- line 128: add / discover icon (607986 `circleIcon_g8YUxD`)
+- line 129: folder header (878504 `folderHeader_RTMSuZ`, `folderButton`)
+- line 130: closed folder (878504 `folderPreviewWrapper_RTMSuZ`)
+- line 131: folder preview (878504 `folderPreview`, `folderPreviewGuildIcon`)
+- line 132: folder preview radii (878504 `folderPreviewGuildIcon:first-child` … `:nth-child(4))
+- line 133: folder preview acronym (`noIcon_qqAqr1.iconSizeMini_qqAqr1`, CDP computed)
+- line 134: open folder icon (878504 `folderIconWrapper`, `folderIcon`)
+- line 135: open folder bg (878504 `folderGroupBackground_RTMSuZ`)
+- line 136: folder list (878504 `folderGuildsList>:first-child`)
+- line 137: guild tooltip (`tooltip_3_v8qp`, `guildTooltipWrapper__-eZlF`)
+- line 138: channel list (795186 `sidebarList_pog62O`)
+- line 139: channel list (795186 `sidebarList_pog62O`)
+- line 140: channel list (795186 `sidebar_pog62O`)
+- line 141: guild header (65a `header__xoAVS`)
+- line 142: guild header (65a `header` + `title` padding)
+- line 143: category (65a `containerDefault_yOdhm_`)
+- line 144: category (65a `wrapperCommon_yOdhm_`)
+- line 145: category (65a `wrapperCommon`)
+- line 146: category (65a `mainContent` / `icon_yOdhm_`)
+- line 147: category add (65a `addButton_yOdhm_`)
+- line 148: channel row (f4b2 `wrapper_TNyK-N`)
+- line 149: channel row (f4b2 `link_TNyK-N`)
+- line 150: channel row (f4b2 `basicChannelRowLink`)
+- line 151: channel name (f4b2 `name_TNyK-N`)
+- line 152: channel icon (f4b2 `icon_TNyK-N`)
+- line 153: hover (f4b2 `wrapper:hover .link` / `.name`)
+- line 154: selected (f4b2 `modeSelected .link` / `.name`)
+- line 155: unread (f4b2 `modeUnreadImportant`)
+- line 156: muted (f4b2 `modeMuted`)
+- line 157: muted hover / selected (27/11) (CDP `modeMuted_TNyK-N`: hover only turns the name `--interac)
+- line 158: muted category (`wrapper_yOdhm_.muted_yOdhm_`)
+- line 159: muted DM (`muted_J1Adu_` (eX = muted/ignored/blocked and not selected )
+- line 160: muted server in the rail (no dim rule in the client CSS; only the unread pill is dropp)
+- line 161: unread pill (f4b2 `unread_TNyK-N` / `unreadImportant`)
+- line 162: hover action icon (f4b2 `iconItem_Wx6SnQ`, `actionIcon`)
+- line 163: thread row (f4b2 `typeThread.wrapper`)
+- line 164: thread row (f4b2 `typeThread .link`)
+- line 165: thread spine (3cf8 `spine_reDhww`)
+- line 166: voice user (880186 `content_YUoOxm`)
+- line 167: voice user (880186 `userSmall` / `avatarSmall`)
+- line 168: voice user (880186 `username` / `usernameSpeaking`)
+- line 169: voice user hover (880186 `.clickable:hover .content`)
+- line 170: voice icons (880186 `icons`, `icon_YUoOxm`)
+- line 171: server mute (880186 `iconServer_YUoOxm`)
+- line 172: LIVE (880186 `liveIcon_YUoOxm`)
+- line 173: server tag (234017 `chipletContainerInner_k8jyN7`)
+- line 174: server tag (`chipletParent_kQORUk`)
+- line 175: panels card (795186 `panels_pog62O`)
+- line 176: user panel (718878 `container_g6VwXp`)
+- line 177: account button (718878 `accountPopoutButtonWrapper`)
+- line 178: account button (718878 `accountPopoutButtonWrapper:hover`)
+- line 179: name (718878 `panelTitleContainer`)
+- line 180: buttons (718878 `buttons_g6VwXp`)
+- line 181: panel button (718878 `button_Y-8oZW`)
+- line 182: muted / deafened (718878 `redGlow_Y-8oZW`, `redIcon__WEKcz`)
+- line 183: mic / deafen chevron (718878 `buttonChevron_gKpIZP`)
+- line 184: chevron hover (718878 `audioButtonParent:hover`)
+- line 185: voice panel (593586 `container_9U6LUN`)
+- line 186: status line (593586 `connection_9U6LUN`, 587669 `rtcConnectionStatus`)
+- line 187: ping glyph (587669 `ping.largePing`)
+- line 188: status label (587669 `rtcConnectionStatusConnected/Connecting/Error`)
+- line 189: channel text (593586 `channel_9U6LUN:hover`)
+- line 190: noise / disconnect (593586 `voiceButtonsContainer_9U6LUN`)
+- line 191: action buttons (593586 `actionButtons_9U6LUN`)
+- line 192: action button (593586 `button_9U6LUN.buttonColor`)
+- line 206: proto (`discord_protos.discord_users.v1.Favorites` (PreloadedUserSe)
+- line 207: read (`FavoriteStore` (module 181079))
+- line 208: shown (FavoriteStore `favoriteGuildEnabled`)
+- line 209: write (`j()` → `updateAsync("favorites", …)`)
+- line 210: add (module 794412 `K`)
+- line 211: remove (`X`)
+- line 212: prune (`x`)
+- line 213: new category id (`W`)
+- line 214: rail (GuildsBar `rn`)
+- line 215: rail tile (`eZ` (NavItem + StarIcon 20×20, BlobMask))
+- line 216: rail tooltip voice rows (`ez`/`eX`/`e$` in the web bundle, classes 785332 `row__-eZlF)
+- line 217: guild rail tooltip (wt/rail-invite) (web bundle `iG` / `iw` / `iM` / `iP` (GuildTooltip), CSS `60)
+- line 218: route (`@favorites` / guild id "373")
+- line 219: list (GuildChannelStore `k` + `R` (module 774452))
+- line 220: collapsed (FavoriteChannel 6)
+- line 221: header (`favorites-header-popout` (module 425912), `favorite-guild-h) (dump, not measurable)
+- line 222: menu (`m_` + dumps vanilla-menu-channel / -dm / -group-dm) (dump, not measurable)
+- line 223: empty view (module 205375 (chunk `e7fb183d554ee540.js`, `FAVORITES_GUILD) (dump, not measurable)
+- line 224: add modal (module 677993 (chunk `b14bd01b2fc652b8.js`): destination sea) (dump, not measurable)
+- line 225: real_shots (example) (dump, not measurable)
+- line 226: rail + view render (real_shots 2026-11-24 (Aperture Sciences channels injected i) (dump, not measurable)
+- line 232: menu de l'en-tête du serveur : icônes (chaque entrée a un `leadingAccessory` icône 20 px, mr 8, lig) (dump, not measurable)
+- line 233: menu de l'en-tête : groupes (cybersécurité, Signaler un raid et Quitter forment un seul g)
+- line 234: menu de l'en-tête : position (couche 220 px centrée sur l'en-tête (x 138 = 80 + (336 − 220)
+- line 235: Actions de cybersécurité sous confinement (module 664967 + 585510 `Li` : entrée si COMMUNITY et une des)
+- line 236: Tag du serveur dans le menu (ligne `guild-tag` après « Boost » (685073 `Rg` GUILD_TAGS + )
+- line 237: bouton Inviter de l'en-tête du serveur (ouvre la modale d'invitation)
+- line 238: barre de titre : Aide (`Anchor href=975571.C` (`https://support.discord.com`))
+- line 239: en-tête du salon : champ de recherche (clic = focus de la recherche)
+- line 240: panneau Voix connectée : « salon / serveur » (lien vers le salon vocal)
+- line 241: menu des chevrons micro / casque : volume (contrôle `input` / `output` (modules 486487, 298242) avec le)
+- line 242: menu des chevrons micro : profils d'entrée, vumètre (module 96020 : sous-menu `input-profiles` (Isolement de la v)
+- line 243: liste des salons : Inviter / Paramètres au survol (icônes d'action de la ligne de salon : Inviter ouvre la moda)
+- line 244: liste des salons : « + » des catégories (`{label: fUYU+j, perform: N}` seulement si `can(MANAGE_CHANN)
+- line 245: menu micro : Appuyer-pour-parler (case `input-mode` (`Q8gkVL`) dans le dernier groupe, si un r)
+- line 246: barre d'objectif de boost (`6b05ca0762af596a.js` `tp` : clic = 828162 `A(guildId, GUILD)
+- line 247: bandeau de fil archivé / verrouillé (« Ouvrir » = `unarchiveThread` `{archived:false}`, « Déverro)
+- line 253: rail: drop zones (per item a wrapper from top −16 to bottom −4 (`wrapper_nL08_)
+- line 254: rail: combine (`GUILD_MOVE_BY_ID` with `combine`: a guild onto a guild make)
+- line 255: rail: folders (folder headers are draggable as a block)
+- line 256: rail: saving (settings proto guild_folders)
+- line 257: rail: drag preview (react-dnd preview of the icon; while an item is dragged its )
+- line 258: channels: reorder (MANAGE_CHANNELS only; text-like and vocal channels and categ)
+- line 259: channels: drop on a category header to move into it, lock permissions prompt (chunk `bd4959b65e74bd95.js` (module 44757 `QO` / `RL`, modul)
+- line 260: files on the chat (upload overlay)
+- line 266: inbox default tab (remembers the last tab)
+- line 267: help button / Get Help shortcut (opens support.discord.com)
+- line 268: update button (`--icon-feedback-positive` / `--background-feedback-positive)
+- line 274: `tooltip_ZDdyhE` (border-box max-width 200, padding 8/12, no border: the ring )
+- line 278: quest bar above the account panel on every route (client module 201805 `K`/`Y` (`isQuestBarVisible` only depen)
+- line 288: Customize step icon (`356343` icon uploader, the picked image is sent as `icon` i)
+- line 289: template link (`discord.new/<code>`, `/template/<code>`; the handler resolv)
+- line 290: modal size (`size:"xxl"`: `width: calc(80vw)` from a 1080px container, `)
+- line 291: left column (header « Créer un serveur » (`xr59t7`), « d'après » (`h+vyO6)
+- line 292: right column (heading-xl/semibold « Configure ton serveur » (`UNFvtM`), ic)
+- line 293: channel order (`sortBy(parent_id == null ? 1e4*id : 1e4*parent_id + id)`: e)
+- line 294: footer (secondary « Fermer » (`cpT0Cq`), primary « Créer » (`CumH4u`)
+- line 295: accept (`POST /guilds/templates/<code> {name, icon}` (module 584265 )
+- line 305: page (`main_kgfy3D` full area, `fullBorderWithGradient` bg `--bg-a)
+- line 306: cover (`W`: guild icon 135 r42, gap 12, `coverContent` max 500 p24,)
+- line 307: question panel (`prompt_8Ei6w_` 800×640 (max 90 %), `--modal-background` r12)
+- line 308: options (grid 2 columns gap 12 mb 24; card `optionButtonWrapper_87WSW)
+- line 309: nav bar (`navButtons_8Ei6w_` `--background-base-lower` p20 gap 12, bo)
+- line 310: rules step (`ec`: `b1JC+l` body-sm/medium muted, `prJqwT` heading-xl/sem)
+- line 312: application form (manual approval) (module 93895 (`8192e61e17dc8592.js`, read from the local liv)
+- line 313: connections step (module 215764 `F` (chunk 839579 `1ae836e3d82d5964.js`), card)
+- line 314: dropdown prompt (module 839447 (`da7374f30757348b.js`): `Select` 444550 `mult)

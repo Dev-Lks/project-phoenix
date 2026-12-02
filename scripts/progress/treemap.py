@@ -84,6 +84,10 @@ def read_features():
     return groups
 
 
+def is_measured(cell):
+    return cell.startswith("✅ measured") or "measured against reference" in cell
+
+
 def read_parity_page(path):
     items = []
     compared = path.stem in COMPARED_PAGES
@@ -93,7 +97,7 @@ def read_parity_page(path):
         for cell in reversed([c.strip() for c in line.strip().strip("|").split("|")]):
             mark = cell[:1]
             if mark and mark in "✅⚠❌➖":
-                items.append({"✅": "verified" if compared or cell.startswith("✅ measured") else "coded", "⚠": "partial",
+                items.append({"✅": "verified" if compared or is_measured(cell) else "coded", "⚠": "partial",
                               "❌": "broken", "➖": "missing"}[mark])
                 break
     return items
