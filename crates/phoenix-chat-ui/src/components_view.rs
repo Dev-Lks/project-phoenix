@@ -7,6 +7,7 @@ use phoenix_model::{Attachment, Id, Message};
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::message_controls::{checkbox, icon_svg};
 
+use crate::components_state::ComponentsUi;
 use crate::host::ChatHost;
 use crate::message_components::{ButtonAction, as_attachment, button_action, button_tokens, hash, spoiler_cover, spoiler_overlay, unknown};
 
@@ -15,24 +16,78 @@ pub type ComponentsFn<'a> = dyn FnMut(Id, u64, &[api::Component]) -> Option<AnyE
 pub trait ComponentsHost: ChatHost {
     fn with_components(msg: Id, f: &mut ComponentsFn<'_>) -> Option<AnyElement>;
     fn component_markdown(&self, text: &str, reduced: bool, entity: &Entity<Self>, msg: Id) -> AnyElement;
-    fn component_pending(&self, msg: Id, custom_id: &str) -> bool;
-    fn select_open(&self, key: &(Id, String)) -> bool;
-    fn select_values(&self, key: &(Id, String)) -> Option<Vec<String>>;
+    fn comp(&self) -> &ComponentsUi;
+    fn comp_mut(&mut self) -> &mut ComponentsUi;
+    fn refresh_component(&mut self, channel: Id, msg: Id);
     fn select_auto_options(&self, kind: api::SelectKind, guild: Option<Id>) -> Vec<api::SelectOption>;
     fn mosaic_grid(items: &[&Attachment], max_w: f32, cx: &App) -> gpui::Div;
     fn chat_attachment(a: &Attachment, cx: &App) -> AnyElement;
     fn send_component(&mut self, k: &CompCtx<Self>, custom_id: String, kind: u8, values: Option<Vec<String>>, cx: &mut Context<Self>);
-    fn toggle_select(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, max: u32, cx: &mut Context<Self>);
     fn poll_of(msg: Id) -> Option<PollView>;
-    fn poll_results_shown(&self, msg: Id) -> bool;
-    fn poll_choice(&self, msg: Id) -> HashSet<u32>;
-    fn tick_poll_answer(&mut self, msg: Id, answer: u32, multi: bool, cx: &mut Context<Self>);
-    fn poll_show_results(&mut self, channel: Id, msg: Id, on: bool, cx: &mut Context<Self>);
     fn vote_poll(&mut self, channel: Id, msg: Id, answers: Vec<u32>, cx: &mut Context<Self>);
-    fn pick_option(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, value: String, max: u32, cx: &mut Context<Self>);
-    fn interaction_modal(&self) -> Option<&crate::interaction_modal::ModalView>;
-    fn close_interaction_modal(&mut self);
     fn submit_interaction_modal(&mut self, cx: &mut Context<Self>);
+
+    fn component_pending(&self, msg: Id, custom_id: &str) -> bool {
+        self.comp().pending.contains(&(msg, custom_id.to_string()))
+    }
+
+    fn select_open(&self, key: &(Id, String)) -> bool {
+        self.comp().open_select.as_ref() == Some(key)
+    }
+
+    fn select_values(&self, key: &(Id, String)) -> Option<Vec<String>> {
+        self.comp().select_values.get(key).cloned()
+    }
+
+    fn poll_results_shown(&self, msg: Id) -> bool {
+        self.comp().poll_show_results.contains(&msg)
+    }
+
+    fn poll_choice(&self, msg: Id) -> HashSet<u32> {
+        self.comp().poll_choice.get(&msg).cloned().unwrap_or_default()
+    }
+
+    fn interaction_modal(&self) -> Option<&crate::interaction_modal::ModalView> {
+        self.comp().modal.as_ref()
+    }
+
+    fn close_interaction_modal(&mut self) {
+        self.comp_mut().modal = None;
+    }
+
+    fn toggle_select(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, max: u32, cx: &mut Context<Self>) {
+        let custom_id = key.1.clone();
+        let c = self.comp_mut();
+        if let Some(v) = crate::components_state::toggle_select(&mut c.open_select, &c.select_values, key, max) {
+            self.send_component(k, custom_id, kind, Some(v), cx);
+        }
+        self.refresh_component(k.channel, k.message);
+        cx.notify();
+    }
+
+    fn pick_option(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, value: String, max: u32, cx: &mut Context<Self>) {
+        let custom_id = key.1.clone();
+        let c = self.comp_mut();
+        if let Some(v) = crate::components_state::pick_option(&mut c.open_select, &mut c.select_values, key, value, max) {
+            self.send_component(k, custom_id, kind, Some(v), cx);
+        }
+        self.refresh_component(k.channel, k.message);
+        cx.notify();
+    }
+
+    fn poll_show_results(&mut self, channel: Id, msg: Id, on: bool, cx: &mut Context<Self>) {
+        crate::components_state::set_shown(&mut self.comp_mut().poll_show_results, msg, on);
+        self.refresh_component(channel, msg);
+        cx.notify();
+    }
+
+    fn tick_poll_answer(&mut self, msg: Id, answer: u32, multi: bool, cx: &mut Context<Self>) {
+        crate::components_state::tick_answer(self.comp_mut().poll_choice.entry(msg).or_default(), answer, multi);
+        if let Some(ch) = self.selected_channel() {
+            self.refresh_component(ch, msg);
+        }
+        cx.notify();
+    }
 }
 
 pub struct CompCtx<H: 'static> {

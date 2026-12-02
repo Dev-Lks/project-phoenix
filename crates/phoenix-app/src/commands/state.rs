@@ -1,5 +1,5 @@
 use crate::ui::chat::state::ChatActionsHost;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use gpui::{Context, SharedString};
 
@@ -29,13 +29,7 @@ pub struct ParityUi {
     pub forum_compose_request: Option<Id>,
     pub forum_open_thread: Option<crate::model::ThreadRef>,
     pub pending_modal: Option<ModalSpec>,
-    pub modal: Option<ModalView>,
-    pub open_select: Option<(Id, String)>,
-    pub select_values: HashMap<(Id, String), Vec<String>>,
-    pub poll_choice: HashMap<Id, HashSet<u32>>,
-    pub poll_show_results: HashSet<Id>,
-    pub pending: HashSet<(Id, String)>,
-    pub last_target: Option<(Option<Id>, Id)>,
+    pub comp: phoenix_chat_ui::components_state::ComponentsUi,
     pub read_mark: Option<(Id, Id)>,
     pub moderation: Option<ModDialog>,
     pub group_dm: Option<GroupDmPicker>,
@@ -83,7 +77,7 @@ impl App {
 pub fn on_event(app: &mut App, ev: ParityEvent, cx: &mut Context<App>) {
     match ev {
         ParityEvent::Modal(spec) => {
-            app.parity.pending.clear();
+            app.parity.comp.pending.clear();
             app.parity.pending_modal = Some(spec);
         }
         ParityEvent::InteractionCreate { nonce, id } => {
@@ -92,13 +86,13 @@ pub fn on_event(app: &mut App, ev: ParityEvent, cx: &mut Context<App>) {
             }
         }
         ParityEvent::InteractionSuccess { nonce, id: _ } => {
-            app.parity.pending.clear();
+            app.parity.comp.pending.clear();
             if let Some(p) = crate::ui::chat::command_msg::take(nonce) {
                 app.discard_local(p.channel, Id(nonce), cx);
             }
         }
         ParityEvent::InteractionFailed { nonce } => {
-            app.parity.pending.clear();
+            app.parity.comp.pending.clear();
             let cmd = nonce.and_then(|n| {
                 let app_name = crate::ui::chat::command_msg::get(n)?.app_name;
                 crate::ui::chat::command_msg::set_phase(n, crate::ui::chat::command_msg::Phase::Failed(Some(crate::t!("slash.late", app = app_name).to_string())))

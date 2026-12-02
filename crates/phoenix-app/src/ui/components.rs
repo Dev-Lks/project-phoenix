@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use gpui::{AnyElement, App, Entity, Window};
 
 use phoenix_api::models as api;
@@ -64,16 +62,16 @@ impl ComponentsHost for PhoenixApp {
         phoenix_chat_ui::rich_text_view::markdown_sized(self, text, reduced, Some((entity, msg)), None)
     }
 
-    fn component_pending(&self, msg: Id, custom_id: &str) -> bool {
-        self.parity.pending.contains(&(msg, custom_id.to_string()))
+    fn comp(&self) -> &phoenix_chat_ui::components_state::ComponentsUi {
+        &self.parity.comp
     }
 
-    fn select_open(&self, key: &(Id, String)) -> bool {
-        self.parity.open_select.as_ref() == Some(key)
+    fn comp_mut(&mut self) -> &mut phoenix_chat_ui::components_state::ComponentsUi {
+        &mut self.parity.comp
     }
 
-    fn select_values(&self, key: &(Id, String)) -> Option<Vec<String>> {
-        self.parity.select_values.get(key).cloned()
+    fn refresh_component(&mut self, channel: Id, msg: Id) {
+        self.refresh_message(channel, msg);
     }
 
     fn select_auto_options(&self, kind: api::SelectKind, guild: Option<Id>) -> Vec<api::SelectOption> {
@@ -102,8 +100,8 @@ impl ComponentsHost for PhoenixApp {
     }
 
     fn send_component(&mut self, k: &CompCtx<Self>, custom_id: String, kind: u8, values: Option<Vec<String>>, cx: &mut gpui::Context<Self>) {
-        self.parity.pending.insert((k.message, custom_id.clone()));
-        self.parity.last_target = Some((k.guild, k.channel));
+        self.parity.comp.pending.insert((k.message, custom_id.clone()));
+        self.parity.comp.last_target = Some((k.guild, k.channel));
         let key = (k.message, custom_id.clone());
         let req = ParityRequest::Component {
             guild: k.guild,
@@ -118,7 +116,7 @@ impl ComponentsHost for PhoenixApp {
         let (ch, msg) = (k.channel, k.message);
         self.refresh_message(ch, msg);
         self.parity_request(req, cx, move |a, res, cx| {
-            a.parity.pending.remove(&key);
+            a.parity.comp.pending.remove(&key);
             a.refresh_message(ch, msg);
             if let Err(e) = res {
                 a.parity_toast(crate::t!("interaction.failed", e = e.0).to_string(), cx);
@@ -126,56 +124,14 @@ impl ComponentsHost for PhoenixApp {
         });
     }
 
-    fn toggle_select(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, max: u32, cx: &mut gpui::Context<Self>) {
-        let custom_id = key.1.clone();
-        if let Some(v) = phoenix_chat_ui::components_state::toggle_select(&mut self.parity.open_select, &self.parity.select_values, key, max) {
-            self.send_component(k, custom_id, kind, Some(v), cx);
-        }
-        self.refresh_message(k.channel, k.message);
-        cx.notify();
-    }
-
-    fn pick_option(&mut self, k: &CompCtx<Self>, key: (Id, String), kind: u8, value: String, max: u32, cx: &mut gpui::Context<Self>) {
-        let custom_id = key.1.clone();
-        let p = &mut self.parity;
-        if let Some(v) = phoenix_chat_ui::components_state::pick_option(&mut p.open_select, &mut p.select_values, key, value, max) {
-            self.send_component(k, custom_id, kind, Some(v), cx);
-        }
-        self.refresh_message(k.channel, k.message);
-        cx.notify();
-    }
-
     fn poll_of(msg: Id) -> Option<PollView> {
         store::get(msg)?.poll.clone()
-    }
-
-    fn poll_results_shown(&self, msg: Id) -> bool {
-        self.parity.poll_show_results.contains(&msg)
-    }
-
-    fn poll_choice(&self, msg: Id) -> HashSet<u32> {
-        self.parity.poll_choice.get(&msg).cloned().unwrap_or_default()
-    }
-
-
-    fn poll_show_results(&mut self, channel: Id, msg: Id, on: bool, cx: &mut gpui::Context<Self>) {
-        phoenix_chat_ui::components_state::set_shown(&mut self.parity.poll_show_results, msg, on);
-        self.refresh_message(channel, msg);
-        cx.notify();
-    }
-
-    fn tick_poll_answer(&mut self, msg: Id, answer: u32, multi: bool, cx: &mut gpui::Context<Self>) {
-        phoenix_chat_ui::components_state::tick_answer(self.parity.poll_choice.entry(msg).or_default(), answer, multi);
-        if let Some(ch) = self.sel.channel {
-            self.refresh_message(ch, msg);
-        }
-        cx.notify();
     }
 
     fn vote_poll(&mut self, channel: Id, msg: Id, answers: Vec<u32>, cx: &mut gpui::Context<Self>) {
         let before = store::get(msg).and_then(|p| p.poll.clone());
         store::update_poll(msg, |p| apply_own_vote(p, &answers));
-        self.parity.poll_choice.remove(&msg);
+        self.parity.comp.poll_choice.remove(&msg);
         self.refresh_message(channel, msg);
         self.parity_request(ParityRequest::VotePoll { channel, message: msg, answers }, cx, move |a, res, cx| {
             if let Err(e) = res {
@@ -189,14 +145,6 @@ impl ComponentsHost for PhoenixApp {
         cx.notify();
     }
 
-    fn interaction_modal(&self) -> Option<&ModalView> {
-        self.parity.modal.as_ref()
-    }
-
-    fn close_interaction_modal(&mut self) {
-        self.parity.modal = None;
-    }
-
     fn submit_interaction_modal(&mut self, cx: &mut gpui::Context<Self>) {
         self.submit_modal(cx);
     }
@@ -204,12 +152,12 @@ impl ComponentsHost for PhoenixApp {
 
 impl PhoenixApp {
     fn submit_modal(&mut self, cx: &mut gpui::Context<Self>) {
-        let Some(m) = self.parity.modal.as_mut() else { return };
+        let Some(m) = self.parity.comp.modal.as_mut() else { return };
         let Some(fields) = collect_fields(m, cx) else {
             cx.notify();
             return;
         };
-        let target = m.spec.channel.map(|c| (m.spec.guild, c)).or(self.parity.last_target);
+        let target = m.spec.channel.map(|c| (m.spec.guild, c)).or(self.parity.comp.last_target);
         let Some((guild, channel)) = target else {
             m.error = Some(crate::t!("form.no_channel"));
             cx.notify();
@@ -227,9 +175,9 @@ impl PhoenixApp {
             fields,
         };
         self.parity_request(req, cx, |a, res, _| match res {
-            Ok(_) => a.parity.modal = None,
+            Ok(_) => a.parity.comp.modal = None,
             Err(e) => {
-                if let Some(m) = a.parity.modal.as_mut() {
+                if let Some(m) = a.parity.comp.modal.as_mut() {
                     m.sending = false;
                     m.error = Some(e.0.into());
                 }
@@ -241,7 +189,7 @@ impl PhoenixApp {
 
 pub fn overlays(app: &mut PhoenixApp, window: &mut Window, cx: &mut gpui::Context<PhoenixApp>) -> Vec<AnyElement> {
     if let Some(spec) = app.parity.pending_modal.take() {
-        app.parity.modal = Some(build_modal(spec, window, cx));
+        app.parity.comp.modal = Some(build_modal(spec, window, cx));
     }
     crate::ui::forum::prepare(app, window, cx);
     crate::ui::inbox::prepare(app, window, cx);

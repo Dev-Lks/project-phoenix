@@ -40,7 +40,7 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 - `system_view::SysHost: AppHost` renders every system message line: joins with the wave button, pins, calls, threads, poll results and the generic types (author chip, links, bot tag). The app only supplies the context, thread lookup and navigation hooks.
 - `components_view::ComponentsHost: ChatHost` renders interactive message components (action rows, buttons, select menus, sections, containers, thumbnails, galleries, files) with `render` and `render_static`. The host supplies the component store, markdown, select state, mosaic grid and the interaction requests.
 - `poll_view` renders message polls (answers, results, vote buttons) through the same `ComponentsHost`.
-- `components_state` holds the select menu, poll tick and auto option logic shared by the component and poll views.
+- `components_state` holds `ComponentsUi` (open select, picked values, poll choices, pending interactions, interaction modal) and the select menu, poll tick and auto option logic shared by the component and poll views. `ComponentsHost` reads it through `comp()` and provides the select, poll and modal state methods by default.
 - `interaction_modal` holds the bot modal window (`Field`, `ModalView`, `build_modal`, `collect_fields`, `modal_el`), also driven by `ComponentsHost`; the app only sends the submit request.
 - `popout_host::PopoutHost: AppHost` lets the emoji and sticker popouts lurk or open a guild, open the Nitro upsell, load sticker packs and open the sticker picker.
 - `burst_tip::BurstTipHost: PopoutHost` backs the hover card of reaction and burst reaction pills (reactor names cache, delays, Nitro footer). The app implements it in `ui/chat/burst_tip.rs`.

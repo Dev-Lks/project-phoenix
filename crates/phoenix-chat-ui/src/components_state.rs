@@ -5,6 +5,17 @@ use phoenix_model::Id;
 
 pub type SelectKey = (Id, String);
 
+#[derive(Default)]
+pub struct ComponentsUi {
+    pub modal: Option<crate::interaction_modal::ModalView>,
+    pub open_select: Option<SelectKey>,
+    pub select_values: HashMap<SelectKey, Vec<String>>,
+    pub poll_choice: HashMap<Id, HashSet<u32>>,
+    pub poll_show_results: HashSet<Id>,
+    pub pending: HashSet<SelectKey>,
+    pub last_target: Option<(Option<Id>, Id)>,
+}
+
 pub fn auto_options<'a>(
     kind: api::SelectKind,
     users: impl Iterator<Item = (Id, &'a str)>,
