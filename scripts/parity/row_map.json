@@ -247,6 +247,16 @@
    "elements": [
     "profile-modal"
    ]
+  },
+  {
+   "doc": "docs/parity/settings.md",
+   "contains": "| collectible pickers |",
+   "dumps": [
+    "vanilla-profile-picker-*"
+   ],
+   "elements": [
+    "collectible-picker"
+   ]
   }
  ]
 }

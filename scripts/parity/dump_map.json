@@ -1303,8 +1303,7 @@
     {
      "phoenix": "collectible-picker",
      "dump": {
-      "role": "dialog",
-      "cls": "focusLock__KoJTP",
+      "cls": "root__KoJTP",
       "x_within": [
        200,
        400
@@ -1333,8 +1332,7 @@
     {
      "phoenix": "collectible-picker",
      "dump": {
-      "role": "dialog",
-      "cls": "focusLock__KoJTP",
+      "cls": "root__KoJTP",
       "x_within": [
        200,
        400
@@ -1363,8 +1361,7 @@
     {
      "phoenix": "collectible-picker",
      "dump": {
-      "role": "dialog",
-      "cls": "focusLock__KoJTP",
+      "cls": "root__KoJTP",
       "x_within": [
        200,
        400
@@ -1393,8 +1390,7 @@
     {
      "phoenix": "collectible-picker",
      "dump": {
-      "role": "dialog",
-      "cls": "focusLock__KoJTP",
+      "cls": "root__KoJTP",
       "x_within": [
        200,
        400
