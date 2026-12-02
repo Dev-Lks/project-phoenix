@@ -193,6 +193,27 @@ mod tests {
     }
 
     #[test]
+    fn disabled_nodes_add_only_a_flag_check() {
+        if enabled() {
+            return;
+        }
+        let n = 200_000;
+        let t = std::time::Instant::now();
+        for i in 0..n {
+            std::hint::black_box(div().w(px(i as f32)));
+        }
+        let plain = t.elapsed();
+        let t = std::time::Instant::now();
+        for i in 0..n {
+            std::hint::black_box(div().w(px(i as f32)).node("button", || format!("button-{i}")).node_opt("row", id_for(|| format!("row-{i}"))));
+        }
+        let tagged = t.elapsed();
+        let extra = (tagged.as_nanos() as f64 - plain.as_nanos() as f64) / n as f64;
+        eprintln!("plain {:?}, tagged {:?}, extra {extra:.1} ns per element", plain, tagged);
+        assert!(extra < 500., "{extra} ns per element");
+    }
+
+    #[test]
     fn tagging_is_free_when_automation_is_off() {
         if !enabled() {
             let mut called = false;
