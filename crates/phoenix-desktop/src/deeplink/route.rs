@@ -5,11 +5,10 @@ use phoenix_model::Id;
 
 use super::{GUILD_FALLBACK_AFTER, RETRY_EVERY, RETRY_FOR, Target, parse};
 
-pub trait DeepLinkHost: Sized + 'static {
+pub trait DeepLinkHost: phoenix_backend::state::Slices + Sized + 'static {
     fn has_channel(&self, channel: Id) -> bool;
     fn guild_known(&self, guild: Id) -> bool;
     fn has_guilds(&self) -> bool;
-    fn current_channel(&self) -> Option<Id>;
     fn adopt_thread(&mut self, channel: Id);
     fn fetch_thread_then_route(&mut self, channel: Id, target: Target, cx: &mut Context<Self>);
     fn history_ready(&self, channel: Id) -> bool;
@@ -90,7 +89,7 @@ fn route_step<H: DeepLinkHost>(app: &mut H, t: &Target, tries: u32, opened: &mut
     let Target::Channel { guild, channel, message } = *t else { return Step::Done };
     let guild_known = guild.is_none_or(|g| app.guild_known(g));
     if *opened {
-        let Some(c) = channel.filter(|c| app.current_channel() == Some(*c)) else { return Step::Done };
+        let Some(c) = channel.filter(|c| app.sel().channel == Some(*c)) else { return Step::Done };
         return jump_when_loaded(app, c, message, cx);
     }
     match channel {

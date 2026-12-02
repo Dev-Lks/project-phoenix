@@ -51,9 +51,6 @@ impl SlashHost for PhoenixApp {
     fn slash_composer(&self) -> &Entity<TextareaState> {
         &self.composer
     }
-    fn slash_channel(&self) -> Option<Id> {
-        self.sel.channel
-    }
     fn slash_legacy(&self) -> bool {
         super::rich_input::legacy(self)
     }

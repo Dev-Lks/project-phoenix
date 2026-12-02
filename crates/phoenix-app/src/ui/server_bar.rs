@@ -17,10 +17,6 @@ impl RailSource for PhoenixApp {
         &self.nav
     }
 
-    fn vc(&self) -> &phoenix_backend::state::voice::VoiceSlice {
-        &self.vc
-    }
-
     fn guild_channel_ids(&self, guild: Id) -> Option<&[Id]> {
         self.guild_channels.get(&guild).map(Vec::as_slice)
     }

@@ -10,9 +10,8 @@ use crate::rich_input::set_value_at_end;
 use crate::slash::{name_query, next_nonce};
 use crate::slash_view;
 
-pub trait SlashHost: 'static + Sized {
+pub trait SlashHost: phoenix_backend::state::Slices + 'static + Sized {
     fn slash_composer(&self) -> &Entity<TextareaState>;
-    fn slash_channel(&self) -> Option<Id>;
     fn slash_legacy(&self) -> bool;
     fn slash_allow_nsfw(&self, ch: Id) -> bool;
     fn slash_builtins(&self) -> Vec<SlashCommand>;
@@ -69,7 +68,7 @@ fn text<H: SlashHost>(app: &H, cx: &App) -> String {
 }
 
 pub fn ensure_loaded<H: SlashHost>(app: &H, cx: &mut Context<H>) {
-    let Some(ch) = app.slash_channel() else { return };
+    let Some(ch) = app.sel().channel else { return };
     let st = state(cx);
     if st.cache.contains_key(&ch) || st.loading == Some(ch) {
         return;
@@ -79,7 +78,7 @@ pub fn ensure_loaded<H: SlashHost>(app: &H, cx: &mut Context<H>) {
 }
 
 pub fn cached_commands<H: SlashHost>(app: &H, cx: &App) -> Vec<SlashCommand> {
-    let Some(ch) = app.slash_channel() else { return vec![] };
+    let Some(ch) = app.sel().channel else { return vec![] };
     let nsfw = app.slash_allow_nsfw(ch);
     cx.try_global::<SlashUi>()
         .and_then(|s| s.cache.get(&ch))
@@ -102,7 +101,7 @@ fn context_commands<H: SlashHost>(app: &H, kind: u8, cx: &App) -> Vec<SlashComma
 }
 
 fn all_slash<H: SlashHost>(app: &H, cx: &App) -> Vec<SlashCommand> {
-    let Some(ch) = app.slash_channel() else { return vec![] };
+    let Some(ch) = app.sel().channel else { return vec![] };
     let cached = cx.try_global::<SlashUi>().and_then(|s| s.cache.get(&ch));
     let nsfw = app.slash_allow_nsfw(ch);
     app.slash_builtins()
@@ -183,7 +182,7 @@ fn maybe_autocomplete<H: SlashHost>(app: &H, cmd: &SlashCommand, args: &str, cx:
     }
     let Some((opt_name, raw_val)) = slash::option_at(args, args.len()) else { return };
     let Some(opt) = cmd.options().iter().find(|o| slash::name(o) == opt_name && slash::autocomplete(o)) else { return };
-    let Some(ch) = app.slash_channel() else { return };
+    let Some(ch) = app.sel().channel else { return };
     let key = format!("{}:{}:{opt_name}:{raw_val}", ch.0, cmd.id);
     if state(cx).auto_key == key {
         return;
@@ -237,7 +236,7 @@ pub fn command_active<H: SlashHost>(app: &H, cx: &App) -> bool {
 pub fn submit<H: SlashHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) -> bool {
     let t = text(app, cx);
     let Some((cmd, args)) = find(app, t.trim(), cx) else { return false };
-    let Some(ch) = app.slash_channel() else { return false };
+    let Some(ch) = app.sel().channel else { return false };
     if app.slash_legacy() && !cmd.builtin() {
         return false;
     }
@@ -260,7 +259,7 @@ pub fn render<H: SlashHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement> 
     ensure_loaded(app, cx);
     let ev = slash_view::Events::<H> { fill, fill_option };
     if let Some(q) = name_query(&t) {
-        let loading = cx.try_global::<SlashUi>().is_some_and(|s| s.loading == app.slash_channel());
+        let loading = cx.try_global::<SlashUi>().is_some_and(|s| s.loading == app.sel().channel);
         let Some((_, items)) = list_open(app, cx) else {
             return loading.then(slash_view::loading);
         };

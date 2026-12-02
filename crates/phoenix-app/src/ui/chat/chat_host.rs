@@ -200,9 +200,6 @@ impl phoenix_chat_ui::header::ChatHeaderHost for PhoenixApp {
     fn hdr_pins_open(&self) -> bool {
         self.chat.pins.is_some()
     }
-    fn hdr_show_members(&self) -> bool {
-        self.view.show_members
-    }
     fn hdr_toggle_members(&mut self) {
         self.view.show_members = !self.view.show_members;
     }

@@ -9,9 +9,6 @@ pub use phoenix_voice_ui::call_toasts::*;
 pub use phoenix_voice_ui::call_toasts_view::*;
 
 impl ToastHost for PhoenixApp {
-    fn toast_voice_channel(&self) -> Option<Id> {
-        self.vc.voice_channel
-    }
     fn toast_me(&self) -> Id {
         self.me.id
     }

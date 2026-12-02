@@ -1,5 +1,5 @@
 use gpui::SharedString;
-use phoenix_backend::{backend::Backend as _, state::voice::VoiceSlice, voice_flags::flags};
+use phoenix_backend::{backend::Backend as _, voice_flags::flags};
 use phoenix_home_ui::state::NavState;
 use phoenix_host::AppHost;
 use phoenix_model::{ChannelKind, Guild, Id, VoiceFlags};
@@ -7,9 +7,8 @@ use phoenix_model::{ChannelKind, Guild, Id, VoiceFlags};
 use crate::rail::*;
 use crate::rail_host::RailEntry;
 
-pub trait RailSource: AppHost {
+pub trait RailSource: AppHost + phoenix_backend::state::Slices {
     fn nav_state(&self) -> &NavState;
-    fn vc(&self) -> &VoiceSlice;
     fn guild_channel_ids(&self, guild: Id) -> Option<&[Id]>;
     fn rail_dm_ids(&self) -> &[Id];
     fn call_users(&self, dm: Id) -> &[Id];

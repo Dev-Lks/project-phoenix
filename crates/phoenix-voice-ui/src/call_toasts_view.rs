@@ -10,8 +10,7 @@ use phoenix_theme::{AppTheme, generated::idx, tok, z};
 
 use crate::call_toasts::*;
 
-pub trait ToastHost: 'static {
-    fn toast_voice_channel(&self) -> Option<Id>;
+pub trait ToastHost: phoenix_backend::state::Slices + 'static {
     fn toast_me(&self) -> Id;
     fn toast_blocked(&self, user: Id) -> bool;
     fn toast_ignored(&self, user: Id) -> bool;
@@ -28,7 +27,7 @@ fn d(i: usize) -> gpui::Hsla {
 }
 
 pub fn on_message<H: ToastHost>(app: &H, m: &Message, cx: &mut Context<H>) {
-    if !accepts(m, app.toast_voice_channel()) {
+    if !accepts(m, app.vc().voice_channel) {
         return;
     }
     push(m.channel, m.id, Instant::now());

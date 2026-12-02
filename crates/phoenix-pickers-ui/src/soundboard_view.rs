@@ -52,7 +52,7 @@ pub fn toggle<H: PickersHost>(app: &mut H, window: &mut Window, cx: &mut Context
         cx.notify();
         return;
     }
-    if !app.sb_in_voice() || app.sb_disabled_reason().is_some() {
+    if !app.vc().voice_channel.is_some() || app.sb_disabled_reason().is_some() {
         return;
     }
     let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("soundboard.search")));
@@ -528,7 +528,7 @@ pub fn render<H: PickersHost>(app: &H, window: &mut Window, cx: &mut Context<H>)
     if !is_open(cx) {
         return None;
     }
-    if !app.sb_in_voice() {
+    if !app.vc().voice_channel.is_some() {
         close(cx);
         return None;
     }

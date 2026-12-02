@@ -3,10 +3,9 @@ use phoenix_model::{Guild, Id, SoundboardSound};
 
 use crate::state::Pickers;
 
-pub trait PickersHost: Sized + 'static {
+pub trait PickersHost: phoenix_backend::state::Slices + Sized + 'static {
     fn sb_guilds(&self) -> &[Guild];
     fn sb_voice_guild(&self) -> Option<Id>;
-    fn sb_in_voice(&self) -> bool;
     fn sb_nitro(&self) -> bool;
     fn sb_disabled_reason(&self) -> Option<SharedString>;
     fn sb_has_new_sounds(&self, cx: &mut Context<Self>) -> bool;

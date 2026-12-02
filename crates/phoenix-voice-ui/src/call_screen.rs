@@ -287,8 +287,8 @@ fn voice_avatar<H: CallRoomHost>(app: &H, user: Id, size: f32) -> AnyElement {
     let me = user == app.me().id;
     let mut f = phoenix_backend::voice_flags::flags(user);
     if me {
-        f.self_mute = app.self_mic_muted();
-        f.self_deaf = app.self_deafened();
+        f.self_mute = app.vc().mic_muted;
+        f.self_deaf = app.vc().deafened;
     }
     let local_muted = !me && prefs::prefs().lock().user(user).muted;
     let can_ring = !(f.self_mute || f.server_mute) && !(f.self_deaf || f.server_deaf) && !local_muted;
@@ -414,8 +414,8 @@ fn stream_tile<H: CallRoomHost>(app: &H, owner: Id, me: bool, cx: &mut Context<H
 fn user_tile<H: CallRoomHost>(app: &H, user: Id, me: bool, (w, h, rule_w): (f32, f32, f32), cx: &mut Context<H>) -> UserTile {
     let mut f = phoenix_backend::voice_flags::flags(user);
     if me {
-        f.self_mute = app.self_mic_muted();
-        f.self_deaf = app.self_deafened();
+        f.self_mute = app.vc().mic_muted;
+        f.self_deaf = app.vc().deafened;
     }
     let speaking = app.voice().is_speaking(user);
     let sb = phoenix_voice_session::soundboard::is_user_playing(user);

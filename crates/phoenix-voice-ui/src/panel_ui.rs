@@ -1049,8 +1049,8 @@ pub fn voice_user_row<H: VoicePanelHost>(app: &H, entity: &Entity<H>, user: Id) 
     let speaking = app.voice().is_speaking(user) && !local_muted;
     let mut f = flags(user);
     if me && app.voice().status != VoiceStatus::Idle {
-        f.self_mute = app.self_mic_muted();
-        f.self_deaf = app.self_deafened();
+        f.self_mute = app.vc().mic_muted;
+        f.self_deaf = app.vc().deafened;
     }
     let state = tk(idx::CHANNELS_DEFAULT);
     let red = tk(idx::ICON_FEEDBACK_CRITICAL);
@@ -1222,7 +1222,7 @@ pub fn user_menu_items<H: VoicePanelHost>(
     if user == app.me().id {
         items.push(check_row(
             t!("voice.mute"),
-            app.self_mic_muted(),
+            app.vc().mic_muted,
             |a| {
                 a.toggle_self_mute();
             },
@@ -1230,7 +1230,7 @@ pub fn user_menu_items<H: VoicePanelHost>(
         ));
         items.push(check_row(
             t!("voice.deafen"),
-            app.self_deafened(),
+            app.vc().deafened,
             |a| {
                 a.toggle_self_deafen();
             },
@@ -1661,7 +1661,7 @@ pub fn overlays<H: VoicePanelHost>(
             kind,
             pos,
             devices,
-            app.self_deafened(),
+            app.vc().deafened,
             app.voice_channel().is_some(),
             cx,
         ));

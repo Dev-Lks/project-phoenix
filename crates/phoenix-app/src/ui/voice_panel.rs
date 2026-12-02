@@ -87,14 +87,6 @@ pub fn media_failure_modal(failure: &crate::voice::MediaFailure, screen: bool) {
 }
 
 impl VoicePanelHost for PhoenixApp {
-    fn self_mic_muted(&self) -> bool {
-        self.vc.mic_muted
-    }
-
-    fn self_deafened(&self) -> bool {
-        self.vc.deafened
-    }
-
     fn toggle_self_mute(&mut self) {
         self.vc.mic_muted = !self.vc.mic_muted;
         crate::voice::sync_self_state(self);

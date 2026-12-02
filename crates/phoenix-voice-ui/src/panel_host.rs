@@ -2,9 +2,7 @@ use gpui::{AnyElement, App, Bounds, Context, Div, Entity, Pixels, Point, SharedS
 use phoenix_host::AppHost;
 use phoenix_model::{Channel, Id, User};
 
-pub trait VoicePanelHost: AppHost {
-    fn self_mic_muted(&self) -> bool;
-    fn self_deafened(&self) -> bool;
+pub trait VoicePanelHost: AppHost + phoenix_backend::state::Slices {
     fn toggle_self_mute(&mut self);
     fn toggle_self_deafen(&mut self);
     fn call_members<'a>(&'a self, channel: &'a Channel) -> &'a [Id];

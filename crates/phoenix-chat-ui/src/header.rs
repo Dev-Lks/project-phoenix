@@ -16,7 +16,7 @@ use crate::intro::IntroHost;
 use crate::row::{HDR_ICON, HEADER_W, NOTICE_CLOSED, discovery_arrow, discovery_label_probe, header_search_w, width_probe};
 use crate::tk;
 
-pub trait ChatHeaderHost: IntroHost + ChatHost + FriendsHost {
+pub trait ChatHeaderHost: IntroHost + ChatHost + FriendsHost + phoenix_backend::state::Slices {
     fn hdr_channel_name(&self, ch: &Channel) -> SharedString;
     fn hdr_nav_thread_parent(&self, ch: Id) -> Option<Id>;
     fn hdr_locked(&self, ch: Id) -> bool;
@@ -26,7 +26,6 @@ pub trait ChatHeaderHost: IntroHost + ChatHost + FriendsHost {
     fn hdr_peer_in_voice(&self) -> bool;
     fn hdr_topic_preview(&self, topic: &SharedString) -> SharedString;
     fn hdr_pins_open(&self) -> bool;
-    fn hdr_show_members(&self) -> bool;
     fn hdr_toggle_members(&mut self);
     fn hdr_select_channel(&mut self, ch: Id, cx: &mut Context<Self>);
     fn hdr_ring_call(&mut self, ch: Id, cx: &mut Context<Self>);
@@ -453,7 +452,7 @@ pub fn header<H: ChatHeaderHost>(app: &H, cx: &mut Context<H>, in_voice_panel: b
                                     .debug_selector(|| "hdr-dm-profile".to_owned()).tag(|| "hdr-dm-profile".to_owned()),
                                 );
                             }
-                            d.child(hdr_named::<H>(if is_group_dm { "gdm-members" } else { "dm-profile" }, "user-profile", if app.hdr_show_members() { on } else { ic }).on_click(cx.listener(|a, _, _, cx| {
+                            d.child(hdr_named::<H>(if is_group_dm { "gdm-members" } else { "dm-profile" }, "user-profile", if app.view().show_members { on } else { ic }).on_click(cx.listener(|a, _, _, cx| {
                                 a.hdr_toggle_members();
                                 cx.notify();
                             })))
@@ -489,7 +488,7 @@ pub fn header<H: ChatHeaderHost>(app: &H, cx: &mut Context<H>, in_voice_panel: b
                             )
                         })
                         .when(!thread_info.as_ref().is_some_and(|i| i.archived), |d| {
-                            d.child(hdr_button::<H>("members", Icon::Members, if app.hdr_show_members() { on } else { ic }, HDR_ICON).on_click(
+                            d.child(hdr_button::<H>("members", Icon::Members, if app.view().show_members { on } else { ic }, HDR_ICON).on_click(
                                 cx.listener(|a, _, _, cx| {
                                     a.hdr_toggle_members();
                                     cx.notify();

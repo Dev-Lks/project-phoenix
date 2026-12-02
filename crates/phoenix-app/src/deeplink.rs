@@ -80,10 +80,6 @@ impl DeepLinkHost for PhoenixApp {
         !self.guilds.is_empty()
     }
 
-    fn current_channel(&self) -> Option<Id> {
-        self.sel.channel
-    }
-
     fn adopt_thread(&mut self, channel: Id) {
         if let Some(t) = self.nav.find_thread(channel).cloned() {
             self.channels.insert(channel, t);

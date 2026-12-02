@@ -39,10 +39,6 @@ impl PickersHost for PhoenixApp {
         voice_guild(self)
     }
 
-    fn sb_in_voice(&self) -> bool {
-        self.vc.voice_channel.is_some()
-    }
-
     fn sb_nitro(&self) -> bool {
         self.backend.premium_tier2()
     }
