@@ -93,7 +93,7 @@ def read_parity_page(path):
         for cell in reversed([c.strip() for c in line.strip().strip("|").split("|")]):
             mark = cell[:1]
             if mark and mark in "✅⚠❌➖":
-                items.append({"✅": "verified" if compared else "coded", "⚠": "partial",
+                items.append({"✅": "verified" if compared or cell.startswith("✅ measured") else "coded", "⚠": "partial",
                               "❌": "broken", "➖": "missing"}[mark])
                 break
     return items

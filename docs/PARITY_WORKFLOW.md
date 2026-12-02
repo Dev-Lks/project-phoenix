@@ -81,6 +81,7 @@ Pour la géométrie (positions, tailles, couleurs de fond, polices) d’une vue,
 ## 6. Triage et état des lignes
 
 - `✅` : implémenté et vérifié avec une preuve citée (endpoint public, observation visuelle documentée, test ou comparaison reproductible).
+- `✅ measured <date>: <proof>`: a ✅ row checked against an official measured reference (dump, capture or pixel diff). Only these rows, and pages listed in `COMPARED_PAGES` of `scripts/progress/treemap.py`, count as verified on the treemap.
 - `⚠` : implémentation présente mais comparaison partielle, état absent de la capture, donnée indisponible, ou mesure pas encore confirmée.
 - `❌` : fonction ou rendu clairement absent/cassé dans un scénario reproductible.
 - « Donnée absente », « pas vu dans le dump » et « pas de compte avec cette fonctionnalité » ne suffisent pas à conclure `❌`.
