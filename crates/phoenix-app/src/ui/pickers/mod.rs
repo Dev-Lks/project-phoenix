@@ -85,30 +85,6 @@ fn route_key(app: &mut PhoenixApp, ks: &Keystroke, window: &mut Window, cx: &mut
 }
 
 
-pub fn quick_reactions(app: &PhoenixApp, f: &types::Frecency, tone: u8) -> Vec<crate::ui::chat::state::QuickReaction> {
-    let customs: Vec<types::GuildEmoji> = app.guilds.iter().flat_map(|g| app.backend.guild_emojis(g.id)).collect();
-    let mut out: Vec<crate::ui::chat::state::QuickReaction> = Vec::new();
-    for key in f.favorite_emojis.iter().chain(f.reactions.iter()) {
-        let q = match key.parse::<u64>() {
-            Ok(id) => match customs.iter().find(|e| e.id.0 == id && e.available) {
-                Some(e) => crate::ui::chat::state::QuickReaction { emoji: e.token().into(), id: Some(e.id), guild: Some(e.guild) },
-                None => continue,
-            },
-            Err(_) => match emoji::by_shortcode(key).or_else(|| emoji::index_of(key)) {
-                Some(ix) => crate::ui::chat::state::QuickReaction { emoji: emoji::toned(ix, tone).into(), id: None, guild: None },
-                None => continue,
-            },
-        };
-        if !out.contains(&q) {
-            out.push(q);
-        }
-        if out.len() >= 12 {
-            break;
-        }
-    }
-    out
-}
-
 pub(crate) fn with_app(cx: &mut App, window: &mut Window, f: impl FnOnce(&mut PhoenixApp, &mut Window, &mut Context<PhoenixApp>)) {
     phoenix_pickers_ui::host::with_host(cx, window, f);
 }
@@ -214,7 +190,7 @@ impl phoenix_pickers_ui::host::PickerHost for PhoenixApp {
     }
 
     fn picker_frecency_loaded(&mut self, frecency: &types::Frecency, tone: u8) {
-        self.chat.quick_reactions = Some(quick_reactions(self, frecency, tone)).filter(|q| !q.is_empty());
+        self.chat.quick_reactions = Some(phoenix_chat_ui::state::quick_reactions(&self.guilds.iter().flat_map(|g| self.backend.guild_emojis(g.id)).collect::<Vec<_>>(), frecency, tone)).filter(|q| !q.is_empty());
     }
 
     fn picker_pending_target(&self) -> Option<EmojiTarget> {

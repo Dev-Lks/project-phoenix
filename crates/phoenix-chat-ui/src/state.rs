@@ -403,3 +403,27 @@ mod unread_tests {
         assert!(unread_since(&msgs, Id(12)).is_none());
     }
 }
+
+pub fn quick_reactions(customs: &[phoenix_backend::types::pickers::GuildEmoji], f: &phoenix_backend::types::pickers::Frecency, tone: u8) -> Vec<QuickReaction> {
+    use phoenix_text::emoji_table as emoji;
+    let mut out: Vec<QuickReaction> = Vec::new();
+    for key in f.favorite_emojis.iter().chain(f.reactions.iter()) {
+        let q = match key.parse::<u64>() {
+            Ok(id) => match customs.iter().find(|e| e.id.0 == id && e.available) {
+                Some(e) => QuickReaction { emoji: e.token().into(), id: Some(e.id), guild: Some(e.guild) },
+                None => continue,
+            },
+            Err(_) => match emoji::by_shortcode(key).or_else(|| emoji::index_of(key)) {
+                Some(ix) => QuickReaction { emoji: emoji::toned(ix, tone).into(), id: None, guild: None },
+                None => continue,
+            },
+        };
+        if !out.contains(&q) {
+            out.push(q);
+        }
+        if out.len() >= 12 {
+            break;
+        }
+    }
+    out
+}
