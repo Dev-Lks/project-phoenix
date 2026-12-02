@@ -18,6 +18,7 @@ DUMPS = Path("/mnt/windata/project-phoenix/dumps")
 OUT = Path("/mnt/windata/project-phoenix/compare")
 MAP = Path(__file__).with_name("dump_map.json")
 ROWS = Path(__file__).with_name("row_map.json")
+PARITY_MOCK = Path(os.environ.get("PHX_MOCK_PARITY", OUT / "parity-mock.json"))
 BIN = Path(os.environ.get("PHX_BIN", Path.home() / "discord-phoenix/int-bin")) / "automation_host"
 TOL = 1.0
 INTERACTIVE = {"link", "button", "tab", "menuitem", "menuitemradio", "menuitemcheckbox", "switch", "checkbox", "radio", "option", "treeitem", "listitem", "dialog", "textbox", "combobox", "searchbox", "slider"}
@@ -50,6 +51,8 @@ class Instance:
         env.update(DISPLAY=self.display, PHOENIX_MOCK="1", PHOENIX_MULTI_INSTANCE="1", PHX_AGENT="1", PHX_AUTOMATION="1", PHX_DEV="1",
                    PHOENIX_CONFIG_DIR=str(self.run / "config"), PHX_AUTOMATION_NAME=name, PHX_W=str(w), PHX_H=str(h),
                    PHOENIX_LOCALE=os.environ.get("PHOENIX_LOCALE", "fr"))
+        if PARITY_MOCK.exists():
+            env["PHX_MOCK_PARITY"] = str(PARITY_MOCK)
         if widths.get("sidebar"):
             env["PHX_SIDEBAR_W"] = f"{widths['sidebar']:g}"
         self.log = open(self.run / "host.log", "w")
@@ -149,6 +152,8 @@ class Dump:
             if "role" in sel and n["role"] != sel["role"]:
                 continue
             if "within" in sel and not (sel["within"][0] <= n["box"][1] < sel["within"][1]):
+                continue
+            if "x_within" in sel and not (sel["x_within"][0] <= n["box"][0] < sel["x_within"][1]):
                 continue
             hit = n
             if "climb" in sel:

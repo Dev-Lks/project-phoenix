@@ -22,3 +22,11 @@ A dump with `"isolate": true` gets its own instance (views such as the channel b
 In `row_map.json`, `elements` may be globs (every matching measured element counts), `match` restricts them to a pairing source (`["detail"]`), and `check` lists the properties the row describes (`x`, `y`, `w`, `h`, `style`); only those are compared for that row. `--apply` only rewrites a ✅ cell that is not measured yet; a `⚠ measured` cell keeps its text and history and gets the new gap appended when it is not already there.
 
 `--recompare <report dir>` pairs and compares again the Phoenix trees saved by an earlier run, without starting an instance (useful when editing the maps).
+
+## Same data as the dumps (`PHX_MOCK_PARITY`)
+
+Menu and popout widths follow their labels, so the demo must show the same entries as the reference account. `python3 scripts/parity/mock_names.py` reads the dumps and writes `/mnt/windata/project-phoenix/compare/parity-mock.json` (never into git): visible guild, channel, member and role names, plus the state that changes menu entries (developer mode, administrator permission on demo guild 100, unread #general). `compare_dumps.py` passes that file to every instance through `PHX_MOCK_PARITY=<path>` when it exists; `phoenix-mock` then renames guild 100, the channel names listed under `channels`, the users after the account owner (first entry = the DM 900 peer) and replaces the roles of guild 100. Without the variable the demo is unchanged.
+
+## Labels in `ui_tree`
+
+Buttons (`button-*`), setting rows (`setting-row-<slug>`, its `-title` and `-desc`) and descriptions written with `desc_text` (`setting-desc-<slug>`) carry their displayed text in the `text` field of `ui_tree`, so `by: "text"` rules can pair them. Nothing is recorded when automation is off.

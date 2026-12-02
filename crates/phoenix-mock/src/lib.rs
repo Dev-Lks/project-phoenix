@@ -3,6 +3,7 @@ pub mod admin_mock;
 pub mod captcha_mock;
 pub mod demo_account;
 pub mod demo_media;
+pub mod parity;
 pub mod server_mock;
 pub mod showcase;
 pub mod stage;
@@ -18,6 +19,7 @@ use crate::demo_media::PEOPLE as NAMES;
 use phoenix_model::*;
 
 pub const ME: Id = Id(1);
+pub const PARITY_GUILD: Id = Id(100);
 pub const WAVE_DM_PEER: usize = 8;
 
 pub fn wave_dm() -> Id {
@@ -335,6 +337,11 @@ impl MockBackend {
             members.insert(gid, ms);
             roles.push((gid, role_list));
         }
+        let mut users = users;
+        let mut settings = phoenix_backend::types::synced::SyncedSettings::default();
+        if let Some(p) = parity::load() {
+            parity::apply(p, &mut users, &mut guilds, &mut channels, &mut roles, &mut settings);
+        }
 
         Self {
             inner: Arc::new(Mutex::new(Inner {
@@ -351,7 +358,7 @@ impl MockBackend {
                 mfa: None,
                 ip_authorized: false,
                 suspended: None,
-                settings: Default::default(),
+                settings,
             })),
             latency: Duration::from_millis(120),
         }
@@ -739,6 +746,10 @@ fn media_posts(users: &[Id]) -> Vec<phoenix_backend::types::commands::ForumPost>
 const DEMO_INVITE: &str = "phoenix-demo";
 
 impl Backend for MockBackend {
+    fn guild_permissions(&self, guild: Id) -> u64 {
+        parity::guild_permissions(guild)
+    }
+
     fn nav(&self, req: phoenix_backend::types::home::NavRequest) -> BoxFuture<phoenix_backend::types::home::NavReply> {
         use phoenix_backend::types::home::InvitePreview;
         use phoenix_backend::types::home::NavReply;
