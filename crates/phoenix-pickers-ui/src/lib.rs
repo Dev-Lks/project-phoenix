@@ -11,3 +11,4 @@ pub mod frame;
 pub mod emoji_view;
 pub mod sticker_view;
 pub mod control;
+pub mod deliver;

@@ -126,111 +126,57 @@ pub fn render_overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<P
 
 pub(crate) use phoenix_pickers_ui::parts::svg_asset;
 
-fn deliver(app: &mut PhoenixApp, target: EmojiTarget, item: PickItem, tone: u8, keep_open: bool, window: &mut Window, cx: &mut Context<PhoenixApp>) {
-    match target {
-        EmojiTarget::Composer => {
-            let text = match &item {
-                PickItem::Unicode(ix) => emoji::toned(*ix, tone),
-                PickItem::Custom(e) => e.token(),
-            };
-            let area = app.composer.clone();
-            crate::ui::chat::rich_input::insert_at_cursor(app, &area, text, window, cx);
-            if !keep_open {
-                close(app, window, cx);
-            }
+impl phoenix_pickers_ui::deliver::PickDeliverHost for PhoenixApp {
+    fn pick_insert_composer(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        let area = self.composer.clone();
+        crate::ui::chat::rich_input::insert_at_cursor(self, &area, text, window, cx);
+    }
+
+    fn pick_insert_edit(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(edit) = self.chat.edit.as_ref().map(|e| e.input.clone()) {
+            crate::ui::chat::rich_input::insert_at_cursor(self, &edit, text, window, cx);
         }
-        EmojiTarget::Edit => {
-            let text = match &item {
-                PickItem::Unicode(ix) => emoji::toned(*ix, tone),
-                PickItem::Custom(e) => e.token(),
-            };
-            if let Some(edit) = app.chat.edit.as_ref().map(|e| e.input.clone()) {
-                crate::ui::chat::rich_input::insert_at_cursor(app, &edit, text, window, cx);
-            }
-            if !keep_open {
-                close(app, window, cx);
-            }
-        }
-        EmojiTarget::Status => {
-            let e = match &item {
-                PickItem::Unicode(ix) => crate::ui::modals::custom_status::StatusEmoji { id: None, name: emoji::toned(*ix, tone).into(), animated: false },
-                PickItem::Custom(e) => crate::ui::modals::custom_status::StatusEmoji { id: Some(e.id), name: e.name.clone(), animated: e.animated },
-            };
-            crate::ui::modals::custom_status::pick_emoji(e);
-            if !keep_open {
-                close(app, window, cx);
-            }
-        }
-        EmojiTarget::Field(f) => {
-            let (text, custom) = match &item {
-                PickItem::Unicode(ix) => (emoji::toned(*ix, tone), None),
-                PickItem::Custom(e) => (e.token(), Some((e.id, e.name.to_string(), e.animated))),
-            };
-            crate::ui::modals::channel_settings::pick_field_emoji(f, text, custom, window, cx);
-            close(app, window, cx);
-        }
-        EmojiTarget::PollAnswer(i) => {
-            let e = match &item {
-                PickItem::Unicode(ix) => crate::ui::modals::poll_create::AnswerEmoji { id: None, name: emoji::toned(*ix, tone).into(), animated: false },
-                PickItem::Custom(e) => crate::ui::modals::poll_create::AnswerEmoji { id: Some(e.id), name: e.name.clone(), animated: e.animated },
-            };
-            crate::ui::modals::poll_create::pick_emoji(i, e);
-            close(app, window, cx);
-        }
-        EmojiTarget::ProfileReact => {
-            let text = match &item {
-                PickItem::Unicode(ix) => emoji::toned(*ix, tone),
-                PickItem::Custom(e) => e.token(),
-            };
-            app.profile_react(text, cx);
-            close(app, window, cx);
-        }
-        EmojiTarget::ForumPost(f) => {
-            let text = match &item {
-                PickItem::Unicode(ix) => emoji::toned(*ix, tone),
-                PickItem::Custom(e) => e.token(),
-            };
-            crate::ui::forum::insert_compose_body(app, f, text, window, cx);
-            if !keep_open {
-                close(app, window, cx);
-            }
-        }
-        EmojiTarget::ExprUpload => {
-            let tag = match &item {
-                PickItem::Unicode(ix) => crate::ui::server_pages::expr_upload::Tag::Unicode(emoji::toned(*ix, tone)),
-                PickItem::Custom(e) => crate::ui::server_pages::expr_upload::Tag::Custom { id: e.id.0, name: e.name.to_string(), animated: e.animated },
-            };
-            crate::ui::server_pages::expr_upload::pick_emoji(tag);
-            close(app, window, cx);
-        }
-        EmojiTarget::RoleIcon => {
-            let pick = match &item {
-                PickItem::Unicode(ix) => crate::ui::modals::server_settings::roles::IconPick::Unicode(emoji::toned(*ix, tone)),
-                PickItem::Custom(e) => crate::ui::modals::server_settings::roles::IconPick::Custom(e.id.0),
-            };
-            close(app, window, cx);
-            crate::ui::modals::server_settings::roles::pick_icon_emoji(pick, cx);
-        }
-        EmojiTarget::GuideTask | EmojiTarget::GuideAnswer => {
-            let val = match &item {
-                PickItem::Unicode(ix) => serde_json::json!({ "name": emoji::toned(*ix, tone) }),
-                PickItem::Custom(e) => serde_json::json!({ "id": e.id.0.to_string(), "name": e.name.to_string(), "animated": e.animated }),
-            };
-            crate::ui::server_pages::guide_editors::pick_emoji(val);
-            close(app, window, cx);
-        }
-        EmojiTarget::Reaction { channel, message } => {
-            let (emoji, id) = match &item {
-                PickItem::Unicode(ix) => (emoji::toned(*ix, tone), None),
-                PickItem::Custom(e) => (e.token(), Some(e.id)),
-            };
-            app.chat.emoji_target = Some(crate::ui::chat::state::EmojiTarget::Reaction { channel, msg: message });
-            app.emoji_picked(emoji.into(), id, window, cx);
-            if !keep_open {
-                close(app, window, cx);
-            } else {
-                app.chat.emoji_target = Some(crate::ui::chat::state::EmojiTarget::Reaction { channel, msg: message });
-            }
+    }
+
+    fn pick_status_emoji(emoji: crate::ui::modals::custom_status::StatusEmoji) {
+        crate::ui::modals::custom_status::pick_emoji(emoji);
+    }
+
+    fn pick_field_emoji(field: Field, text: String, custom: Option<(crate::model::Id, String, bool)>, window: &mut Window, cx: &mut App) {
+        crate::ui::modals::channel_settings::pick_field_emoji(field, text, custom, window, cx);
+    }
+
+    fn pick_profile_react(&mut self, text: String, cx: &mut Context<Self>) {
+        self.profile_react(text, cx);
+    }
+
+    fn pick_forum_body(&mut self, forum: crate::model::Id, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        crate::ui::forum::insert_compose_body(self, forum, text, window, cx);
+    }
+
+    fn pick_expr_upload(item: &PickItem, tone: u8) {
+        use crate::ui::server_pages::expr_upload::{Tag, pick_emoji};
+        pick_emoji(match item.custom() {
+            Some(e) => Tag::Custom { id: e.id.0, name: e.name.to_string(), animated: e.animated },
+            None => Tag::Unicode(item.text(tone)),
+        });
+    }
+
+    fn pick_guide_emoji(item: &PickItem, tone: u8) {
+        crate::ui::server_pages::guide_editors::pick_emoji(match item.custom() {
+            Some(e) => serde_json::json!({ "id": e.id.0.to_string(), "name": e.name.to_string(), "animated": e.animated }),
+            None => serde_json::json!({ "name": item.text(tone) }),
+        });
+    }
+
+    fn pick_reaction(&mut self, channel: crate::model::Id, message: crate::model::Id, text: String, id: Option<crate::model::Id>, keep_open: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let target = crate::ui::chat::state::EmojiTarget::Reaction { channel, msg: message };
+        self.chat.emoji_target = Some(target);
+        self.emoji_picked(text.into(), id, window, cx);
+        if !keep_open {
+            close(self, window, cx);
+        } else {
+            self.chat.emoji_target = Some(target);
         }
     }
 }
@@ -264,7 +210,7 @@ impl phoenix_pickers_ui::host::PickerHost for PhoenixApp {
     }
 
     fn picker_deliver(&mut self, target: EmojiTarget, item: PickItem, tone: u8, keep_open: bool, window: &mut Window, cx: &mut Context<Self>) {
-        deliver(self, target, item, tone, keep_open, window, cx);
+        phoenix_pickers_ui::deliver::deliver(self, target, item, tone, keep_open, window, cx);
     }
 
     fn picker_frecency_loaded(&mut self, frecency: &types::Frecency, tone: u8) {

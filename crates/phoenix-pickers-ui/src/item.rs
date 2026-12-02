@@ -16,3 +16,26 @@ impl PickItem {
         }
     }
 }
+
+impl PickItem {
+    pub fn text(&self, tone: u8) -> String {
+        match self {
+            Self::Unicode(ix) => emoji::toned(*ix, tone),
+            Self::Custom(e) => e.token(),
+        }
+    }
+
+    pub fn unicode(&self, tone: u8) -> Option<String> {
+        match self {
+            Self::Unicode(ix) => Some(emoji::toned(*ix, tone)),
+            Self::Custom(_) => None,
+        }
+    }
+
+    pub fn custom(&self) -> Option<&GuildEmoji> {
+        match self {
+            Self::Unicode(_) => None,
+            Self::Custom(e) => Some(e),
+        }
+    }
+}

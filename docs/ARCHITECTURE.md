@@ -657,6 +657,8 @@ About 3,715 lines.
 
 `host::PickerHost: AppHost + PickersHost` covers what the expression picker needs from the app: whether it may open, autocomplete dismissal, focus restore on close, delivering a picked emoji to its target, quick reactions from frecency, the pending chat target, region cache, popout motion, deferred render, the GIF favorite star, notify, side panel width and the burst education flag. Everything in `control.rs` and the views is generic over `H: PickerHost`; the app keeps only the keystroke routing, the per-target delivery and the trait impl in `ui/pickers/mod.rs`.
 
+`deliver.rs`: routes a picked emoji to its target (composer, edit, status, channel field, poll answer, profile reaction, forum post, expression upload, role icon, guide, reaction) behind `PickDeliverHost: PickerHost + ModalsHost`; `PickItem::text`, `unicode` and `custom` give the inserted form.
+
 Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-chat-ui`. [README](../crates/phoenix-pickers-ui/README.md)
 
 ### `phoenix-shop-ui`
