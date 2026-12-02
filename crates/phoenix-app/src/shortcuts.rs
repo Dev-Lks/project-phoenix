@@ -1,12 +1,13 @@
 use std::cell::RefCell;
 
-use gpui::{App, ClipboardItem, Context, InteractiveElement, IntoElement, Stateful};
+use gpui::{App, Context, InteractiveElement, IntoElement, Stateful};
 
 pub mod escape;
 pub mod message;
 
 pub use phoenix_desktop::keymap::{self, *};
 pub use phoenix_desktop::shortcuts::*;
+use phoenix_desktop::shortcut_nav as nav;
 
 use crate::{
     app::{CONTEXT, PhoenixApp},
@@ -58,94 +59,35 @@ impl PhoenixApp {
     }
 }
 
-fn texty(kind: ChannelKind) -> bool {
-    !matches!(kind, ChannelKind::Voice | ChannelKind::Stage | ChannelKind::Category)
+impl phoenix_desktop::shortcut_nav::ShortcutNavHost for PhoenixApp {
+    fn nav_channel(&self, id: Id) -> Option<&crate::model::Channel> {
+        self.channels.get(&id)
+    }
+
+    fn nav_dms(&self) -> &[Id] {
+        &self.dms
+    }
+
+    fn nav_guild_ids(&self) -> Vec<Id> {
+        self.guilds.iter().map(|g| g.id).collect()
+    }
+
+    fn nav_folders(&self) -> Vec<Vec<Id>> {
+        self.nav.folders.iter().map(|f| f.guilds.clone()).collect()
+    }
+
+    fn nav_guild_channels(&self, guild: Id) -> &[Id] {
+        self.guild_channels.get(&guild).map_or(&[], Vec::as_slice)
+    }
+
+    fn nav_sidebar_rows(&self) -> &[crate::app::SidebarRow] {
+        &self.lists.sidebar_rows
+    }
 }
 
 impl PhoenixApp {
-    fn shortcut_channels(&self) -> Vec<Id> {
-        let Some(g) = self.sel.guild else { return self.dms.clone() };
-        let ok = |id: &Id| {
-            self.channels.get(id).is_some_and(|c| c.guild == Some(g) && (texty(c.kind) || self.vc.voice_channel == Some(*id)))
-        };
-        let rows: Vec<Id> = self
-            .lists.sidebar_rows
-            .iter()
-            .filter_map(|r| match r {
-                crate::app::SidebarRow::Channel(id) | crate::app::SidebarRow::Thread(id) => Some(*id),
-                _ => None,
-            })
-            .filter(ok)
-            .collect();
-        if rows.is_empty() { self.guild_channels.get(&g).into_iter().flatten().copied().filter(ok).collect() } else { rows }
-    }
-
-    fn shortcut_rail(&self) -> Vec<Option<Id>> {
-        let guilds: Vec<Id> = self.guilds.iter().map(|g| g.id).collect();
-        let folders: Vec<Vec<Id>> = self.nav.folders.iter().map(|f| f.guilds.clone()).collect();
-        rail_order(&guilds, &folders)
-    }
-
-    fn shortcut_all_channels(&self) -> Vec<Id> {
-        let mut out = Vec::new();
-        for g in self.shortcut_rail() {
-            match g {
-                _ if g == self.sel.guild => out.extend(self.shortcut_channels()),
-                None => out.extend(self.dms.iter().copied()),
-                Some(g) => out.extend(
-                    self.guild_channels.get(&g).into_iter().flatten().copied().filter(|id| self.channels.get(id).is_some_and(|c| texty(c.kind))),
-                ),
-            }
-        }
-        out
-    }
-
-    fn goto_channel(&mut self, id: Id, cx: &mut Context<Self>) {
-        self.open_channel_chat(id, cx);
-        cx.notify();
-    }
-
-    fn step_channel(&mut self, step: i32, cx: &mut Context<Self>) {
-        if let Some(id) = cycle(&self.shortcut_channels(), self.sel.channel, step) {
-            self.goto_channel(id, cx);
-        }
-    }
-
-    fn step_unread(&mut self, step: i32, mentions_only: bool, cx: &mut Context<Self>) {
-        let list = self.shortcut_all_channels();
-        let pred = |id: Id| {
-            self.channels.get(&id).is_some_and(|c| if mentions_only { c.mentions > 0 } else { (c.unread && !c.muted) || c.mentions > 0 })
-        };
-        if let Some(id) = seek(&list, self.sel.channel, step, pred) {
-            self.goto_channel(id, cx);
-        }
-    }
-
-    fn step_guild(&mut self, step: i32, cx: &mut Context<Self>) {
-        if let Some(g) = cycle(&self.shortcut_rail(), Some(self.sel.guild), step) {
-            self.select_guild(g, cx);
-        }
-    }
-
-    fn toggle_last_guild(&mut self, cx: &mut Context<Self>) {
-        let target = match self.sel.guild {
-            Some(g) => {
-                keymap::set_last_guild(g);
-                None
-            }
-            None => match keymap::last_guild() {
-                Some(g) => Some(g),
-                None => return,
-            },
-        };
-        self.select_guild(target, cx);
-    }
-
     pub(crate) fn history_step(&mut self, back: bool, cx: &mut Context<Self>) {
-        let to = keymap::history_step(back);
-        if let Some(id) = to.filter(|id| self.channels.contains_key(id)) {
-            self.goto_channel(id, cx);
-        }
+        nav::history_step(self, back, cx);
     }
 
     fn page(&mut self, up: bool, window: &mut gpui::Window, cx: &mut Context<Self>) {
@@ -185,12 +127,6 @@ impl PhoenixApp {
             self.lists.sidebar_list.scroll_to_reveal_item(ix + 1);
         }
         cx.notify();
-    }
-
-    fn copy_channel_link(&self, cx: &mut Context<Self>) {
-        let Some(ch) = self.sel.channel else { return };
-        let guild = self.channels.get(&ch).and_then(|c| c.guild).map_or("@me".to_string(), |g| g.0.to_string());
-        cx.write_to_clipboard(ClipboardItem::new_string(format!("https://discord.com/channels/{guild}/{}", ch.0)));
     }
 }
 
@@ -242,15 +178,15 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
         keymap::toggle_help();
         cx.notify();
     }))
-    .on_action(cx.listener(|a, _: &PrevChannel, _, cx| a.step_channel(-1, cx)))
-    .on_action(cx.listener(|a, _: &NextChannel, _, cx| a.step_channel(1, cx)))
-    .on_action(cx.listener(|a, _: &PrevUnread, _, cx| a.step_unread(-1, false, cx)))
-    .on_action(cx.listener(|a, _: &NextUnread, _, cx| a.step_unread(1, false, cx)))
-    .on_action(cx.listener(|a, _: &PrevMention, _, cx| a.step_unread(-1, true, cx)))
-    .on_action(cx.listener(|a, _: &NextMention, _, cx| a.step_unread(1, true, cx)))
-    .on_action(cx.listener(|a, _: &PrevGuild, _, cx| a.step_guild(-1, cx)))
-    .on_action(cx.listener(|a, _: &NextGuild, _, cx| a.step_guild(1, cx)))
-    .on_action(cx.listener(|a, _: &ToggleLastGuild, _, cx| a.toggle_last_guild(cx)))
+    .on_action(cx.listener(|a, _: &PrevChannel, _, cx| nav::step_channel(a, -1, cx)))
+    .on_action(cx.listener(|a, _: &NextChannel, _, cx| nav::step_channel(a, 1, cx)))
+    .on_action(cx.listener(|a, _: &PrevUnread, _, cx| nav::step_unread(a, -1, false, cx)))
+    .on_action(cx.listener(|a, _: &NextUnread, _, cx| nav::step_unread(a, 1, false, cx)))
+    .on_action(cx.listener(|a, _: &PrevMention, _, cx| nav::step_unread(a, -1, true, cx)))
+    .on_action(cx.listener(|a, _: &NextMention, _, cx| nav::step_unread(a, 1, true, cx)))
+    .on_action(cx.listener(|a, _: &PrevGuild, _, cx| nav::step_guild(a, -1, cx)))
+    .on_action(cx.listener(|a, _: &NextGuild, _, cx| nav::step_guild(a, 1, cx)))
+    .on_action(cx.listener(|a, _: &ToggleLastGuild, _, cx| nav::toggle_last_guild(a, cx)))
     .on_action(cx.listener(|a, _: &HistoryBack, _, cx| a.history_step(true, cx)))
     .on_action(cx.listener(|a, _: &HistoryForward, _, cx| a.history_step(false, cx)))
     .on_action(cx.listener(|a, _: &ToggleInbox, _, cx| a.toggle_inbox(cx)))
@@ -298,7 +234,7 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
             a.open_group_dm_picker(cx);
         }
     }))
-    .on_action(cx.listener(|a, _: &CopyChannelLink, _, cx| a.copy_channel_link(cx)))
+    .on_action(cx.listener(|a, _: &CopyChannelLink, _, cx| nav::copy_channel_link(a, cx)))
     .on_action(cx.listener(|a, _: &MarkInboxRead, _, cx| a.mark_inbox_read(cx)))
     .on_action(cx.listener(|a, _: &CallDm, _, cx| a.call_current_dm(cx)))
     .on_action(cx.listener(|a, _: &JumpToCall, _, cx| a.jump_to_call(cx)))
