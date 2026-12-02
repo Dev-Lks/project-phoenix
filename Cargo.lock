@@ -6893,6 +6893,7 @@ dependencies = [
  "gpui-component",
  "gpui-pre",
  "image",
+ "phoenix-actions",
  "phoenix-api",
  "phoenix-backend",
  "phoenix-base",
