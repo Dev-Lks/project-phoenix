@@ -109,8 +109,8 @@ mod tests {
         assert!(bad.is_empty(), "use fonts::ui_family / mono_family / display_family: {bad:?}");
         let tip = include_str!("../../phoenix-ui-kit/src/tooltip.rs");
         assert!(tip.contains("phoenix_text::fonts::ui_root(div())"), "window-level tooltips are laid out outside the app root");
-        let popout = include_str!("ui/call_popout.rs");
-        assert!(popout.contains("crate::fonts::ui_root(div())"), "the call popout is its own window");
+        let popout = include_str!("../../phoenix-voice-ui/src/call_popout.rs");
+        assert!(popout.contains("phoenix_text::fonts::ui_root(div())"), "the call popout is its own window");
     }
 
     #[test]
