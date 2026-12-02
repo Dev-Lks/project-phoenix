@@ -524,8 +524,8 @@ Limites : l'opacité d'un groupe est appliquée à chaque primitive, alors que C
 | « Afficher la bio complète » | `textButton_nJgowo secondary_nJgowo`: `--text-strong`, underline only on hover or with « Always underline links » | same | ✅ |
 | gradient role circle | computed `linear-gradient(to right, primary, secondary, primary)` in a 12 px circle | two clipped half discs (gpui clamps corner radii to half the smallest side, so the old 6 px halves looked square) | ✅ |
 | profile load failure | the client keeps the popout usable with the cached user | 3 attempts (last one without `guild_id`), then a minimal profile instead of « Chargement du profil… » forever | ✅ |
-| bio line clamp ellipsis | `-webkit-line-clamp` adds « … » at the end of the third line | ❌ not drawn |
-| mutual friends avatar order | client order differs from Phoenix for the same user | ❌ not checked |
+| bio line clamp ellipsis | `.descriptionClamp_BcddaK{display:-webkit-box;-webkit-line-clamp:3;overflow:hidden}`: « … » at the end of the third line | `bio::bio` with clamp: one StyledText with `line_clamp(3).text_ellipsis()` (gpui multi-line truncation keeps the newlines); bios with emoji or an RTL paragraph keep the 54 px cut without « … » | ⚠ implemented 2026-12-02, render pending (/ full, link failed) |
+| mutual friends avatar order | module 913453 `A`: `sortBy(mutualFriends, -(affinities.get(id)?.communicationProbability ?? -1))` (stable), mutual guilds by `getFlattenedGuildIds` order | header stack and Mutual Friends tab sorted the same way with `active_now::sort_by_affinity` (user affinities cache, -1 when missing); the cache only fills once Active Now has loaded, the client fetches it at startup | ⚠ implemented 2026-12-02, render pending |
 
 ## Server privacy modal rows (02/12)
 

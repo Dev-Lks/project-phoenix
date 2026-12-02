@@ -27,6 +27,17 @@ thread_local! {
     static AFFINITIES: std::cell::RefCell<AffinityState> = std::cell::RefCell::new(AffinityState::default());
 }
 
+pub fn communication_probability(user: Id) -> Option<f64> {
+    AFFINITIES.with(|a| a.borrow().list.iter().find(|x| x.user == user).map(|x| x.communication_probability))
+}
+
+pub fn sort_by_affinity(users: &mut [phoenix_model::User]) {
+    users.sort_by(|a, b| {
+        let p = |u: &phoenix_model::User| communication_probability(u.id).unwrap_or(-1.);
+        p(b).total_cmp(&p(a))
+    });
+}
+
 fn load_affinities<H: FriendsHost>(app: &H, cx: &mut Context<H>) {
     let (fetch, fetch_sort) = AFFINITIES.with(|a| {
         let mut a = a.borrow_mut();

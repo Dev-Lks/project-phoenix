@@ -293,8 +293,11 @@ pub fn mutuals_row<H: HeaderHost>(p: &Profile, uid: Id, app: &H, e: &Entity<H>) 
             .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_profile_modal_at(uid, tab, cx)))
     };
     let guilds = mutual_guilds_in_rail_order(p, app);
-    let stack = div().flex().children(p.mutual_friends.iter().take(3).enumerate().map(|(n, u)| {
-        div().when(n < 2.min(p.mutual_friends.len().saturating_sub(1)), |d| d.mr(z(-3.))).child(phoenix_ui_kit::avatar::avatar(Some(u), 16.))
+    let mut friends_sorted = p.mutual_friends.clone();
+    phoenix_home_ui::friends::active_now::sort_by_affinity(&mut friends_sorted);
+    let shown = friends_sorted.len();
+    let stack = div().flex().children(friends_sorted.into_iter().take(3).enumerate().map(|(n, u)| {
+        div().when(n < 2.min(shown.saturating_sub(1)), |d| d.mr(z(-3.))).child(phoenix_ui_kit::avatar::avatar(Some(&u), 16.))
     }));
     Some(
         div()

@@ -401,13 +401,14 @@ fn modal_card_inner<H: ProfileViewHost>(app: &H, uid: Id, guild: Option<Id>, vp:
         }
         TAB_FRIENDS => {
             panel = panel.gap(z(12.));
-            let friends: &[User] = i.prof.map(|p| p.mutual_friends.as_slice()).unwrap_or_default();
+            let mut friends: Vec<User> = i.prof.map(|p| p.mutual_friends.clone()).unwrap_or_default();
+            phoenix_home_ui::friends::active_now::sort_by_affinity(&mut friends);
             if i.prof.is_none() {
                 panel = panel.child(mutual_status(cx));
             } else if friends.is_empty() {
                 panel = panel.child(empty(if mutual_f == 0 { t!("profile.no_mutual_friends") } else { t!("profile.mutual_list_unavailable") }));
             }
-            for u in friends {
+            for u in &friends {
                 let fid = u.id;
                 let e3 = e.clone();
                 let icon = phoenix_ui_kit::avatar::avatar_with_status(Some(u), 40., app.presence_of(u.id), c(tok(idx::BACKGROUND_BASE_LOWER))).into_any_element();
