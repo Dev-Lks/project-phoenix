@@ -944,6 +944,11 @@
      "tool": "right_click",
      "id": "members#2",
      "wait": 0.6
+    },
+    {
+     "tool": "hover",
+     "id": "menu-item-menu-sub-19",
+     "wait": 0.8
     }
    ],
    "pairs": [
@@ -952,10 +957,16 @@
      "dump": {
       "cls": "menu_M3qk4j"
      }
+    },
+    {
+     "phoenix": "menu-sub",
+     "dump": {
+      "cls": "submenu_M3qk4j"
+     }
     }
    ],
    "view": "Member context menu",
-   "note": "different member/position in the dump; first demo member used"
+   "note": "PHX_MOCK_PARITY gives the demo guild the roles of the dump; Roles submenu opened by hover"
   },
   "vanilla-menu-member.json": {
    "scene": "guild-chat",
@@ -1141,18 +1152,28 @@
      "tool": "click",
      "id": "members#2",
      "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "avatar-2",
+     "wait": 1.2
+    },
+    {
+     "tool": "click",
+     "id": "profile-tab-2",
+     "wait": 0.8
     }
    ],
    "pairs": [
     {
-     "phoenix": "user-popout",
+     "phoenix": "profile-modal",
      "dump": {
-      "role": "dialog"
+      "role": "dialog",
+      "cls": "focusLock__KoJTP"
      }
     }
    ],
-   "view": "Full profile modal (board)",
-   "note": "full profile modal not reachable from ui_tree yet; popout measured as stand-in"
+   "view": "Full profile modal (board)"
   },
   "vanilla-profile-modal-tab1.json": {
    "scene": "guild-chat",
@@ -1161,18 +1182,23 @@
      "tool": "click",
      "id": "members#2",
      "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "avatar-2",
+     "wait": 1.2
     }
    ],
    "pairs": [
     {
-     "phoenix": "user-popout",
+     "phoenix": "profile-modal",
      "dump": {
-      "role": "dialog"
+      "role": "dialog",
+      "cls": "focusLock__KoJTP"
      }
     }
    ],
-   "view": "Full profile modal (tab1)",
-   "note": "full profile modal not reachable from ui_tree yet; popout measured as stand-in"
+   "view": "Full profile modal (tab1)"
   },
   "vanilla-profile-modal-tab2.json": {
    "scene": "guild-chat",
@@ -1181,18 +1207,28 @@
      "tool": "click",
      "id": "members#2",
      "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "avatar-2",
+     "wait": 1.2
+    },
+    {
+     "tool": "click",
+     "id": "profile-tab-0",
+     "wait": 0.8
     }
    ],
    "pairs": [
     {
-     "phoenix": "user-popout",
+     "phoenix": "profile-modal",
      "dump": {
-      "role": "dialog"
+      "role": "dialog",
+      "cls": "focusLock__KoJTP"
      }
     }
    ],
-   "view": "Full profile modal (tab2)",
-   "note": "full profile modal not reachable from ui_tree yet; popout measured as stand-in"
+   "view": "Full profile modal (tab2)"
   },
   "vanilla-profile-modal-tab3.json": {
    "scene": "guild-chat",
@@ -1201,18 +1237,28 @@
      "tool": "click",
      "id": "members#2",
      "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "avatar-2",
+     "wait": 1.2
+    },
+    {
+     "tool": "click",
+     "id": "profile-tab-4",
+     "wait": 0.8
     }
    ],
    "pairs": [
     {
-     "phoenix": "user-popout",
+     "phoenix": "profile-modal",
      "dump": {
-      "role": "dialog"
+      "role": "dialog",
+      "cls": "focusLock__KoJTP"
      }
     }
    ],
-   "view": "Full profile modal (tab3)",
-   "note": "full profile modal not reachable from ui_tree yet; popout measured as stand-in"
+   "view": "Full profile modal (tab3)"
   },
   "vanilla-profile-modal-tab4.json": {
    "scene": "guild-chat",
@@ -1221,18 +1267,28 @@
      "tool": "click",
      "id": "members#2",
      "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "avatar-2",
+     "wait": 1.2
+    },
+    {
+     "tool": "click",
+     "id": "profile-tab-1",
+     "wait": 0.8
     }
    ],
    "pairs": [
     {
-     "phoenix": "user-popout",
+     "phoenix": "profile-modal",
      "dump": {
-      "role": "dialog"
+      "role": "dialog",
+      "cls": "focusLock__KoJTP"
      }
     }
    ],
-   "view": "Full profile modal (tab4)",
-   "note": "full profile modal not reachable from ui_tree yet; popout measured as stand-in"
+   "view": "Full profile modal (tab4)"
   },
   "vanilla-profile-picker-decoration.json": {
    "scene": "settings",
@@ -1241,11 +1297,28 @@
      "tool": "navigate",
      "route": "settings:Profils",
      "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "pe-tile-decoration",
+     "wait": 1.0
     }
    ],
-   "pairs": [],
+   "pairs": [
+    {
+     "phoenix": "collectible-picker",
+     "dump": {
+      "role": "dialog",
+      "cls": "focusLock__KoJTP",
+      "x_within": [
+       200,
+       400
+      ]
+     }
+    }
+   ],
    "view": "Profiles > decoration picker",
-   "note": "picker modal opened from the profile editor; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+   "note": "reference dump was taken over Voix & Vidéo; only the picker dialog is paired"
   },
   "vanilla-profile-picker-effect.json": {
    "scene": "settings",
@@ -1254,11 +1327,28 @@
      "tool": "navigate",
      "route": "settings:Profils",
      "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "pe-tile-effect",
+     "wait": 1.0
     }
    ],
-   "pairs": [],
+   "pairs": [
+    {
+     "phoenix": "collectible-picker",
+     "dump": {
+      "role": "dialog",
+      "cls": "focusLock__KoJTP",
+      "x_within": [
+       200,
+       400
+      ]
+     }
+    }
+   ],
    "view": "Profiles > effect picker",
-   "note": "picker modal opened from the profile editor; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+   "note": "reference dump was taken over Voix & Vidéo; only the picker dialog is paired"
   },
   "vanilla-profile-picker-frame.json": {
    "scene": "settings",
@@ -1267,11 +1357,28 @@
      "tool": "navigate",
      "route": "settings:Profils",
      "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "pe-tile-frame",
+     "wait": 1.0
     }
    ],
-   "pairs": [],
+   "pairs": [
+    {
+     "phoenix": "collectible-picker",
+     "dump": {
+      "role": "dialog",
+      "cls": "focusLock__KoJTP",
+      "x_within": [
+       200,
+       400
+      ]
+     }
+    }
+   ],
    "view": "Profiles > frame picker",
-   "note": "picker modal opened from the profile editor; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+   "note": "reference dump was taken over Voix & Vidéo; only the picker dialog is paired"
   },
   "vanilla-profile-picker-nameplate.json": {
    "scene": "settings",
@@ -1280,11 +1387,28 @@
      "tool": "navigate",
      "route": "settings:Profils",
      "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "pe-tile-nameplate",
+     "wait": 1.0
     }
    ],
-   "pairs": [],
+   "pairs": [
+    {
+     "phoenix": "collectible-picker",
+     "dump": {
+      "role": "dialog",
+      "cls": "focusLock__KoJTP",
+      "x_within": [
+       200,
+       400
+      ]
+     }
+    }
+   ],
    "view": "Profiles > nameplate picker",
-   "note": "picker modal opened from the profile editor; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+   "note": "reference dump was taken over Voix & Vidéo; only the picker dialog is paired"
   },
   "vanilla-profile-popout.json": {
    "scene": "guild-chat",
@@ -1427,13 +1551,20 @@
     },
     {
      "tool": "click",
-     "id": "menu-item-menu-item-10",
-     "wait": 0.8
+     "id": "menu-item-menu-item-11",
+     "wait": 1.0
     }
    ],
-   "pairs": [],
+   "pairs": [
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_"
+     }
+    }
+   ],
    "view": "Per-server profile editor",
-   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+   "note": "opened from the guild menu (Modifier le profil par serveur)"
   },
   "vanilla-settings-01-Compte.json": {
    "scene": "settings",
@@ -2278,7 +2409,7 @@
     {
      "phoenix": "sidebar",
      "dump": {
-      "cls": "scroller_Bce46W"
+      "cls": "privateChannels_"
      }
     },
     {
@@ -2356,7 +2487,7 @@
     {
      "phoenix": "sidebar",
      "dump": {
-      "cls": "scroller_Bce46W"
+      "cls": "privateChannels_"
      }
     }
    ]
@@ -2478,6 +2609,32 @@
    },
    "dump": {
     "cls": "divider_ZaYWLb"
+   }
+  },
+  {
+   "glob": "setting-desc-*",
+   "by": "text",
+   "scope": {
+    "phoenix": "settings-content",
+    "dump": {
+     "cls": "contentBody_"
+    }
+   },
+   "dump": {
+    "cls": "description_VhFsFg"
+   }
+  },
+  {
+   "glob": "button-*",
+   "by": "text",
+   "scope": {
+    "phoenix": "settings-content",
+    "dump": {
+     "cls": "contentBody_"
+    }
+   },
+   "dump": {
+    "climb": "button_"
    }
   }
  ]

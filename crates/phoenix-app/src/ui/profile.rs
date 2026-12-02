@@ -170,6 +170,7 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
             "profile-modal",
             div()
                 .id("profile-modal")
+                .tag(|| "profile-modal".into())
                 .absolute()
                 .left(((vp.width - w) / 2.).max(px(0.)))
                 .top(((vp.height - h) / 2.).max(px(0.)))
@@ -186,6 +187,7 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
             "profile-modal",
             div()
                 .id("profile-modal")
+                .tag(|| "profile-modal".into())
                 .absolute()
                 .left(((vp.width - w) / 2.).max(px(0.)))
                 .top(((vp.height - h) / 2.).max(px(0.)))

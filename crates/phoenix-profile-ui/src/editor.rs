@@ -1,5 +1,6 @@
 use gpui::{AnyElement, Div, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled, div, img, prelude::*};
 use phoenix_theme::{c, generated::idx, icons, tok, z};
+use phoenix_ui_kit::tag::Tag as _;
 
 pub const SWATCHES: [u32; 10] = [0x00A7FF, 0x00FBFF, 0x5865F2, 0xEB459E, 0xED4245, 0xFEE75C, 0x57F287, 0x1ABC9C, 0x9B59B6, 0x23272A];
 
@@ -36,6 +37,7 @@ pub fn group_label(key: &str, nitro: bool) -> Div {
 pub fn tile(id: &str, w: f32, h: f32, locked: bool) -> Stateful<Div> {
     div()
         .id(SharedString::from(format!("pe-tile-{id}")))
+        .tag(|| format!("pe-tile-{id}"))
         .relative()
         .w(z(w))
         .h(z(h))
