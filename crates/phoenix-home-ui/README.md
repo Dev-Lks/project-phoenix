@@ -15,6 +15,8 @@ Home views: friends, DM home, shop, quests, Nitro, discovery. It holds the navig
 - `nitro/`, `requests/`, `add_friend.rs`, `app_launcher*.rs`.
 - `discovery.rs` (parsing and layout math), `discovery_view.rs` (stateless pieces), `discovery_page.rs` (server and app directory pages).
 
+- `nav.rs`: overlay resets, folder toggles, saved navigation prefs and DM ordering on `NavState`.
+
 ## Dependencies
 
 - Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
