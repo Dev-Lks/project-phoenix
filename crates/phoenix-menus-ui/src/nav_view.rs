@@ -2,6 +2,7 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use gpui::{App, Context, Entity, Pixels, Point, SharedString, Window};
 use phoenix_backend::backend::Backend;
+use phoenix_backend::types::home::NavRequest;
 use phoenix_host::AppHost;
 use phoenix_i18n::t;
 use phoenix_model::{ChannelKind, Id};
@@ -9,10 +10,14 @@ use phoenix_ui_kit::context_menu::MenuItem;
 
 use crate::nav::{DURATIONS, FORUM_POSTS};
 
-pub trait NavMenusHost: AppHost {
+pub trait NavMenusHost: AppHost + phoenix_home_ui::host::FriendsHost {
     fn set_nav_mute(&mut self, guild: Option<Id>, channel: Option<Id>, muted: bool, secs: Option<u32>, cx: &mut Context<Self>);
-    fn nav_notify_level(&mut self, guild: Option<Id>, channel: Option<Id>, level: u8, cx: &mut Context<Self>);
-    fn nav_guild_notify(&mut self, guild: Id, fields: serde_json::Value, cx: &mut Context<Self>);
+    fn nav_notify_level(&mut self, guild: Option<Id>, channel: Option<Id>, level: u8, cx: &mut Context<Self>) {
+        self.nav_request(NavRequest::NotifyLevel { guild, channel, level }, cx, |_, _, _| {})
+    }
+    fn nav_guild_notify(&mut self, guild: Id, fields: serde_json::Value, cx: &mut Context<Self>) {
+        self.nav_request(NavRequest::GuildNotify { guild, fields }, cx, |_, _, _| {})
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]

@@ -8,8 +8,8 @@ pub fn render(app: &PhoenixApp, guild: Id, top: f32, cx: &mut Context<PhoenixApp
     render_items(items, top, cx)
 }
 
-pub fn render_favorites(top: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let items = crate::ui::nav_menus::favorites_items(&cx.entity());
+pub fn render_favorites(app: &PhoenixApp, top: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    let items = phoenix_menus_ui::nav_build::NavBuildHost::favorites_items(app, &cx.entity());
     render_items(items, top, cx)
 }
 

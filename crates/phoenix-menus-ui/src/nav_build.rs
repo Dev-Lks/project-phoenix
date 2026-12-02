@@ -7,7 +7,9 @@ use phoenix_backend::types::home::RelationshipKind;
 use phoenix_home_ui::state::Overlay;
 use phoenix_i18n::t;
 use phoenix_model::{ChannelKind, Id};
-use phoenix_modals_ui::gdm::RailRef;
+use phoenix_backend::types::home::GuildFolder;
+use phoenix_modals_ui::gdm::{Dest, RailRef, placement};
+use phoenix_nav_ui::favorites_ops::FavoritesHost;
 use phoenix_home_ui::slices::UiSlices;
 use phoenix_theme::icons;
 use phoenix_ui_kit::context_menu::{self, Handler, MenuItem};
@@ -17,7 +19,7 @@ use crate::items::{act, copy};
 use crate::nav::{MANAGE_CHANNELS, MANAGE_EVENTS, SERVER_SETTINGS_PERMS, server_asset_link};
 use crate::nav_view::{NavMenusHost, Target, forum_posts_item, guild_muted, guild_notify_items, level_label, mute_item, notify_radios};
 
-pub trait NavBuildHost: NavMenusHost + MenusHost + UiSlices {
+pub trait NavBuildHost: NavMenusHost + MenusHost + UiSlices + FavoritesHost {
     fn guild_channel_list(&self, guild: Id) -> Vec<Id>;
     fn under_lockdown(&self, guild: Id) -> bool;
     fn incident_perms(&self) -> u64;
@@ -41,12 +43,56 @@ pub trait NavBuildHost: NavMenusHost + MenusHost + UiSlices {
     fn server_settings_item(&self, e: &Entity<Self>, guild: Id) -> MenuItem;
     fn category_move_item(&self, e: &Entity<Self>, guild: Id, category: Id) -> Option<MenuItem>;
     fn move_to_item(&self, e: &Entity<Self>, guild: Id, channel: Id) -> MenuItem;
-    fn rail_move_item(&self, e: &Entity<Self>, item: RailRef) -> Option<MenuItem>;
+    fn rail_folder_tree(&self) -> Vec<GuildFolder>;
+    fn move_in_rail(&mut self, item: RailRef, dest: Dest, cx: &mut Context<Self>);
+    fn rail_move_item(&self, e: &Entity<Self>, item: RailRef) -> Option<MenuItem> {
+        let tree = self.rail_folder_tree();
+        let (in_folder, first, last) = placement(&tree, item)?;
+        let go = |dest: Dest| move |a: &mut Self, _: &mut gpui::Window, cx: &mut Context<Self>| a.move_in_rail(item, dest, cx);
+        let place = |label: &'static str, disabled: bool, dest: Dest| {
+            if disabled { MenuItem::disabled(t!(label), None) } else { act(e, t!(label), go(dest)) }
+        };
+        let mut items = Vec::new();
+        let folders: Vec<&GuildFolder> = tree.iter().filter(|f| f.id.is_some()).collect();
+        if let RailRef::Guild(g) = item
+            && !folders.is_empty()
+        {
+            let current = tree.iter().find(|f| f.guilds.contains(&g)).and_then(|f| f.id);
+            let mut dests = vec![place("menu.no_folder", current.is_none(), Dest::NoFolder), MenuItem::Separator];
+            for f in folders {
+                let id = f.id.unwrap_or_default();
+                let name = f.name.clone().unwrap_or_else(|| t!("folder.unnamed"));
+                dests.push(if current == Some(id) { MenuItem::disabled(name, None) } else { act(e, name, go(Dest::Folder(id))) });
+            }
+            items.push(MenuItem::submenu(t!("menu.move_folder"), dests));
+            items.push(MenuItem::Separator);
+        }
+        let (fl, ll) = if in_folder { ("menu.move_first_folder", "menu.move_last_folder") } else { ("menu.move_first", "menu.move_last") };
+        items.push(place(fl, first, Dest::First));
+        items.push(place(ll, last, Dest::Last));
+        Some(MenuItem::submenu(t!("menu.move_to"), items))
+    }
     fn thread_items(&self, e: &Entity<Self>, thread: Id) -> Vec<MenuItem>;
     fn thread_mute_item(&self, e: &Entity<Self>, thread: Id) -> MenuItem;
     fn thread_notify_item(&self, e: &Entity<Self>, thread: Id) -> MenuItem;
-    fn favorites_items(&self, e: &Entity<Self>) -> Vec<MenuItem>;
-    fn favorites_add_items(&self, e: &Entity<Self>) -> Vec<MenuItem>;
+    fn favorites_items(&self, e: &Entity<Self>) -> Vec<MenuItem> {
+        let hide = e.clone();
+        vec![
+            act(e, t!("fav.thread_settings"), |a, _, cx| phoenix_nav_ui::favorites_ops::open_thread_settings(a, cx)),
+            MenuItem::Separator,
+            MenuItem::danger(t!("fav.hide"), None, move |_, _, cx: &mut App| hide.update(cx, phoenix_nav_ui::favorites_ops::hide)),
+        ]
+    }
+    fn favorites_add_items(&self, e: &Entity<Self>) -> Vec<MenuItem> {
+        vec![
+            act(e, t!("fav.add_title"), |_, _, cx| {
+                Self::open_favorites_add_modal();
+                cx.notify();
+            }),
+            MenuItem::Separator,
+            act(e, t!("fav.create_category"), |_, _, cx| phoenix_nav_ui::favorites_ops::open_create_category(cx)),
+        ]
+    }
     fn open_boost(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_guild_tag_adopt(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_create_channel(&mut self, guild: Id, parent: Option<Id>, kind: ChannelKind, cx: &mut Context<Self>);
@@ -57,14 +103,9 @@ pub trait NavBuildHost: NavMenusHost + MenusHost + UiSlices {
     fn toggle_hide_muted(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_security_actions(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_report_raid(&mut self, guild: Id, cx: &mut Context<Self>);
-    fn show_overlay(&mut self, overlay: Overlay, cx: &mut Context<Self>) {
-        self.nav_mut().open_overlay(overlay);
-        cx.notify();
-    }
     fn mark_nav_read(&mut self, target: Target, cx: &mut Context<Self>);
     fn mark_guilds_read(&mut self, guilds: Vec<Id>, cx: &mut Context<Self>);
     fn toggle_category_saved(&mut self, category: Id, cx: &mut Context<Self>);
-    fn open_channel_chat(&mut self, channel: Id, cx: &mut Context<Self>);
     fn join_voice_without_sound(&mut self, channel: Id, cx: &mut Context<Self>);
     fn open_channel_settings(&mut self, channel: Id, cx: &mut Context<Self>);
     fn confirm_delete_channel(&mut self, channel: Id, cx: &mut Context<Self>);

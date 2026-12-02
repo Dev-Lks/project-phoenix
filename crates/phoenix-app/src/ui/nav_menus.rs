@@ -1,10 +1,9 @@
-use gpui::{AnyElement, App, Context, Window};
+use gpui::{AnyElement, Context};
 
 pub use phoenix_menus_ui::nav_view::{Target, any_inbox_bell_open, close_bell, forget_local_guild_mute, guild_muted, is_bell_open, is_inbox_bell_open, is_open, open, toggle_bell, toggle_inbox_bell};
 pub use phoenix_menus_ui::nav_build::{guild_dropdown, render, render_inbox_bell};
 use phoenix_menus_ui::nav_build::NavBuildHost;
 use phoenix_menus_ui::nav_view::NavMenusHost;
-use phoenix_menus_ui::items::act;
 use phoenix_modals_ui::gdm::RailRef;
 
 use crate::{
@@ -17,56 +16,6 @@ use crate::{
 };
 
 type Ent = gpui::Entity<PhoenixApp>;
-
-pub fn favorites_items(e: &Ent) -> Vec<MenuItem> {
-    let hide = e.clone();
-    vec![
-        act(e, crate::t!("fav.thread_settings"), |a, _, cx| crate::ui::favorites::open_thread_settings(a, cx)),
-        MenuItem::Separator,
-        MenuItem::danger(crate::t!("fav.hide"), None, move |_, _, cx: &mut App| hide.update(cx, crate::ui::favorites::hide)),
-    ]
-}
-
-pub fn favorites_add_items(e: &Ent) -> Vec<MenuItem> {
-    vec![
-        act(e, crate::t!("fav.add_title"), |_, _, cx| {
-            crate::ui::favorites::open_add_modal();
-            cx.notify();
-        }),
-        MenuItem::Separator,
-        act(e, crate::t!("fav.create_category"), |_, _, cx| crate::ui::favorites::open_create_category(cx)),
-    ]
-}
-
-
-fn rail_move(app: &PhoenixApp, e: &Ent, item: RailRef) -> Option<MenuItem> {
-    use crate::ui::modals::gdm::{Dest, placement};
-    let tree = crate::ui::inbox::folder_tree(app);
-    let (in_folder, first, last) = placement(&tree, item)?;
-    let go = |dest: Dest| move |a: &mut PhoenixApp, _: &mut Window, cx: &mut Context<PhoenixApp>| a.move_in_rail(item, dest, cx);
-    let place = |label: &'static str, disabled: bool, dest: Dest| {
-        if disabled { MenuItem::disabled(crate::t!(label), None) } else { act(e, crate::t!(label), go(dest)) }
-    };
-    let mut items = Vec::new();
-    let folders: Vec<&crate::ui::home::data::GuildFolder> = tree.iter().filter(|f| f.id.is_some()).collect();
-    if let RailRef::Guild(g) = item
-        && !folders.is_empty()
-    {
-        let current = tree.iter().find(|f| f.guilds.contains(&g)).and_then(|f| f.id);
-        let mut dests = vec![place("menu.no_folder", current.is_none(), Dest::NoFolder), MenuItem::Separator];
-        for f in folders {
-            let id = f.id.unwrap_or_default();
-            let name = f.name.clone().unwrap_or_else(|| crate::t!("folder.unnamed"));
-            dests.push(if current == Some(id) { MenuItem::disabled(name, None) } else { act(e, name, go(Dest::Folder(id))) });
-        }
-        items.push(MenuItem::submenu(crate::t!("menu.move_folder"), dests));
-        items.push(MenuItem::Separator);
-    }
-    let (fl, ll) = if in_folder { ("menu.move_first_folder", "menu.move_last_folder") } else { ("menu.move_first", "menu.move_last") };
-    items.push(place(fl, first, Dest::First));
-    items.push(place(ll, last, Dest::Last));
-    Some(MenuItem::submenu(crate::t!("menu.move_to"), items))
-}
 
 impl PhoenixApp {
     pub fn mark_nav_read(&mut self, target: Target, cx: &mut Context<Self>) {
@@ -132,14 +81,6 @@ impl PhoenixApp {
 impl NavMenusHost for PhoenixApp {
     fn set_nav_mute(&mut self, guild: Option<Id>, channel: Option<Id>, muted: bool, secs: Option<u32>, cx: &mut Context<Self>) {
         self.apply_nav_mute(guild, channel, muted, secs, cx)
-    }
-
-    fn nav_notify_level(&mut self, guild: Option<Id>, channel: Option<Id>, level: u8, cx: &mut Context<Self>) {
-        self.nav_request(NavRequest::NotifyLevel { guild, channel, level }, cx, |_, _, _| {})
-    }
-
-    fn nav_guild_notify(&mut self, guild: Id, fields: serde_json::Value, cx: &mut Context<Self>) {
-        self.nav_request(NavRequest::GuildNotify { guild, fields }, cx, |_, _, _| {})
     }
 }
 
@@ -243,8 +184,12 @@ impl NavBuildHost for PhoenixApp {
         crate::actions::channel::move_to_item(self, e, guild, channel)
     }
 
-    fn rail_move_item(&self, e: &Ent, item: RailRef) -> Option<MenuItem> {
-        rail_move(self, e, item)
+    fn rail_folder_tree(&self) -> Vec<crate::ui::home::data::GuildFolder> {
+        crate::ui::inbox::folder_tree(self)
+    }
+
+    fn move_in_rail(&mut self, item: RailRef, dest: phoenix_modals_ui::gdm::Dest, cx: &mut Context<Self>) {
+        PhoenixApp::move_in_rail(self, item, dest, cx)
     }
 
     fn thread_items(&self, e: &Ent, thread: Id) -> Vec<MenuItem> {
@@ -257,14 +202,6 @@ impl NavBuildHost for PhoenixApp {
 
     fn thread_notify_item(&self, e: &Ent, thread: Id) -> MenuItem {
         crate::ui::thread_menu::notify_item(self, e, thread)
-    }
-
-    fn favorites_items(&self, e: &Ent) -> Vec<MenuItem> {
-        favorites_items(e)
-    }
-
-    fn favorites_add_items(&self, e: &Ent) -> Vec<MenuItem> {
-        favorites_add_items(e)
     }
 
     fn open_boost(&mut self, guild: Id, cx: &mut Context<Self>) {
@@ -325,10 +262,6 @@ impl NavBuildHost for PhoenixApp {
 
     fn toggle_category_saved(&mut self, category: Id, cx: &mut Context<Self>) {
         PhoenixApp::toggle_category_saved(self, category, cx)
-    }
-
-    fn open_channel_chat(&mut self, channel: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_channel_chat(self, channel, cx)
     }
 
     fn join_voice_without_sound(&mut self, channel: Id, cx: &mut Context<Self>) {

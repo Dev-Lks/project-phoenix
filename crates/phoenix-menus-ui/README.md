@@ -12,7 +12,7 @@ Context menus and member list pieces that do not need `PhoenixApp`.
 - `extra_view.rs`: textarea and spellcheck menu, search result menu, quest menus and security key menu, generic over `ExtraMenusHost: MenusHost`.
 - `extra_state.rs`: open state and `Target` of the extra menus, anchored placement, relationship and security key confirmations, image copy and save-as downloads (default methods of `MenusHost` and `ExtraMenusHost`).
 - `nav_view.rs`: nav menu target and open state, bell toggles, mute and notification level items, forum post and server flag checks, generic over `NavMenusHost`.
-- `nav_build.rs`: full nav context menus (channel, DM, category, server, folder, bells, voice header) and the server dropdown, generic over `NavBuildHost` (on top of `NavMenusHost`, `MenusHost` and `UiSlices`).
+- `nav_build.rs`: full nav context menus (channel, DM, category, server, folder, bells, voice header) and the server dropdown, generic over `NavBuildHost` (on top of `NavMenusHost`, `MenusHost`, `UiSlices` and `FavoritesHost`). The favorites menus and the rail "Move to" submenu are default methods; the host only supplies the folder tree and the move.
 - Tags, activity summaries, group titles and row dimming live in `phoenix-members-ui`.
 
 ## Dependencies

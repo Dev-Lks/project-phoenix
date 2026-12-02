@@ -267,7 +267,7 @@ impl phoenix_nav_ui::sidebar_list::SidebarListHost for PhoenixApp {
             return None;
         }
         if self.side.favorites_view {
-            return Some(crate::ui::guild_menu::render_favorites(m::HEADER_H + 4., cx));
+            return Some(crate::ui::guild_menu::render_favorites(self, m::HEADER_H + 4., cx));
         }
         self.sel.guild.map(|g| crate::ui::guild_menu::render(self, g, m::HEADER_H + 4., cx))
     }
