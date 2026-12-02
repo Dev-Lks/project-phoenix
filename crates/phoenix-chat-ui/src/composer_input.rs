@@ -251,22 +251,29 @@ pub struct Frame<H: 'static> {
     pub actions: gpui::Div,
 }
 
+pub const COMPOSER_INSET: f32 = 10.;
+pub const COMPOSER_BORDER: f32 = 2. / 3.;
+
 pub fn frame<H: AppHost>(f: Frame<H>, cx: &mut Context<H>) -> gpui::Div {
     let Frame { focused, above, typing, banners, has_banner, counter, on_key, voice_bar, attach, input, actions } = f;
     div().flex_none().relative().flex().flex_col().gap(z(8.)).children(above).child(
         div()
             .relative()
-            .px(z(phoenix_theme::space::xs()))
-            .mb(z(phoenix_theme::space::xs()))
+            .px(z(COMPOSER_INSET))
+            .mb(z(COMPOSER_INSET))
             .child(div().absolute().top(z(-24.)).left_0().right_0().child(typing))
             .child(
                 div()
-                    .tag(|| "composer".into())
                     .flex()
                     .flex_col()
                     .rounded(z(8.))
-                    .border_1()
+                    .map(|mut d| {
+                        let w: gpui::AbsoluteLength = z(COMPOSER_BORDER).into();
+                        d.style().border_widths = gpui::EdgesRefinement { top: Some(w), right: Some(w), bottom: Some(w), left: Some(w) };
+                        d
+                    })
                     .border_color(tk(idx::BORDER_MUTED))
+                    .tag(|| "composer".into())
                     .bg(phoenix_theme::client_theme::fixed_bg(tok(idx::CHAT_BACKGROUND_DEFAULT)))
                     .relative()
                     .children(phoenix_theme::client_theme::fixed_layer(phoenix_theme::client_theme::Level::Highest, z(7.)))
