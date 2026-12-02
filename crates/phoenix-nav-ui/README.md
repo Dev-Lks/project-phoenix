@@ -4,7 +4,7 @@ Navigation pieces: guild rail and channel list drag and drop, guild badges.
 
 ## Contents
 
-`rail_dnd.rs`, `channel_dnd.rs`, `guild_badge.rs`.
+`rail_dnd.rs`, `channel_dnd.rs`, `guild_badge.rs`. Also `rail_host.rs` and `rail_view.rs` (server rail and `RailHost`), `server_header.rs`, `header_menu.rs`, `channel_row.rs` and `sidebar_rows.rs` (channel, category and thread rows), `dm_list.rs` (DM list top and quest rows), `sidebar_resize.rs`, `user_panel.rs`.
 
 `favorites_view.rs`: the favorites empty page and the thread settings modal behind `FavoriteChannelsHost: AppHost`. The app implements it in `ui/favorites.rs`, which re-exports `empty_page` and `render_thread_settings`.
 

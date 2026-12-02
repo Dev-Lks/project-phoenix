@@ -4,7 +4,7 @@ App-side data types for messages, guilds, channels and users (the shapes the UI 
 
 ## Contents
 
-`lib.rs` (core types, `Id`), `grouping.rs`, `member_index.rs`, `guild_live.rs`, `thread_recent.rs`, `saved_accounts.rs`.
+`lib.rs` (core types, `Id`), `grouping.rs`, `member_index.rs`, `guild_live.rs`, `thread_recent.rs`, `saved_accounts.rs`. Also `deco.rs` (avatar decoration URL).
 
 ## Dependencies
 

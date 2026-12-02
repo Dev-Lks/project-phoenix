@@ -4,7 +4,7 @@ The real Discord implementation of `Backend`: drives phoenix-api and phoenix-voi
 
 ## Contents
 
-`lib.rs` (`DiscordBackend`, `impl Backend`), `convert/`, `message_store.rs`, `msg_cache.rs`, `store.rs`, `subscriptions.rs`, `actions_exec.rs`, `commands_exec.rs`, `presence_parse.rs` (activities, badges, profiles, member list rows and ranges, with their tests), `inbox.rs`, `pins.rs`, `profile_*.rs`, `snapshot.rs`.
+`lib.rs` (`DiscordBackend`, `impl Backend`), `convert/`, `message_store.rs`, `msg_cache.rs`, `store.rs`, `subscriptions.rs`, `actions_exec.rs`, `commands_exec.rs`, `presence_parse.rs` (activities, badges, profiles, member list rows and ranges, with their tests), `inbox.rs`, `pins.rs`, `profile_*.rs`, `snapshot.rs`. Also `account.rs` (login, MFA, captcha, account sync), `nav.rs` (guild folders, channel visibility, nav snapshot), `history.rs` (message pages and warm-up of recent channels), `people.rs` and `self_presence.rs` (custom status, idle and AFK), `expressions.rs` (usable emojis and stickers), `forum_unreads.rs`, `thread_members.rs`, `member_list_id.rs`, `squad.rs`, `profile_edit.rs`, `profile_games.rs`, `profile_widgets.rs`, `collectibles_shop.rs`, `dave_key.rs` (DAVE key store in the keyring), `qos_store.rs`, `preupload.rs` (attachments uploaded before send), `http.rs` (CDN HTTP client with host allowlist), `network.rs` (online state watcher).
 
 ## Dependencies
 

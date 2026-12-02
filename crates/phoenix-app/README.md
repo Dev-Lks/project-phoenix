@@ -4,7 +4,7 @@ The desktop application and the only binary: `PhoenixApp`, the window, `AppHost`
 
 ## Contents
 
-`app.rs` (`PhoenixApp`, `handle_event`), `app/render.rs`, `host.rs` (`impl AppHost`), `ui/` (remaining views), `actions/`, `commands/`, `automation.rs` (`impl AutomationHost`, tools in `phoenix-automation`), `voice/`, `notifications/`, `tray/`, `deeplink/`, `updater.rs`, `tools/` (render examples are in `phoenix-shots`).
+`app.rs` (`PhoenixApp`, `handle_event`), `app/render.rs`, `host.rs` (`impl AppHost`), `ui/` (remaining views), `actions/`, `commands/`, `automation.rs` (`impl AutomationHost`, tools in `phoenix-automation`), `voice/`, `notifications/`, `tray/`, `deeplink/`, `updater.rs`, `tools/` (render examples are in `phoenix-shots`). Also `slices.rs` (`impl Slices` and `UiSlices`), `host/` (rail, forum, keybind and shared host impls), `auth/` (login gate, QR and MFA flow), `shortcuts.rs` and `shortcuts/` (key bindings, Escape and message shortcuts, help overlay), `desktop_host.rs` (`impl DesktopHost`), `clips.rs`, `streamer.rs` and `sounds.rs` (host impls and re-exports from `phoenix-voice-ui` and `phoenix-desktop`), `app_menu.rs` (macOS app menu), `assets.rs` (app icon and asset source), `fonts.rs` (name and role name text with gradients), `presence.rs` (profile popout requests), `history_ui.rs` (inline layout choice), `keybinds.rs` (keybind editing), `tts.rs` (text to speech of messages), `demo_account.rs` (offline demo account), `diagnostics.rs` (version line and diagnostics), `hwaccel.rs` (hardware acceleration pref and GPU selection at startup), `local_update.rs`.
 
 ## Dependencies
 

@@ -4,7 +4,7 @@ Reusable GPUI primitives with no app dependency: avatars, controls, context menu
 
 ## Contents
 
-`controls.rs`, `context_menu.rs`, `tooltip.rs`, `modal.rs`, `scrollbar.rs`, `avatar.rs`, `guild_icon.rs`, `focus_ring.rs`, `popout_motion.rs`, `a11y.rs`, `bidi.rs`, `unsaved.rs`, `backdrop.rs`, `code_copy.rs`, `role_dot.rs`, `emoji_text.rs`, `nameplate.rs`, `message_controls.rs`, `toast.rs` (top-of-window interaction toast), `count_badge.rs` (red unread count pill shared by the sidebar and the friends tabs), `ticker.rs`.
+`controls.rs`, `context_menu.rs`, `tooltip.rs`, `modal.rs`, `scrollbar.rs`, `avatar.rs`, `guild_icon.rs`, `focus_ring.rs`, `popout_motion.rs`, `a11y.rs`, `bidi.rs`, `unsaved.rs`, `backdrop.rs`, `code_copy.rs`, `role_dot.rs`, `emoji_text.rs`, `nameplate.rs`, `message_controls.rs`, `toast.rs` (top-of-window interaction toast), `count_badge.rs` (red unread count pill shared by the sidebar and the friends tabs), `ticker.rs`. Also `icon.rs` and `icon_fallback.rs`, `hover_icon.rs` (animated hover icons), `blob_mask.rs` (badge cutouts), `squircle.rs`, `status_svg.rs`, `shadow.rs`, `spinner.rs`, `tag.rs`, `tokens.rs`, `viewport.rs`.
 - `a11y`: screen reader labels for channels, messages, reactions, members and attachments.
 - `hover_buttons`: composer, header and roll buttons shared by the chat and headers.
 - `deco`: avatar decoration geometry, animated sources and the hover gate (`may_animate`, `store_hover`, `guard`).

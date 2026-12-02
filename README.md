@@ -213,7 +213,7 @@ Keep the target directory on a fast local filesystem, and edit code in the small
 
 ## Project layout
 
-The code is a Cargo workspace of 34 crates under [`crates/`](crates), each with its own README. From the bottom up:
+The code is a Cargo workspace of 38 crates under [`crates/`](crates), each with its own README. From the bottom up:
 
 - Discord protocol: [`phoenix-api`](crates/phoenix-api) (REST, gateway, models) and [`phoenix-voice`](crates/phoenix-voice) (voice and video transport, DAVE). Neither knows about the UI.
 - Foundations: `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-theme`, `phoenix-text`, `phoenix-media`.
@@ -221,6 +221,17 @@ The code is a Cargo workspace of 34 crates under [`crates/`](crates), each with 
 - Backends: [`phoenix-discord`](crates/phoenix-discord) talks to Discord, [`phoenix-mock`](crates/phoenix-mock) serves the demo data.
 - UI: [`phoenix-ui-kit`](crates/phoenix-ui-kit) for primitives, then one crate per area (`phoenix-chat-ui`, `phoenix-settings-ui`, `phoenix-voice-ui`, `phoenix-nav-ui` and so on). Each area declares its own host trait, such as `RailHost` or `BotHost`.
 - [`phoenix-app`](crates/phoenix-app): the binary. It owns the app state, implements the host traits and wires everything together.
+
+### Modularization
+
+Until late November 2026 almost everything lived in `phoenix-app`: 246.6k lines of Rust. The UI was then split by area into its own crates, and `phoenix-app` is now about 24k lines. What is left there is the app state, event handling, the render root and the impls that connect the crates.
+
+The split relies on two patterns:
+
+- Host traits per area. A UI crate never sees `PhoenixApp`. It declares the trait it needs, such as `RailHost`, `ComposerHost` or `VoicePanelHost`, usually on top of `AppHost`, and is generic over it. `phoenix-app` implements each trait once.
+- Slices. The app state is grouped into slices (selection, voice, view, lists, compose, side). UI crates read them through the `Slices` and `UiSlices` traits instead of one host method per field, so most read methods on the host traits have default bodies.
+
+No before and after build times have been measured for the split yet.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the layered crate graph, one entry per crate, and how a gateway event reaches the screen.
 - [docs/COMPONENTS.md](docs/COMPONENTS.md): how UI components and host traits are written.

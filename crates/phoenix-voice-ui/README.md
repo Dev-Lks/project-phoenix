@@ -4,7 +4,7 @@ Voice and call UI components: call view layout, call toasts, activities, Go Live
 
 ## Contents
 
-`call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `go_live_modal.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`, `panel_ui.rs`.
+`call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `go_live_modal.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`, `panel_ui.rs`. Also `call_tile.rs`, `call_layers.rs`, `call_bar.rs` and `call_controls.rs` (call tiles, layout layers and bottom controls).
 
 `go_live_modal.rs` renders the Go Live source picker and its quality menu generically over `H: GoLiveHost` (modal state access and the Nitro upsell), implemented by `PhoenixApp` in `ui/modals/go_live.rs`.
 

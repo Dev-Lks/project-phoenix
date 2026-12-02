@@ -4,7 +4,7 @@ A call as the app sees it: joins phoenix-voice to the backend, runs the audio/vi
 
 ## Contents
 
-`call.rs`, `stream.rs`, `hooks.rs`, `prefs.rs`.
+`call.rs`, `stream.rs`, `hooks.rs`, `prefs.rs`. Also `priority.rs`, `ptt.rs`, `roster.rs`, `soundboard.rs` (sound playback state).
 
 ## Dependencies
 

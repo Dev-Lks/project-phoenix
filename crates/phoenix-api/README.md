@@ -4,7 +4,7 @@ Talks to Discord as a user account: REST client with per-route rate limiting and
 
 ## Contents
 
-`rest/` (one file per API area: auth, messages, guilds, members, search, uploads, settings…), `gateway/` (connection, `events.rs`, compression), `models/` (channel, guild, member, message, role, user, snowflake, permissions), `cache.rs`, `remote_auth.rs` (QR login), `captcha.rs`, `props.rs` (client properties).
+`rest/` (one file per API area: auth, messages, guilds, members, search, uploads, settings…), `gateway/` (connection, `events.rs`, compression), `models/` (channel, guild, member, message, role, user, snowflake, permissions), `cache.rs`, `remote_auth.rs` (QR login), `captcha.rs`, `props.rs` (client properties). Also `build_info.rs` (client build number and Chrome version read from the local Discord install), `error.rs` (`Error`, API error body), `offline.rs` (offline mode refusal), `paths.rs` (data and config dirs, sandbox detection), `trap.rs` (endpoints the client never calls, refused with a note).
 
 ## Dependencies
 
