@@ -357,7 +357,8 @@ pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>,
     let has_plate = user.is_some_and(|u| u.nameplate.is_some());
     let key = H::avatar_hover_key(1, uid.0);
     let sel = app.popout_user() == Some(uid);
-    div().py(z(1.)).child(div()
+    let slug = phoenix_ui_kit::tag::slug(&name);
+    div().child(phoenix_ui_kit::tag::Tag::tag(div().py(z(1.)).ml(z(8.)), move || format!("member-row-{slug}")).child(div()
         .id(("member", mem.user.0))
         .child(
             gpui::canvas(move |b, _, _| H::note_row_anchor(uid, b), |_, _, _, _| {})
@@ -390,7 +391,6 @@ pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>,
             }
         })
         .group("member-row")
-        .ml(z(8.))
         .h(z(if two_lines { m::MEMBER_ROW_H } else { m::MEMBER_ROW_H - 2. }))
         .pl(z(space::xs()))
         .pr(z(if has_plate { 32. } else { 8. }))
@@ -518,7 +518,7 @@ pub fn member_row_in<H: MembersHost>(app: &H, entity: &Entity<H>, g: Option<Id>,
                         .when(two_lines, |d| d.child(sub_text::<H>(in_voice, voice_icon, user.is_some_and(|u| u.bot), sub, mem.activity.clone().filter(|_| acts.is_empty())))),
                 )
                 .when(has_plate, |d| d.child(nameplate::width_probe(nameplate::Place::Member, uid.0))),
-        ))
+        )))
         .into_any_element()
 }
 

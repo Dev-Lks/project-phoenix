@@ -101,7 +101,7 @@ impl RenderOnce for JumpBar {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let (a, b) = (self.on_go.clone(), self.on_go);
         let reply = self.reply;
-        div().absolute().bottom(z(20.)).left_0().right(z(16.)).flex().justify_center().child(
+        div().absolute().bottom(z(36.)).left_0().right(z(16.)).flex().justify_center().child(
             div()
                 .id("jump-present")
                 .min_w(z(284.))

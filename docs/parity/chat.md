@@ -317,3 +317,11 @@ Official client measured by CDP on the route the user already had open (no navig
 ## Needs live CDP
 
 Audit 2026-12-02: the ✅ rows of this page not annotated "measured against reference dump" have no element in the vanilla dumps (vanilla-guild-text, vanilla-guild-text-groups, vanilla-guild-chat-busy, vanilla-reply-bar, vanilla-thread-channel, vanilla-forum*, vanilla-dm, vanilla-group-dm) that the Phoenix ui_tree can be matched against one-to-one. They need a live CDP capture of the same view.
+
+## Layout against the reference dumps (2026-12-02)
+
+| element | reference | Phoenix | status |
+|---|---|---|---|
+| Message scroller under the composer | `scroller_8AE1Qq` ends 16 px below the top of `form_z_gUBg` (vanilla-dm: 82+567=649, form at 633) | `chat-messages` has `mb(-16)`, the list keeps a 16 px bottom padding, the jump bar sits at bottom 36 so it stays above the composer (ui/chat.rs, bars.rs) | ✅ measured 2026-12-02: measured against reference dump vanilla-dm.json (chat h 567, composer 0 px), compare parity-20261202-231121 |
+| Member row | `member_Iy0c7A` x 1020, w 252, h 44/42 inside `members_86es0b` (vanilla-guild-chat-busy) | the tagged `member-row-<name>` wrapper carries the 8 px left margin and the 1 px vertical padding (phoenix-members-ui view.rs) | ✅ measured 2026-12-02: measured against reference dump vanilla-guild-chat-busy.json (rows within 1 px; the row of the account owner sits two rows lower because the demo member list differs) |
+| Message scroller width | `scroller_8AE1Qq` includes its 16 px scrollbar gutter (544 in vanilla-dm) | the list state excludes the 16 px gutter (527) | ⚠ measured 2026-12-02 against reference dump vanilla-dm.json: chat off by 1 0 -17 0 px, moving the gutter into the list changes the row measuring width |

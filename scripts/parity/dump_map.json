@@ -2722,7 +2722,7 @@
     {
      "phoenix": "sidebar",
      "dump": {
-      "cls": "privateChannels_"
+      "cls": "scroller_Bce46W"
      }
     },
     {
@@ -2800,7 +2800,22 @@
     {
      "phoenix": "sidebar",
      "dump": {
-      "cls": "privateChannels_"
+      "cls": "scroller_Bce46W"
+     }
+    }
+   ],
+   "detail": [
+    {
+     "glob": "member-row-*",
+     "by": "slug",
+     "scope": {
+      "phoenix": "members",
+      "dump": {
+       "cls": "members_86es0b"
+      }
+     },
+     "dump": {
+      "climb": "member_Iy0c7A"
      }
     }
    ]

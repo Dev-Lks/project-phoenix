@@ -451,7 +451,7 @@ pub fn debug_panels() -> ([f32; 4], [f32; 4], f32) {
 
 fn row_h(item: &MenuItem) -> f32 {
     match item {
-        MenuItem::Separator => 16. + HAIRLINE.with(|h| h.get()) / f32::from(z(1.)),
+        MenuItem::Separator => 17.,
         MenuItem::Disabled { icon, .. } => if icon.is_some() { 36. } else { 34. },
         MenuItem::Leading { subtext, .. } => if subtext.is_some() { 52. } else { 36. },
         MenuItem::Custom(_) => 60.,
@@ -525,7 +525,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                 div()
                     .flex_none()
                     .my(z(8.))
-                    .h(gpui::px(HAIRLINE.with(|h| h.get())))
+                    .h(z(1.))
                     .bg(c(tok(idx::BORDER_SUBTLE)))
                     .node("separator", || format!("menu-separator-{id}-{ix}"))
                     .into_any_element()

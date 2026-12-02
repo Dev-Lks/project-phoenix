@@ -213,7 +213,7 @@ pub fn render<H: SidebarListHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         a11y::named(div().id("channels-list"), gpui::Role::List, || phoenix_i18n::t!("a11y.channels"))
             .flex_1()
             .min_h_0()
-            .when(guild.is_some(), |d| d.mr(z(1.)).mb(z(4.)))
+            .when(guild.is_some(), |d| d.mr(z(1.)).mb(z(3.)))
             .when(guild.is_none(), |d| d.ml(z(1.)).mb(z(-1.)))
             .relative()
             .group(scrollbar::THIN_FADE_GROUP)

@@ -139,12 +139,14 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                                 .min_h_0()
                                 .relative()
                                 .pr(z(16.))
+                                .mb(z(-16.))
                                 .on_mouse_down(gpui::MouseButton::Left, selection::on_down)
                                 .child(rows::keep_anchor(entity.clone(), row))
                                 .child(rows::measure_ahead(entity.clone(), row))
                                 .child(
                                     list(app.lists.message_list.clone(), move |ix, _w, cx| row(&entity, ix, cx))
-                                        .size_full(),
+                                        .size_full()
+                                        .pb(z(16.)),
                                 )
                                 .child(rows::load_when_visible(cx.entity()))
                                 .child(selection::listener(app.lists.message_list.clone()))
