@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import re
+import sys
+from html import escape
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PROGRESS = ROOT / "docs" / "PROGRESS.md"
+PARITY = ROOT / "docs" / "parity"
+OUT = ROOT / "docs" / "progress"
+
+ZONES = [
+    ("Chat", ["chat", "message-content", "composer", "typing", "mentions-voice-row", "emoji", "pickers",
+              "links", "voice-messages", "forum", "search", "spellcheck", "text"]),
+    ("Navigation and home", ["navigation", "home", "window-chrome", "responsive", "scrollbars", "loading",
+                             "states", "login", "connection", "network"]),
+    ("Menus and popouts", ["context-menus", "popouts", "hover-animations", "interactions", "shortcuts", "report"]),
+    ("Settings", ["settings", "settings-wiring", "channel-settings", "themes", "notifications", "sounds", "a11y"]),
+    ("Voice and video", ["call-view", "activities"]),
+    ("Icons and fonts", ["icons", "fonts"]),
+    ("Visual reproduction", ["real-compare", "real-glitches"]),
+    ("Inventory and sweeps", ["inventory", "MCP_SWEEP", "REMAINING", "ACTIONS"]),
+]
+COMPARED_PAGES = {"real-compare", "real-glitches"}
+
+FEATURE_STATE = {
+    "vérifiée en vrai": "verified",
+    "vérifiée": "verified",
+    "présente, non vérifiée": "coded",
+    "cassée connue": "broken",
+    "absente": "missing",
+}
+WEIGHT = {"critique": 5, "important": 2, "détail": 1}
+ORDER = ["verified", "coded", "partial", "broken", "missing"]
+LABELS = {
+    "verified": "verified in the real client",
+    "coded": "coded, not verified",
+    "partial": "partial",
+    "broken": "broken",
+    "missing": "missing / not applicable",
+}
+THEMES = {
+    "dark": {"bg": "#0d1117", "fg": "#e6edf3", "muted": "#9198a1", "line": "#30363d", "label_bg": "#0d1117",
+             "verified": "#2ea043", "coded": "#7ee2a0", "partial": "#d29922", "broken": "#da3633",
+             "missing": "#484f58", "badge_l": "#30363d", "badge_r": "#2ea043", "badge_fg": "#ffffff"},
+    "light": {"bg": "#ffffff", "fg": "#1f2328", "muted": "#59636e", "line": "#d1d9e0", "label_bg": "#ffffff",
+              "verified": "#1a7f37", "coded": "#8fd8a5", "partial": "#bf8700", "broken": "#cf222e",
+              "missing": "#c8d1da", "badge_l": "#59636e", "badge_r": "#1a7f37", "badge_fg": "#ffffff"},
+}
+
+W = 900
+PAD = 12
+CELL = 7
+FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
+
+
+def read_meta():
+    m = re.search(r"<!-- real-progress (\{.*?\}) -->", PROGRESS.read_text(encoding="utf-8"))
+    return json.loads(m.group(1)) if m else {}
+
+
+def read_features():
+    groups, cur = [], None
+    for line in PROGRESS.read_text(encoding="utf-8").splitlines():
+        if line.startswith("### "):
+            cur = None
+            title = line[4:].strip()
+        elif re.match(r"^\| \d+ \|", line):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            state = FEATURE_STATE.get(cells[3])
+            if state is None:
+                continue
+            if cur is None:
+                cur = {"name": title, "items": []}
+                groups.append(cur)
+            cur["items"] += [state] * WEIGHT.get(cells[2], 1)
+            cur.setdefault("features", []).append(state)
+    return groups
+
+
+def read_parity_page(path):
+    items = []
+    compared = path.stem in COMPARED_PAGES
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("|"):
+            continue
+        for cell in reversed([c.strip() for c in line.strip().strip("|").split("|")]):
+            mark = cell[:1]
+            if mark and mark in "✅⚠❌➖":
+                items.append({"✅": "verified" if compared else "coded", "⚠": "partial",
+                              "❌": "broken", "➖": "missing"}[mark])
+                break
+    return items
+
+
+def read_parity():
+    pages = {p.stem: read_parity_page(p) for p in sorted(PARITY.glob("*.md"))}
+    zones, seen = [], set()
+    for name, stems in ZONES:
+        rects = [{"name": s, "items": pages[s]} for s in stems if s in pages and pages[s]]
+        seen.update(stems)
+        if rects:
+            zones.append({"name": name, "rects": rects})
+    rest = [{"name": s, "items": v} for s, v in pages.items() if s not in seen and v]
+    if rest:
+        zones.append({"name": "Other", "rects": rest})
+    return zones
+
+
+def sort_items(items):
+    return sorted(items, key=ORDER.index)
+
+
+def squarify(sizes, x, y, w, h):
+    total = sum(sizes)
+    if not sizes or total <= 0 or w <= 0 or h <= 0:
+        return [(x, y, 0, 0)] * len(sizes)
+    scaled = [s * w * h / total for s in sizes]
+    out = []
+    i = 0
+    while i < len(scaled):
+        short = min(w, h)
+        row = [scaled[i]]
+        j = i + 1
+
+        def worst(r):
+            s = sum(r)
+            return max(max(r) * short * short / (s * s), s * s / (short * short * min(r)))
+
+        while j < len(scaled) and worst(row + [scaled[j]]) <= worst(row):
+            row.append(scaled[j])
+            j += 1
+        s = sum(row)
+        if w >= h:
+            cw = s / h
+            cy = y
+            for a in row:
+                out.append((x, cy, cw, a / cw))
+                cy += a / cw
+            x += cw
+            w -= cw
+        else:
+            ch = s / w
+            cx = x
+            for a in row:
+                out.append((cx, y, a / ch, ch))
+                cx += a / ch
+            y += ch
+            h -= ch
+        i = j
+    return out
+
+
+def pct(done, total):
+    return 0.0 if total == 0 else 100.0 * done / total
+
+
+def fmt(p):
+    return f"{p:.1f}".rstrip("0").rstrip(".") + "%"
+
+
+class Svg:
+    def __init__(self, theme):
+        self.t = THEMES[theme]
+        self.parts = []
+        self.clip = 0
+
+    def add(self, s):
+        self.parts.append(s)
+
+    def text(self, x, y, s, size=12, color=None, weight="normal"):
+        self.add(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{weight}" '
+                 f'fill="{color or self.t["fg"]}">{escape(s)}</text>')
+
+    def badge(self, x, y, left, right):
+        lw = 7 * len(left) + 12
+        rw = 7 * len(right) + 12
+        self.add(f'<rect x="{x}" y="{y}" width="{lw}" height="20" rx="3" fill="{self.t["badge_l"]}"/>')
+        self.add(f'<rect x="{x + lw}" y="{y}" width="{rw}" height="20" rx="3" fill="{self.t["badge_r"]}"/>')
+        self.add(f'<rect x="{x + lw}" y="{y}" width="4" height="20" fill="{self.t["badge_r"]}"/>')
+        self.text(x + 6, y + 14, left, 12, self.t["badge_fg"])
+        self.text(x + lw + 6, y + 14, right, 12, self.t["badge_fg"], "bold")
+        return lw + rw
+
+    def tile(self, x, y, w, h, name, items):
+        t = self.t
+        self.add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{t["bg"]}" stroke="{t["line"]}"/>')
+        n = len(items)
+        cols, rows, size = grid(w - 2, h - 2, n)
+        items = sort_items(items)
+        for k, state in enumerate(items):
+            cx = x + 1 + (k % cols) * size
+            cy = y + 1 + (k // cols) * size
+            self.add(f'<rect x="{cx:.1f}" y="{cy:.1f}" width="{max(size - 1, 0.5):.1f}" '
+                     f'height="{max(size - 1, 0.5):.1f}" fill="{t[state]}"/>')
+        if w > 26 and h > 14:
+            self.clip += 1
+            cid = f"c{self.clip}"
+            self.add(f'<clipPath id="{cid}"><rect x="{x:.1f}" y="{y:.1f}" width="{w - 2:.1f}" height="{h:.1f}"/></clipPath>')
+            lw = min(w - 4, 6.2 * len(name) + 6)
+            self.add(f'<g clip-path="url(#{cid})"><rect x="{x + 2:.1f}" y="{y + 2:.1f}" width="{lw:.1f}" height="14" '
+                     f'rx="2" fill="{t["label_bg"]}" fill-opacity="0.78"/>')
+            self.text(x + 5, y + 13, name, 10.5)
+            self.add("</g>")
+
+    def render(self, height):
+        head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{height}" '
+                f'viewBox="0 0 {W} {height}" font-family="{FONT}">'
+                f'<rect width="{W}" height="{height}" rx="6" fill="{self.t["bg"]}"/>')
+        return head + "".join(self.parts) + "</svg>\n"
+
+
+def grid(w, h, n):
+    if n <= 0 or w <= 0 or h <= 0:
+        return 1, 1, 0
+    size = min(w, h, CELL * 2)
+    while size > 1:
+        cols = int(w // size)
+        if cols and cols * int(h // size) >= n:
+            return cols, -(-n // cols), size
+        size -= 0.25
+    return max(int(w), 1), n, 1
+
+
+def section(svg, y, title, rects, area_per_item):
+    done = sum(1 for r in rects for s in r["items"] if s == "verified")
+    coded = sum(1 for r in rects for s in r["items"] if s == "coded")
+    total = sum(len(r["items"]) for r in rects)
+    svg.text(PAD, y + 14, f"{title}: {fmt(pct(done + coded, total))} ({done + coded}/{total})", 14, weight="bold")
+    if done and coded:
+        svg.add(f'<text x="{W - PAD}" y="{y + 14}" font-size="12" text-anchor="end" fill="{svg.t["muted"]}">'
+                f'{done} verified, {coded} not verified</text>')
+    y += 22
+    width = W - 2 * PAD
+    height = max(48, total * area_per_item / width)
+    rects = sorted(rects, key=lambda r: -len(r["items"]))
+    for r, (x, ry, w, h) in zip(rects, squarify([len(r["items"]) for r in rects], PAD, y, width, height)):
+        svg.tile(x, ry, w, h, r["name"], r["items"])
+    return y + height + 14
+
+
+def build(theme):
+    meta = read_meta()
+    features = read_features()
+    zones = read_parity()
+    svg = Svg(theme)
+    flist = [s for g in features for s in g["features"]]
+    present = sum(1 for s in flist if s != "missing")
+    verified = sum(1 for s in flist if s == "verified")
+    rows = [s for z in zones for r in z["rects"] for s in r["items"]]
+    applicable = [s for s in rows if s != "missing"]
+    ok_rows = sum(1 for s in applicable if s in ("verified", "coded"))
+    x = PAD
+    y = PAD
+    badges = []
+    if "score" in meta:
+        badges.append(("weighted score", fmt(meta["score"])))
+    badges += [
+        ("features", f"{fmt(pct(present, len(flist)))} ({present}/{len(flist)})"),
+        ("verified in real client", f"{fmt(pct(verified, len(flist)))} ({verified}/{len(flist)})"),
+        ("visual parity", f"{fmt(pct(ok_rows, len(applicable)))} ({ok_rows}/{len(applicable)})"),
+    ]
+    if "proof_compared" in meta:
+        badges.append(("compared side by side", fmt(meta["proof_compared"])))
+    for left, right in badges:
+        bw = 7 * (len(left) + len(right)) + 24
+        if x + bw > W - PAD:
+            x = PAD
+            y += 26
+        x += svg.badge(x, y, left, right) + 8
+    y += 30
+    lx = PAD
+    for state in ORDER:
+        svg.add(f'<rect x="{lx}" y="{y}" width="11" height="11" fill="{svg.t[state]}"/>')
+        svg.text(lx + 15, y + 10, LABELS[state], 11.5, svg.t["muted"])
+        lx += 15 + 6.4 * len(LABELS[state]) + 18
+    y += 24
+    svg.add(f'<line x1="{PAD}" x2="{W - PAD}" y1="{y}" y2="{y}" stroke="{svg.t["line"]}"/>')
+    y += 10
+    y = section(svg, y, "Features, weighted (critical 5, important 2, detail 1)",
+                [{"name": g["name"], "items": g["items"]} for g in features], 360)
+    svg.add(f'<line x1="{PAD}" x2="{W - PAD}" y1="{y - 4}" y2="{y - 4}" stroke="{svg.t["line"]}"/>')
+    y += 6
+    for z in zones:
+        y = section(svg, y, z["name"], z["rects"], CELL * CELL)
+    return svg.render(int(y + PAD - 8))
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Render docs/progress/treemap*.svg from docs/PROGRESS.md and docs/parity.")
+    ap.add_argument("--check", action="store_true", help="fail if the committed SVGs are out of date")
+    args = ap.parse_args()
+    stale = []
+    for theme, name in (("dark", "treemap.svg"), ("light", "treemap-light.svg")):
+        path = OUT / name
+        data = build(theme)
+        if args.check:
+            if not path.exists() or path.read_text(encoding="utf-8") != data:
+                stale.append(str(path.relative_to(ROOT)))
+        else:
+            OUT.mkdir(parents=True, exist_ok=True)
+            path.write_text(data, encoding="utf-8")
+            print(path.relative_to(ROOT))
+    if stale:
+        print("out of date: " + ", ".join(stale) + "\nrun: python3 scripts/progress/treemap.py", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

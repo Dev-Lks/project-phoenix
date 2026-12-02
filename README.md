@@ -46,6 +46,23 @@ Public beta. The latest preview is [v0.1.0-beta.3.1](https://github.com/RoxasYTB
 (same size, same zoom, same account) and measured values come from the client's own CSS. The parity
 tables in [`docs/parity/`](docs/parity) track about 1,950 checked items.
 
+<p align="center">
+  <a href="docs/PROGRESS.md"><img src="https://img.shields.io/badge/weighted%20real%20score-75%25-2ea043" alt="Weighted real score: 75%"></a>
+</p>
+
+<p align="center">
+  <a href="docs/PROGRESS.md">
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset="docs/progress/treemap-light.svg">
+      <img src="docs/progress/treemap.svg" alt="Progress map: one square per feature and per parity row, green when verified in the real client" width="900">
+    </picture>
+  </a>
+</p>
+
+Each square is one feature of [`docs/PROGRESS.md`](docs/PROGRESS.md) (weighted by importance) or one row of a
+parity table. Dark green means verified in the real client, pale green coded but not verified, orange partial,
+red broken, grey missing.
+
 | Area | State | Notes |
 |---|---|---|
 | Login | Works | Email and password, TOTP, SMS and backup codes, QR code login, token. The token stays in the system keyring. |

@@ -8,6 +8,10 @@ Mise à jour du 28/11 (QA de nuit) : le salon de test #phoenix, supprimé le 27/
 
 ## Résultat
 
+![Carte de l'avancement](progress/treemap.svg)
+
+Carte régénérée par `python3 scripts/progress/treemap.py` après chaque modification de ce fichier ou de `docs/parity/*.md` ; `python3 scripts/progress/treemap.py --check` échoue si `docs/progress/treemap*.svg` n'est plus à jour. Pas de CI : à lancer à la main avant de commiter.
+
 | mesure | valeur |
 |---|---|
 | **Score réel pondéré** | **75 %** (fourchette 67 à 84 %), 73 % le 27/11 |
