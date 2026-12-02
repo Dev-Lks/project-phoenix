@@ -292,6 +292,32 @@ pub fn status_emoji(token: &str, size: f32) -> gpui::Div {
     div().flex_none().size(z(size)).flex().items_center().overflow_hidden().child(phoenix_media::emoji::emoji_element(token, size * phoenix_theme::zoom()))
 }
 
+pub fn bot_tag(user: Option<&phoenix_model::User>) -> gpui::Div {
+    if user.is_some_and(phoenix_model::User::is_system) {
+        return bot_tag_label(true, phoenix_i18n::t!("sys.official"));
+    }
+    bot_tag_label(user.is_some_and(|u| u.verified_bot), phoenix_i18n::t!("common.app"))
+}
+
+pub fn bot_tag_label(verified: bool, label: gpui::SharedString) -> gpui::Div {
+    div()
+        .flex_none()
+        .ml(z(4.))
+        .mt(z(1.6))
+        .px(z(4.4))
+        .h(z(15.))
+        .rounded(z(4.))
+        .bg(phoenix_theme::c(phoenix_theme::tok(phoenix_theme::generated::idx::BACKGROUND_BRAND)))
+        .flex()
+        .items_center()
+        .text_size(z(12.8))
+        .line_height(z(15.))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .text_color(gpui::white())
+        .when(verified, |d| d.child(verified_check().mt(z(-0.32)).ml(z(-3.2))))
+        .child(label)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

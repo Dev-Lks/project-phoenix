@@ -1,5 +1,5 @@
 use gpui::{
-    AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement,
+    AnyElement, App, Context, Entity, IntoElement, ParentElement,
     SharedString, Styled, Window, div, list, prelude::*,
 };
 
@@ -229,31 +229,7 @@ fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
     phoenix_chat_ui::message_view::row(entity, ix, cx)
 }
 
-pub(crate) fn bot_tag(user: Option<&crate::model::User>) -> gpui::Div {
-    if user.is_some_and(crate::model::User::is_system) {
-        return bot_tag_label(true, crate::t!("sys.official"));
-    }
-    bot_tag_label(user.is_some_and(|u| u.verified_bot), crate::t!("common.app"))
-}
-
-pub(crate) fn bot_tag_label(verified: bool, label: SharedString) -> gpui::Div {
-    div()
-        .flex_none()
-        .ml(z(4.))
-        .mt(z(1.6))
-        .px(z(4.4))
-        .h(z(15.))
-        .rounded(z(4.))
-        .bg(tk(idx::BACKGROUND_BRAND))
-        .flex()
-        .items_center()
-        .text_size(z(12.8))
-        .line_height(z(15.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(gpui::white())
-        .when(verified, |d| d.child(crate::ui::members::verified_check().mt(z(-0.32)).ml(z(-3.2))))
-        .child(label)
-}
+pub(crate) use phoenix_members_ui::parts::{bot_tag, bot_tag_label};
 
 pub(crate) use phoenix_chat_ui::message_view::message;
 
@@ -290,6 +266,8 @@ pub(crate) fn reply_preview_text(app: &PhoenixApp, content: &SharedString) -> Sh
     app.render_msg(&m, None).preview
 }
 
+pub(crate) use phoenix_chat_ui::message_bits::{clear_reply_previews, reply_preview_cached};
+
 #[cfg(test)]
 mod layout_tests {
     #[test]
@@ -304,35 +282,4 @@ mod layout_tests {
         assert_eq!(saved(1200., 600.), (gpui::px(600.), false));
         assert_eq!(saved(1000., 900.), (gpui::px(685.), false));
     }
-}
-
-type ReplyPreview = (SharedString, Vec<std::ops::Range<usize>>);
-
-thread_local! {
-    static REPLY_PREVIEWS: std::cell::RefCell<std::collections::HashMap<(Id, u64), ReplyPreview>> = std::cell::RefCell::new(std::collections::HashMap::new());
-}
-
-const REPLY_PREVIEWS_CAP: usize = 4_096;
-
-pub(crate) fn reply_preview_cached(id: Id, text: &str, build: impl FnOnce() -> (String, Vec<std::ops::Range<usize>>)) -> ReplyPreview {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    text.hash(&mut h);
-    let key = (id, h.finish());
-    if let Some(hit) = REPLY_PREVIEWS.with_borrow(|c| c.get(&key).cloned()) {
-        return hit;
-    }
-    let (t, m) = build();
-    let out: ReplyPreview = (SharedString::from(t), m);
-    REPLY_PREVIEWS.with_borrow_mut(|c| {
-        if c.len() >= REPLY_PREVIEWS_CAP {
-            c.clear();
-        }
-        c.insert(key, out.clone());
-    });
-    out
-}
-
-pub(crate) fn clear_reply_previews() {
-    REPLY_PREVIEWS.with_borrow_mut(|c| c.clear());
 }

@@ -59,7 +59,7 @@ impl PhoenixApp {
         let mut v = Vec::new();
         push(&mut v, ui::settings::render(self, window, cx));
         push(&mut v, ui::boost_layer::render(self, window, cx).map(|e| if crate::actions::with_modal(|m| m.is_some()) { gpui::deferred(e).with_priority(27).into_any_element() } else { e }));
-        push(&mut v, ui::chat::panels::overlays(self, window, cx));
+        push(&mut v, ui::chat::panels::overlays(self, cx));
         push(&mut v, ui::home::overlay(self, window, cx));
         if let Some(sw) = self.switcher.as_ref() {
             v.push(ui::switcher::render(self, sw, cx).into_any_element());

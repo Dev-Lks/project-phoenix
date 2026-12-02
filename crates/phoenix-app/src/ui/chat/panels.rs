@@ -2,35 +2,23 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, Context, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
-    div, prelude::*,
+    div,
 };
 pub use phoenix_chat_ui::menu_targets::{arm_menu_media, set_menu_item, set_menu_link, set_menu_media};
 pub use phoenix_chat_ui::panels::*;
-use phoenix_chat_ui::thread_panel::{ForumPostBar, PostStarter, ThreadFrame, ThreadHost, forum_post_bar as forum_post_bar_view, thread_frame};
+pub use phoenix_chat_ui::panels_view::{drop_overlay, jump_bar, new_messages_bar, overlays, thread_panel};
+use phoenix_chat_ui::panels_view::{ChatPanelsHost, Zone};
+use phoenix_chat_ui::thread_panel::ThreadHost;
 
 use phoenix_chat_ui::favorites::apply_favorite;
 
 use super::state::EmojiTarget;
 use crate::{
-    app::{PhoenixApp, format_time_full, format_time_short},
+    app::{PhoenixApp, format_time_short},
     model::Message,
     theme::z,
-    ui::{avatar, context_menu},
+    ui::context_menu,
 };
-
-pub fn overlays(app: &PhoenixApp, _window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
-    let mut out = Vec::new();
-    if let Some(m) = app.chat.menu {
-        out.push(phoenix_chat_ui::message_menu::message_menu(app, m, cx));
-    }
-    if let Some((ch, id)) = app.chat.confirm_delete {
-        out.push(delete_modal(app, ch, id, cx));
-    }
-    if let Some((ch, m)) = &app.chat.confirm_pin {
-        out.push(pin_modal(app, *ch, m, cx));
-    }
-    out
-}
 
 pub use phoenix_chat_ui::favorites::unicode_fav_key;
 
@@ -242,135 +230,6 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
     }
 }
 
-fn message_card(app: &PhoenixApp, m: &Message, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let e = cx.entity();
-    let u = app.users.get(&m.author);
-    let author_name: SharedString = m
-        .author_nick
-        .clone()
-        .or_else(|| app.member_nick(m.author))
-        .or_else(|| u.map(|u| u.display_name.clone()))
-        .unwrap_or_else(|| crate::t!("common.unknown"));
-    let (role_color, role_gradient) = app.author_role_style(m.author);
-    let name = crate::fonts::styled_name(
-        div().text_size(z(16.)).font_weight(FontWeight::MEDIUM).text_color(crate::theme::role_color(role_color)),
-        u,
-        false,
-    )
-    .child(crate::fonts::role_name_text(author_name, u, 16., app.sel.guild.is_some(), role_gradient, false));
-    let body = if m.content.is_empty() && !m.attachments.is_empty() {
-        crate::t!("msg.attachments", n = m.attachments.len()).into_any_element()
-    } else {
-        crate::ui::components::markdown_in(app, &m.content, &e, m.id).into_any_element()
-    };
-    phoenix_chat_ui::confirm::card(phoenix_chat_ui::confirm::MessageCardProps {
-        avatar: avatar(u, 40.).into_any_element(),
-        name: name.into_any_element(),
-        time: format_time_full(m.timestamp),
-        body,
-    })
-}
-
-fn delete_modal(app: &PhoenixApp, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let e = cx.entity();
-    let e2 = e.clone();
-    let msg = app.messages.get(&ch).and_then(|x| x.msgs.iter().find(|x| x.id == id));
-    let card = msg.map(|m| message_card(app, m, cx).shadow_md().into_any_element());
-    phoenix_chat_ui::confirm::delete_message(
-        card,
-        Rc::new(move |_, cx| e.update(cx, |a, cx| a.confirm_delete(cx))),
-        Rc::new(move |_, cx| {
-            e2.update(cx, |a, cx| {
-                a.chat.confirm_delete = None;
-                cx.notify();
-            })
-        }),
-    )
-}
-
-fn pin_modal(app: &PhoenixApp, ch: crate::model::Id, msg: &Message, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let e = cx.entity();
-    let e2 = e.clone();
-    let channel = app.channels.get(&ch).filter(|c| c.guild.is_some()).map(|c| c.name.clone());
-    let card = message_card(app, msg, cx).shadow_md().into_any_element();
-    phoenix_chat_ui::confirm::pin_message(
-        msg.pinned,
-        channel,
-        card,
-        Rc::new(move |_, cx| e.update(cx, |a, cx| a.confirm_pin(cx))),
-        Rc::new(move |_, cx| {
-            e2.update(cx, |a, cx| {
-                a.chat.confirm_pin = None;
-                cx.notify();
-            })
-        }),
-    )
-}
-
-pub fn pins_popout(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    crate::ui::inbox::pins_popout(app, cx)
-}
-
-thread_local! {
-    static THREAD_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
-}
-
-fn forum_post_bar(app: &PhoenixApp, thread: crate::model::Id, width: gpui::Pixels, scroll: &gpui::ScrollHandle, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let ch = app.channels.get(&thread).or_else(|| app.nav.find_thread(thread));
-    let forum = ch.and_then(|c| c.parent).or(app.sel.channel)?;
-    let f = app.channels.get(&forum)?;
-    if f.kind != crate::model::ChannelKind::Forum {
-        return None;
-    }
-    let entity: Entity<PhoenixApp> = cx.entity();
-    let starter = app.messages.get(&thread).and_then(|e| e.msgs.first()).filter(|m| m.id == thread);
-    let max = forum_bar_max_reactions(f32::from(width) / crate::theme::zoom());
-    let starter = starter.map(|m| Message { reactions: m.reactions.iter().map(|r| crate::model::Reaction { emoji: reaction_token(r).into(), ..r.clone() }).collect(), ..m.clone() });
-    let starter = starter.as_ref().map(|m| {
-        let has = !m.reactions.is_empty();
-        let default_reaction = (!has)
-            .then(|| app.backend.forum_settings(forum).and_then(|s| s.reaction))
-            .flatten()
-            .map(|(id, name)| crate::model::Reaction { emoji: crate::ui::forum::default_emoji_token(id, &name).into(), count: 0, me: false, emoji_id: id, ..Default::default() })
-            .map(|r| crate::ui::forum::card_reaction(&r, false, thread, Some(m.id), cx).into_any_element());
-        let mut pills = Vec::new();
-        if has {
-            for (ix, r) in m.reactions.iter().enumerate().take(max) {
-                if r.burst_count > 0 {
-                    pills.push(super::message_ext::burst_pill(app, &entity, m, ix, r).into_any_element());
-                }
-                if r.count > 0 {
-                    pills.push(super::message_ext::normal_pill(app, &entity, m, ix, r).into_any_element());
-                }
-            }
-        }
-        PostStarter { channel: m.channel, msg: m.id, has_reactions: has, default_reaction, pills }
-    });
-    let bar = ForumPostBar {
-        thread,
-        link: format!("https://discord.com/channels/{}/{}", f.guild.map_or(0, |g| g.0), thread.0),
-        followed: app.backend.is_thread_joined(thread),
-        lurking: f.guild.is_some_and(crate::ui::join_flow::is_lurking),
-        starter,
-    };
-    Some(forum_post_bar_view(bar, scroll, cx))
-}
-
-fn forum_post_bar_absent(app: &PhoenixApp, id: crate::model::Id) -> bool {
-    !app.channels
-        .get(&id)
-        .or_else(|| app.nav.find_thread(id))
-        .and_then(|ch| ch.parent)
-        .and_then(|f| app.channels.get(&f))
-        .is_some_and(|f| f.kind == crate::model::ChannelKind::Forum)
-}
-
-fn thread_intro(app: &PhoenixApp, id: crate::model::Id, name: SharedString, entry: &crate::app::ChannelMessages) -> gpui::Div {
-    let owner = app.nav.extras.get(&id).and_then(|x| x.owner).or_else(|| entry.msgs.first().map(|m| m.author));
-    let owner_name = owner.map(|u| app.member_nick(u).or_else(|| app.users.get(&u).map(|x| x.display_name.clone())).unwrap_or_else(|| crate::t!("common.unknown")));
-    phoenix_chat_ui::thread_panel::thread_intro(name, owner_name)
-}
-
 impl ThreadHost for PhoenixApp {
     fn thread_add_reaction(&mut self, channel: crate::model::Id, msg: crate::model::Id, cx: &mut Context<Self>) {
         self.open_emoji_picker(EmojiTarget::Reaction { channel, msg }, cx)
@@ -395,57 +254,6 @@ impl ThreadHost for PhoenixApp {
     fn thread_more(thread: crate::model::Id, at: gpui::Point<gpui::Pixels>, window: &mut Window) {
         crate::ui::thread_menu::open_at(thread, crate::actions::thread::Place::Sidebar, at, window)
     }
-}
-
-pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let t = app.chat.thread.as_ref()?;
-    let entity: Entity<PhoenixApp> = cx.entity();
-    let id = t.thread.id;
-    let scroll = THREAD_SCROLL.with(|h| h.clone());
-    let mut body = div().id("thread-msgs").flex_1().min_h_0().overflow_y_scroll().track_scroll(&scroll).flex().flex_col().pb(z(8.));
-    if let Some(bar) = forum_post_bar(app, id, width, &scroll, cx) {
-        body = body.child(bar);
-    }
-    let tname = t.thread.name.clone();
-    match app.messages.get(&id) {
-        Some(entry) if entry.loaded_once => {
-            if entry.reached_start && forum_post_bar_absent(app, id) {
-                body = body.child(thread_intro(app, id, tname, entry));
-            }
-            for (m, r) in entry.msgs.iter().zip(entry.rendered.iter()) {
-                body = body.child(super::message(app, &entity, m, r, entry, cx));
-            }
-        }
-        _ => {
-            body = body.child(div().flex_1().flex().flex_col().justify_end().overflow_hidden().child(super::skeleton::for_channel(id.0, app.prefs.synced.compact)));
-        }
-    }
-    let is_post = app
-        .channels
-        .get(&id)
-        .or_else(|| app.nav.find_thread(id))
-        .and_then(|ch| ch.parent)
-        .or(app.sel.channel)
-        .and_then(|f| app.channels.get(&f))
-        .is_some_and(|f| f.kind == crate::model::ChannelKind::Forum);
-    let frame = ThreadFrame {
-        thread: id,
-        name: t.thread.name.clone(),
-        is_post,
-        width,
-        input: t.input.clone(),
-        empty: t.input.read(cx).value().is_empty(),
-        tray: super::composer::thread_upload_tray(app, cx),
-        overlay: drop_overlay(app, super::file_drop::Zone::Thread, Some(id), cx),
-    };
-    let root = track_drop(div().id("thread-panel"), super::file_drop::Zone::Thread).group("thread-drop").relative().on_drop(cx.listener(
-        move |a, paths: &gpui::ExternalPaths, window, cx| {
-            let direct = super::file_drop::shift_held() || window.modifiers().shift;
-            drop_ended();
-            a.drop_in_thread(id, paths.paths().to_vec(), direct, window, cx)
-        },
-    ));
-    Some(thread_frame(root, frame, body, cx))
 }
 
 impl phoenix_chat_ui::bars::BarsHost for PhoenixApp {
@@ -474,28 +282,74 @@ impl phoenix_chat_ui::bars::BarsHost for PhoenixApp {
     }
 }
 
-pub fn new_messages_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    phoenix_chat_ui::bars::new_messages_bar(app.chat.new_messages, cx)
+pub fn pins_popout(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+    crate::ui::inbox::pins_popout(app, cx)
 }
 
-pub fn jump_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let scrolled_up = app.chat.more_after || phoenix_chat_ui::detached::is_detached(app);
-    phoenix_chat_ui::bars::jump_bar(scrolled_up, app.chat.reply_return.filter(|(ch, _)| Some(*ch) == app.sel.channel), cx)
-}
-
-pub fn track_drop(el: gpui::Stateful<Div>, zone: super::file_drop::Zone) -> gpui::Stateful<Div> {
-    phoenix_chat_ui::drop_zone::track_drop(el, move |inside, shift| super::file_drop::drag_moved(zone, inside, shift))
+pub fn track_drop(el: gpui::Stateful<Div>, zone: Zone) -> gpui::Stateful<Div> {
+    phoenix_chat_ui::panels_view::track_drop::<PhoenixApp>(el, zone)
 }
 
 pub fn drop_ended() {
     super::file_drop::ended();
 }
 
-pub fn drop_overlay(app: &PhoenixApp, zone: super::file_drop::Zone, channel: Option<crate::model::Id>, cx: &gpui::App) -> Option<AnyElement> {
-    let title = super::file_drop::title(app, channel?, zone, cx)?;
-    let group = match zone {
-        super::file_drop::Zone::Chat => "chat-drop",
-        super::file_drop::Zone::Thread => "thread-drop",
-    };
-    Some(phoenix_chat_ui::drop_zone::drop_overlay(title, group, super::file_drop::drag_start(zone), crate::ui::settings::effects::reduced_motion()))
+impl ChatPanelsHost for PhoenixApp {
+    fn pan_author_name(&self, m: &Message, size: f32) -> AnyElement {
+        let u = self.users.get(&m.author);
+        let author_name: SharedString = m
+            .author_nick
+            .clone()
+            .or_else(|| self.member_nick(m.author))
+            .or_else(|| u.map(|u| u.display_name.clone()))
+            .unwrap_or_else(|| crate::t!("common.unknown"));
+        let (role_color, role_gradient) = self.author_role_style(m.author);
+        crate::fonts::styled_name(div().text_size(z(size)).font_weight(FontWeight::MEDIUM).text_color(crate::theme::role_color(role_color)), u, false)
+            .child(crate::fonts::role_name_text(author_name, u, size, self.sel.guild.is_some(), role_gradient, false))
+            .into_any_element()
+    }
+
+    fn pan_confirm_delete(&mut self, cx: &mut Context<Self>) {
+        self.confirm_delete(cx)
+    }
+
+    fn pan_confirm_pin(&mut self, cx: &mut Context<Self>) {
+        self.confirm_pin(cx)
+    }
+
+    fn pan_forum_reaction(r: &crate::model::Reaction, thread: crate::model::Id, msg: crate::model::Id, cx: &mut Context<Self>) -> AnyElement {
+        crate::ui::forum::card_reaction(r, false, thread, Some(msg), cx).into_any_element()
+    }
+
+    fn pan_default_emoji_token(id: Option<crate::model::Id>, name: &str) -> String {
+        crate::ui::forum::default_emoji_token(id, name)
+    }
+
+    fn pan_drop_title(&self, channel: crate::model::Id, zone: Zone, cx: &gpui::App) -> Option<SharedString> {
+        super::file_drop::title(self, channel, zone, cx)
+    }
+
+    fn pan_drag_moved(zone: Zone, inside: bool, shift: bool) -> bool {
+        super::file_drop::drag_moved(zone, inside, shift)
+    }
+
+    fn pan_drag_start(zone: Zone) -> Option<std::time::Instant> {
+        super::file_drop::drag_start(zone)
+    }
+
+    fn pan_shift_held() -> bool {
+        super::file_drop::shift_held()
+    }
+
+    fn pan_drop_ended() {
+        super::file_drop::ended()
+    }
+
+    fn pan_reduced_motion() -> bool {
+        crate::ui::settings::effects::reduced_motion()
+    }
+
+    fn pan_drop_in_thread(&mut self, thread: crate::model::Id, paths: Vec<std::path::PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.drop_in_thread(thread, paths, direct, window, cx)
+    }
 }

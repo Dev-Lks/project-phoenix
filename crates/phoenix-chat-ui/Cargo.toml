@@ -26,6 +26,7 @@ phoenix-media = { path = "../phoenix-media" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-pickers-ui = { path = "../phoenix-pickers-ui" }
+phoenix-shell-ui = { path = "../phoenix-shell-ui" }
 phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }

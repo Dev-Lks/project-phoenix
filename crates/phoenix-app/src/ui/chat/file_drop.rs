@@ -11,11 +11,7 @@ use crate::{
     model::{ChannelKind, Id},
 };
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Zone {
-    Chat,
-    Thread,
-}
+pub use phoenix_chat_ui::panels_view::Zone;
 
 thread_local! {
     static DRAG: Cell<Option<(Zone, Instant, Instant)>> = const { Cell::new(None) };

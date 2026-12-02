@@ -6627,6 +6627,7 @@ dependencies = [
  "phoenix-modals-ui",
  "phoenix-model",
  "phoenix-pickers-ui",
+ "phoenix-shell-ui",
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
