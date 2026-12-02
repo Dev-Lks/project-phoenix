@@ -143,7 +143,7 @@ Then the critical flows never proven: joining and speaking in voice, replying, s
 | 4 | Captcha on login or send | important | present, not verified | code present, never triggered for real; 02/12: modal measured against `compare/captcha-ref/official-captcha-modal.png` and replay tested with the mock only (login.md), still never triggered for real |
 | 5 | Gateway resume after a network drop | critical | verified for real | phoenix.log 26/11: two drops resumed (`resume=true`) in under 0.1 s |
 | 6 | Multiple accounts (switch account) | detail | present, not verified | `modals/accounts.rs`, render only |
-| 7 | Registration (REGISTER route) | detail | missing | plain link on the login screen |
+| 7 | Registration (REGISTER route) | detail | present, not verified | full form, client-side validation, consent, under-age block and 2 h lock (`phoenix-login-ui/src/register.rs`), tested on the mock only; the live `POST /auth/register` and username availability are not wired on purpose |
 
 ### Presence
 

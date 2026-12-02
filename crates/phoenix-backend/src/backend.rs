@@ -403,6 +403,12 @@ pub trait Backend: Send + Sync + 'static {
     fn remote_auth(&self) -> Option<BoxFuture<ReadyData>> {
         None
     }
+    fn location_metadata(&self) -> BoxFuture<crate::types::auth::LocationMetadata> {
+        Box::pin(async { Ok(crate::types::auth::LocationMetadata::default()) })
+    }
+    fn register(&self, _req: crate::types::auth::RegisterRequest) -> BoxFuture<Result<ReadyData, crate::types::auth::RegisterFailure>> {
+        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.register_unavailable").to_string())) })
+    }
     fn cancel_remote_auth(&self) {}
     fn authorize_ip(&self, _login: String, _code: String) -> BoxFuture<()> {
         Box::pin(async { Err(BackendError(String::new())) })

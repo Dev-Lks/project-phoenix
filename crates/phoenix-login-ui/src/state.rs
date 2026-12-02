@@ -111,6 +111,7 @@ pub struct LoginUi {
     pub reveal_password: bool,
     pub adding: bool,
     pub clear_fields: bool,
+    pub register: Option<crate::register::RegisterForm>,
 }
 
 pub const QR_BACKOFF_MIN_MS: u64 = 1500;

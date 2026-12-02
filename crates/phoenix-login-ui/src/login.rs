@@ -105,7 +105,7 @@ pub fn text_link(id: &'static str, text: SharedString) -> gpui::Stateful<gpui::D
         .child(text)
 }
 
-fn backdrop() -> gpui::Div {
+pub(crate) fn backdrop() -> gpui::Div {
     div()
         .relative()
         .size_full()
@@ -149,6 +149,11 @@ pub fn reveal_button<H: LoginHost>(revealed: bool, cx: &mut Context<H>) -> AnyEl
 }
 
 pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> AnyElement {
+    if let Some(form) = app.login_ui().register.as_ref()
+        && !app.login().with_token
+    {
+        return backdrop().child(crate::register::render(form, window, cx)).into_any_element();
+    }
     if app.login().mfa_step && !app.login().with_token {
         return backdrop().child(crate::mfa::render(app, window, cx)).into_any_element();
     }
@@ -257,7 +262,10 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
                 .text_color(c(tok(idx::TEXT_MUTED)))
                 .child(phoenix_i18n::t!("login.need_account")),
         )
-        .child(text_link("login-register", phoenix_i18n::t!("login.register")));
+        .child(
+            text_link("login-register", phoenix_i18n::t!("login.register"))
+                .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::Register(crate::register::RegisterAction::Open), w, cx))),
+        );
     let toggle = text_link(
         "toggle-token",
         if app.login().with_token { phoenix_i18n::t!("login.with_email") } else { phoenix_i18n::t!("login.with_token") },

@@ -2,6 +2,7 @@ pub mod actions_mock;
 pub mod admin_mock;
 pub mod captcha_mock;
 pub mod profile_mock;
+pub mod register_mock;
 pub mod demo_account;
 pub mod demo_media;
 pub mod parity;
@@ -1149,6 +1150,18 @@ impl Backend for MockBackend {
                 _ => Err(BackendError(phoenix_i18n::t!("login.appeal.error").to_string())),
             }
         })
+    }
+
+    fn location_metadata(&self) -> BoxFuture<phoenix_backend::types::auth::LocationMetadata> {
+        self.delayed(register_mock::location_metadata)
+    }
+
+    fn register(&self, req: phoenix_backend::types::auth::RegisterRequest) -> BoxFuture<Result<ReadyData, phoenix_backend::types::auth::RegisterFailure>> {
+        if let Some(fail) = register_mock::check(&req, chrono::Local::now().date_naive()) {
+            return self.delayed(move || Err(fail));
+        }
+        let fut = self.login(Credentials::Token("mock-token".into()));
+        Box::pin(async move { fut.await.map(Ok) })
     }
 
     fn send_mfa_sms(&self) -> BoxFuture<String> {
