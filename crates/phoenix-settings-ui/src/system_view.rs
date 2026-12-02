@@ -2,20 +2,30 @@ use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Sha
 use phoenix_backend::types::synced::SettingsPatch;
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::{self, BtnKind};
+use phoenix_ui_kit::tag::Tag as _;
 
 use crate::blocks::{Bind, desc_text, eid, get_bool, title_text, tr};
 use crate::dropdown::dropdown_with;
 use crate::host::SettingsHost;
 
 pub fn slider_row(title: &'static str, desc: &'static str, s: Div) -> AnyElement {
+    let title = tr(title);
+    let nid = phoenix_ui_kit::tag::id_for(|| {
+        let n = format!("setting-row-{}", phoenix_ui_kit::tag::slug(&title));
+        phoenix_ui_kit::tag::note_text(&n, &title);
+        n
+    });
+    let sid = nid.as_ref().map(|n| format!("{n}-slider"));
     div()
+        .node_opt("setting-row", nid)
         .flex()
         .flex_col()
-        .py(z(12.))
+        .pt(z(10.))
+        .mb(z(-10.))
         .gap(z(4.))
-        .child(title_text(tr(title)))
+        .child(title_text(title))
         .child(desc_text(tr(desc)))
-        .child(div().pt(z(8.)).child(s))
+        .child(div().pt(z(4.)).child(s.node_opt("slider", sid)))
         .into_any_element()
 }
 
@@ -194,6 +204,8 @@ pub fn a11y_preview<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElement 
         )
         .child(controls::button_sm(eid("a11y-sample"), tr("sp.ac.sample_btn"), BtnKind::Primary));
     div()
+        .tag(|| "a11y-preview".into())
+        .mb(z(38.))
         .flex()
         .flex_col()
         .gap(z(8.))
