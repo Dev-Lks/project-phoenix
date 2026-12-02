@@ -389,8 +389,12 @@ pub fn http_client() -> Result<reqwest::Client, String> {
         .map_err(|e| e.to_string())
 }
 
+fn check_disabled(flag: Option<std::ffi::OsString>) -> bool {
+    flag.is_some_and(|v| !v.is_empty() && v != "0")
+}
+
 pub fn check_now(include_beta: bool, on_change: Arc<dyn Fn() + Send + Sync>) {
-    if MOCKED.load(AtomicOrdering::Relaxed) {
+    if MOCKED.load(AtomicOrdering::Relaxed) || check_disabled(std::env::var_os("PHX_NO_UPDATE_CHECK")) {
         return;
     }
     if matches!(status(), UpdateStatus::Checking | UpdateStatus::Downloading { .. } | UpdateStatus::Verifying(_)) {
@@ -665,6 +669,14 @@ pub fn spawn_install<T: 'static>(release: ReleaseInfo, cx: &mut gpui::Context<T>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_update_check_flag_disables_the_check() {
+        assert!(!check_disabled(None));
+        assert!(!check_disabled(Some("".into())));
+        assert!(!check_disabled(Some("0".into())));
+        assert!(check_disabled(Some("1".into())));
+    }
 
     #[test]
     fn changelog_lists_published_releases() {

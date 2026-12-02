@@ -33,6 +33,8 @@ That rebuild of `phoenix-app` after a `touch` took 30 s.
 - Two builds at once on the same `target/` block each other (Cargo lock) and double the RAM. There is nothing to gain from running several: one 8-job idle build is faster.
 - If an agent really has to build outside the queue, it uses `flock /tmp/phoenix-build.lock` and the shim (`cargo …`), never `~/.cargo/bin/cargo` directly.
 
+Set `PHX_NO_UPDATE_CHECK=1` to skip the GitHub update check entirely (local builds and QA scripts).
+
 ## Tests isolated from the machine
 
 All user paths go through a single entry point: `phoenix_api::paths` (re-exported in the app as `phoenix_app::paths`). No module reads `HOME`, `XDG_*`, `APPDATA` or `LOCALAPPDATA` by itself anymore.
