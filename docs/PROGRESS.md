@@ -167,7 +167,7 @@ Then the critical flows never proven: joining and speaking in voice, replying, s
 | 18 | Add, accept, remove a friend | important | present, not verified | code present, no real action |
 | 19 | DM list and opening a DM | critical | verified for real | real opening during a sweep (25/11) |
 | 20 | Group DMs (create, edit, leave, cleanup) | detail | present, not verified | `modals/gdm.rs`, `gdm_cleanup.rs`; 02/12: non-friend presence in group DMs covered by unit tests and the demo group DM only (navigation.md) |
-| 21 | Inbox (mentions, unreads, for you) | important | present, not verified | `inbox.rs`, renders only |
+| 21 | Inbox (mentions, unreads, for you) | important | verified for real | `inbox.rs`; 03/12 QA host `PHX_QA_REAL=1` (int-bin `60c516a0`, phoenix-mcp only, read only, 20 s+ between actions, no 403/429/captcha): inbox opened from the title bar, "Unread messages" tab lists the real unread channels with messages, emojis and images, "Mentions" tab lists the real mentions from the project server; nothing marked read |
 | 22 | Popout window, picture in picture | detail | verified | `pip.rs` (camera video + stream, drag reset), `call_popout.rs` (Escape, localized title) |
 
 ### Reading the chat
@@ -311,8 +311,8 @@ Then the critical flows never proven: joining and speaking in voice, replying, s
 
 | # | feature | weight | state | proof |
 |---|---|---|---|---|
-| 110 | Discover (servers, apps) | detail | present, not verified | real renders; partial comparison (inventory.md ⚠) |
-| 111 | Shop and Nitro (browsing) | detail | present, not verified | `shop_*.rs`, renders |
+| 110 | Discover (servers, apps) | detail | verified for real | 03/12 QA host `PHX_QA_REAL=1` (int-bin `60c516a0`, phoenix-mcp only, read only, 20 s+ between actions, no 403/429/captcha): Discover opened from the rail, live featured servers with banners, icons and member counts, Gaming category loads its own list; partial comparison (inventory.md ⚠) |
+| 111 | Shop and Nitro (browsing) | detail | verified for real | `shop_*.rs`; 03/12 QA host `PHX_QA_REAL=1` (int-bin `60c516a0`, phoenix-mcp only, read only, 20 s+ between actions, no 403/429/captcha): Shop opens with the live collection, prices and Orbs balance, Nitro page shows the real subscription; gap: one product card preview (Yule Cat) is drawn small and offset |
 | 112 | Quests (list, accept, progress) | detail | present, not verified | page present; no quest completed |
 | 113 | Channel summaries, ICYMI | detail | missing | no trace in the code |
 | 114 | App directory and installing apps | detail | present, not verified | `app_profile.rs`, `modals/app_install.rs` |
