@@ -13,6 +13,13 @@ pub fn load() -> Option<&'static Value> {
     .as_ref()
 }
 
+pub fn shop(key: &str) -> Value {
+    load()
+        .and_then(|d| d.get("shop")?.get(key)?.as_str().map(str::to_owned))
+        .and_then(|path| serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok())
+        .unwrap_or(Value::Null)
+}
+
 pub fn guild_permissions(guild: Id) -> u64 {
     load().filter(|_| guild == crate::PARITY_GUILD).and_then(|d| d.get("permissions")).and_then(Value::as_u64).unwrap_or(0)
 }

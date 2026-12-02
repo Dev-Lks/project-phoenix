@@ -311,6 +311,61 @@
     "h",
     "style"
    ]
+  },
+  {
+   "doc": "docs/parity/home.md",
+   "contains": "| Nitro home (`/store`) |",
+   "dumps": [
+    "vanilla-nitro-home.json",
+    "nitro-home.json"
+   ],
+   "elements": [
+    "nitro-nav",
+    "nitro-wishlist",
+    "nitro-hero",
+    "nitro-card-*"
+   ],
+   "check": [
+    "x",
+    "y",
+    "w",
+    "h"
+   ]
+  },
+  {
+   "doc": "docs/parity/home.md",
+   "contains": "| Shop (`/shop`) |",
+   "dumps": [
+    "vanilla-shop*.json"
+   ],
+   "elements": [
+    "shop-header",
+    "shop-wishlist",
+    "shop-card-*"
+   ],
+   "check": [
+    "x",
+    "y",
+    "w",
+    "h"
+   ]
+  },
+  {
+   "doc": "docs/parity/home.md",
+   "contains": "| Shop « En ce moment » feed |",
+   "dumps": [
+    "vanilla-shop*.json"
+   ],
+   "elements": [
+    "shop-hero-0",
+    "shop-marketing-1"
+   ],
+   "check": [
+    "x",
+    "y",
+    "w",
+    "h"
+   ]
   }
  ]
 }

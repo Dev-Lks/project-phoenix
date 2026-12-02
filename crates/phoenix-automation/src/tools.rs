@@ -385,6 +385,10 @@ fn navigate<H: AutomationHost>(cx: &Ctx<H>, route: &str, app: &mut App) -> Resul
             let page = cx.app.update(app, |a, cx| a.open_settings_page(&r["settings:".len()..], cx))?;
             return Ok(json!({ "route": "settings", "page": page }));
         }
+        "/store" | "/shop" => {
+            cx.app.update(app, |a, cx| a.open_home_page(&route[1..], cx))?;
+            return Ok(json!({ "route": route }));
+        }
         r if r.ends_with("/customize-community") || r.ends_with("/channel-browser") => {
             let g = r.trim_start_matches("/channels/").split('/').next().and_then(|g| g.parse::<u64>().ok()).ok_or_else(|| format!("unknown route {route}"))?;
             let browse = r.ends_with("/channel-browser");

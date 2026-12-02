@@ -82,7 +82,7 @@ Coordinates are logical window pixels after page zoom. Elements are addressed by
 | `drag` | `from_id` or `from_x`/`from_y`, `to_id` or `to_x`/`to_y`, with `from_`/`to_` corners and offsets | `{"from_id":"guildsnav___101","to_id":"guildsnav___103"}` |
 | `key` | `keys`: a string or a list, GPUI syntax | `{"keys":["ctrl-k","escape"]}` |
 | `type_text` | `text` | `{"text":"[Test Phoenix] hello"}` |
-| `navigate` | `route`: `home`, `settings`, `/channels/<guild>/<channel>`, `/channels/@me/<dm>`, a channel link, `/channels/<guild>/customize-community`, `/channels/<guild>/channel-browser` | `{"route":"/channels/100/1006"}` |
+| `navigate` | `route`: `home`, `settings`, `/channels/<guild>/<channel>`, `/channels/@me/<dm>`, a channel link, `/channels/<guild>/customize-community`, `/channels/<guild>/channel-browser`, `/store` (Nitro home), `/shop` | `{"route":"/channels/100/1006"}` |
 | `wait_for` | `id`, `text`, `state` (dotted keys), `timeout_ms` (default 5000, max 120000) | `{"state":{"menus.message":true},"timeout_ms":2000}` |
 | `state` | none | `{}` |
 | `screenshot` | `id` or `region` `[x, y, w, h]`, `path` (offscreen host only) | `{"id":"settings","path":"/tmp/dev.png"}` |
@@ -156,6 +156,8 @@ Nodes are recorded during paint through `phoenix_ui_kit::tag::Tag` (`tag`, `node
 | `inbox-title`, `inbox-tab-<tab>` (`inbox-tab-mentions`…), `inbox-channel-head-<channel>` | `heading`, `tab(-selected)`, `header` | inbox popout |
 | `call-<button id>`, `call-tray-<id>`, `call-section-N`, `call-tile-<user>-<stream>` | `button(-on)`, `button`, `card`, `card` | call view controls and tiles |
 | `report-row-<slug of element id>`, `report-check-<ix>` | `menuitem`, `checkbox(-on)` | report modal |
+| `nitro-nav`, `nitro-wishlist`, `nitro-hero`, `nitro-cards`, `nitro-card-N` | `header`, `button`, `region`, `list`, `card` | Nitro home (`/store`) |
+| `shop-header`, `shop-wishlist`, `shop-card-N`, `shop-hero-<block>`, `shop-marketing-<block>`, `shop-shelf-<block>`, `shop-picks-<block>` | `header`, `button`, `card`, `region` | Shop (`/shop`); with `PHX_MOCK_PARITY`, the demo serves the `shop.storefront` and `shop.home` JSON files named in that file |
 
 Older tags (`chat-messages-*`, `message-*`, `channels___*`, `guildsnav___*`, `hdr-*`, popouts) keep their ids and now carry `style` too.
 

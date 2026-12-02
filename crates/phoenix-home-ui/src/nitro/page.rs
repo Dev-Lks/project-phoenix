@@ -4,7 +4,7 @@ use phoenix_ui_kit::tooltip::Tipped as _;
 
 use phoenix_backend::backend::Backend as _;
 use phoenix_theme::{c, generated::idx, tok, z};
-use phoenix_ui_kit::{avatar::avatar, icon::{Icon, icon}};
+use phoenix_ui_kit::{avatar::avatar, icon::{Icon, icon}, tag::Tag as _};
 
 use crate::{host::HomeHost, nitro::model::*};
 
@@ -45,6 +45,7 @@ fn card<H: HomeHost>(ix: usize, p: &Perk, pill: Option<SharedString>, caption: O
     let cta = p.cta;
     div()
         .id(("nitro-card", ix))
+        .node_opt("card", phoenix_ui_kit::tag::seq("nitro-card"))
         .group(group.clone())
         .w(z(w))
         .h(z(CARD_H))
@@ -208,6 +209,7 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
             .text_color(gpui::white())
     };
     let nav = div()
+        .node("header", || "nitro-nav".into())
         .h(z(49.))
         .flex_none()
         .px(z(16.))
@@ -233,6 +235,7 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
                         .w(z(32.))
                         .px(z(0.))
                         .justify_center()
+                        .node("button", || "nitro-wishlist".into())
                         .on_click(cx.listener(move |a, _, _, cx| {
                             a.toggle_nitro_wish(cx)
                         }))
@@ -271,7 +274,7 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
     for (i, p) in perks(H::quest_premium_multiplier()).iter().enumerate() {
         cards.push(card(i, p, None, None, card_w, cx));
     }
-    let grid = div().flex().flex_wrap().gap_x(z(24.)).gap_y(z(24.)).children(cards);
+    let grid = div().flex().flex_wrap().gap_x(z(24.)).gap_y(z(24.)).node("list", || "nitro-cards".into()).children(cards);
     div()
         .id("nitro-home")
         .relative()
@@ -313,7 +316,7 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
                         .flex()
                         .flex_col()
                         .child(nav)
-                        .child(div().relative().px(z(32.)).pt(z(80.)).pb(z(64.)).child(hello).child(hero_art(cx))),
+                        .child(div().relative().px(z(32.)).child(div().pt(z(80.)).pb(z(64.)).node("region", || "nitro-hero".into()).child(hello)).child(hero_art(cx))),
                 )
                 .child(
                     div()

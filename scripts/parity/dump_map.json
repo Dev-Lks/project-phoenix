@@ -42,10 +42,85 @@
   },
   "nitro-home.json": {
    "scene": "home",
-   "steps": [],
-   "pairs": [],
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/store",
+     "wait": 2
+    },
+    {
+     "tool": "sleep",
+     "id": "nitro-nav",
+     "wait": 1
+    }
+   ],
    "view": "Nitro home",
-   "note": "no automation route to Nitro home / Shop yet"
+   "pairs": [
+    {
+     "phoenix": "nitro-nav",
+     "dump": {
+      "cls": "navBarContent_jHfUxk"
+     }
+    },
+    {
+     "phoenix": "nitro-wishlist",
+     "dump": {
+      "cls": "wishlistButton_M2FQyv",
+      "within": [
+       30,
+       60
+      ]
+     }
+    },
+    {
+     "phoenix": "nitro-hero",
+     "dump": {
+      "cls": "container_aWZQh8"
+     }
+    },
+    {
+     "phoenix": "nitro-card-1",
+     "dump": {
+      "cls": "card_ualTdV",
+      "within": [
+       380,
+       400
+      ],
+      "x_within": [
+       440,
+       460
+      ]
+     }
+    },
+    {
+     "phoenix": "nitro-card-2",
+     "dump": {
+      "cls": "card_ualTdV",
+      "within": [
+       380,
+       400
+      ],
+      "x_within": [
+       790,
+       820
+      ]
+     }
+    },
+    {
+     "phoenix": "nitro-card-3",
+     "dump": {
+      "cls": "card_ualTdV",
+      "within": [
+       380,
+       400
+      ],
+      "x_within": [
+       1140,
+       1170
+      ]
+     }
+    }
+   ]
   },
   "search-add-date.json": {
    "scene": "guild-chat",
@@ -1094,10 +1169,85 @@
   },
   "vanilla-nitro-home.json": {
    "scene": "home",
-   "steps": [],
-   "pairs": [],
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/store",
+     "wait": 2
+    },
+    {
+     "tool": "sleep",
+     "id": "nitro-nav",
+     "wait": 1
+    }
+   ],
    "view": "Nitro home",
-   "note": "no automation route to Nitro home / Shop yet"
+   "pairs": [
+    {
+     "phoenix": "nitro-nav",
+     "dump": {
+      "cls": "navBarContent_jHfUxk"
+     }
+    },
+    {
+     "phoenix": "nitro-wishlist",
+     "dump": {
+      "cls": "wishlistButton_M2FQyv",
+      "within": [
+       30,
+       60
+      ]
+     }
+    },
+    {
+     "phoenix": "nitro-hero",
+     "dump": {
+      "cls": "container_aWZQh8"
+     }
+    },
+    {
+     "phoenix": "nitro-card-1",
+     "dump": {
+      "cls": "card_ualTdV",
+      "within": [
+       380,
+       400
+      ],
+      "x_within": [
+       440,
+       460
+      ]
+     }
+    },
+    {
+     "phoenix": "nitro-card-2",
+     "dump": {
+      "cls": "card_ualTdV",
+      "within": [
+       380,
+       400
+      ],
+      "x_within": [
+       790,
+       820
+      ]
+     }
+    },
+    {
+     "phoenix": "nitro-card-3",
+     "dump": {
+      "cls": "card_ualTdV",
+      "within": [
+       380,
+       400
+      ],
+      "x_within": [
+       1140,
+       1170
+      ]
+     }
+    }
+   ]
   },
   "vanilla-picker-emoji.json": {
    "scene": "guild-chat",
@@ -2141,17 +2291,171 @@
   },
   "vanilla-shop-hover.json": {
    "scene": "home",
-   "steps": [],
-   "pairs": [],
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/shop",
+     "wait": 3
+    },
+    {
+     "tool": "sleep",
+     "id": "shop-hero-0",
+     "wait": 2
+    }
+   ],
    "view": "Shop hover",
-   "note": "no automation route to Nitro home / Shop yet"
+   "pairs": [
+    {
+     "phoenix": "shop-header",
+     "dump": {
+      "cls": "headerBar_ViLURN"
+     }
+    },
+    {
+     "phoenix": "shop-wishlist",
+     "dump": {
+      "cls": "wishlistButton_ViLURN"
+     }
+    },
+    {
+     "phoenix": "shop-hero-0",
+     "dump": {
+      "cls": "heroBlock_XBXDcd"
+     }
+    },
+    {
+     "phoenix": "shop-card-1",
+     "dump": {
+      "cls": "productCardContainer_UGbKo5",
+      "within": [
+       330,
+       350
+      ],
+      "x_within": [
+       440,
+       460
+      ]
+     }
+    },
+    {
+     "phoenix": "shop-card-2",
+     "dump": {
+      "cls": "productCardContainer_UGbKo5",
+      "within": [
+       330,
+       350
+      ],
+      "x_within": [
+       720,
+       730
+      ]
+     }
+    },
+    {
+     "phoenix": "shop-card-3",
+     "dump": {
+      "cls": "productCardContainer_UGbKo5",
+      "within": [
+       330,
+       350
+      ],
+      "x_within": [
+       995,
+       1010
+      ]
+     }
+    },
+    {
+     "phoenix": "shop-marketing-1",
+     "dump": {
+      "cls": "col2_XBXDcd"
+     }
+    }
+   ]
   },
   "vanilla-shop.json": {
    "scene": "home",
-   "steps": [],
-   "pairs": [],
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/shop",
+     "wait": 3
+    },
+    {
+     "tool": "sleep",
+     "id": "shop-hero-0",
+     "wait": 2
+    }
+   ],
    "view": "Shop",
-   "note": "no automation route to Nitro home / Shop yet"
+   "pairs": [
+    {
+     "phoenix": "shop-header",
+     "dump": {
+      "cls": "headerBar_ViLURN"
+     }
+    },
+    {
+     "phoenix": "shop-wishlist",
+     "dump": {
+      "cls": "wishlistButton_ViLURN"
+     }
+    },
+    {
+     "phoenix": "shop-hero-0",
+     "dump": {
+      "cls": "heroBlock_XBXDcd"
+     }
+    },
+    {
+     "phoenix": "shop-card-1",
+     "dump": {
+      "cls": "productCardContainer_UGbKo5",
+      "within": [
+       330,
+       350
+      ],
+      "x_within": [
+       440,
+       460
+      ]
+     }
+    },
+    {
+     "phoenix": "shop-card-2",
+     "dump": {
+      "cls": "productCardContainer_UGbKo5",
+      "within": [
+       330,
+       350
+      ],
+      "x_within": [
+       720,
+       730
+      ]
+     }
+    },
+    {
+     "phoenix": "shop-card-3",
+     "dump": {
+      "cls": "productCardContainer_UGbKo5",
+      "within": [
+       330,
+       350
+      ],
+      "x_within": [
+       995,
+       1010
+      ]
+     }
+    },
+    {
+     "phoenix": "shop-marketing-1",
+     "dump": {
+      "cls": "col2_XBXDcd"
+     }
+    }
+   ]
   },
   "vanilla-status-popout.json": {
    "scene": "dm",

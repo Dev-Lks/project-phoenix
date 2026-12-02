@@ -5,6 +5,7 @@ use gpui::{AnimationExt as _, AnyElement, Context, FontWeight, IntoElement, Pare
 use serde_json::Value;
 
 use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::tag::Tag as _;
 
 use crate::host::ShopHost;
 use phoenix_backend::backend::Backend as _;
@@ -412,6 +413,7 @@ fn header<H: ShopHost>(width: f32, window: &mut Window, cx: &mut Context<H>) -> 
             .cursor_pointer()
     };
     div()
+        .node("header", || "shop-header".into())
         .flex_none()
         .w_full()
         .min_w_0()
@@ -470,7 +472,7 @@ fn header<H: ShopHost>(width: f32, window: &mut Window, cx: &mut Context<H>) -> 
                         )
                         .into_any_element()
                 })
-                .child(pill("shop-wishlist").w(z(32.)).child(glyph("heart", 16., tk(idx::INTERACTIVE_TEXT_DEFAULT))))
+                .child(pill("shop-wishlist").w(z(32.)).node("button", || "shop-wishlist".into()).child(glyph("heart", 16., tk(idx::INTERACTIVE_TEXT_DEFAULT))))
                 .child(
                     pill("shop-orbs")
                         .px(z(12.))
@@ -603,7 +605,7 @@ pub fn card_sized<H: ShopHost>(app: &H, k: &ShopCard, width: f32, height: f32, s
     let sku = k.sku;
     let card_key = phoenix_ui_kit::hover::key(("shop-card", group.as_ref()));
     let deco = is_decoration(&k.product);
-    phoenix_ui_kit::hover::track(div().id(group.clone()), card_key)
+    phoenix_ui_kit::hover::track(div().id(group.clone()).node_opt("card", phoenix_ui_kit::tag::seq("shop-card")), card_key)
         .group(group.clone())
         .w(z(width))
         .h(z(height))
@@ -994,6 +996,7 @@ pub fn hero<H: ShopHost>(app: &H, home: &Home, block: usize, b: &Block, inner: f
     let now = chrono::Utc::now().timestamp();
     let active_sale = sale.as_ref().filter(|s| s.ends_at > now);
     div()
+        .node("region", || format!("shop-hero-{block}"))
         .relative()
         .w_full()
         .h(z(HERO_H))
@@ -1083,7 +1086,7 @@ fn marketing<H: ShopHost>(block: usize, tiles: &[Tile], cx: &mut Context<H>) -> 
                 ),
         );
     }
-    div().w_full().px(z(FEED_PAD_X)).py(z(BLOCK_PAD)).child(row).into_any_element()
+    div().w_full().px(z(FEED_PAD_X)).py(z(BLOCK_PAD)).child(row.node("region", || format!("shop-marketing-{block}"))).into_any_element()
 }
 
 fn wide(b: &Block, inner: f32, orbs: bool) -> AnyElement {
@@ -1140,6 +1143,7 @@ fn shelf<H: ShopHost>(app: &H, home: &Home, block: usize, b: &Block, inner: f32,
     let Block::Shelf { name, skus, button, category } = b else { return div().into_any_element() };
     let category = *category;
     div()
+        .node("region", || format!("shop-shelf-{block}"))
         .w_full()
         .px(z(FEED_PAD_X))
         .py(z(BLOCK_PAD))
@@ -1225,7 +1229,7 @@ fn picks<H: ShopHost>(app: &H, home: &Home, block: usize, skus: &[u64], top: f32
     if last < rows {
         grid = grid.child(div().flex_none().h(z((rows - last) as f32 * ROW_H - CARD_GAP)));
     }
-    div().w_full().px(z(FEED_PAD_X)).py(z(BLOCK_PAD)).child(picks_head(block, f.orbs)).child(grid).into_any_element()
+    div().node("region", || format!("shop-picks-{block}")).w_full().px(z(FEED_PAD_X)).py(z(BLOCK_PAD)).child(picks_head(block, f.orbs)).child(grid).into_any_element()
 }
 
 fn feed<H: ShopHost>(app: &H, home: &Home, f: Frame, cx: &mut Context<H>) -> AnyElement {

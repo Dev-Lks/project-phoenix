@@ -757,6 +757,14 @@ fn media_posts(users: &[Id]) -> Vec<phoenix_backend::types::commands::ForumPost>
 const DEMO_INVITE: &str = "phoenix-demo";
 
 impl Backend for MockBackend {
+    fn shop_storefront(&self) -> BoxFuture<serde_json::Value> {
+        let v = parity::shop("storefront");
+        Box::pin(async move { Ok(v) })
+    }
+    fn shop_home(&self) -> BoxFuture<serde_json::Value> {
+        let v = parity::shop("home");
+        Box::pin(async move { Ok(v) })
+    }
     fn guild_permissions(&self, guild: Id) -> u64 {
         parity::guild_permissions(guild)
     }
@@ -931,14 +939,41 @@ impl Backend for MockBackend {
     }
     fn soundboard_default_sounds(&self) -> BoxFuture<Vec<SoundboardSound>> {
         Box::pin(async {
-            Ok(vec![SoundboardSound {
-                id: Id(1),
-                name: Some("Quack".into()),
-                available: true,
-                volume: 1.,
-                ..Default::default()
-            }])
+            Ok([(1, "quack", "🦆"), (2, "airhorn", "🔊"), (3, "cricket", "🦗"), (4, "golf clap", "👏"), (5, "sad horn", "🎺"), (7, "ba dum tss", "🥁")]
+                .into_iter()
+                .map(|(id, name, emoji)| SoundboardSound {
+                    id: Id(id),
+                    name: Some(name.into()),
+                    emoji_name: Some(emoji.into()),
+                    available: true,
+                    volume: 1.,
+                    ..Default::default()
+                })
+                .collect())
         })
+    }
+
+    fn request_soundboard_sounds(&self, guilds: Vec<Id>) {
+        for guild in guilds {
+            let sounds = [(901, "Synth chime", "🎵"), (902, "Door bell", "🔔"), (903, "Applause", "👏"), (904, "Drum roll", "🥁")]
+                .into_iter()
+                .map(|(id, name, emoji)| SoundboardSound {
+                    id: Id(guild.0.wrapping_mul(1_000).wrapping_add(id)),
+                    guild: Some(guild),
+                    name: Some(name.into()),
+                    emoji_name: Some(emoji.into()),
+                    available: true,
+                    volume: 1.,
+                    user: Some(Id(2)),
+                    ..Default::default()
+                })
+                .collect();
+            self.emit_later(Duration::from_millis(60), move || AppEvent::SoundboardSounds { guild, sounds });
+        }
+    }
+
+    fn send_soundboard_sound(&self, _channel: Id, _sound: SoundboardSound) -> BoxFuture<()> {
+        self.delayed(|| ())
     }
 
     fn user_profile(&self, user: Id, _guild: Option<Id>) -> BoxFuture<phoenix_backend::types::presence::Profile> {
