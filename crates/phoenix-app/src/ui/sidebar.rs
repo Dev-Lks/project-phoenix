@@ -113,16 +113,8 @@ impl phoenix_nav_ui::channel_row_parts::ChannelRowHost for PhoenixApp {
         crate::ui::chat::bot_tag_label(true, crate::t!("sys.official")).mt_0().into_any_element()
     }
 
-    fn server_tag(&self, tag: &(SharedString, Option<SharedString>)) -> gpui::Div {
-        crate::ui::members::server_tag(tag)
-    }
-
     fn deco_guard(&self, id: Id) -> AnyElement {
         crate::ui::avatar_deco::guard(crate::ui::avatar_deco::hover_key(4, id.0))
-    }
-
-    fn voice_status(&self, entity: &Entity<Self>, id: Id, status: &str) -> AnyElement {
-        crate::ui::emoji_text::voice_status(self, entity, id, status, 12.).into_any_element()
     }
 }
 

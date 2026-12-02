@@ -14,7 +14,7 @@ use crate::{
     sidebar_list::SidebarListHost,
 };
 
-pub trait ChannelRowHost: SidebarListHost + crate::rail_model::RailSource {
+pub trait ChannelRowHost: SidebarListHost + crate::rail_model::RailSource + phoenix_chat_ui::rich_text_view::RichTextHost {
     fn typing_cutout(&self, content: AnyElement, size: f32) -> AnyElement;
     fn group_dm_lead(&self, id: Id, size: f32, ring: gpui::Hsla, typing: bool) -> AnyElement;
     fn dm_lead(&self, id: Id, user: Option<&User>, presence: Presence, selected: bool, typing: bool) -> AnyElement;
@@ -25,9 +25,7 @@ pub trait ChannelRowHost: SidebarListHost + crate::rail_model::RailSource {
     fn channel_a11y(&self, ch: &Channel, is_dm: bool, is_group: bool, unread: bool, name: &str) -> SharedString;
     fn dm_name(&self, id: Id, name: SharedString, user: Option<&User>, selected: bool) -> AnyElement;
     fn system_tag(&self) -> AnyElement;
-    fn server_tag(&self, tag: &(SharedString, Option<SharedString>)) -> gpui::Div;
     fn deco_guard(&self, id: Id) -> AnyElement;
-    fn voice_status(&self, entity: &Entity<Self>, id: Id, status: &str) -> AnyElement;
 }
 
 pub fn is_rules_channel<H: AppHost>(app: &H, ch: &Channel) -> bool {
@@ -198,7 +196,7 @@ pub fn channel_row_parts<H: ChannelRowHost>(app: &H, entity: &Entity<H>, id: Id)
         name: name_el,
         system_tag: dm_system.then(|| app.system_tag()),
         server_tag: dm_tag.map(|t| {
-            app.server_tag(&t)
+            phoenix_members_ui::parts::server_tag(&t)
                 .ml(z(4.))
                 .when(dm_dim, |d| d.opacity(0.3).group_hover(SharedString::from(format!("chrow{}", id.0)), |s| s.opacity(1.)))
                 .into_any_element()
@@ -209,7 +207,7 @@ pub fn channel_row_parts<H: ChannelRowHost>(app: &H, entity: &Entity<H>, id: Id)
         dm_sub,
         members,
         close: close.map(|c| c.into_any_element()),
-        status_text: vc_status.as_ref().map(|st| app.voice_status(entity, id, st)),
+        status_text: vc_status.as_ref().map(|st| phoenix_chat_ui::rich_text_view::voice_status(app, entity, id, st, 12.)),
         has_status: vc_status.is_some(),
         can_set_status,
         can_edit,
