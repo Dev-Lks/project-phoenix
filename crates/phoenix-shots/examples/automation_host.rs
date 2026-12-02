@@ -114,6 +114,7 @@ mod imp {
             let live = transport::dir().is_some_and(|d| std::os::unix::net::UnixStream::connect(d.join(format!("{QA_NAME}.sock"))).is_ok());
             anyhow::ensure!(!live, "a qa host is already running, only one real-account instance is allowed");
             phoenix_voice::capture_guard::forbid_devices();
+            phoenix_voice::capture_guard::allow_qa_node_only();
         } else {
             phoenix_voice::capture_guard::forbid_devices();
             phoenix_app::demo_account::start_offline();

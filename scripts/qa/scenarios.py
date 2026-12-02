@@ -325,6 +325,54 @@ def cleanup():
     return f"deleted {deleted}"
 
 
+BLOCKERS = ("403", "429", "captcha")
+
+
+def guard_blockers(since):
+    lines = (mcp("logs", {"lines": 200}, check=False) or {}).get("lines", [])
+    hit = [l for l in lines if l not in since and any(b in l.lower() for b in BLOCKERS)]
+    if hit:
+        raise StepFailed(f"stopped on blocker: {hit[-1][:200]}")
+    return since | set(lines)
+
+
+def speaking_on():
+    return [e for e in tree() if "speaking" in (e.get("id", "") + " " + e.get("role", "")).lower()]
+
+
+def voice_qa_node():
+    if not os.environ.get("PHX_QA_CAPTURE_NODE"):
+        raise StepFailed("PHX_QA_CAPTURE_NODE is not set, refusing to join with a mic")
+    mark = guard_blockers(set())
+    pace()
+    join_voice()
+    mark = guard_blockers(mark)
+    for _ in range(30):
+        if speaking_on():
+            break
+        time.sleep(1)
+    else:
+        raise StepFailed("speaking indicator never lit")
+    mark = guard_blockers(mark)
+    pace()
+    btn = find(lambda e: "soundboard" in (e.get("id", "") + " " + text_of(e)).lower())
+    if not btn:
+        raise StepFailed("soundboard button not found")
+    mcp("click", {"id": btn[0]["id"]})
+    time.sleep(1)
+    sounds = [e for e in tree() if e.get("role") in ("sound", "button") and "sound" in e.get("id", "").lower() and e["id"] != btn[0]["id"]]
+    if not sounds:
+        mcp("key", {"keys": "escape"}, check=False)
+        raise StepFailed("no soundboard sound listed")
+    mcp("click", {"id": sounds[0]["id"]})
+    mcp("key", {"keys": "escape"}, check=False)
+    mark = guard_blockers(mark)
+    pace()
+    leave_voice()
+    guard_blockers(mark)
+    return "joined, spoke, one sound, left"
+
+
 OUT = sys.argv[1] if len(sys.argv) > 1 else time.strftime("/mnt/windata/project-phoenix/qa/%Y%m%d-%H%M")
 
 STEPS = [
@@ -350,11 +398,12 @@ STEPS = [
     ("leave-voice", leave_voice),
     ("undeafen", deafen),
     ("unmute", mute),
+    ("voice_qa_node", voice_qa_node),
 ]
 
 if __name__ == "__main__":
     only = set(os.environ.get("PHX_QA_ONLY", "").split(",")) - {""}
-    voice = {"mute", "deafen", "join-voice", "leave-voice", "undeafen", "unmute"}
+    voice = {"mute", "deafen", "join-voice", "leave-voice", "undeafen", "unmute", "voice_qa_node"}
     skip = voice if os.environ.get("PHX_QA_VOICE") != "1" else set()
     run = Run(OUT)
     for name, fn in STEPS:

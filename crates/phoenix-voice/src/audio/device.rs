@@ -254,11 +254,17 @@ fn synthetic_source(tx: std_mpsc::Sender<Vec<f32>>, stop: Arc<AtomicBool>, voice
 pub(crate) type InputStream = Box<dyn std::any::Any>;
 
 pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> Option<(InputStream, (u32, usize))> {
-    if !crate::capture_guard::devices_allowed() {
+    let route = crate::capture_guard::input_route();
+    if route == crate::capture_guard::InputRoute::Denied {
         tracing::info!("capture devices are forbidden in this session, the mic stays closed");
         return None;
     }
-    if let Some(wanted) = super::qa_capture::requested() {
+    let requested = super::qa_capture::requested();
+    if route == crate::capture_guard::InputRoute::QaNodeOnly && requested.as_deref().is_none_or(str::is_empty) {
+        tracing::warn!("only the QA capture node is allowed in this session, the mic stays closed");
+        return None;
+    }
+    if let Some(wanted) = requested {
         return match super::qa_capture::open(&wanted, tx) {
             Ok(s) => Some((Box::new(s) as InputStream, (super::qa_capture::RATE, 1))),
             Err(e) => {
@@ -266,6 +272,9 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
                 None
             }
         };
+    }
+    if route != crate::capture_guard::InputRoute::Devices {
+        return None;
     }
     let dev = find_device(true, name)?;
     let sc = pick_config(&dev, true)?;
