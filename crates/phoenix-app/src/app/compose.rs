@@ -1,3 +1,4 @@
+use phoenix_chat_ui::actions::DetachChat as _;
 use crate::ui::chat::state::ChatActionsHost;
 use super::*;
 
@@ -8,7 +9,7 @@ impl PhoenixApp {
             self.discard_local(ch, id, cx);
             return;
         }
-        self.backend.delete_message(ch, id).detach_ok();
+        self.backend.delete_message(ch, id).detach_ok_chat();
         cx.notify();
     }
 
@@ -54,7 +55,7 @@ impl PhoenixApp {
         if let Some(ch) = self.sel.channel
             && !self.composer.read(cx).value().is_empty()
         {
-            self.backend.trigger_typing(ch).detach_ok();
+            self.backend.trigger_typing(ch).detach_ok_chat();
         }
     }
 

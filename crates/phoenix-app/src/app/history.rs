@@ -106,8 +106,8 @@ impl PhoenixApp {
         let (own, ts) = (m.author == self.me.id, m.timestamp);
         entry.msgs.push(m);
         entry.rendered.push(r);
-        if !selected && entry.msgs.len() > MAX_BG_CHANNEL_MSGS {
-            let drop_n = entry.msgs.len() - MAX_BG_CHANNEL_MSGS;
+        if !selected && entry.msgs.len() > phoenix_chat_ui::history_cache::MAX_BG_CHANNEL_MSGS {
+            let drop_n = entry.msgs.len() - phoenix_chat_ui::history_cache::MAX_BG_CHANNEL_MSGS;
             entry.msgs.drain(..drop_n);
             entry.rendered.drain(..drop_n);
             entry.reached_start = false;

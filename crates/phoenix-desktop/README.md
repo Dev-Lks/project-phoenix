@@ -21,4 +21,5 @@ Depends on phoenix-api, phoenix-backend, phoenix-base, phoenix-i18n, phoenix-mod
 
 Test: `cargo test -p phoenix-desktop`.
 - `splash` and `diagnostics`: the startup splash window and the debug info report.
+- `main_window.rs`: main window options (centered maximized bounds, minimum size, icon, client decorations).
 - `deeplink::route`: deep link routing and retries behind `DeepLinkHost`.

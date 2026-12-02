@@ -1,4 +1,4 @@
-use phoenix_chat_ui::history::HistoryHost as _;
+use phoenix_chat_ui::{actions::DetachChat as _, history::HistoryHost as _};
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -57,10 +57,6 @@ pub enum Screen {
 
 pub use phoenix_backend::state::lists::{MemberRow, SidebarRow};
 
-const MAX_CACHED_CHANNELS: usize = 32;
-const MAX_BG_CHANNEL_MSGS: usize = 200;
-const FULL_HISTORY_CHANNELS: usize = 8;
-
 pub use phoenix_chat_ui::history::ChannelMessages;
 
 pub use crate::ui::switcher::Switcher;
@@ -118,16 +114,13 @@ pub(crate) use phoenix_i18n::stamps::{format_day, format_time_short};
 
 impl PhoenixApp {
     pub fn new(backend: Arc<dyn Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let login_email = cx.new(|cx| InputState::new(window, cx));
-        let login_password = cx.new(|cx| InputState::new(window, cx).masked(true));
-        let login_token = cx.new(|cx| InputState::new(window, cx).masked(true));
-        let login_mfa = cx.new(|cx| InputState::new(window, cx).placeholder(crate::t!("login_mfa.code_placeholder")));
-        let login_phone = cx.new(|cx| InputState::new(window, cx));
+        let mut login = crate::auth::LoginForm::new(window, cx);
         let max_rows = ((f32::from(window.viewport_size().height) * 0.5 / 22.).floor() as usize).max(2);
         let composer = cx.new(|cx| gpui_component::input::TextareaState::new(window, cx).auto_grow(1, max_rows).submit_on_enter(true));
 
         let init::Wiring { subs, message_list, logging_in } =
-            init::wire(&backend, &composer, [&login_email, &login_password, &login_token, &login_mfa, &login_phone], window, cx);
+            init::wire(&backend, &composer, [&login.email, &login.password, &login.token, &login.mfa, &login.phone], window, cx);
+        login.busy = logging_in;
 
         let utc_offset = Local::now().offset().local_minus_utc() as i64;
         let (self_mute, self_deaf) = {
@@ -139,18 +132,7 @@ impl PhoenixApp {
             profile_fx_clock: ui::profile_fx::PlaybackClock::new(window.is_window_active()),
             screen: Screen::Login,
             focus: cx.focus_handle(),
-            login: crate::auth::LoginForm {
-                email: login_email,
-                password: login_password,
-                token: login_token,
-                with_token: false,
-                mfa: login_mfa,
-                phone: login_phone,
-                mfa_step: false,
-                error: None,
-                account: None,
-                busy: logging_in,
-            },
+            login,
             boot: crate::ui::boot::new(),
             me: User {
                 id: Id(0),
@@ -284,7 +266,7 @@ impl PhoenixApp {
         self.side.favorites_view = false;
         self.rebuild_sidebar();
         self.rebuild_members();
-        self.backend.select_guild(guild).detach_ok();
+        self.backend.select_guild(guild).detach_ok_chat();
         let target = self.guild_target(guild);
         self.nav_home_target(guild, target.is_some());
         if let Some(t) = target {
@@ -301,32 +283,12 @@ impl PhoenixApp {
     }
 
     pub(crate) fn guild_target(&self, guild: Option<Id>) -> Option<Id> {
-        if let Some(g) = guild.filter(|g| ui::join_flow::is_lurking(*g)) {
-            return self.guild_channels.get(&g)?.iter().copied().filter(|c| !self.is_trap_channel(*c)).find(|id| {
-                self.channels.get(id).is_some_and(|c| matches!(c.kind, ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum))
-            });
-        }
-        self.sel.last_channel.get(&guild).copied().filter(|id| !self.is_trap_channel(*id) && self.channels.get(id).is_some_and(|c| c.guild == guild)).or_else(|| match guild {
-            Some(g) => self.guild_channels.get(&g).and_then(|l| {
-                let open = |id: &Id| !self.is_trap_channel(*id);
-                l.iter().copied().filter(open).find(|id| {
-                    matches!(self.channels[id].kind, ChannelKind::Text | ChannelKind::Announcement)
-                        && matches!(self.channels[id].name.to_lowercase().as_str(), "general" | "général")
-                })
-                .or_else(|| {
-                    l.iter().copied().filter(open).find(|id| self.channels[id].kind == ChannelKind::Text)
-                })
-                .or_else(|| {
-                    l.iter().copied().filter(open).find(|id| matches!(self.channels[id].kind, ChannelKind::Announcement | ChannelKind::Forum))
-                })
-            }),
-            None => None,
-        })
+        let lurking = guild.is_some_and(ui::join_flow::is_lurking);
+        phoenix_backend::state::channel_target::guild_target(&self.channels, &self.guild_channels, &self.sel.last_channel, guild, lurking)
     }
 
     pub fn is_trap_channel(&self, id: Id) -> bool {
-        phoenix_api::trap::is_trap(id.0)
-            || self.channels.get(&id).is_some_and(|c| phoenix_api::trap::trap_text(&c.name, c.topic.as_deref()))
+        phoenix_backend::state::channel_target::is_trap(&self.channels, id)
     }
 
     pub(crate) fn refuse_trap_in_agent_session(&self, id: Id) {
@@ -418,23 +380,12 @@ impl PhoenixApp {
         self.composing.editing = None;
         self.chat_on_select(id, cx);
         self.update_typing_label();
-        self.backend.select_channel(id).detach_ok();
+        self.backend.select_channel(id).detach_ok_chat();
         let tick = self.messages.values().map(|e| e.last_used).max().unwrap_or(0) + 1;
         let entry = self.messages.entry(id).or_default();
         entry.last_used = tick;
         self.lists.message_list.reset(entry.msgs.len() + 1);
-        if self.messages.len() > MAX_CACHED_CHANNELS {
-            let evict = self
-                .messages
-                .iter()
-                .filter(|(k, e)| **k != id && !e.loading)
-                .min_by_key(|(_, e)| e.last_used)
-                .map(|(k, _)| *k);
-            if let Some(old) = evict {
-                self.messages.remove(&old);
-            }
-        }
-        self.trim_old_histories(id);
+        phoenix_chat_ui::history_cache::trim(&mut self.messages, id);
         let entry = self.messages.entry(id).or_default();
         crate::perf::channel_opened(id.0);
         let cached = entry.loaded_once;
@@ -460,26 +411,6 @@ impl PhoenixApp {
             }
         }
         cx.notify();
-    }
-
-    fn trim_old_histories(&mut self, current: Id) {
-        let mut recent: Vec<u64> = self.messages.iter().filter(|(k, _)| **k != current).map(|(_, e)| e.last_used).collect();
-        if recent.len() <= FULL_HISTORY_CHANNELS {
-            return;
-        }
-        recent.sort_unstable_by_key(|u| std::cmp::Reverse(*u));
-        let cutoff = recent[FULL_HISTORY_CHANNELS - 1];
-        for (k, e) in self.messages.iter_mut() {
-            if *k == current || e.last_used >= cutoff || e.loading || e.detached || e.msgs.len() <= MAX_BG_CHANNEL_MSGS {
-                continue;
-            }
-            let drop_n = e.msgs.len() - MAX_BG_CHANNEL_MSGS;
-            e.msgs.drain(..drop_n);
-            e.rendered.drain(..drop_n.min(e.rendered.len()));
-            e.msgs.shrink_to_fit();
-            e.rendered.shrink_to_fit();
-            e.reached_start = false;
-        }
     }
 
     pub fn load_older(&mut self, cx: &mut Context<Self>) {
@@ -600,17 +531,6 @@ impl PhoenixApp {
     pub(crate) fn on_escape(&mut self, _: &Escape, window: &mut Window, cx: &mut Context<Self>) {
         self.escape_stack(window, cx);
         cx.notify();
-    }
-}
-
-trait DetachOk {
-    fn detach_ok(self);
-}
-impl<T: Send + 'static> DetachOk for crate::backend::BoxFuture<T> {
-    fn detach_ok(self) {
-        std::thread::spawn(move || {
-            let _ = futures::executor::block_on(self);
-        });
     }
 }
 

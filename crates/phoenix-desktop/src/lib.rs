@@ -9,6 +9,7 @@ pub mod keybinds;
 pub mod keymap;
 pub mod message_keys;
 pub mod local_update;
+pub mod main_window;
 pub mod notify;
 pub mod sound_assets;
 pub mod shortcut_nav;

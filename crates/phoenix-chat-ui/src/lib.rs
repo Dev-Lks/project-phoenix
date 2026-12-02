@@ -33,6 +33,7 @@ pub mod invite_cards;
 pub mod invite_embed;
 pub mod invite_kit;
 pub mod history;
+pub mod history_cache;
 pub mod header;
 pub mod host;
 pub mod icons;
