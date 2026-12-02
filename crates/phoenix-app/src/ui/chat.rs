@@ -5,7 +5,7 @@ use gpui::{
 
 use crate::{
     app::PhoenixApp,
-    model::{Attachment, Id, Message},
+    model::{Attachment, Message},
     theme::{Palette, generated::idx, z},
     ui::members,
 };
