@@ -23,9 +23,13 @@ fn c(i: usize) -> gpui::Hsla {
 
 pub trait CallRoomHost: StageHost + VoicePanelHost + phoenix_host::SharedHost {
     fn call_voice_control(&mut self, control: VoiceControl);
-    fn call_private_split(&self) -> bool;
+    fn call_private_split(&self) -> bool {
+        crate::call_access::private_split(self)
+    }
     fn call_lobby(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement>;
-    fn call_solo_tile_allowed(&self, ch: Id) -> bool;
+    fn call_solo_tile_allowed(&self, ch: Id) -> bool {
+        crate::call_access::solo_tile_allowed(self, ch)
+    }
     fn call_chat(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement;
     fn call_toasts(&self, ch: Id, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement>;
     fn call_menus(&self, ch: Id, cx: &mut Context<Self>) -> Option<AnyElement>;

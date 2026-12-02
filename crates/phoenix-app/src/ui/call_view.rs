@@ -1,10 +1,12 @@
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div};
 
 use crate::app::PhoenixApp;
-use crate::model::{ChannelKind, Id};
+use crate::model::Id;
 use crate::theme::{generated::idx, z};
 
 pub use phoenix_voice_ui::call::*;
+pub use phoenix_voice_ui::call_access::{active, channel_full, private_split};
+use phoenix_voice_ui::call_access::{lobby_can_connect, lobby_channel};
 pub use phoenix_voice_ui::call_controls::*;
 pub use phoenix_voice_session::prefs::{participant_muted, participant_slider, set_participant_slider, set_stream_slider, stream_audio, stream_slider, toggle_participant_mute, toggle_stream_mute};
 pub use phoenix_voice_ui::call_header::{premium_quality, quality_label};
@@ -12,41 +14,6 @@ pub use phoenix_voice_ui::call_screen::{camera_image, remote_aspect, remote_imag
 
 pub fn members<'a>(app: &'a PhoenixApp, ch: &'a crate::model::Channel) -> &'a [Id] {
     if ch.guild.is_none() { app.parity.call_users.get(&ch.id).map_or(&[][..], Vec::as_slice) } else { &ch.voice_users }
-}
-
-pub fn private_split(app: &PhoenixApp) -> bool {
-    active(app) && app.vc.voice_channel.and_then(|c| app.channels.get(&c)).is_some_and(|c| c.guild.is_none())
-}
-
-pub fn active(app: &PhoenixApp) -> bool {
-    let Some(ch) = app.sel.channel.filter(|c| app.vc.voice_channel == Some(*c)) else { return false };
-    match app.channels.get(&ch) {
-        Some(c) if c.guild.is_some() => matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage),
-        Some(_) => shown() == Some(ch),
-        None => false,
-    }
-}
-
-fn lobby_channel(app: &PhoenixApp) -> Option<Id> {
-    let ch = app.sel.channel?;
-    if app.vc.voice_channel == Some(ch) {
-        return None;
-    }
-    app.channels.get(&ch).filter(|c| c.guild.is_some() && c.kind == ChannelKind::Voice).map(|_| ch)
-}
-
-const CREATE_INSTANT_INVITE: u64 = 1;
-const CONNECT: u64 = 1 << 20;
-
-fn lobby_can_connect(app: &PhoenixApp, ch: Id) -> bool {
-    app.backend.channel_permissions(ch).is_none_or(|p| p & CONNECT != 0)
-}
-
-pub fn channel_full(app: &PhoenixApp, ch_id: Id) -> bool {
-    let Some(ch) = app.channels.get(&ch_id) else { return false };
-    let Some(limit) = app.backend.channel_user_limit(ch_id) else { return false };
-    let mover = app.backend.channel_permissions(ch_id).is_some_and(|p| p & crate::actions::MOVE_MEMBERS != 0 && p & CONNECT != 0);
-    ch.voice_users.len() >= limit as usize && !mover
 }
 
 fn lobby_join(a: &mut PhoenixApp, ch_id: Id, cx: &mut Context<PhoenixApp>) {
@@ -71,14 +38,6 @@ fn lobby_join(a: &mut PhoenixApp, ch_id: Id, cx: &mut Context<PhoenixApp>) {
         None,
     );
     cx.notify();
-}
-
-fn solo_tile_allowed(app: &PhoenixApp, ch_id: Id) -> bool {
-    let Some(ch) = app.channels.get(&ch_id) else { return false };
-    let Some(guild) = ch.guild.and_then(|g| app.guilds.iter().find(|x| x.id == g)) else { return false };
-    let limit_ok = app.backend.channel_user_limit(ch_id).is_none_or(|n| n != 1);
-    let can_invite = app.backend.channel_permissions(ch_id).is_none_or(|p| p & CREATE_INSTANT_INVITE != 0);
-    guild.afk_channel != Some(ch_id) && ch.kind != ChannelKind::Stage && limit_ok && can_invite
 }
 
 fn lobby_tile(app: &PhoenixApp, user: Id, zoom: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
@@ -153,17 +112,11 @@ impl phoenix_voice_ui::call_room::CallRoomHost for PhoenixApp {
         drop(self.backend.voice_control(control));
     }
 
-    fn call_private_split(&self) -> bool {
-        private_split(self)
-    }
 
     fn call_lobby(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         lobby_channel(self).and_then(|ch| render_lobby(self, ch, window, cx))
     }
 
-    fn call_solo_tile_allowed(&self, ch: Id) -> bool {
-        solo_tile_allowed(self, ch)
-    }
 
     fn call_chat(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         crate::ui::chat::render(self, window, cx, true).into_any_element()
