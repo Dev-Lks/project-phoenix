@@ -110,7 +110,7 @@ pub fn rows<H: FavoritesHost>(app: &mut H) -> Vec<SidebarRow> {
             Row::Channel(id) => {
                 let id = Id(id);
                 let ch = app.channel(id);
-                let selected = app.selection().channel == Some(id);
+                let selected = app.sel().channel == Some(id);
                 let keep = !collapsed || selected || ch.is_some_and(|c| (c.unread && !c.muted) || !c.voice_users.is_empty());
                 if keep {
                     out.push(SidebarRow::Channel(id));
@@ -249,7 +249,7 @@ pub fn remove<H: FavoritesHost>(app: &mut H, channel: Id, cx: &mut Context<H>) {
         return;
     }
     fav.prune(|id| known(app, id));
-    if app.side().favorites_view && app.selection().channel == Some(channel) {
+    if app.side().favorites_view && app.sel().channel == Some(channel) {
         app.side_mut().favorites_last = None;
     }
     save(app, fav, cx);
