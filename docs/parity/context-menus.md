@@ -208,3 +208,8 @@ Sources: user context menu module 291247 (`useAdminActionItems`), kick modal 547
 - Quarantine: the 2026 client has no manual quarantine action for moderators. Quarantine is AutoMod's (`automod_quarantined_username`, flag filter on the Members page, already done).
 - Remove timeout countdown (2026-11-30, wt/onboard-admin): Countdown 576470 with `showUnits` and `stopAtOneSec`, ticks every second; days only when not zero, every part zero padded with its unit (« 02h 05m 09s », French « 02h 05min 09s », days `j`), each part preceded by a space, semibold text-strong (`countdown__7KcDs`). ✅ `inbox::countdown_label` (test), redraw every second while the modal is open. ⚠ the client also closes the modal when the timeout ends; Phoenix leaves it at 1 s.
 - Duration buttons: segmented group 797472 `m` with classes `group_Wzc60b` / `item_Wzc60b` (1px solid, left border only on the first, padding 6 0, flex 1 1 auto, min width 36) and 456439 (`selectorButton` border-subtle, first and last corners radius-sm 8, selected background brand-500, text body-sm/semibold text-default or white when selected). ✅ `inbox::duration_buttons`.
+
+## QA re-run (02/12, wt/oneone-video)
+| element | reference | Phoenix | state |
+|---|---|---|---|
+| message (right-click) | official client, CDP 02/12 on the project server (`#message` menu: reactions, Ajouter une réaction, Modifier, Répondre, Transférer, Créer un fil, Copier le texte, Épingler, Marquer, Créer un rappel, Applications, Marquer comme non lu, Copier le lien, Dicter, Supprimer) | same rows and order (demo, MCP); input QA `msgmenu` OK twice on the real account (runs lot7-qa3, lot7-qa4) | ✅ (A4 closed: the 27/11 KO came from the media viewer left open by the previous QA step) |

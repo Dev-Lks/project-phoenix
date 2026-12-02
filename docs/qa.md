@@ -83,6 +83,14 @@ pauses, ←/→ seek 5 s, digits jump to a tenth, fullscreen is the bar button a
 leaves it. `l`, `j`, `k`, `f` and `m` exist only in the DVP player, so the scenario
 uses `key right` and clicks the fullscreen button.
 
+On 02/12 the video steps (`video_t=-1`) and the message menu (A3/A4 of the real backlog) were
+not broken in the client: the « Revenir au présent » step clicks `@chat.b+-8,-42`, and when #général
+is not scrolled far enough for the jump bar to show, that point is an image, so the media viewer
+opens and stays over every later step (the video click lands on the viewer). The script now presses
+Escape before the video steps. With that, lecture, pause, seek, plein écran and the message menu
+passed twice in a row on the real account (runs `compare/lot7-qa3` and `lot7-qa4`, 36 OK / 4 KO, the
+KO being « Revenir au présent » and the settings step).
+
 A bottom-aligned list that sits at its end anchors past its last item, and GPUI's
 `ListState::bounds_for_item` then returns `None` for every row (`chat item #108 is
 not laid out`). Point at the newest message from the list edge (`@chat.b+0,-60`)
