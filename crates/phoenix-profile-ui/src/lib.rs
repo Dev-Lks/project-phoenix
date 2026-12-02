@@ -15,6 +15,7 @@ pub mod games;
 pub mod header;
 pub mod note;
 pub mod parts;
+pub mod profile_view;
 pub mod widgets;
 pub mod profile_bg;
 pub mod role_picker;

@@ -1,8 +1,7 @@
-use gpui::{AnyElement, ParentElement, Pixels, Point, SharedString, Styled, div, prelude::*};
+use gpui::{AnyElement, Pixels, Point, SharedString};
 
 use crate::app::PhoenixApp;
 use crate::model::{Channel, Id};
-use crate::theme::z;
 pub use phoenix_voice_ui::voice_row::*;
 
 impl VoiceRowHost for PhoenixApp {
@@ -36,9 +35,7 @@ impl VoiceRowHost for PhoenixApp {
 }
 
 pub fn voice_activity_card(app: &PhoenixApp, user: Id, entity: gpui::Entity<PhoenixApp>) -> Option<AnyElement> {
-    let themed = crate::ui::profile_theme::active_scheme().is_some();
-    let card = crate::ui::profile_voice::card(app, user, crate::ui::profile_voice::Colors::popout(themed), entity)?;
-    Some(div().id(("profile-voice-card", user.0)).pb(z(8.)).child(card).into_any_element())
+    phoenix_profile_ui::profile_view::voice_activity_card(app, user, entity)
 }
 
 pub fn options_button(user: Id, guild: Option<Id>, in_call: bool) -> AnyElement {
