@@ -1,4 +1,4 @@
-use gpui::{AbsoluteLength, Bounds, Hsla, Pixels, StyleRefinement};
+use gpui::{AbsoluteLength, Bounds, Hsla, Pixels, Styled as _, StyleRefinement};
 
 static ENABLED: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
 

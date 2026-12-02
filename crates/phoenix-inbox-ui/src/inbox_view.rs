@@ -3,7 +3,6 @@ use phoenix_home_ui::slices::UiSlices;
 use phoenix_host::{AppHost, SharedHost};
 use phoenix_model::{Id, Message};
 use phoenix_theme::{generated::idx, m, space, z};
-use phoenix_ui_kit::tag::Tag as _;
 use phoenix_ui_kit::{
     shadow::{popout_shadow, shadow_high},
     tag::Tag as _,
