@@ -1018,8 +1018,6 @@ impl VoiceManager {
         }));
     }
 
-    // The other global keybinds are bound by phoenix-desktop; this one only carries the push to
-    // talk key from the voice settings, like the Linux portal's SHORTCUT_ID.
     #[cfg(windows)]
     fn bind_portal(&self, st: &mut State) {
         let keys: Vec<(String, String)> = st.ptt_key.iter().map(|k| ("push-to-talk".to_owned(), k.clone())).collect();

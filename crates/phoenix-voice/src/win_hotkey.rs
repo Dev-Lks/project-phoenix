@@ -15,9 +15,6 @@ pub const MOD_ALT: u8 = 2;
 pub const MOD_SHIFT: u8 = 4;
 pub const MOD_WIN: u8 = 8;
 
-// Global keybinds are read from the keyboard state instead of RegisterHotKey: the client lets a
-// keybind work while another app has focus without taking the key away from it, push to talk needs
-// the release as well as the press, and a keybind may be a single key such as F8 or `.
 pub struct Worker(mpsc::Sender<Keys>);
 
 struct Bound {
