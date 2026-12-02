@@ -17,7 +17,6 @@ use crate::system_view::SysHost;
 use crate::tk;
 
 pub trait AutomodHost: SysHost + MessageExtHost + ChatHost + ModalsHost {
-    fn channel_guild(&self, channel: Id) -> Option<Id>;
     fn automod_blocks(&self, channel: Id, src: &str, base: Hsla) -> Vec<RBlock>;
     fn automod_highlight(&self, msg: &Message, segments: &[(String, bool)], base: Hsla, bg: Hsla) -> RichText;
     fn automod_toast(&mut self, msg: SharedString, cx: &mut Context<Self>);
@@ -249,7 +248,7 @@ fn message_card<H: AutomodHost>(
     d: &Data,
 ) -> AnyElement {
     let code = phoenix_i18n::locale();
-    let guild = AutomodHost::channel_guild(app, msg.channel);
+    let guild = app.channel_guild(msg.channel);
     let manage = app.has_permission(guild, MANAGE_MESSAGES)
         || app.has_permission(guild, ADMINISTRATOR);
     let b = buttons(d, manage);
@@ -379,7 +378,7 @@ fn notification_card<H: AutomodHost>(
 ) -> AnyElement {
     let code = phoenix_i18n::locale();
     let mid = msg.id.0;
-    let guild = AutomodHost::channel_guild(app, msg.channel);
+    let guild = app.channel_guild(msg.channel);
     let kind = notice(d);
     let body = match kind {
         Notice::Raid => {

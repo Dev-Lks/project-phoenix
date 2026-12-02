@@ -20,7 +20,7 @@ pub fn persist<H: HistoryHost>(app: &mut H) {
 
 pub fn remember<H: HistoryHost>(app: &mut H) {
     let Some(channel) = app.selected_channel() else { return };
-    if app.channel_guild(channel).is_some_and(|g| app.lurking(g)) {
+    if app.history_channel_guild(channel).is_some_and(|g| app.lurking(g)) {
         return;
     }
     let Some(entry) = app.history(channel).filter(|e| e.loaded_once && !e.msgs.is_empty()) else { return };

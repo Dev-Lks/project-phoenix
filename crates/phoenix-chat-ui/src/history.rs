@@ -72,7 +72,7 @@ pub trait HistoryHost: AppHost {
         false
     }
     fn take_history(&mut self, id: Id) -> Option<ChannelMessages>;
-    fn channel_guild(&self, id: Id) -> Option<Id>;
+    fn history_channel_guild(&self, id: Id) -> Option<Id>;
     fn lurking(&self, guild: Id) -> bool;
     fn scroll_positions(&mut self) -> &mut HashMap<Id, ScrollPosition>;
     fn save_nav_prefs(&mut self);

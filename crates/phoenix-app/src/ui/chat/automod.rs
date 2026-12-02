@@ -11,10 +11,6 @@ use crate::{
 };
 
 impl AutomodHost for PhoenixApp {
-    fn channel_guild(&self, channel: Id) -> Option<Id> {
-        PhoenixApp::channel_guild(self, channel)
-    }
-
     fn automod_blocks(&self, channel: Id, src: &str, base: Hsla) -> Vec<RBlock> {
         let parsed = crate::markdown::parse(src, &self.resolver_with_sounds(&[], channel));
         crate::richtext::render_blocks(&parsed, &|_| false, base)

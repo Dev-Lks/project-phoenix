@@ -98,7 +98,7 @@ impl HistoryHost for PhoenixApp {
     fn take_history(&mut self, id: Id) -> Option<ChannelMessages> {
         self.messages.remove(&id)
     }
-    fn channel_guild(&self, id: Id) -> Option<Id> {
+    fn history_channel_guild(&self, id: Id) -> Option<Id> {
         self.channels.get(&id).and_then(|ch| ch.guild)
     }
     fn lurking(&self, guild: Id) -> bool {

@@ -5,7 +5,7 @@ use gpui::{Context, SharedString};
 use super::{ForumPost, ParityReply, ParityRequest, store};
 use crate::{
     app::PhoenixApp as App,
-    model::{Id, Message},
+    model::Id,
 };
 pub use phoenix_backend::types::commands_state::{CallRegion, ModalSpec, ParityEvent, TextInputSpec};
 
@@ -213,6 +213,7 @@ pub use phoenix_chat_ui::state::unread_since;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Message;
     use crate::ui::modals::server_settings::ExprOp;
     use phoenix_api::gateway::GatewayEvent;
     use serde_json::{Value, json};
