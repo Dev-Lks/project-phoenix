@@ -45,6 +45,8 @@ pub const TRAIT_IS_LIVE: u64 = 3;
 pub const TRAIT_RESURRECTED: u64 = 5;
 pub const TRAIT_STREAK: u64 = 8;
 pub const TRAIT_TRENDING: u64 = 9;
+pub const TRAIT_AGGREGATE_COUNT: u64 = 12;
+pub const CONTENT_TOP_ARTIST: u64 = 6;
 pub const CONTENT_PLAYED_GAME: u64 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -61,6 +63,9 @@ pub struct InventoryEntry {
     pub live: bool,
     pub started_at: Option<String>,
     pub expires_at: Option<String>,
+    pub artist_name: Option<String>,
+    pub media_image: Option<String>,
+    pub aggregate_count: Option<u64>,
 }
 
 fn id_of(v: &Value) -> Option<u64> {
@@ -93,6 +98,9 @@ pub fn parse_inventory(v: &Value) -> Vec<InventoryEntry> {
                 live: tr(TRAIT_IS_LIVE).and_then(|t| t.get("is_live")?.as_bool()).unwrap_or(false),
                 started_at: e.get("started_at").and_then(Value::as_str).map(str::to_owned),
                 expires_at: e.get("expires_at").and_then(Value::as_str).map(str::to_owned),
+                artist_name: extra.and_then(|x| x.get("artist")?.get("name")?.as_str()).map(str::to_owned),
+                media_image: extra.and_then(|x| x.get("media")?.get("image_url")?.as_str()).map(str::to_owned),
+                aggregate_count: tr(TRAIT_AGGREGATE_COUNT).and_then(|t| t.get("count")?.as_u64()),
             })
         })
         .collect()
@@ -148,6 +156,18 @@ mod tests {
         assert!(e[0].live);
         assert_eq!(e[0].started_at.as_deref(), Some("2026-11-24T13:28:52.309000+00:00"));
         assert_eq!(e[0].expires_at.as_deref(), Some("2026-11-24T14:03:52.308170+00:00"));
+    }
+
+    #[test]
+    fn parses_top_artist() {
+        let v = serde_json::json!({"entries": [{"id": "3", "author_id": "42", "content_type": 6,
+            "extra": {"artist": {"name": "grindgwap", "external_id": "x"}, "media": {"image_url": "https://i.scdn.co/image/a"}},
+            "traits": [{"type": 12, "count": 3}]}]});
+        let e = parse_inventory(&v);
+        assert_eq!(e[0].content_type, CONTENT_TOP_ARTIST);
+        assert_eq!(e[0].artist_name.as_deref(), Some("grindgwap"));
+        assert_eq!(e[0].media_image.as_deref(), Some("https://i.scdn.co/image/a"));
+        assert_eq!(e[0].aggregate_count, Some(3));
     }
 
     #[test]

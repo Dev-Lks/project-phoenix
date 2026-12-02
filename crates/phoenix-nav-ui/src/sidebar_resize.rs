@@ -30,6 +30,7 @@ fn load() -> f32 {
     std::env::var("PHX_SIDEBAR_W")
         .ok()
         .and_then(|v| v.trim().parse::<f32>().ok())
+        .map(|w| w - m::sidebar_extra_w())
         .or_else(|| std::fs::read_to_string(path()?).ok()?.trim().parse().ok())
         .map(clamp)
         .unwrap_or(m::SIDEBAR_W)

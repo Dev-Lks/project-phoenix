@@ -204,6 +204,7 @@ pub const MAP: &[(&str, &[&str])] = &[
     ("tv", &["TvIcon"]),
     ("more-horizontal", &["MoreHorizontalIcon"]),
     ("medal", &["NewUserSimpleIcon", "MedalIcon"]),
+    ("trophy", &["TrophyIcon"]),
     ("streak", &["FlashIcon", "LightningIcon", "BoltIcon", "FireIcon"]),
     ("fire", &["FireIcon"]),
     ("blur", &["BlurBackgroundIcon"]),

@@ -197,6 +197,7 @@ pub struct InventoryEntry {
     pub live: bool,
     pub started_ms: Option<i64>,
     pub expires_ms: Option<i64>,
+    pub count: Option<u64>,
 }
 
 #[derive(Clone, Debug)]

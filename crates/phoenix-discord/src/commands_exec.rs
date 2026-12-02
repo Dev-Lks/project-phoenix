@@ -186,16 +186,17 @@ pub async fn request_with(allowed: bool, rest: RestClient, req: ParityRequest, e
                     id: phoenix_model::Id(x.id),
                     author: phoenix_model::Id(x.author_id),
                     app: x.application_id.map(phoenix_model::Id),
-                    game: x.game_name,
+                    game: x.game_name.or(x.artist_name),
                     content_type: x.content_type,
                     first_time: x.first_time,
                     resurrected: x.resurrected,
                     trending: x.trending,
                     streak_days: x.streak_days,
-                    icon: None,
+                    icon: x.media_image.map(Into::into),
                     live: x.live,
                     started_ms: x.started_at.as_deref().and_then(iso_ms),
                     expires_ms: x.expires_at.as_deref().and_then(iso_ms),
+                    count: x.aggregate_count,
                 })
                 .collect();
             let mut ids: Vec<u64> = out.iter().filter_map(|x| x.app.map(|a| a.0)).collect();

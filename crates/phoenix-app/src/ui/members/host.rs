@@ -56,7 +56,7 @@ impl MembersHost for PhoenixApp {
         let mut unknown: Vec<Id> = Vec::new();
         let mut out = Vec::new();
         for e in crate::ui::activity_traits::entries() {
-            if !matches!(e.content_type, 1 | 8) || e.game.is_none() {
+            if !matches!(e.content_type, 1 | 6 | 8) || e.game.is_none() {
                 continue;
             }
             if !is_member(e.author) {

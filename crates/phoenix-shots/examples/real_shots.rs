@@ -965,6 +965,17 @@ fn main() -> anyhow::Result<()> {
     .split(',')
     .filter_map(|s| s.trim().parse().ok())
     .collect();
+    let categories: Vec<(u64, bool)> = env_or_cdp(
+        "PHX_CATEGORIES",
+        "[...document.querySelectorAll('#channels [aria-expanded]')].map(e=>{const i=(e.closest('[data-list-item-id]')?.getAttribute('data-list-item-id')||'').replace(/\\D/g,'');return i?i+':'+(e.getAttribute('aria-expanded')==='false'?1:0):''}).filter(Boolean).join(',')",
+    )
+    .unwrap_or_default()
+    .split(',')
+    .filter_map(|s| {
+        let (id, c) = s.trim().split_once(':')?;
+        Some((id.parse().ok()?, c == "1"))
+    })
+    .collect();
     let in_voice = env_or_cdp("PHX_IN_VOICE", "(!!document.querySelector('[class*=rtcConnectionStatus_]'))+''").as_deref()
         == Some("true");
     let show_members = env_or_cdp("PHX_MEMBERS", "(!!document.querySelector('[class*=membersWrap_]'))+''").as_deref() != Some("false");
@@ -1137,6 +1148,16 @@ fn main() -> anyhow::Result<()> {
             app.vc.deafened = self_deaf;
             app.nav.expanded_folders.clear();
             app.nav.expanded_folders.extend(open_folders.iter().copied());
+            for &(cat, collapsed) in &categories {
+                if collapsed {
+                    app.side.collapsed.insert(phoenix_app::model::Id(cat));
+                } else {
+                    app.side.collapsed.remove(&phoenix_app::model::Id(cat));
+                }
+            }
+            if !categories.is_empty() {
+                app.rebuild_sidebar();
+            }
             if let Some(only) = std::env::var("PHX_ONLY_GUILD").ok().and_then(|v| parse_id(&v)) {
                 app.guilds.retain(|g| g.id == only);
                 app.nav.folders.clear();
