@@ -449,6 +449,14 @@ impl MockBackend {
             {
                 m.content = format!("come hang out https://discord.gg/{DEMO_INVITE}").into();
             }
+            if let Some(guild) = inner.channels.iter().find(|c| c.id == channel && c.name.as_ref() == "general").and_then(|c| c.guild)
+                && h.len() > 10
+            {
+                let target = h[h.len() - 10].id;
+                let at = h.len() - 2;
+                h[at].content = format!("see the message above https://discord.com/channels/{}/{}/{}", guild.0, channel.0, target.0).into();
+                h[at].embeds.clear();
+            }
             inner.history.insert(channel, h);
         }
         &inner.history[&channel]
