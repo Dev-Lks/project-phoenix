@@ -180,7 +180,7 @@ pub fn friend_action_items(app: &PhoenixApp, e: &Entity<PhoenixApp>, uid: Id) ->
     let e = e.clone();
     match rel {
         Some(RelationshipKind::Friend) => vec![MenuItem::action(crate::t!("menu.remove_friend"), None, move |_, _, cx: &mut gpui::App| {
-            e.update(cx, |a, cx| a.confirm_remove_friend(uid, cx))
+            e.update(cx, |a, cx| phoenix_menus_ui::host::MenusHost::confirm_remove_friend(a, uid, cx))
         })],
         Some(RelationshipKind::Incoming) => vec![MenuItem::action(crate::t!("ptb.accept_request"), None, move |_, _, cx: &mut gpui::App| {
             e.update(cx, |a, cx| a.friend_menu_action(uid, cx))

@@ -3,11 +3,20 @@ use phoenix_host::AppHost;
 use phoenix_model::Id;
 use phoenix_ui_kit::context_menu::MenuItem;
 
-pub trait MenusHost: AppHost + phoenix_host::SharedHost {
-    fn copy_image(&mut self, url: SharedString, cx: &mut Context<Self>);
-    fn save_image(&mut self, url: SharedString, cx: &mut Context<Self>);
-    fn save_file_as(&mut self, url: SharedString, name: String, cx: &mut Context<Self>);
-    fn confirm_remove_friend(&mut self, user: Id, cx: &mut Context<Self>);
+pub trait MenusHost: AppHost + phoenix_host::SharedHost + phoenix_modals_ui::form::FormHost + phoenix_modals_ui::host::ModalsHost {
+    fn copy_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
+        crate::extra_state::copy_image(url, cx);
+    }
+    fn save_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
+        let name = crate::links::file_name(&url);
+        crate::extra_state::save_file_as(url, name, cx);
+    }
+    fn save_file_as(&mut self, url: SharedString, name: String, cx: &mut Context<Self>) {
+        crate::extra_state::save_file_as(url, name, cx);
+    }
+    fn confirm_remove_friend(&mut self, user: Id, cx: &mut Context<Self>) {
+        crate::extra_state::confirm_relationship(self, user, false, cx);
+    }
     fn open_role_settings(&mut self, guild: Id, role: u64, cx: &mut Context<Self>);
     fn open_gdm_cleanup(&mut self, cx: &mut Context<Self>);
     fn open_changelog(&mut self, cx: &mut Context<Self>);

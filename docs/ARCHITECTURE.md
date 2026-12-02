@@ -869,6 +869,7 @@ About 2,171 lines.
 - `items.rs`, `links.rs`, `textarea.rs`, `announce.rs`: menu item helpers, link parsing, textarea menu layout, announcement options.
 - `extra.rs`: profile overflow, mod view roles, soundboard sound, boost goal and wishlist menus, generic over `MenusHost`.
 - `extra_view.rs`: textarea and spellcheck menu, search result menu, quest menus and security key menu, generic over `ExtraMenusHost: MenusHost`.
+- `extra_state.rs`: open state and `Target` of the extra menus, anchored placement, relationship and security key confirmations, image copy and save-as downloads (default methods of `MenusHost` and `ExtraMenusHost`).
 - `nav_view.rs`: nav menu target and open state, bell toggles, mute and notification level items, forum post and server flag checks, generic over `NavMenusHost`.
 - `nav_build.rs`: full nav context menus (channel, DM, category, server, folder, bells, voice header) and the server dropdown, generic over `NavBuildHost` (on top of `NavMenusHost`, `MenusHost` and `NavAccess`).
 - Tags, activity summaries, group titles and row dimming live in `phoenix-members-ui`.

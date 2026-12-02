@@ -146,7 +146,7 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
                 let u = url.clone();
                 ee.update(cx, |a, cx| {
                     a.chat.menu = None;
-                    a.save_image(u, cx)
+                    phoenix_menus_ui::host::MenusHost::save_image(a, u, cx)
                 })
             })
         });

@@ -15,7 +15,7 @@ impl SharedHost for PhoenixApp {
     }
 
     fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::confirm_block(self, user, cx);
+        phoenix_menus_ui::extra_state::confirm_relationship(self, user, true, cx);
     }
 
     fn insert_mention(&mut self, raw: String, window: &mut Window, cx: &mut Context<Self>) {

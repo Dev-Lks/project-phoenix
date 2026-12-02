@@ -648,22 +648,6 @@ impl AppHost for PhoenixApp {
 }
 
 impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
-    fn copy_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
-        PhoenixApp::copy_image(self, url, cx);
-    }
-
-    fn save_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
-        PhoenixApp::save_image(self, url, cx);
-    }
-
-    fn save_file_as(&mut self, url: SharedString, name: String, cx: &mut Context<Self>) {
-        PhoenixApp::save_file_as(self, url, name, cx);
-    }
-
-    fn confirm_remove_friend(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::confirm_remove_friend(self, user, cx);
-    }
-
     fn open_role_settings(&mut self, guild: Id, role: u64, cx: &mut Context<Self>) {
         PhoenixApp::open_role_settings(self, guild, role, cx);
     }

@@ -121,13 +121,13 @@ impl phoenix_chat_ui::intro::IntroHost for PhoenixApp {
     }
     fn intro_toggle_friend(&mut self, user: Id, is_friend: bool, cx: &mut Context<Self>) {
         if is_friend {
-            self.confirm_remove_friend(user, cx)
+            phoenix_menus_ui::host::MenusHost::confirm_remove_friend(self, user, cx)
         } else {
             self.relationship_action(user, crate::ui::home::data::RelAction::Accept, cx)
         }
     }
     fn intro_block(&mut self, user: Id, cx: &mut Context<Self>) {
-        self.confirm_block(user, cx)
+        phoenix_host::SharedHost::confirm_block(self, user, cx)
     }
 }
 

@@ -1,15 +1,8 @@
-use std::{cell::RefCell, rc::Rc};
+use std::rc::Rc;
 
-use gpui::{AnyElement, ClipboardEntry, ClipboardItem, Context, Image, Pixels, Point, SharedString, Window};
+use gpui::{AnyElement, Context};
 
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    ui::{
-        context_menu::{self, MenuItem},
-        home::data::RelAction,
-    },
-};
+use crate::{app::PhoenixApp, model::Id, ui::context_menu::MenuItem};
 
 pub use phoenix_menus_ui::{
     extra::{boost_bar_items, mod_view_role_items, profile_items, sound_items, wishlist_add_items, wishlist_more_items},
@@ -22,66 +15,11 @@ pub use phoenix_menus_ui::{
         sized, spellcheck_article_url, wishlist_article_url,
     },
     textarea::{SpellMenu, SpellTarget, TextareaEntry, textarea_layout},
-    extra_view::{ExtraMenusHost, search_result_items, security_key_items, spell_target, spellcheck_on, textarea_items},
+    extra_view::{Area, ExtraMenusHost, search_result_items, security_key_items, spell_target, spellcheck_on, textarea_items},
+    extra_state::{Target, close, open, open_textarea, opened},
 };
 
-type Area = gpui::Entity<gpui_component::input::TextareaState>;
-
-pub fn open_textarea(area: &Area, window: &mut Window) {
-    open(Target::Textarea, window.mouse_position(), window);
-    phoenix_menus_ui::extra_view::set_textarea(Some(area));
-}
-
 type Ent = gpui::Entity<PhoenixApp>;
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Target {
-    Textarea,
-    FriendRow(Id),
-    ProfileOverflow { user: Id, guild: Option<Id> },
-    ShopLook(Id),
-    FriendActions(Id),
-    EditProfile(Id),
-    Viewer,
-    SettingsMore,
-    DmMore,
-    Image(SharedString),
-    WishlistAdd,
-    WishlistMore(Option<String>),
-    AnnouncementSend { channel: Id, can_thread: bool },
-    ModViewRoles { user: Id, guild: Id },
-    QuestMore(Box<crate::ui::quests_page::Quest>),
-    QuestBarMore(Box<crate::ui::quests_page::Quest>),
-    SecurityKey { id: String, name: SharedString, last: bool },
-    BoostBar(Id),
-    Role { guild: Id, role: u64 },
-    ChannelMention(Id),
-    AttachmentLink { url: SharedString, name: SharedString },
-    PipSwitch { channel: Id, shown: Id },
-    Sound { id: Id, guild: Option<Id> },
-    SoundboardVolume(Option<Id>),
-    RoleMention { guild: Id, role: u64 },
-    ProfileRole(Id),
-    SearchResult { channel: Id, msg: Id, author: Id, pinned: bool, kind: u8, link: Option<SharedString> },
-}
-
-thread_local! {
-    static OPEN: RefCell<Option<(Target, Point<Pixels>)>> = const { RefCell::new(None) };
-}
-
-pub fn open(target: Target, pos: Point<Pixels>, window: &mut Window) {
-    phoenix_menus_ui::extra_view::set_textarea(None);
-    OPEN.with(|o| *o.borrow_mut() = Some((target, pos)));
-    window.refresh();
-}
-
-pub fn opened() -> Option<Target> {
-    OPEN.with(|o| o.borrow().as_ref().map(|(t, _)| t.clone()))
-}
-
-pub fn close() {
-    OPEN.with(|o| *o.borrow_mut() = None);
-}
 
 thread_local! {
     static SB_VOLUME_DRAG: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
@@ -136,7 +74,7 @@ pub fn soundboard_volume_items(app: &PhoenixApp, e: &Ent, guild: Option<Id>, cx:
 }
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let (target, pos) = OPEN.with(|o| o.borrow().clone())?;
+    let (target, pos) = phoenix_menus_ui::extra_state::current()?;
     let e = cx.entity();
     let items = match &target {
         Target::Textarea => textarea_items(app, &e, cx),
@@ -147,11 +85,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         }
         Target::ShopLook(u) => {
             crate::ui::shop_look::prefetch(app, *u, cx);
-            let items = crate::ui::shop_look::button_items(app, &e, *u);
-            if items.is_empty() {
-                return None;
-            }
-            items
+            crate::ui::shop_look::button_items(app, &e, *u)
         }
         Target::FriendActions(u) => crate::ui::profile_toolbar::friend_action_items(app, &e, *u),
         Target::EditProfile(g) => crate::ui::profile_toolbar::edit_profile_items(&e, *g),
@@ -175,55 +109,21 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         }
         Target::Sound { id, guild } => sound_items(app, &e, *id, *guild),
         Target::SoundboardVolume(guild) => soundboard_volume_items(app, &e, *guild, cx),
-        Target::PipSwitch { channel, shown } => crate::ui::pip::watched_streams(app, *channel)
-            .into_iter()
-            .filter(|u| u != shown)
-            .map(|u| {
-                let name = app.users.get(&u).map(|x| x.display_name.to_string()).unwrap_or_default();
-                MenuItem::action(crate::t!("pip.switch_stream", username = name), None, move |_, w, _| {
-                    crate::ui::pip::prefer_stream(u);
-                    w.refresh();
-                })
-            })
-            .collect(),
+        Target::PipSwitch { channel, shown } => phoenix_menus_ui::extra_state::pip_items(
+            crate::ui::pip::watched_streams(app, *channel)
+                .into_iter()
+                .filter(|u| u != shown)
+                .map(|u| (u, app.users.get(&u).map(|x| x.display_name.to_string()).unwrap_or_default()))
+                .collect(),
+            crate::ui::pip::prefer_stream,
+        ),
         Target::AttachmentLink { url, name } => attachment_link_items(url, name),
         Target::ChannelMention(ch) => channel_mention_items(app, &e, *ch),
         Target::RoleMention { guild, role } => role_mention_items(app, &e, *guild, *role),
         Target::ProfileRole(role) => profile_role_items(role.0),
-        Target::Role { guild, role } => {
-            let items = crate::ui::modals::server_settings::roles::menu_items(app, &e, *guild, *role);
-            if items.is_empty() {
-                return None;
-            }
-            items
-        }
+        Target::Role { guild, role } => crate::ui::modals::server_settings::roles::menu_items(app, &e, *guild, *role),
     };
-    if items.is_empty() {
-        return None;
-    }
-    let dismiss: context_menu::Dismiss = Rc::new(|w, _| {
-        close();
-        w.refresh();
-    });
-    if target == Target::DmMore {
-        return Some(context_menu::render_anchored(pos, gpui::Anchor::TopLeft, items, dismiss));
-    }
-    if matches!(target, Target::WishlistAdd | Target::WishlistMore(_)) {
-        return Some(context_menu::render_anchored(pos, gpui::Anchor::TopRight, items, dismiss));
-    }
-    if matches!(target, Target::AnnouncementSend { .. }) {
-        return Some(context_menu::render_anchored(pos, gpui::Anchor::BottomRight, items, dismiss));
-    }
-    if target == Target::SettingsMore {
-        return Some(context_menu::render_anchored(pos, gpui::Anchor::BottomCenter, items, dismiss));
-    }
-    if matches!(target, Target::SecurityKey { .. }) {
-        return Some(context_menu::render_anchored(pos, gpui::Anchor::TopRight, items, dismiss));
-    }
-    if matches!(target, Target::Role { .. }) {
-        return Some(context_menu::render_anchored_at(pos, gpui::Anchor::TopLeft, items, dismiss, 24));
-    }
-    Some(context_menu::render(pos, items, dismiss))
+    phoenix_menus_ui::extra_state::place(&target, pos, items)
 }
 
 impl PhoenixApp {
@@ -236,94 +136,6 @@ impl PhoenixApp {
                     a.parity_toast(crate::t!("acct.blocked"), cx);
                 }
             });
-        })
-        .detach();
-    }
-
-    pub fn confirm_remove_friend(&mut self, user: Id, cx: &mut Context<Self>) {
-        let name = self.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
-        crate::actions::open_modal(
-            crate::ui::modals::Modal::Form(crate::ui::modals::Form {
-                title: crate::t!("friends.remove_title", name = name.clone()),
-                subtitle: Some(crate::t!("friends.remove_body", name = name)),
-                fields: Vec::new(),
-                choices: Vec::new(),
-                choice: None,
-                check: None,
-                submit: crate::t!("menu.remove_friend"),
-                danger: true,
-                on_submit: Rc::new(move |a, _, _, cx| a.relationship_action(user, RelAction::Remove, cx)),
-                preview: None,
-                width: 400.,
-            }),
-            None,
-        );
-        cx.notify();
-    }
-
-    pub fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>) {
-        let name = self.users.get(&user).map(|u| u.display_name.to_string()).unwrap_or_default();
-        crate::actions::open_modal(
-            crate::ui::modals::Modal::Form(crate::ui::modals::Form {
-                title: crate::t!("block.title", name = name.clone()),
-                subtitle: Some(crate::t!("block.body", name = name)),
-                fields: Vec::new(),
-                choices: Vec::new(),
-                choice: None,
-                check: None,
-                submit: crate::t!("menu.block"),
-                danger: true,
-                on_submit: Rc::new(move |a, _, _, cx| a.relationship_action(user, RelAction::Block, cx)),
-                preview: None,
-                width: 400.,
-            }),
-            None,
-        );
-        cx.notify();
-    }
-
-    pub fn copy_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
-        let http = cx.http_client();
-        cx.spawn(async move |this, cx| {
-            use futures::AsyncReadExt;
-            let mut bytes = Vec::new();
-            let ok = match http.get(&url, Default::default(), true).await {
-                Ok(mut r) => r.status().is_success() && r.body_mut().read_to_end(&mut bytes).await.is_ok(),
-                Err(_) => false,
-            };
-            let png = if ok { cx.background_executor().spawn(async move { to_png(&bytes) }).await } else { None };
-            let _ = this.update(cx, |a, cx| match png {
-                Some(png) => {
-                    cx.write_to_clipboard(ClipboardItem { entries: vec![ClipboardEntry::Image(Image::from_bytes(gpui::ImageFormat::Png, png))] });
-                    a.parity_toast(crate::t!("viewer.image_copied"), cx);
-                }
-                None => a.parity_toast(crate::t!("viewer.image_copy_failed"), cx),
-            });
-        })
-        .detach();
-    }
-
-    pub fn save_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
-        let name = file_name(&url);
-        self.save_file_as(url, name, cx);
-    }
-
-    pub fn save_file_as(&mut self, url: SharedString, name: String, cx: &mut Context<Self>) {
-        let dir = dirs_download();
-        let rx = cx.prompt_for_new_path(&dir, Some(&name));
-        let http = cx.http_client();
-        cx.spawn(async move |this, cx| {
-            use futures::AsyncReadExt;
-            let Ok(Ok(Some(path))) = rx.await else { return };
-            let mut bytes = Vec::new();
-            let ok = match http.get(&url, Default::default(), true).await {
-                Ok(mut r) => r.status().is_success() && r.body_mut().read_to_end(&mut bytes).await.is_ok(),
-                Err(_) => false,
-            };
-            let written = ok && cx.background_executor().spawn(async move { std::fs::write(path, bytes).is_ok() }).await;
-            if !written {
-                let _ = this.update(cx, |a, cx| a.parity_toast(crate::t!("viewer.save_failed"), cx));
-            }
         })
         .detach();
     }
@@ -365,71 +177,7 @@ impl ExtraMenusHost for PhoenixApp {
         self.request_delete(channel, msg, skip, cx)
     }
 
-    fn hide_quest_bar(&mut self, quest: u64, cx: &mut Context<Self>) {
-        self.blocked_write(crate::actions::guard::GuardedWrite::quest_dismiss(quest, crate::ui::quest_bar::QUEST_BAR_V2), cx)
-    }
-
     fn open_quest_why(&mut self, quest: crate::ui::quests_page::Quest, cx: &mut Context<Self>) {
         self.open_quest_disclosure(quest, cx)
     }
-
-    fn rename_security_key(&mut self, id: String, name: SharedString, w: &mut Window, cx: &mut Context<Self>) {
-        crate::actions::open_modal(
-            crate::ui::modals::Modal::Form(crate::ui::modals::Form {
-                title: crate::t!("settings.mfa.key_rename_title"),
-                subtitle: None,
-                fields: vec![crate::ui::modals::Field::new(crate::t!("settings.mfa.key_rename_label"), name, "").max_len(32)],
-                choices: Vec::new(),
-                choice: None,
-                check: None,
-                submit: crate::t!("settings.mfa.key_rename_done"),
-                danger: false,
-                on_submit: Rc::new(move |a, v, _, cx| {
-                    let n = v.first().map(|s| s.trim().to_owned()).unwrap_or_default();
-                    if (1..=32).contains(&n.chars().count()) {
-                        a.blocked_write(crate::actions::guard::GuardedWrite::rename_webauthn(&id, &n), cx);
-                    }
-                }),
-                preview: None,
-                width: 440.,
-            }),
-            Some(w),
-        );
-        cx.notify();
-    }
-
-    fn delete_security_key(&mut self, id: String, last: bool, w: &mut Window, cx: &mut Context<Self>) {
-        if !last {
-            self.blocked_write(crate::actions::guard::GuardedWrite::delete_webauthn(&id), cx);
-            return;
-        }
-        crate::actions::open_modal(
-            crate::ui::modals::Modal::Form(crate::ui::modals::Form {
-                title: crate::t!("settings.mfa.key_last_title"),
-                subtitle: Some(crate::t!("settings.mfa.key_last_body")),
-                fields: Vec::new(),
-                choices: Vec::new(),
-                choice: None,
-                check: None,
-                submit: crate::t!("common.delete"),
-                danger: true,
-                on_submit: Rc::new(move |a, _, _, cx| a.blocked_write(crate::actions::guard::GuardedWrite::delete_webauthn(&id), cx)),
-                preview: None,
-                width: 440.,
-            }),
-            Some(w),
-        );
-        cx.notify();
-    }
-}
-
-fn to_png(bytes: &[u8]) -> Option<Vec<u8>> {
-    let img = image::load_from_memory(bytes).ok()?;
-    let mut out = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut out, image::ImageFormat::Png).ok()?;
-    Some(out.into_inner())
-}
-
-fn dirs_download() -> std::path::PathBuf {
-    crate::paths::downloads_dir()
 }
