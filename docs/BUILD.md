@@ -51,3 +51,46 @@ Sandbox mode: it is on by default in `cargo test` (`cfg(test)` in both crates, a
 - in tests, `PHOENIX_LOCALE` is ignored: the interface stays in English.
 
 Outside this mode the app behaves the same. One difference: a relative or empty `XDG_CONFIG_HOME`/`XDG_CACHE_HOME` is now ignored, as the XDG spec requires (it used to create files relative to the current folder).
+
+## Shared compiler cache across worktrees (2026-12-02)
+
+Every agent has its own worktree, so the same crate used to be compiled again for each path.
+The local check (`phoenix-check`, outside the repo) and the integrator now compile through
+[sccache](https://github.com/mozilla/sccache) 0.20.1 (official musl binary, sha256 checked).
+
+- Cache: `/opt/phx-slots/sccache` (ext4 on `/`), capped at 3 GiB. A full `phoenix-chat-ui`
+  dependency graph takes about 180 MiB, because check and clippy only store `.rmeta` files.
+- `SCCACHE_BASEDIRS` lists every worktree, so paths are hashed relative to the worktree root.
+  Without it, the hit rate between two worktrees is 0 %. With it, the same crate hits.
+  The server reads this variable at startup. `phoenix-sccache` restarts it when a check runs
+  from a worktree it does not know yet.
+- Two servers share the cache: agent checks use port 4226, run as the `phx-sccache-agents`
+  unit in `phoenix-agents.slice` (idle CPU and IO, so its rustc processes stay under the
+  agents' quota), and the integrator uses port 4227, inside its own service cgroup.
+- Agent checks use the integrator's settings (`CARGO_PROFILE_DEV_DEBUG=0`,
+  `CARGO_PROFILE_TEST_DEBUG=0`, mold linker), so their artifacts hash the same way.
+- `CARGO_INCREMENTAL=0` is required (sccache does not cache incremental builds).
+  mold only links, so it does not affect the cache. Build scripts and binaries are linked and
+  are not cached.
+- The blanket `touch` of every `lib.rs` is gone. The slot records the git tree id of each
+  crate (`.crate-trees`, uncommitted changes included). Only the crates whose content changed
+  since the slot's last build are touched. Unchanged crates stay fresh, so cargo does not
+  even call rustc for them.
+
+Measurement, `phoenix-check cargo clippy -p phoenix-chat-ui -- -D warnings`, alternating
+between two worktrees at the same commit:
+
+| Run | Before | After |
+| --- | --- | --- |
+| Other worktree, warm slot | 50 to 73 s (23 crates re-checked) | 11 s (0 rustc calls) |
+| Cold slot, warm cache | full rebuild (17 min cold) | 674 of 674 hits (100 %) |
+
+The first run after the switch is cold (1043 s, 674 misses) because the profile settings changed.
+
+`clippy --all-targets -p phoenix-chat-ui` alone fails with missing `gpui::TestAppContext`: the
+`test-support` feature only comes from feature unification with other crates. Add it to
+that crate's gpui dev-dependency, or pass the dependent crates as well.
+
+Not adopted: line-tables-only debug info (debug is already 0 for checks), split-debuginfo, and
+codegen-units (no codegen in check or clippy). Reading the integrator's target and
+cargo-hakari were not needed: the shared cache already covers third-party crates.
