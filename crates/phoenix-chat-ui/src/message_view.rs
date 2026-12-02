@@ -34,7 +34,9 @@ pub trait ChatViewHost: ChatHeaderHost + ComponentsHost + InviteHost + AppHost<C
     fn mv_top_row_probe() -> AnyElement;
     fn mv_system(&self, entity: &Entity<Self>, msg: &Message, r: &RenderedMessage) -> Option<AnyElement>;
     fn mv_system_hidden(&self, msg: &Message) -> bool;
-    fn mv_new_divider(before_group: bool) -> AnyElement;
+    fn mv_new_divider(before_group: bool) -> AnyElement {
+        crate::rich_emoji::new_divider(before_group)
+    }
     fn mv_ui_font() -> &'static str;
     fn mv_hides_simple_embed_content(content: &str, embeds: &[Embed]) -> bool {
         phoenix_text::simple_embed::hides_simple_embed_content(content, embeds)
@@ -61,7 +63,9 @@ pub trait ChatViewHost: ChatHeaderHost + ComponentsHost + InviteHost + AppHost<C
     fn mv_open_author(entity: &Entity<Self>, msg: &Message) -> ClickFn;
     fn mv_open_author_menu(entity: &Entity<Self>, msg: &Message) -> MouseFn;
     fn mv_on_right_click(entity: &Entity<Self>, msg: &Message) -> MouseFn;
-    fn mv_hovered(key: u64) -> bool;
+    fn mv_hovered(key: u64) -> bool {
+        phoenix_ui_kit::deco::hovered(key)
+    }
     fn mv_plays(key: u64) -> bool;
     fn mv_deco_src(deco: &SharedString, key: u64) -> SharedString;
     fn mv_focused() -> Option<Id>;
@@ -73,7 +77,9 @@ pub trait ChatViewHost: ChatHeaderHost + ComponentsHost + InviteHost + AppHost<C
     fn mv_is_new_member(&self, user: Id) -> bool;
     fn mv_is_op(&self, channel: Id, user: Id) -> bool;
     fn mv_op_tag() -> AnyElement;
-    fn mv_thread_spine(top: f32) -> Div;
+    fn mv_thread_spine(top: f32) -> Div {
+        crate::row::thread_spine(top)
+    }
     fn mv_toolbar(&self, entity: &Entity<Self>, msg: &Message, shift: bool) -> AnyElement;
     fn mv_a11y_on() -> bool {
         phoenix_ui_kit::a11y::on()

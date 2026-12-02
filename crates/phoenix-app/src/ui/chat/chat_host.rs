@@ -4,7 +4,6 @@ use std::ops::Range;
 use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, Pixels, Point, SharedString, Window};
 use phoenix_api::rest::frecency::NewFavoriteGif;
 use phoenix_chat_ui::host::ChatHost;
-use phoenix_chat_ui::panels::MenuItemTarget;
 
 use super::{message_ext, gif_favorite, media_actions, mention, mosaic, panels, plaintext, sticker_popout};
 use crate::app::PhoenixApp;
@@ -24,9 +23,6 @@ impl ChatHost for PhoenixApp {
     fn parse_embed_blocks(&self, src: &str) -> Vec<RBlock> {
         let parsed = crate::markdown::parse_emoji_links(src, &self.resolver());
         crate::richtext::render_blocks(&parsed, &|_| true, c(Palette::TEXT_NORMAL))
-    }
-    fn format_time_full(ts: i64) -> SharedString {
-        crate::app::format_time_full(ts)
     }
     fn open_link(&mut self, shown: &str, url: &str, window: &mut Window, cx: &mut Context<Self>) {
         crate::ui::modals::leave_link::click(self, shown, url, window, cx)
@@ -69,17 +65,8 @@ impl ChatHost for PhoenixApp {
     fn reveal_spoiler(&mut self, msg: Id, spoiler: usize, cx: &mut Context<Self>) {
         PhoenixApp::reveal_spoiler(self, msg, spoiler, cx)
     }
-    fn inline_attachments() -> bool {
-        crate::ui::settings::effects::inline_attachments()
-    }
     fn sticker_wrap(entity: &Entity<Self>, key: SharedString, id: u64, name: SharedString, format: StickerFormat, el: AnyElement) -> AnyElement {
         sticker_popout::wrap(entity, key, id, name, format, el)
-    }
-    fn set_menu_item(t: MenuItemTarget) {
-        panels::set_menu_item(t)
-    }
-    fn set_menu_media(url: SharedString) {
-        panels::set_menu_media(url)
     }
     fn text_preview(a: &Attachment, cx: &App) -> Option<AnyElement> {
         plaintext::render(a, cx)
@@ -231,9 +218,6 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     fn mv_system_hidden(&self, msg: &crate::model::Message) -> bool {
         super::system::hidden(self, msg)
     }
-    fn mv_new_divider(before_group: bool) -> AnyElement {
-        message_ext::new_divider(before_group)
-    }
     fn mv_ui_font() -> &'static str {
         crate::theme::FONT_UI()
     }
@@ -303,9 +287,6 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     fn mv_on_right_click(entity: &Entity<Self>, msg: &crate::model::Message) -> phoenix_chat_ui::message_view::MouseFn {
         Box::new(message_ext::on_right_click(entity, msg))
     }
-    fn mv_hovered(key: u64) -> bool {
-        crate::ui::avatar_deco::hovered(key)
-    }
     fn mv_plays(key: u64) -> bool {
         crate::ui::avatar_deco::plays(key)
     }
@@ -338,9 +319,6 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     }
     fn mv_op_tag() -> AnyElement {
         gpui::IntoElement::into_any_element(crate::ui::forum::op_tag())
-    }
-    fn mv_thread_spine(top: f32) -> gpui::Div {
-        message_ext::thread_spine(top)
     }
     fn mv_toolbar(&self, entity: &Entity<Self>, msg: &crate::model::Message, shift: bool) -> AnyElement {
         message_ext::toolbar(self, entity, msg, shift)

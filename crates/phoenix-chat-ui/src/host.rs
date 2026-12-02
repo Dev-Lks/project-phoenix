@@ -14,7 +14,9 @@ pub trait ChatHost: AppHost + crate::mosaic::MosaicHost {
     fn mono_font() -> &'static str;
     fn inline_rich(&self, src: &str, base: Hsla, links: bool, weight: FontWeight) -> RichText;
     fn parse_embed_blocks(&self, src: &str) -> Vec<RBlock>;
-    fn format_time_full(ts: i64) -> SharedString;
+    fn format_time_full(ts: i64) -> SharedString {
+        phoenix_i18n::stamps::format_time_full(ts)
+    }
     fn open_link(&mut self, shown: &str, url: &str, window: &mut Window, cx: &mut Context<Self>);
     fn link_tip(entity: &Entity<Self>, label: &str, url: &str, cx: &App) -> SharedString;
 
@@ -44,10 +46,16 @@ pub trait ChatHost: AppHost + crate::mosaic::MosaicHost {
         crate::mention::leave_guard(id, msg, bi, seed, scope, child)
     }
 
-    fn inline_attachments() -> bool;
+    fn inline_attachments() -> bool {
+        phoenix_base::prefs::inline_attachments()
+    }
     fn sticker_wrap(entity: &Entity<Self>, key: SharedString, id: u64, name: SharedString, format: StickerFormat, el: AnyElement) -> AnyElement;
-    fn set_menu_item(t: MenuItemTarget);
-    fn set_menu_media(url: SharedString);
+    fn set_menu_item(t: MenuItemTarget) {
+        crate::menu_targets::set_menu_item(t)
+    }
+    fn set_menu_media(url: SharedString) {
+        crate::menu_targets::set_menu_media(url)
+    }
     fn text_previewable(name: &str) -> bool {
         phoenix_text::plaintext::previewable(name)
     }
