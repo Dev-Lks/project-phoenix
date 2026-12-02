@@ -468,7 +468,7 @@ pub fn panel(id: &'static str, items: Vec<MenuItem>, dismiss: Dismiss) -> gpui::
     panel_at(id, id, 0, items, dismiss)
 }
 
-fn row(id: (&'static str, usize), label: Option<SharedString>, lit: bool, danger: bool) -> gpui::Stateful<gpui::Div> {
+fn row(depth: u8, id: (&'static str, usize), label: Option<SharedString>, lit: bool, danger: bool) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex_none()
@@ -486,7 +486,7 @@ fn row(id: (&'static str, usize), label: Option<SharedString>, lit: bool, danger
             d.bg(c(tok(if danger { idx::BACKGROUND_FEEDBACK_MOD_CRITICAL } else { idx::INTERACTIVE_BACKGROUND_HOVER })))
         })
         .node("menuitem", move || {
-            let tag = format!("menu-item-{}-{}", id.0, id.1);
+            let tag = if depth == 0 { format!("menu-item-{}-{}", id.0, id.1) } else { format!("menu-item-{}-{}-d{}", id.0, id.1, depth) };
             if let Some(l) = label {
                 crate::tag::note_text(&tag, &l);
             }
@@ -549,7 +549,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                     );
                 }
                 let dismiss_row = dismiss.clone();
-                row(("menu-sub", ix), Some(label.clone()), open || lit, danger)
+                row(depth, ("menu-sub", ix), Some(label.clone()), open || lit, danger)
                     .on_click(move |ev, w, cx| {
                         if let Some(action) = &on_click {
                             action(ev, w, cx);
@@ -625,7 +625,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                         })
                 };
                 let lit = lit && !disabled;
-                row(("menu-check", ix), Some(label.clone()), lit, danger)
+                row(depth, ("menu-check", ix), Some(label.clone()), lit, danger)
                     .when(disabled, |d| d.opacity(0.5).cursor_default().hover(|s| s.bg(gpui::transparent_black())))
                     .on_hover(move |h, w, cx| {
                         if *h && !disabled {
@@ -711,7 +711,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                             .child(s),
                     )
                 });
-                let el = if enabled { row(("menu-lead", ix), None, lit, false) } else { row(("menu-lead", ix), None, false, false).cursor_default().opacity(0.5) };
+                let el = if enabled { row(depth, ("menu-lead", ix), None, lit, false) } else { row(depth, ("menu-lead", ix), None, false, false).cursor_default().opacity(0.5) };
                 el.when(enabled, |d| {
                     d.on_hover(move |h, w, cx| {
                         if *h {
@@ -743,7 +743,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                 };
                 let shortcut = icon.as_ref().and_then(|n| n.strip_prefix(KBD)).map(|k| SharedString::from(k.to_owned()));
                 let icon = icon.filter(|n| !n.starts_with(KBD));
-                row(("menu-item", ix), Some(label.clone()), lit, danger)
+                row(depth, ("menu-item", ix), Some(label.clone()), lit, danger)
                     .on_hover(move |h, w, cx| {
                         if *h {
                             hover_item(depth, ix, false, w, cx);

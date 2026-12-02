@@ -86,6 +86,17 @@ impl AutomationHost for PhoenixApp {
         crate::ui::community::open_tab(self, crate::model::Id(guild), browse, cx);
     }
 
+    fn open_home_page(&mut self, page: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        let view = match page {
+            "store" => crate::ui::home::data::HomeView::Nitro,
+            "shop" => crate::ui::home::data::HomeView::Shop,
+            _ => return Err(format!("unknown home page {page}")),
+        };
+        self.settings = None;
+        self.open_home_view(view, cx);
+        Ok(())
+    }
+
     fn channel_link(route: &str) -> Result<String, String> {
         let url = if route.starts_with("/channels/") { format!("{}://-{route}", crate::deeplink::PROTOCOL) } else { route.to_owned() };
         match crate::deeplink::parse(&url) {
@@ -136,7 +147,7 @@ impl AutomationHost for PhoenixApp {
             "guild": guild.map(|g| json!({ "id": g.id.0.to_string(), "name": g.name.to_string() })),
             "channel": channel.map(|c| json!({ "id": c.id.0.to_string(), "name": c.name.to_string() })),
             "messages": a.message_count(),
-            "modal": crate::actions::with_modal(|m| m.is_some()),
+            "modal": crate::actions::with_modal(|m| m.is_some()) || a.chat.confirm_delete.is_some() || a.chat.confirm_pin.is_some(),
             "menus": {
                 "message": a.chat.menu.is_some(),
                 "nav": crate::ui::nav_menus::is_open(),

@@ -116,7 +116,8 @@ def react():
     before = {e["id"] for e in tree("message-reactions-")}
     if not sub:
         raise StepFailed("Add Reaction submenu has no items")
-    mcp("click", {"id": sub[0]["id"]})
+    picks = [e for e in sub if e["id"].endswith("-d1")] or sub
+    mcp("click", {"id": picks[0]["id"]})
     time.sleep(2)
     after = [e for e in tree("message-reactions-") if e["id"] not in before]
     if not after:
@@ -201,8 +202,11 @@ def thread():
     time.sleep(1)
     mcp("type_text", {"text": f"{TAG} thread"})
     mcp("key", {"keys": "enter"})
-    time.sleep(3)
-    hits = [e for e in tree() if f"qa {RUN} thread" in text_of(e)]
+    hits = []
+    t0 = time.time()
+    while not hits and time.time() - t0 < 12:
+        time.sleep(1)
+        hits = [e for e in tree() if f"qa {RUN} thread" in text_of(e)]
     s = state()
     if not hits:
         raise StepFailed(f"thread name not on screen; route {s.get('route')}")
@@ -271,8 +275,11 @@ def voice_rows():
 
 def join_voice():
     row = find(lambda e: e["id"] == f"channels___{VOICE}")
-    if not row:
-        mcp("scroll", {"id": "sidebar", "delta_y": -400})
+    for dy in [300] * 30 + [-300] * 60:
+        if row:
+            break
+        mcp("scroll", {"id": "sidebar", "delta_y": dy})
+        time.sleep(0.2)
         row = find(lambda e: e["id"] == f"channels___{VOICE}")
     if not row:
         raise StepFailed("test voice channel row not on screen")
