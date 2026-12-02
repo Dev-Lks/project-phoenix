@@ -8,7 +8,7 @@ use phoenix_home_ui::state::Overlay;
 use phoenix_i18n::t;
 use phoenix_model::{ChannelKind, Id};
 use phoenix_modals_ui::gdm::RailRef;
-use phoenix_nav_ui::nav_access::NavAccess;
+use phoenix_home_ui::slices::UiSlices;
 use phoenix_theme::icons;
 use phoenix_ui_kit::context_menu::{self, Handler, MenuItem};
 
@@ -17,7 +17,7 @@ use crate::items::{act, copy};
 use crate::nav::{MANAGE_CHANNELS, MANAGE_EVENTS, SERVER_SETTINGS_PERMS, server_asset_link};
 use crate::nav_view::{NavMenusHost, Target, forum_posts_item, guild_muted, guild_notify_items, level_label, mute_item, notify_radios};
 
-pub trait NavBuildHost: NavMenusHost + MenusHost + NavAccess {
+pub trait NavBuildHost: NavMenusHost + MenusHost + UiSlices {
     fn guild_channel_list(&self, guild: Id) -> Vec<Id>;
     fn under_lockdown(&self, guild: Id) -> bool;
     fn incident_perms(&self) -> u64;
@@ -100,7 +100,7 @@ fn copy_server_info<H: NavBuildHost>(app: &H, g: Id, icons: bool) -> Option<Menu
     if let Some(h) = guild_icon_hash(app, g) {
         sub.push(icon(copy(t!("menu.copy_server_icon_link"), server_asset_link("icons", g, &h, 1024)), "link"));
     }
-    if let Some(h) = app.nav_ref().banners.get(&g) {
+    if let Some(h) = app.nav().banners.get(&g) {
         sub.push(icon(copy(t!("menu.copy_server_banner_link"), server_asset_link("banners", g, h, 480)), "link"));
     }
     Some(if icons {
@@ -112,7 +112,7 @@ fn copy_server_info<H: NavBuildHost>(app: &H, g: Id, icons: bool) -> Option<Menu
 
 fn hide_muted_item<H: NavBuildHost>(app: &H, e: &Entity<H>, g: Id) -> MenuItem {
     let e = e.clone();
-    MenuItem::check(t!("menu.hide_muted"), app.nav_ref().hide_muted.contains(&g), move |_, _, cx: &mut App| {
+    MenuItem::check(t!("menu.hide_muted"), app.nav().hide_muted.contains(&g), move |_, _, cx: &mut App| {
         e.update(cx, |a, cx| a.toggle_hide_muted(g, cx))
     })
 }
@@ -322,7 +322,7 @@ fn dm_items<H: NavBuildHost>(app: &H, e: &Entity<H>, id: Id, dev: bool, items: &
     let Some(ch) = app.channel(id) else { return };
     let muted = ch.muted;
     let peer = ch.voice_users.first().copied();
-    let nav = app.nav_ref();
+    let nav = app.nav();
     let is_group = nav.extras.get(&id).is_some_and(|x| x.recipients > 1);
     items.push(app.pin_item(e, id, true).with_icon("pin"));
     items.push(app.favorite_item(e, id));
@@ -527,7 +527,7 @@ fn render_target<H: NavBuildHost>(app: &H, target: Target, pos: Point<Pixels>, c
         Target::Favorites => items = app.favorites_items(&e),
         Target::FavoritesAdd => items = app.favorites_add_items(&e),
         Target::Folder(f) => {
-            let nav = app.nav_ref();
+            let nav = app.nav();
             let members: Vec<Id> = nav.folders.iter().filter(|x| x.id == Some(f)).flat_map(|x| x.guilds.clone()).collect();
             let unread = app.guilds().iter().any(|g| members.contains(&g.id) && (g.unread || g.mentions > 0));
             if unread {
