@@ -15,7 +15,7 @@ No real-data compare ran for this pass: the user's Discord was on a guild channe
 | "Direct Messages" header | hover: text `--interactive-text-hover` | `privateChannelsHeaderContainer_:hover` | ui/sidebar.rs `dm_top` | ✅ (this pass) |
 | Header "More" button | hidden (opacity 0), shown on header hover | #655 `moreButton_Bce46W` | ui/sidebar.rs `dm_top` | ✅ (menu: Clean up group DMs) |
 | Header "Create DM" button | rest `--icon-muted`, hover `--icon-subtle`, tooltip | #657 `iconWrapper_ybUK7Z clickable_` | ui/sidebar.rs `dm_top` | ✅ (this pass) |
-| DM row | rest, hover, active, selected (`layout_TBNqol` 38 compact, 42 default, 48 cozy, `density-*` rules of 489020.css; live 48 + li padding 1 0 in cozy on 2026-11-28; link pl 10 / pr 0, avatar 32 + 12) | #659–#694 | ui/sidebar.rs channel row | ✅ |
+| DM row | rest, hover, active, selected (`layout_TBNqol` 38 compact, 42 default, 48 cozy, `density-*` rules of 489020.css; live 48 + li padding 1 0 in cozy on 2026-11-28; link pl 10 / pr 0, avatar 32 + 12) | #659–#694 | ui/sidebar.rs channel row | ✅; measured against reference dump vanilla-dm.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: rows 88,300,320,48 vs 89,300,319,48) |
 | DM row nameplate | rest / hover / selected opacity; gradient under the image; mask start = `layout_TBNqol` width − 5 (module 351952, ref `ti`), measured with `nameplate::width_probe` | #661 `container_AFi54G` | ui/nameplate.rs, ui/sidebar.rs | ✅ |
 | DM row server tag | chiplet, margin-left 4 | #675 | ui/sidebar.rs | ✅ |
 | Group DM row | face pile 32px, "N members" | group-dm #800 | ui/sidebar.rs, ui/group_dm.rs | ✅ |
@@ -72,7 +72,7 @@ No real-data compare ran for this pass: the user's Discord was on a guild channe
 
 | component | state | source | our code | status |
 |---|---|---|---|---|
-| DM header toolbar: voice call, video call, pins, add to DM, profile | rest, hover, tooltip | vanilla-dm #1101–#1109 | ui/chat.rs | ✅ |
+| DM header toolbar: voice call, video call, pins, add to DM, profile | rest, hover, tooltip | vanilla-dm #1101–#1109 | ui/chat.rs | ✅; measured against reference dump vanilla-dm.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: call, video, pins, add, profile at x 814/856/898/940/982, 32×32, y 41 on both; search 242×30 vs 244×32 is listed in navigation) |
 | Group DM intro (80px icon, 32/40 bold `--text-strong` title, margin 8 0, description with bold name) | rest | group-dm #1103–#1112 `container_w6h4R2` (margin 20) | ui/chat.rs `intro` | ✅ (this pass) |
 | Group DM intro buttons: Invite to Group DM (primary), Edit Group (secondary) | rest, hover, active | group-dm #1113–#1123 | ui/chat.rs `intro` | ✅ (Invite opens the add-friends picker on this group, Edit Group opens the edit modal) |
 | 1:1 DM intro (avatar, name, description) | rest | same container | ui/chat.rs `intro` | ✅ |
@@ -181,3 +181,103 @@ Game shop page (30/11, wt/onboard-shop, notes for whoever builds it, ❌ not dra
 | Friends Online / All / Pending / Add, inbox tabs | dumps vanilla-friends-*, vanilla-inbox-* | same layout and tokens at the dump's sidebar width (336) | ✅ |
 | Live CDP pass | the user was using the client (focused, guild route changing): not driven | — | ⚠ live CDP 2026-12-02 `/channels/@me` Friends Online vs Phoenix demo (Midnight, 1280×700 @1.5): tabs 32 high, padding 4 12, radius 8, gg sans 16/400, selected pill (36,36,38) on both; friend row pitch 62 on both but Phoenix rows sit 1.33 px higher (separators 190.67 / 252.67 vs 192 / 254); columns shifted by the 8 px rail gap (see navigation.md guild list). Inbox tabs not opened: the For You tab may call `notification-center/items/bulk-ack`, its caller is not in the cached chunks |
 | Quest bar « … » menu | `e8c3cefa34d8eee8.js` module 270045 `j` (navId `quests-entry`): major group = `play-game` (CTA label `M.wr`, LinkExternal icon) and `share-link` (`showShareLink` + shareable, `RDE0Sc`); minor group = `learn-more` « Voir plus de quêtes » (`Ws2Bl+`, QuestsIcon, `L.mA` opens the quest home) unless `hideLearnMore`, `display-disclosure` (`GcsZKJ`) only with `shouldShowDisclosure` (not passed by the bar), `hide-entrypoint` « Masquer » (`NN79E9`, subtext `RK9gxo`) when the content is dismissible (`x.vy`), POST `/quests/{id}/dismissible-content/10/dismiss` | `extra_menus::quest_bar_items` (`Target::QuestBarMore`), Masquer through `GuardedWrite::quest_dismiss` (blocked); header `quests.bar_available_until` « Disponible jusqu'au dd/mm/yyyy » | ✅ |
+
+## Needs live CDP
+
+✅ rows of this page that are coded but were not measured on 2026-12-02. Rows marked "dump, not measurable" have an official dump but the demo host cannot show or measure that element (no client-side window buttons, no styles in `ui_tree`, view absent from the demo data, hover or animation only); the others have no official measured reference yet.
+
+- line 11: Friends / Nitro / Shop / Quests rows (rest, hover, active, selected) (dump, not measurable)
+- line 12: Message Requests row (shown only with pending requests, count badge)
+- line 13: Divider (rest)
+- line 14: "Direct Messages" header (rest) (dump, not measurable)
+- line 15: "Direct Messages" header (hover: text `--interactive-text-hover`)
+- line 16: Header "More" button (hidden (opacity 0), shown on header hover) (dump, not measurable)
+- line 17: Header "Create DM" button (rest `--icon-muted`, hover `--icon-subtle`, tooltip) (dump, not measurable)
+- line 19: DM row nameplate (rest / hover / selected opacity; gradient under the image; m) (dump, not measurable)
+- line 20: DM row server tag (chiplet, margin-left 4) (dump, not measurable)
+- line 21: Group DM row (face pile 32px, "N members") (dump, not measurable)
+- line 22: Close button (display:none until the row is hovered; 24px, padding 3, marg) (dump, not measurable)
+- line 23: Close button, plated (opacity 1, plate behind the glyph, glyph white .9)
+- line 24: Close tooltip "Close DM" / "Leave Group" (hover) (dump, not measurable)
+- line 25: Unread pill (left 4×8) (unread, not selected)
+- line 26: Mention badge (mentions > 0)
+- line 32: Header bar (icon, title, dot) (rest) (dump, not measurable)
+- line 33: Online / All / Pending tabs (idle `--text-subtle`, selected `--background-mod-strong` + `) (dump, not measurable)
+- line 34: Tabs (hover `--background-mod-subtle`, active `--background-mod-st)
+- line 35: Pending tab badge (count > 0)
+- line 36: Add Friend tab (rest / hover / active / selected (`--opacity-blurple-16` + `) (dump, not measurable)
+- line 37: Blocked tab (the 2026 client removed the tab (Blocked lives in settings)) (dump, not measurable)
+- line 38: "New Group DM" toolbar button (rest, hover, tooltip) (dump, not measurable)
+- line 39: Search bar (rest, typing) (dump, not measurable)
+- line 40: Section title "Online — N" (rest) (dump, not measurable)
+- line 41: Friend row (rest, hover (subtle bg, discriminator shown), 61px)
+- line 42: Row action buttons (Message, More) (rest, hover; accept / deny on pending)
+- line 43: Row action tooltips (hover)
+- line 44: Pending rows (username subtext, Incoming / Outgoing) (rest)
+- line 45: Add Friend form (rest, focus, success, error)
+- line 46: Empty states (Online / All / Pending / Blocked) (text)
+- line 52: Column, 360px, heading-lg title (rest) (dump, not measurable)
+- line 53: Voice card (face pile, "In a voice channel") (rest, hover) (dump, not measurable)
+- line 54: Game card (icon, elapsed time) (rest)
+- line 55: Stream card with "LIVE" badge and preview (rest) (dump, not measurable)
+- line 56: Empty "It's quiet for now…" (no activity)
+- line 62: Message Requests list (rest, hover, accept / ignore) (dump, not measurable)
+- line 63: Nitro home (`/store`) (rest, hover) (dump, not measurable)
+- line 64: Nitro home layout (28/11 live, 1280×700) (greeting, hero padding, grid)
+- line 65: Gift Nitro modal (open, plan select, no-purchase notice)
+- line 66: Shop (`/shop`) (rest, hover) (dump, not measurable)
+- line 67: Shop « En ce moment » feed (rest) (dump, not measurable)
+- line 68: Shop card prices (rest, Nitro, Orbs)
+- line 69: Shop bundle cards (rest)
+- line 76: Group DM intro (80px icon, 32/40 bold `--text-strong` title, margin 8 0, description with bold name) (rest) (dump, not measurable)
+- line 77: Group DM intro buttons: Invite to Group DM (primary), Edit Group (secondary) (rest, hover, active) (dump, not measurable)
+- line 78: 1:1 DM intro (avatar, name, description) (rest)
+- line 79: 1:1 DM intro: username line, mutual servers row (`container_nM9YUb` gap 8, dot divider), Add/Remove Friend + Block buttons (`stack_TWWX0S` gap 8, sm secondary 32px radius 8) (rest, hover) (dump, not measurable)
+- line 97: Shop sale countdown (timed sale running)
+- line 98: Shop card footer (rest, hover)
+- line 99: Shop decoration card (rest)
+- line 100: Quest Home sponsored hero (rest) (dump, not measurable)
+- line 101: Quest Home tabs (rest, hover, selected)
+- line 102: Nitro wishlist heart (empty list, wishlisted)
+- line 103: Nitro tenure badge (rest)
+- line 104: Shop header promotion tab (sale running, selected)
+- line 105: Shop header overflow and Game Shops (narrow window, storefronts present)
+- line 113: hero "Explore the Orbs Shop", balance pill (open the Shop on its Orbs tab)
+- line 114: hero "Discord Orbs Terms" (opens `https://discord.com/terms/paid-services-terms#14`) (dump, not measurable)
+- line 115: tile "Accept Quest" / "Watch" (`POST /quests/{id}/enroll` with `location: 11` (QUEST_HOME_D)
+- line 116: tile secondary CTA (opens `cta_config.link`)
+- line 117: hero buttons states (`overlay-primary_F7qvhY` / `overlay-secondary_F7qvhY`: `--co)
+- line 118: tile ⋯ (menu `quests-entry`: the CTA link (`play-game`, LinkExternal)
+- line 119: disclosure modal (sm modal, title `GcsZKJ`, body `zDHY3s` (video quest) or `eu)
+- line 120: tile "Watch" / "View Quest" on a video quest, play button (opens the video modal (module 491147: video, then a footer w)
+- line 126: card click (opens the product details modal (module 844821, shared with )
+- line 127: card Buy / Gift, details Buy / Gift (start of the purchase flow: product row, gift recipient list)
+- line 128: marketing tile "Take me there", shelf "see all" (open `/shop/collection/{category_sku_id}` (`handleTransition)
+- line 129: collection page (breadcrumb (`breadcrumbTrail_b0Gizz`: Shop All `xFcotU` / na)
+- line 130: Orbs tab (its own feed: `GET /collectibles-shop?…&tab=orbs` (query bui)
+- line 136: Start Voice Call / Start Video Call (the client selects the DM as voice channel then rings (`POST)
+- line 137: Add Friends to DM / to Group DM (opens the friend picker with the current recipients left out)
+- line 138: picker layout (anchored popout under its button (`PrivateChannelRecipientsI)
+- line 144: heart (wishlist button (`wishlistButton_M2FQyv` sm, 32×32, heart 16) (dump, not measurable)
+- line 145: What's New cards (the client list order: quest Orbs multiplier (`Csf5Ol` / `Np)
+- line 146: group DM intro "Invite Friends" (same picker on this group)
+- line 152: hero badge seen state (`AdContentSeenStore` (web 113597), a PersistedStore (localSt) (dump, not measurable)
+- line 158: Visibility (`8947ac8975a4bb57.js` `TQ`: hidden when claimed, expired, di)
+- line 159: Collapsed layout (chunk 46071 `5f0d38d6f7edc542.js` `eF`/`eR`; `.contentCollap)
+- line 160: Progress ring (`453384` (`88dccc0432747edc.js`): size 42, `style:"small"` s)
+- line 161: Title (`q()` in `8479adc51144af78.js`: `ij5E/5` completed, `lVZaXD`)
+- line 162: Subtitle (`b()` collapsed: `APddvF` (claim by) completed, `o+e9yh` vid)
+- line 163: Collapsed background (`tF` `.postEnrollmentBackground_ZzrVHV` (`--home-background`) (dump, not measurable)
+- line 164: Expanded bar (hover expands after the client's 75 ms, leave collapses; `.c)
+- line 165: Completed state (`w()` in 66246: `collapsedHeight: 70+78*completed`, `canExpa)
+- line 166: Hover and click (`handleMouseEnter` → `T({withDelay:!0})` = `setTimeout(expan)
+- line 167: Expanded position (grows upward from the bar's bottom)
+- line 168: Completed glow (`489811` `.background_VCaaii` (green 5→10 % gradient), `.bor)
+- line 169: ⋯ menu (`eQ.C` with `showShareLink`)
+- line 170: Promoted quests (`GET /quests/decision?placement=1`, `creative_type` 1 = ques)
+- line 177: Quick switcher input text inset (`.input_a1DYes` padding 0 12 (`599266.cba75ff055c36c9a.css`))
+- line 178: Quick switcher `@ # ! * $` chips (`.autocompleteQuerySymbol_a1DYes` padding 2 all sides, base-)
+- line 179: Quick switcher protip divider (`.protip_a1DYes.hasContent_a1DYes` border-top 1px `--border-)
+- line 180: Add Friend username input and note textarea (`.inputText_jF-DiS` letter-spacing .04em (0.64px at 16px), w)
+- line 181: Friends Online / All / Pending / Add, inbox tabs (dumps vanilla-friends-*, vanilla-inbox-*) (dump, not measurable)
+- line 183: Quest bar « … » menu (`e8c3cefa34d8eee8.js` module 270045 `j` (navId `quests-entry)
