@@ -61,6 +61,13 @@ use store::{KeyringStore, Secret, TokenStore};
 
 const READY_TIMEOUT: Duration = Duration::from_secs(45);
 const TYPING_INTERVAL: Duration = Duration::from_secs(8);
+
+fn reset_typing(last: &Mutex<Option<(u64, Instant)>>, channel: u64) {
+    let mut last = last.lock();
+    if last.is_some_and(|(c, _)| c == channel) {
+        *last = None;
+    }
+}
 const ACK_DEBOUNCE: Duration = Duration::from_millis(3000);
 
 fn err(s: impl Into<String>) -> BackendError {
@@ -1256,6 +1263,7 @@ impl Backend for DiscordBackend {
 
     fn send_message(&self, channel: Id, content: String, reply_to: Option<Id>) -> BoxFuture<Message> {
         self.with_session(move |_, s| async move {
+            reset_typing(&s.last_typing, channel.0);
             let mut msg = CreateMessage::text(content);
             if let Some(r) = reply_to {
                 msg = msg.reply_to(sf(channel), sf(r), true);
@@ -1319,9 +1327,9 @@ impl Backend for DiscordBackend {
         progress: Option<phoenix_backend::backend::UploadProgress>,
     ) -> BoxFuture<Message> {
         self.with_session(move |_, s| async move {
+            reset_typing(&s.last_typing, channel.0);
             let mut msg = CreateMessage::text(content);
             msg.nonce = Some(nonce.to_string());
-            msg.enforce_nonce = Some(true);
             if let Some((r, mention)) = reply {
                 msg = msg.reply_to(sf(channel), sf(r), mention);
             }
@@ -1398,9 +1406,9 @@ impl Backend for DiscordBackend {
     fn send_voice_message(&self, channel: Id, voice: phoenix_backend::backend::VoiceUpload, reply: Option<(Id, bool)>, nonce: u64) -> BoxFuture<Message> {
         use phoenix_voice::audio::voice_message as vm;
         self.with_session(move |_, s| async move {
+            reset_typing(&s.last_typing, channel.0);
             let mut msg = CreateMessage::text(String::new());
             msg.nonce = Some(nonce.to_string());
-            msg.enforce_nonce = Some(true);
             msg.flags = Some(vm::FLAG_IS_VOICE_MESSAGE);
             if let Some((r, mention)) = reply {
                 msg = msg.reply_to(sf(channel), sf(r), mention);
@@ -1896,6 +1904,15 @@ static ARM_BEFORE_MAIN: extern "C" fn() = {
 
 #[cfg(test)]
 mod ack_tests {
+    #[test]
+    fn sending_resets_the_typing_throttle_like_the_client() {
+        let last = super::Mutex::new(Some((7u64, std::time::Instant::now())));
+        super::reset_typing(&last, 8);
+        assert!(last.lock().is_some());
+        super::reset_typing(&last, 7);
+        assert!(last.lock().is_none());
+    }
+
     #[test]
     fn agent_sessions_and_trap_channels_never_ack() {
         assert!(super::acks_off(false, true));

@@ -96,27 +96,57 @@ impl MessageQuery {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct CreateMessage {
     pub content: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub nonce: Option<String>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub tts: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub flags: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub message_reference: Option<MessageReference>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sticker_ids: Vec<Snowflake>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub allowed_mentions: Option<Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub enforce_nonce: Option<bool>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<Value>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub components: Vec<Value>,
+}
+
+pub const MOBILE_NETWORK_TYPE: &str = "unknown";
+
+#[derive(Serialize)]
+struct WireMessage<'a> {
+    mobile_network_type: &'static str,
+    content: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    nonce: Option<&'a str>,
+    tts: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    message_reference: Option<&'a MessageReference>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    allowed_mentions: Option<&'a Value>,
+    flags: u64,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    components: &'a [Value],
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    sticker_ids: &'a [Snowflake],
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    attachments: &'a [Value],
+}
+
+impl Serialize for CreateMessage {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        WireMessage {
+            mobile_network_type: MOBILE_NETWORK_TYPE,
+            content: &self.content,
+            nonce: self.nonce.as_deref(),
+            tts: self.tts,
+            message_reference: self.message_reference.as_ref(),
+            allowed_mentions: self.allowed_mentions.as_ref(),
+            flags: self.flags.unwrap_or(0),
+            components: &self.components,
+            sticker_ids: &self.sticker_ids,
+            attachments: &self.attachments,
+        }
+        .serialize(s)
+    }
 }
 
 impl CreateMessage {
@@ -130,7 +160,7 @@ impl CreateMessage {
             message_id: Some(message),
             channel_id: Some(channel),
             guild_id: None,
-            fail_if_not_exists: Some(false),
+            fail_if_not_exists: None,
         });
         if !mention {
             self.allowed_mentions = Some(json!({"parse": ["users", "roles", "everyone"], "replied_user": false}));
@@ -197,6 +227,7 @@ struct RawLogin {
 enum Body {
     None,
     Json(Value),
+    Ordered(Value, Vec<u8>),
     Multipart { payload: Value, files: Arc<Vec<FileUpload>> },
     Form(form::FormBody),
 }
@@ -218,6 +249,7 @@ struct Inner {
     cookies: cookies::CookieJar,
     pacer: ratelimit::SendPacer,
     ack_token: parking_lot::Mutex<Option<String>>,
+    send_queue: tokio::sync::Mutex<()>,
 }
 
 #[derive(Clone, Default)]
@@ -301,6 +333,7 @@ impl RestClient {
                 cookies: Default::default(),
                 pacer: ratelimit::SendPacer::new(guard::agent_session()),
                 ack_token: Default::default(),
+                send_queue: Default::default(),
             }),
         }
     }
@@ -385,7 +418,7 @@ impl RestClient {
 
     async fn raw_with(&self, method: Method, path: &str, body: Body, failed: u32, extra: &[(&'static str, String)]) -> Result<(StatusCode, Vec<u8>)> {
         let sent = match &body {
-            Body::Json(v) => Some(v),
+            Body::Json(v) | Body::Ordered(v, _) => Some(v),
             Body::Multipart { payload, .. } => Some(payload),
             Body::None | Body::Form(_) => None,
         };
@@ -428,6 +461,7 @@ impl RestClient {
             req = match &body {
                 Body::None => req,
                 Body::Json(v) => req.json(v),
+                Body::Ordered(_, bytes) => req.header(reqwest::header::CONTENT_TYPE, "application/json").body(bytes.clone()),
                 Body::Multipart { payload, files } => req.multipart(build_form(payload, files)?),
                 Body::Form(f) => {
                     let boundary = form::FormBody::boundary();
@@ -599,8 +633,9 @@ impl RestClient {
 
     pub async fn send_message_failed(&self, channel: ChannelId, mut msg: CreateMessage, failed: u32) -> Result<Message> {
         fill_nonce(&mut msg);
-        let body = serde_json::to_value(&msg)?;
-        let (_, bytes) = self.raw_failed(Method::POST, &format!("/channels/{channel}/messages"), Body::Json(body), failed).await?;
+        let _queue = self.inner.send_queue.lock().await;
+        let body = Body::Ordered(serde_json::to_value(&msg)?, serde_json::to_vec(&msg)?);
+        let (_, bytes) = self.raw_failed(Method::POST, &format!("/channels/{channel}/messages"), body, failed).await?;
         Ok(serde_json::from_slice(&bytes)?)
     }
 
@@ -611,6 +646,7 @@ impl RestClient {
         files: Vec<FileUpload>,
     ) -> Result<Message> {
         fill_nonce(&mut msg);
+        let _queue = self.inner.send_queue.lock().await;
         let mut payload = serde_json::to_value(&msg)?;
         let attachments: Vec<Value> = files
             .iter()
@@ -807,7 +843,6 @@ fn parse_login(raw: RawLogin) -> Result<LoginResponse> {
 fn fill_nonce(msg: &mut CreateMessage) {
     if msg.nonce.is_none() {
         msg.nonce = Some(Snowflake::now().to_string());
-        msg.enforce_nonce.get_or_insert(true);
     }
 }
 
@@ -880,6 +915,39 @@ mod tests {
         assert_eq!(v["message_reference"]["message_id"], "2");
         assert_eq!(v["allowed_mentions"]["replied_user"], false);
         assert!(v["nonce"].as_str().unwrap().parse::<u64>().is_ok());
-        assert!(v.get("tts").is_none());
+        assert_eq!(v["tts"], false);
+        assert!(v["message_reference"].get("fail_if_not_exists").is_none());
+    }
+
+    #[test]
+    fn text_message_matches_client_body() {
+        let mut m = CreateMessage::text("hello there");
+        m.nonce = Some("1445000000000000000".into());
+        let raw = String::from_utf8(serde_json::to_vec(&m).unwrap()).unwrap();
+        assert_eq!(raw, r#"{"mobile_network_type":"unknown","content":"hello there","nonce":"1445000000000000000","tts":false,"flags":0}"#);
+    }
+
+    #[test]
+    fn reply_body_matches_client_order() {
+        let mut m = CreateMessage::text("ok").reply_to(Snowflake(1), Snowflake(2), false);
+        m.nonce = Some("3".into());
+        let raw = String::from_utf8(serde_json::to_vec(&m).unwrap()).unwrap();
+        assert_eq!(
+            raw,
+            r#"{"mobile_network_type":"unknown","content":"ok","nonce":"3","tts":false,"message_reference":{"message_id":"2","channel_id":"1"},"allowed_mentions":{"parse":["users","roles","everyone"],"replied_user":false},"flags":0}"#
+        );
+    }
+
+    #[test]
+    fn client_never_sends_enforce_nonce() {
+        let mut m = CreateMessage::text("x");
+        fill_nonce(&mut m);
+        let v = serde_json::to_value(&m).unwrap();
+        assert!(v.get("enforce_nonce").is_none());
+        let n: u64 = v["nonce"].as_str().unwrap().parse().unwrap();
+        let ms = (n >> 22) + 1_420_070_400_000;
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        assert!(now.abs_diff(ms) < 5_000);
+        assert_eq!(n & ((1 << 22) - 1), 0);
     }
 }

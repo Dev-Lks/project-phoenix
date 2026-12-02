@@ -349,8 +349,9 @@ impl RestClient {
     pub async fn send_message_with_uploaded(&self, channel: ChannelId, msg: &mut CreateMessage, files: &[FileUpload], slots: &[CloudUpload]) -> Result<Message> {
         fill_nonce(msg);
         msg.attachments = message_attachments(files, slots).as_array().cloned().unwrap_or_default();
-        let body = serde_json::to_value(&*msg)?;
-        self.call(Method::POST, &format!("/channels/{channel}/messages"), Body::Json(body)).await
+        let body = Body::Ordered(serde_json::to_value(&*msg)?, serde_json::to_vec(&*msg)?);
+        let _queue = self.inner.send_queue.lock().await;
+        self.call(Method::POST, &format!("/channels/{channel}/messages"), body).await
     }
 
     #[doc(hidden)]
@@ -365,8 +366,9 @@ impl RestClient {
         let slots = self.upload_files(channel, &files, progress, chunk).await?;
         fill_nonce(msg);
         msg.attachments = message_attachments(&files, &slots).as_array().cloned().unwrap_or_default();
-        let body = serde_json::to_value(&*msg)?;
-        self.call(Method::POST, &format!("/channels/{channel}/messages"), Body::Json(body)).await
+        let body = Body::Ordered(serde_json::to_value(&*msg)?, serde_json::to_vec(&*msg)?);
+        let _queue = self.inner.send_queue.lock().await;
+        self.call(Method::POST, &format!("/channels/{channel}/messages"), body).await
     }
 }
 
