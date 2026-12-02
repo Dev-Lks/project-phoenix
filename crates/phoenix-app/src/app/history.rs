@@ -37,6 +37,8 @@ impl PhoenixApp {
         let mut all = page;
         if older {
             all.extend(std::mem::take(&mut entry.msgs));
+        } else {
+            phoenix_chat_ui::history_cache::merge_live_tail(&mut all, std::mem::take(&mut entry.msgs), |m| m.id);
         }
         let rendered: Vec<RenderedMessage> = if older {
             let mut r: Vec<_> = (0..n.min(all.len()))
@@ -136,6 +138,16 @@ impl PhoenixApp {
         }
         self.messages.insert(ch, entry);
         cx.notify();
+    }
+
+    pub(crate) fn attach_thread_to_message(&mut self, ch: Id, msg: Id, thread: crate::model::ThreadRef, cx: &mut Context<Self>) {
+        let Some(m) = self.messages.get_mut(&ch).and_then(|e| {
+            let ix = phoenix_chat_ui::history_cache::attach_thread(&mut e.msgs, msg, thread)?;
+            Some(e.msgs[ix].clone())
+        }) else {
+            return;
+        };
+        self.replace_message(m, cx);
     }
 
     pub(crate) fn rerender_mentions_of(&mut self, users: &[u64]) {

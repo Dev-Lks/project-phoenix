@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use phoenix_model::Id;
+use phoenix_model::{Id, Message, ThreadRef};
 
 use crate::history::ChannelMessages;
 
@@ -39,5 +39,47 @@ fn trim_old_histories(messages: &mut HashMap<Id, ChannelMessages>, current: Id) 
         e.msgs.shrink_to_fit();
         e.rendered.shrink_to_fit();
         e.reached_start = false;
+    }
+}
+
+pub fn merge_live_tail<T>(page: &mut Vec<T>, live: Vec<T>, id: impl Fn(&T) -> Id) {
+    let newest = page.iter().map(|m| id(m).0).max().unwrap_or(0);
+    page.extend(live.into_iter().filter(|m| id(m).0 > newest));
+}
+
+pub fn attach_thread(msgs: &mut [Message], msg: Id, thread: ThreadRef) -> Option<usize> {
+    let ix = msgs.iter().position(|m| m.id == msg)?;
+    if msgs[ix].thread.is_none() {
+        msgs[ix].thread = Some(thread);
+    }
+    Some(ix)
+}
+
+#[cfg(test)]
+mod live_tail_tests {
+    use super::*;
+
+    #[test]
+    fn keeps_messages_sent_after_the_page_was_requested() {
+        let mut page = Vec::<u64>::new();
+        merge_live_tail(&mut page, vec![7], |m| Id(*m));
+        assert_eq!(page, vec![7]);
+    }
+
+    #[test]
+    fn drops_live_messages_already_in_the_page() {
+        let mut page = vec![3, 5];
+        merge_live_tail(&mut page, vec![5, 9], |m| Id(*m));
+        assert_eq!(page, vec![3, 5, 9]);
+    }
+
+    #[test]
+    fn attaches_new_thread_under_its_source_message() {
+        let mut msgs = vec![Message { id: Id(1), ..Default::default() }, Message { id: Id(2), ..Default::default() }];
+        let ix = attach_thread(&mut msgs, Id(2), ThreadRef { id: Id(2), name: "Plan".into(), message_count: 0 });
+        assert_eq!(ix, Some(1));
+        assert_eq!(msgs[1].thread.as_ref().map(|t| t.id), Some(Id(2)));
+        assert!(msgs[0].thread.is_none());
+        assert_eq!(attach_thread(&mut msgs, Id(9), ThreadRef { id: Id(9), name: "x".into(), message_count: 0 }), None);
     }
 }

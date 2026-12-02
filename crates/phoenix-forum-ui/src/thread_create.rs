@@ -145,6 +145,7 @@ pub fn panel<H: ThreadCreateHost>(app: &H, width: gpui::Pixels, cx: &mut Context
                 .child(
                     div().flex().flex_col().child(label(if source.is_some() { phoenix_i18n::t!("thread.name_optional") } else { phoenix_i18n::t!("thread.name") })).child(
                         div()
+                            .id("create-thread-name")
                             .h(z(40.))
                             .rounded(z(8.))
                             .border_1()
@@ -182,6 +183,7 @@ pub fn panel<H: ThreadCreateHost>(app: &H, width: gpui::Pixels, cx: &mut Context
                 )),
         );
     let composer = div()
+        .id("create-thread-composer")
         .flex_none()
         .mx(z(10.))
         .mb(z(10.))

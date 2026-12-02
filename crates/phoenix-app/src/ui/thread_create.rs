@@ -102,6 +102,7 @@ impl PhoenixApp {
             let thread_name = name.clone();
             self.action(ActionRequest::CreateThread { channel, msg, name }, cx, move |a, r, cx| match r {
                 Ok(ActionReply::Channel(id)) => {
+                    a.attach_thread_to_message(channel, msg, crate::model::ThreadRef { id, name: thread_name.clone().into(), message_count: 0 }, cx);
                     a.show_created_thread(&form, id, thread_name, handle, cx);
                     if !starter.is_empty() {
                         let fut = a.backend.send_message(id, starter, None);
