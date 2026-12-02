@@ -4,9 +4,10 @@ Source: dumps `vanilla-picker-emoji`, `vanilla-picker-gif`, `vanilla-picker-stic
 
 | element | CSS / dump source | property | value | our code | status |
 |---|---|---|---|---|---|
-| picker body | emojiPicker_-sZhZn (#2502) | size | 497x427 | pickers/mod.rs PICKER_W | ✅ |
-| nav tabs | nav_58b0l2 (#2495) | height / padding | 30 / 0 16 | pickers/mod.rs tab_button | ✅ |
-| search | container_VhFsFg (#2504) | size | 272x40 | pickers/mod.rs search_box | ✅ |
+| picker body | emojiPicker_-sZhZn (#2502) | size | 497x427 | pickers/mod.rs PICKER_W | ✅ measured 2026-12-02: live CDP emoji/GIF/sticker pickers: 497x486 on both sides (client 485.3..983.3, 140.7..626.7), background rgb(10,10,12) and border rgb(38,38,41) on both |
+| nav tabs | nav_58b0l2 (#2495) | height / padding | 30 / 0 16 | pickers/mod.rs tab_button | ✅ measured 2026-12-02: live CDP pickers: tab labels 26 px under the picker top (26.6 Phoenix), first label 28.7 vs 29.3 from the left edge, rgb(220,220,223) on both |
+| search | container_VhFsFg (#2504) | size | 272x40 | pickers/mod.rs search_box | ⚠ measured 2026-12-02: live CDP pickers: text at the same offset (67.3 down, 29.4 vs 30 in), placeholder rgb(163,163,163) vs client rgb(212,213,216) |
+| picker anchor | live CDP 2026-12-02, composer buttons | position | client picker left edge 485.3, top 140.7 (1280x700 @1.5) | pickers/mod.rs | ⚠ measured 2026-12-02: live CDP pickers, Phoenix opens 5.3 px left and 2 px higher |
 | search focused | live GIF picker 2026-11-25 (`wrapper_UcGqzv container_0PLWhS md_`) | border | focused on open: 0.8px border + 1.6px outline, brand (--input-border-active), radius 8, 464.4×40 | search_box: 2px --input-border-active | ✅ (was 1px --border-focus, grey) |
 | diversity | diversitySelector_eHzdRB (#2511) | size | 38 | grid.rs tone_button | ✅ |
 | emoji cell | emojiItemMedium_6OcK5D | size / img | 48 / 40 | grid.rs render_row | ✅ |
