@@ -42,7 +42,7 @@ pub enum Error {
     #[error("captcha required")]
     CaptchaRequired { sitekey: Option<String>, body: Box<ApiErrorBody> },
     #[error("transport: {0}")]
-    Http(#[from] reqwest::Error),
+    Http(#[from] crate::rest::net::Error),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("websocket: {0}")]

@@ -5,11 +5,17 @@ edition.workspace = true
 description = "Discord user-account API client (REST, gateway, cache) for Phoenix"
 license = "MIT OR Apache-2.0"
 
+[features]
+default = ["chrome-tls"]
+chrome-tls = ["dep:wreq", "dep:wreq-util"]
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 bitflags = { version = "2", features = ["serde"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "http2"] }
+wreq = { version = "=6.0.0-rc.31", default-features = false, features = ["tokio-rt", "webpki-roots", "gzip", "brotli", "deflate", "zstd", "stream"], optional = true }
+wreq-util = { version = "=3.0.0-rc.14", default-features = false, features = ["emulation", "tokio-rt"], optional = true }
 tokio = { version = "1", features = ["rt", "macros", "sync", "time", "net", "io-util"] }
 tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }

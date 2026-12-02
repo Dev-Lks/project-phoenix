@@ -5,6 +5,7 @@ pub mod auth;
 pub mod profile;
 pub mod settings;
 pub mod cookies;
+pub mod net;
 pub mod ratelimit;
 pub mod science;
 pub mod search;
@@ -35,7 +36,7 @@ pub mod backoff;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use reqwest::header::{HeaderMap, HeaderValue};
+use net::header::{HeaderMap, HeaderValue};
 use reqwest::{Method, StatusCode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -49,6 +50,24 @@ use ratelimit::{RateLimitInfo, RateLimiter, major_param, route_key};
 pub const API_BASE: &str = "https://discord.com/api/v9";
 const ORIGIN: &str = "https://discord.com";
 const REFERER: &str = "https://discord.com/channels/@me";
+
+static SHARED_JAR: std::sync::OnceLock<Arc<cookies::CookieJar>> = std::sync::OnceLock::new();
+
+fn jar_for(base: &str) -> Arc<cookies::CookieJar> {
+    if base != API_BASE || crate::paths::is_sandboxed() {
+        return Arc::new(cookies::CookieJar::default());
+    }
+    SHARED_JAR
+        .get_or_init(|| Arc::new(cookies::CookieJar::default_file().map(cookies::CookieJar::persistent).unwrap_or_default()))
+        .clone()
+}
+
+fn base_host(base: &str) -> (String, String, bool) {
+    url::Url::parse(base).map_or_else(
+        |_| (String::new(), "/".into(), true),
+        |u| (u.host_str().unwrap_or_default().to_ascii_lowercase(), u.path().trim_end_matches('/').to_owned(), u.scheme() == "https"),
+    )
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct FileUpload {
@@ -282,7 +301,7 @@ enum Body {
 }
 
 struct Inner {
-    http: reqwest::Client,
+    http: net::Client,
     base: String,
     token: Option<String>,
     props: ClientProperties,
@@ -295,7 +314,9 @@ struct Inner {
     proto_writer: settings::ProtoWriter,
     fingerprint: parking_lot::RwLock<Option<String>>,
     sec_ch_ua: String,
-    cookies: cookies::CookieJar,
+    cookies: Arc<cookies::CookieJar>,
+    host: (String, String, bool),
+    referer: parking_lot::RwLock<String>,
     pacer: ratelimit::SendPacer,
     ack_token: parking_lot::Mutex<Option<String>>,
     send_queue: tokio::sync::Mutex<()>,
@@ -403,26 +424,25 @@ impl RestClient {
     }
 
     fn build(token: Option<String>, props: ClientProperties, base: String) -> Self {
-        let http = reqwest::Client::builder()
-            .user_agent(props.user_agent())
-            .use_rustls_tls()
-            .build()
-            .expect("reqwest client");
+        let http = net::client();
         let chrome = props.user_agent().split("Chrome/").nth(1).and_then(|r| r.split(' ').next()).unwrap_or(crate::props::DEFAULT_CHROME_VERSION).to_owned();
         let super_props = [props.to_header_with("focused"), props.to_header_with("unfocused")];
         Self {
-            inner: Arc::new(Inner { http, base, token, props, super_props, limiter: RateLimiter::new(), max_retries: 3,
+            inner: Arc::new(Inner { http, token, props, super_props, limiter: RateLimiter::new(), max_retries: 3,
                 locale: parking_lot::RwLock::new(crate::props::os_discord_locale()),
                 timezone: crate::props::os_timezone(),
                 notes: Default::default(),
                 proto_writer: Default::default(),
                 fingerprint: Default::default(),
                 sec_ch_ua: crate::props::sec_ch_ua(&chrome),
-                cookies: Default::default(),
+                cookies: jar_for(&base),
+                host: base_host(&base),
+                referer: parking_lot::RwLock::new(REFERER.to_owned()),
                 pacer: ratelimit::SendPacer::new(guard::agent_session()),
                 ack_token: Default::default(),
                 send_queue: Default::default(),
                 captcha: Default::default(),
+                base,
             }),
         }
     }
@@ -451,14 +471,22 @@ impl RestClient {
         if let Some(t) = &self.inner.token
             && let Ok(v) = HeaderValue::from_str(t)
         {
-            h.insert(reqwest::header::AUTHORIZATION, v);
+            h.insert(net::header::AUTHORIZATION, v);
         }
-        h.insert(reqwest::header::REFERER, HeaderValue::from_static(REFERER));
+        if let Ok(v) = HeaderValue::from_str(&self.inner.referer.read()) {
+            h.insert(net::header::REFERER, v);
+        }
+        if let Ok(v) = HeaderValue::from_str(self.inner.props.user_agent()) {
+            h.insert(net::header::USER_AGENT, v);
+        }
+        if let Some(enc) = net::ACCEPT_ENCODING {
+            h.insert(net::header::ACCEPT_ENCODING, HeaderValue::from_static(enc));
+        }
         h.insert("x-debug-options", HeaderValue::from_static("bugReporterEnabled"));
         let locale = self.inner.locale.read().clone();
         if let Ok(v) = HeaderValue::from_str(&crate::props::accept_language(&locale, &crate::props::os_locale_tag()))
         {
-            h.insert(reqwest::header::ACCEPT_LANGUAGE, v);
+            h.insert(net::header::ACCEPT_LANGUAGE, v);
         }
         if let Ok(v) = HeaderValue::from_str(&self.inner.sec_ch_ua) {
             h.insert("sec-ch-ua", v);
@@ -481,20 +509,34 @@ impl RestClient {
         {
             h.insert("x-fingerprint", v);
         }
-        h.insert(reqwest::header::ACCEPT, HeaderValue::from_static("*/*"));
+        h.insert(net::header::ACCEPT, HeaderValue::from_static("*/*"));
         if *method != Method::GET && *method != Method::HEAD {
-            h.insert(reqwest::header::ORIGIN, HeaderValue::from_static(ORIGIN));
+            h.insert(net::header::ORIGIN, HeaderValue::from_static(ORIGIN));
         }
         h.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
         h.insert("sec-fetch-mode", HeaderValue::from_static("cors"));
         h.insert("sec-fetch-dest", HeaderValue::from_static("empty"));
         h.insert("priority", HeaderValue::from_static("u=1, i"));
-        if let Some(c) = self.inner.cookies.header()
-            && let Ok(v) = HeaderValue::from_str(&c)
-        {
-            h.insert(reqwest::header::COOKIE, v);
-        }
         h
+    }
+
+    fn cookie_headers(&self, path: &str, h: &mut HeaderMap) {
+        let (host, prefix, secure) = &self.inner.host;
+        let full = format!("{prefix}{path}");
+        for c in self.inner.cookies.crumbs(host, &full, *secure) {
+            if let Ok(v) = HeaderValue::from_str(&c) {
+                h.append(net::header::COOKIE, v);
+            }
+        }
+    }
+
+    pub fn set_referer_route(&self, route: &str) {
+        let route = if route.starts_with('/') { route } else { "/channels/@me" };
+        *self.inner.referer.write() = format!("{ORIGIN}{route}");
+    }
+
+    pub fn cookie_names(&self) -> Vec<String> {
+        self.inner.cookies.names()
     }
 
     async fn raw(&self, method: Method, path: &str, body: Body) -> Result<(StatusCode, Vec<u8>)> {
@@ -566,28 +608,50 @@ impl RestClient {
                 tracing::debug!(%route, ?wait, "rate limit: waiting");
                 tokio::time::sleep(wait).await;
             }
-            let mut req = self.inner.http.request(method.clone(), &url).headers(self.headers(&method));
+            let mut headers = self.headers(&method);
             let retried = failed + backoff.fails();
-            if retried > 0 {
-                req = req.header("x-failed-requests", retried.to_string());
+            if retried > 0
+                && let Ok(v) = HeaderValue::from_str(&retried.to_string())
+            {
+                headers.insert("x-failed-requests", v);
             }
             for (name, value) in extra {
-                req = req.header(*name, value.as_str());
+                if let (Ok(n), Ok(v)) = (net::header::HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(value)) {
+                    headers.insert(n, v);
+                }
             }
-            req = match body {
-                Body::None if matches!(method, Method::POST | Method::PUT | Method::PATCH) => req.header(reqwest::header::CONTENT_LENGTH, "0"),
-                Body::None => req,
-                Body::Json(v) => req.json(v),
-                Body::Ordered(_, bytes) => req.header(reqwest::header::CONTENT_TYPE, "application/json").body(bytes.clone()),
+            self.cookie_headers(path, &mut headers);
+            let payload = match body {
+                Body::None if matches!(method, Method::POST | Method::PUT | Method::PATCH) => Some(Vec::new()),
+                Body::None => None,
+                Body::Json(v) => {
+                    headers.insert(net::header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+                    Some(serde_json::to_vec(v).unwrap_or_default())
+                }
+                Body::Ordered(_, bytes) => {
+                    headers.insert(net::header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+                    Some(bytes.clone())
+                }
                 Body::Form(f) => {
                     let boundary = form::FormBody::boundary();
-                    let mut r = req.header(reqwest::header::CONTENT_TYPE, form::FormBody::content_type(&boundary));
-                    for (k, v) in &f.headers {
-                        r = r.header(k.as_str(), v.as_str());
+                    if let Ok(v) = HeaderValue::from_str(&form::FormBody::content_type(&boundary)) {
+                        headers.insert(net::header::CONTENT_TYPE, v);
                     }
-                    r.body(f.encode(&boundary))
+                    for (k, v) in &f.headers {
+                        if let (Ok(k), Ok(v)) = (net::header::HeaderName::from_bytes(k.as_bytes()), HeaderValue::from_str(v)) {
+                            headers.insert(k, v);
+                        }
+                    }
+                    Some(f.encode(&boundary))
                 }
             };
+            if let Some(p) = &payload {
+                headers.insert(net::header::CONTENT_LENGTH, HeaderValue::from(p.len()));
+            }
+            let mut req = self.inner.http.request(method.clone(), &url).headers(net::chromium_order(headers));
+            if let Some(p) = payload {
+                req = req.body(p);
+            }
             let resp = match req.send().await {
                 Ok(r) => r,
                 Err(e) => {
@@ -596,7 +660,7 @@ impl RestClient {
                 }
             };
             let status = resp.status();
-            self.inner.cookies.store(resp.headers());
+            self.inner.cookies.store(&self.inner.host.0, &format!("{}{path}", self.inner.host.1), resp.headers());
             let info = RateLimitInfo::from_headers(resp.headers());
             let now = Instant::now();
             self.inner.limiter.update(&route, &major, &info, now);
