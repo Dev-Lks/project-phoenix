@@ -213,6 +213,8 @@ pub fn render<H: SidebarListHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         a11y::named(div().id("channels-list"), gpui::Role::List, || phoenix_i18n::t!("a11y.channels"))
             .flex_1()
             .min_h_0()
+            .when(guild.is_some(), |d| d.mr(z(1.)).mb(z(4.)))
+            .when(guild.is_none(), |d| d.ml(z(1.)).mb(z(-1.)))
             .relative()
             .group(scrollbar::THIN_FADE_GROUP)
             .when(favorites, |d| d.on_mouse_down(gpui::MouseButton::Right, |ev, w, _| H::open_favorites_add(ev.position, w)))
@@ -265,7 +267,7 @@ fn other_row<H: SidebarListHost>(app: &H, entity: &Entity<H>, r: SidebarRow, ix:
             }
             let last = !matches!(app.sidebar_lists().sidebar_rows.get(ix), Some(SidebarRow::VoiceUser { .. } | SidebarRow::StageAudience(_)));
             let row = app.voice_user_row(entity, user);
-            div().w_full().flex().flex_col().when(last, |d| d.pb(z(10.))).child(row).into_any_element()
+            div().w_full().flex().flex_col().when(last, |d| d.pb(z(16.))).child(row).into_any_element()
         }
     }
 }

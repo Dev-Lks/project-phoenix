@@ -1,7 +1,7 @@
 use gpui::{Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use phoenix_host::AppHost;
 use phoenix_theme::{generated::idx, m, z};
-use phoenix_ui_kit::{a11y, hover, tag::Tag as _};
+use phoenix_ui_kit::{a11y, hover};
 
 use crate::channel_list::t;
 use phoenix_backend::types::presence::{Activity, ActivityKind};
@@ -53,7 +53,6 @@ pub fn render<H: AppHost>(host: &H, cx: &mut Context<H>) -> impl IntoElement {
         .child(login)
         .into_any_element();
     div()
-        .tag(|| "user-panel".into())
         .relative()
         .overflow_hidden()
         .h(z(m::USER_PANEL_H))

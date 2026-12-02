@@ -4,6 +4,7 @@ use phoenix_model::Id;
 use phoenix_theme::{Palette, c, generated::idx, m, z};
 use phoenix_ui_kit::{
     a11y, bidi,
+    tag::Tag as _,
     icon::{Icon, icon},
     modal,
 };
@@ -391,11 +392,13 @@ fn frame_bg(fallback: u32) -> gpui::Hsla {
     surface(Level::AppFrame, Some(Level::AppFrame), fallback)
 }
 
+pub const PANELS_OVERLAP: f32 = 16.;
+
 pub fn panels<H: SidebarHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
     div()
         .flex_none()
         .w(z(m::SERVER_BAR_W + crate::sidebar_resize::width()))
-        .mt(z(-10.))
+        .mt(z(-10. - PANELS_OVERLAP))
         .relative()
         .child(div().absolute().top(z(10.)).bottom_0().left_0().w(z(m::server_bar_w())).bg(frame_bg(Palette::BG_TERTIARY)))
         .child(
@@ -423,6 +426,7 @@ fn panels_card<H: SidebarHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement
         .border_1()
         .border_color(t(idx::BORDER_MUTED))
         .bg(fixed_bg(phoenix_theme::tok(idx::BACKGROUND_BASE_LOW)))
+        .tag(|| "user-panel".into())
         .overflow_hidden()
         .relative()
         .flex()
