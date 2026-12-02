@@ -237,6 +237,16 @@
     "h",
     "style"
    ]
+  },
+  {
+   "doc": "docs/parity/popouts.md",
+   "contains": "| geometry | `root_ZhNJfE` (CSS f4f30bf7",
+   "dumps": [
+    "vanilla-profile-modal-tab*"
+   ],
+   "elements": [
+    "profile-modal"
+   ]
   }
  ]
 }

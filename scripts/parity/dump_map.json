@@ -1168,8 +1168,7 @@
     {
      "phoenix": "profile-modal",
      "dump": {
-      "role": "dialog",
-      "cls": "focusLock__KoJTP"
+      "cls": "root_ZhNJfE"
      }
     }
    ],
@@ -1193,8 +1192,7 @@
     {
      "phoenix": "profile-modal",
      "dump": {
-      "role": "dialog",
-      "cls": "focusLock__KoJTP"
+      "cls": "root_ZhNJfE"
      }
     }
    ],
@@ -1223,8 +1221,7 @@
     {
      "phoenix": "profile-modal",
      "dump": {
-      "role": "dialog",
-      "cls": "focusLock__KoJTP"
+      "cls": "root_ZhNJfE"
      }
     }
    ],
@@ -1253,8 +1250,7 @@
     {
      "phoenix": "profile-modal",
      "dump": {
-      "role": "dialog",
-      "cls": "focusLock__KoJTP"
+      "cls": "root_ZhNJfE"
      }
     }
    ],
@@ -1283,8 +1279,7 @@
     {
      "phoenix": "profile-modal",
      "dump": {
-      "role": "dialog",
-      "cls": "focusLock__KoJTP"
+      "cls": "root_ZhNJfE"
      }
     }
    ],
