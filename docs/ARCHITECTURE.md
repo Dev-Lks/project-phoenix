@@ -652,6 +652,7 @@ About 2,572 lines.
 
 `text.rs`.
 - `state::qr_matrix`: draws the remote auth QR code at level M like the client.
+- `flow.rs`: QR remote auth and MFA steps, generic over `LoginHost`.
 - `gate_flow.rs`: phone authorization and suspended account flows (code entry, hub loading, appeal steps), generic over `LoginHost`.
 
 Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-login-ui/README.md)

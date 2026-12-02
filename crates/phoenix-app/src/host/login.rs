@@ -99,4 +99,12 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
         use gpui::IntoElement as _;
         crate::demo_account::badge().into_any_element()
     }
+
+    fn on_login_screen(&self) -> bool {
+        self.screen == crate::app::Screen::Login
+    }
+
+    fn finish_login(&mut self, ready: crate::backend::ReadyData, cx: &mut Context<Self>) {
+        self.apply_ready(ready, cx);
+    }
 }

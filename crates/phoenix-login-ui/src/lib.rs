@@ -1,6 +1,7 @@
 pub mod accounts;
 pub mod add_account;
 pub mod appeal;
+pub mod flow;
 pub mod gate;
 pub mod gate_flow;
 pub mod host;

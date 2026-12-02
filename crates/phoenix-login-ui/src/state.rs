@@ -1,4 +1,4 @@
-use gpui::{Entity, SharedString};
+use gpui::{AppContext as _, Context, Entity, SharedString, Window};
 use gpui_component::input::{InputState, TextareaState};
 use phoenix_backend::{
     backend::{AccountStatus, SuspendedHub, Violation},
@@ -81,6 +81,23 @@ pub struct LoginForm {
     pub error: Option<SharedString>,
     pub account: Option<AccountStatus>,
     pub busy: bool,
+}
+
+impl LoginForm {
+    pub fn new<T: 'static>(window: &mut Window, cx: &mut Context<T>) -> Self {
+        Self {
+            email: cx.new(|cx| InputState::new(window, cx)),
+            password: cx.new(|cx| InputState::new(window, cx).masked(true)),
+            token: cx.new(|cx| InputState::new(window, cx).masked(true)),
+            with_token: false,
+            mfa: cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("login_mfa.code_placeholder"))),
+            phone: cx.new(|cx| InputState::new(window, cx)),
+            mfa_step: false,
+            error: None,
+            account: None,
+            busy: false,
+        }
+    }
 }
 
 #[derive(Default)]
