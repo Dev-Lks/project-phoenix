@@ -81,7 +81,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     let mod_view = crate::ui::mod_view::render(app, window, cx);
     let search_width = crate::ui::search::results_width();
     let chat_w = crate::ui::search::chat_width(window);
-    let (thread_width, thread_floating) = thread_sidebar_layout(in_voice_panel, chat_w, crate::ui::thread_resize::saved());
+    let (thread_width, thread_floating) = phoenix_forum_ui::thread_resize::sidebar_layout(in_voice_panel, chat_w, crate::ui::thread_resize::saved());
     let thread_max = chat_w - z(THREAD_SIDEBAR_RESERVED_W);
     let thread_sidebar = if search_results {
         None
@@ -214,18 +214,6 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     }
 }
 
-pub(crate) fn thread_sidebar_layout(in_voice_panel: bool, chat_width: gpui::Pixels, saved: f32) -> (gpui::Pixels, bool) {
-    if in_voice_panel {
-        return (z(480.), false);
-    }
-    let min = z(crate::ui::thread_resize::MIN_W);
-    let max = chat_width - z(THREAD_SIDEBAR_RESERVED_W);
-    if max <= min {
-        return (min, true);
-    }
-    (z(crate::ui::thread_resize::clamp(saved, f32::from(max) / crate::theme::zoom())), false)
-}
-
 fn row(entity: &Entity<PhoenixApp>, ix: usize, cx: &mut App) -> AnyElement {
     phoenix_chat_ui::message_view::row(entity, ix, cx)
 }
@@ -268,19 +256,3 @@ pub(crate) fn reply_preview_text(app: &PhoenixApp, content: &SharedString) -> Sh
 }
 
 pub(crate) use phoenix_chat_ui::message_bits::{clear_reply_previews, reply_preview_cached};
-
-#[cfg(test)]
-mod layout_tests {
-    #[test]
-    fn thread_sidebar_floats_when_the_chat_area_is_narrow() {
-        let at = |w: f32| crate::ui::chat::thread_sidebar_layout(false, gpui::px(w), 450.);
-        assert_eq!(at(628.), (gpui::px(450.), true));
-        assert_eq!(at(765.), (gpui::px(450.), true));
-        assert_eq!(at(788.), (gpui::px(450.), false));
-        assert_eq!(at(968.), (gpui::px(450.), false));
-        assert_eq!(crate::ui::chat::thread_sidebar_layout(true, gpui::px(300.), 450.), (gpui::px(480.), false));
-        let saved = |w: f32, s: f32| crate::ui::chat::thread_sidebar_layout(false, gpui::px(w), s);
-        assert_eq!(saved(1200., 600.), (gpui::px(600.), false));
-        assert_eq!(saved(1000., 900.), (gpui::px(685.), false));
-    }
-}

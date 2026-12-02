@@ -24,31 +24,55 @@ use crate::{
 
 const PIN_MESSAGES: u64 = 1 << 51;
 
-pub trait MenuHost: SysHost {
+pub trait MenuHost: SysHost + crate::actions::ChatActionsHost + crate::message_ext::MessageExtHost {
     fn menu_message(&self, channel: Id, msg: Id) -> Option<&Message>;
-    fn menu_is_local(msg: &Message) -> bool;
-    fn menu_can_edit(&self, msg: &Message) -> bool;
+    fn menu_is_local(msg: &Message) -> bool {
+        crate::pending::is_local(msg)
+    }
+    fn menu_can_edit(&self, msg: &Message) -> bool {
+        crate::message_ext::MessageExtHost::can_edit(self, msg)
+    }
     fn menu_quick_reactions(&self, guild: Option<Id>) -> Vec<QuickReaction>;
     fn menu_app_items(&self, channel: Id, msg: Id, cx: &mut Context<Self>) -> Vec<MenuItem>;
     fn menu_interaction_item(&self, msg: Id, entity: &Entity<Self>) -> Option<MenuItem>;
     fn menu_tail_items(&self, msg: Id, voice_file: Option<SharedString>, cx: &mut Context<Self>) -> Vec<MenuItem>;
-    fn menu_close(&mut self);
-    fn menu_retry_send(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
-    fn menu_discard_local(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
-    fn menu_react(&mut self, channel: Id, msg: Id, emoji: SharedString, emoji_id: Option<Id>, cx: &mut Context<Self>);
-    fn menu_reaction_picker(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+    fn menu_close(&mut self) {
+        crate::uploads::ChatStateHost::chat_mut(self).menu = None;
+    }
+    fn menu_retry_send(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        crate::message_ext::MessageExtHost::retry_send(self, channel, msg, cx)
+    }
+    fn menu_discard_local(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        crate::message_ext::MessageExtHost::discard_local(self, channel, msg, cx)
+    }
+    fn menu_react(&mut self, channel: Id, msg: Id, emoji: SharedString, emoji_id: Option<Id>, cx: &mut Context<Self>) {
+        crate::message_ext::MessageExtHost::react_with(self, channel, msg, emoji, emoji_id, cx)
+    }
+    fn menu_reaction_picker(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        crate::message_ext::MessageExtHost::open_emoji_picker(self, crate::state::EmojiTarget::Reaction { channel, msg }, cx)
+    }
     fn menu_view_reactions(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
-    fn menu_reply(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>);
-    fn menu_create_thread(&mut self, channel: Id, msg: Id, window: &mut Window, cx: &mut Context<Self>);
-    fn menu_pin(&mut self, channel: Id, msg: Id, skip_confirm: bool, cx: &mut Context<Self>);
+    fn menu_reply(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>) {
+        crate::message_ext::MessageExtHost::start_reply(self, msg, window, cx)
+    }
+    fn menu_create_thread(&mut self, channel: Id, msg: Id, window: &mut Window, cx: &mut Context<Self>) {
+        crate::message_ext::MessageExtHost::open_create_thread_from(self, channel, msg, window, cx)
+    }
+    fn menu_pin(&mut self, channel: Id, msg: Id, skip_confirm: bool, cx: &mut Context<Self>) {
+        crate::message_ext::MessageExtHost::request_pin(self, channel, msg, skip_confirm, cx)
+    }
     fn menu_bookmark(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
     fn menu_custom_reminder(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
-    fn menu_mark_unread(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+    fn menu_mark_unread(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        crate::message_ext::MessageExtHost::mark_unread_from(self, channel, msg, cx)
+    }
     fn menu_configure(&mut self, guild: Id, cx: &mut Context<Self>);
     fn menu_speaking(channel: Id, msg: Id) -> bool;
     fn menu_toggle_speak(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
     fn menu_remove_reactions(&mut self, channel: Id, msg: Id, emoji: Option<Reaction>, cx: &mut Context<Self>);
-    fn menu_delete(&mut self, channel: Id, msg: Id, skip_confirm: bool, cx: &mut Context<Self>);
+    fn menu_delete(&mut self, channel: Id, msg: Id, skip_confirm: bool, cx: &mut Context<Self>) {
+        crate::message_ext::MessageExtHost::request_delete(self, channel, msg, skip_confirm, cx)
+    }
 }
 
 fn act<H: MenuHost>(e: &Entity<H>, f: impl Fn(&mut H, &mut Context<H>) + 'static) -> context_menu::Handler {
@@ -189,7 +213,7 @@ pub fn message_menu<H: crate::favorites::ReactionPickerHost>(app: &H, m: MenuSta
         items.push(MenuItem::Separator);
         if editable {
             let ee = e.clone();
-            items.push(MenuItem::action(t!("msg.edit"), ic(ChatIcon::Edit), move |_, w, cx| ee.update(cx, |a, cx| a.start_edit(id, w, cx))));
+            items.push(MenuItem::action(t!("msg.edit"), ic(ChatIcon::Edit), move |_, w, cx| ee.update(cx, |a, cx| phoenix_host::AppHost::start_edit(a, id, w, cx))));
         }
         if rules.reply {
             let ee = e.clone();

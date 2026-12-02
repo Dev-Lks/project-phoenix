@@ -140,13 +140,19 @@ impl RenderOnce for JumpBar {
     }
 }
 
-pub trait BarsHost: 'static + Sized {
+pub trait BarsHost: crate::actions::ChatActionsHost {
     fn bar_time_short(ts: i64) -> SharedString;
     fn bar_day(ts: i64) -> SharedString;
-    fn bar_jump_to_first_unread(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>);
+    fn bar_jump_to_first_unread(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) {
+        crate::actions::ChatActionsHost::jump_to_first_unread(self, window, cx)
+    }
     fn bar_mark_read(&mut self, cx: &mut gpui::Context<Self>);
-    fn bar_jump_to_message(&mut self, channel: phoenix_model::Id, msg: phoenix_model::Id, cx: &mut gpui::Context<Self>);
-    fn bar_jump_to_present(&mut self, cx: &mut gpui::Context<Self>);
+    fn bar_jump_to_message(&mut self, channel: phoenix_model::Id, msg: phoenix_model::Id, cx: &mut gpui::Context<Self>) {
+        crate::actions::ChatActionsHost::jump_to_message(self, channel, msg, cx)
+    }
+    fn bar_jump_to_present(&mut self, cx: &mut gpui::Context<Self>) {
+        crate::actions::ChatActionsHost::jump_to_present(self, cx)
+    }
 }
 
 pub fn new_messages_text<H: BarsHost>(nm: crate::state::NewMessages) -> SharedString {

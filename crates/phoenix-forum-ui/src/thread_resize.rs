@@ -19,6 +19,18 @@ thread_local! {
     static MAX: Cell<f32> = const { Cell::new(f32::MAX) };
 }
 
+pub fn sidebar_layout(in_voice_panel: bool, chat_width: Pixels, saved: f32) -> (Pixels, bool) {
+    if in_voice_panel {
+        return (z(480.), false);
+    }
+    let min = z(MIN_W);
+    let max = chat_width - z(phoenix_chat_ui::row::THREAD_SIDEBAR_RESERVED_W);
+    if max <= min {
+        return (min, true);
+    }
+    (z(clamp(saved, f32::from(max) / zoom())), false)
+}
+
 pub fn clamp(w: f32, max: f32) -> f32 {
     let w = w.round();
     if w < MIN_W || max < MIN_W {
@@ -109,5 +121,23 @@ mod tests {
         assert_eq!(super::clamp(1200., 900.), 900.);
         assert_eq!(super::clamp(612.4, 900.), 612.);
         assert_eq!(super::clamp(700., 400.), 450.);
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::sidebar_layout;
+
+    #[test]
+    fn thread_sidebar_floats_when_the_chat_area_is_narrow() {
+        let at = |w: f32| sidebar_layout(false, gpui::px(w), 450.);
+        assert_eq!(at(628.), (gpui::px(450.), true));
+        assert_eq!(at(765.), (gpui::px(450.), true));
+        assert_eq!(at(788.), (gpui::px(450.), false));
+        assert_eq!(at(968.), (gpui::px(450.), false));
+        assert_eq!(sidebar_layout(true, gpui::px(300.), 450.), (gpui::px(480.), false));
+        let saved = |w: f32, s: f32| sidebar_layout(false, gpui::px(w), s);
+        assert_eq!(saved(1200., 600.), (gpui::px(600.), false));
+        assert_eq!(saved(1000., 900.), (gpui::px(685.), false));
     }
 }

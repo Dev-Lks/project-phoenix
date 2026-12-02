@@ -1,4 +1,3 @@
-use crate::ui::chat::state::ChatActionsHost;
 use std::rc::Rc;
 
 use gpui::{
@@ -13,7 +12,6 @@ use phoenix_chat_ui::thread_panel::ThreadHost;
 
 use phoenix_chat_ui::favorites::apply_favorite;
 
-use super::state::EmojiTarget;
 use crate::{
     app::{PhoenixApp, format_time_short},
     model::Message,
@@ -77,14 +75,6 @@ impl PhoenixApp {
 impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
     fn menu_message(&self, channel: crate::model::Id, msg: crate::model::Id) -> Option<&Message> {
         self.messages.get(&channel).and_then(|x| x.msgs.iter().find(|x| x.id == msg))
-    }
-
-    fn menu_is_local(msg: &Message) -> bool {
-        super::pending::is_local(msg)
-    }
-
-    fn menu_can_edit(&self, msg: &Message) -> bool {
-        self.can_edit(msg)
     }
 
     fn menu_quick_reactions(&self, guild: Option<crate::model::Id>) -> Vec<phoenix_chat_ui::state::QuickReaction> {
@@ -162,40 +152,8 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
         })
     }
 
-    fn menu_close(&mut self) {
-        self.chat.menu = None;
-    }
-
-    fn menu_retry_send(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
-        self.retry_send(ch, id, cx)
-    }
-
-    fn menu_discard_local(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
-        self.discard_local(ch, id, cx)
-    }
-
-    fn menu_react(&mut self, ch: crate::model::Id, id: crate::model::Id, emoji: SharedString, emoji_id: Option<crate::model::Id>, cx: &mut Context<Self>) {
-        self.react_with(ch, id, emoji, emoji_id, cx)
-    }
-
-    fn menu_reaction_picker(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
-        self.open_emoji_picker(EmojiTarget::Reaction { channel: ch, msg: id }, cx)
-    }
-
     fn menu_view_reactions(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
         self.open_reactions(ch, id, 0, cx)
-    }
-
-    fn menu_reply(&mut self, id: crate::model::Id, window: &mut Window, cx: &mut Context<Self>) {
-        self.start_reply(id, window, cx)
-    }
-
-    fn menu_create_thread(&mut self, ch: crate::model::Id, id: crate::model::Id, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_create_thread_from(ch, id, window, cx)
-    }
-
-    fn menu_pin(&mut self, ch: crate::model::Id, id: crate::model::Id, skip_confirm: bool, cx: &mut Context<Self>) {
-        self.request_pin(ch, id, skip_confirm, cx)
     }
 
     fn menu_bookmark(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
@@ -204,10 +162,6 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
 
     fn menu_custom_reminder(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
         self.open_custom_reminder(ch, id, cx)
-    }
-
-    fn menu_mark_unread(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
-        self.mark_unread_from(ch, id, cx)
     }
 
     fn menu_configure(&mut self, guild: crate::model::Id, cx: &mut Context<Self>) {
@@ -225,27 +179,15 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
     fn menu_remove_reactions(&mut self, ch: crate::model::Id, id: crate::model::Id, emoji: Option<crate::model::Reaction>, cx: &mut Context<Self>) {
         self.remove_reactions(ch, id, emoji, cx)
     }
-
-    fn menu_delete(&mut self, ch: crate::model::Id, id: crate::model::Id, skip_confirm: bool, cx: &mut Context<Self>) {
-        self.request_delete(ch, id, skip_confirm, cx)
-    }
 }
 
 impl ThreadHost for PhoenixApp {
-    fn thread_add_reaction(&mut self, channel: crate::model::Id, msg: crate::model::Id, cx: &mut Context<Self>) {
-        self.open_emoji_picker(EmojiTarget::Reaction { channel, msg }, cx)
-    }
-
     fn thread_set_followed(&mut self, thread: crate::model::Id, follow: bool, cx: &mut Context<Self>) {
         if follow {
             self.join_thread(thread, crate::actions::thread::Place::ForumToolbar, cx);
         } else {
             self.leave_thread(thread, crate::actions::thread::Place::ForumToolbar, cx);
         }
-    }
-
-    fn thread_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_thread_and_focus(window, cx)
     }
 
     fn thread_bell(thread: crate::model::Id, at: gpui::Point<gpui::Pixels>, window: &mut Window) {
@@ -266,21 +208,10 @@ impl phoenix_chat_ui::bars::BarsHost for PhoenixApp {
         crate::app::format_day(ts)
     }
 
-    fn bar_jump_to_first_unread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.jump_to_first_unread(window, cx)
-    }
-
     fn bar_mark_read(&mut self, cx: &mut Context<Self>) {
         PhoenixApp::mark_channel_read(self, cx)
     }
 
-    fn bar_jump_to_message(&mut self, channel: crate::model::Id, msg: crate::model::Id, cx: &mut Context<Self>) {
-        self.jump_to_message(channel, msg, cx)
-    }
-
-    fn bar_jump_to_present(&mut self, cx: &mut Context<Self>) {
-        self.jump_to_present(cx)
-    }
 }
 
 pub fn pins_popout(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
@@ -314,10 +245,6 @@ impl ChatPanelsHost for PhoenixApp {
         self.confirm_delete(cx)
     }
 
-    fn pan_confirm_pin(&mut self, cx: &mut Context<Self>) {
-        self.confirm_pin(cx)
-    }
-
     fn pan_forum_reaction(r: &crate::model::Reaction, thread: crate::model::Id, msg: crate::model::Id, cx: &mut Context<Self>) -> AnyElement {
         crate::ui::forum::card_reaction(r, false, thread, Some(msg), cx).into_any_element()
     }
@@ -348,9 +275,5 @@ impl ChatPanelsHost for PhoenixApp {
 
     fn pan_reduced_motion() -> bool {
         crate::ui::settings::effects::reduced_motion()
-    }
-
-    fn pan_drop_in_thread(&mut self, thread: crate::model::Id, paths: Vec<std::path::PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.drop_in_thread(thread, paths, direct, window, cx)
     }
 }

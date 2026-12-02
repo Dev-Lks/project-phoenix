@@ -13,10 +13,14 @@ use phoenix_ui_kit::tooltip::Tipped as _;
 use crate::icons::{ChatIcon, icon};
 use crate::tk;
 
-pub trait ThreadHost: Sized + 'static {
-    fn thread_add_reaction(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
+pub trait ThreadHost: crate::actions::ChatActionsHost + crate::message_ext::MessageExtHost {
+    fn thread_add_reaction(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
+        crate::message_ext::MessageExtHost::open_emoji_picker(self, crate::state::EmojiTarget::Reaction { channel, msg }, cx)
+    }
     fn thread_set_followed(&mut self, thread: Id, follow: bool, cx: &mut Context<Self>);
-    fn thread_close(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    fn thread_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        crate::actions::ChatActionsHost::close_thread_and_focus(self, window, cx)
+    }
     fn thread_bell(thread: Id, at: Point<Pixels>, window: &mut Window);
     fn thread_more(thread: Id, at: Point<Pixels>, window: &mut Window);
 }

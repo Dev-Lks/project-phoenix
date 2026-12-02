@@ -22,10 +22,12 @@ pub enum Zone {
     Thread,
 }
 
-pub trait ChatPanelsHost: ComposerHost + ChatViewHost + MessageExtHost + ThreadHost + BarsHost + ReactionPickerHost + RichTextHost + crate::history::HistoryHost {
+pub trait ChatPanelsHost: ComposerHost + ChatViewHost + MessageExtHost + ThreadHost + BarsHost + ReactionPickerHost + RichTextHost + crate::history::HistoryHost + crate::actions::ChatActionsHost {
     fn pan_author_name(&self, msg: &Message, size: f32) -> AnyElement;
     fn pan_confirm_delete(&mut self, cx: &mut Context<Self>);
-    fn pan_confirm_pin(&mut self, cx: &mut Context<Self>);
+    fn pan_confirm_pin(&mut self, cx: &mut Context<Self>) {
+        crate::actions::ChatActionsHost::confirm_pin(self, cx)
+    }
     fn pan_forum_reaction(r: &Reaction, thread: Id, msg: Id, cx: &mut Context<Self>) -> AnyElement;
     fn pan_default_emoji_token(id: Option<Id>, name: &str) -> String;
     fn pan_drop_title(&self, channel: Id, zone: Zone, cx: &App) -> Option<SharedString>;
@@ -34,7 +36,9 @@ pub trait ChatPanelsHost: ComposerHost + ChatViewHost + MessageExtHost + ThreadH
     fn pan_shift_held() -> bool;
     fn pan_drop_ended();
     fn pan_reduced_motion() -> bool;
-    fn pan_drop_in_thread(&mut self, thread: Id, paths: Vec<std::path::PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>);
+    fn pan_drop_in_thread(&mut self, thread: Id, paths: Vec<std::path::PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
+        crate::actions::ChatActionsHost::drop_in_thread(self, thread, paths, direct, window, cx)
+    }
 }
 
 pub fn overlays<H: ChatPanelsHost>(app: &H, cx: &mut Context<H>) -> Vec<AnyElement> {
@@ -79,7 +83,7 @@ fn delete_modal<H: ChatPanelsHost>(app: &H, ch: Id, id: Id, cx: &mut Context<H>)
         Rc::new(move |_, cx| e.update(cx, |a, cx| a.pan_confirm_delete(cx))),
         Rc::new(move |_, cx| {
             e2.update(cx, |a, cx| {
-                a.chat_mut().confirm_delete = None;
+                crate::composer_view::ChatSlices::chat_mut(a).confirm_delete = None;
                 cx.notify();
             })
         }),
@@ -98,7 +102,7 @@ fn pin_modal<H: ChatPanelsHost>(app: &H, ch: Id, msg: &Message, cx: &mut Context
         Rc::new(move |_, cx| e.update(cx, |a, cx| a.pan_confirm_pin(cx))),
         Rc::new(move |_, cx| {
             e2.update(cx, |a, cx| {
-                a.chat_mut().confirm_pin = None;
+                crate::composer_view::ChatSlices::chat_mut(a).confirm_pin = None;
                 cx.notify();
             })
         }),
