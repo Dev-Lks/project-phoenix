@@ -11,7 +11,7 @@ use phoenix_text::richtext::{ClickTarget, RBlock, RichText};
 
 use crate::panels::MenuItemTarget;
 
-pub trait ChatHost: AppHost {
+pub trait ChatHost: AppHost + crate::mosaic::MosaicHost {
     fn mono_font() -> &'static str;
     fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
     fn inline_rich(&self, src: &str, base: Hsla, links: bool, weight: FontWeight) -> RichText;
@@ -36,10 +36,6 @@ pub trait ChatHost: AppHost {
     fn sticker_wrap(entity: &Entity<Self>, key: SharedString, id: u64, name: SharedString, format: StickerFormat, el: AnyElement) -> AnyElement;
     fn set_menu_item(t: MenuItemTarget);
     fn set_menu_media(url: SharedString);
-    fn alt_description(a: &Attachment, hidden_spoiler: bool) -> Option<SharedString>;
-    fn alt_badge(key: SharedString, text: SharedString) -> AnyElement;
-    fn alt_video_badge(key: SharedString, text: SharedString, controls_group: SharedString) -> AnyElement;
-    fn media_bar(a: &Attachment, group: SharedString, width: f32, visual: bool) -> Option<AnyElement>;
     fn text_previewable(name: &str) -> bool;
     fn text_preview(a: &Attachment, cx: &App) -> Option<AnyElement>;
     fn mosaic(items: &[&Attachment], cx: &App) -> AnyElement;

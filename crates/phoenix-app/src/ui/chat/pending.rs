@@ -10,10 +10,6 @@ use crate::{
 pub use phoenix_chat_ui::pending::{PendingHost, SYSTEM_BOT, ephemeral_footer, is_local, local_copy, make_nonce};
 
 impl PendingHost for PhoenixApp {
-    fn my_id(&self) -> Id {
-        self.me.id
-    }
-
     fn render_message(&self, m: &Message, prev: Option<&Message>) -> RenderedMessage {
         self.render_msg(m, prev)
     }

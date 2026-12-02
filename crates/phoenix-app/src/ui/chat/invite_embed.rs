@@ -1,4 +1,4 @@
-use gpui::{AnyElement, Context, Entity, SharedString};
+use gpui::{AnyElement, Context, Entity};
 
 use crate::{
     app::PhoenixApp,
@@ -76,10 +76,6 @@ impl InviteHost for PhoenixApp {
 
     fn invite_toggle_rsvp(&mut self, guild: Id, event: Id, cx: &mut Context<Self>) {
         crate::ui::events::toggle_rsvp(self, guild, event, cx);
-    }
-
-    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement {
-        crate::ui::emoji_text::label(text, font_px)
     }
 
     fn lab_shift(rgb: u32, d: f32) -> u32 {

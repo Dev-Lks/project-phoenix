@@ -15,14 +15,13 @@ use phoenix_backend::types::{
     home::{InviteKind, InvitePreview, NavReply, NavRequest},
 };
 use phoenix_backend::backend::Backend as _;
-use phoenix_host::AppHost;
 use phoenix_model::{Id, ImageRef};
 use phoenix_theme::{generated::idx, tok, z};
 use phoenix_ui_kit::controls::{BtnKind, button_sm};
 
 use crate::invite_kit::*;
 
-pub trait InviteHost: AppHost {
+pub trait InviteHost: crate::host::ChatHost {
     fn refresh_invite(&self, needle: &str);
     fn invite_accept(&mut self, code: String, guild: Option<Id>, channel: Option<Id>, cx: &mut Context<Self>);
     fn invite_goto(&mut self, guild: Id, channel: Option<Id>, cx: &mut Context<Self>);
@@ -33,7 +32,6 @@ pub trait InviteHost: AppHost {
     fn invite_voice_user_row(&self, entity: &Entity<Self>, user: Id) -> AnyElement;
     fn invite_rsvped(event: Id) -> bool;
     fn invite_toggle_rsvp(&mut self, guild: Id, event: Id, cx: &mut Context<Self>);
-    fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
     fn lab_shift(rgb: u32, d: f32) -> u32;
 }
 

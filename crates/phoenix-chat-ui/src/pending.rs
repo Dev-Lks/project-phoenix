@@ -14,8 +14,10 @@ use crate::{icons, tk};
 
 pub const SYSTEM_BOT: Id = Id(1);
 
-pub trait PendingHost: RowsHost {
-    fn my_id(&self) -> Id;
+pub trait PendingHost: RowsHost + phoenix_host::AppHost {
+    fn my_id(&self) -> Id {
+        self.me().id
+    }
     fn render_message(&self, m: &Message, prev: Option<&Message>) -> RenderedMessage;
     fn push_message(&mut self, m: Message, cx: &mut Context<Self>);
     fn upload_progress_for(&mut self, key: u64, cx: &mut Context<Self>) -> Option<UploadProgress>;

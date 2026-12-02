@@ -5,7 +5,7 @@ use phoenix_api::rest::frecency::NewFavoriteGif;
 use phoenix_chat_ui::host::ChatHost;
 use phoenix_chat_ui::panels::MenuItemTarget;
 
-use super::{message_ext, alt_text, gif_favorite, media_actions, mention, mosaic, panels, plaintext, sticker_popout};
+use super::{message_ext, gif_favorite, media_actions, mention, mosaic, panels, plaintext, sticker_popout};
 use crate::app::PhoenixApp;
 use crate::media::StickerFormat;
 use crate::markdown::Mention;
@@ -103,18 +103,6 @@ impl ChatHost for PhoenixApp {
     }
     fn set_menu_media(url: SharedString) {
         panels::set_menu_media(url)
-    }
-    fn alt_description(a: &Attachment, hidden_spoiler: bool) -> Option<SharedString> {
-        alt_text::description(a, hidden_spoiler)
-    }
-    fn alt_badge(key: SharedString, text: SharedString) -> AnyElement {
-        alt_text::badge(key, text)
-    }
-    fn alt_video_badge(key: SharedString, text: SharedString, controls_group: SharedString) -> AnyElement {
-        alt_text::video_badge(key, text, controls_group)
-    }
-    fn media_bar(a: &Attachment, group: SharedString, width: f32, visual: bool) -> Option<AnyElement> {
-        media_actions::bar(a, group, width, visual)
     }
     fn text_previewable(name: &str) -> bool {
         plaintext::previewable(name)
