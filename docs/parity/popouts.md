@@ -8,7 +8,7 @@ Source: `~/discord-phoenix-ref/current-client/css` (Nov 2026 client). Density de
 |---|---|---|---|---|---|
 | member list | 831130 `container_86es0b` | background | --background-base-lower | ui/members.rs render | ✅ |
 | member list | 831130 `container_86es0b` | border-inline-start | 1px --border-subtle | ui/members.rs render | ✅ |
-| member list | theme `--custom-member-list-width` | width | 264px | theme m::MEMBER_LIST_W | ✅ |
+| member list | theme `--custom-member-list-width` | width | 264px list, 268px `membersWrap_86es0b` | theme m::MEMBER_LIST_W | ✅ measured 2026-12-02: measured against reference dump vanilla-members.json (x, w of 1 elements, 1 dumps; wrapper 268 = 268) |
 | member list | 831130 `members_86es0b` | padding-bottom | 10px | ui/members.rs render | ✅ (fixed) |
 | group header | 831130 `membersGroup_86es0b` | padding-block | --space-lg --space-xxs (20/4) | ui/members.rs header | ✅ (was 24/0, h 40) |
 | group header | 831130 `membersGroup_86es0b` | padding-inline | --space-md --space-xxs (16/4) | ui/members.rs header | ✅ (was 16/8) |
@@ -315,7 +315,7 @@ The `vanilla-picker-*`, `-quickswitcher`, `-inbox-*`, `-pins`, `-threads` and `-
 | quick switcher | quickswitcher #2815 | 679 wide | `switcher.rs` W 679 | ✅ |
 | inbox | inbox-0 #2620 `container_uTMZTY` | 560 wide, radius 8; title 20/600; 5 tabs 14/600; empty "Tu es à jour !" 24/600 + protip | `inbox.rs` 560 | ✅ (anchor x differs: title-bar layout) |
 | pins | pins #2595 `messagesPopoutWrap_6bgemo` | 420x387 | `inbox.rs` 420 | ✅ |
-| threads | threads #2606 `browser_l-3BKx` | 480x449 | `inbox.rs` 480 | ✅ |
+| threads | threads #2606 `browser_l-3BKx` | 480x449 | `inbox.rs` 480 | ✅ measured 2026-12-02: measured against reference dump vanilla-threads.json (1 elements within 1 px, same colour and font, 1 dumps) |
 | search popout | vanilla-search-popout-2 #1354 `container_cbVzxY` | 356×289 at x 891 y 81 (viewport 1259: right gap 12), padding 12 8; Filtres group only (history empty) | search.rs WIDTH 356, options_popout: 356×290 at right 12, y 78 | ✅ boxes match within 1–3 px (dump PNG taken after the layer closed, so no pixel score) |
 
 ## Dismissal of the popouts — live CDP pass (2026-11-24, wt/popouts)

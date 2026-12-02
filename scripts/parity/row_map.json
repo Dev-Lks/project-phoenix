@@ -528,6 +528,86 @@
     "h",
     "style"
    ]
+  },
+  {
+   "doc": "docs/parity/context-menus.md",
+   "contains": "| category | vanilla-menu-category",
+   "dumps": [
+    "vanilla-menu-category.json"
+   ],
+   "elements": [
+    "menu-item-menu-check-2",
+    "menu-item-menu-item-3",
+    "menu-item-menu-sub-5",
+    "menu-item-menu-sub-6",
+    "menu-item-menu-sub-8",
+    "menu-item-menu-item-13"
+   ],
+   "check": [
+    "x",
+    "y",
+    "w",
+    "h",
+    "style"
+   ]
+  },
+  {
+   "doc": "docs/parity/context-menus.md",
+   "contains": "| DM | vanilla-menu-dm",
+   "dumps": [
+    "vanilla-menu-dm.json"
+   ],
+   "elements": [
+    "menu-item-menu-item-2",
+    "menu-item-menu-sub-3",
+    "menu-item-menu-item-5",
+    "menu-item-menu-item-7",
+    "menu-item-menu-item-8",
+    "menu-item-menu-item-9",
+    "menu-item-menu-sub-11",
+    "menu-item-menu-sub-12",
+    "menu-item-menu-item-13",
+    "menu-item-menu-item-14",
+    "menu-item-menu-item-15"
+   ],
+   "check": [
+    "x",
+    "y",
+    "w",
+    "h",
+    "style"
+   ]
+  },
+  {
+   "doc": "docs/parity/context-menus.md",
+   "contains": "| member | vanilla-menu-member-2/-5",
+   "dumps": [
+    "vanilla-menu-member-2.json"
+   ],
+   "elements": [
+    "menu-item-menu-item-0",
+    "menu-item-menu-item-1",
+    "menu-item-menu-item-2",
+    "menu-item-menu-item-4",
+    "menu-item-menu-item-5"
+   ],
+   "check": [
+    "x",
+    "y",
+    "w",
+    "h",
+    "style"
+   ]
+  },
+  {
+   "doc": "docs/parity/popouts.md",
+   "contains": "| threads | threads #2606",
+   "dumps": [
+    "vanilla-threads.json"
+   ],
+   "elements": [
+    "threads-popout"
+   ]
   }
  ]
 }
