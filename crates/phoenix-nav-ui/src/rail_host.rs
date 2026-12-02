@@ -1,4 +1,4 @@
-use gpui::{AnyElement, Context, Pixels, Point, SharedString, Window};
+use gpui::{Context, Pixels, Point, SharedString, Window};
 use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
 use phoenix_model::Id;

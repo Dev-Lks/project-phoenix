@@ -1,4 +1,4 @@
-use gpui::{AnyElement, Context, Entity, SharedString};
+use gpui::{AnyElement, Context, Entity};
 
 use crate::{
     app::PhoenixApp,
