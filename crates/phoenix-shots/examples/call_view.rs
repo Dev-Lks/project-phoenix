@@ -3,6 +3,7 @@ use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 use gpui::{AppContext, Entity, HeadlessAppContext, px, size};
 use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend};
+use phoenix_app::ui::stage::StageHost as _;
 
 fn main() -> anyhow::Result<()> {
 
