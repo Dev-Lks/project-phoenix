@@ -1,6 +1,7 @@
 pub mod actions_mock;
 pub mod admin_mock;
 pub mod captcha_mock;
+pub mod profile_mock;
 pub mod demo_account;
 pub mod demo_media;
 pub mod parity;
@@ -127,7 +128,7 @@ fn group_dm_extra() -> Option<(Id, phoenix_backend::types::home::ChannelExtra)> 
     ))
 }
 
-fn user(i: usize) -> User {
+pub(crate) fn user(i: usize) -> User {
     let p = &NAMES[i % NAMES.len()];
     let (n, d) = (p.name, p.display);
     User {
@@ -558,6 +559,8 @@ impl MockBackend {
             let (guild, general) = (ch.guild.unwrap_or_default(), inner.channels.iter().find(|c| c.guild == ch.guild && c.name == "general").map_or(channel, |c| c.id));
             out.extend(crate::showcase::messages(channel, guild, general, &mut inner.next_id, ts));
         }
+        let last = out.last().map_or(ts, |m| m.timestamp);
+        out.extend(parity::messages(channel, last));
         out
     }
 
@@ -932,13 +935,19 @@ impl Backend for MockBackend {
 
     fn user_profile(&self, user: Id, _guild: Option<Id>) -> BoxFuture<phoenix_backend::types::presence::Profile> {
         let private = user == Id(2) && dm_peer_state().as_deref() == Some("private");
+        let users: Vec<User> = self.inner.lock().map(|i| i.users.clone()).unwrap_or_default();
         Box::pin(async move {
             if private {
                 Ok(phoenix_backend::types::presence::Profile { user, private: true, created: 1_600_000_000, ..Default::default() })
+            } else if users.iter().any(|u| u.id == user) {
+                Ok(profile_mock::profile(user, &users))
             } else {
                 Err(BackendError(phoenix_i18n::t!("backend.profiles_unavailable").to_string()))
             }
         })
+    }
+    fn user_affinities(&self) -> BoxFuture<Vec<phoenix_backend::types::friends::Affinity>> {
+        Box::pin(async { Ok(profile_mock::affinities()) })
     }
     fn quests(&self) -> BoxFuture<serde_json::Value> {
         let v = std::env::var("PHX_MOCK_QUEST").ok().and_then(|p| p.parse::<f64>().ok()).map_or(serde_json::Value::Null, |p| {
