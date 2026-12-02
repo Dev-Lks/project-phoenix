@@ -114,7 +114,6 @@ impl ForumViewHost for PhoenixApp {
         cx.notify();
     }
 
-
     fn markdown_body_sm(&self, text: &str) -> AnyElement {
         crate::ui::components::markdown_body_sm(self, text)
     }

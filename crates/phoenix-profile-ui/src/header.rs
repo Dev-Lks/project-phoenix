@@ -11,10 +11,8 @@ use crate::parts::{Info, badges, banner_animates, mutual_guild_stack, sorts_befo
 
 pub trait HeaderHost: CardHost {
     fn member_roles(&self, guild: Id, user: Id) -> Option<&[Id]>;
-    fn guild_roles(&self, guild: Id) -> Option<&[Role]>;
     fn list_nick(&self, guild: Id, user: Id) -> Option<SharedString>;
     fn guild_order(&self) -> Vec<Id>;
-    fn cached_user(&self, id: Id) -> Option<&User>;
     fn deco_ambient() -> bool;
     fn name_text(text: SharedString, user: Option<&User>, size: f32) -> AnyElement;
     fn open_image_menu(url: SharedString, pos: Point<Pixels>, window: &mut Window);
@@ -46,7 +44,7 @@ pub fn info<H: HeaderHost>(app: &H, uid: Id, guild: Option<Id>) -> Info<'_> {
         .filter(|r| !r.is_empty())
         .or_else(|| guild.and_then(|g| app.member_roles(g, uid)).map(<[Id]>::to_vec))
         .unwrap_or_default();
-    let guild_roles = guild.and_then(|g| app.guild_roles(g));
+    let guild_roles = guild.map(|g| app.guild_roles(g));
     if let Some(gr) = guild_roles {
         role_ids.sort_by_key(|r| -gr.iter().find(|x| x.id == *r).map(|x| x.position).unwrap_or(0));
     }
@@ -215,7 +213,7 @@ pub fn role_removable<H: HeaderHost>(app: &H, guild: Id, target: Id, role: &Role
         return true;
     }
     let mine = member_role_ids(app, guild, me);
-    let guild_roles = app.guild_roles(guild).unwrap_or_default();
+    let guild_roles = app.guild_roles(guild);
     let top = guild_roles.iter().filter(|r| mine.contains(&r.id)).reduce(|b, r| if sorts_before(guild, r, b) { r } else { b });
     top.is_some_and(|t| sorts_before(guild, t, role))
 }

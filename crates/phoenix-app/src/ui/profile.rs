@@ -740,10 +740,6 @@ impl HeaderHost for PhoenixApp {
         self.members.get(&guild).and_then(|ms| ms.iter().find(|m| m.user == user)).map(|m| m.roles.as_slice())
     }
 
-    fn guild_roles(&self, guild: Id) -> Option<&[crate::model::Role]> {
-        self.roles.get(&guild).map(Vec::as_slice)
-    }
-
     fn list_nick(&self, guild: Id, user: Id) -> Option<SharedString> {
         self.people.lists.get(&guild).and_then(|rows| {
             rows.iter().find_map(|r| match r {
@@ -755,10 +751,6 @@ impl HeaderHost for PhoenixApp {
 
     fn guild_order(&self) -> Vec<Id> {
         crate::ui::server_bar::flat_guild_order(self)
-    }
-
-    fn cached_user(&self, id: Id) -> Option<&crate::model::User> {
-        self.users.get(&id)
     }
 
     fn deco_ambient() -> bool {
