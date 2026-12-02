@@ -409,3 +409,6 @@ Sources: settings module 783832 (`ut`, `ue`, `c3`, `c8`) and the Enable Communit
 - ✅ Header avatar draws the avatar decoration (same 1.2 ratio layer as elsewhere).
 - ✅ On page change the sidebar scrolls so the selected page is centered in the list viewport (client sweep: Apparence centered at 1280×700), clamped to the scroll range.
 - ✅ Voice & Video device select value is clipped with no ellipsis (client sweep 2026-11-30).
+
+## Opening a settings page by name (02/12)
+- ✅ `navigate settings:<label>` (MCP), `PHX_OPEN=settings:<label>` (real_shots) and `mcp_cdp.py --open settings:<label>` use the exact sidebar label (`Compte`, `Apparence`; client strings `ldCE/p`, `iHH+ky`), or the page name. "Mon compte" is refused instead of falling back to the account page.
