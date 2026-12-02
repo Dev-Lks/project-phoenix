@@ -7303,6 +7303,7 @@ dependencies = [
  "phoenix-model",
  "phoenix-search-ui",
  "phoenix-settings-ui",
+ "phoenix-shell-ui",
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",

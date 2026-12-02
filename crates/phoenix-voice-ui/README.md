@@ -22,6 +22,8 @@ Voice and call UI components: call view layout, call toasts, activities, Go Live
 
 `call_screen.rs` renders the whole call screen: the guild call view with its grid or focused tiles, stage layers, overlays and chat column, and the split private call view. It builds the tile list, the stream and user tile bodies and the tile backgrounds, and reports drawn video sizes to the voice session. Everything app specific (lobby, chat, toasts, call menus, activities, header status, profile themes, avatar colors, voice effects) comes through `CallRoomHost`, which now also requires `VoicePanelHost`.
 
+`call_popout.rs` is the detached call window: its handle, the tile grid with live video, the mic, deafen, hang up and fullscreen controls. It is generic over `H: CallPopoutHost: CallRoomHost + PipHost`, which only adds the cached avatar color; `PhoenixApp` implements it in `ui/call_popout.rs`.
+
 `clips.rs` is the game clips recorder: the rolling H.264 buffer of the captured window (Windows only), saving the last 30, 60 or 120 seconds to an MP4, and the sidebar activity row. `start`, `save`, `stop` and `activity` are generic over `H: ClipsHost` (access to the `Clips` state), implemented by `PhoenixApp` in `clips.rs`.
 
 `stage.rs` holds the Stage permission math. `stage_view.rs` renders the Stage channel (audience sidebar, start screen, header pieces, bottom tray, leave menu) generically over `H: StageHost`, a trait defined there and implemented by `PhoenixApp` in `ui/stage.rs`.

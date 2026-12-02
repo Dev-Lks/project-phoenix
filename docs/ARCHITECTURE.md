@@ -569,7 +569,7 @@ About 1,525 lines.
 - `easter`: the keyboard shortcuts easter eggs (lo-fi loop on Ctrl+Alt+Shift+W, arrow keys with their sounds, the raging demon combo with its rays and screen shake). `on_key<H: EasterHost>` and `render_demon<H: EasterHost>`; the host says whether the shortcuts help is open and closes it.
 - `frame`: the order of the per-frame sync run at the start of every root render, through `FrameHost`.
 
-Depends on: `phoenix-base`, `phoenix-desktop`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-members-ui`, `phoenix-settings-ui`. [README](../crates/phoenix-shell-ui/README.md)
+Depends on: `phoenix-base`, `phoenix-desktop`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-members-ui`, `phoenix-settings-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-shell-ui/README.md)
 
 ### `phoenix-members-ui`
 
@@ -739,7 +739,7 @@ About 11,190 lines.
 
 `call_toasts_view.rs` renders the chat toasts of a call (one line previews, stickers, reply placeholders and their trailing icons) over `H: ToastHost`, implemented by `PhoenixApp` in `ui/call_toasts.rs`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-chat-ui`. [README](../crates/phoenix-voice-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-chat-ui`. [README](../crates/phoenix-voice-ui/README.md)
 
 ### `phoenix-chat-ui`
 

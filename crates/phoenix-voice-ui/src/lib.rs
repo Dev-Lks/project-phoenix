@@ -7,6 +7,7 @@ pub mod call_header;
 pub mod call_layers;
 pub mod call_menus;
 pub mod call_menus_view;
+pub mod call_popout;
 pub mod call_room;
 pub mod call_screen;
 pub mod call_tile;
