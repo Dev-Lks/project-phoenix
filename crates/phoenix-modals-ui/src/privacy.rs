@@ -46,15 +46,12 @@ impl Privacy {
     }
 }
 
-fn row(id: &'static str, title: SharedString, desc: SharedString, on: bool) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .flex()
-        .items_start()
-        .gap(z(24.))
-        .cursor_pointer()
-        .child(
+fn row(id: &'static str, title: SharedString, desc: SharedString, on: bool, disabled: bool) -> gpui::Stateful<gpui::Div> {
+    let r = div().id(id).flex().items_start().gap(z(24.));
+    let r = if disabled { r.cursor_not_allowed() } else { r.cursor_pointer() };
+    r.child(
             div()
+                .when(disabled, |d| d.opacity(0.5))
                 .flex_1()
                 .min_w_0()
                 .flex()
@@ -79,19 +76,19 @@ pub fn render_privacy<H: ModalsHost>(app: &H, p: &Privacy, cx: &mut Context<H>) 
         }
     };
     let dms = !p.listed(DMS_KEY);
-    let requests = row("priv-requests", phoenix_i18n::t!("admin.privacy_requests"), phoenix_i18n::t!("admin.privacy_requests_desc"), dms && !p.listed(REQUESTS_KEY));
+    let requests = row("priv-requests", phoenix_i18n::t!("admin.privacy_requests"), phoenix_i18n::t!("admin.privacy_requests_desc"), dms && !p.listed(REQUESTS_KEY), !dms);
     let body = div()
         .flex()
         .flex_col()
         .gap(z(16.))
-        .child(row("priv-dms", phoenix_i18n::t!("admin.privacy_dms"), phoenix_i18n::t!("admin.privacy_dms_desc"), dms).on_click(cx.listener(toggle(DMS_KEY))))
-        .child(if dms { requests.on_click(cx.listener(toggle(REQUESTS_KEY))) } else { requests.opacity(0.5).cursor_default() })
+        .child(row("priv-dms", phoenix_i18n::t!("admin.privacy_dms"), phoenix_i18n::t!("admin.privacy_dms_desc"), dms, false).on_click(cx.listener(toggle(DMS_KEY))))
+        .child(if dms { requests.on_click(cx.listener(toggle(REQUESTS_KEY))) } else { requests })
         .child(
-            row("priv-activity", phoenix_i18n::t!("admin.privacy_activity"), phoenix_i18n::t!("admin.privacy_activity_desc"), !p.listed(ACTIVITY_KEY))
+            row("priv-activity", phoenix_i18n::t!("admin.privacy_activity"), phoenix_i18n::t!("admin.privacy_activity_desc"), !p.listed(ACTIVITY_KEY), false)
                 .on_click(cx.listener(toggle(ACTIVITY_KEY))),
         )
         .child(
-            row("priv-joining", phoenix_i18n::t!("admin.privacy_joining"), phoenix_i18n::t!("admin.privacy_joining_desc"), !p.listed(JOINING_KEY))
+            row("priv-joining", phoenix_i18n::t!("admin.privacy_joining"), phoenix_i18n::t!("admin.privacy_joining_desc"), !p.listed(JOINING_KEY), false)
                 .on_click(cx.listener(toggle(JOINING_KEY))),
         )
         .child(div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(phoenix_i18n::t!("admin.privacy_safety_note")));

@@ -526,3 +526,18 @@ Limites : l'opacité d'un groupe est appliquée à chaque primitive, alors que C
 | profile load failure | the client keeps the popout usable with the cached user | 3 attempts (last one without `guild_id`), then a minimal profile instead of « Chargement du profil… » forever | ✅ |
 | bio line clamp ellipsis | `-webkit-line-clamp` adds « … » at the end of the third line | ❌ not drawn |
 | mutual friends avatar order | client order differs from Phoenix for the same user | ❌ not checked |
+
+## Server privacy modal rows (02/12)
+
+Source: current client CSS `container_VhFsFg` / `labelContainer_VhFsFg` / `control_VhFsFg` (Field, `data-layout=horizontal`, `data-has-description=true`), `container_9AraPt` (Switch), and the DOM dump `dumps/vanilla-guild-privacy-modal.json` (1536x840, fr).
+
+| part | reference | Phoenix (`phoenix-modals-ui/src/privacy.rs` `row`) | status |
+| --- | --- | --- | --- |
+| row | grid `labels control`, column-gap 24, `align-items:start` with a description; 350 wide = labels 278 + 24 + switch 48 | flex, gap 24, items_start, text column flex_1 + min_w_0, switch flex_none | ✅ |
+| label column | `min-width:0`, flex column, gap 4 | min_w_0, gap 4 | ✅ |
+| title | `body-md/medium` 16/20 500, text-strong | 16/20 medium TEXT_STRONG | ✅ |
+| description | `body-sm/normal` 14/18 400, text-muted, max-width 70ch (wider than the column, no effect) | 14/18 TEXT_MUTED | ✅ |
+| switch | 48x24 at the top right of the row | `controls::switch` 48x24 | ✅ |
+| row spacing | `categorySubGroup_pWbzFM` flex column gap 16 | gap 16 | ✅ |
+| safety note | `body-sm/normal` 14/18, text-default, full width | 14/18 TEXT_DEFAULT | ✅ |
+| disabled row (Message Requests with DMs off) | `[data-disabled=true]` opacity .5 on label and description only, switch `cursor:not-allowed` | opacity 0.5 on the text column only, cursor not-allowed (was: whole row, default cursor) | ✅ |
