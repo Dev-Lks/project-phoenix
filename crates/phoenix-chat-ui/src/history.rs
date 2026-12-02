@@ -408,7 +408,7 @@ pub fn page_resolver<H: HistoryHost>(app: &H, msgs: &[Message]) -> PageResolver 
         ..PageResolver::default()
     };
     for id in u {
-        let nick = guild.and_then(|g| app.member_nick(g, Id(id)));
+        let nick = guild.and_then(|g| HistoryHost::member_nick(app, g, Id(id)));
         if let Some(name) = nick.or_else(|| app.user_name(Id(id))) {
             out.users.insert(id, name);
         }
