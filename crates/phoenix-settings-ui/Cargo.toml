@@ -17,7 +17,6 @@ parking_lot = "0.13"
 serde_json = "1"
 phoenix-backend = { path = "../phoenix-backend" }
 phoenix-media = { path = "../phoenix-media" }
-phoenix-menus-ui = { path = "../phoenix-menus-ui" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-shell-ui = { path = "../phoenix-shell-ui" }
 gpui-component = "0.10.0"

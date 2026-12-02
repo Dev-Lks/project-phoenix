@@ -430,9 +430,9 @@ fn footer<H: SettingsViewHost>(cx: &mut Context<H>) -> Div {
                 .flex_wrap()
                 .items_center()
                 .gap(z(4.))
-                .child(link("settings-privacy", note(phoenix_i18n::t!("settings.footer.privacy"), idx::TEXT_LINK)).on_click(|_, _, cx| cx.open_url(phoenix_menus_ui::simple::PRIVACY_URL)))
+                .child(link("settings-privacy", note(phoenix_i18n::t!("settings.footer.privacy"), idx::TEXT_LINK)).on_click(|_, _, cx| cx.open_url("https://discord.com/privacy")))
                 .child(bullet())
-                .child(link("settings-terms", note(phoenix_i18n::t!("settings.footer.terms"), idx::TEXT_LINK)).on_click(|_, _, cx| cx.open_url(phoenix_menus_ui::simple::TERMS_URL)))
+                .child(link("settings-terms", note(phoenix_i18n::t!("settings.footer.terms"), idx::TEXT_LINK)).on_click(|_, _, cx| cx.open_url("https://discord.com/terms")))
                 .child(bullet())
                 .child(
                     note(phoenix_i18n::t!("settings.footer.more"), idx::TEXT_MUTED)

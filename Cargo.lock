@@ -7063,7 +7063,6 @@ dependencies = [
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",
- "phoenix-menus-ui",
  "phoenix-model",
  "phoenix-shell-ui",
  "phoenix-text",
