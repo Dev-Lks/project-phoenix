@@ -394,7 +394,7 @@ impl Backend for ReadOnly {
         self.0.set_pinned(ch, msg, pinned)
     }
     fn send_voice_message(&self, ch: Id, voice: VoiceUpload, reply: Option<(Id, bool)>, nonce: u64) -> BoxFuture<Message> {
-        if !sandbox_writes() || !in_sandbox(ch) || std::env::var_os("PHOENIX_VOICE_MESSAGE_TONE").is_none() {
+        if !sandbox_writes() || !in_sandbox(ch) || (std::env::var_os("PHOENIX_VOICE_MESSAGE_TONE").is_none() && std::env::var_os("PHOENIX_VOICE_MESSAGE_WAV").is_none()) {
             return denied();
         }
         eprintln!("write: voice message in {ch:?}");
@@ -885,6 +885,9 @@ fn parse_id(s: &str) -> Option<Id> {
 fn main() -> anyhow::Result<()> {
 
     phoenix_shots::isolate_prefs();
+    if std::env::var_os("PHOENIX_VOICE_MESSAGE_WAV").is_some() || std::env::var_os("PHOENIX_VOICE_MESSAGE_TONE").is_some() {
+        phoenix_voice::capture_guard::forbid_devices();
+    }
     phoenix_app::perf::start();
     if let Ok(f) = std::env::var("RUST_LOG") {
         let _ = tracing_subscriber::fmt().with_env_filter(phoenix_app::logging::filter_from(Some(&f))).with_writer(std::io::stderr).with_ansi(false).try_init();
