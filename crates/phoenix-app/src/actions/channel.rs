@@ -12,26 +12,7 @@ use crate::{
     },
 };
 
-pub fn move_entries(app: &PhoenixApp, guild: Id, channel: Id, dest: Dest) -> Vec<(Id, i32, Option<Option<Id>>)> {
-    let Some(ch) = app.channels.get(&channel) else { return Vec::new() };
-    let siblings = |parent: Option<Id>| -> Vec<i32> {
-        app.guild_channels
-            .get(&guild)
-            .into_iter()
-            .flatten()
-            .filter_map(|id| app.channels.get(id))
-            .filter(|c| c.parent == parent && c.id != channel && c.kind != ChannelKind::Category)
-            .map(|c| c.position)
-            .collect()
-    };
-    match dest {
-        Dest::First => vec![(channel, siblings(ch.parent).into_iter().min().unwrap_or(0).saturating_sub(1).max(0), None)],
-        Dest::Last => vec![(channel, siblings(ch.parent).into_iter().max().map_or(0, |p| p + 1), None)],
-        Dest::Category(cat) => vec![(channel, siblings(cat).into_iter().max().map_or(0, |p| p + 1), Some(cat))],
-    }
-}
-
-pub use phoenix_backend::reducers::channel_order::{ChannelSlot, Dest, category_move, category_order};
+pub use phoenix_backend::reducers::channel_order::{ChannelSlot, Dest, category_move, category_order, move_entries};
 
 pub fn guild_slots(app: &PhoenixApp, guild: Id) -> Vec<ChannelSlot> {
     app.guild_channels.get(&guild).into_iter().flatten().filter_map(|id| app.channels.get(id)).map(|c| (c.id, c.kind, c.parent, c.position)).collect()
@@ -97,7 +78,7 @@ impl PhoenixApp {
     }
 
     pub fn move_channel(&mut self, guild: Id, channel: Id, dest: Dest, cx: &mut Context<Self>) {
-        let entries = move_entries(self, guild, channel, dest);
+        let entries = self.channels.get(&channel).map_or_else(Vec::new, |c| move_entries(&guild_slots(self, guild), channel, c.parent, dest));
         if let (Some(c), Some((_, pos, parent))) = (self.channels.get_mut(&channel), entries.first().copied()) {
             c.position = pos;
             if let Some(p) = parent {

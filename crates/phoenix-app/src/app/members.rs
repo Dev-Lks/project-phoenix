@@ -1,3 +1,5 @@
+use phoenix_backend::reducers::members;
+
 use super::*;
 
 impl PhoenixApp {
@@ -137,7 +139,7 @@ impl PhoenixApp {
         let Some(roles) = self.roles.get(&guild) else {
             return (None, None);
         };
-        cached_role_style(guild, roles, &m.roles)
+        members::cached_role_style(guild, roles, &m.roles)
     }
 
     pub fn channel_guild(&self, channel: Id) -> Option<Id> {
@@ -145,8 +147,7 @@ impl PhoenixApp {
     }
 
     pub fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString> {
-        let g = guild?;
-        crate::member_index::find(self.members.get(&g)?, g, user)?.nick.clone()
+        members::member_in(&self.members, guild, user)?.nick.clone()
     }
 
     pub fn member_nick(&self, user: Id) -> Option<SharedString> {
@@ -154,24 +155,7 @@ impl PhoenixApp {
     }
 
     pub fn member_user(&self, g: Option<Id>, user: Id) -> Option<std::borrow::Cow<'_, crate::model::User>> {
-        let u = self.users.get(&user)?;
-        let m = g.and_then(|g| crate::member_index::find(self.members.get(&g)?, g, user));
-        match m {
-            Some(m) if m.avatar.is_some() || m.decoration.is_some() || m.nameplate.is_some() => {
-                let mut u = u.clone();
-                if let Some(a) = &m.avatar {
-                    u.avatar = crate::model::ImageRef::Url(a.clone());
-                }
-                if m.decoration.is_some() {
-                    u.decoration = m.decoration.clone();
-                }
-                if m.nameplate.is_some() {
-                    u.nameplate = m.nameplate.clone();
-                }
-                Some(std::borrow::Cow::Owned(u))
-            }
-            _ => Some(std::borrow::Cow::Borrowed(u)),
-        }
+        members::member_user(&self.users, &self.members, g, user)
     }
 
     pub fn author_role_dot_in(&self, guild: Option<Id>, user: Id) -> Option<(u32, Option<crate::ui::role_gradient::RoleGradient>)> {
@@ -179,8 +163,8 @@ impl PhoenixApp {
             return None;
         }
         let g = guild?;
-        let m = crate::member_index::find(self.members.get(&g)?, g, user)?;
-        let (color, gradient) = cached_role_style(g, self.roles.get(&g)?, &m.roles);
+        let m = members::member_in(&self.members, guild, user)?;
+        let (color, gradient) = members::cached_role_style(g, self.roles.get(&g)?, &m.roles);
         Some((color?, gradient))
     }
 
@@ -190,7 +174,7 @@ impl PhoenixApp {
 
     pub fn author_role_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<crate::ui::role_gradient::RoleGradient>) {
         guild
-            .and_then(|g| Some((g, crate::member_index::find(self.members.get(&g)?, g, user)?)))
+            .and_then(|g| Some((g, members::member_in(&self.members, Some(g), user)?)))
             .map_or((None, None), |(g, m)| self.member_role_style(g, m))
     }
 
@@ -199,10 +183,7 @@ impl PhoenixApp {
     }
 
     pub fn author_role_icon_in(&self, guild: Option<Id>, user: Id) -> Option<(SharedString, SharedString)> {
-        let g = guild?;
-        let m = crate::member_index::find(self.members.get(&g)?, g, user)?;
-        let r = self.roles.get(&g)?.iter().filter(|r| m.roles.contains(&r.id) && r.icon.is_some()).max_by_key(|r| r.position)?;
-        Some((r.icon.clone()?, r.name.clone()))
+        members::role_icon(self.roles.get(&guild?)?, members::member_in(&self.members, guild, user)?)
     }
 
     pub fn author_role_icon(&self, user: Id) -> Option<(SharedString, SharedString)> {
@@ -211,7 +192,7 @@ impl PhoenixApp {
 
     pub fn is_new_member(&self, user: Id) -> bool {
         let Some(g) = self.sel.guild else { return false };
-        let Some(m) = self.members.get(&g).and_then(|ms| crate::member_index::find(ms, g, user)) else { return false };
+        let Some(m) = members::member_in(&self.members, Some(g), user) else { return false };
         let bot = self.users.get(&user).is_some_and(|u| u.bot);
         phoenix_members_ui::local::is_new_member(g, m, bot, chrono::Utc::now().timestamp_millis())
     }
@@ -230,38 +211,4 @@ impl PhoenixApp {
     }
 }
 
-type TopRole = Option<(Id, Option<u32>)>;
-
-static ROLES_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-thread_local! {
-    static TOP_ROLES: std::cell::RefCell<std::collections::HashMap<(Id, u64, u64), TopRole>> = std::cell::RefCell::new(std::collections::HashMap::new());
-}
-
-const TOP_ROLES_CAP: usize = 8_192;
-
-pub(crate) fn roles_changed() {
-    ROLES_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    TOP_ROLES.with_borrow_mut(|c| c.clear());
-}
-
-fn cached_role_style(guild: Id, roles: &[Role], member_roles: &[Id]) -> (Option<u32>, Option<crate::ui::role_gradient::RoleGradient>) {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    member_roles.hash(&mut h);
-    let key = (guild, h.finish(), ROLES_GEN.load(std::sync::atomic::Ordering::Relaxed));
-    let top = TOP_ROLES.with_borrow(|c| c.get(&key).copied()).unwrap_or_else(|| {
-        let top = crate::ui::role_gradient::highest_colored_role(roles, member_roles).map(|r| (r.id, r.color));
-        TOP_ROLES.with_borrow_mut(|c| {
-            if c.len() >= TOP_ROLES_CAP {
-                c.clear();
-            }
-            c.insert(key, top);
-        });
-        top
-    });
-    match top {
-        Some((id, color)) => (color.map(crate::theme::user_color), crate::ui::role_gradient::get(id)),
-        None => (None, None),
-    }
-}
+pub(crate) use phoenix_backend::reducers::members::roles_changed;

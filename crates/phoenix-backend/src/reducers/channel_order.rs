@@ -53,9 +53,29 @@ pub fn category_move(chans: &[ChannelSlot], cat: Id, last: bool) -> Vec<(Id, i32
     out
 }
 
+pub type MoveEntry = (Id, i32, Option<Option<Id>>);
+
+pub fn move_entries(slots: &[ChannelSlot], channel: Id, parent: Option<Id>, dest: Dest) -> Vec<MoveEntry> {
+    let siblings = |parent: Option<Id>| slots.iter().filter(move |c| c.2 == parent && c.0 != channel && c.1 != ChannelKind::Category).map(|c| c.3);
+    match dest {
+        Dest::First => vec![(channel, siblings(parent).min().unwrap_or(0).saturating_sub(1).max(0), None)],
+        Dest::Last => vec![(channel, siblings(parent).max().map_or(0, |p| p + 1), None)],
+        Dest::Category(cat) => vec![(channel, siblings(cat).max().map_or(0, |p| p + 1), Some(cat))],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moves_land_next_to_their_siblings() {
+        let slots = vec![(Id(1), ChannelKind::Category, None, 0), (Id(2), ChannelKind::Text, Some(Id(1)), 3), (Id(3), ChannelKind::Text, Some(Id(1)), 5), (Id(4), ChannelKind::Text, None, 1)];
+        assert_eq!(move_entries(&slots, Id(2), Some(Id(1)), Dest::First), vec![(Id(2), 4, None)]);
+        assert_eq!(move_entries(&slots, Id(2), Some(Id(1)), Dest::Last), vec![(Id(2), 6, None)]);
+        assert_eq!(move_entries(&slots, Id(2), Some(Id(1)), Dest::Category(None)), vec![(Id(2), 2, Some(None))]);
+        assert_eq!(move_entries(&slots, Id(4), None, Dest::Category(Some(Id(9)))), vec![(Id(4), 0, Some(Some(Id(9))))]);
+    }
 
     fn slot(id: u64, kind: ChannelKind, parent: Option<u64>, pos: i32) -> ChannelSlot {
         (Id(id), kind, parent.map(Id), pos)

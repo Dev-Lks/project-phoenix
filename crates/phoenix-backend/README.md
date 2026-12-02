@@ -4,7 +4,7 @@ The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum
 
 ## Contents
 
-`backend.rs` (`Backend`, `AppEvent`, `EventSink`), `state/` (compose, side, lists, selection, voice and view slices, plus the `Slices` trait that UI crates read them through instead of one host method per field: sel, vc, view, my_id, sidebar_lists), `reducers/` (channel order, pins, unread, parse), `types/` (settings, sessions, billing, profile editor, voice, polls…), `perms.rs`, `reminders.rs`, `slash.rs`, `builtin_commands.rs` (built-in slash commands: list, option readers, text rewrites; the permission context is built by the app), `guard.rs`, `sidebar_rules.rs` (hide muted channels: which category headers stay, moved from phoenix-discord and re-exported there).
+`backend.rs` (`Backend`, `AppEvent`, `EventSink`), `state/` (compose, side, lists, selection, voice and view slices, plus the `Slices` trait that UI crates read them through instead of one host method per field: sel, vc, view, my_id, sidebar_lists), `reducers/` (channel order and moves, pins, unread, parse, members: role styles, member lookups, role hierarchy; guild_admin: new channel kinds, incident lockdown), `types/` (settings, sessions, billing, profile editor, voice, polls…), `perms.rs`, `reminders.rs`, `slash.rs`, `builtin_commands.rs` (built-in slash commands: list, option readers, text rewrites; the permission context is built by the app), `guard.rs`, `sidebar_rules.rs` (hide muted channels: which category headers stay, moved from phoenix-discord and re-exported there).
 
 ## Dependencies
 
