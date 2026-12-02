@@ -63,14 +63,12 @@ pub trait NavBuildHost: NavMenusHost + MenusHost + NavAccess {
     fn toggle_category_saved(&mut self, category: Id, cx: &mut Context<Self>);
     fn open_channel_chat(&mut self, channel: Id, cx: &mut Context<Self>);
     fn join_voice_without_sound(&mut self, channel: Id, cx: &mut Context<Self>);
-    fn open_voice_status(&mut self, channel: Id, cx: &mut Context<Self>);
     fn open_channel_settings(&mut self, channel: Id, cx: &mut Context<Self>);
     fn confirm_delete_channel(&mut self, channel: Id, cx: &mut Context<Self>);
     fn open_clone_channel(&mut self, guild: Id, channel: Id, cx: &mut Context<Self>);
     fn open_group_invites(&mut self, channel: Id, cx: &mut Context<Self>);
     fn open_edit_group(&mut self, channel: Id, cx: &mut Context<Self>);
     fn close_dm(&mut self, channel: Id, cx: &mut Context<Self>);
-    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_friend_nickname(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_folder_settings(&mut self, folder: u64, cx: &mut Context<Self>);
     fn close_all_folders(&mut self, cx: &mut Context<Self>);
@@ -137,7 +135,7 @@ pub fn guild_dropdown<H: NavBuildHost>(app: &H, g: Id, cx: &mut Context<H>) -> V
         items.push(MenuItem::leading(t!("guild_tag.menu"), chip, None, Some(open)));
     }
     items.push(MenuItem::Separator);
-    items.push(act(&e, t!("menu.invite_to_server"), move |a, _, cx| MenusHost::open_invite_people(a, g, cx)).with_icon("add-to-dm"));
+    items.push(act(&e, t!("menu.invite_to_server"), move |a, _, cx| phoenix_host::SharedHost::open_invite_people(a, g, cx)).with_icon("add-to-dm"));
     if can_server_settings(app, g) {
         items.push(act(&e, t!("menu.server_settings"), move |a, window, cx| {
             a.open_server_settings(g, 0, cx);
@@ -253,7 +251,7 @@ fn channel_items<H: NavBuildHost>(app: &H, e: &Entity<H>, id: Id, dev: bool, ite
         items.push(app.favorite_item(e, id));
         items.push(MenuItem::Separator);
         let invite = if voice && !stage { "menu.invite_voice_channel" } else { "menu.invite_channel" };
-        items.push(act(e, t!(invite), move |a, _, cx| MenusHost::open_invite_people(a, g, cx)));
+        items.push(act(e, t!(invite), move |a, _, cx| phoenix_host::SharedHost::open_invite_people(a, g, cx)));
         items.push(app.pin_item(e, id, false));
         items.push(copy(t!("menu.copy_link"), channel_link(g, id)));
         if voice {
@@ -357,7 +355,7 @@ fn dm_items<H: NavBuildHost>(app: &H, e: &Entity<H>, id: Id, dev: bool, items: &
                 .iter()
                 .map(|x| {
                     let gid = x.id;
-                    act(e, x.name.clone(), move |a, _, cx| MenusHost::open_invite_people(a, gid, cx))
+                    act(e, x.name.clone(), move |a, _, cx| phoenix_host::SharedHost::open_invite_people(a, gid, cx))
                 })
                 .collect();
             if !invites.is_empty() {
@@ -393,7 +391,7 @@ fn guild_items<H: NavBuildHost>(app: &H, e: &Entity<H>, g: Id, items: &mut Vec<M
         items.push(MenuItem::disabled(t!("menu.mark_read"), None));
     }
     items.push(MenuItem::Separator);
-    items.push(act(e, t!("menu.invite_to_server"), move |a, _, cx| MenusHost::open_invite_people(a, g, cx)));
+    items.push(act(e, t!("menu.invite_to_server"), move |a, _, cx| phoenix_host::SharedHost::open_invite_people(a, g, cx)));
     items.push(MenuItem::Separator);
     items.push(mute_item(app, e, t!("menu.mute_server"), t!("menu.unmute_server"), muted, Some(g), None));
     let en = e.clone();
@@ -456,7 +454,7 @@ fn render_target<H: NavBuildHost>(app: &H, target: Target, pos: Point<Pixels>, c
                 items.push(act(&e, t!("menu.create_channel"), move |a, _, cx| NavBuildHost::open_create_channel(a, g, None, ChannelKind::Text, cx)));
                 items.push(act(&e, t!("menu.create_category"), move |a, _, cx| NavBuildHost::open_create_channel(a, g, None, ChannelKind::Category, cx)));
             }
-            items.push(act(&e, t!("menu.invite_to_server"), move |a, _, cx| MenusHost::open_invite_people(a, g, cx)));
+            items.push(act(&e, t!("menu.invite_to_server"), move |a, _, cx| phoenix_host::SharedHost::open_invite_people(a, g, cx)));
         }
         Target::ChannelHeader(id) => {
             let ch = app.channel(id)?;
@@ -474,7 +472,7 @@ fn render_target<H: NavBuildHost>(app: &H, target: Target, pos: Point<Pixels>, c
                 items.push(act(&e, t!("menu.edit_channel"), move |a, _, cx| NavBuildHost::open_channel_settings(a, id, cx)));
             }
             items.push(MenuItem::Separator);
-            items.push(act(&e, t!("menu.invite_channel"), move |a, _, cx| MenusHost::open_invite_people(a, g, cx)));
+            items.push(act(&e, t!("menu.invite_channel"), move |a, _, cx| phoenix_host::SharedHost::open_invite_people(a, g, cx)));
             items.push(copy(t!("menu.copy_link"), channel_link(g, id)));
             if manage {
                 let parent = ch.parent;
@@ -512,7 +510,7 @@ fn render_target<H: NavBuildHost>(app: &H, target: Target, pos: Point<Pixels>, c
             let ch = app.channel(id)?;
             if let (Some(g), true) = (ch.guild, matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage)) {
                 let invite = if ch.kind == ChannelKind::Voice { "menu.invite_voice_channel" } else { "menu.invite_channel" };
-                items.push(act(&e, t!(invite), move |a, _, cx| MenusHost::open_invite_people(a, g, cx)));
+                items.push(act(&e, t!(invite), move |a, _, cx| phoenix_host::SharedHost::open_invite_people(a, g, cx)));
                 items.push(copy(t!("menu.copy_link"), channel_link(g, id)));
                 items.push(MenuItem::Separator);
             }

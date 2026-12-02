@@ -339,10 +339,6 @@ impl NavBuildHost for PhoenixApp {
         PhoenixApp::join_voice_without_sound(self, channel, cx)
     }
 
-    fn open_voice_status(&mut self, channel: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_voice_status(self, channel, cx)
-    }
-
     fn open_channel_settings(&mut self, channel: Id, cx: &mut Context<Self>) {
         PhoenixApp::open_channel_settings(self, channel, cx)
     }
@@ -365,10 +361,6 @@ impl NavBuildHost for PhoenixApp {
 
     fn close_dm(&mut self, channel: Id, cx: &mut Context<Self>) {
         PhoenixApp::close_dm(self, channel, cx)
-    }
-
-    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_profile_modal(self, user, cx)
     }
 
     fn open_friend_nickname(&mut self, user: Id, cx: &mut Context<Self>) {
