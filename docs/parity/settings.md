@@ -14,7 +14,7 @@ Source: CDP outlines of each page of the live 2026 client (user settings modal, 
 | category lead | `body-sm/normal_RAOoio` | font | 14/18, --text-subtle, 4px under the title (14b #3019→#3021; was 14px, fixed) | `pages.rs` `B::Lead` | ✅ |
 | row | `baseControlItem_FiiQ6I` | box | padding/gap --space-12, margin-inline -12, min-height 48, --radius-lg | `pages.rs` `item` | ✅ |
 | clickable row hover | `.clickable_FiiQ6I` | background | --interactive-background-hover | `pages.rs` `related`, `B::Expand` | ✅ |
-| row title | `label.body-md/medium_RAOoio` | font | 16/20, 500, --text-strong | `pages.rs` `title_text` | ✅ |
+| row title | `label.body-md/medium_RAOoio` | font | 16/20, 500, --text-strong | `pages.rs` `title_text` | ✅ measured 2026-12-02: measured against reference dump vanilla-settings-02-Donnesetconfid.json (style of 13 elements, 6 dumps) |
 | switch | `switchIndicator_9AraPt` | position | top-aligned with the title, trailing | `pages.rs` `item(.., top)` | ✅ measured 2026-12-02: measured against reference dump vanilla-settings-09-Accessibilit.json (switch-sw-knob-underline 1066.5 599 48 24 vs 1066 599 48 24; every switch-* of the settings dumps within 1 px). The −10 px came from the Accessibility page above the row, see the Accessibilité row; was ⚠ off by 0.5 -10 0 0 px |
 | legend | `legend.body-md/semibold_RAOoio` | font | 16/20, 600, 30px box | `pages.rs` `B::Legend` | ✅ |
 | radio group | `group_oJuRbG` | options | 20px indicator, text at 32px, 36px stride, optional body-sm description | `pages.rs` `radio_group` | ✅ |

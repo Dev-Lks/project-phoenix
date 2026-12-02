@@ -353,7 +353,9 @@ def compare(spec, dump, tree, labels):
         delta = [round(a - b, 1) for a, b in zip(pb, db)]
         skip = {"x": 0, "y": 1, "w": 2, "h": 3}
         worst = max((abs(v) for k, v in enumerate(delta) if k not in {skip[a] for a in p.get("ignore", [])}), default=0)
-        sg = style_gaps(best, pe, p.get("leaf"))
+        title = phoenix_find(tree, f"{pe['id']}-title") if pe["id"].startswith("setting-row-") else None
+        tpe = {**pe, "style": {**(pe.get("style") or {}), **{k: v for k, v in (title.get("style") or {}).items() if k in ("color", "font_size", "font_weight", "font_family")}}} if title else pe
+        sg = style_gaps(best, tpe, p.get("leaf"))
         rows.append({
             "element": name, "match": p.get("auto", "map"), "dump_node": best["i"], "dump_cls": best["cls"][:60],
             "phoenix": [round(v, 1) for v in pb], "dump": db, "delta": delta, "worst": worst,

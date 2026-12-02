@@ -16,6 +16,10 @@ pub fn slider_row(title: &'static str, desc: &'static str, s: Div) -> AnyElement
         n
     });
     let sid = nid.as_ref().map(|n| format!("{n}-slider"));
+    let tid = nid.as_ref().map(|n| format!("{n}-title"));
+    if let Some(t) = &tid {
+        phoenix_ui_kit::tag::note_text(t, &title);
+    }
     div()
         .node_opt("setting-row", nid)
         .flex()
@@ -23,7 +27,7 @@ pub fn slider_row(title: &'static str, desc: &'static str, s: Div) -> AnyElement
         .pt(z(10.))
         .mb(z(-10.))
         .gap(z(4.))
-        .child(title_text(title))
+        .child(title_text(title).node_opt("title", tid))
         .child(desc_text(tr(desc)))
         .child(div().pt(z(4.)).child(s.node_opt("slider", sid)))
         .into_any_element()

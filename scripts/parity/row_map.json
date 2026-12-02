@@ -257,6 +257,22 @@
    "elements": [
     "collectible-picker"
    ]
+  },
+  {
+   "doc": "docs/parity/settings.md",
+   "contains": "| row title | `label.body-md/medium_RAOoio` |",
+   "dumps": [
+    "vanilla-settings-0*"
+   ],
+   "elements": [
+    "setting-row-*"
+   ],
+   "match": [
+    "detail"
+   ],
+   "check": [
+    "style"
+   ]
   }
  ]
 }
