@@ -11,7 +11,6 @@ use crate::{
 type Cx<'a> = Context<'a, PhoenixApp>;
 
 pub use phoenix_settings_ui::editor::{Draft, EditorState, diff};
-pub use phoenix_profile_ui::editor::*;
 pub use phoenix_profile_ui::editor_view::EditorHost;
 
 pub fn on_escape(s: &mut super::SettingsState) -> bool {

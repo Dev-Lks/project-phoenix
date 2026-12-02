@@ -4,6 +4,7 @@ pub mod backdrop;
 pub mod bidi;
 pub mod blob_mask;
 pub mod code_copy;
+pub mod color;
 pub mod context_menu;
 pub mod controls;
 pub mod count_badge;

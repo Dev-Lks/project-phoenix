@@ -401,3 +401,31 @@ pub fn inbox_scroll_frames(spec: &str) -> Vec<f32> {
     }
     (0..).map(|i| a + step * i as f32).take_while(|y| *y <= b).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn channel_head_sticks_then_leaves_with_its_card() {
+        use gpui::px;
+        let (head, edge, r) = (px(60.67), px(0.67), px(12.));
+        let at = |top: f32, h: f32| super::stick_at(px(top), px(h), head, edge, r);
+        let rest = at(16., 634.72);
+        assert_eq!(rest.shift, px(0.));
+        assert_eq!(rest.top, px(11.33));
+        let stuck = at(-184., 634.72);
+        assert!((stuck.shift - px(183.33)).abs() < px(0.01));
+        assert_eq!(stuck.top, px(0.));
+        let pushed = at(-584., 634.72);
+        assert!((pushed.shift + px(-584.) + edge - px(-10.61)).abs() < px(0.02));
+        assert_eq!(pushed.bottom, px(11.33));
+        let collapsed = at(-30., 62.);
+        assert_eq!(collapsed.shift, px(0.));
+    }
+
+    #[test]
+    fn scroll_frame_ranges() {
+        assert_eq!(super::inbox_scroll_frames("0:30:10"), vec![0., 10., 20., 30.]);
+        assert!(super::inbox_scroll_frames("0:30:0").is_empty());
+        assert!(super::inbox_scroll_frames("oops").is_empty());
+    }
+}

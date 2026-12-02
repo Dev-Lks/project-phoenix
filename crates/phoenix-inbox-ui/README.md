@@ -4,7 +4,7 @@ Inbox: unreads, mentions and "for you". For now it holds the unreads tab logic.
 
 ## Contents
 
-`inbox_unreads.rs`, `parts.rs`, and `state.rs` (inbox tab, moderation dialog `ModDialog`/`ModKind`, group DM picker `GroupDmPicker`).
+`inbox_unreads.rs`, `parts.rs`, `state.rs` (inbox tab, moderation dialog `ModDialog`/`ModKind`, group DM picker `GroupDmPicker`), `moderation.rs` (timeout and ban tables, reason and countdown text, thread search, facepile count, group DM picker titles).
 
 ## Dependencies
 

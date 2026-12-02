@@ -110,6 +110,13 @@ pub struct NewMessages {
     pub estimated: bool,
 }
 
+pub fn unread_since(msgs: &[Message], last: Id) -> Option<NewMessages> {
+    let oldest = msgs.iter().find(|m| m.id > last)?;
+    let count = msgs.iter().filter(|m| m.id > last).count() as u32;
+    let estimated = !msgs.iter().any(|m| m.id <= last);
+    Some(NewMessages { count, since: oldest.timestamp, estimated })
+}
+
 pub struct ChatState {
     pub style_gen: u32,
     pub edit: Option<EditState>,
@@ -379,13 +386,6 @@ mod tests {
         assert_eq!(m.reactions.len(), 1);
         assert_eq!(m.reactions[0].count, 3);
     }
-}
-
-pub fn unread_since(msgs: &[Message], last: Id) -> Option<NewMessages> {
-    let oldest = msgs.iter().find(|m| m.id > last)?;
-    let count = msgs.iter().filter(|m| m.id > last).count() as u32;
-    let estimated = !msgs.iter().any(|m| m.id <= last);
-    Some(NewMessages { count, since: oldest.timestamp, estimated })
 }
 
 #[cfg(test)]

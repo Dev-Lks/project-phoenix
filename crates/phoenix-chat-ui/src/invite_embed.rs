@@ -34,7 +34,6 @@ pub trait InviteHost: AppHost {
     fn invite_rsvped(event: Id) -> bool;
     fn invite_toggle_rsvp(&mut self, guild: Id, event: Id, cx: &mut Context<Self>);
     fn emoji_label(text: SharedString, font_px: f32) -> AnyElement;
-    fn lab_shift(rgb: u32, d: f32) -> u32;
 }
 
 #[derive(Clone)]
@@ -204,11 +203,11 @@ fn banner_color(p: &InvitePreview, profile_brand: Option<u32>) -> u32 {
     }
 }
 
-fn baked_banner<H: InviteHost>(base: u32) -> Arc<RenderImage> {
+fn baked_banner(base: u32) -> Arc<RenderImage> {
     if let Some(b) = BANNERS.with(|m| m.borrow().get(&base).cloned()) {
         return b;
     }
-    let light = H::lab_shift(base, 18. * 1.75);
+    let light = phoenix_ui_kit::color::lab_shift(base, 18. * 1.75);
     let (w, h) = (300u32 * 2, 72u32 * 2);
     let mut out = image::RgbaImage::new(w, h);
     for (x, y, px) in out.enumerate_pixels_mut() {
@@ -333,7 +332,7 @@ fn profile_card<H: InviteHost>(
         .rounded_t(z(15.))
         .object_fit(gpui::ObjectFit::Cover)
         .into_any_element(),
-        None => img(ImageSource::Render(baked_banner::<H>(banner_color(
+        None => img(ImageSource::Render(baked_banner(banner_color(
             p,
             prof.brand_color_primary.as_deref().and_then(parse_hex),
         ))))
