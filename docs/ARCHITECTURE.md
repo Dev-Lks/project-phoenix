@@ -413,7 +413,7 @@ Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `pho
 
 The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum, state slices kept by the app, pure reducers, and the shared data types used as component props.
 
-About 8,321 lines.
+About 8,328 lines.
 
 **Contents**
 
@@ -524,13 +524,22 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `p
 
 ### `phoenix-inbox-ui`
 
-Inbox: unreads, mentions and "for you". For now it holds the unreads tab logic.
+Inbox: unreads, mentions and "for you". It holds the inbox state, the unreads tab logic, the message cards, the pinned messages popout, the moderation dialog, the group DM picker and the thread helpers.
 
-About 780 lines.
+About 1,589 lines.
 
 **Contents**
 
-`inbox_unreads.rs`, `parts.rs`, and `state.rs` (inbox tab, moderation dialog `ModDialog`/`ModKind`, group DM picker `GroupDmPicker`).
+- `state.rs`: `InboxState`, `InboxTab`, `UnreadCard`, the moderation dialog `ModDialog`/`ModKind` and the group DM picker `GroupDmPicker`.
+- `inbox_unreads.rs`: unreads tab logic.
+- `parts.rs`, `cards.rs`: buttons, sticky channel heads and message cards, generic over `AppHost`.
+- `pins.rs`: pinned messages popout, generic over the `PinsHost` trait (implemented by the app in `ui/inbox.rs`).
+- `host.rs`: the `InboxHost` trait (implemented by the app in `ui/inbox.rs`).
+- `mod_dialog.rs`: timeout, kick and ban dialog, generic over `InboxHost`.
+- `group_dm.rs`: group DM and add to DM picker, generic over `InboxHost`.
+- `moderation.rs`: timeout and ban tables, reason and countdown helpers.
+- `helpers.rs`: group DM picker texts, thread search, facepile pill.
+- `icons.rs`: inline inbox SVG icons.
 
 Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-inbox-ui/README.md)
 
@@ -899,7 +908,7 @@ Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`
 
 The desktop application and the only binary: `PhoenixApp`, the window, `AppHost` implementation, event handling and render root, plus every UI module not yet moved to a feature crate (see docs/REFACTOR_PLAN.md).
 
-About 31,770 lines.
+About 31,091 lines.
 
 **Contents**
 
