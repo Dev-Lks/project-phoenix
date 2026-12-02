@@ -57,7 +57,10 @@ pub trait NavBuildHost: NavMenusHost + MenusHost + UiSlices {
     fn toggle_hide_muted(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_security_actions(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_report_raid(&mut self, guild: Id, cx: &mut Context<Self>);
-    fn show_overlay(&mut self, overlay: Overlay, cx: &mut Context<Self>);
+    fn show_overlay(&mut self, overlay: Overlay, cx: &mut Context<Self>) {
+        self.nav_mut().open_overlay(overlay);
+        cx.notify();
+    }
     fn mark_nav_read(&mut self, target: Target, cx: &mut Context<Self>);
     fn mark_guilds_read(&mut self, guilds: Vec<Id>, cx: &mut Context<Self>);
     fn toggle_category_saved(&mut self, category: Id, cx: &mut Context<Self>);

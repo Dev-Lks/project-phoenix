@@ -12,7 +12,7 @@ use crate::{
     model::{ChannelKind, Id},
     ui::{
         context_menu::MenuItem,
-        home::data::{NavRequest, Overlay},
+        home::data::NavRequest,
     },
 };
 
@@ -313,10 +313,6 @@ impl NavBuildHost for PhoenixApp {
 
     fn open_report_raid(&mut self, guild: Id, cx: &mut Context<Self>) {
         PhoenixApp::open_report_raid(self, guild, cx)
-    }
-
-    fn show_overlay(&mut self, overlay: Overlay, cx: &mut Context<Self>) {
-        PhoenixApp::show_overlay(self, overlay, cx)
     }
 
     fn mark_nav_read(&mut self, target: Target, cx: &mut Context<Self>) {

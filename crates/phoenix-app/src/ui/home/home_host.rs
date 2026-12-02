@@ -2,7 +2,7 @@ use gpui::{AnyElement, App, Context, Pixels, Point, SharedString, Window};
 use phoenix_home_ui::{
     host::{FriendsHost, HomeHost},
     nitro::model::Cta,
-    state::{HomeView, Overlay},
+    state::HomeView,
 };
 
 use crate::{
@@ -81,10 +81,6 @@ impl FriendsHost for PhoenixApp {
 
     fn ensure_dm_profile(&self, user: Id, cx: &mut Context<Self>) {
         crate::ui::dm_profile_panel::ensure_profile(self, user, cx);
-    }
-
-    fn show_overlay(&mut self, overlay: Overlay, cx: &mut Context<Self>) {
-        PhoenixApp::show_overlay(self, overlay, cx);
     }
 
     fn open_notice_dialog(title: SharedString, body: SharedString, ok: SharedString) {

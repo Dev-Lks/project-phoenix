@@ -133,10 +133,6 @@ impl PhoenixApp {
         phoenix_home_ui::nav::apply_prefs(crate::ui::home::data::load_prefs(), &mut self.sel, &mut self.side, &mut self.nav, crate::ui::switcher::HISTORY);
     }
 
-    pub fn nav_home_target(&mut self, guild: Option<Id>, has_target: bool) {
-        self.nav.home_target(guild, has_target);
-    }
-
     pub fn nav_channel_selected(&mut self, guild: Option<Id>) {
         self.nav.channel_selected(guild);
         self.save_nav_prefs();

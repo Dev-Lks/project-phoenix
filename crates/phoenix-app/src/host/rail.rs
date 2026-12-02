@@ -92,10 +92,6 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::open_home_view(self, view, cx)
     }
 
-    fn stub(&mut self, what: &str, cx: &mut Context<Self>) {
-        PhoenixApp::stub(self, what, cx)
-    }
-
     fn dm_more_open() -> bool {
         ui::extra_menus::opened() == Some(ui::extra_menus::Target::DmMore)
     }

@@ -5,7 +5,7 @@ Home views: friends, DM home, shop, quests, Nitro, discovery. It holds the navig
 ## Contents
 
 - `state.rs`: `NavState`, tabs, overlays.
-- `host.rs`: `HomeHost` (Nitro page) and `FriendsHost` (friends page, message requests, topic popout), and `DiscoveryHost` (discovery page), all on top of `AppHost`, implemented by `PhoenixApp` in `ui/home/home_host.rs`.
+- `host.rs`: `HomeHost` (Nitro page) and `FriendsHost` (friends page, message requests, topic popout), and `DiscoveryHost` (discovery page), all on top of `AppHost`, implemented by `PhoenixApp` in `ui/home/home_host.rs`. `FriendsHost::show_overlay` is provided by default on `UiSlices`.
 - `prefs.rs`: `NavPrefs`, the parse/serialize format of `navigation.txt`.
 - `topic.rs`: channel topic popout, generic over `H: FriendsHost`.
 - `friends/`: `model` (filters, ordering, Active Now cards), `parts` (leaf widgets), `active_now` (the Active Now column), `view` (header, list, rows, Add Friend panel), all generic over `H: FriendsHost`, unit tests.

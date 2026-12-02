@@ -286,7 +286,7 @@ impl PhoenixApp {
         self.rebuild_members();
         self.backend.select_guild(guild).detach_ok();
         let target = self.guild_target(guild);
-        self.nav_home_target(guild, target.is_some());
+        self.nav.home_target(guild, target.is_some());
         if let Some(t) = target {
             self.open_channel_chat(t, cx);
         } else {
