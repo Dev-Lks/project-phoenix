@@ -5,7 +5,6 @@ pub use phoenix_modals_ui::active_threads::{ActiveThreadsHost, render};
 use crate::{
     app::PhoenixApp,
     model::{Channel, Id},
-    ui::modals::Modal,
 };
 
 pub fn active_threads(app: &PhoenixApp, guild: Id) -> Vec<Channel> {
@@ -40,7 +39,7 @@ impl ActiveThreadsHost for PhoenixApp {
 
 impl PhoenixApp {
     pub fn open_active_threads(&mut self, guild: Id, cx: &mut Context<Self>) {
-        crate::actions::open_modal(Modal::ActiveThreads(guild), None);
+        super::simple(guild, |a, g, cx| render(a, *g, cx)).open(None);
         cx.notify();
     }
 }

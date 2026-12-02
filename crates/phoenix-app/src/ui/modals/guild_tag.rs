@@ -2,12 +2,16 @@ use gpui::Context;
 
 pub use phoenix_modals_ui::guild_tag::*;
 
-use crate::{actions::open_modal, app::PhoenixApp, model::Id, ui::modals::Modal};
+use crate::{app::PhoenixApp, model::Id};
+
+pub fn open(guild: Id, window: Option<&mut gpui::Window>) {
+    super::simple(guild, |a, g, cx| render(a, *g, cx)).open(window);
+}
 
 impl PhoenixApp {
     pub fn open_guild_tag_adopt(&mut self, guild: Id, cx: &mut Context<Self>) {
         if tag_of(&*self, guild).is_some() {
-            open_modal(Modal::GuildTagAdopt(guild), None);
+            open(guild, None);
             cx.notify();
         }
     }

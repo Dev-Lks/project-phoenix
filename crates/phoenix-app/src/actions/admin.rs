@@ -181,7 +181,7 @@ impl PhoenixApp {
     }
 
     pub fn open_security_actions(&mut self, guild: Id, cx: &mut Context<Self>) {
-        open_modal(Modal::Security(self.security_state(guild)), None);
+        crate::ui::modals::simple(self.security_state(guild), |_, s, cx| crate::ui::modals::privacy::render_security(s, cx)).exposed().open(None);
         cx.notify();
     }
 }

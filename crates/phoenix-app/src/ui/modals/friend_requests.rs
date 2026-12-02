@@ -25,6 +25,10 @@ impl FriendRequestsHost for PhoenixApp {
     }
 }
 
+pub fn open_stranger(user: Id) {
+    super::simple(user, |_, u, cx| render_stranger(*u, cx)).open(None);
+}
+
 impl PhoenixApp {
     pub fn open_spam_requests(&mut self, cx: &mut Context<Self>) {
         crate::actions::open_modal(Modal::SpamRequests, None);
@@ -32,7 +36,7 @@ impl PhoenixApp {
     }
 
     pub fn confirm_clear_pending(&mut self, count: usize, cx: &mut Context<Self>) {
-        crate::actions::open_modal(Modal::ClearPending(count), None);
+        super::simple(count, |_, n, cx| render_clear(*n, cx)).open(None);
         cx.notify();
     }
 
@@ -41,7 +45,7 @@ impl PhoenixApp {
             if let Err(e) = res
                 && crate::ui::home::add_friend::Failure::decode(&e.0).is_some_and(|f| f.code == Some(crate::ui::home::add_friend::NO_CONFIRMATION))
             {
-                crate::actions::open_modal(Modal::AcceptStranger(user), None);
+                open_stranger(user);
                 cx.notify();
             }
         });

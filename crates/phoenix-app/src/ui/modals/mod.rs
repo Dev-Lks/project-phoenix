@@ -48,7 +48,11 @@ pub mod stream_feedback {
     pub use phoenix_modals_ui::stream_feedback::*;
 
     pub fn open() {
-        crate::actions::open_modal(super::Modal::StreamFeedback(State::default()), None);
+        open_state(State::default());
+    }
+
+    pub fn open_state(s: State) {
+        super::simple(s, |_, s, cx| render(s, cx)).exposed().open(None);
     }
 }
 pub mod update;
@@ -71,6 +75,10 @@ pub use phoenix_modals_ui::form::{Field, label, values};
 
 pub type Submit = phoenix_modals_ui::form::Submit<PhoenixApp>;
 pub type Form = phoenix_modals_ui::form::Form<PhoenixApp>;
+
+pub fn simple<S: 'static, R: Fn(&PhoenixApp, &S, &mut Context<PhoenixApp>) -> AnyElement + 'static>(state: S, render: R) -> phoenix_modals_ui::view::Simple<PhoenixApp, S, R> {
+    phoenix_modals_ui::view::Simple::new(state, render)
+}
 
 impl phoenix_modals_ui::form::FormHost for PhoenixApp {
     fn with_form(f: &mut dyn FnMut(&mut Form)) {
@@ -108,22 +116,17 @@ pub enum Modal {
     Forward(forward::Forward),
     Reactions(reactions::Reactions),
     Report(report::Report),
-    FollowSuccess { line: usize, art: usize },
     CameraPreview,
     DeviceSuggest(crate::ui::device_suggest::Suggest),
-    Call { channel: Id, user: Id },
     ServerSettings(Box<server_settings::State>),
     CreateChannel(create_channel::State),
     ChannelSettings(Box<channel_settings::State>),
     Privacy(privacy::Privacy),
-    Security(privacy::Security),
     GuildNotify(guild_notify::State),
     CreatePoll(poll_create::State),
     GoLive(go_live::State),
     LeaveLink(leave_link::State),
     AcceptInvite(Box<accept_invite::State>),
-    ReportRaid(report_raid::State),
-    GuildTagAdopt(Id),
     Follow(follow::State),
     EditGroup(gdm::EditGroup),
     GroupInvites(gdm::Invites),
@@ -132,29 +135,17 @@ pub enum Modal {
     Nickname(nickname::Nickname),
     CreateEvent(Box<create_event::State>),
     FavThreads(crate::ui::favorites::ThreadSettings),
-    SwitchAccounts,
     AddAccount,
     Ignore(crate::model::Id),
     GdmCleanup(gdm_cleanup::Cleanup),
     CustomStatus(custom_status::CustomStatus),
-    ActiveThreads(crate::model::Id),
-    PlaintextFull { url: SharedString, filename: SharedString, size: u64, viewport: Option<gpui::Size<gpui::Pixels>> },
     SpamRequests,
-    ClearPending(usize),
-    AcceptStranger(crate::model::Id),
-    GiftNitro(gift_nitro::State),
     Update,
-    Account(account_edit::State),
-    StreamFeedback(stream_feedback::State),
-    ShopProduct(Box<phoenix_api::rest::collectibles::LookSku>),
     ShopPurchase(Box<phoenix_shop_ui::buy::State>),
-    QuestVideo(Box<crate::ui::quests_page::Quest>),
-    QuestDisclosure(Box<crate::ui::quests_page::Quest>),
     BurstUpsell,
     VoiceStatus(voice_status::State),
     VoicePick(voice_pick::VoicePick),
     VoiceSwitch(voice_pick::VoiceSwitch),
-    AppInstall(Box<app_install::State>),
 }
 
 fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
@@ -167,28 +158,16 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
         Some(Modal::Privacy(p)) => {
             f(p);
         }
-        Some(Modal::Security(s)) => {
-            f(s);
-        }
-        Some(Modal::StreamFeedback(s)) => {
-            f(s);
-        }
         Some(Modal::CreateChannel(s)) => {
             f(s);
         }
         Some(Modal::CreateEvent(s)) => {
             f(s.as_mut());
         }
-        Some(Modal::GiftNitro(s)) => {
-            f(s);
-        }
         Some(Modal::GuildNotify(s)) => {
             f(s);
         }
         Some(Modal::CreatePoll(s)) => {
-            f(s);
-        }
-        Some(Modal::ReportRaid(s)) => {
             f(s);
         }
         Some(Modal::VoiceSwitch(s)) => {
@@ -199,12 +178,6 @@ fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
         }
         Some(Modal::FolderSettings(s)) => {
             f(s);
-        }
-        Some(Modal::Account(s)) => {
-            f(s);
-        }
-        Some(Modal::AppInstall(s)) => {
-            f(s.as_mut());
         }
         Some(Modal::ChannelSettings(cs)) => {
             if let Some(s) = cs.security.as_mut()
@@ -253,11 +226,6 @@ pub fn prepare(window: &mut Window, cx: &mut Context<PhoenixApp>) {
             server_settings::prepare(s.as_mut(), window, cx);
         }
     });
-    with_modal(|m| {
-        if let Some(Modal::Account(s)) = m {
-            account_edit::prepare(s, window, cx);
-        }
-    });
     let vp = window.viewport_size();
     let mut mk = |placeholder: SharedString, initial: &str, focus: bool| {
         let i = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
@@ -285,7 +253,6 @@ pub fn prepare(window: &mut Window, cx: &mut Context<PhoenixApp>) {
         Some(Modal::Report(r)) => r.viewport = Some(vp),
         Some(m @ (Modal::EditGroup(_) | Modal::FolderSettings(_))) => gdm::prepare(m, &mut mk),
         Some(Modal::GoLive(g)) => g.viewport = Some(vp),
-        Some(Modal::PlaintextFull { viewport, .. }) => *viewport = Some(vp),
         Some(Modal::CustomStatus(s)) => custom_status::prepare(s, &mut mk),
         Some(Modal::GuildNotify(s)) => guild_notify::prepare(s, &mut mk),
         Some(Modal::VoicePick(p)) if p.search.is_none() => {
@@ -307,24 +274,17 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             Modal::Forward(f) => forward::render(app, f, cx),
             Modal::Reactions(r) => reactions::render(app, r, cx),
             Modal::Report(r) => report::render(app, r, cx),
-            Modal::FollowSuccess { line, art } => follow::success(*line, *art, cx),
             Modal::CameraPreview => crate::ui::camera_preview::render(app, cx),
             Modal::DeviceSuggest(s) => crate::ui::device_suggest::render(s, cx),
-            Modal::Call { channel, user } => member::call_card(app, *channel, *user, cx),
             Modal::ServerSettings(s) => server_settings::render(app, s.as_ref(), cx),
             Modal::CreateChannel(s) => create_channel::render(app, s, cx),
             Modal::ChannelSettings(s) => channel_settings::render(app, s, cx),
             Modal::Privacy(p) => privacy::render_privacy(app, p, cx),
-            Modal::Security(s) => privacy::render_security(s, cx),
             Modal::GuildNotify(s) => guild_notify::render(app, s, cx),
             Modal::CreatePoll(s) => poll_create::render(s, cx),
             Modal::GoLive(s) => go_live::render(app, s, cx),
             Modal::LeaveLink(s) => leave_link::render(s, cx),
             Modal::AcceptInvite(s) => accept_invite::render(app, s, cx),
-            Modal::AppInstall(s) => app_install::render(app, s, cx),
-            Modal::ReportRaid(s) => report_raid::render(s, cx),
-            Modal::GuildTagAdopt(g) => guild_tag::render(app, *g, cx),
-            Modal::StreamFeedback(s) => stream_feedback::render(s, cx),
             Modal::Follow(s) => follow::render(app, s, cx),
             Modal::EditGroup(g) => gdm::render_edit_group(g, cx),
             Modal::GroupInvites(s) => gdm::render_invites(s, cx),
@@ -333,23 +293,13 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             Modal::Nickname(s) => nickname::render(s, cx),
             Modal::CreateEvent(s) => create_event::render(app, s, cx),
             Modal::FavThreads(s) => crate::ui::favorites::render_thread_settings(s, cx),
-            Modal::SwitchAccounts => accounts::render(app, cx),
             Modal::AddAccount => return None,
             Modal::Ignore(u) => ignore::render(app, *u, cx),
             Modal::GdmCleanup(s) => gdm_cleanup::render(app, s, cx),
             Modal::CustomStatus(s) => custom_status::render(app, s, cx),
-            Modal::ActiveThreads(g) => active_threads::render(app, *g, cx),
-            Modal::PlaintextFull { url, filename, size, viewport } => crate::ui::chat::plaintext::render_full(url, filename, *size, *viewport, cx),
             Modal::SpamRequests => friend_requests::render_spam(app, cx),
-            Modal::ClearPending(n) => friend_requests::render_clear(*n, cx),
-            Modal::AcceptStranger(u) => friend_requests::render_stranger(*u, cx),
-            Modal::GiftNitro(s) => gift_nitro::render(app, s, cx),
             Modal::Update => update::render(cx),
-            Modal::Account(s) => account_edit::render(app, s, cx),
-            Modal::ShopProduct(l) => phoenix_shop_ui::pdp::render(app, l, cx),
             Modal::ShopPurchase(s) => phoenix_shop_ui::buy::render(app, s, cx),
-            Modal::QuestVideo(q) => crate::ui::quest_modals::render_video(q, cx),
-            Modal::QuestDisclosure(q) => crate::ui::quest_modals::render_disclosure(q, cx),
             Modal::BurstUpsell => burst_upsell::render(cx),
             Modal::VoiceStatus(s) => voice_status::render(s, cx),
             Modal::VoicePick(p) => voice_pick::render_pick(app, p, cx),

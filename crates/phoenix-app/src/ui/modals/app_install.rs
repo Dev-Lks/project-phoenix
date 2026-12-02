@@ -2,11 +2,10 @@ use gpui::{Context, SharedString, Window};
 
 pub use phoenix_modals_ui::app_install::*;
 
-use super::Modal;
-use crate::{actions::open_modal, app::PhoenixApp};
+use crate::app::PhoenixApp;
 
 pub fn start(app: &mut PhoenixApp, app_id: u64, window: &mut Window, cx: &mut Context<PhoenixApp>) {
-    open_modal(Modal::AppInstall(Box::new(State::new(app_id))), Some(window));
+    super::simple(State::new(app_id), render).exposed().open(Some(&mut *window));
     load(app, app_id, window, cx);
 }
 

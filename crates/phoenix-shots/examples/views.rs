@@ -304,10 +304,10 @@ fn main() -> anyhow::Result<()> {
                             }
                             "tag" => {
                                 if let Some(g) = g {
-                                    phoenix_app::actions::open_modal(Modal::GuildTagAdopt(g), Some(&mut *window));
+                                    phoenix_app::ui::modals::guild_tag::open(g, Some(&mut *window));
                                 }
                             }
-                            "accounts" => phoenix_app::actions::open_modal(Modal::SwitchAccounts, Some(&mut *window)),
+                            "accounts" => phoenix_app::ui::modals::accounts::open(Some(&mut *window)),
                             "addaccount" => app.add_account(cx),
                             "accounts-limit" => {
                                 app.open_switch_accounts(cx);

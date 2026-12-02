@@ -2,12 +2,12 @@ use gpui::{App, Context};
 use phoenix_api::rest::{members::VoiceMod, reporting::ReportTarget};
 use phoenix_backend::reducers::members;
 
-use super::{ActionRequest, DEAFEN_MEMBERS, MOVE_MEMBERS, MUTE_MEMBERS, has, open_modal};
+use super::{ActionRequest, DEAFEN_MEMBERS, MOVE_MEMBERS, MUTE_MEMBERS, has};
 use crate::{
     app::PhoenixApp,
     discord_backend::convert::sf,
     model::{ChannelKind, Id},
-    ui::{context_menu::MenuItem, modals::Modal},
+    ui::context_menu::MenuItem,
 };
 
 pub use phoenix_actions::user::{is_ignored, set_member_role, toggle_ignore, voice_moderate};
@@ -52,7 +52,7 @@ impl PhoenixApp {
     pub fn open_call_ui(&mut self, user: Id, cx: &mut Context<Self>) {
         self.open_dm_with(user, cx);
         let ch = self.sel.channel.unwrap_or(Id(0));
-        open_modal(Modal::Call { channel: ch, user }, None);
+        crate::ui::modals::member::open_call(ch, user);
         cx.notify();
     }
 

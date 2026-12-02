@@ -41,6 +41,8 @@ use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{AppContext, Entity, HeadlessAppContext, px, size};
 use gpui_component::Root;
+use phoenix_app::ui::modals::create_event::EventHost as _;
+use phoenix_app::ui::shop_page::ShopHost as _;
 use phoenix_app::{
     app::PhoenixApp,
     assets::Assets,
@@ -1959,7 +1961,7 @@ fn main() -> anyhow::Result<()> {
                 "gdmclean" => app.open_gdm_cleanup(cx),
                 "spamreq" => app.open_spam_requests(cx),
                 "clearpending" => app.confirm_clear_pending(arg.parse().unwrap_or(5), cx),
-                "stranger" => phoenix_app::actions::open_modal(phoenix_app::ui::modals::Modal::AcceptStranger(Id(arg.parse().unwrap_or(0))), None),
+                "stranger" => phoenix_app::ui::modals::friend_requests::open_stranger(Id(arg.parse().unwrap_or(0))),
                 "addfriend" => {
                     use phoenix_app::ui::home::add_friend as af;
                     match arg.split_once(':') {

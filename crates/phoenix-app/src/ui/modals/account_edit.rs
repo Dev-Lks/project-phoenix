@@ -2,11 +2,10 @@ use gpui::{Context, Window};
 
 pub use phoenix_modals_ui::account_edit::*;
 
-use super::Modal;
-use crate::{actions::open_modal, app::PhoenixApp};
+use crate::app::PhoenixApp;
 
 pub fn open(flow: Flow, username: String, window: Option<&mut Window>) {
-    open_modal(Modal::Account(State::new(flow, username)), window);
+    super::simple(State::new(flow, username), render).exposed().prepared(prepare).open(window);
 }
 
 impl PhoenixApp {

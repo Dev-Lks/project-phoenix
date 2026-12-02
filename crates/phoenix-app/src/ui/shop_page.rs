@@ -23,7 +23,7 @@ impl PhoenixApp {
         crate::ui::extra_menus::close();
         self.people.modal = None;
         self.people.popout = None;
-        crate::actions::open_modal(Modal::ShopProduct(Box::new(l)), None);
+        crate::ui::modals::simple(l, phoenix_shop_ui::pdp::render).open(None);
         cx.notify();
     }
 }

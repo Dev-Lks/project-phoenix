@@ -75,7 +75,7 @@ fn escape_closes_search_and_modals_without_acking(cx: &mut TestAppContext) {
     h.keys("escape");
     assert!(!h.ask(|_, _, cx| crate::ui::search::is_open(cx)), "Esc did not close the search");
 
-    h.act(|_, _, _| crate::actions::open_modal(crate::actions::Modal::Call { channel: here, user: Id(2) }, None));
+    h.act(|_, _, _| crate::ui::modals::member::open_call(here, Id(2)));
     h.keys("escape");
     assert!(crate::actions::with_modal(|m| m.is_none()), "Esc did not close the modal");
 

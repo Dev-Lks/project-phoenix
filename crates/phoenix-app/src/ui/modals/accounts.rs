@@ -4,11 +4,15 @@ use gpui::Context;
 
 use crate::app::PhoenixApp;
 
+pub fn open(window: Option<&mut gpui::Window>) {
+    super::simple((), |a, _, cx| render(a, cx)).open(window);
+}
+
 impl PhoenixApp {
     pub fn open_switch_accounts(&mut self, cx: &mut Context<Self>) {
         self.people.close_overlays();
         phoenix_login_ui::accounts::reset();
-        crate::actions::open_modal(crate::ui::modals::Modal::SwitchAccounts, None);
+        open(None);
         cx.notify();
     }
 }

@@ -6,7 +6,9 @@ pub use phoenix_text::plaintext::*;
 use crate::model::Attachment;
 
 fn open_full(url: SharedString, filename: SharedString, size: u64, w: &mut gpui::Window) {
-    crate::actions::open_modal(crate::ui::modals::Modal::PlaintextFull { url, filename, size, viewport: None }, Some(w));
+    crate::ui::modals::simple((url, filename, size, None), |_, (url, filename, size, viewport), cx| render_full(url, filename, *size, *viewport, cx))
+        .prepared(|s, w, _| s.3 = Some(w.viewport_size()))
+        .open(Some(w));
 }
 
 pub fn render(a: &Attachment, cx: &App) -> Option<AnyElement> {

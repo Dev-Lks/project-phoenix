@@ -118,5 +118,5 @@ pub fn submit(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 
 pub fn open_success() {
     let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() as usize).unwrap_or(0);
-    open_modal(Modal::FollowSuccess { line: seed % SUCCESS_LINES, art: (seed / SUCCESS_LINES) % 3 }, None);
+    super::simple((seed % SUCCESS_LINES, (seed / SUCCESS_LINES) % 3), |_, (line, art), cx| success(*line, *art, cx)).open(None);
 }
