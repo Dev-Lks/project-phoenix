@@ -13,6 +13,9 @@ use phoenix_backend::{
 };
 use phoenix_model::{Channel, Guild, Id, Presence, User};
 
+mod shared;
+pub use shared::SharedHost;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Nav {
     Home,

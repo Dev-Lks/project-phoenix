@@ -5,7 +5,7 @@ use phoenix_members_ui::{MembersHost, parts::{header, member_typing}, view::memb
 use crate::{
     app::{MemberRow, PhoenixApp},
     commands::InventoryEntry,
-    model::{Id, Member, Role, User},
+    model::{Id, Member, User},
     presence::ListEntry,
     ui::role_gradient::RoleGradient,
 };
@@ -39,7 +39,6 @@ impl MembersHost for PhoenixApp {
             cx.defer(move |cx| entity.update(cx, crate::ui::activity_traits::ensure));
         }
     }
-    fn guild_roles(&self, guild: Id) -> &[Role] { self.roles.get(&guild).map(Vec::as_slice).unwrap_or(&[]) }
     fn popout_user(&self) -> Option<Id> { self.people.popout.as_ref().map(|p| p.user) }
     fn member_typing(&self, user: Id, offline: bool) -> bool { member_typing(&self.composing.typing, self.sel.channel, user, offline) }
     fn in_voice(&self, guild: Option<Id>, user: Id) -> bool {
@@ -86,7 +85,6 @@ impl MembersHost for PhoenixApp {
     }
     fn now_secs() -> i64 { crate::mock::now() }
     fn ago(created: i64, now: i64) -> SharedString { crate::ui::settings::profile_activity::ago(created, now) }
-    fn format_date(ts: i64) -> SharedString { crate::presence::format_date(ts) }
     fn note_row_anchor(user: Id, bounds: gpui::Bounds<Pixels>) { crate::ui::profile::note_row_anchor(user, bounds) }
     fn notify_members(entity: &Entity<Self>, cx: &mut App) { crate::ui::region::notify_members(entity, cx) }
     fn remeasure_members(&mut self) { self.lists.member_list.remeasure(); }

@@ -16,14 +16,6 @@ impl FriendRequestsHost for PhoenixApp {
         &self.nav.relationships
     }
 
-    fn relationship_action(&mut self, user: Id, action: RelAction, cx: &mut Context<Self>) {
-        PhoenixApp::relationship_action(self, user, action, cx);
-    }
-
-    fn accept_friend_request(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::accept_friend_request(self, user, cx);
-    }
-
     fn open_friend_profile(&mut self, user: Id, cx: &mut Context<Self>) {
         self.open_profile_modal(user, cx);
     }

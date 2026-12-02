@@ -4,7 +4,7 @@ use super::state::EmojiTarget;
 use crate::{
     app::PhoenixApp,
     assets::Icon,
-    model::{Id, ImageRef, Message, Reaction, ThreadRef},
+    model::{Id, ImageRef, Message, ThreadRef},
 };
 
 
@@ -102,10 +102,6 @@ impl MessageExtHost for PhoenixApp {
         PhoenixApp::open_emoji_picker(self, target, cx);
     }
 
-    fn open_thread(&mut self, thread: ThreadRef, window: &mut Window, cx: &mut Context<Self>) {
-        PhoenixApp::open_thread(self, thread, window, cx);
-    }
-
     fn open_thread_link(&mut self, thread: ThreadRef, window: &mut Window, cx: &mut Context<Self>) {
         PhoenixApp::open_thread_link(self, thread, window, cx);
     }
@@ -122,20 +118,12 @@ impl MessageExtHost for PhoenixApp {
         PhoenixApp::open_message_menu(self, channel, msg, pos, cx);
     }
 
-    fn toggle_reaction(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>) {
-        PhoenixApp::toggle_reaction(self, channel, msg, r, cx);
-    }
-
     fn cancel_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         PhoenixApp::cancel_edit(self, window, cx);
     }
 
     fn save_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         PhoenixApp::save_edit(self, window, cx);
-    }
-
-    fn insert_mention(&mut self, raw: String, window: &mut Window, cx: &mut Context<Self>) {
-        super::rich_input::insert_mention(self, raw, window, cx);
     }
 
     fn open_profile(&mut self, user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {

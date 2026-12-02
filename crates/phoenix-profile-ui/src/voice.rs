@@ -5,13 +5,12 @@ use phoenix_host::AppHost;
 use phoenix_model::{Channel, Id};
 use phoenix_theme::{c, generated::idx, tok, z};
 
-pub trait VoiceCardHost: AppHost {
+pub trait VoiceCardHost: AppHost + phoenix_host::SharedHost {
     fn voice_channel_of(&self, user: Id) -> Option<&Channel>;
     fn voice_status(&self, entity: &Entity<Self>, channel: Id, src: &str, font_px: f32) -> AnyElement;
     fn open_voice_activity_menu(pos: gpui::Point<Pixels>, user: Id, window: &mut Window);
     fn open_voice(&mut self, channel: Id, cx: &mut Context<Self>);
     fn open_voice_guild(&mut self, guild: Option<Id>, cx: &mut Context<Self>);
-    fn open_voice_status(&mut self, channel: Id, cx: &mut Context<Self>);
 }
 
 pub const THUMB: f32 = 100.;

@@ -2,14 +2,9 @@ use gpui::Context;
 
 use crate::app::PhoenixApp;
 use crate::ui::modals::Modal;
-use crate::ui::settings::LocalPrefs;
 pub use phoenix_voice_ui::device_suggest::*;
 
 impl DeviceSuggestHost for PhoenixApp {
-    fn local_prefs_mut(&mut self) -> &mut LocalPrefs {
-        &mut self.prefs.local
-    }
-
     fn modal_open() -> bool {
         crate::actions::with_modal(|m| m.is_some())
     }

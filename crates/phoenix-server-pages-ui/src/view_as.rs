@@ -7,9 +7,8 @@ use phoenix_host::AppHost;
 use phoenix_model::{Id, Role};
 use phoenix_theme::{c, generated::idx, m, tok, z};
 
-pub trait ViewAsHost: AppHost {
+pub trait ViewAsHost: AppHost + phoenix_host::SharedHost {
     fn view_as_roles(&self, guild: Id) -> &[Role];
-    fn rebuild_sidebar(&mut self);
     fn roles_section() -> usize;
     fn notice_height() -> f32;
 }

@@ -33,10 +33,6 @@ impl phoenix_forum_ui::ForumHost for PhoenixApp {
         PhoenixApp::open_thread_settings(self, thread, cx);
     }
 
-    fn confirm_delete_thread(&mut self, thread: Id, post: bool, cx: &mut Context<Self>) {
-        PhoenixApp::confirm_delete_thread(self, thread, post, cx);
-    }
-
     fn mark_thread_read(&mut self, thread: Id, cx: &mut Context<Self>) {
         self.mark_nav_read(ui::nav_menus::Target::Thread(thread), cx);
     }
@@ -55,14 +51,6 @@ impl phoenix_forum_ui::ForumHost for PhoenixApp {
 
     fn jump_thread_top(&mut self, thread: Id, cx: &mut Context<Self>) {
         PhoenixApp::jump_thread_top(self, thread, cx);
-    }
-
-    fn toggle_reaction(&mut self, channel: Id, msg: Id, reaction: &crate::model::Reaction, cx: &mut Context<Self>) {
-        PhoenixApp::toggle_reaction(self, channel, msg, reaction, cx);
-    }
-
-    fn open_thread(&mut self, thread: crate::model::ThreadRef, window: &mut Window, cx: &mut Context<Self>) {
-        PhoenixApp::open_thread(self, thread, window, cx);
     }
 
     fn toggle_pins(&mut self, cx: &mut Context<Self>) {

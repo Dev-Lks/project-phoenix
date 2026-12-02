@@ -35,7 +35,6 @@ pub trait EditorHost: AppHost + SectionsHost {
     fn editor_roles(&self, scope: Option<Id>, cx: &mut Context<Self>) -> Option<Div>;
     fn editor_status(&self, scope: Option<Id>, themed: bool, cx: &mut Context<Self>) -> Option<AnyElement>;
     fn editor_current_activity(&self, scope: Option<Id>, col: voice::Colors, cx: &mut Context<Self>) -> Option<Div>;
-    fn streamer_hides_info(&self) -> bool;
     fn close_settings(&mut self);
     fn close_profile_page(&mut self);
     fn unsaved_block() -> bool;

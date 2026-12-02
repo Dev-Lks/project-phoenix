@@ -18,12 +18,11 @@ pub enum Field {
     VoiceStatus,
 }
 
-pub trait ModalsHost: AppHost + phoenix_actions::ActionHost {
+pub trait ModalsHost: AppHost + phoenix_actions::ActionHost + phoenix_host::SharedHost {
     fn roles(&self, guild: Id) -> Option<&[Role]>;
     fn members(&self, guild: Id) -> Option<&[Member]>;
     fn guild_channels(&self, guild: Id) -> Option<&[Id]>;
     fn parity_toast(&mut self, msg: impl Into<SharedString>, cx: &mut Context<Self>);
-    fn confirm_delete_thread(&mut self, thread: Id, post: bool, cx: &mut Context<Self>);
     fn apply_channel_overview(&mut self, channel: Id, name: &str, topic: &str);
     fn delete_channel(&mut self, channel: Id, cx: &mut Context<Self>);
     fn security_state(&self, guild: Id) -> crate::privacy::Security;
@@ -40,7 +39,6 @@ pub trait ModalsHost: AppHost + phoenix_actions::ActionHost {
     fn view_as(&mut self, guild: Id, role: Id, cx: &mut Context<Self>);
     fn open_role_icon_picker(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn blocked_write(&mut self, write: phoenix_backend::guard::GuardedWrite, cx: &mut Context<Self>);
-    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>);
     fn take_create_channel(&mut self) -> Option<crate::create_channel::State>;
     #[allow(clippy::too_many_arguments)]
     fn create_channel(&mut self, guild: Id, parent: Option<Id>, kind: phoenix_model::ChannelKind, name: String, private: bool, members: Vec<(Id, u8)>, cx: &mut Context<Self>);
@@ -56,7 +54,6 @@ pub trait ModalsHost: AppHost + phoenix_actions::ActionHost {
         has_tags.then(|| <Self::Backend as Backend>::guild_tag(b, guild)).flatten()
     }
     fn open_profile_settings(&mut self, cx: &mut Context<Self>);
-    fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_emoji_field(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>);
     fn set_guild_privacy(&mut self, guild: Id, key: &'static str, restricted: bool, current: Value, cx: &mut Context<Self>);
 }

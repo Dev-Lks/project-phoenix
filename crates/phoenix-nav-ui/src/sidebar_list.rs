@@ -6,10 +6,9 @@ use phoenix_ui_kit::{a11y, scrollbar};
 
 use crate::{channel_dnd, channel_list::drop_empty_categories, sidebar_resize, sidebar_view::SidebarHost};
 
-pub trait SidebarListHost: SidebarHost {
+pub trait SidebarListHost: SidebarHost + phoenix_host::SharedHost {
     fn lists(&self) -> &ListsSlice;
     fn lists_mut(&mut self) -> &mut ListsSlice;
-    fn dm_ids(&self) -> &[Id];
     fn channel_visible(&self, guild: Id, channel: Id) -> bool;
     fn view_as_active(guild: Id) -> bool;
     fn favorites_rows(&mut self) -> Vec<SidebarRow>;

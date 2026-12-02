@@ -1,5 +1,4 @@
-use gpui::{AnyElement, App, Context, Entity, Pixels, Point, SharedString, Window};
-use gpui_component::input::InputState;
+use gpui::{AnyElement, App, Context, Pixels, Point, SharedString, Window};
 use phoenix_home_ui::{
     host::{FriendsHost, HomeHost},
     nitro::model::Cta,
@@ -10,7 +9,7 @@ use crate::{
     app::PhoenixApp,
     assets::Icon,
     backend::BackendError,
-    ui::home::data::{NavReply, NavRequest, RelAction},
+    ui::home::data::{NavReply, NavRequest},
     model::{ChannelKind, Id, User},
     presence::Activity,
 };
@@ -80,18 +79,6 @@ impl FriendsHost for PhoenixApp {
         PhoenixApp::nav_request(self, req, cx, done);
     }
 
-    fn relationship_action(&mut self, user: Id, action: RelAction, cx: &mut Context<Self>) {
-        PhoenixApp::relationship_action(self, user, action, cx);
-    }
-
-    fn accept_friend_request(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::accept_friend_request(self, user, cx);
-    }
-
-    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_profile_modal(self, user, cx);
-    }
-
     fn confirm_clear_pending(&mut self, count: usize, cx: &mut Context<Self>) {
         PhoenixApp::confirm_clear_pending(self, count, cx);
     }
@@ -100,28 +87,12 @@ impl FriendsHost for PhoenixApp {
         PhoenixApp::open_spam_requests(self, cx);
     }
 
-    fn open_group_dm_picker(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::open_group_dm_picker(self, cx);
-    }
-
     fn ensure_dm_profile(&self, user: Id, cx: &mut Context<Self>) {
         crate::ui::dm_profile_panel::ensure_profile(self, user, cx);
     }
 
     fn show_overlay(&mut self, overlay: Overlay, cx: &mut Context<Self>) {
         PhoenixApp::show_overlay(self, overlay, cx);
-    }
-
-    fn close_overlay(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::close_overlay(self, cx);
-    }
-
-    fn markdown(&self, text: &str) -> AnyElement {
-        crate::ui::components::markdown(self, text)
-    }
-
-    fn keep_placeholder(input: &Entity<InputState>, key: &str, window: &mut Window, cx: &mut App) {
-        crate::ui::locale_inputs::keep_placeholder(input, key, window, cx);
     }
 
     fn open_notice_dialog(title: SharedString, body: SharedString, ok: SharedString) {
@@ -199,18 +170,6 @@ impl FriendsHost for PhoenixApp {
         PhoenixApp::open_dm_with(self, user, cx);
     }
 
-    fn select_guild(&mut self, guild: Option<Id>, cx: &mut Context<Self>) {
-        PhoenixApp::select_guild(self, guild, cx);
-    }
-
-    fn select_channel(&mut self, channel: Id, cx: &mut Context<Self>) {
-        PhoenixApp::select_channel(self, channel, cx);
-    }
-
-    fn stream_key_in(&self, owner: Id) -> Option<String> {
-        crate::ui::call_view::stream_key_in(self, owner)
-    }
-
     fn fetch_stream_preview(&self, key: String, cx: &mut App) {
         crate::ui::voice_row::fetch_preview(self, key, cx);
     }
@@ -261,10 +220,6 @@ impl FriendsHost for PhoenixApp {
 
     fn elapsed(start_ms: i64, now_s: i64) -> String {
         crate::ui::members::elapsed(start_ms, now_s)
-    }
-
-    fn connection_icon(kind: &str) -> Option<(String, bool)> {
-        crate::ui::settings::art::connection_icon(kind)
     }
 
     fn mana_button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>, primary: bool, md: bool) -> gpui::Stateful<gpui::Div> {

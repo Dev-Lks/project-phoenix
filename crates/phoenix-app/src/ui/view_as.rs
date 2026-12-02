@@ -20,10 +20,6 @@ impl ViewAsHost for PhoenixApp {
         self.roles.get(&guild).map(Vec::as_slice).unwrap_or_default()
     }
 
-    fn rebuild_sidebar(&mut self) {
-        PhoenixApp::rebuild_sidebar(self);
-    }
-
     fn roles_section() -> usize {
         crate::ui::modals::server_settings::section_index("menu.gs.roles")
     }

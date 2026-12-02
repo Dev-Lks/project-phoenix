@@ -10,8 +10,7 @@ use serde_json::Value;
 
 use crate::thread::{Place, archive_edit, lock_steps, mute_patch, pin_edit, sf, unarchive_edit};
 
-pub trait ActionHost: AppHost {
-    fn rebuild_sidebar(&mut self);
+pub trait ActionHost: AppHost + phoenix_host::SharedHost {
 
     fn action(&mut self, req: ActionRequest, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<ActionReply, BackendError>, &mut Context<Self>) + 'static) {
         let fut = <Self::Backend as Backend>::action(&**self.backend(), req);

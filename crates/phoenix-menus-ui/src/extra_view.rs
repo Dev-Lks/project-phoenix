@@ -26,7 +26,6 @@ pub trait ExtraMenusHost: MenusHost {
     fn pin_search_result(&mut self, channel: Id, msg: Id, pinned: bool, skip: bool, cx: &mut Context<Self>);
     fn mark_unread_at(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
     fn delete_at(&mut self, channel: Id, msg: Id, skip: bool, cx: &mut Context<Self>);
-    fn open_quests_home(&mut self, cx: &mut Context<Self>);
     fn hide_quest_bar(&mut self, quest: u64, cx: &mut Context<Self>);
     fn open_quest_why(&mut self, quest: Quest, cx: &mut Context<Self>);
     fn rename_security_key(&mut self, id: String, name: SharedString, window: &mut Window, cx: &mut Context<Self>);

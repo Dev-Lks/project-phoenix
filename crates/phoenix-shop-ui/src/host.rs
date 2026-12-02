@@ -1,10 +1,9 @@
-use gpui::{AnyElement, App, Context, Entity, Window};
-use gpui_component::input::InputState;
+use gpui::{AnyElement, Context, Window};
 use phoenix_api::rest::collectibles::LookSku;
 use phoenix_backend::types::wishlist::WishItem;
 use phoenix_host::AppHost;
 
-pub trait ShopHost: AppHost {
+pub trait ShopHost: AppHost + phoenix_host::SharedHost {
     fn shop_visible(&self) -> bool;
     fn open_shop_product(&mut self, look: LookSku, cx: &mut Context<Self>);
     fn open_shop_purchase(&mut self, look: LookSku, gift: bool, cx: &mut Context<Self>);
@@ -12,13 +11,10 @@ pub trait ShopHost: AppHost {
     fn confirm_shop_purchase(&mut self, cx: &mut Context<Self>);
     fn edit_purchase(f: impl FnOnce(&mut crate::buy::State));
     fn shop_friends(&self) -> Vec<phoenix_model::Id>;
-    fn sidebar_width() -> f32;
-    fn keep_placeholder(input: &Entity<InputState>, key: &str, window: &mut Window, cx: &mut App);
 }
 
 pub trait QuestHost: ShopHost {
     fn run_quest_cta(&mut self, cta: &crate::quests::Cta, cx: &mut Context<Self>);
-    fn open_shop_home(&mut self, cx: &mut Context<Self>);
     fn open_quest_menu(quest: crate::quests::Quest, at: gpui::Point<gpui::Pixels>, window: &mut Window);
     fn verified_check_badge() -> AnyElement;
     fn quest_enroll(&mut self, id: u64, location: u8, cx: &mut Context<Self>);
@@ -27,5 +23,4 @@ pub trait QuestHost: ShopHost {
     fn open_quest_bar_menu(quest: crate::quests::Quest, at: gpui::Point<gpui::Pixels>, window: &mut Window);
     fn quest_bar_menu_open() -> bool;
     fn close_quest_modal();
-    fn viewport_h_css() -> f32;
 }

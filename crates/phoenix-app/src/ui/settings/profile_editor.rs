@@ -91,9 +91,6 @@ impl EditorHost for PhoenixApp {
     fn editor_current_activity(&self, scope: Option<Id>, col: crate::ui::profile_voice::Colors, cx: &mut Cx) -> Option<Div> {
         current_activity(self, scope, col, cx)
     }
-    fn streamer_hides_info(&self) -> bool {
-        self.prefs.local.streamer_hides_info()
-    }
     fn close_settings(&mut self) {
         self.settings = None;
     }

@@ -12,10 +12,6 @@ impl TemplateHost for PhoenixApp {
         crate::ui::add_server::default_server_name(self.me.name.as_ref(), crate::i18n::locale() == "fr")
     }
 
-    fn close_overlay(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::close_overlay(self, cx)
-    }
-
     fn submit_template_guild(&mut self, cx: &mut Context<Self>) {
         PhoenixApp::submit_template_guild(self, cx)
     }

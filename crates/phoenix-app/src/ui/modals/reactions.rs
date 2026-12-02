@@ -72,10 +72,6 @@ impl ReactionsHost for PhoenixApp {
         };
         self.blocked_write(w, cx);
     }
-
-    fn viewport_h_css() -> f32 {
-        crate::ui::title_bar::viewport_h_css()
-    }
 }
 
 impl PhoenixApp {

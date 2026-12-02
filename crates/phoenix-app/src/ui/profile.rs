@@ -714,12 +714,6 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
 }
 
 impl CardHost for PhoenixApp {
-    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_profile_modal(self, user, cx)
-    }
-    fn message_user(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::message_user(self, user, cx)
-    }
     fn close_profile_overlays(&mut self, cx: &mut Context<Self>) {
         self.people.close_overlays();
         cx.notify();
@@ -727,10 +721,6 @@ impl CardHost for PhoenixApp {
 }
 
 impl SectionsHost for PhoenixApp {
-    fn connection_icon(kind: &str) -> Option<(String, bool)> {
-        crate::ui::settings::art::connection_icon(kind)
-    }
-
     fn platform_label(kind: &str) -> &'static str {
         crate::ui::settings::connections::platform_label(kind)
     }
@@ -742,10 +732,6 @@ impl SectionsHost for PhoenixApp {
     fn open_wishlist_menu(add: bool, pos: Point<Pixels>, window: &mut Window) {
         use crate::ui::extra_menus::{Target, open};
         open(if add { Target::WishlistAdd } else { Target::WishlistMore(None) }, pos, window)
-    }
-
-    fn open_shop(&mut self, cx: &mut Context<Self>) {
-        self.open_home_view(crate::ui::home::data::HomeView::Shop, cx)
     }
 }
 

@@ -9,9 +9,7 @@ use phoenix_theme::{c, generated::idx, icons, tok, z};
 
 use crate::parts::{ModalBox, popout_shadow, theme_backdrop, theme_backdrop_at};
 
-pub trait CardHost: AppHost {
-    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>);
-    fn message_user(&mut self, user: Id, cx: &mut Context<Self>);
+pub trait CardHost: AppHost + phoenix_host::SharedHost {
     fn close_profile_overlays(&mut self, cx: &mut Context<Self>);
 }
 

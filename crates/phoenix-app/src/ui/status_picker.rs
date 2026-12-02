@@ -71,14 +71,6 @@ impl StatusHost for PhoenixApp {
         self.people.close_overlays();
     }
 
-    fn open_quests_home(&mut self, cx: &mut Context<Self>) {
-        self.open_home_view(crate::ui::home::data::HomeView::Quests, cx);
-    }
-
-    fn open_shop_home(&mut self, cx: &mut Context<Self>) {
-        self.open_home_view(crate::ui::home::data::HomeView::Shop, cx);
-    }
-
     fn switch_account(&mut self, id: u64, cx: &mut Context<Self>) {
         PhoenixApp::switch_account(self, id, cx)
     }

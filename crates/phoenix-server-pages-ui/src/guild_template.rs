@@ -156,9 +156,8 @@ pub fn reset() {
     STATE.with(|s| *s.borrow_mut() = State::default());
 }
 
-pub trait TemplateHost: crate::Host {
+pub trait TemplateHost: crate::Host + phoenix_host::SharedHost {
     fn default_server_name(&self) -> String;
-    fn close_overlay(&mut self, cx: &mut Context<Self>);
     fn submit_template_guild(&mut self, cx: &mut Context<Self>);
 }
 

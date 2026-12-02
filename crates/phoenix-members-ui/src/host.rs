@@ -1,16 +1,15 @@
 use gpui::{AnyElement, App, Context, Div, ElementId, Entity, Pixels, Point, SharedString, Window};
 use phoenix_backend::{role_gradient::RoleGradient, types::{commands::InventoryEntry, presence::ListEntry}};
 use phoenix_host::AppHost;
-use phoenix_model::{Id, Member, Role, User};
+use phoenix_model::{Id, Member, User};
 
-pub trait MembersHost: AppHost {
+pub trait MembersHost: AppHost + phoenix_host::SharedHost {
 
     fn member_in(&self, guild: Id, user: Id) -> Option<&Member>;
     fn member_role_style(&self, guild: Id, member: &Member) -> (Option<u32>, Option<RoleGradient>);
     fn list_entries(&self, guild: Id) -> Option<&[ListEntry]>;
     fn fallback_row(&self, entity: &Entity<Self>, guild: Id, ix: usize) -> AnyElement;
     fn refresh_feed(entity: &Entity<Self>, cx: &mut App);
-    fn guild_roles(&self, guild: Id) -> &[Role];
     fn popout_user(&self) -> Option<Id>;
     fn member_typing(&self, user: Id, offline: bool) -> bool;
     fn in_voice(&self, guild: Option<Id>, user: Id) -> bool;
@@ -19,7 +18,6 @@ pub trait MembersHost: AppHost {
     fn activity_feed_shown(&self, guild: Id) -> bool;
     fn now_secs() -> i64;
     fn ago(created: i64, now: i64) -> SharedString;
-    fn format_date(ts: i64) -> SharedString;
 
     fn note_row_anchor(user: Id, bounds: gpui::Bounds<Pixels>);
     fn notify_members(entity: &Entity<Self>, cx: &mut App);

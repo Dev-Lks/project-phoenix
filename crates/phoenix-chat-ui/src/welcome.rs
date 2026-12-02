@@ -5,7 +5,7 @@ use gpui::{
     Context, Div, Entity, FontWeight, InteractiveText, IntoElement, ParentElement, SharedString,
     Styled, StyledText, Window, div, prelude::*,
 };
-use phoenix_backend::{backend::Backend as _, types::local_prefs::LocalPrefs};
+use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
 use phoenix_model::{ChannelKind, Guild, Id, ImageRef, Message, MessageKind, SendState};
 use phoenix_theme::{generated::idx, z};
@@ -13,13 +13,11 @@ use phoenix_ui_kit::tooltip::Tipped as _;
 
 use crate::tk;
 
-pub trait WelcomeHost: AppHost {
+pub trait WelcomeHost: AppHost + phoenix_host::SharedHost {
     fn guild_channel_ids(&self, guild: Id) -> Option<&[Id]>;
     fn guild_member_ids(&self, guild: Id) -> Vec<Id>;
     fn is_thread(&self, channel: Id) -> bool;
     fn cached_messages(&self, channel: Id) -> Option<&[Message]>;
-    fn local_prefs_mut(&mut self) -> &mut LocalPrefs;
-    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>);
     fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn open_app_directory(&mut self, cx: &mut Context<Self>);
     fn open_boost(guild: Id);

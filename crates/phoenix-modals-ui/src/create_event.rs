@@ -33,7 +33,6 @@ pub enum CalPick {
 }
 
 pub trait EventHost: ModalsHost {
-    fn channel_locked(&self, channel: Id) -> bool;
     fn event_card(&self, guild: Id, event: &GuildEvent) -> gpui::Div;
     fn set_event_kind(&mut self, kind: Kind, cx: &mut Context<Self>);
     fn event_next(&mut self, cx: &mut Context<Self>);

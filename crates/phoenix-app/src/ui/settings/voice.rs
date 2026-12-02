@@ -29,10 +29,6 @@ impl VoicePageHost for PhoenixApp {
         crate::voice::ptt::is_recording()
     }
 
-    fn set_ptt_recording(on: bool) {
-        crate::voice::ptt::set_recording(on);
-    }
-
     fn camera_image(frame: Option<phoenix_voice::media::VideoFrame>) -> Option<Arc<gpui::RenderImage>> {
         crate::ui::call_view::mirrored_image(frame)
     }

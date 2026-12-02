@@ -1,5 +1,4 @@
-use gpui::{AnyElement, App, Context, Entity, Pixels, Point, SharedString, Window};
-use gpui_component::input::InputState;
+use gpui::{AnyElement, Context, Pixels, Point, SharedString, Window};
 pub use phoenix_home_ui::discovery::*;
 pub use phoenix_home_ui::discovery_page::*;
 pub use phoenix_home_ui::discovery_view::*;
@@ -31,13 +30,5 @@ impl DiscoveryHost for PhoenixApp {
 
     fn app_profile_page(&self, id: u64, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         crate::ui::app_profile::page(self, id, window, cx)
-    }
-
-    fn keep_placeholder(input: &Entity<InputState>, key: &str, window: &mut Window, cx: &mut App) {
-        crate::ui::locale_inputs::keep_placeholder(input, key, window, cx);
-    }
-
-    fn sidebar_width() -> f32 {
-        crate::ui::sidebar_resize::width()
     }
 }

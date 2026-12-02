@@ -21,10 +21,6 @@ impl QuestHost for PhoenixApp {
         }
     }
 
-    fn open_shop_home(&mut self, cx: &mut Context<Self>) {
-        self.open_home_view(crate::ui::home::data::HomeView::Shop, cx);
-    }
-
     fn open_quest_menu(quest: Quest, at: Point<Pixels>, window: &mut Window) {
         crate::ui::extra_menus::open(crate::ui::extra_menus::Target::QuestMore(Box::new(quest)), at, window);
     }
@@ -55,9 +51,5 @@ impl QuestHost for PhoenixApp {
 
     fn close_quest_modal() {
         crate::actions::close_modal();
-    }
-
-    fn viewport_h_css() -> f32 {
-        crate::ui::title_bar::viewport_h_css()
     }
 }

@@ -10,7 +10,6 @@ use crate::{card::card_with, host::ModalsHost, slot};
 pub trait AppInstallHost: ModalsHost {
     fn permission_order() -> &'static [u32];
     fn permission_label(bit: u32) -> SharedString;
-    fn format_date(ts: i64) -> SharedString;
     fn open_install_link(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>);
 }
 

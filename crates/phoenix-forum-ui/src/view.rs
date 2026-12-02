@@ -55,7 +55,6 @@ pub trait ForumViewHost: ForumHost {
     fn cache_channel(&mut self, id: Id, channel: phoenix_model::Channel);
     fn forum_select_channel(&mut self, id: Id, cx: &mut Context<Self>);
     fn forum_select_thread(&mut self, id: Id, cx: &mut Context<Self>);
-    fn markdown(&self, text: &str) -> AnyElement;
     fn markdown_body_sm(&self, text: &str) -> AnyElement;
     fn slowmode_label(&self, forum: Id) -> Option<SharedString>;
     fn slowmode_secs(&self, forum: Id) -> Option<u32>;

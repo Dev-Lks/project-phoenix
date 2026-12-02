@@ -14,10 +14,6 @@ impl VoiceRowHost for PhoenixApp {
         crate::ui::user_menu::open(user, guild, pos, window);
     }
 
-    fn stream_key_in(&self, owner: Id) -> Option<String> {
-        crate::ui::call_view::stream_key_in(self, owner)
-    }
-
     fn streamer_voice_channel(&self, user: Id) -> Option<&Channel> {
         crate::ui::profile_voice::voice_channel_of(self, user)
     }

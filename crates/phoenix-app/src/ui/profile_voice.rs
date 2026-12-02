@@ -24,10 +24,6 @@ impl VoiceCardHost for PhoenixApp {
         self.people.close_overlays();
         self.select_guild(guild, cx);
     }
-
-    fn open_voice_status(&mut self, channel: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_voice_status(self, channel, cx)
-    }
 }
 
 pub fn voice_channel_of(app: &PhoenixApp, user: Id) -> Option<&crate::model::Channel> {

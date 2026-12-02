@@ -1,5 +1,4 @@
-use gpui::{App, Context, Entity, Window};
-use gpui_component::input::InputState;
+use gpui::Context;
 use phoenix_api::rest::collectibles::LookSku;
 
 use crate::app::PhoenixApp;
@@ -73,14 +72,6 @@ impl ShopHost for PhoenixApp {
 
     fn shop_friends(&self) -> Vec<Id> {
         self.nav.relationships.iter().filter(|r| r.kind == RelationshipKind::Friend).map(|r| r.user).collect()
-    }
-
-    fn sidebar_width() -> f32 {
-        crate::ui::sidebar_resize::width()
-    }
-
-    fn keep_placeholder(input: &Entity<InputState>, key: &str, window: &mut Window, cx: &mut App) {
-        crate::ui::locale_inputs::keep_placeholder(input, key, window, cx);
     }
 }
 

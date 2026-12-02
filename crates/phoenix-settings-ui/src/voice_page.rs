@@ -22,11 +22,10 @@ use crate::slider::{DB_MIN, TRACK, meter_bar, slider};
 use crate::state::Page;
 use crate::voice_video::{BLUR_IMG, NoiseMode, PRESETS, new_badge, top_rows};
 
-pub trait VoicePageHost: SettingsHost {
+pub trait VoicePageHost: SettingsHost + phoenix_host::SharedHost {
     fn voice_connected(&self) -> bool;
     fn noise_popout_open(&self) -> bool;
     fn ptt_recording() -> bool;
-    fn set_ptt_recording(on: bool);
     fn camera_image(frame: Option<VideoFrame>) -> Option<Arc<RenderImage>>;
     fn media_failure(failure: &MediaFailure);
 }

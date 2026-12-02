@@ -42,10 +42,6 @@ impl PhoenixApp {
 }
 
 impl EventHost for PhoenixApp {
-    fn channel_locked(&self, channel: Id) -> bool {
-        self.nav.extras.get(&channel).is_some_and(|e| e.locked)
-    }
-
     fn event_card(&self, guild: Id, event: &GuildEvent) -> gpui::Div {
         crate::ui::events::card(self, guild, event)
     }

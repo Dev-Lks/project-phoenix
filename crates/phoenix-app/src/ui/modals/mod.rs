@@ -416,10 +416,6 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         PhoenixApp::parity_toast(self, msg, cx);
     }
 
-    fn confirm_delete_thread(&mut self, thread: Id, post: bool, cx: &mut Context<Self>) {
-        PhoenixApp::confirm_delete_thread(self, thread, post, cx);
-    }
-
     fn apply_channel_overview(&mut self, channel: Id, name: &str, topic: &str) {
         PhoenixApp::apply_channel_overview(self, channel, name, topic);
     }
@@ -472,10 +468,6 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         PhoenixApp::blocked_write(self, write, cx);
     }
 
-    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_invite_people(self, guild, cx);
-    }
-
     fn take_create_channel(&mut self) -> Option<create_channel::State> {
         with_modal(|m| match m.take() {
             Some(Modal::CreateChannel(s)) => Some(s),
@@ -493,10 +485,6 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
 
     fn save_nickname(&mut self, cx: &mut Context<Self>) {
         PhoenixApp::save_nickname(self, cx);
-    }
-
-    fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::confirm_block(self, user, cx);
     }
 
     fn open_profile_settings(&mut self, cx: &mut Context<Self>) {

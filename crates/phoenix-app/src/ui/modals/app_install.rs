@@ -19,10 +19,6 @@ impl AppInstallHost for PhoenixApp {
         crate::ui::app_profile::permission_label(bit)
     }
 
-    fn format_date(ts: i64) -> SharedString {
-        crate::presence::format_date(ts)
-    }
-
     fn open_install_link(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) {
         crate::ui::modals::leave_link::click(self, url, url, window, cx);
     }

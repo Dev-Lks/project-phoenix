@@ -16,7 +16,7 @@ use phoenix_backend::perms::{MANAGE_GUILD, MANAGE_MESSAGES};
 
 const PIN_MESSAGES: u64 = 1 << 51;
 
-pub trait MessageExtHost: BurstTipHost<Chat = ChatState> {
+pub trait MessageExtHost: BurstTipHost<Chat = ChatState> + phoenix_host::SharedHost {
     fn is_local(msg: &Message) -> bool;
     fn can_edit(&self, msg: &Message) -> bool;
     fn bookmarked(&self, msg: Id) -> bool;
@@ -36,15 +36,12 @@ pub trait MessageExtHost: BurstTipHost<Chat = ChatState> {
     fn open_create_thread_from(&mut self, channel: Id, msg: Id, window: &mut Window, cx: &mut Context<Self>);
     fn start_reply(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>);
     fn open_emoji_picker(&mut self, target: EmojiTarget, cx: &mut Context<Self>);
-    fn open_thread(&mut self, thread: ThreadRef, window: &mut Window, cx: &mut Context<Self>);
     fn open_thread_link(&mut self, thread: ThreadRef, window: &mut Window, cx: &mut Context<Self>);
     fn publish(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
     fn request_delete(&mut self, channel: Id, msg: Id, skip_confirm: bool, cx: &mut Context<Self>);
     fn open_message_menu(&mut self, channel: Id, msg: Id, pos: Point<Pixels>, cx: &mut Context<Self>);
-    fn toggle_reaction(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>);
     fn cancel_edit(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn save_edit(&mut self, window: &mut Window, cx: &mut Context<Self>);
-    fn insert_mention(&mut self, raw: String, window: &mut Window, cx: &mut Context<Self>);
     fn open_profile(&mut self, user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>);
     fn open_user_menu(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window);
 }

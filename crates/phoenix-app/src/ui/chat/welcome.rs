@@ -3,7 +3,6 @@ use gpui::{Context, Window};
 use phoenix_chat_ui::welcome::WelcomeHost;
 pub use phoenix_chat_ui::welcome::*;
 
-use phoenix_backend::types::local_prefs::LocalPrefs;
 
 use crate::{
     app::PhoenixApp,
@@ -32,14 +31,6 @@ impl WelcomeHost for PhoenixApp {
         self.messages
             .get(&channel)
             .map(|entry| entry.msgs.as_slice())
-    }
-
-    fn local_prefs_mut(&mut self) -> &mut LocalPrefs {
-        &mut self.prefs.local
-    }
-
-    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_invite_people(self, guild, cx);
     }
 
     fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {

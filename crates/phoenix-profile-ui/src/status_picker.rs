@@ -5,11 +5,9 @@ use phoenix_model::{Presence, User};
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::avatar::{avatar, status_dot};
 
-pub trait StatusHost: AppHost {
+pub trait StatusHost: AppHost + phoenix_host::SharedHost {
     fn set_own_status(&mut self, p: Presence, cx: &mut Context<Self>);
     fn close_overlays(&mut self);
-    fn open_quests_home(&mut self, cx: &mut Context<Self>);
-    fn open_shop_home(&mut self, cx: &mut Context<Self>);
     fn switch_account(&mut self, id: u64, cx: &mut Context<Self>);
     fn open_switch_accounts(&mut self, cx: &mut Context<Self>);
     fn account_targets(&self) -> Vec<User>;

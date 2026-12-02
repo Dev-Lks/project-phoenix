@@ -1,14 +1,15 @@
 # phoenix-host
 
-The `AppHost` trait and `Nav` enum. UI crates are written against this trait instead of `PhoenixApp`; phoenix-app implements it in `src/host.rs`. Methods that only read the selection or voice slice are provided by default through the `selection()` and `voice_slice()` accessors.
+The `AppHost` and `SharedHost` traits and the `Nav` enum. UI crates are written against these traits instead of `PhoenixApp`; phoenix-app implements them in `src/host.rs` and `src/host/shared.rs`. Methods that only read the selection or voice slice are provided by default through the `selection()` and `voice_slice()` accessors.
 
 ## Contents
 
-`lib.rs` only.
+- `lib.rs`: `AppHost`, `Nav`.
+- `shared.rs`: `SharedHost: AppHost`, the methods several zone traits need (user cache, roles, placeholders, select guild/channel, invite, profile, friends, threads, reactions...). Zone traits inherit it instead of redeclaring them; phoenix-app implements it once in `src/host/shared.rs`.
 
 ## Dependencies
 
-- Uses: `phoenix-backend`, `phoenix-model`.
+- Uses: `gpui-component`, `phoenix-backend`, `phoenix-model`.
 - Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-modals-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-voice-ui`.
 
 ## Testing

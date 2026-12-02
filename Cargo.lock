@@ -6752,6 +6752,7 @@ dependencies = [
 name = "phoenix-host"
 version = "0.1.0-beta.3"
 dependencies = [
+ "gpui-component",
  "gpui-pre",
  "phoenix-backend",
  "phoenix-model",

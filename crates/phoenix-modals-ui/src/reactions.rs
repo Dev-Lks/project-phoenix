@@ -33,7 +33,6 @@ pub trait ReactionsHost: ModalsHost {
     fn select_reaction_tab(&mut self, tab: usize, cx: &mut Context<Self>);
     fn open_reactor_profile(&mut self, user: Id, cx: &mut Context<Self>);
     fn remove_reactor(&mut self, channel: Id, msg: Id, emoji: &Reaction, burst: bool, user: Id, cx: &mut Context<Self>);
-    fn viewport_h_css() -> f32;
 }
 
 pub struct Reactions {

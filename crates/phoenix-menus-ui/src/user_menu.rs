@@ -26,16 +26,13 @@ pub struct VoiceMenu {
 pub trait UserMenuHost: MenusHost {
     fn relation(&self, user: Id) -> UserRelation;
     fn user_in_voice(&self, user: Id) -> bool;
-    fn streamer_hides_info(&self) -> bool;
     fn note_label(&self, user: Id) -> &'static str;
     fn can_manage_role(&self, guild: Id, role: &Role) -> bool;
     fn voice_menu(&self, user: Id, guild: Option<Id>, e: &Entity<Self>) -> VoiceMenu;
     fn local_voice_items(&self, user: Id, tile: bool, cx: &mut Context<Self>) -> Vec<MenuItem>;
     fn app_command_items(&self, e: &Entity<Self>, user: Id, guild: Id, dismiss: Dismiss, cx: &mut Context<Self>) -> Vec<MenuItem>;
     fn moderation_items(&self, user: Id, guild: Option<Id>, e: &Entity<Self>) -> Vec<MenuItem>;
-    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_profile_at(&mut self, user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>);
-    fn message_user(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_friend_nickname(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_nickname(&mut self, guild: Id, user: Option<Id>, cx: &mut Context<Self>);
     fn friend_menu_action(&mut self, user: Id, cx: &mut Context<Self>);

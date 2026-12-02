@@ -85,10 +85,6 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::open_switcher(self, window, cx)
     }
 
-    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_invite_people(self, guild, cx)
-    }
-
     fn quest_row(&self) -> phoenix_nav_ui::dm_list::QuestRow {
         let e = ui::quests_page::sidebar_entry(self.nav.quest_onboarding_dismissed);
         phoenix_nav_ui::dm_list::QuestRow {
@@ -116,10 +112,6 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
 
     fn open_dm_more(pos: gpui::Point<gpui::Pixels>, window: &mut Window) {
         ui::extra_menus::open(ui::extra_menus::Target::DmMore, pos, window)
-    }
-
-    fn open_group_dm_picker(&mut self, cx: &mut Context<Self>) {
-        PhoenixApp::open_group_dm_picker(self, cx)
     }
 
     fn thread_unread(&self, id: Id) -> (bool, u32) {
@@ -154,20 +146,12 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         crate::history_ui::preload(self, id, cx)
     }
 
-    fn select_channel(&mut self, id: Id, cx: &mut Context<Self>) {
-        PhoenixApp::select_channel(self, id, cx)
-    }
-
     fn open_invite_to(&mut self, guild: Id, channel: Option<Id>, cx: &mut Context<Self>) {
         PhoenixApp::open_invite_to(self, guild, channel, cx)
     }
 
     fn open_channel_settings(&mut self, id: Id, cx: &mut Context<Self>) {
         PhoenixApp::open_channel_settings(self, id, cx)
-    }
-
-    fn open_voice_status(&mut self, id: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_voice_status(self, id, cx)
     }
 
     fn open_rail_menu(target: phoenix_nav_ui::rail_host::RailMenu, pos: gpui::Point<gpui::Pixels>, window: &mut Window) {

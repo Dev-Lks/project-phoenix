@@ -4,7 +4,7 @@ use phoenix_chat_ui::host::UnreadBarHost;
 
 use crate::{
     app::PhoenixApp,
-    model::{Id, User},
+    model::Id,
 };
 
 impl UnreadBarHost for PhoenixApp {
@@ -18,9 +18,5 @@ impl UnreadBarHost for PhoenixApp {
 
     fn guild_channel_ids(&self, guild: Id) -> &[Id] {
         self.guild_channels.get(&guild).map_or(&[], Vec::as_slice)
-    }
-
-    fn cached_user(&self, id: Id) -> Option<&User> {
-        self.users.get(&id)
     }
 }

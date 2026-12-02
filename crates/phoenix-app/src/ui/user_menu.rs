@@ -29,10 +29,6 @@ impl UserMenuHost for PhoenixApp {
         self.channels.values().any(|c| c.kind != crate::model::ChannelKind::Category && c.voice_users.contains(&user))
     }
 
-    fn streamer_hides_info(&self) -> bool {
-        self.prefs.local.streamer_hides_info()
-    }
-
     fn note_label(&self, user: Id) -> &'static str {
         crate::actions::user::note_label(self, user)
     }
@@ -74,16 +70,8 @@ impl UserMenuHost for PhoenixApp {
         crate::ui::inbox::moderation_items(self, user, guild, e)
     }
 
-    fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_profile_modal(self, user, cx);
-    }
-
     fn open_profile_at(&mut self, user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         PhoenixApp::open_profile(self, user, guild, pos, window, cx);
-    }
-
-    fn message_user(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::message_user(self, user, cx);
     }
 
     fn open_friend_nickname(&mut self, user: Id, cx: &mut Context<Self>) {

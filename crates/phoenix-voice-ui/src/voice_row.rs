@@ -13,10 +13,9 @@ use phoenix_theme::{c, generated::idx, tok, z};
 
 use crate::call::{Focus, set_focus};
 
-pub trait VoiceRowHost: AppHost {
+pub trait VoiceRowHost: AppHost + phoenix_host::SharedHost {
     fn speaking_avatar(&self, user: Id, size: f32, speaking: bool) -> AnyElement;
     fn open_user_menu(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut gpui::Window);
-    fn stream_key_in(&self, owner: Id) -> Option<String>;
     fn streamer_voice_channel(&self, user: Id) -> Option<&Channel>;
     fn voice_channel_locked(&self, channel: Id) -> bool;
     fn join_voice_button(id: gpui::ElementId, label: SharedString) -> gpui::Stateful<gpui::Div>;

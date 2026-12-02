@@ -24,7 +24,7 @@ pub enum RailMenu {
     Thread(Id),
 }
 
-pub trait RailHost: AppHost + NavAccess {
+pub trait RailHost: AppHost + NavAccess + phoenix_host::SharedHost {
     fn rail_entries(&self) -> Vec<RailEntry>;
     fn guild_media(&self, guild: Id) -> MediaState;
     fn folder_media(&self, guilds: &[Id]) -> MediaState;
@@ -59,7 +59,6 @@ pub trait RailHost: AppHost + NavAccess {
         nav.guild_menu = !nav.guild_menu;
     }
     fn open_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>);
-    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>);
     fn home_view(&self) -> phoenix_home_ui::state::HomeView {
         self.nav_ref().home
     }
@@ -78,7 +77,6 @@ pub trait RailHost: AppHost + NavAccess {
     fn stub(&mut self, what: &str, cx: &mut Context<Self>);
     fn dm_more_open() -> bool;
     fn open_dm_more(pos: Point<Pixels>, window: &mut Window);
-    fn open_group_dm_picker(&mut self, cx: &mut Context<Self>);
     fn nav_thread(&self, id: Id) -> Option<&phoenix_model::Channel> {
         self.nav_ref().find_thread(id)
     }
@@ -90,9 +88,7 @@ pub trait RailHost: AppHost + NavAccess {
     fn set_row_avatar_hover(id: Id, hovered: bool, cx: &mut gpui::App) -> bool;
     fn hover_channel(&mut self, id: Id, cx: &mut Context<Self>);
     fn preload_channel(&mut self, id: Id, cx: &mut Context<Self>);
-    fn select_channel(&mut self, id: Id, cx: &mut Context<Self>);
     fn open_invite_to(&mut self, guild: Id, channel: Option<Id>, cx: &mut Context<Self>);
     fn open_channel_settings(&mut self, id: Id, cx: &mut Context<Self>);
-    fn open_voice_status(&mut self, id: Id, cx: &mut Context<Self>);
     fn open_rail_menu(target: RailMenu, pos: Point<Pixels>, window: &mut Window);
 }

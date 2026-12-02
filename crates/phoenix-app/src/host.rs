@@ -15,6 +15,7 @@ mod forum;
 mod keybinds;
 mod login;
 mod rail;
+mod shared;
 
 impl AppHost for PhoenixApp {
     type Backend = dyn Backend;
@@ -483,14 +484,6 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
         PhoenixApp::confirm_remove_friend(self, user, cx);
     }
 
-    fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::confirm_block(self, user, cx);
-    }
-
-    fn insert_mention(&mut self, raw: String, window: &mut Window, cx: &mut Context<Self>) {
-        ui::chat::rich_input::insert_mention(self, raw, window, cx);
-    }
-
     fn open_role_settings(&mut self, guild: Id, role: u64, cx: &mut Context<Self>) {
         PhoenixApp::open_role_settings(self, guild, role, cx);
     }
@@ -507,10 +500,6 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
         cx.notify();
     }
 
-    fn open_shop(&mut self, cx: &mut Context<Self>) {
-        self.open_home_view(ui::home::data::HomeView::Shop, cx);
-    }
-
     fn wishlist_add_nitro(&mut self, cx: &mut Context<Self>) {
         self.blocked_write(crate::actions::guard::GuardedWrite::wishlist_add_sku(ui::extra_menus::NITRO_SKU), cx);
     }
@@ -519,16 +508,8 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
         self.blocked_write(crate::actions::guard::GuardedWrite::wishlist_visibility(wishlist, public), cx);
     }
 
-    fn cached_user(&self, id: Id) -> Option<&User> {
-        self.users.get(&id)
-    }
-
     fn member_roles(&self, guild: Id, user: Id) -> Vec<Id> {
         self.members.get(&guild).and_then(|m| m.iter().find(|m| m.user == user)).map(|m| m.roles.clone()).unwrap_or_default()
-    }
-
-    fn guild_roles(&self, guild: Id) -> &[crate::model::Role] {
-        self.roles.get(&guild).map(Vec::as_slice).unwrap_or_default()
     }
 
     fn set_member_role(&mut self, guild: Id, user: Id, role: Id, add: bool, cx: &mut Context<Self>) {
@@ -537,10 +518,6 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
 
     fn open_full_profile(&mut self, user: Id, cx: &mut Context<Self>) {
         self.open_profile_modal(user, cx);
-    }
-
-    fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_invite_people(self, guild, cx);
     }
 
     fn shop_look_item(&self, e: &gpui::Entity<Self>, user: Id) -> Option<ui::context_menu::MenuItem> {
@@ -577,8 +554,4 @@ fn tray_menu(more: bool) -> ui::call_menus::TrayMenu {
     if more { ui::call_menus::TrayMenu::More } else { ui::call_menus::TrayMenu::Streams }
 }
 
-impl phoenix_actions::ActionHost for PhoenixApp {
-    fn rebuild_sidebar(&mut self) {
-        PhoenixApp::rebuild_sidebar(self);
-    }
-}
+impl phoenix_actions::ActionHost for PhoenixApp {}

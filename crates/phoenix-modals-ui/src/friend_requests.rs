@@ -13,10 +13,8 @@ use phoenix_ui_kit::{
 
 use crate::card::{card, close_action};
 
-pub trait FriendRequestsHost: AppHost {
+pub trait FriendRequestsHost: AppHost + phoenix_host::SharedHost {
     fn relationships(&self) -> &[Relationship];
-    fn relationship_action(&mut self, user: Id, action: RelAction, cx: &mut Context<Self>);
-    fn accept_friend_request(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_friend_profile(&mut self, user: Id, cx: &mut Context<Self>);
     fn friend_action_button(id: (&'static str, u64), name: &str, accept: bool, tip: SharedString) -> gpui::Stateful<gpui::Div>;
 }

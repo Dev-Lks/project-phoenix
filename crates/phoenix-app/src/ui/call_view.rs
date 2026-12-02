@@ -153,10 +153,6 @@ impl phoenix_voice_ui::call_room::CallRoomHost for PhoenixApp {
         drop(self.backend.voice_control(control));
     }
 
-    fn channel_locked(&self, ch: Id) -> bool {
-        self.nav.extras.get(&ch).is_some_and(|e| e.locked)
-    }
-
     fn call_private_split(&self) -> bool {
         private_split(self)
     }

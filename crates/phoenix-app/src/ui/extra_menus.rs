@@ -365,10 +365,6 @@ impl ExtraMenusHost for PhoenixApp {
         self.request_delete(channel, msg, skip, cx)
     }
 
-    fn open_quests_home(&mut self, cx: &mut Context<Self>) {
-        self.open_home_view(crate::ui::home::data::HomeView::Quests, cx)
-    }
-
     fn hide_quest_bar(&mut self, quest: u64, cx: &mut Context<Self>) {
         self.blocked_write(crate::actions::guard::GuardedWrite::quest_dismiss(quest, crate::ui::quest_bar::QUEST_BAR_V2), cx)
     }

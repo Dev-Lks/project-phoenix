@@ -1,6 +1,6 @@
 use gpui::{AnyElement, Context, Entity, SharedString, Window};
 use phoenix_backend::role_gradient::RoleGradient;
-use phoenix_model::{Id, Reaction, ThreadRef, User};
+use phoenix_model::{Id, User};
 use phoenix_ui_kit::context_menu::MenuItem;
 
 
@@ -14,14 +14,11 @@ pub trait ForumHost: phoenix_actions::ActionHost {
     fn favorite_item(&self, entity: &Entity<Self>, channel: Id) -> MenuItem;
 
     fn open_thread_settings(&mut self, thread: Id, cx: &mut Context<Self>);
-    fn confirm_delete_thread(&mut self, thread: Id, post: bool, cx: &mut Context<Self>);
     fn mark_thread_read(&mut self, thread: Id, cx: &mut Context<Self>);
     fn mark_channel_read(&mut self, channel: Id, cx: &mut Context<Self>);
     fn open_thread_full(&mut self, thread: Id, cx: &mut Context<Self>);
     fn open_thread_split(&mut self, thread: Id, window: &mut Window, cx: &mut Context<Self>);
     fn jump_thread_top(&mut self, thread: Id, cx: &mut Context<Self>);
-    fn toggle_reaction(&mut self, channel: Id, msg: Id, reaction: &Reaction, cx: &mut Context<Self>);
-    fn open_thread(&mut self, thread: ThreadRef, window: &mut Window, cx: &mut Context<Self>);
     fn toggle_pins(&mut self, cx: &mut Context<Self>);
     fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>);
 }

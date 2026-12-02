@@ -8,12 +8,10 @@ use phoenix_theme::{c, generated::idx, tok, z};
 
 use crate::parts::{mana_button, section_heading};
 
-pub trait SectionsHost: AppHost {
-    fn connection_icon(kind: &str) -> Option<(String, bool)>;
+pub trait SectionsHost: AppHost + phoenix_host::SharedHost {
     fn platform_label(kind: &str) -> &'static str;
     fn wishlist_add_open() -> bool;
     fn open_wishlist_menu(add: bool, pos: Point<Pixels>, window: &mut Window);
-    fn open_shop(&mut self, cx: &mut Context<Self>);
 }
 
 pub fn format_date(ts: i64) -> SharedString {

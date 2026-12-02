@@ -21,9 +21,8 @@ fn c(i: usize) -> gpui::Hsla {
     phoenix_theme::c(tok(i))
 }
 
-pub trait CallRoomHost: StageHost + VoicePanelHost {
+pub trait CallRoomHost: StageHost + VoicePanelHost + phoenix_host::SharedHost {
     fn call_voice_control(&mut self, control: VoiceControl);
-    fn channel_locked(&self, ch: Id) -> bool;
     fn call_private_split(&self) -> bool;
     fn call_lobby(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement>;
     fn call_solo_tile_allowed(&self, ch: Id) -> bool;

@@ -262,10 +262,6 @@ impl phoenix_nav_ui::sidebar_list::SidebarListHost for PhoenixApp {
         &mut self.lists
     }
 
-    fn dm_ids(&self) -> &[Id] {
-        &self.dms
-    }
-
     fn channel_visible(&self, guild: Id, channel: Id) -> bool {
         crate::ui::view_as::visible(self, guild, channel)
     }

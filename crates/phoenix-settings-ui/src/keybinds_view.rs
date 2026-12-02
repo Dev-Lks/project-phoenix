@@ -9,10 +9,9 @@ use crate::blocks::{desc_text, eid, tr, update_local};
 use crate::dropdown::dropdown_with;
 use crate::host::SettingsHost;
 
-pub trait KeybindsHost: SettingsHost {
+pub trait KeybindsHost: SettingsHost + phoenix_host::SharedHost {
     fn keybind_recording() -> Option<u64>;
     fn set_keybind_recording(id: Option<u64>);
-    fn set_ptt_recording(on: bool);
     fn shortcut_label(shortcut: &str) -> String;
     fn add_keybind(list: &mut Vec<Keybind>);
     fn edit_keybind(&mut self, id: u64, f: impl FnOnce(&mut Keybind), cx: &mut Context<Self>);

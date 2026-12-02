@@ -2,14 +2,13 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, WeakEntity, div, prelude::*};
-use phoenix_backend::types::{local_prefs::LocalPrefs, voice::VoiceStatus};
+use phoenix_backend::types::voice::VoiceStatus;
 use phoenix_host::AppHost;
 use phoenix_i18n::t;
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::{BtnKind, button, radio_option};
 
-pub trait DeviceSuggestHost: AppHost {
-    fn local_prefs_mut(&mut self) -> &mut LocalPrefs;
+pub trait DeviceSuggestHost: AppHost + phoenix_host::SharedHost {
     fn modal_open() -> bool;
     fn offer_device_suggest(&mut self, s: Suggest, cx: &mut Context<Self>);
     fn with_device_suggest(f: &mut dyn FnMut(&mut Suggest));

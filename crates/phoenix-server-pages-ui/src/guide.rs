@@ -6,15 +6,12 @@ use phoenix_backend::types::guide::{GuideEntry, GuildGuide, GuildProfile};
 use phoenix_model::{Guild, Id};
 use phoenix_theme::{c, generated::idx, tok, z};
 
-pub trait GuideHost: crate::Host {
-    fn select_guild(&mut self, guild: Option<Id>, cx: &mut Context<Self>);
-    fn select_channel(&mut self, channel: Id, cx: &mut Context<Self>);
+pub trait GuideHost: crate::Host + phoenix_host::SharedHost {
     fn tag_popout(&self) -> Option<&crate::tag_popout::TagPopout>;
     fn tag_popout_slot(&mut self) -> &mut Option<crate::tag_popout::TagPopout>;
     fn guild_channel_ids(&self, guild: Id) -> Vec<Id>;
     fn ensure_my_profile(&self, guild: Id, cx: &mut Context<Self>);
     fn my_profile_column(&self, guild: Id) -> gpui::Div;
-    fn keep_placeholder(input: &gpui::Entity<gpui_component::input::InputState>, key: &str, window: &mut gpui::Window, cx: &mut App);
 }
 
 pub fn parity<H: GuideHost>(

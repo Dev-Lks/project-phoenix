@@ -9,10 +9,6 @@ impl phoenix_settings_ui::keybinds_view::KeybindsHost for PhoenixApp {
         crate::keybinds::set_recording(id);
     }
 
-    fn set_ptt_recording(on: bool) {
-        crate::voice::ptt::set_recording(on);
-    }
-
     fn shortcut_label(shortcut: &str) -> String {
         crate::voice::ptt::label(shortcut)
     }

@@ -82,10 +82,6 @@ impl ReportHost for PhoenixApp {
     }
 
 
-    fn dm_ids(&self) -> &[Id] {
-        &self.dms
-    }
-
     fn is_blocked(&self, user: Id) -> bool {
         self.nav.is_blocked(user)
     }
