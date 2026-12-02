@@ -56,7 +56,7 @@ thread_local! {
 }
 
 pub fn install<H: CaptchaHost>(cx: &mut Context<H>) {
-    if cx.is_test() {
+    if cx.is_test() && std::env::var_os(phoenix_api::rest::guard::AUTOMATION_ENV).is_none() {
         return;
     }
     let (tx, mut rx) = mpsc::unbounded();

@@ -19,5 +19,5 @@ pub fn challenge() -> ApiErrorBody {
 
 pub async fn solve() -> Option<CaptchaSolution> {
     let solver = captcha::global()?;
-    solver(challenge()).await
+    crate::demo_media::runtime().spawn(async move { solver(challenge()).await }).await.ok().flatten()
 }
