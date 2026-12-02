@@ -56,6 +56,9 @@ thread_local! {
 }
 
 pub fn install<H: CaptchaHost>(cx: &mut Context<H>) {
+    if cx.is_test() {
+        return;
+    }
     let (tx, mut rx) = mpsc::unbounded();
     *TX.lock() = Some(tx);
     refresh_page_style();
