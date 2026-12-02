@@ -6,6 +6,7 @@ Login, MFA, suspension and appeal screens. For now it holds the login texts; the
 
 `text.rs`.
 - `state::qr_matrix`: draws the remote auth QR code at level M like the client.
+- `gate_flow.rs`: phone authorization and suspended account flows (code entry, hub loading, appeal steps), generic over `LoginHost`.
 
 ## Dependencies
 

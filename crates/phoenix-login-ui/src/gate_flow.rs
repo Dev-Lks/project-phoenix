@@ -1,0 +1,295 @@
+use gpui::{AppContext as _, Context, Window};
+use gpui_component::input::TextareaState;
+use phoenix_backend::backend::{AccountStatus, Backend as _, SUSPENDED_EXPIRED, Violation};
+
+use crate::{
+    host::{LoginAction, LoginHost},
+    state::{APPEALS_LINK, Appeal, AppealStep, CODE_LEN, HubState, PhoneForm, SOMETHING_ELSE, SuspendedView},
+};
+
+pub fn dsa_eligible<H: LoginHost>(app: &H) -> bool {
+    crate::state::dsa_eligible(app.login_ui())
+}
+
+pub fn age_verify<H: LoginHost>(app: &H, v: &Violation) -> bool {
+    crate::state::age_verify(app.login_ui(), v)
+}
+
+pub fn underage_decided<H: LoginHost>(app: &H, v: &Violation) -> bool {
+    crate::state::underage_decided(app.login_ui(), v)
+}
+
+pub fn digits(value: &str) -> String {
+    value.chars().filter(char::is_ascii_digit).take(CODE_LEN).collect()
+}
+
+pub fn enter<H: LoginHost>(app: &mut H, status: AccountStatus, cx: &mut Context<H>) {
+    match status {
+        AccountStatus::PhoneAuthorization => {
+            let generation = app.login_ui_mut().phone.generation + 1;
+            app.login_ui_mut().phone = PhoneForm { pending_focus: true, generation, ..Default::default() };
+        }
+        AccountStatus::Suspended => load_hub(app, cx),
+        _ => {}
+    }
+}
+
+pub fn sync<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
+    if app.login_mut().account != Some(AccountStatus::PhoneAuthorization) || !app.login_ui_mut().phone.pending_focus {
+        return;
+    }
+    app.login_ui_mut().phone.pending_focus = false;
+    app.login_mut().phone.update(cx, |s, cx| {
+        s.set_value("", window, cx);
+        s.focus(window, cx);
+    });
+}
+
+pub fn on_phone_change<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
+    let value = app.login_mut().phone.read(cx).value().to_string();
+    let code = digits(&value);
+    if code != value {
+        app.login_mut().phone.update(cx, |s, cx| s.set_value(code.clone(), window, cx));
+    }
+    if code.len() == CODE_LEN {
+        submit_phone(app, code, window, cx);
+    }
+    cx.notify();
+}
+
+pub fn submit_phone<H: LoginHost>(app: &mut H, code: String, window: &mut Window, cx: &mut Context<H>) {
+    if app.login_ui_mut().phone.submitting || app.login_mut().account != Some(AccountStatus::PhoneAuthorization) {
+        return;
+    }
+    let login = app.login_mut().email.read(cx).value().to_string();
+    let generation = app.login_ui_mut().phone.generation;
+    let fut = app.backend().authorize_ip(login, code);
+    app.login_ui_mut().phone.submitting = true;
+    cx.spawn_in(window, async move |this, cx| {
+        let res = fut.await;
+        let _ = this.update_in(cx, |a, window, cx| {
+            if a.login_ui_mut().phone.generation != generation {
+                return;
+            }
+            a.login_ui_mut().phone.submitting = false;
+            match res {
+                Ok(()) => a.login_action(LoginAction::Submit, window, cx),
+                Err(e) if !e.0.is_empty() => a.login_ui_mut().phone.error = Some(e.0.into()),
+                Err(_) => {}
+            }
+            cx.notify();
+        });
+    })
+    .detach();
+    cx.notify();
+}
+
+pub fn resend<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
+    let login = app.login_mut().email.read(cx).value().to_string();
+    let fut = app.backend().resend_phone_code(login);
+    cx.background_executor().spawn(async move {
+        let _ = fut.await;
+    })
+    .detach();
+}
+
+pub fn cancel_phone<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
+    let generation = app.login_ui_mut().phone.generation + 1;
+    app.login_ui_mut().phone = PhoneForm { generation, ..Default::default() };
+    app.login_mut().account = None;
+    app.login_mut().error = None;
+    cx.notify();
+}
+
+pub fn load_hub<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
+    let generation = app.login_ui_mut().suspended.generation + 1;
+    app.login_ui_mut().suspended = SuspendedView { generation, ..Default::default() };
+    let fut = app.backend().suspended_hub();
+    cx.spawn(async move |this, cx| {
+        let res = fut.await;
+        let _ = this.update(cx, |a, cx| {
+            if a.login_ui_mut().suspended.generation != generation {
+                return;
+            }
+            a.login_ui_mut().suspended.hub = match res {
+                Ok(hub) => HubState::Ready(hub),
+                Err(e) if e.0 == SUSPENDED_EXPIRED => HubState::Expired,
+                Err(_) => HubState::Failed,
+            };
+            cx.notify();
+        });
+    })
+    .detach();
+    cx.notify();
+}
+
+pub fn toggle<H: LoginHost>(app: &mut H, list: usize, cx: &mut Context<H>) {
+    app.login_ui_mut().suspended.open[list] = !app.login_ui_mut().suspended.open[list];
+    cx.notify();
+}
+
+pub fn more<H: LoginHost>(app: &mut H, list: usize, total: usize, cx: &mut Context<H>) {
+    let step = app.login_ui_mut().suspended.next_page(list, total);
+    app.login_ui_mut().suspended.shown[list] += step;
+    cx.notify();
+}
+
+pub fn violation<H: LoginHost>(app: &H, id: u64) -> Option<&Violation> {
+    crate::state::violation(app.login_ui(), id)
+}
+
+pub fn open_detail<H: LoginHost>(app: &mut H, id: u64, cx: &mut Context<H>) {
+    app.login_ui_mut().suspended.detail = Some(id);
+    cx.notify();
+}
+
+pub fn close_detail<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
+    app.login_ui_mut().suspended.detail = None;
+    app.login_ui_mut().suspended.appeal = None;
+    cx.notify();
+}
+
+pub fn let_us_know<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
+    let Some(id) = app.login_ui_mut().suspended.detail else { return };
+    let age = violation(app, id).is_some_and(|v| age_verify(app, v));
+    let eligible = age || matches!(&app.login_ui().suspended.hub, HubState::Ready(h) if h.appeal_eligible);
+    if !eligible {
+        cx.open_url(APPEALS_LINK);
+        return;
+    }
+    let note = dsa_eligible(app).then(|| cx.new(|cx| TextareaState::new(window, cx).auto_grow(4, 4).placeholder(phoenix_i18n::t!("login.appeal.note_placeholder"))));
+    app.login_ui_mut().suspended.appeal =
+        Some(Appeal { violation: id, step: AppealStep::SpeedBump, signal: None, submitting: false, error: None, note, editing_note: false });
+    cx.notify();
+}
+
+pub fn toggle_note<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
+    if let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() {
+        a.editing_note = !a.editing_note;
+    }
+    cx.notify();
+}
+
+pub fn close_appeal<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
+    app.login_ui_mut().suspended.appeal = None;
+    cx.notify();
+}
+
+pub fn select_signal<H: LoginHost>(app: &mut H, signal: u8, window: &mut Window, cx: &mut Context<H>) {
+    let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() else { return };
+    a.signal = Some(signal);
+    if signal != SOMETHING_ELSE
+        && let Some(note) = a.note.clone()
+    {
+        note.update(cx, |s, cx| s.set_value("", window, cx));
+    }
+    cx.notify();
+}
+
+pub fn appeal_next<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
+    let Some(step) = app.login_ui_mut().suspended.appeal.as_ref().map(|a| a.step) else { return };
+    match step.next() {
+        Some(AppealStep::Sent) => return submit_appeal(app, cx),
+        Some(next) => {
+            if let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() {
+                a.step = next;
+            }
+        }
+        None => app.login_ui_mut().suspended.appeal = None,
+    }
+    cx.notify();
+}
+
+pub fn appeal_back<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
+    let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() else { return };
+    if a.submitting {
+        return;
+    }
+    match a.step.prev() {
+        Some(step) => a.step = step,
+        None => app.login_ui_mut().suspended.appeal = None,
+    }
+    cx.notify();
+}
+
+fn submit_appeal<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
+    let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() else { return };
+    if a.submitting {
+        return;
+    }
+    a.submitting = true;
+    a.error = None;
+    let (id, signal) = (a.violation, a.signal);
+    let note = a.note_text(cx);
+    let generation = app.login_ui_mut().suspended.generation;
+    let fut = app.backend().request_suspended_review(id, signal, note);
+    cx.spawn(async move |this, cx| {
+        let res = fut.await;
+        let _ = this.update(cx, |app, cx| {
+            let view = &mut app.login_ui_mut().suspended;
+            if view.generation != generation {
+                return;
+            }
+            let Some(a) = view.appeal.as_mut().filter(|a| a.violation == id) else { return };
+            a.submitting = false;
+            match res {
+                Ok(()) => {
+                    a.step = AppealStep::Sent;
+                    if let HubState::Ready(hub) = &mut view.hub
+                        && let Some(v) = hub.violations.iter_mut().find(|v| v.id == id)
+                    {
+                        v.appealed = true;
+                    }
+                }
+                Err(e) => a.error = Some(if e.0.is_empty() { phoenix_i18n::t!("login.appeal.error") } else { e.0.into() }),
+            }
+            cx.notify();
+        });
+    })
+    .detach();
+    cx.notify();
+}
+
+pub fn close_suspended<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
+    app.backend().close_suspended();
+    let generation = app.login_ui_mut().suspended.generation + 1;
+    app.login_ui_mut().suspended = SuspendedView { generation, ..Default::default() };
+    app.login_action(LoginAction::ReturnToLogin, window, cx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::SIGNALS;
+
+    #[test]
+    fn the_code_keeps_six_digits_like_the_client_boxes() {
+        assert_eq!(digits("12a3 4-5"), "12345");
+        assert_eq!(digits("123456789"), "123456");
+        assert_eq!(digits("abc"), "");
+        assert_eq!(digits("١٢٣"), "");
+    }
+
+    #[test]
+    fn appeal_slides_follow_the_client_order() {
+        assert_eq!(AppealStep::SpeedBump.next(), Some(AppealStep::Signal));
+        assert_eq!(AppealStep::Signal.next(), Some(AppealStep::Confirm));
+        assert_eq!(AppealStep::Confirm.next(), Some(AppealStep::Sent));
+        assert_eq!(AppealStep::Sent.next(), None);
+        assert_eq!(AppealStep::SpeedBump.prev(), None);
+        assert_eq!(AppealStep::Confirm.prev(), Some(AppealStep::Signal));
+        assert_eq!(AppealStep::Sent.prev(), None);
+        assert_eq!(SIGNALS.len(), 4);
+    }
+
+    #[test]
+    fn violations_page_by_three() {
+        let v = SuspendedView::default();
+        assert_eq!((v.shown(0, 7), v.next_page(0, 7)), (3, 3));
+        let v = SuspendedView { shown: [3, 0], ..Default::default() };
+        assert_eq!((v.shown(0, 7), v.next_page(0, 7)), (6, 1));
+        let v = SuspendedView { shown: [6, 0], ..Default::default() };
+        assert_eq!((v.shown(0, 7), v.next_page(0, 7)), (7, 0));
+        assert_eq!(v.shown(1, 2), 2);
+    }
+}
