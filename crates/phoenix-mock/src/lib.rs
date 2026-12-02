@@ -105,6 +105,24 @@ fn dm_peer_state() -> Option<String> {
     std::env::var("PHX_MOCK_DM_PEER").ok()
 }
 
+pub const GROUP_DM: Id = Id(950);
+
+fn group_dm_extra() -> Option<(Id, phoenix_backend::types::home::ChannelExtra)> {
+    std::env::var_os("PHX_MOCK_GROUP_DM")?;
+    let members = vec![Id(2), Id(5), Id(4), Id(16), Id(18), Id(19)];
+    Some((
+        GROUP_DM,
+        phoenix_backend::types::home::ChannelExtra {
+            recipients: members.len(),
+            group_name: Some("Weekend crew".into()),
+            group_named: true,
+            owner: Some(Id(2)),
+            members,
+            ..Default::default()
+        },
+    ))
+}
+
 fn user(i: usize) -> User {
     let p = &NAMES[i % NAMES.len()];
     let (n, d) = (p.name, p.display);
@@ -1102,7 +1120,7 @@ impl Backend for MockBackend {
                         vec![]
                     },
                     threads: vec![],
-                    extras: vec![],
+                    extras: group_dm_extra().into_iter().collect(),
                     message_requests: vec![],
                     spam_requests: vec![],
                 })
@@ -1136,6 +1154,19 @@ impl Backend for MockBackend {
                     mentions: 0,
                     voice_users: vec![u.id],
                 })
+                .chain(group_dm_extra().map(|(id, ex)| Channel {
+                    id,
+                    guild: None,
+                    parent: None,
+                    name: ex.group_name.clone().unwrap_or_default(),
+                    topic: None,
+                    kind: ChannelKind::Text,
+                    position: -1,
+                    unread: false,
+                    muted: false,
+                    mentions: 0,
+                    voice_users: ex.members.clone(),
+                }))
                 .collect();
             Ok(ReadyData {
                 me: i.users[0].clone(),
