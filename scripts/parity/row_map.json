@@ -273,6 +273,44 @@
    "check": [
     "style"
    ]
+  },
+  {
+   "doc": "docs/parity/context-menus.md",
+   "contains": "| custom emoji / sticker in a message |",
+   "dumps": [
+    "vanilla-menu-custom-emoji*"
+   ],
+   "elements": [
+    "menu-item-*"
+   ],
+   "match": [
+    "detail"
+   ],
+   "check": [
+    "w",
+    "h",
+    "style"
+   ]
+  },
+  {
+   "doc": "docs/parity/context-menus.md",
+   "contains": "| link in a message |",
+   "dumps": [
+    "vanilla-menu-link*"
+   ],
+   "elements": [
+    "menu-item-*"
+   ],
+   "match": [
+    "detail"
+   ],
+   "check": [
+    "x",
+    "y",
+    "w",
+    "h",
+    "style"
+   ]
   }
  ]
 }

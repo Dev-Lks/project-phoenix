@@ -687,8 +687,17 @@
    "scene": "guild-chat",
    "steps": [
     {
+     "tool": "hover",
+     "id": "message-content-19000001",
+     "corner": "l",
+     "dx": 45,
+     "wait": 0.5
+    },
+    {
      "tool": "right_click",
-     "id": "message-reactions-10000207",
+     "id": "message-content-19000001",
+     "corner": "l",
+     "dx": 45,
      "wait": 0.6
     }
    ],
@@ -862,8 +871,17 @@
    "scene": "guild-chat",
    "steps": [
     {
+     "tool": "hover",
+     "id": "message-content-19000002",
+     "corner": "l",
+     "dx": 40,
+     "wait": 0.5
+    },
+    {
      "tool": "right_click",
-     "id": "message-content-10000206",
+     "id": "message-content-19000002",
+     "corner": "l",
+     "dx": 40,
      "wait": 0.6
     }
    ],
