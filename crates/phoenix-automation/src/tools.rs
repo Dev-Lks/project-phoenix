@@ -115,7 +115,7 @@ pub fn tree<H: AutomationHost>(cx: &Ctx<H>, app: &mut App) -> Result<Vec<Element
         {
             extra.push(Element { id: format!("thread-msg-{}", ix + 1), role: "message", text: Some(line), bounds: b, style: Some(node.style.clone()) });
         }
-        extra.push(Element { role: node.role.unwrap_or_else(|| tag_role(&id)), text: super::text_of(&id), id, bounds: b, style: Some(node.style) });
+        extra.push(Element { role: node.role.unwrap_or_else(|| tag_role(&id)), text: tagged_text(&id, |c| a.channel_name(c)), id, bounds: b, style: Some(node.style) });
     }
     extra.reverse();
     out.extend(extra);
@@ -453,6 +453,14 @@ fn state<H: AutomationHost>(cx: &Ctx<H>, app: &mut App) -> Result<Value, String>
     Ok(out)
 }
 
+pub fn channel_row_id(id: &str) -> Option<u64> {
+    id.strip_prefix("channels___")?.parse().ok()
+}
+
+fn tagged_text(id: &str, channel_name: impl FnOnce(u64) -> Option<String>) -> Option<String> {
+    super::text_of(id).filter(|t| !t.is_empty()).or_else(|| channel_row_id(id).and_then(channel_name))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -491,6 +499,17 @@ mod tests {
         assert_eq!(thread_message_of("chat-messages-1006-42", 77), None);
         assert_eq!(thread_message_of("chat-messages-77-x", 77), None);
         assert_eq!(thread_message_of("message-content-42", 77), None);
+    }
+
+    #[test]
+    fn channel_rows_carry_the_channel_name() {
+        assert_eq!(channel_row_id("channels___1574900893613039696"), Some(1574900893613039696));
+        assert_eq!(channel_row_id("private-channels___9"), None);
+        assert_eq!(channel_row_id("channels___x"), None);
+        let name = |c: u64| (c == 7).then(|| "phoenix-vocal".to_owned());
+        assert_eq!(tagged_text("channels___7", name).as_deref(), Some("phoenix-vocal"));
+        assert_eq!(tagged_text("channels___8", name), None);
+        assert_eq!(tagged_text("private-channels___7", name), None);
     }
 
     #[test]

@@ -56,6 +56,9 @@ pub trait AutomationHost: Sized + 'static {
     fn thread_message_line(&self, _id: u64) -> Option<(usize, String)> {
         None
     }
+    fn channel_name(&self, _id: u64) -> Option<String> {
+        None
+    }
     fn settings_bounds(&self) -> Option<Bounds<Pixels>>;
     fn channel_allows_writes(&self) -> bool;
     fn attach_paths(&mut self, paths: Vec<std::path::PathBuf>, cx: &mut Context<Self>);

@@ -61,6 +61,10 @@ impl AutomationHost for PhoenixApp {
         Some((ix, format!("{who}: {}", clip(&m.content, 200))))
     }
 
+    fn channel_name(&self, id: u64) -> Option<String> {
+        self.channels.get(&crate::model::Id(id)).map(|c| c.name.to_string())
+    }
+
     fn settings_bounds(&self) -> Option<Bounds<Pixels>> {
         self.settings.as_ref().map(|s| s.scroll.bounds())
     }
