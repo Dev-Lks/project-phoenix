@@ -9,7 +9,6 @@ use phoenix_theme::{generated::idx, z};
 
 pub use phoenix_backend::rest::messages::make_nonce;
 
-use crate::history::HistoryHost;
 use crate::rows::{self, RowsHost};
 use crate::{icons, tk};
 
@@ -169,7 +168,7 @@ pub fn take_echo<H: PendingHost>(app: &mut H, m: &Message, cx: &mut Context<H>) 
     entry.msgs[ix] = m.clone();
     put_entry(app, ch, entry);
     app.record_sent(m);
-    if HistoryHost::selected_channel(app) == Some(ch) {
+    if app.selected_channel() == Some(ch) {
         rows::refresh(app.message_list(), ix + 1);
     }
     cx.notify();
@@ -182,7 +181,7 @@ fn set_send_state<H: PendingHost>(app: &mut H, ch: Id, id: Id, state: SendState,
     if let Some(ix) = ix {
         entry.msgs[ix].send_state = state;
         entry.rendered[ix] = app.render_message(&entry.msgs[ix], ix.checked_sub(1).map(|p| &entry.msgs[p]));
-        if HistoryHost::selected_channel(app) == Some(ch) {
+        if app.selected_channel() == Some(ch) {
             rows::refresh(app.message_list(), ix + 1);
         }
     }
@@ -228,7 +227,7 @@ fn insert_system_notice<H: PendingHost>(app: &mut H, ch: Id, at: usize, nonce: u
     entry.msgs.insert(at, notice);
     entry.rendered.insert(at, r);
     put_entry(app, ch, entry);
-    if HistoryHost::selected_channel(app) == Some(ch) {
+    if app.selected_channel() == Some(ch) {
         rows::insert(app.message_list(), at + 1, 1);
     }
     cx.notify();
