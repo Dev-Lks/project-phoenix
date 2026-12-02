@@ -121,7 +121,7 @@ impl PhoenixApp {
             }
         }
         if m.control && !m.shift && !m.alt
-            && let Some(g) = digit_target(&self.shortcut_rail(), &ks.key)
+            && let Some(g) = digit_target(&phoenix_desktop::shortcut_nav::rail(self), &ks.key)
         {
             self.select_guild(g, cx);
             return true;
