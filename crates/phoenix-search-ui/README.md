@@ -18,3 +18,5 @@ Has unit tests next to the code. Builds and tests go through the integrator (`ph
 ## Owner zone
 
 Search. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+
+`scope.rs`: `cross_dm`, `in_dm` and `on_context_change`, read straight from `Slices` (selection and synced settings). `SearchHost::search_cross_dm` defaults to it.

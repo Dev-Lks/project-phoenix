@@ -8,7 +8,9 @@ use crate::query::Answer;
 
 pub trait SearchHost: AppHost {
     fn build_search_request(&self, text: &str) -> Result<SearchRequest, String>;
-    fn search_cross_dm(&self) -> bool;
+    fn search_cross_dm(&self) -> bool {
+        crate::scope::cross_dm(self)
+    }
     fn dm_peer(&self, channel: Id) -> Option<&User>;
     fn dm_tag(&self, channel: Id) -> SharedString;
     fn search_user_named(&self, lowercase: &str) -> Option<&User>;

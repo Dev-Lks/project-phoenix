@@ -12,3 +12,5 @@ Depends on phoenix-api, phoenix-backend, phoenix-chat-ui, phoenix-home-ui, phoen
 
 Test: `cargo test -p phoenix-server-pages-ui`.
 - `view_as`: the View as role banner and its role list, behind `ViewAsHost`.
+
+`pages.rs`: `prepare` (input and textarea creation), `open_sub` (deep link routing), `content`, `notice`, `modal` and `escape`, all generic over `Host`. The app keeps the `Host` impl and a non-generic `open_sub` for the shots example.

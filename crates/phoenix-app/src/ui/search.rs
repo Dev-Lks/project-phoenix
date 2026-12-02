@@ -1,5 +1,5 @@
 use crate::theme::z;
-use gpui::{AnyElement, App, Context, SharedString, Window, px};
+use gpui::{AnyElement, Context, SharedString, Window, px};
 use phoenix_api::rest::search::{FilterKey, parse_search_with};
 
 use crate::ui::search_query as sq;
@@ -12,6 +12,7 @@ pub use phoenix_backend::types::search::{SearchRequest, SortOrder, SearchPage};
 pub use phoenix_backend::rest::search::{PAGE};
 pub use phoenix_search_ui::parts::{INDEX_RETRIES, MIN_SEARCH_DATE, group_digits, indexing_text, pager_with, results_width, strip_in};
 pub use phoenix_search_ui::popout::{append_and_submit, on_key, open, submit};
+pub use phoenix_search_ui::scope::{cross_dm, in_dm, on_context_change};
 use phoenix_search_ui::popout::options_popout;
 pub use phoenix_search_ui::results::{
     Search, SearchHistory, SearchState, close, close_dm_menu, close_sort_menu, grouped_results, is_focused, is_open, live_bar, rerun, results_panel, results_shown, run, set_query,
@@ -20,19 +21,6 @@ pub use phoenix_search_ui::results::{
 pub(super) fn chat_width(window: &Window) -> gpui::Pixels {
     let navigation = z(crate::theme::m::SERVER_BAR_W + crate::ui::sidebar_resize::width());
     (window.viewport_size().width - navigation).max(px(0.))
-}
-
-
-
-
-
-
-pub fn cross_dm(app: &PhoenixApp) -> bool {
-    crate::ui::settings::synced_map::get_pick(&app.prefs.synced.proto, "dm-search") == 1
-}
-
-pub fn in_dm(app: &PhoenixApp) -> bool {
-    app.sel.guild.is_none() && app.sel.channel.is_some()
 }
 
 fn dm_peer(app: &PhoenixApp, ch: Id) -> Option<&crate::model::User> {
@@ -50,9 +38,6 @@ pub fn dm_tag(app: &PhoenixApp, ch: Id) -> SharedString {
 pub(crate) fn dm_label(app: &PhoenixApp, ch: Id) -> SharedString {
     dm_peer(app, ch).map(|u| u.display_name.clone()).or_else(|| app.channels.get(&ch).map(|c| c.name.clone())).unwrap_or_default()
 }
-
-
-
 
 pub fn build_request(app: &PhoenixApp, text: &str) -> Result<SearchRequest, String> {
     let p = parse_search_with(text, &sq::keys());
@@ -147,26 +132,6 @@ pub fn build_request(app: &PhoenixApp, text: &str) -> Result<SearchRequest, Stri
     Ok(req)
 }
 
-
-
-
-pub(crate) fn on_context_change(app: &PhoenixApp, cx: &mut App) {
-    let Some(req) = cx.try_global::<Search>().and_then(|s| s.0.as_ref()).and_then(|s| s.request.as_ref()) else { return };
-    let same = if req.all_dms {
-        in_dm(app)
-    } else if req.guild.is_some() {
-        req.guild == app.sel.guild
-    } else {
-        app.sel.guild.is_none() && req.channel == app.sel.channel
-    };
-    if !same {
-        cx.global_mut::<Search>().0 = None;
-        cx.refresh_windows();
-    }
-}
-
-
-
 pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let s = cx.try_global::<Search>()?.0.as_ref()?;
     let input = s.input.clone();
@@ -189,13 +154,6 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
     Some(results_panel(app, input, page, req, error, loading, sort_menu, std::rc::Rc::new(set_cross_dm), window, cx))
 }
 
-
-
-
-
-
-
-
 pub(crate) fn adopt_threads(app: &mut PhoenixApp, page: &SearchPage, cx: &mut Context<PhoenixApp>) {
     for t in &page.threads {
         app.channels.entry(t.id).or_insert_with(|| t.clone());
@@ -214,14 +172,6 @@ pub(crate) fn adopt_threads(app: &mut PhoenixApp, page: &SearchPage, cx: &mut Co
     }
 }
 
-
-
-
-
-
-
-
-
 pub fn set_cross_dm(app: &mut PhoenixApp, on: bool, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     close_dm_menu(cx);
     if cross_dm(app) == on {
@@ -238,20 +188,9 @@ pub fn set_cross_dm(app: &mut PhoenixApp, on: bool, window: &mut Window, cx: &mu
     submit(app, cx);
 }
 
-
-
-
-
-
-
-
 impl phoenix_search_ui::host::SearchHost for PhoenixApp {
     fn build_search_request(&self, text: &str) -> Result<SearchRequest, String> {
         build_request(self, text)
-    }
-
-    fn search_cross_dm(&self) -> bool {
-        cross_dm(self)
     }
 
     fn dm_peer(&self, channel: Id) -> Option<&crate::model::User> {
