@@ -1,0 +1,681 @@
+{
+ "labels": {
+  "settings-nav-nav-": {
+   "dump": {
+    "climb": "item_xyJHva",
+    "unscroll": {
+     "container": "navScroller_",
+     "content": "sublist_cR4ic2",
+     "offset": 12
+    }
+   },
+   "names": {
+    "Compte": "Compte",
+    "Données et confidentialité": "Données et confidentialité",
+    "Permissions de messagerie": "Permissions de messagerie",
+    "Notifications": "Notifications",
+    "Nitro": "Nitro",
+    "Boost de serveur": "Boost de serveur",
+    "Abonnements": "Abonnements",
+    "Inventaire des cadeaux": "Inventaire des cadeaux",
+    "Facturation": "Facturation",
+    "Voix & Vidéo": "Voix & Vidéo",
+    "Apparence": "Apparence",
+    "Accessibilité": "Accessibilité",
+    "Système": "Système",
+    "Langue et heure": "Langue et heure",
+    "Jeux enregistrés": "Jeux enregistrés",
+    "Confidentialité des activités": "Confidentialité des activités",
+    "Applications connectées": "Applications connectées",
+    "Développeur": "Développeur",
+    "Déconnexion": "Déconnexion"
+   }
+  }
+ },
+ "dumps": {
+  "vanilla-settings-01-Compte.json": {
+   "view": "User Settings > Account",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Compte",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": [
+    {
+     "doc": "docs/parity/settings.md",
+     "contains": "| sidebar sections |",
+     "elements": [
+      "settings-sidebar",
+      "settings-nav-nav-Compte",
+      "settings-nav-nav-Données et confidentialité",
+      "settings-nav-nav-Permissions de messagerie",
+      "settings-nav-nav-Notifications",
+      "settings-nav-nav-Nitro",
+      "settings-nav-nav-Boost de serveur"
+     ]
+    }
+   ]
+  },
+  "vanilla-settings-02-Donnesetconfid.json": {
+   "view": "User Settings > Data & Privacy",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Données et confidentialité",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-03-Permissionsdem.json": {
+   "view": "User Settings > Message Permissions",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Permissions de messagerie",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-04-Notifications.json": {
+   "view": "User Settings > Notifications",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Notifications",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-05-Nitro.json": {
+   "view": "User Settings > Nitro",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Nitro",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-06-Facturation.json": {
+   "view": "User Settings > Billing",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Facturation",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-07-VoixVido.json": {
+   "view": "User Settings > Voice & Video",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Voix & Vidéo",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-08-Apparence.json": {
+   "view": "User Settings > Appearance",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Apparence",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-09-Accessibilit.json": {
+   "view": "User Settings > Accessibility",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Accessibilité",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-10-Systme.json": {
+   "view": "User Settings > System",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Système",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-11-Langueetheure.json": {
+   "view": "User Settings > Language & Time",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Langue et heure",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-12-Jeuxenregistrs.json": {
+   "view": "User Settings > Registered Games",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Jeux enregistrés",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-13-Confidentialit.json": {
+   "view": "User Settings > Activity Privacy",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Confidentialité des activités",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-14-Applicationsco.json": {
+   "view": "User Settings > Connected Apps",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Applications connectées",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  },
+  "vanilla-settings-15-Dveloppeur.json": {
+   "view": "User Settings > Developer",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings",
+     "wait": 0.8
+    },
+    {
+     "tool": "click",
+     "id": "settings-nav-nav-Développeur",
+     "reveal": {
+      "x": 171,
+      "y": 417,
+      "delta_y": 3000,
+      "inside": "settings-sidebar"
+     }
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "settings-sidebar",
+     "dump": {
+      "cls": "navScroller_"
+     }
+    },
+    {
+     "phoenix": "settings-content",
+     "dump": {
+      "cls": "contentBody_3Rvb29"
+     }
+    }
+   ],
+   "rows": []
+  }
+ }
+}
