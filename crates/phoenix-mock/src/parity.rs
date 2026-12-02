@@ -1,4 +1,4 @@
-use phoenix_model::{Channel, Guild, Id, Role, User, acronym};
+use phoenix_model::{Channel, Guild, Id, Message, Reaction, Role, User, acronym};
 use phoenix_backend::types::synced::SyncedSettings;
 use serde_json::Value;
 
@@ -15,6 +15,20 @@ pub fn load() -> Option<&'static Value> {
 
 pub fn guild_permissions(guild: Id) -> u64 {
     load().filter(|_| guild == crate::PARITY_GUILD).and_then(|d| d.get("permissions")).and_then(Value::as_u64).unwrap_or(0)
+}
+
+pub const CHANNEL: Id = Id(1006);
+pub const EMOJI_MESSAGE: Id = Id(19_000_001);
+pub const LINK_MESSAGE: Id = Id(19_000_002);
+
+pub fn messages(channel: Id, ts: i64) -> Vec<Message> {
+    if channel != CHANNEL || load().is_none() {
+        return Vec::new();
+    }
+    let at = |id: Id, k: i64, content: &str| Message { id, channel, author: Id(2), timestamp: ts + k * 60, content: content.to_owned().into(), ..Default::default() };
+    let mut link = at(LINK_MESSAGE, 2, "https://discord.com");
+    link.reactions.push(Reaction { emoji: "👍".into(), count: 2, ..Default::default() });
+    vec![at(EMOJI_MESSAGE, 1, "wow <:Keo_Wow:1144000000000000001>"), link]
 }
 
 fn strs(v: &Value, key: &str) -> Vec<String> {
@@ -84,5 +98,10 @@ mod tests {
         assert_eq!(r.iter().map(|r| r.name.as_ref()).collect::<Vec<_>>(), ["A", "B", "C", "D"]);
         assert_eq!(r[0].position, 4);
         assert_eq!(r[0].id, Id(1001));
+    }
+
+    #[test]
+    fn parity_messages_stay_out_of_other_channels() {
+        assert!(messages(Id(1003), 0).is_empty());
     }
 }
