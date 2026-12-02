@@ -18,9 +18,11 @@ use crate::toolbar::{self, Layout, ToolbarHost};
 use crate::voice::{self, VoiceCardHost};
 use crate::{board, fx, games, note, profile_bg, widgets};
 
-pub trait ProfileViewHost: HeaderHost + SectionsHost + RolesHost + ToolbarHost + VoiceCardHost {
+pub trait ProfileViewHost: HeaderHost + SectionsHost + RolesHost + ToolbarHost + VoiceCardHost + phoenix_home_ui::slices::UiSlices {
     fn fx_clock(&self) -> &fx::PlaybackClock;
-    fn relationship(&self, user: Id) -> Option<(RelationshipKind, Option<i64>)>;
+    fn relationship(&self, user: Id) -> Option<(RelationshipKind, Option<i64>)> {
+        self.nav().relationship(user).map(|r| (r.kind, r.since))
+    }
     fn can_dm(&self, user: Id, guild: Option<Id>) -> bool;
     fn relationship_button(&self, user: Id, cx: &mut Context<Self>) -> Option<Stateful<Div>>;
     fn edit_profile_button(user: Id, guild: Option<Id>, cx: &mut Context<Self>) -> Stateful<Div>;

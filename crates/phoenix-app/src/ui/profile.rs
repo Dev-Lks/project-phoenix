@@ -212,10 +212,6 @@ impl ProfileViewHost for PhoenixApp {
         &self.profile_fx_clock
     }
 
-    fn relationship(&self, user: Id) -> Option<(crate::ui::home::data::RelationshipKind, Option<i64>)> {
-        self.nav.relationship(user).map(|r| (r.kind, r.since))
-    }
-
     fn can_dm(&self, user: Id, guild: Option<Id>) -> bool {
         crate::ui::profile_toolbar::can_dm(self, user, guild)
     }
