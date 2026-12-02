@@ -6,6 +6,7 @@ pub mod autocomplete_view;
 pub mod autocomplete_state;
 pub mod avatar_color;
 pub mod automod;
+pub mod automod_view;
 pub mod bars;
 pub mod burst;
 pub mod channel_unread_bar;

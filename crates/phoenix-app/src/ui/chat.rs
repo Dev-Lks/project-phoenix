@@ -6,7 +6,6 @@ use gpui::{
 use crate::{
     app::PhoenixApp,
     model::{Attachment, Id, Message},
-    richtext::{RichText},
     theme::{Palette, generated::idx, z},
     ui::members,
 };
@@ -257,10 +256,6 @@ pub(crate) fn bot_tag_label(verified: bool, label: SharedString) -> gpui::Div {
 }
 
 pub(crate) use phoenix_chat_ui::message_view::message;
-
-pub(crate) fn rich(entity: &Entity<PhoenixApp>, msg: Id, bi: usize, t: &RichText, edited: Option<i64>) -> AnyElement {
-    phoenix_chat_ui::rich_body::rich(entity, msg, bi, t, edited)
-}
 
 pub(crate) fn harm_context(app: &PhoenixApp, msg: &Message) -> crate::ui::settings::effects::HarmContext {
     use crate::ui::settings::effects::HarmContext as H;
