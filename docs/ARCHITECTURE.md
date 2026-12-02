@@ -528,7 +528,7 @@ Depends on: `phoenix-api`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](..
 
 ### `phoenix-desktop`
 
-Desktop platform glue. App state is reached only through the `DesktopHost` trait (`host.rs`), which `phoenix-app` implements in `desktop_host.rs`. The Escape stack, quit and restart flow live in `escape.rs` behind `EscapeHost` and `QuitHost`.
+Desktop platform glue. App state is reached only through the `DesktopHost` trait (`host.rs`), which `phoenix-app` implements in `desktop_host.rs`. The Escape stack, quit and restart flow live in `escape.rs` behind `EscapeHost` and `QuitHost`. `main_window.rs` builds the main window options.
 
 About 8,107 lines.
 
