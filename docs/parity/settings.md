@@ -15,7 +15,7 @@ Source: CDP outlines of each page of the live 2026 client (user settings modal, 
 | row | `baseControlItem_FiiQ6I` | box | padding/gap --space-12, margin-inline -12, min-height 48, --radius-lg | `pages.rs` `item` | ✅ |
 | clickable row hover | `.clickable_FiiQ6I` | background | --interactive-background-hover | `pages.rs` `related`, `B::Expand` | ✅ |
 | row title | `label.body-md/medium_RAOoio` | font | 16/20, 500, --text-strong | `pages.rs` `title_text` | ✅ |
-| switch | `switchIndicator_9AraPt` | position | top-aligned with the title, trailing | `pages.rs` `item(.., top)` | ✅ |
+| switch | `switchIndicator_9AraPt` | position | top-aligned with the title, trailing | `pages.rs` `item(.., top)` | ⚠ measured 2026-12-02 against reference dump vanilla-settings-09-Accessibilit.json: switch-sw-knob-underline off by 0.5 -10 0 0 px (x y w h); was ✅ |
 | legend | `legend.body-md/semibold_RAOoio` | font | 16/20, 600, 30px box | `pages.rs` `B::Legend` | ✅ |
 | radio group | `group_oJuRbG` | options | 20px indicator, text at 32px, 36px stride, optional body-sm description | `pages.rs` `radio_group` | ✅ |
 | select | `selectButton_vWC4bk` + `listBox_b5PEJH` | box | 40px field, list padding 4, 40px options, radius 4 | `pages.rs` `dropdown` | ✅ |
