@@ -3,6 +3,7 @@ pub mod announce_view;
 pub mod autocomplete;
 pub mod detached;
 pub mod autocomplete_view;
+pub mod autocomplete_flow;
 pub mod autocomplete_state;
 pub mod avatar_color;
 pub mod automod;

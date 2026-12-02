@@ -13,10 +13,23 @@ use crate::{
     tk,
 };
 
-pub trait AutocompleteHost: AppHost {
-    fn editing_message(&self) -> bool;
+pub trait AutocompleteHost: AppHost + phoenix_host::SharedHost {
+    fn editing_message(&self) -> bool {
+        self.ac_edit_input().is_some()
+    }
     fn autocomplete_channel_icon(kind: ChannelKind) -> Icon;
-    fn accept_autocomplete(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>);
+    fn accept_autocomplete(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        crate::autocomplete_flow::accept(self, index, window, cx);
+    }
+    fn ac_edit_input(&self) -> Option<gpui::Entity<gpui_component::input::TextareaState>>;
+    fn ac_composer(&self) -> gpui::Entity<gpui_component::input::TextareaState>;
+    fn ac_member_ids(&self, guild: Id) -> Vec<Id>;
+    fn ac_has_messages(&self, channel: Id) -> bool;
+    fn ac_recent_authors(&self, channel: Id) -> Vec<Id>;
+    fn ac_channel_ids(&self, guild: Id) -> &[Id];
+    fn ac_load_sticker_packs(&mut self, cx: &mut Context<Self>);
+    fn ac_insertion(&self, raw: String) -> String;
+    fn ac_sync_area(&mut self, area: &gpui::Entity<gpui_component::input::TextareaState>, cx: &mut Context<Self>);
 }
 
 pub const MAX: usize = 10;

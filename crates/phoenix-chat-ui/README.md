@@ -10,6 +10,7 @@ Chat view components: message rows, reactions and burst reactions, replies, forw
 `channel_unread_bar.rs` (channel list unread pills, generic over `UnreadBarHost` in `host.rs`).
 
 `autocomplete_state.rs`: the composer autocomplete state (`Autocomplete` global, `Active`, `Item`), game rows, insertion text, the edit box probe and the popup rows behind `AutocompleteHost: AppHost`. The app implements it in `ui/autocomplete.rs`, which keeps the suggestion sources, refresh, accept and key handling.
+- `autocomplete_flow.rs`: composer autocomplete suggestions (emoji, stickers, mentions, channels, games), refresh, accept and key handling, generic over `AutocompleteHost`.
 
 ## Dependencies
 
