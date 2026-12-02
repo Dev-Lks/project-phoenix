@@ -46,7 +46,7 @@ pub fn cached_role_style(guild: Id, roles: &[Role], member_roles: &[Id]) -> (Opt
     }
 }
 
-pub fn member_in<'a>(members: &'a HashMap<Id, Vec<Member>>, guild: Option<Id>, user: Id) -> Option<&'a Member> {
+pub fn member_in(members: &HashMap<Id, Vec<Member>>, guild: Option<Id>, user: Id) -> Option<&Member> {
     let g = guild?;
     member_index::find(members.get(&g)?, g, user)
 }
@@ -91,7 +91,7 @@ pub fn toggle_role(roles: &mut Vec<Id>, role: Id, add: bool) {
     }
 }
 
-pub fn member_mut<'a>(members: &'a mut HashMap<Id, Vec<Member>>, guild: Id, user: Id) -> Option<&'a mut Member> {
+pub fn member_mut(members: &mut HashMap<Id, Vec<Member>>, guild: Id, user: Id) -> Option<&mut Member> {
     members.get_mut(&guild).and_then(|m| m.iter_mut().find(|m| m.user == user))
 }
 
