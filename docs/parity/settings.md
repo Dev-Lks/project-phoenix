@@ -409,3 +409,41 @@ Sources: settings module 783832 (`ut`, `ue`, `c3`, `c8`) and the Enable Communit
 - ✅ Header avatar draws the avatar decoration (same 1.2 ratio layer as elsewhere).
 - ✅ On page change the sidebar scrolls so the selected page is centered in the list viewport (client sweep: Apparence centered at 1280×700), clamped to the scroll range.
 - ✅ Voice & Video device select value is clipped with no ellipsis (client sweep 2026-11-30).
+
+## Dump comparison pass (2026-12-02, measured against reference dump)
+
+Phoenix demo instance (int-bin `cad54fe4`, window 1280×800, English locale) against the official client dumps `vanilla-settings-*` in `/mnt/windata/project-phoenix/dumps` (1280×700, French, Onyx/midnight). Each element is compared with its anchor (modal edge, previous row, section divider), not by absolute position: the reference window is 100 px shorter, and French labels wrap differently. Method: `ui_tree` bounds for the nav and content column, dump JSON boxes for the reference, and ink rows / switch pills measured the same way on both PNGs (Phoenix 2x capture, dump 1.5x). Tolerance 1 px. Captures are private and not committed. Pages 16-1..3 (1536×840) and the four `profile-editor*` dumps were not measured in this pass.
+
+| page | element | reference | Phoenix | delta | state |
+|---|---|---|---|---|---|
+| all | modal nav column | `navScroller` x 53 w 236, items x 57 w 220 h 40, step 44, section gap 95 | same | 0 | ✅ measured against reference dump |
+| all | content column | `content_3Rvb29` scroller x 293 y 89 w 946 | x 294 y 89 w 945 | 1 | ✅ measured against reference dump |
+| all | page title | `heading-xl` at panel top, x 418 | ink x 418.5–419, same top | ≤ 0.5 | ✅ measured against reference dump |
+| 01 Account | rows and buttons | dump scrolled 38 px | after the 38 px shift, line tops match | ≤ 0.8 (one line 1.5, longer French value text) | ✅ measured against reference dump |
+| 02 Data & Privacy | rows, descriptions, switches | switches x 1066, y 332 / 422 | x 1066.5, y 332 / 422 | ≤ 0.7 | ✅ measured against reference dump |
+| 03 Message Permissions | filter tabs, select rows, switches | tab rule x 124 (column), selects x 692, row step 48.7, switch right 1114 | 124, 692.5, 49, 1114 | ≤ 0.5 | ✅ measured against reference dump |
+| 04 Notifications | first switch | y 220 | 219.5–220 | ≤ 0.5 | ✅ measured against reference dump |
+| 04 Notifications | rows under "Notify me when…" | legend 300 h 30, first switch 356, step 58 | first switch 353.5, step 58 | 2.5–3 | ⚠ the rows under the legend sit 3 px higher (legend to first row gap) |
+| 05 Nitro | page | dump account is a Nitro subscriber (hero card first) | demo is not subscribed (gift card first) | n/a | ⚠ different state, only the card inset x 418 / right 1114 matches |
+| 06c Billing | gift balance row, Add button, dividers, second title | button to divider 48, divider to Add 21, Add h 39, Add to divider 60 | 48, 21, 40, 60 | ≤ 1 | ✅ measured against reference dump (the real card row is account data) |
+| 07 Voice & Video | device selects, sliders, Mic Test | selects y 248 h 40, bar 356, button 404 | 248, 356.5, 405 | ≤ 1 | ✅ measured against reference dump |
+| 07 Voice & Video | help line and divider | help 482.7, divider 558, Input Profile 622.7 | help 485, divider 549, Input Profile 623 | 2 / 9 | ⚠ the divider is 9 px higher (help line 2 px lower), the next section lines up |
+| 07b Voice & Video | Input Profile radios | 216 / 274 / 332 | 216 / 274 / 332 | 0 | ✅ measured against reference dump (demo is on Custom, so the Input Sensitivity block below differs by state) |
+| 07d Voice & Video | Push to Talk → Advanced → divider | 63 / 170 | 66 ink (≈63 box) / 169.5 | ≤ 0.5 | ✅ measured against reference dump |
+| 07d Voice & Video | Camera title under its divider | box 51 below (ink ≈ 58.7) | ink 66.5 below | 8 | ⚠ the Camera title sits 8 px lower |
+| 07c Voice & Video | preview switch → Camera select → Video Background tiles | 72, 98, tiles 44 below label, row step 109, col x 952 | 73, 97.5, 43, 109, 952.5 | ≤ 1 | ✅ measured against reference dump |
+| 08 Appearance | title, Theme preview button, Match device switch | title 157, button top 153 right 1114, switch 228 | same | ≤ 1 | ✅ measured against reference dump |
+| 08 Appearance | "Default themes" legend and swatches | legend ink 313.3, swatches 354 (48, step 56, x 418) | 310.5, 350 (48, step 56, x 418.5) | 3–4 | ⚠ the legend and the swatch row sit 3–4 px higher, the Nitro banner too |
+| 09 Accessibility | preview box | h 175 | h 200 | 25 | ⚠ preview 25 px taller |
+| 09 Accessibility | Text Readability and below | title box 404, slider bar 555, first switch 599 | title ink 398, bar ≈ 548, switch 614 | 6–15 | ⚠ title 13 px closer to the preview, Phoenix adds description lines under Chat font size and Always underline links that the reference does not show |
+| 10 System | General switches | 220 / 278 / 350 | 220 / 278 / 350 | 0 | ✅ measured against reference dump (reference shows the hardware acceleration warning and Custom keybinds next; Phoenix shows Updates) |
+| 11 Language & Time | language label | box 164 | ink 169 (box ≈ 165) | 1 | ✅ measured against reference dump |
+| 11 Language & Time | Time format label and radios | label 284, radios 320 / 356 / 392 (step 36) | label ink 297 (box ≈ 293), radios 328 / 361 / 394 (step 33) | 8–9, step 3 | ⚠ Time format block 8 px lower, radio stride 33 instead of 36 |
+| 12 Registered Games | Current Game card | y 220 h 77 | y 220 h 76 | 1 | ✅ measured against reference dump |
+| 12 Registered Games | divider and Added Games | divider 358, title box 409 | divider 356, title 2.7 px higher | 2–3 | ⚠ divider and Added Games 2 px higher |
+| 13 Activity Privacy | switches | 220 / 310 / 382 | 220 / 310 / 382 | 0 | ✅ measured against reference dump |
+| 13 Activity Privacy | Related Settings block | header box 470, item 514 | header ink 478, icon 518 | 4 | ⚠ 4 px lower (French wrap of the streaming description not ruled out) |
+| 14b Connected Apps | connection buttons | 44×44, row step 53 | 44×44, step 53 | 0 | ✅ measured against reference dump (the reference lead wraps to 3 lines, +18 px) |
+| 14b Connected Apps | Nitro Rewards header | 39 below the last button row | 10 below | 29 | ⚠ the section gap before Nitro Rewards is 29 px short |
+| 14b Connected Apps | Nitro Rewards card | 44 under header, h 121, CTA 45 from top, right 1090 | 44.5, 120, 44.5, 1089 | ≤ 1 | ✅ measured against reference dump |
+| 15 Developer | switches | 164 / 254 | 163 / 253 | 1 | ✅ measured against reference dump (Phoenix adds "Allow protected actions") |
