@@ -76,9 +76,9 @@ indices in the dump JSON (`tools/tree.py <dump> <index>` in ~/discord-phoenix-re
 | title | #1047 | 16px/20px medium, --text-strong, mr 8 | header() | ✅ (was semibold, --header-primary) |
 | topic dot + topic | #1049, #1050 | dot 4px m 0 4; topic ml 8, 14px/18px medium --text-muted | header() | ✅ (was a 1×24 divider) |
 | toolbar | #1054 | gap 10, padding-left 10, 32px buttons, 20px icons | header() | ✅ |
-| guild toolbar order | #1055–#1061 | threads, notifications, pins, member list | header() | ✅ |
+| guild toolbar order | #1055–#1061 | threads, notifications, pins, member list | header() | ✅ measured 2026-12-02: measured against reference dump threads-popout-live.json (4 elements within 1 px, same colour and font, 8 dumps) |
 | DM toolbar order | me #1101–#1109 | voice call, video call, pins, add to DM, user profile (selected) | header() (icons `phone-call`, `video-call`, `add-to-dm`, `user-profile`) | ✅ (icons need provider names) |
-| search bar | #1063–#1073 | ml 4, 244×32, r 8, --input-background-default, 1px --input-border-default, editor px 6 14px/22px medium, 24px icon box p 4 | header() | ✅ (was 160px) |
+| search bar | #1063–#1073 | ml 4, 244×32, r 8, --input-background-default, 1px --input-border-default, editor px 6 14px/22px medium, 24px icon box p 4 | header() | ⚠ measured 2026-12-02 against reference dump threads-popout-live.json: hdr-search off by 1 1 -2 -2 px (x y w h); was ✅ (was 160px) |
 | search placeholder | #1066 aria | "Search <guild name>" / "Search <username>" | header() | ✅ |
 | message row | #1184 | padding 2 30 2 80 (--space-xl, left-content-cozy), radius 0 4 4 0 | message() | ✅ (was 2 16 2 72) |
 | avatar | #1200 | 40px, left 20 (--space-md), top 26 + margin 2 with reply | message() | ✅ |
@@ -91,7 +91,7 @@ indices in the dump JSON (`tools/tree.py <dump> <index>` in ~/discord-phoenix-re
 | day divider | #1181/#1182 | margin 24 14 8 16, content 12px/13px semibold p 2 4 r 8 --text-muted | day_divider() | ✅ |
 | image attachment | #1388–#1394 | container gap 4 padding 2 0; media radius 8 | attachment() | ✅ |
 | composer form | #1432 | padding-inline --space-xs (10) | composer.rs | ✅ (was 8) |
-| text area | #1435/#1437 | h 56, r 8, --chat-background-default, 1px --border-muted, mb 10 | composer.rs | ✅ (was 44) |
+| text area | #1435/#1437 | h 56, r 8, --chat-background-default, 1px --border-muted, mb 10 | composer.rs | ⚠ measured 2026-12-02 against reference dump threads-popout-live.json: composer off by 1 1 -3 -2 px (x y w h); was ✅ (was 44) |
 | attach button | #1438–#1442 | inner pl 15, wrapper p 12 14, 32px r 8 margin 0 10 0 -16, PlusLargeIcon 20 | composer.rs | ✅ (was CirclePlus) |
 | text placeholder | #1445 | padding 17 0, 16px/22px, --channel-text-area-placeholder | composer.rs | ✅ |
 | buttons | #1452–#1480 | gap 8, 32px r 8, 20px icons; gift, GIF, sticker, emoji, app launcher; 12px to edge | composer.rs | ✅ (app launcher added) |
@@ -155,7 +155,7 @@ Scores (Phoenix real data vs dump png, no scroll sync): title bar 3.2%, composer
 ### DM, group DM and forum headers (dumps `vanilla-dm`, `vanilla-group-dm`, `vanilla-forum`, 2026-11-24)
 
 |---|---|---|---|---|
-| DM header | vanilla-dm #1122–#1149 | section padding 8 8 8 20 (--space-md), avatar 20 mr 8, title 16/20 medium in the recipient's name font (`dnsFont_`), toolbar gap 10 / pl 10, voice, video, pins, add to DM, profile (selected), search 244×32 | chat.rs `header` | ✅ |
+| DM header | vanilla-dm #1122–#1149 | section padding 8 8 8 20 (--space-md), avatar 20 mr 8, title 16/20 medium in the recipient's name font (`dnsFont_`), toolbar gap 10 / pl 10, voice, video, pins, add to DM, profile (selected), search 244×32 | chat.rs `header` | ✅ measured 2026-12-02: measured against reference dump vanilla-dm-start.json (5 elements within 1 px, same colour and font, 3 dumps) |
 | group DM header | vanilla-group-dm #1059–#1068 | section padding-left 10 (half --space-md); `hoverableContainer_` h 32, r 8, padding-inline and gap --custom-message-margin-horizontal / 2 (10), hover --background-mod-subtle; gdmIcon 24 mr 4 (name at +38 from the box); name 16/20 medium; 16px pencil `editIcon_` only on hover (display none, no space reserved) | chat.rs `header` (`gdm-name`) | ✅ (was pl 20 + ml 10: icon and name 10px too far right; no hover box) |
 | group DM toolbar | vanilla-group-dm #1070–#1080 | voice, video, pins, invite to group, member list (selected), search | chat.rs `header` | ✅ |
 | forum header | vanilla-forum #1280–#1294 | channel icon 20 in 20×32 (ml -1, mr 11), title 16/20 medium, no topic; toolbar bell + member list + search only | chat.rs `header` (`is_forum`) | ✅ |

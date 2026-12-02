@@ -2,3 +2,4 @@
 /target-*
 *.token
 .env
+__pycache__/

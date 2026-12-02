@@ -33,6 +33,8 @@ class Instance:
         if self.run.exists():
             shutil.rmtree(self.run)
         (self.run / "config").mkdir(parents=True, mode=0o700)
+        if "theme" in widths:
+            (self.run / "config" / "settings.json").write_text(json.dumps({"ui": {"theme-local": widths["theme"], "theme-devices": 0}}))
         if widths.get("thread"):
             (self.run / "config" / "thread_sidebar_width").write_text(f"{widths['thread']:g}\n")
         d = 300 + os.getpid() % 500
@@ -99,6 +101,10 @@ class Dump:
         self.viewport = tuple(d["viewport"])
         self.nodes = d["nodes"]
         self.widths = {k: w for k, w in (("sidebar", self.width("sidebarList_")), ("thread", self.width("threadSidebar"))) if w}
+        cls = d.get("htmlClass", "").split()
+        theme = next((i for c, i in (("theme-midnight", 3), ("theme-darker", 2), ("theme-light", 0), ("theme-dark", 1)) if c in cls), None)
+        if theme is not None:
+            self.widths["theme"] = theme
 
     def width(self, cls):
         return next((n["box"][2] for n in self.nodes if n["box"][2] > 0 and any(c.startswith(cls) for c in n["cls"].split())), None)
