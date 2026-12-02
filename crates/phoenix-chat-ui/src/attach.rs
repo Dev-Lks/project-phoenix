@@ -190,7 +190,7 @@ pub fn video_card<H: ChatHost>(a: &Attachment, (w, h): (f32, f32), cx: &App) -> 
             width: w,
             radius: 8.,
             viewer: Some(media::ViewerImage {
-                url: media::resized(&a.url, a.width.min(2048), a.height.min(2048)),
+                url: { let (vw, vh) = media::viewer_size(a.width, a.height); media::resized(&a.url, vw, vh) },
                 original: a.original.clone(),
                 filename: a.filename.clone(),
                 width: a.width,

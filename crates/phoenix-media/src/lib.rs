@@ -23,6 +23,26 @@ pub fn fit(w: u32, h: u32, max_w: f32, max_h: f32) -> (f32, f32) {
     ((w as f32 * s).round().max(1.), (h as f32 * s).round().max(1.))
 }
 
+pub fn viewer_size(w: u32, h: u32) -> (u32, u32) {
+    let m = w.max(h);
+    if m <= 2048 {
+        return (w, h);
+    }
+    let s = 2048. / m as f32;
+    (((w as f32 * s).round() as u32).max(1), ((h as f32 * s).round() as u32).max(1))
+}
+
+pub fn viewer_area(w: u32, h: u32, vw: f32, vh: f32, z: f32) -> (f32, f32) {
+    let inner_w = vw - 48. * z;
+    let inner_h = vh - 72. * z;
+    if h > w {
+        let fr = (inner_w - 80. * z - 48. * z - 368. * z).max(inner_w * 0.5);
+        (fr - 48. * z, inner_h - 48. * z)
+    } else {
+        (inner_w - 48. * z, inner_h - 104. * z - 48. * z)
+    }
+}
+
 fn is_media_proxy(url: &str) -> bool {
     url.starts_with("https://media.discordapp.net/") || url.starts_with("https://images-ext-")
 }
@@ -366,6 +386,17 @@ mod tests {
         assert_eq!(fit(1920, 1080, MAX_W, MAX_H), (550., 309.));
         assert_eq!(fit(1000, 2000, MAX_W, MAX_H), (175., 350.));
         assert_eq!(fit(100, 50, MAX_W, MAX_H), (100., 50.));
+    }
+
+    #[test]
+    fn viewer_size_keeps_ratio() {
+        assert_eq!(viewer_size(7680, 1920), (2048, 512));
+        assert_eq!(viewer_size(1080, 4320), (512, 2048));
+        assert_eq!(viewer_size(300, 200), (300, 200));
+        let (aw, ah) = viewer_area(7680, 1920, 1600., 900., 1.);
+        assert_eq!((aw, ah), (1504., 676.));
+        assert_eq!(fit(7680, 1920, aw, ah), (1504., 376.));
+        assert_eq!(fit(300, 200, aw, ah), (300., 200.));
     }
 
     #[test]

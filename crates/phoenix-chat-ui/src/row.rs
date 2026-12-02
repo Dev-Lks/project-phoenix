@@ -373,7 +373,7 @@ pub fn media_image_with(
         (phoenix_media::resized(url, width, height), Vec::new())
     };
     let viewer = phoenix_media::ViewerImage {
-        url: if animated { phoenix_media::gif_preview(url, ow.min(2048), oh.min(2048), true) } else { phoenix_media::resized(url, ow.min(2048), oh.min(2048)) },
+        url: { let (vw, vh) = phoenix_media::viewer_size(ow, oh); if animated { phoenix_media::gif_preview(url, vw, vh, true) } else { phoenix_media::resized(url, vw, vh) } },
         original: if original.is_empty() { url.to_owned().into() } else { original },
         filename,
         width: ow,
