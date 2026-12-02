@@ -3,7 +3,12 @@ use phoenix_api::rest::reporting::ReportMenu;
 use phoenix_backend::types::actions::ActionReply;
 use phoenix_backend::types::actions::ActionRequest;
 use phoenix_backend::backend::BackendError;
+use phoenix_model::Id;
 use phoenix_model::User;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
+
+static NEXT_THREAD: AtomicU64 = AtomicU64::new(9_300_000_000);
 
 pub fn report_menu(name: &str) -> ReportMenu {
     if let Some(raw) = std::env::var_os("PHX_MOCK_REPORT_DIR").and_then(|d| std::fs::read_to_string(std::path::Path::new(&d).join(format!("{name}.txt"))).ok()) {
@@ -52,8 +57,9 @@ pub fn reply(req: ActionRequest, users: Vec<User>) -> Result<ActionReply, Backen
         R::ReportMenu(t) => ActionReply::ReportMenu(Box::new(report_menu(t.menu_name()))),
         R::Reminders => ActionReply::Messages(Vec::new()),
         R::EmojiSource(id) => ActionReply::Json(mock_emoji_source(id)),
-        R::CreateThread { channel, .. } | R::CloneChannel { channel, .. } => ActionReply::Channel(channel),
-        R::CreateStandaloneThread { channel, .. } => ActionReply::Channel(channel),
+        R::CreateThread { msg, .. } => ActionReply::Channel(msg),
+        R::CloneChannel { channel, .. } => ActionReply::Channel(channel),
+        R::CreateStandaloneThread { .. } => ActionReply::Channel(Id(NEXT_THREAD.fetch_add(1, Ordering::Relaxed))),
         R::Admin(c) | R::AdminMfa(c, _, _) => ActionReply::Json(crate::admin_mock::mock_reply(&c)),
         _ => ActionReply::Done,
     })
@@ -62,7 +68,6 @@ pub fn reply(req: ActionRequest, users: Vec<User>) -> Result<ActionReply, Backen
 #[cfg(test)]
 mod tests {
     use super::*;
-    use phoenix_model::Id;
     use phoenix_api::rest::reporting::ReportTarget;
 
     #[test]
@@ -73,5 +78,17 @@ mod tests {
         let t = ReportTarget::Message { channel: phoenix_api::models::Snowflake(1), message: phoenix_api::models::Snowflake(2) };
         assert!(matches!(reply(ActionRequest::ReportMenu(t), Vec::new()), Ok(ActionReply::ReportMenu(_))));
         assert!(matches!(reply(ActionRequest::Ignore { user: Id(1), ignored: true }, Vec::new()), Ok(ActionReply::Done)));
+    }
+
+    #[test]
+    fn created_threads_get_their_own_id() {
+        let from_msg = reply(ActionRequest::CreateThread { channel: Id(5), msg: Id(77), name: "t".into() }, Vec::new());
+        assert!(matches!(from_msg, Ok(ActionReply::Channel(Id(77)))));
+        let standalone = |n: &str| match reply(ActionRequest::CreateStandaloneThread { channel: Id(5), name: n.into(), private: false, announcement: false }, Vec::new()) {
+            Ok(ActionReply::Channel(id)) => id,
+            _ => panic!(),
+        };
+        let (a, b) = (standalone("a"), standalone("b"));
+        assert!(a != Id(5) && b != Id(5) && a != b);
     }
 }
