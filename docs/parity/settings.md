@@ -480,16 +480,16 @@ Note: the 2 Dec dump pass above (nav items 40 high, content at x 418) used the o
 
 The pass on Apparence or Voix & Vidéo logged one `PATCH /users/@me/settings-proto/1` (same as the 25/11 note above); do not reopen those pages over CDP.
 
-## Dump gaps fixed after the 2026-12-02 pass (not re-measured yet)
+## Dump gaps fixed after the 2026-12-02 pass (measured 2026-12-03, `parity-20261203-001005`, 344/494 OK vs 290/476)
 
-Gaps from `parity-20261202-224529`, fixed from the dumps; a fresh `compare_dumps.py` run on a new `automation_host` is still needed before any row becomes `✅ measured`.
+Gaps from `parity-20261202-224529`, fixed from the dumps; measured with int-bin `automation_host` of 2026-12-03 00:06. Server modals: create 0/6, join 0/6, unchanged.
 
 | gap | dump evidence | fix | status |
 |---|---|---|---|
-| text size slider row 128 vs 118 | 09 `baseSettingWrapper_4Z2WJy` p10 0, label block 42 + mb 8, slider 48 | `slider_row` py 10, slider box 52 | ⚠ fixed, to measure |
-| switch rows 720 wide at x 406 | `baseSettingWrapper_4Z2WJy` 696 at x 418 | `item_ex` drops the -12/+12 horizontal bleed | ⚠ fixed, to measure |
-| hardware acceleration row 98 vs 143 | 10: `warning_vb4RFD` (37) inside the row stack, gap 8 | banner rendered inside the switch row (`item_full`); comparator writes `ui.hwaccel = 0` when the dump shows the banner | ⚠ fixed, to measure |
-| headings 47 vs 56/79/114 | heading `stack_TWWX0S` pb 24, includes the lead text (gap 4, 19 tall) | `section_heading` (title + lead, pb 24, mb -9 to keep the 10px column gap) | ⚠ fixed, to measure; Billing country line and Appearance theme title still separate |
-| Billing offset 74/75 | 06c: one `paymentSourceRow_d3LvfJ` (42) + country | mock returns `PHX_MOCK_BILLING` PayPal sources; comparator counts the dump rows | ⚠ fixed, to measure |
-| buttons 2-3 px wide | `button_F7qvhY` sm: pad 11 + 0.67 border; md: pad 15 + 0.67 border | sm px 10.67, md px 14.67 | ⚠ fixed, to measure |
-| profile editor tiles 98 vs 100, theme tile missing | `tile_HhFoZE` 100x100, `gradient_Z2TFt5` | the 98 came from an int-bin without the border-box tag fix (87dc410b9); theme tile now tagged `pe-tile-theme`; 8 tile pairs in `dump_map.json` | ⚠ to measure |
+| text size slider row 128 vs 118 | 09 `baseSettingWrapper_4Z2WJy` p10 0, label block 42 + mb 8, slider 48 | `slider_row` py 10, slider box 52 | ✅ measured (118 = 118, parity-20261203-001005) |
+| switch rows 720 wide at x 406 | `baseSettingWrapper_4Z2WJy` 696 at x 418 | `item_ex` drops the -12/+12 horizontal bleed | ✅ measured (696 at x 418.5) |
+| hardware acceleration row 98 vs 143 | 10: `warning_vb4RFD` (37) inside the row stack, gap 8 | banner rendered inside the switch row (`item_full`); comparator writes `ui.hwaccel = 0` when the dump shows the banner | ✅ measured (144 vs 143) |
+| headings 47 vs 56/79/114 | heading `stack_TWWX0S` pb 24, includes the lead text (gap 4, 19 tall) | `section_heading` (title + lead, pb 24, mb -9 to keep the 10px column gap) | ✅ measured (56 = 56 on every page); Billing `heading-modes-de-paiement` still 56 vs 79 (country line separate), Appearance theme title separate |
+| Billing offset 74/75 | 06c: one `paymentSourceRow_d3LvfJ` (42) + country | mock returns `PHX_MOCK_BILLING` PayPal sources; comparator counts the dump rows | ✅ measured (06c 15/19, offset gone, Billing buttons OK) |
+| buttons 2-3 px wide | `button_F7qvhY` sm: pad 11 + 0.67 border; md: pad 15 + 0.67 border | sm px 10.67, md px 14.67 | ⚠ height 32/40 vs 31/39 (within 1, OK in 06c); `button-vs-mic-test` 124 vs 129 wide, `button-a11y-sample` x +7.5 |
+| profile editor tiles 98 vs 100, theme tile missing | `tile_HhFoZE` 100x100, `gradient_Z2TFt5` | the 98 came from an int-bin without the border-box tag fix (87dc410b9); theme tile now tagged `pe-tile-theme`; 8 tile pairs in `dump_map.json` | ⚠ theme tile ✅ 100x100; the 7 other tiles still 98 vs 100 (x/y +1) with the 00:06 int-bin, so the border-box gap is not in this binary or not fixed |
