@@ -1,7 +1,6 @@
 use gpui::{AnyElement, Context, Entity, IntoElement, SharedString, Window, prelude::*};
 use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::home::RelationshipKind;
-use phoenix_home_ui::state::NavState;
 use phoenix_model::{Channel, ChannelKind, Id};
 use phoenix_theme::{c, generated::idx, tok};
 use phoenix_ui_kit::{
@@ -18,8 +17,7 @@ use crate::state::{PendingFile, Tray};
 use crate::voice_msg_view::VoiceMsgHost;
 use crate::{app_launcher, autocomplete_state, composer_bars, slash_state, tk, voice_msg_view};
 
-pub trait ChatSlices {
-    fn nav(&self) -> &NavState;
+pub trait ChatSlices: phoenix_home_ui::slices::UiSlices {
     fn chat_mut(&mut self) -> &mut crate::state::ChatState;
     fn compose_mut(&mut self) -> &mut phoenix_backend::state::compose::ComposeState;
 }
@@ -122,7 +120,7 @@ fn attach_menu<H: ComposerHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEleme
     if attach_ok {
         items.push(menu.item(phoenix_i18n::t!("attach.upload"), "attach/file-up", |a, _, _, cx| a.prompt_attach(cx)));
     }
-    if attach_ok && !app.slash_composer().read(cx).value().trim().is_empty() {
+    if attach_ok && !app.composer().read(cx).value().trim().is_empty() {
         items.push(menu.item(phoenix_i18n::t!("attach.text_file"), "attach/file-up", |a, _, w, cx| a.cmp_upload_text_as_file(w, cx)));
     }
     if can_start_thread(app, ch) {
@@ -132,7 +130,7 @@ fn attach_menu<H: ComposerHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEleme
         items.push(menu.item(phoenix_i18n::t!("attach.poll"), "attach/poll", |_, ch, w, _cx| H::cmp_open_poll(ch, w)));
     }
     items.push(menu.item(phoenix_i18n::t!("attach.apps"), "apps", |a, _, w, cx| {
-        a.slash_composer().clone().update(cx, |s, cx| {
+        a.composer().clone().update(cx, |s, cx| {
             if s.value().is_empty() {
                 crate::rich_input::set_value_at_end(s, "/".into(), w, cx);
             }
@@ -200,7 +198,7 @@ fn blocked_dm_notice<H: ComposerHost>(app: &H, cx: &mut Context<H>) -> Option<An
 }
 
 fn render_text_area<H: ComposerHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> gpui::Div {
-    let area = app.slash_composer().clone();
+    let area = app.composer().clone();
     let placeholder_text = placeholder(app);
     let placeholder_empty = area.read(cx).value().is_empty();
     let (remaining, show_count) = char_count(app.backend().premium_tier2(), area.read(cx).value().chars().count() as i64);

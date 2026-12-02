@@ -9,10 +9,9 @@ use phoenix_modals_ui::{form::{Field, Form, FormHost}, forward::ForwardHost};
 use crate::{
     favorites::{ThreadSettings, apply_thread_prefs, thread_prefs, wire_type},
     favorites_view::FavoriteChannelsHost,
-    nav_access::NavAccess,
 };
 
-pub trait FavoritesHost: FavoriteChannelsHost + FormHost + ForwardHost + FriendsHost + NavAccess {
+pub trait FavoritesHost: FavoriteChannelsHost + FormHost + ForwardHost + FriendsHost {
     fn side_mut(&mut self) -> &mut SideState;
     fn seed_favorite_category(&mut self, id: Id, name: SharedString);
     fn open_channel_chat(&mut self, channel: Id, cx: &mut Context<Self>);
@@ -44,7 +43,7 @@ fn channel_type<H: FavoritesHost>(app: &H, id: Id) -> Option<u32> {
     if let Some(ch) = app.channel(id) {
         return Some(wire_type(ch, app.is_group_dm(id)));
     }
-    app.nav_ref().find_thread(id).map(|_| 11)
+    app.nav().find_thread(id).map(|_| 11)
 }
 
 fn known<H: FavoritesHost>(app: &H, id: u64) -> Known {
@@ -142,7 +141,7 @@ pub fn on_channel_opened<H: FavoritesHost>(app: &mut H, channel: Id) {
     if !app.side().favorites_view {
         return;
     }
-    let parent = app.nav_ref().thread_parent(channel);
+    let parent = app.nav().thread_parent(channel);
     if is_favorite(app, channel) || parent.is_some_and(|p| is_favorite(app, p)) {
         app.side_mut().favorites_last = Some(channel);
     } else {

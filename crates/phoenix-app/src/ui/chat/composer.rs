@@ -7,10 +7,6 @@ use super::state::Tray;
 use crate::{app::PhoenixApp, model::Id};
 
 impl ChatSlices for PhoenixApp {
-    fn nav(&self) -> &crate::ui::home::data::NavState {
-        &self.nav
-    }
-
     fn chat_mut(&mut self) -> &mut super::ChatState {
         &mut self.chat
     }
