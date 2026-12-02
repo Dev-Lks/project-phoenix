@@ -711,6 +711,16 @@ mod tests {
     }
 
     #[test]
+    fn development_version_is_newer_than_last_release() {
+        let v = |s: &str| SemVer::parse(s).unwrap();
+        assert!(v("0.1.0-beta.3.3") > v("0.1.0-beta.3.2"));
+        assert!(v("0.1.0-beta.3.2") > v("0.1.0-beta.3"));
+        assert!(SemVer::current() >= v("0.1.0-beta.3.3"));
+        let json = r#"[{"tag_name":"v0.1.0-beta.3.2","draft":false,"prerelease":true,"body":"","html_url":"https://example/b332","assets":[]}]"#;
+        assert!(parse_releases_json(json, &v("0.1.0-beta.3.3"), true, Platform::LinuxAppImage).is_none());
+    }
+
+    #[test]
     fn artifact_selection_matches_each_os() {
         let assets = vec![
             ReleaseAsset { name: "discord-phoenix-0.2.0-windows-x86_64.exe".into(), download_url: "u/win.exe".into(), size: 10 },

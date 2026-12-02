@@ -42,7 +42,7 @@ as a native application with the goals of:
 
 ## Status
 
-Public beta. The latest preview is [v0.1.0-beta.3.1](https://github.com/RoxasYTB/project-phoenix/releases); beta 4 will follow once 1:1 parity is complete. The code is being split into feature crates; the split changes nothing visible. Every screen is compared side by side with the official 2026 client
+Public beta. The latest preview is [v0.1.0-beta.3.2](https://github.com/RoxasYTB/project-phoenix/releases); beta 4 will follow once 1:1 parity is complete. The code is being split into feature crates; the split changes nothing visible. Every screen is compared side by side with the official 2026 client
 (same size, same zoom, same account) and measured values come from the client's own CSS. The parity
 tables in [`docs/parity/`](docs/parity) track about 1,950 checked items.
 
@@ -151,7 +151,7 @@ red broken, grey missing.
 > <strong><ins>WORK IN PROGRESS. THESE SCREENSHOTS SHOW A DEVELOPMENT PREVIEW.</ins></strong>
 
 Discord Phoenix rendered these views with demo data. The images were published on 2026-11-28.
-The repository version is `0.1.0-beta.3` as of 2026-11-28 (`c937033e`).
+The development version on `main` is `0.1.0-beta.3.3` (2026-12-02).
 The media commits record the publication date. The exact capture date and build revision were not recorded.
 
 <p align="center">
