@@ -1,4 +1,5 @@
 use super::*;
+use phoenix_backend::reducers::events as ev;
 
 impl PhoenixApp {
     pub fn handle_event(&mut self, ev: AppEvent, cx: &mut Context<Self>) {
@@ -11,8 +12,7 @@ impl PhoenixApp {
             }
             AppEvent::MessageCreate(m) => {
                 ui::call_toasts::on_message(self, &m, cx);
-                let me = self.me.id.0;
-                let pings = m.mention_everyone || m.content.contains(&format!("<@{me}>")) || m.content.contains(&format!("<@!{me}>"));
+                let pings = ev::pings_me(&m, self.me.id);
                 let mention = (m.author != self.me.id && self.sel.channel != Some(m.channel) && !self.nav.is_blocked(m.author)).then_some((m.channel, pings));
                 self.append_message(m, cx);
                 if let Some((channel, true)) = mention.filter(|_| ui::a11y::on()) {
@@ -49,13 +49,7 @@ impl PhoenixApp {
             }
             AppEvent::TypingStart { channel, user, nick } => {
                 if user != self.me.id {
-                    match nick {
-                        Some(n) => { self.composing.typing_nicks.insert((channel, user), n); }
-                        None => { self.composing.typing_nicks.remove(&(channel, user)); }
-                    }
-                    let list = self.composing.typing.entry(channel).or_default();
-                    list.retain(|(u, _)| *u != user);
-                    list.push((user, Instant::now()));
+                    ev::typing_start(&mut self.composing, channel, user, nick, Instant::now());
                     self.update_typing_label();
                 }
             }
@@ -67,12 +61,7 @@ impl PhoenixApp {
                 }
                 changed |= self.people.on_presence(user, presence);
                 changed |= self.presences.insert(user, presence) != Some(presence);
-                for ms in self.members.values_mut() {
-                    for m in ms.iter_mut().filter(|m| m.user == user && m.presence != presence) {
-                        m.presence = presence;
-                        changed = true;
-                    }
-                }
+                changed |= ev::member_presence(&mut self.members, user, presence);
                 if !changed {
                     return;
                 }
@@ -87,17 +76,12 @@ impl PhoenixApp {
                 }
             }
             AppEvent::ChannelUnread { channel, unread, mentions } => {
-                if let Some(c) = self.channels.get_mut(&channel) {
-                    c.unread = unread;
-                    c.mentions = mentions;
-                }
+                ev::channel_unread(&mut self.channels, channel, unread, mentions);
                 self.rebuild_sidebar();
             }
             AppEvent::VoiceFlags { user, flags } => crate::ui::voice_panel::set_flags(user, flags),
             AppEvent::GuildVoiceReset(guild) => {
-                for ch in self.channels.values_mut().filter(|c| c.guild == Some(guild)) {
-                    ch.voice_users.retain(|u| crate::voice::roster::is_net(*u));
-                }
+                ev::voice_reset(&mut self.channels, guild, crate::voice::roster::is_net);
                 if self.sel.guild == Some(guild) {
                     self.rebuild_sidebar();
                 }
@@ -143,10 +127,7 @@ impl PhoenixApp {
                 }
             }
             AppEvent::Users(users) => {
-                let fresh: Vec<u64> = users.iter().filter(|u| !self.users.contains_key(&u.id)).map(|u| u.id.0).collect();
-                for u in users {
-                    self.users.insert(u.id, u);
-                }
+                let fresh = ev::merge_users(&mut self.users, users);
                 self.rerender_mentions_of(&fresh);
             }
             AppEvent::GuildChannels { guild, channels } => {
@@ -167,19 +148,12 @@ impl PhoenixApp {
                 self.inbox_mutes_changed(cx);
             }
             AppEvent::GuildUnread { guild, unread, mentions } => {
-                if let Some(g) = self.guilds.iter_mut().find(|g| g.id == guild) {
-                    g.unread = unread;
-                    g.mentions = mentions;
-                }
+                ev::guild_unread(&mut self.guilds, guild, unread, mentions);
             }
             AppEvent::GuildCreate { guild, channels, roles } => {
                 let gid = guild.id;
-                match self.guilds.iter_mut().find(|g| g.id == gid) {
-                    Some(g) => *g = guild,
-                    None => {
-                        self.guilds.insert(0, guild);
-                        self.lists.guild_list.reset(self.guilds.len() + 5);
-                    }
+                if ev::upsert_guild(&mut self.guilds, guild) {
+                    self.lists.guild_list.reset(self.guilds.len() + 5);
                 }
                 self.roles.insert(gid, roles);
                 crate::app::members::roles_changed();
@@ -202,28 +176,17 @@ impl PhoenixApp {
                 }
             }
             AppEvent::DmUpsert(ch) => {
-                let id = ch.id;
-                if ch.guild.is_some() || self.channels.get(&id).is_some_and(|existing| existing.guild.is_some()) {
-                    return;
-                }
-                let keep_unread = self.sel.channel == Some(id);
-                let mut ch = ch;
-                if keep_unread {
-                    ch.unread = false;
-                    ch.mentions = 0;
-                }
-                self.channels.insert(id, ch);
+                let selected = self.sel.channel == Some(ch.id);
+                let Some(id) = ev::dm_upsert(&mut self.channels, ch, selected) else { return };
                 self.place_dm(id);
                 if self.sel.guild.is_none() {
                     self.rebuild_sidebar();
                 }
             }
             AppEvent::DmDelete(id) => {
-                if self.channels.get(&id).is_some_and(|channel| channel.guild.is_some()) {
+                if !ev::dm_delete(&mut self.channels, &mut self.dms, id) {
                     return;
                 }
-                self.dms.retain(|d| *d != id);
-                self.channels.remove(&id);
                 if self.sel.guild.is_none() {
                     self.rebuild_sidebar();
                 }

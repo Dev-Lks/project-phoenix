@@ -4,3 +4,4 @@ pub mod members;
 pub mod parse;
 pub mod pins;
 pub mod unread;
+pub mod events;
