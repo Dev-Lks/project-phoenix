@@ -19,3 +19,5 @@ Has unit tests next to the code. Builds and tests go through the integrator (`ph
 ## Owner zone
 
 Modals. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+
+`ModalsHost` extends `phoenix_actions::ActionHost`: `admin`, `admin_toast`, `developer_mode` and `guild_tag` come from there or from default methods, so the app only implements what needs its own state.

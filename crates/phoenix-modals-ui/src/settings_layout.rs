@@ -199,7 +199,7 @@ fn overlay_ex<H: ModalsHost>(
             SideItem::Item { label, index, danger, icon, external } => side_item(n, label, index, danger, icon, external, index == selected, pick.clone(), cx),
         });
     }
-    let narrow = is_narrow(H::viewport_w_css());
+    let narrow = is_narrow(phoenix_ui_kit::viewport::viewport_w_css());
     let column = |body: Option<AnyElement>| {
         div()
             .when(!narrow, |d| d.flex_grow(1.).flex_shrink(1.).min_w(z(460.)).when(!wide, |d| d.max_w(z(740.))))

@@ -1,5 +1,6 @@
 use gpui::{AnyElement, Context, SharedString, Window};
-use phoenix_api::{models::Snowflake, rest::guild_manage::AdminCall};
+use phoenix_api::models::Snowflake;
+use phoenix_backend::backend::Backend;
 use phoenix_host::AppHost;
 use phoenix_model::{Id, Member, Role};
 use serde_json::Value;
@@ -17,7 +18,7 @@ pub enum Field {
     VoiceStatus,
 }
 
-pub trait ModalsHost: AppHost {
+pub trait ModalsHost: AppHost + phoenix_actions::ActionHost {
     fn roles(&self, guild: Id) -> Option<&[Role]>;
     fn members(&self, guild: Id) -> Option<&[Member]>;
     fn guild_channels(&self, guild: Id) -> Option<&[Id]>;
@@ -33,7 +34,9 @@ pub trait ModalsHost: AppHost {
     fn markdown_md(&self, text: &str) -> AnyElement;
     fn mention_resolver(&self) -> Box<dyn phoenix_text::markdown::MentionResolver + '_>;
     fn all_roles(&self) -> Vec<&Role>;
-    fn developer_mode(&self) -> bool;
+    fn developer_mode(&self) -> bool {
+        self.synced().developer_mode
+    }
     fn view_as(&mut self, guild: Id, role: Id, cx: &mut Context<Self>);
     fn open_role_icon_picker(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn blocked_write(&mut self, write: phoenix_backend::guard::GuardedWrite, cx: &mut Context<Self>);
@@ -47,12 +50,13 @@ pub trait ModalsHost: AppHost {
     fn enter_voice_channel(&mut self, channel: Id, cx: &mut Context<Self>);
     fn channel_kind_icon(kind: phoenix_model::ChannelKind) -> phoenix_ui_kit::icon::Icon;
     fn group_avatar(&self, channel: Id, size: f32, ring: gpui::Hsla) -> AnyElement;
-    fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)>;
+    fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)> {
+        let b = &**self.backend();
+        let has_tags = <Self::Backend as Backend>::guild_features(b, guild).iter().any(|f| f == "GUILD_TAGS");
+        has_tags.then(|| <Self::Backend as Backend>::guild_tag(b, guild)).flatten()
+    }
     fn open_profile_settings(&mut self, cx: &mut Context<Self>);
     fn confirm_block(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_emoji_field(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>);
-    fn viewport_w_css() -> f32;
-    fn admin(&mut self, call: AdminCall, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<Value, String>, &mut Context<Self>) + 'static);
-    fn admin_toast(&mut self, call: AdminCall, ok: Option<SharedString>, cx: &mut Context<Self>);
     fn set_guild_privacy(&mut self, guild: Id, key: &'static str, restricted: bool, current: Value, cx: &mut Context<Self>);
 }

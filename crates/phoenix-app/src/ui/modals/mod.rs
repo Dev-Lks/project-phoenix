@@ -358,7 +358,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     })
 }
 
-
 static SERVER_SETTINGS_HOOKS: phoenix_modals_ui::server_settings::hooks::Hooks = phoenix_modals_ui::server_settings::hooks::Hooks {
     user_menu: crate::ui::user_menu::open,
     close_modal: crate::actions::close_modal,
@@ -461,10 +460,6 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         self.roles.values().flatten().collect()
     }
 
-    fn developer_mode(&self) -> bool {
-        self.prefs.synced.developer_mode
-    }
-
     fn view_as(&mut self, guild: Id, role: Id, cx: &mut Context<Self>) {
         crate::ui::view_as::start(self, guild, role, cx);
     }
@@ -504,11 +499,6 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         PhoenixApp::confirm_block(self, user, cx);
     }
 
-    fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)> {
-        let has_tags = self.backend.guild_features(guild).iter().any(|f| f == "GUILD_TAGS");
-        has_tags.then(|| self.backend.guild_tag(guild)).flatten()
-    }
-
     fn open_profile_settings(&mut self, cx: &mut Context<Self>) {
         PhoenixApp::open_profile_settings(self, cx);
     }
@@ -541,18 +531,6 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
 
     fn open_emoji_field(&mut self, field: phoenix_modals_ui::host::Field, window: &mut Window, cx: &mut Context<Self>) {
         crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::Field(field), window, cx);
-    }
-
-    fn viewport_w_css() -> f32 {
-        crate::ui::title_bar::viewport_w_css()
-    }
-
-    fn admin(&mut self, call: phoenix_api::rest::guild_manage::AdminCall, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<serde_json::Value, String>, &mut Context<Self>) + 'static) {
-        PhoenixApp::admin(self, call, cx, done);
-    }
-
-    fn admin_toast(&mut self, call: phoenix_api::rest::guild_manage::AdminCall, ok: Option<SharedString>, cx: &mut Context<Self>) {
-        PhoenixApp::admin_toast(self, call, ok, cx);
     }
 
     fn set_guild_privacy(&mut self, guild: Id, key: &'static str, restricted: bool, current: serde_json::Value, cx: &mut Context<Self>) {
