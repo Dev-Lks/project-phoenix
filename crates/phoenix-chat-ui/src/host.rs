@@ -2,7 +2,6 @@ use std::ops::Range;
 
 use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, Pixels, Point, SharedString, TextRun, Window};
 use phoenix_api::rest::frecency::NewFavoriteGif;
-use phoenix_backend::state::lists::ListsSlice;
 use phoenix_host::AppHost;
 use phoenix_media::StickerFormat;
 use phoenix_model::{Attachment, Id};
@@ -57,8 +56,7 @@ pub trait ChatHost: AppHost + crate::mosaic::MosaicHost {
     fn gif_favorite(id: SharedString, gif: NewFavoriteGif, group: SharedString, cx: &App) -> gpui::Stateful<gpui::Div>;
 }
 
-pub trait UnreadBarHost: AppHost + phoenix_host::SharedHost {
-    fn lists(&self) -> &ListsSlice;
+pub trait UnreadBarHost: AppHost + phoenix_host::SharedHost + phoenix_backend::state::Slices {
     fn hides_muted(&self, guild: Id) -> bool;
     fn guild_channel_ids(&self, guild: Id) -> &[Id];
 }

@@ -1,10 +1,9 @@
 use gpui::{App, Context, Pixels, Point, SharedString, Window};
-use phoenix_model::{Guild, Id, SoundboardSound};
+use phoenix_model::{Id, SoundboardSound};
 
 use crate::state::Pickers;
 
-pub trait PickersHost: phoenix_backend::state::Slices + Sized + 'static {
-    fn sb_guilds(&self) -> &[Guild];
+pub trait PickersHost: phoenix_host::AppHost + phoenix_backend::state::Slices + Sized + 'static {
     fn sb_voice_guild(&self) -> Option<Id>;
     fn sb_nitro(&self) -> bool;
     fn sb_disabled_reason(&self) -> Option<SharedString>;

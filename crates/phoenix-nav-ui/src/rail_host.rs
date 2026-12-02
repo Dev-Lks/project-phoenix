@@ -4,7 +4,6 @@ use phoenix_host::AppHost;
 use phoenix_model::Id;
 
 use crate::{
-    nav_access::NavAccess,
     rail::{GuildTooltipState, MediaState},
     rail_dnd::{RailDrop, RailNode},
 };
@@ -24,7 +23,7 @@ pub enum RailMenu {
     Thread(Id),
 }
 
-pub trait RailHost: AppHost + NavAccess + phoenix_host::SharedHost {
+pub trait RailHost: AppHost + phoenix_home_ui::slices::UiSlices + phoenix_host::SharedHost {
     fn rail_entries(&self) -> Vec<RailEntry>;
     fn guild_media(&self, guild: Id) -> MediaState;
     fn folder_media(&self, guilds: &[Id]) -> MediaState;
@@ -35,7 +34,7 @@ pub trait RailHost: AppHost + NavAccess + phoenix_host::SharedHost {
         self.backend().guild_features(guild)
     }
     fn home_pending(&self) -> u32 {
-        self.nav_ref().pending_requests() + self.nav_ref().message_requests.len() as u32
+        self.nav().pending_requests() + self.nav().message_requests.len() as u32
     }
     fn home_label(&self) -> SharedString;
     fn home_click(&mut self, cx: &mut Context<Self>);
@@ -48,25 +47,25 @@ pub trait RailHost: AppHost + NavAccess + phoenix_host::SharedHost {
     fn open_join_server(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn drop_on_rail(&mut self, src: RailNode, at: Option<RailDrop>, cx: &mut Context<Self>);
     fn guild_banner(&self, guild: Id) -> Option<String> {
-        self.nav_ref().banners.get(&guild).cloned()
+        self.nav().banners.get(&guild).cloned()
     }
     fn sidebar_scrolled(&self) -> f32;
     fn guild_menu_open(&self) -> bool {
-        self.nav_ref().guild_menu
+        self.nav().guild_menu
     }
     fn toggle_guild_menu(&mut self, _: &mut Context<Self>) {
-        let nav = self.nav_ref_mut();
+        let nav = self.nav_mut();
         nav.guild_menu = !nav.guild_menu;
     }
     fn open_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn home_view(&self) -> phoenix_home_ui::state::HomeView {
-        self.nav_ref().home
+        self.nav().home
     }
     fn message_request_count(&self) -> u32 {
-        self.nav_ref().message_requests.len() as u32
+        self.nav().message_requests.len() as u32
     }
     fn pending_friend_requests(&self) -> u32 {
-        self.nav_ref().pending_requests()
+        self.nav().pending_requests()
     }
     fn premium_tier2(&self) -> bool {
         self.backend().premium_tier2()
@@ -78,7 +77,7 @@ pub trait RailHost: AppHost + NavAccess + phoenix_host::SharedHost {
     fn dm_more_open() -> bool;
     fn open_dm_more(pos: Point<Pixels>, window: &mut Window);
     fn nav_thread(&self, id: Id) -> Option<&phoenix_model::Channel> {
-        self.nav_ref().find_thread(id)
+        self.nav().find_thread(id)
     }
     fn thread_unread(&self, id: Id) -> (bool, u32);
     fn toggle_category(&mut self, id: Id, cx: &mut Context<Self>);

@@ -18,40 +18,40 @@ use crate::{
 };
 
 pub fn render<H: FriendsHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) -> impl IntoElement {
-    if app.home_nav().home == HomeView::MessageRequests {
+    if app.nav().home == HomeView::MessageRequests {
         return crate::requests::view::render(app, cx);
     }
-    if app.home_nav().friends_tab == FriendsTab::AddFriend && app.home_nav().add_friend_input.is_none() {
+    if app.nav().friends_tab == FriendsTab::AddFriend && app.nav().add_friend_input.is_none() {
         ensure_add_input(app, window, cx);
     }
-    if app.home_nav().friends_search.is_none() {
+    if app.nav().friends_search.is_none() {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("search.placeholder")));
         let sub = cx.subscribe_in(&input, window, |_: &mut H, _, ev: &InputEvent, _w, cx| {
             if let InputEvent::Change = ev {
                 cx.notify();
             }
         });
-        app.home_nav_mut().subs.push(sub);
-        app.home_nav_mut().friends_search = Some(input);
+        app.nav_mut().subs.push(sub);
+        app.nav_mut().friends_search = Some(input);
     }
-    if let Some(i) = app.home_nav().friends_search.clone() {
+    if let Some(i) = app.nav().friends_search.clone() {
         H::keep_placeholder(&i, "search.placeholder", window, cx);
     }
-    if let Some(i) = app.home_nav().add_friend_input.clone() {
+    if let Some(i) = app.nav().add_friend_input.clone() {
         H::keep_placeholder(&i, "friends.add_placeholder", window, cx);
-        if app.home_nav().add_friend_reset {
+        if app.nav().add_friend_reset {
             i.update(cx, |s, cx| {
                 s.set_value("", window, cx);
                 s.focus(window, cx);
             });
         }
     }
-    if let Some(n) = app.home_nav().add_friend_note.clone()
-        && std::mem::take(&mut app.home_nav_mut().add_friend_reset)
+    if let Some(n) = app.nav().add_friend_note.clone()
+        && std::mem::take(&mut app.nav_mut().add_friend_reset)
     {
         n.update(cx, |s, cx| s.set_value("", window, cx));
     }
-    let body: AnyElement = match app.home_nav().friends_tab {
+    let body: AnyElement = match app.nav().friends_tab {
         FriendsTab::AddFriend => add_friend(app, window, cx).into_any_element(),
         tab => list(app, tab, cx).into_any_element(),
     };
@@ -81,7 +81,7 @@ fn ensure_add_input<H: FriendsHost>(app: &mut H, window: &mut Window, cx: &mut C
     let last = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
     let sub = cx.subscribe_in(&input, window, move |this: &mut H, st, ev: &InputEvent, window, cx| match ev {
         InputEvent::PressEnter { .. } => {
-            if this.home_nav().add_friend.can_send {
+            if this.nav().add_friend.can_send {
                 send_request(this, cx);
             }
         }
@@ -97,15 +97,15 @@ fn ensure_add_input<H: FriendsHost>(app: &mut H, window: &mut Window, cx: &mut C
                 }
                 None => now,
             };
-            this.home_nav_mut().add_friend.on_change(&now);
-            this.home_nav_mut().add_friend_success_tag = None;
+            this.nav_mut().add_friend.on_change(&now);
+            this.nav_mut().add_friend_success_tag = None;
             *last.borrow_mut() = now;
             cx.notify();
         }
         _ => {}
     });
-    app.home_nav_mut().subs.push(sub);
-    app.home_nav_mut().add_friend_input = Some(input);
+    app.nav_mut().subs.push(sub);
+    app.nav_mut().add_friend_input = Some(input);
     let note = cx.new(|cx| {
         gpui_component::input::TextareaState::new(window, cx).auto_grow(2, 2).placeholder(phoenix_i18n::t!("friends.add_note_placeholder"))
     });
@@ -127,22 +127,22 @@ fn ensure_add_input<H: FriendsHost>(app: &mut H, window: &mut Window, cx: &mut C
         *last.borrow_mut() = next;
         cx.notify();
     });
-    app.home_nav_mut().subs.push(sub);
-    app.home_nav_mut().add_friend_note = Some(note);
+    app.nav_mut().subs.push(sub);
+    app.nav_mut().add_friend_note = Some(note);
 }
 
 fn send_request<H: FriendsHost>(app: &mut H, cx: &mut Context<H>) {
     use crate::add_friend as af;
-    let Some(input) = app.home_nav().add_friend_input.clone() else { return };
+    let Some(input) = app.nav().add_friend_input.clone() else { return };
     let tag = af::normalize(&input.read(cx).value());
-    let raw_note = app.home_nav().add_friend_note.as_ref().map(|n| n.read(cx).value().to_string()).unwrap_or_default();
+    let raw_note = app.nav().add_friend_note.as_ref().map(|n| n.read(cx).value().to_string()).unwrap_or_default();
     if !af::valid(&tag) {
-        app.home_nav_mut().add_friend.on_error(phoenix_i18n::t!("friends.request_failed"));
+        app.nav_mut().add_friend.on_error(phoenix_i18n::t!("friends.request_failed"));
         cx.notify();
         return;
     }
     if af::note_too_long(&raw_note) {
-        app.home_nav_mut().add_friend.on_error(phoenix_i18n::t!("friends.err_note"));
+        app.nav_mut().add_friend.on_error(phoenix_i18n::t!("friends.err_note"));
         cx.notify();
         return;
     }
@@ -150,16 +150,16 @@ fn send_request<H: FriendsHost>(app: &mut H, cx: &mut Context<H>) {
     app.nav_request(NavRequest::Relationship { user: Id(0), action: RelAction::AddByTag { tag: tag.clone(), note } }, cx, move |this, res, _cx| {
         match res {
             Ok(_) => {
-                this.home_nav_mut().add_friend.on_success(&tag);
-                this.home_nav_mut().add_friend_success_tag = Some(tag.clone().into());
-                this.home_nav_mut().add_friend_reset = true;
+                this.nav_mut().add_friend.on_success(&tag);
+                this.nav_mut().add_friend_success_tag = Some(tag.clone().into());
+                this.nav_mut().add_friend_reset = true;
             }
             Err(e) => {
                 let f = af::Failure::decode(&e.0).unwrap_or(af::Failure { status: 0, code: None, note_rejected: false });
                 if let Some(d) = af::dialog(&f, &tag) {
                     open_failure_dialog::<H>(d);
                 }
-                this.home_nav_mut().add_friend.on_error(af::inline_error(&f, &tag));
+                this.nav_mut().add_friend.on_error(af::inline_error(&f, &tag));
             }
         }
     });
@@ -176,10 +176,10 @@ fn open_failure_dialog<H: FriendsHost>(d: crate::add_friend::Dialog) {
 }
 
 fn header<H: FriendsHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
-    let pending = app.home_nav().pending_requests();
-    let friends = app.home_nav().count(RelationshipKind::Friend);
-    let online = app.home_nav().relationships.iter().any(|r| r.kind == RelationshipKind::Friend && app.presence_of(r.user) != Presence::Offline);
-    let has_pending = app.home_nav().count(RelationshipKind::Incoming) + app.home_nav().count(RelationshipKind::Outgoing) > 0;
+    let pending = app.nav().pending_requests();
+    let friends = app.nav().count(RelationshipKind::Friend);
+    let online = app.nav().relationships.iter().any(|r| r.kind == RelationshipKind::Friend && app.presence_of(r.user) != Presence::Offline);
+    let has_pending = app.nav().count(RelationshipKind::Incoming) + app.nav().count(RelationshipKind::Outgoing) > 0;
     let pill = || {
         div()
             .mx(z(8.))
@@ -195,7 +195,7 @@ fn header<H: FriendsHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
             .line_height(z(20.))
     };
     let tab = |id: &'static str, label: SharedString, t: FriendsTab, cx: &mut Context<H>| {
-        let sel = app.home_nav().friends_tab == t;
+        let sel = app.nav().friends_tab == t;
         pill()
             .id(id)
             .text_color(c(tok(if sel { idx::TEXT_STRONG } else { idx::TEXT_SUBTLE })))
@@ -205,13 +205,13 @@ fn header<H: FriendsHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
                     .active(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG))).text_color(c(tok(idx::TEXT_STRONG))))
             })
             .on_click(cx.listener(move |a, _, _, cx| {
-                a.home_nav_mut().friends_tab = t;
+                a.nav_mut().friends_tab = t;
                 cx.notify();
             }))
             .child(label)
             .when(t == FriendsTab::Pending && pending > 0, |d| d.child(badge(pending)))
     };
-    let add_sel = app.home_nav().friends_tab == FriendsTab::AddFriend;
+    let add_sel = app.nav().friends_tab == FriendsTab::AddFriend;
     div()
         .h(px(m::HEADER_H))
         .flex_none()
@@ -247,7 +247,7 @@ fn header<H: FriendsHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
                         .active(|s| s.bg(c(tok(idx::CONTROL_PRIMARY_BACKGROUND_ACTIVE))))
                 })
                 .on_click(cx.listener(|a, _, _, cx| {
-                    a.home_nav_mut().friends_tab = FriendsTab::AddFriend;
+                    a.nav_mut().friends_tab = FriendsTab::AddFriend;
                     cx.notify();
                 }))
                 .child(phoenix_i18n::t!("friends.add_tab")),
@@ -283,7 +283,7 @@ fn header<H: FriendsHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
 
 fn visible<H: FriendsHost>(app: &H, tab: FriendsTab) -> Vec<Relationship> {
     let mut v: Vec<Relationship> = app
-        .home_nav()
+        .nav()
         .relationships
         .iter()
         .filter(|r| app.known_user(r.user).is_some() && in_tab(r, tab, app.presence_of(r.user) != Presence::Offline))
@@ -304,13 +304,13 @@ fn visible<H: FriendsHost>(app: &H, tab: FriendsTab) -> Vec<Relationship> {
 }
 
 fn list<H: FriendsHost>(app: &H, tab: FriendsTab, cx: &mut Context<H>) -> impl IntoElement {
-    let q = app.home_nav().friends_search.as_ref().map(|i| i.read(cx).value().to_lowercase()).unwrap_or_default();
+    let q = app.nav().friends_search.as_ref().map(|i| i.read(cx).value().to_lowercase()).unwrap_or_default();
     let rows: Vec<Relationship> = visible(app, tab)
         .into_iter()
         .filter(|r| app.known_user(r.user).is_some_and(|u| matches_query(r, &u.name, Some(u.display_name.as_ref()), &q)))
         .collect();
     let others = tab == FriendsTab::Pending
-        && app.home_nav().relationships.iter().any(|r| r.kind == RelationshipKind::Incoming && (r.spam || r.ignored));
+        && app.nav().relationships.iter().any(|r| r.kind == RelationshipKind::Incoming && (r.spam || r.ignored));
     let search = div()
         .flex_none()
         .mt(z(12.))
@@ -327,7 +327,7 @@ fn list<H: FriendsHost>(app: &H, tab: FriendsTab, cx: &mut Context<H>) -> impl I
         .flex()
         .items_center()
         .child(div().size(z(30.)).flex().items_center().justify_center().child(icon(Icon::Search, 16. * phoenix_theme::zoom(), c(Palette::TEXT_MUTED))))
-        .when_some(app.home_nav().friends_search.clone(), |d, i| {
+        .when_some(app.nav().friends_search.clone(), |d, i| {
             d.child(div().flex_1().child(Input::new(&i).appearance(false).bordered(false).pl(z(0.)).text_size(z(16.)).line_height(z(20.))))
         });
     if rows.is_empty() && q.is_empty() {
@@ -437,7 +437,7 @@ fn empty_state<H: FriendsHost>(tab: FriendsTab, others: bool, cx: &mut Context<H
             phoenix_ui_kit::controls::button("friends-empty-add", phoenix_i18n::t!("friends.add_tab"), phoenix_ui_kit::controls::BtnKind::Primary)
                 .mt(z(20.))
                 .on_click(cx.listener(|a, _, _, cx| {
-                    a.home_nav_mut().friends_tab = FriendsTab::AddFriend;
+                    a.nav_mut().friends_tab = FriendsTab::AddFriend;
                     cx.notify();
                 }))
                 .into_any_element(),
@@ -490,7 +490,7 @@ fn friend_row<H: FriendsHost>(app: &H, r: &Relationship, cx: &mut Context<H>) ->
         RelationshipKind::Incoming | RelationshipKind::Outgoing => username.clone(),
         RelationshipKind::Blocked => phoenix_i18n::t!("friends.blocked"),
         RelationshipKind::Friend if r.ignored => phoenix_i18n::t!("friends.ignored"),
-        RelationshipKind::Friend => app.home_nav().activities.get(&user).cloned().unwrap_or_else(|| {
+        RelationshipKind::Friend => app.nav().activities.get(&user).cloned().unwrap_or_else(|| {
             match p {
                 Presence::Online => phoenix_i18n::t!("status.online"),
                 Presence::Idle => phoenix_i18n::t!("status.idle"),
@@ -542,7 +542,7 @@ fn friend_row<H: FriendsHost>(app: &H, r: &Relationship, cx: &mut Context<H>) ->
             );
         }
     }
-    let revealed = app.home_nav().revealed_notes.contains(&user);
+    let revealed = app.nav().revealed_notes.contains(&user);
     let note_line: Option<AnyElement> = r.note.clone().filter(|_| pending && app.synced().flag("fr-msg")).map(|note| {
         if r.kind == RelationshipKind::Incoming && !revealed {
             div()
@@ -558,7 +558,7 @@ fn friend_row<H: FriendsHost>(app: &H, r: &Relationship, cx: &mut Context<H>) ->
                 .hover(|s| s.underline())
                 .on_click(cx.listener(move |a, _, _, cx| {
                     cx.stop_propagation();
-                    a.home_nav_mut().revealed_notes.insert(user);
+                    a.nav_mut().revealed_notes.insert(user);
                     cx.notify();
                 }))
                 .child(gpui::svg().path(phoenix_theme::icons::path("chat/eye")).size(z(16.)).text_color(c(tok(idx::TEXT_BRAND))))
@@ -707,9 +707,9 @@ fn friend_activity<H: FriendsHost>(app: &H, user: Id, kind: RelationshipKind) ->
 
 fn add_friend<H: FriendsHost>(app: &H, window: &Window, cx: &mut Context<H>) -> impl IntoElement {
     use crate::add_friend::NOTE_MAX;
-    let input = app.home_nav().add_friend_input.clone();
-    let note = app.home_nav().add_friend_note.clone();
-    let form = app.home_nav().add_friend.clone();
+    let input = app.nav().add_friend_input.clone();
+    let note = app.nav().add_friend_note.clone();
+    let form = app.nav().add_friend.clone();
     let note_len: usize = note.as_ref().map(|n| n.read(cx).value().chars().map(char::len_utf16).sum()).unwrap_or(0);
     let focused = input.as_ref().is_some_and(|i| i.read(cx).focus_handle(cx).contains_focused(window, cx))
         || note.as_ref().is_some_and(|n| n.read(cx).focus_handle(cx).contains_focused(window, cx));
@@ -731,7 +731,7 @@ fn add_friend<H: FriendsHost>(app: &H, window: &Window, cx: &mut Context<H>) -> 
         .line_height(z(18.))
         .when(!can_send, |b| b.opacity(0.5).cursor_default())
         .on_click(cx.listener(move |a, _, _, cx| {
-            if a.home_nav().add_friend.can_send {
+            if a.nav().add_friend.can_send {
                 send_request(a, cx);
             }
         }));
@@ -739,7 +739,7 @@ fn add_friend<H: FriendsHost>(app: &H, window: &Window, cx: &mut Context<H>) -> 
     let message: AnyElement = match (&form.error, &form.success) {
         (Some(e), _) => status_line(div().text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child(e.clone()).into_any_element()).into_any_element(),
         (None, Some(ok)) => {
-            let tag = app.home_nav().add_friend_success_tag.clone().unwrap_or_default();
+            let tag = app.nav().add_friend_success_tag.clone().unwrap_or_default();
             let text = gpui::StyledText::new(ok.clone()).with_highlights(
                 ok.find(tag.as_ref())
                     .filter(|_| !tag.is_empty())

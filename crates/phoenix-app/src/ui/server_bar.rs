@@ -13,10 +13,6 @@ pub use phoenix_nav_ui::rail_model::*;
 pub use phoenix_nav_ui::rail_view::render;
 
 impl RailSource for PhoenixApp {
-    fn nav_state(&self) -> &crate::ui::home::data::NavState {
-        &self.nav
-    }
-
     fn guild_channel_ids(&self, guild: Id) -> Option<&[Id]> {
         self.guild_channels.get(&guild).map(Vec::as_slice)
     }

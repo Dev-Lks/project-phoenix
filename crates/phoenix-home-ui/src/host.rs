@@ -5,7 +5,7 @@ use phoenix_model::{ChannelKind, Id, User};
 use phoenix_ui_kit::icon::Icon;
 use phoenix_host::AppHost;
 
-use crate::{nitro::model::Cta, state::{NavState, Overlay}};
+use crate::{nitro::model::Cta, state::Overlay};
 
 pub trait HomeHost: AppHost {
     fn run_nitro_cta(&mut self, cta: Cta, cx: &mut Context<Self>);
@@ -17,9 +17,7 @@ pub trait HomeHost: AppHost {
     fn gifv(key: SharedString, src: SharedString, plays: bool, cx: &App) -> AnyElement;
 }
 
-pub trait FriendsHost: AppHost + phoenix_host::SharedHost {
-    fn home_nav(&self) -> &NavState;
-    fn home_nav_mut(&mut self) -> &mut NavState;
+pub trait FriendsHost: AppHost + phoenix_host::SharedHost + crate::slices::UiSlices {
     fn nav_request(
         &mut self,
         req: NavRequest,

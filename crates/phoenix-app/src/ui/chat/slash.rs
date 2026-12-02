@@ -1,8 +1,7 @@
 pub use phoenix_chat_ui::slash::{app_icon, name_query, next_nonce, nsfw_commands_allowed, popup, type_hint};
 pub use phoenix_chat_ui::slash_state::{SlashHost, SlashUi, autocomplete_failed, autocomplete_result, cached_commands, command_active, ensure_loaded, message_commands, on_key, render, submit, user_commands};
 
-use gpui::{Context, Entity, SharedString, Window};
-use gpui_component::input::TextareaState;
+use gpui::{Context, SharedString, Window};
 use serde_json::Value;
 
 use crate::{
@@ -47,11 +46,7 @@ pub fn builtins(app: &PhoenixApp) -> Vec<SlashCommand> {
     builtin::list(&builtin::context(app, ch))
 }
 
-impl SlashHost for PhoenixApp {
-    fn slash_composer(&self) -> &Entity<TextareaState> {
-        &self.composer
-    }
-    fn slash_legacy(&self) -> bool {
+impl SlashHost for PhoenixApp {    fn slash_legacy(&self) -> bool {
         super::rich_input::legacy(self)
     }
     fn slash_allow_nsfw(&self, ch: Id) -> bool {

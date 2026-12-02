@@ -42,7 +42,7 @@ impl ChannelMessages {
     }
 }
 
-pub trait HistoryHost: AppHost {
+pub trait HistoryHost: AppHost + phoenix_backend::state::Slices {
     fn history_backend(&self) -> &Arc<dyn Backend>;
     fn is_last_channel(&self, id: Id) -> bool;
     fn channel_kind(&self, id: Id) -> Option<ChannelKind>;
@@ -53,7 +53,6 @@ pub trait HistoryHost: AppHost {
     fn load_first_page(&mut self, id: Id, cx: &mut Context<Self>);
     fn message_list(&self) -> &ListState;
     fn chat_at_bottom(&self) -> bool;
-    fn me_id(&self) -> Id;
     fn utc_offset(&self) -> i64;
     fn revealed(&self) -> &HashSet<(Id, usize)>;
     fn lookup_channel(&self, id: Id) -> Option<&Channel>;
@@ -405,7 +404,7 @@ fn replace_page<H: HistoryHost>(app: &mut H, channel: Id, msgs: Vec<Message>, re
 
 fn layout_inputs<H: HistoryHost>(app: &H, msgs: &[Message]) -> (PageResolver, Id, i64, HashSet<(Id, usize)>) {
     let rev: HashSet<(Id, usize)> = app.revealed().iter().filter(|(m, _)| msgs.iter().any(|x| x.id == *m)).copied().collect();
-    (page_resolver(app, msgs), app.me_id(), app.utc_offset(), rev)
+    (page_resolver(app, msgs), app.my_id(), app.utc_offset(), rev)
 }
 
 async fn layout<H: HistoryHost>(this: &WeakEntity<H>, cx: &mut AsyncApp, msgs: Vec<Message>) -> Option<(Vec<Message>, Vec<RenderedMessage>)> {

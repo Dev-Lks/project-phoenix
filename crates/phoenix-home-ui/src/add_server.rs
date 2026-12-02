@@ -93,8 +93,8 @@ fn ensure_name_input<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Co
         _ => {}
     });
     app.show_overlay(Overlay::JoinServer, cx);
-    app.home_nav_mut().subs = vec![sub];
-    app.home_nav_mut().invite_input = Some(input);
+    app.nav_mut().subs = vec![sub];
+    app.nav_mut().invite_input = Some(input);
 }
 
 pub fn submit_create_guild<H: AddServerHost>(app: &mut H, cx: &mut Context<H>) {
@@ -103,16 +103,16 @@ pub fn submit_create_guild<H: AddServerHost>(app: &mut H, cx: &mut Context<H>) {
         let name = st.name_input.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_default();
         (name, st.template.map(str::to_owned), st.community, st.icon.clone())
     });
-    if name.trim().is_empty() || app.home_nav().busy {
+    if name.trim().is_empty() || app.nav().busy {
         return;
     }
-    app.home_nav_mut().busy = true;
+    app.nav_mut().busy = true;
     STATE.with(|s| s.borrow_mut().create_error = None);
     app.nav_request(
         NavRequest::CreateGuild { name: name.trim().to_owned(), icon, template, community },
         cx,
         |this, res, cx| {
-            this.home_nav_mut().busy = false;
+            this.nav_mut().busy = false;
             match res {
                 Ok(reply) => {
                     if let NavReply::Json(guild) = reply
@@ -416,7 +416,7 @@ pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Cont
                                 .hover(|s| s.opacity(0.88))
                                 .on_click(cx.listener(|a, _, window, cx| {
                                     set_step(Step::Join);
-                                    if let Some(inp) = &a.home_nav().invite_input {
+                                    if let Some(inp) = &a.nav().invite_input {
                                         inp.update(cx, |s, cx| s.focus(window, cx));
                                     }
                                     cx.notify();
@@ -492,7 +492,7 @@ pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Cont
             let name_input = ensure_name_input(app, window, cx);
             let err = STATE.with(|s| s.borrow().create_error.clone());
             let empty = name_input.read(cx).value().trim().is_empty();
-            let busy = app.home_nav().busy;
+            let busy = app.nav().busy;
             div()
                 .flex()
                 .flex_col()
@@ -569,8 +569,8 @@ fn sample_chip(text: &'static str) -> gpui::Div {
 }
 
 fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div {
-    let preview = app.home_nav().invite_preview.clone();
-    let busy = app.home_nav().busy;
+    let preview = app.nav().invite_preview.clone();
+    let busy = app.nav().busy;
     let is_err = matches!(preview, Some(Err(_)));
     let mut body = div()
         .px(z(16.))
@@ -598,7 +598,7 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
                 .flex()
                 .items_center()
                 .text_size(z(15.))
-                .when_some(app.home_nav().invite_input.clone(), |d, i| {
+                .when_some(app.nav().invite_input.clone(), |d, i| {
                     d.child(Input::new(&i).appearance(false).bordered(false))
                 }),
         );

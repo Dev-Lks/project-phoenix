@@ -6,7 +6,7 @@ pub use phoenix_pickers_ui::state::{Kind, Row, Section, SoundboardState};
 use phoenix_pickers_ui::host::PickersHost;
 use crate::{
     app::PhoenixApp,
-    model::{Guild, Id, SoundboardSound},
+    model::{Id, SoundboardSound},
 };
 
 pub fn disabled(app: &PhoenixApp) -> bool {
@@ -31,10 +31,6 @@ fn voice_guild(app: &PhoenixApp) -> Option<Id> {
 }
 
 impl PickersHost for PhoenixApp {
-    fn sb_guilds(&self) -> &[Guild] {
-        &self.guilds
-    }
-
     fn sb_voice_guild(&self) -> Option<Id> {
         voice_guild(self)
     }

@@ -2,7 +2,7 @@ use gpui::{AnyElement, App, Context, Pixels, Point, SharedString, Window};
 use phoenix_home_ui::{
     host::{FriendsHost, HomeHost},
     nitro::model::Cta,
-    state::{HomeView, NavState, Overlay},
+    state::{HomeView, Overlay},
 };
 
 use crate::{
@@ -62,14 +62,6 @@ impl HomeHost for PhoenixApp {
 }
 
 impl FriendsHost for PhoenixApp {
-    fn home_nav(&self) -> &NavState {
-        &self.nav
-    }
-
-    fn home_nav_mut(&mut self) -> &mut NavState {
-        &mut self.nav
-    }
-
     fn nav_request(
         &mut self,
         req: NavRequest,

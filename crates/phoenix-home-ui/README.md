@@ -27,3 +27,5 @@ Unit tests live next to the code (`friends/tests.rs`, `prefs.rs`, `requests/view
 ## Owner zone
 
 Home. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+
+`slices.rs`: `UiSlices: Slices` adds `nav` and `composer` (types from this crate and gpui-component), so nav-ui, chat-ui and home-ui read them without per-field host methods.

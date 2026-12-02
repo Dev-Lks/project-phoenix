@@ -10,10 +10,9 @@ use crate::message_components::heading_px;
 use crate::rich_emoji::{RichEmojiHost, link_icon, rich_with_emoji_scaled, runs_fg_at};
 use crate::text_runs::{slice_runs, words};
 
-pub trait RichTextHost: RichEmojiHost {
+pub trait RichTextHost: RichEmojiHost + phoenix_backend::state::Slices {
     fn mention_resolver(&self) -> impl MentionResolver + '_;
     fn names(&self) -> impl MentionResolver + '_;
-    fn me_id(&self) -> Id;
     fn status_revealed(&self, channel: Id, spoiler: usize) -> bool;
     fn reveal_status(&mut self, channel: Id, spoiler: usize, cx: &mut Context<Self>);
 }
@@ -249,7 +248,7 @@ fn markdown_lines<H: RichTextHost>(
     line: Option<f32>,
 ) -> AnyElement {
     let k = if reduced { 0.875 } else { 1. };
-    let (parsed, mut blocks, _, _, _) = richtext::build(text, &app.names(), app.me_id(), &|_| true);
+    let (parsed, mut blocks, _, _, _) = richtext::build(text, &app.names(), app.my_id(), &|_| true);
     if let Some(hl) = hl {
         richtext::apply_highlights(&parsed, &mut blocks, hl);
     }

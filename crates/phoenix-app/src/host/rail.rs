@@ -1,15 +1,5 @@
 use super::*;
 
-impl phoenix_nav_ui::nav_access::NavAccess for PhoenixApp {
-    fn nav_ref(&self) -> &ui::home::data::NavState {
-        &self.nav
-    }
-
-    fn nav_ref_mut(&mut self) -> &mut ui::home::data::NavState {
-        &mut self.nav
-    }
-}
-
 impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
     fn rail_entries(&self) -> Vec<phoenix_nav_ui::rail_host::RailEntry> {
         ui::server_bar::rail_entries(self)

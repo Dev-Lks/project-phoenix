@@ -78,7 +78,7 @@ fn first_game<H: FriendsHost>(app: &H, u: Id) -> Option<&phoenix_backend::types:
 
 fn now_friends<H: FriendsHost>(app: &H) -> Vec<NowFriend> {
     let voice_of = |u: Id| app.voice_channel_of(u);
-    let friends: Vec<Id> = app.home_nav().relationships.iter().filter(|r| r.kind == RelationshipKind::Friend).map(|r| r.user).collect();
+    let friends: Vec<Id> = app.nav().relationships.iter().filter(|r| r.kind == RelationshipKind::Friend).map(|r| r.user).collect();
     let ids = AFFINITIES.with(|a| now_playing_ids(&a.borrow().list, &friends));
     ids.into_iter()
         .filter(|u| *u != app.me().id)
@@ -118,8 +118,8 @@ fn cards_for<H: FriendsHost>(app: &H) -> Vec<NowCard> {
         out.sort_by_key(|u| u.0);
         out
     };
-    let is_friend = |u: Id| app.home_nav().relationships.iter().any(|r| r.user == u && r.kind == RelationshipKind::Friend);
-    let blocked = |u: Id| app.home_nav().is_blocked(u) || app.home_nav().relationships.iter().any(|r| r.user == u && r.ignored);
+    let is_friend = |u: Id| app.nav().relationships.iter().any(|r| r.user == u && r.kind == RelationshipKind::Friend);
+    let blocked = |u: Id| app.nav().is_blocked(u) || app.nav().relationships.iter().any(|r| r.user == u && r.ignored);
     let weight = |u: Id| {
         let (vc, comm) = weights.get(&u).copied().unwrap_or_default();
         if sort == Some(AffinitySort::Voice) { vc } else { comm }
@@ -533,7 +533,7 @@ fn voice_section<H: FriendsHost>(app: &H, voice: Id, cx: &mut Context<H>) -> Any
     let guild = ch.and_then(|c| c.guild).and_then(|g| app.guild(g));
     let guild_id = guild.map(|g| g.id);
     let mut members: Vec<Id> = ch.map(|c| c.voice_users.clone()).unwrap_or_default();
-    members.sort_by_key(|u| !app.home_nav().relationships.iter().any(|r| r.user == *u && r.kind == RelationshipKind::Friend));
+    members.sort_by_key(|u| !app.nav().relationships.iter().any(|r| r.user == *u && r.kind == RelationshipKind::Friend));
     let icon_box = match guild.map(|g| &g.icon) {
         Some(phoenix_model::ImageRef::Url(url)) => gpui::img(url.clone()).size(z(32.)).rounded_full().into_any_element(),
         _ => {

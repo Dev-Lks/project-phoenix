@@ -11,7 +11,6 @@ use phoenix_theme::{AppTheme, generated::idx, tok, z};
 use crate::call_toasts::*;
 
 pub trait ToastHost: phoenix_backend::state::Slices + 'static {
-    fn toast_me(&self) -> Id;
     fn toast_blocked(&self, user: Id) -> bool;
     fn toast_ignored(&self, user: Id) -> bool;
     fn toast_user(&self, user: Id) -> Option<&User>;
@@ -70,7 +69,7 @@ pub fn joined_inline(blocks: &[Block]) -> Inline {
 }
 
 fn mentioned<H: ToastHost>(app: &H, m: &Message) -> bool {
-    let me = app.toast_me().0;
+    let me = app.my_id().0;
     m.mention_everyone || m.content.contains(&format!("<@{me}>")) || m.content.contains(&format!("<@!{me}>"))
 }
 

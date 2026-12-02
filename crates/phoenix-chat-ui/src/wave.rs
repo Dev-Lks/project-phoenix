@@ -71,10 +71,10 @@ pub fn row_shows(peer: &Peer, last_message: Option<Id>, loaded: Option<&[Message
 
 fn peer_of<H: WaveHost>(app: &H, ch: Id) -> Option<(Peer, gpui::SharedString)> {
     let chan = app.channel(ch).filter(|c| c.guild.is_none())?;
-    let group = app.home_nav().extras.get(&ch).is_some_and(|e| e.recipients > 1 || e.group_icon.is_some());
+    let group = app.nav().extras.get(&ch).is_some_and(|e| e.recipients > 1 || e.group_icon.is_some());
     let uid = *chan.voice_users.first()?;
     let user = app.user(uid);
-    let rel = app.home_nav().relationships.iter().find(|r| r.user == uid);
+    let rel = app.nav().relationships.iter().find(|r| r.user == uid);
     let name = user.map(|u| u.display_name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| chan.name.clone());
     Some((
         Peer {
@@ -84,7 +84,7 @@ fn peer_of<H: WaveHost>(app: &H, ch: Id) -> Option<(Peer, gpui::SharedString)> {
             provisional: user.is_some_and(User::is_provisional),
             relationship: rel.map_or(RelationshipKind::None, |r| r.kind),
             ignored: rel.is_some_and(|r| r.ignored),
-            message_request: app.home_nav().message_requests.contains(&ch) || app.home_nav().spam_requests.contains(&ch),
+            message_request: app.nav().message_requests.contains(&ch) || app.nav().spam_requests.contains(&ch),
         },
         name,
     ))
@@ -107,7 +107,7 @@ fn chat_state<H: WaveHost>(app: &H, ch: Id, entry: &ChannelMessages) -> Option<(
 }
 
 pub fn send_wave<H: WaveHost>(app: &mut H, ch: Id, from_row: bool, cx: &mut Context<H>) {
-    if !app.home_nav_mut().waves_pending.insert(ch) {
+    if !app.nav_mut().waves_pending.insert(ch) {
         return;
     }
     if from_row {
@@ -117,7 +117,7 @@ pub fn send_wave<H: WaveHost>(app: &mut H, ch: Id, from_row: bool, cx: &mut Cont
     cx.spawn(async move |this, cx| {
         let r = fut.await;
         this.update(cx, |a, cx| {
-            a.home_nav_mut().waves_pending.remove(&ch);
+            a.nav_mut().waves_pending.remove(&ch);
             if let Err(e) = r {
                 tracing::warn!("wave failed: {}", e.0);
             }
@@ -145,7 +145,7 @@ pub fn chat_block<H: WaveHost>(app: &H, entity: &Entity<H>, ch: Id, entry: &Chan
     use phoenix_ui_kit::controls::{BtnKind, button};
     let (compact, name) = chat_state(app, ch, entry)?;
     let label = t!("chat.wave_to", username = name);
-    let pending = app.home_nav().waves_pending.contains(&ch);
+    let pending = app.nav().waves_pending.contains(&ch);
     let e = entity.clone();
     let click = move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut App| {
         e.update(cx, |a, cx| send_wave(a, ch, false, cx));

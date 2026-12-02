@@ -246,14 +246,6 @@ impl phoenix_nav_ui::sidebar_view::SidebarHost for PhoenixApp {
 }
 
 impl phoenix_nav_ui::sidebar_list::SidebarListHost for PhoenixApp {
-    fn lists(&self) -> &phoenix_backend::state::lists::ListsSlice {
-        &self.lists
-    }
-
-    fn lists_mut(&mut self) -> &mut phoenix_backend::state::lists::ListsSlice {
-        &mut self.lists
-    }
-
     fn channel_visible(&self, guild: Id, channel: Id) -> bool {
         crate::ui::view_as::visible(self, guild, channel)
     }

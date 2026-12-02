@@ -1,14 +1,12 @@
 use gpui::SharedString;
 use phoenix_backend::{backend::Backend as _, voice_flags::flags};
-use phoenix_home_ui::state::NavState;
 use phoenix_host::AppHost;
 use phoenix_model::{ChannelKind, Guild, Id, VoiceFlags};
 
 use crate::rail::*;
 use crate::rail_host::RailEntry;
 
-pub trait RailSource: AppHost + phoenix_backend::state::Slices {
-    fn nav_state(&self) -> &NavState;
+pub trait RailSource: AppHost + phoenix_home_ui::slices::UiSlices {
     fn guild_channel_ids(&self, guild: Id) -> Option<&[Id]>;
     fn rail_dm_ids(&self) -> &[Id];
     fn call_users(&self, dm: Id) -> &[Id];
@@ -26,10 +24,10 @@ enum RailItem<'a> {
 fn rail<H: RailSource>(app: &H) -> Vec<RailItem<'_>> {
     let by_id = |g: Id| app.guilds().iter().find(|x| x.id == g);
     let in_folders: std::collections::HashSet<Id> =
-        app.nav_state().folders.iter().flat_map(|f| f.guilds.iter().copied()).collect();
+        app.nav().folders.iter().flat_map(|f| f.guilds.iter().copied()).collect();
     let mut out: Vec<RailItem> =
         app.guilds().iter().filter(|g| !in_folders.contains(&g.id)).map(RailItem::Guild).collect();
-    for f in &app.nav_state().folders {
+    for f in &app.nav().folders {
         let guilds: Vec<&Guild> = f.guilds.iter().filter_map(|g| by_id(*g)).collect();
         match f.id {
             Some(id) if !guilds.is_empty() => {
@@ -40,7 +38,7 @@ fn rail<H: RailSource>(app: &H) -> Vec<RailItem<'_>> {
                     id,
                     name,
                     color: f.color.filter(|c| *c != 0).unwrap_or(FOLDER_DEFAULT),
-                    open: app.nav_state().expanded_folders.contains(&id),
+                    open: app.nav().expanded_folders.contains(&id),
                     guilds,
                 });
             }
@@ -77,7 +75,7 @@ pub fn collect_guild_tooltip<H: RailSource>(app: &H, g: &Guild) -> GuildTooltipS
         let eligible = ch.kind != ChannelKind::Stage && g.afk_channel != Some(ch.id);
         let channel_muted = prefs.as_ref().is_some_and(|p| p.is_channel_muted(Some(g.id.0), ch.id.0));
         for &u in &ch.voice_users {
-            let hidden_user = app.nav_state().is_blocked(u) || app.nav_state().is_ignored(u);
+            let hidden_user = app.nav().is_blocked(u) || app.nav().is_ignored(u);
             let streaming = flags(u).stream || (u == me && self_stream);
             participants.push(TooltipParticipant { user: u, eligible, channel_muted, hidden_user, streaming });
         }
@@ -124,7 +122,7 @@ pub fn guild_media<H: RailSource>(app: &H, g: &Guild) -> MediaState {
         let eligible = ch.kind != ChannelKind::Stage && g.afk_channel != Some(ch.id);
         let channel_muted = prefs.as_ref().is_some_and(|p| p.is_channel_muted(Some(g.id.0), ch.id.0));
         for &u in &ch.voice_users {
-            let hidden_user = app.nav_state().is_blocked(u) || app.nav_state().is_ignored(u);
+            let hidden_user = app.nav().is_blocked(u) || app.nav().is_ignored(u);
             presences.push(Presence { eligible, channel_muted, hidden_user, flags: flags(u) });
         }
     }
@@ -135,7 +133,7 @@ pub fn guild_media<H: RailSource>(app: &H, g: &Guild) -> MediaState {
 }
 
 fn hidden<H: RailSource>(app: &H, u: u64) -> bool {
-    app.nav_state().is_blocked(Id(u)) || app.nav_state().is_ignored(Id(u))
+    app.nav().is_blocked(Id(u)) || app.nav().is_ignored(Id(u))
 }
 
 const USE_EMBEDDED_ACTIVITIES: u64 = 1 << 39;
@@ -179,7 +177,7 @@ pub fn rail_entries<H: RailSource>(app: &H) -> Vec<RailEntry> {
 
 pub fn unread_dm_ids<H: RailSource>(app: &H) -> Vec<Id> {
     let call_dm = app.vc().voice_channel.filter(|v| app.channel(*v).is_some_and(|c| c.guild.is_none()));
-    let requests = |d: Id| app.nav_state().message_requests.contains(&d) || app.nav_state().spam_requests.contains(&d);
+    let requests = |d: Id| app.nav().message_requests.contains(&d) || app.nav().spam_requests.contains(&d);
     let prefs = app.backend().notify_prefs();
     let favorite = |d: Id| prefs.as_ref().is_some_and(|p| p.is_messages_favorite(d.0));
     rail_dm_ids(app.rail_dm_ids(), |d| app.channel(d).map(|c| c.mentions), requests, favorite, call_dm)

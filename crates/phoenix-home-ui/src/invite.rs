@@ -34,12 +34,12 @@ pub fn open_join_server<H: InviteHost>(app: &mut H, window: &mut Window, cx: &mu
 }
 
 pub fn preview_invite<H: InviteHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(input) = &app.home_nav().invite_input else { return };
+    let Some(input) = &app.nav().invite_input else { return };
     let code = invite_code(&input.read(cx).value());
-    if code == app.home_nav().invite_code {
+    if code == app.nav().invite_code {
         return;
     }
-    let nav = app.home_nav_mut();
+    let nav = app.nav_mut();
     nav.invite_code = code.clone();
     nav.invite_preview = None;
     let Some(code) = code else {
@@ -47,10 +47,10 @@ pub fn preview_invite<H: InviteHost>(app: &mut H, cx: &mut Context<H>) {
         return;
     };
     app.nav_request(NavRequest::FetchInvite(code.clone()), cx, move |this, res, _| {
-        if this.home_nav().invite_code.as_deref() != Some(code.as_str()) {
+        if this.nav().invite_code.as_deref() != Some(code.as_str()) {
             return;
         }
-        this.home_nav_mut().invite_preview = Some(match res {
+        this.nav_mut().invite_preview = Some(match res {
             Ok(NavReply::Invite(p)) => Ok(*p),
             Ok(_) => Err(t!("invite.invalid")),
             Err(_) => Err(t!("invite.invalid")),
@@ -63,12 +63,12 @@ fn has_guild<H: InviteHost>(app: &H, guild: Id) -> bool {
 }
 
 pub fn join_invite<H: InviteHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(code) = app.home_nav().invite_code.clone() else {
-        app.home_nav_mut().invite_preview = Some(Err(t!("invite.enter_valid")));
+    let Some(code) = app.nav().invite_code.clone() else {
+        app.nav_mut().invite_preview = Some(Err(t!("invite.enter_valid")));
         cx.notify();
         return;
     };
-    if let Some(Ok(p)) = &app.home_nav().invite_preview
+    if let Some(Ok(p)) = &app.nav().invite_preview
         && let Some(g) = p.guild
         && has_guild(app, g)
     {
@@ -76,18 +76,18 @@ pub fn join_invite<H: InviteHost>(app: &mut H, cx: &mut Context<H>) {
         app.select_guild(Some(g), cx);
         return;
     }
-    app.home_nav_mut().busy = true;
+    app.nav_mut().busy = true;
     app.nav_request(NavRequest::AcceptInvite(code), cx, |this, res, cx| {
-        this.home_nav_mut().busy = false;
+        this.nav_mut().busy = false;
         match res {
             Ok(_) => {
-                let g = this.home_nav().invite_preview.as_ref().and_then(|p| p.as_ref().ok()).and_then(|p| p.guild);
+                let g = this.nav().invite_preview.as_ref().and_then(|p| p.as_ref().ok()).and_then(|p| p.guild);
                 this.close_overlay(cx);
                 if let Some(g) = g.filter(|g| has_guild(this, *g)) {
                     this.select_guild(Some(g), cx);
                 }
             }
-            Err(e) => this.home_nav_mut().invite_preview = Some(Err(e.0.into())),
+            Err(e) => this.nav_mut().invite_preview = Some(Err(e.0.into())),
         }
     });
     cx.notify();
@@ -104,7 +104,7 @@ pub fn open_invite_people<H: InviteHost>(app: &mut H, guild: Id, cx: &mut Contex
 }
 
 pub fn open_invite_to<H: InviteHost>(app: &mut H, guild: Id, channel: Option<Id>, cx: &mut Context<H>) {
-    let nav = app.home_nav_mut();
+    let nav = app.nav_mut();
     nav.invite_request = nav.invite_request.wrapping_add(1);
     let request = nav.invite_request;
     app.show_overlay(Overlay::InviteLink(InviteDialog {
@@ -118,7 +118,7 @@ pub fn open_invite_to<H: InviteHost>(app: &mut H, guild: Id, channel: Option<Id>
 
 fn generate_invite_link<H: InviteHost>(app: &mut H, channel: Id, request: u64, cx: &mut Context<H>) {
     app.nav_request(NavRequest::CreateInvite(channel), cx, move |this, res, _| {
-        if let Some(Overlay::InviteLink(dialog)) = &mut this.home_nav_mut().overlay
+        if let Some(Overlay::InviteLink(dialog)) = &mut this.nav_mut().overlay
             && dialog.request == request
         {
             dialog.link = Some(match res {
@@ -131,18 +131,18 @@ fn generate_invite_link<H: InviteHost>(app: &mut H, channel: Id, request: u64, c
 }
 
 pub fn prepare_invite_dialog<H: InviteHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
-    if !matches!(app.home_nav().overlay, Some(Overlay::InviteLink(_))) || app.home_nav().invite_friend_search.is_some() {
+    if !matches!(app.nav().overlay, Some(Overlay::InviteLink(_))) || app.nav().invite_friend_search.is_some() {
         return;
     }
     let input = cx.new(|cx| gpui_component::input::InputState::new(window, cx).placeholder(t!("invite.find_friend")));
     let sub = cx.observe(&input, |_, _, cx| cx.notify());
-    let nav = app.home_nav_mut();
+    let nav = app.nav_mut();
     nav.invite_friend_search_sub = Some(sub);
     nav.invite_friend_search = Some(input);
 }
 
 fn send_friend_invite<H: InviteHost>(app: &mut H, user: Id, cx: &mut Context<H>) {
-    let Some(Overlay::InviteLink(dialog)) = &mut app.home_nav_mut().overlay else { return };
+    let Some(Overlay::InviteLink(dialog)) = &mut app.nav_mut().overlay else { return };
     let Some(Ok(link)) = &dialog.link else { return };
     if dialog.sent.contains(&user) || !dialog.sending.insert(user) { return; }
     dialog.send_error = None;
@@ -159,7 +159,7 @@ fn send_friend_invite<H: InviteHost>(app: &mut H, user: Id, cx: &mut Context<H>)
             if result.is_ok() {
                 app.record_invite(guild);
             }
-            if let Some(Overlay::InviteLink(dialog)) = &mut app.home_nav_mut().overlay
+            if let Some(Overlay::InviteLink(dialog)) = &mut app.nav_mut().overlay
                 && dialog.request == request
             {
                 dialog.sending.remove(&user);
@@ -315,8 +315,8 @@ pub fn preview_card(p: &InvitePreview) -> gpui::Div {
 fn invite_dialog<H: InviteHost>(app: &H, dialog: &InviteDialog, cx: &mut Context<H>) -> AnyElement {
     let name = app.guilds().iter().find(|g| g.id == dialog.guild).map(|g| g.name.clone()).unwrap_or_default();
     let target = dialog.channel.and_then(|id| app.channel(id)).map(|ch| ch.name.clone());
-    let query = app.home_nav().invite_friend_search.as_ref().map(|input| input.read(cx).value().trim().to_lowercase()).unwrap_or_default();
-    let mut friends: Vec<_> = app.home_nav().relationships.iter()
+    let query = app.nav().invite_friend_search.as_ref().map(|input| input.read(cx).value().trim().to_lowercase()).unwrap_or_default();
+    let mut friends: Vec<_> = app.nav().relationships.iter()
         .filter(|rel| rel.kind == RelationshipKind::Friend)
         .filter_map(|rel| app.user(rel.user).map(|user| (rel, user)))
         .filter(|(rel, user)| user.name.to_lowercase().contains(&query) || user.display_name.to_lowercase().contains(&query)
@@ -351,7 +351,7 @@ fn invite_dialog<H: InviteHost>(app: &H, dialog: &InviteDialog, cx: &mut Context
     let inner = div().p(z(18.)).flex().flex_col().gap(z(12.))
         .child(div().pr(z(28.)).text_size(z(19.)).font_weight(FontWeight::BOLD).child(t!("invite.friends_to", name = name)))
         .when_some(target, |d, channel| d.child(div().text_sm().text_color(c(Palette::TEXT_MUTED)).child(t!("invite.target", channel = channel))))
-        .when_some(app.home_nav().invite_friend_search.clone(), |d, input| d.child(phoenix_modals_ui::card::input_box(&input)))
+        .when_some(app.nav().invite_friend_search.clone(), |d, input| d.child(phoenix_modals_ui::card::input_box(&input)))
         .child(friend_list)
         .when_some(dialog.send_error.clone(), |d, error| d.child(div().text_sm().text_color(c(Palette::NOTIFICATION)).child(error)))
         .child(div().pt(z(10.)).border_t_1().border_color(c(Palette::BORDER_MUTED)).text_sm().font_weight(FontWeight::SEMIBOLD).child(t!("invite.or_send")))
@@ -359,7 +359,7 @@ fn invite_dialog<H: InviteHost>(app: &H, dialog: &InviteDialog, cx: &mut Context
             .child(div().flex_1().min_w_0().text_sm().text_ellipsis().overflow_hidden().child(shown))
             .child(button("copy-invite", if dialog.copied { t!("invite.copied") } else { t!("common.copy") }, Palette::BLURPLE)
                 .h(z(32.)).when(can_send, |b| b.on_click(cx.listener(|app: &mut H, _, _, cx| {
-                    if let Some(Overlay::InviteLink(dialog)) = &mut app.home_nav_mut().overlay
+                    if let Some(Overlay::InviteLink(dialog)) = &mut app.nav_mut().overlay
                         && let Some(Ok(link)) = &dialog.link
                     {
                         cx.write_to_clipboard(gpui::ClipboardItem::new_string(link.to_string()));

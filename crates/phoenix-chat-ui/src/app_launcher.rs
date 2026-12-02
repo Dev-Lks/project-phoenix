@@ -4,7 +4,6 @@ use gpui::{AnyElement, Bounds, Context, Entity, FontWeight, IntoElement, ParentE
 use gpui_component::input::{InputEvent, InputState};
 use serde_json::Value;
 
-use gpui_component::input::TextareaState;
 use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::commands::SlashCommand;
 use phoenix_host::AppHost;
@@ -16,9 +15,8 @@ use phoenix_ui_kit::scrollbar;
 
 use crate::tk;
 
-pub trait LauncherHost: AppHost {
+pub trait LauncherHost: AppHost + phoenix_home_ui::slices::UiSlices {
     fn launcher_guild(&self) -> Option<Id>;
-    fn launcher_composer(&self) -> Entity<TextareaState>;
     fn launcher_prepare(&mut self, cx: &mut Context<Self>);
     fn launcher_commands(&self, cx: &gpui::App) -> Vec<SlashCommand>;
     fn launcher_stub(&mut self, what: &str, cx: &mut Context<Self>);
@@ -127,7 +125,7 @@ pub fn close<H: LauncherHost>(app: &mut H, window: &mut Window, cx: &mut Context
     if let Some(o) = &was
         && !o.voice
     {
-        app.launcher_composer().update(cx, |s, cx| s.focus(window, cx));
+        app.composer().clone().update(cx, |s, cx| s.focus(window, cx));
     }
     if was.is_some() || pending {
         cx.notify();
@@ -313,7 +311,7 @@ fn command_rows<H: LauncherHost>(cmds: &[SlashCommand], cx: &mut Context<H>) -> 
                 )
                 .on_click(cx.listener(move |app, _, window, cx| {
                     let v = format!("/{cmd_name} ");
-                    app.launcher_composer().update(cx, |s, cx| {
+                    app.composer().clone().update(cx, |s, cx| {
                         s.set_value(v, window, cx);
                         s.focus(window, cx);
                     });

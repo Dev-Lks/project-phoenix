@@ -187,7 +187,7 @@ pub fn rebuild<H: PickersHost>(app: &H, cx: &mut Context<H>) {
     let top = app.sb_voice_guild().and_then(|g| st.top.get(&g).cloned()).unwrap_or_default();
     let defaults = st.defaults.clone().unwrap_or_default();
     let sections = build_sections(
-        app.sb_guilds(),
+        app.guilds(),
         app.sb_voice_guild(),
         &Inputs { guild_sounds: &st.guild_sounds, defaults: &defaults, top: &top, favorites: &favorites, played: &played, nitro, query: &query },
     );
@@ -203,7 +203,7 @@ pub fn rebuild<H: PickersHost>(app: &H, cx: &mut Context<H>) {
 }
 
 fn guild_of<H: PickersHost>(app: &H, g: Id) -> Option<&Guild> {
-    app.sb_guilds().iter().find(|x| x.id == g)
+    app.guilds().iter().find(|x| x.id == g)
 }
 
 fn guild_icon<H: PickersHost>(app: &H, g: Id, size: f32) -> AnyElement {
@@ -810,7 +810,7 @@ pub fn ensure_loaded<H: PickersHost + phoenix_host::AppHost>(app: &H, cx: &mut C
         .detach();
     }
     if need_guilds {
-        let guild_ids: Vec<Id> = app.sb_guilds().iter().map(|g| g.id).collect();
+        let guild_ids: Vec<Id> = app.guilds().iter().map(|g| g.id).collect();
         if !guild_ids.is_empty() {
             app.backend().request_soundboard_sounds(guild_ids);
         }

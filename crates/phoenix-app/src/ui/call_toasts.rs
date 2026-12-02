@@ -8,11 +8,7 @@ use crate::model::{Id, Message};
 pub use phoenix_voice_ui::call_toasts::*;
 pub use phoenix_voice_ui::call_toasts_view::*;
 
-impl ToastHost for PhoenixApp {
-    fn toast_me(&self) -> Id {
-        self.me.id
-    }
-    fn toast_blocked(&self, user: Id) -> bool {
+impl ToastHost for PhoenixApp {    fn toast_blocked(&self, user: Id) -> bool {
         self.nav.is_blocked(user)
     }
     fn toast_ignored(&self, user: Id) -> bool {

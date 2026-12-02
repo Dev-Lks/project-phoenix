@@ -1,5 +1,4 @@
-use gpui::{App, Context, Entity};
-use gpui_component::input::TextareaState;
+use gpui::{App, Context};
 
 pub use phoenix_chat_ui::app_launcher::*;
 
@@ -8,10 +7,6 @@ use crate::{app::PhoenixApp, commands::SlashCommand, model::Id};
 impl LauncherHost for PhoenixApp {
     fn launcher_guild(&self) -> Option<Id> {
         self.vc.voice_channel.and_then(|ch| self.channel_guild(ch))
-    }
-
-    fn launcher_composer(&self) -> Entity<TextareaState> {
-        self.composer.clone()
     }
 
     fn launcher_prepare(&mut self, cx: &mut Context<Self>) {

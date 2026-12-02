@@ -44,11 +44,7 @@ impl phoenix_chat_ui::rich_text_view::RichTextHost for PhoenixApp {
     }
     fn names(&self) -> impl MentionResolver + '_ {
         Names(self)
-    }
-    fn me_id(&self) -> Id {
-        self.me.id
-    }
-    fn status_revealed(&self, channel: Id, spoiler: usize) -> bool {
+    }    fn status_revealed(&self, channel: Id, spoiler: usize) -> bool {
         self.view.revealed.contains(&(channel, spoiler))
     }
     fn reveal_status(&mut self, channel: Id, spoiler: usize, cx: &mut gpui::Context<Self>) {

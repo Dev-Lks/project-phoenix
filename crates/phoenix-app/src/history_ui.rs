@@ -44,9 +44,6 @@ impl HistoryHost for PhoenixApp {
     fn chat_at_bottom(&self) -> bool {
         self.chat.at_bottom
     }
-    fn me_id(&self) -> Id {
-        self.me.id
-    }
     fn utc_offset(&self) -> i64 {
         self.view.utc_offset
     }

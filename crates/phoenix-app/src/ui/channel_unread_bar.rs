@@ -1,4 +1,3 @@
-use phoenix_backend::state::lists::ListsSlice;
 pub use phoenix_chat_ui::channel_unread_bar::*;
 use phoenix_chat_ui::host::UnreadBarHost;
 
@@ -8,10 +7,6 @@ use crate::{
 };
 
 impl UnreadBarHost for PhoenixApp {
-    fn lists(&self) -> &ListsSlice {
-        &self.lists
-    }
-
     fn hides_muted(&self, guild: Id) -> bool {
         self.nav.hide_muted.contains(&guild)
     }

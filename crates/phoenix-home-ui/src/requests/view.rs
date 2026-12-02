@@ -9,8 +9,8 @@ use super::model::*;
 use crate::host::FriendsHost;
 
 pub fn render<H: FriendsHost>(app: &mut H, cx: &mut Context<H>) -> AnyElement {
-    let spam = app.home_nav().requests_spam_tab;
-    let source = if spam { app.home_nav().spam_requests.clone() } else { app.home_nav().message_requests.clone() };
+    let spam = app.nav().requests_spam_tab;
+    let source = if spam { app.nav().spam_requests.clone() } else { app.nav().message_requests.clone() };
     let present: Vec<Id> = source.into_iter().filter(|c| app.channel(*c).is_some()).collect();
     let ids = sorted(&present, |c| app.backend().channel_last_message(c));
     for ch in &ids {
@@ -78,12 +78,12 @@ fn header<H: FriendsHost>(app: &H, spam: bool, cx: &mut Context<H>) -> impl Into
                     .active(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG))).text_color(c(tok(idx::TEXT_STRONG))))
             })
             .on_click(cx.listener(move |a, _, _, cx| {
-                a.home_nav_mut().requests_spam_tab = to_spam;
+                a.nav_mut().requests_spam_tab = to_spam;
                 cx.notify();
             }))
             .child(label)
     };
-    let spam_n = app.home_nav().spam_requests.iter().filter(|c| app.channel(**c).is_some()).count();
+    let spam_n = app.nav().spam_requests.iter().filter(|c| app.channel(**c).is_some()).count();
     div()
         .h(px(m::HEADER_H))
         .flex_none()
@@ -140,7 +140,7 @@ fn empty(spam: bool) -> impl IntoElement {
 fn row<H: FriendsHost>(app: &H, ch: Id, first: bool, spam: bool, cx: &mut Context<H>) -> AnyElement {
     let uid = app.channel(ch).and_then(|c| c.voice_users.first().copied());
     let u = uid.and_then(|id| app.known_user(id));
-    let nick = uid.and_then(|id| app.home_nav().relationship(id)).and_then(|r| r.nickname.clone());
+    let nick = uid.and_then(|id| app.nav().relationship(id)).and_then(|r| r.nickname.clone());
     let name = nick.or_else(|| u.map(|u| u.display_name.clone())).unwrap_or_default();
     let username = u.map(|u| u.name.clone()).unwrap_or_default();
     let show_username = u.is_some_and(|u| u.display_name != u.name);
@@ -253,11 +253,11 @@ fn row<H: FriendsHost>(app: &H, ch: Id, first: bool, spam: bool, cx: &mut Contex
 }
 
 pub fn answer_message_request<H: FriendsHost>(app: &mut H, ch: Id, accept: bool, cx: &mut Context<H>) {
-    let single = app.home_nav().message_requests.len() == 1;
+    let single = app.nav().message_requests.len() == 1;
     app.nav_request(NavRequest::MessageRequest { channel: ch, accept }, cx, move |a, res, cx| {
         if let Ok(NavReply::Done) = res {
-            a.home_nav_mut().message_requests.retain(|c| *c != ch);
-            a.home_nav_mut().spam_requests.retain(|c| *c != ch);
+            a.nav_mut().message_requests.retain(|c| *c != ch);
+            a.nav_mut().spam_requests.retain(|c| *c != ch);
             if accept && single {
                 a.select_channel(ch, cx);
             }

@@ -147,7 +147,7 @@ pub fn prepare_submit<H: AnnounceHost>(
     let Some(ch) = channel(app).filter(|_| enabled()) else {
         return true;
     };
-    let body = app.launcher_composer().read(cx).value().to_string();
+    let body = app.composer().read(cx).value().to_string();
     let title = title(ch);
     if send_disabled(&body, &title) {
         return false;
@@ -169,7 +169,7 @@ pub fn prepare_submit<H: AnnounceHost>(
     }
     let text = compose(&title, &body);
     if text != body {
-        app.launcher_composer()
+        app.composer()
             .update(cx, |s, cx| s.set_value(text, window, cx));
         ORIGINAL.with(|o| *o.borrow_mut() = Some(body));
     }
@@ -190,7 +190,7 @@ pub fn finish_submit<H: AnnounceHost>(
     let original = ORIGINAL.with(|o| o.borrow_mut().take());
     if !sent {
         if let Some(body) = original {
-            app.launcher_composer()
+            app.composer()
                 .update(cx, |s, cx| s.set_value(body, window, cx));
         }
         return;
@@ -453,7 +453,7 @@ pub fn render<H: AnnounceHost>(
     window: &mut Window,
     cx: &mut Context<H>,
 ) -> AnyElement {
-    let body = app.launcher_composer().read(cx).value().to_string();
+    let body = app.composer().read(cx).value().to_string();
     let title_text = title(channel);
     let has_hero = hero(&app.chat().uploads, channel).is_some();
     let started = ACTIVE.with(|s| s.borrow().contains(&channel));
@@ -515,7 +515,7 @@ pub fn render<H: AnnounceHost>(
         .text_color(c(tok(idx::TEXT_DEFAULT)))
         .child(
             div().mx(z(-4.)).child(
-                gpui_component::input::Textarea::new(&app.launcher_composer())
+                gpui_component::input::Textarea::new(app.composer())
                     .token(crate::rich_input::render_token)
                     .on_paste({
                         let this = cx.entity().downgrade();

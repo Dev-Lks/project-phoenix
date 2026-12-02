@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
-use gpui::{AnyElement, App, Context, Entity, SharedString, Window};
-use gpui_component::input::TextareaState;
+use gpui::{AnyElement, App, Context, SharedString, Window};
 use phoenix_backend::{slash, types::commands::SlashCommand};
 use phoenix_model::Id;
 use serde_json::{Value, json};
@@ -10,8 +9,7 @@ use crate::rich_input::set_value_at_end;
 use crate::slash::{name_query, next_nonce};
 use crate::slash_view;
 
-pub trait SlashHost: phoenix_backend::state::Slices + 'static + Sized {
-    fn slash_composer(&self) -> &Entity<TextareaState>;
+pub trait SlashHost: phoenix_home_ui::slices::UiSlices + 'static + Sized {
     fn slash_legacy(&self) -> bool;
     fn slash_allow_nsfw(&self, ch: Id) -> bool;
     fn slash_builtins(&self) -> Vec<SlashCommand>;
@@ -64,7 +62,7 @@ pub fn loaded(ch: Id, list: Vec<SlashCommand>, cx: &mut App) {
 }
 
 fn text<H: SlashHost>(app: &H, cx: &App) -> String {
-    app.slash_composer().read(cx).value().to_string()
+    app.composer().read(cx).value().to_string()
 }
 
 pub fn ensure_loaded<H: SlashHost>(app: &H, cx: &mut Context<H>) {
@@ -150,7 +148,7 @@ fn fill<H: SlashHost>(app: &mut H, cmd: &SlashCommand, window: &mut Window, cx: 
         Some(o) => format!("/{} {}:", cmd.name, o),
         None => format!("/{} ", cmd.name),
     };
-    app.slash_composer().update(cx, |s, cx| set_value_at_end(s, v, window, cx));
+    app.composer().update(cx, |s, cx| set_value_at_end(s, v, window, cx));
     let st = state(cx);
     st.selected = 0;
     st.auto_choices.clear();
@@ -172,7 +170,7 @@ fn fill_option<H: SlashHost>(app: &mut H, cmd_name: &str, opt_name: &str, val: O
     } else {
         format!("{} {opt_name}:", cur.trim_end())
     };
-    app.slash_composer().update(cx, |s, cx| set_value_at_end(s, next, window, cx));
+    app.composer().update(cx, |s, cx| set_value_at_end(s, next, window, cx));
     cx.notify();
 }
 
