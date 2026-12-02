@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui::Context;
 use phoenix_api::rest::guild_manage::AdminCall;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::open_modal;
 use crate::{
@@ -16,6 +16,7 @@ pub use phoenix_mock::admin_mock::{mock_reply};
 pub use phoenix_backend::reducers::guild_admin::{incident_active, lockdown, new_kind};
 
 pub use phoenix_modals_ui::channel_settings::channel_name;
+pub use phoenix_actions::admin::{set_guild_privacy, under_lockdown};
 
 fn id_of(v: &Value) -> Option<Id> {
     v.get("id")?.as_str()?.parse().ok().map(Id)
@@ -170,11 +171,6 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn set_guild_privacy(&mut self, guild: Id, key: &'static str, restricted: bool, current: Value, cx: &mut Context<Self>) {
-        let list = phoenix_api::rest::guild_manage::toggle_list(&current, sf(guild), restricted);
-        self.admin_toast(AdminCall::PatchUserSettings { patch: json!({ key: list }) }, None, cx);
-    }
-
     pub fn security_state(&self, guild: Id) -> privacy::Security {
         let feature = self.backend.guild_features(guild).iter().any(|f| f == "INVITES_DISABLED");
         let now = chrono::Utc::now();
@@ -182,10 +178,6 @@ impl PhoenixApp {
         let invites = feature || inc.as_ref().is_some_and(|i| incident_active(i.invites_disabled_until.as_deref(), now));
         let dms = inc.as_ref().is_some_and(|i| incident_active(i.dms_disabled_until.as_deref(), now));
         privacy::Security::with_state(guild, invites, dms, inc.and_then(|i| i.lockdown_duration_hours), false)
-    }
-
-    pub fn under_lockdown(&self, guild: Id) -> bool {
-        self.backend.guild_incidents(guild).is_some_and(|i| lockdown(&i, chrono::Utc::now()))
     }
 
     pub fn open_security_actions(&mut self, guild: Id, cx: &mut Context<Self>) {

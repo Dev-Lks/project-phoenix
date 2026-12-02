@@ -522,6 +522,6 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
     }
 
     fn set_guild_privacy(&mut self, guild: Id, key: &'static str, restricted: bool, current: serde_json::Value, cx: &mut Context<Self>) {
-        PhoenixApp::set_guild_privacy(self, guild, key, restricted, current, cx);
+        phoenix_actions::admin::set_guild_privacy(self, guild, key, restricted, current, cx);
     }
 }

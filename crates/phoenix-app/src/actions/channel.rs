@@ -14,9 +14,7 @@ use crate::{
 
 pub use phoenix_backend::reducers::channel_order::{ChannelSlot, Dest, category_move, category_order, move_entries};
 
-pub fn guild_slots(app: &PhoenixApp, guild: Id) -> Vec<ChannelSlot> {
-    app.guild_channels.get(&guild).into_iter().flatten().filter_map(|id| app.channels.get(id)).map(|c| (c.id, c.kind, c.parent, c.position)).collect()
-}
+pub use phoenix_actions::channel::{guild_slots, move_category, move_channel};
 
 pub fn category_move_item(app: &PhoenixApp, e: &Ent, guild: Id, cat: Id) -> Option<MenuItem> {
     let cats = category_order(&guild_slots(app, guild));
@@ -29,27 +27,13 @@ pub fn category_move_item(app: &PhoenixApp, e: &Ent, guild: Id, cat: Id) -> Opti
         if disabled {
             MenuItem::disabled(crate::t!(key), None)
         } else {
-            item(e, crate::t!(key), move |a, cx| a.move_category(guild, cat, at_end, cx))
+            item(e, crate::t!(key), move |a, cx| move_category(a, guild, cat, at_end, cx))
         }
     };
     Some(MenuItem::submenu(crate::t!("menu.move_to"), vec![place("menu.move_first", false, first), place("menu.move_last", true, last)]))
 }
 
 impl PhoenixApp {
-    pub fn move_category(&mut self, guild: Id, cat: Id, last: bool, cx: &mut Context<Self>) {
-        let updates = category_move(&guild_slots(self, guild), cat, last);
-        if updates.is_empty() {
-            return;
-        }
-        for (id, pos) in &updates {
-            if let Some(c) = self.channels.get_mut(id) {
-                c.position = *pos;
-            }
-        }
-        let entries = updates.into_iter().map(|(id, pos)| (id, pos, None)).collect();
-        self.action_toast(ActionRequest::MoveChannels { guild, entries }, None, cx);
-    }
-
     pub fn open_clone_channel(&mut self, guild: Id, channel: Id, cx: &mut Context<Self>) {
         let name = self.channels.get(&channel).map(|c| c.name.to_string()).unwrap_or_default();
         open_modal(
@@ -75,17 +59,6 @@ impl PhoenixApp {
             None,
         );
         cx.notify();
-    }
-
-    pub fn move_channel(&mut self, guild: Id, channel: Id, dest: Dest, cx: &mut Context<Self>) {
-        let entries = self.channels.get(&channel).map_or_else(Vec::new, |c| move_entries(&guild_slots(self, guild), channel, c.parent, dest));
-        if let (Some(c), Some((_, pos, parent))) = (self.channels.get_mut(&channel), entries.first().copied()) {
-            c.position = pos;
-            if let Some(p) = parent {
-                c.parent = p;
-            }
-        }
-        self.action_toast(ActionRequest::MoveChannels { guild, entries }, None, cx);
     }
 
     pub fn open_server_settings(&mut self, guild: Id, section: usize, cx: &mut Context<Self>) {
@@ -130,11 +103,11 @@ pub fn move_to_item(app: &PhoenixApp, e: &Ent, guild: Id, channel: Id) -> MenuIt
         .filter(|c| c.kind == ChannelKind::Category && Some(c.id) != cur)
         .map(|c| {
             let cat = c.id;
-            item(e, c.name.clone(), move |a, cx| a.move_channel(guild, channel, Dest::Category(Some(cat)), cx))
+            item(e, c.name.clone(), move |a, cx| move_channel(a, guild, channel, Dest::Category(Some(cat)), cx))
         })
         .collect();
     if cur.is_some() {
-        cats.insert(0, item(e, crate::t!("move.no_category"), move |a, cx| a.move_channel(guild, channel, Dest::Category(None), cx)));
+        cats.insert(0, item(e, crate::t!("move.no_category"), move |a, cx| move_channel(a, guild, channel, Dest::Category(None), cx)));
     }
     if cats.is_empty() {
         cats.push(MenuItem::action(crate::t!("menu.apps_none"), None, |_, _, _| {}));
@@ -144,8 +117,8 @@ pub fn move_to_item(app: &PhoenixApp, e: &Ent, guild: Id, channel: Id) -> MenuIt
         vec![
             MenuItem::submenu(crate::t!("menu.move_category"), cats),
             MenuItem::Separator,
-            item(e, crate::t!("menu.move_first"), move |a, cx| a.move_channel(guild, channel, Dest::First, cx)),
-            item(e, crate::t!("menu.move_last"), move |a, cx| a.move_channel(guild, channel, Dest::Last, cx)),
+            item(e, crate::t!("menu.move_first"), move |a, cx| move_channel(a, guild, channel, Dest::First, cx)),
+            item(e, crate::t!("menu.move_last"), move |a, cx| move_channel(a, guild, channel, Dest::Last, cx)),
         ],
     )
 }

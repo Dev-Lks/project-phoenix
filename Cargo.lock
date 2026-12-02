@@ -6460,6 +6460,7 @@ dependencies = [
  "phoenix-backend",
  "phoenix-discord",
  "phoenix-host",
+ "phoenix-i18n",
  "phoenix-model",
  "serde_json",
  "tokio",

@@ -1,6 +1,10 @@
+pub mod admin;
+pub mod channel;
 pub mod host;
+pub mod message;
 pub mod reminders;
 pub mod thread;
+pub mod user;
 
 #[cfg(test)]
 mod guard;

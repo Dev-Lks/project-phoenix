@@ -285,7 +285,7 @@ impl AppHost for PhoenixApp {
     }
 
     fn remind_message(&mut self, channel: Id, msg: Id, due_unix: u64, cx: &mut Context<Self>) {
-        PhoenixApp::remind_message(self, channel, msg, due_unix, cx);
+        phoenix_actions::message::remind_message(self, channel, msg, due_unix, cx);
     }
 
     fn report_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {
@@ -297,11 +297,11 @@ impl AppHost for PhoenixApp {
     }
 
     fn move_channel(&mut self, guild: Id, channel: Id, dest: Dest, cx: &mut Context<Self>) {
-        PhoenixApp::move_channel(self, guild, channel, dest, cx);
+        phoenix_actions::channel::move_channel(self, guild, channel, dest, cx);
     }
 
     fn move_category(&mut self, guild: Id, category: Id, last: bool, cx: &mut Context<Self>) {
-        PhoenixApp::move_category(self, guild, category, last, cx);
+        phoenix_actions::channel::move_category(self, guild, category, last, cx);
     }
 
     fn open_server_settings(&mut self, guild: Id, section: usize, cx: &mut Context<Self>) {
@@ -321,7 +321,7 @@ impl AppHost for PhoenixApp {
     }
 
     fn toggle_ignore(&mut self, user: Id, cx: &mut Context<Self>) {
-        PhoenixApp::toggle_ignore(self, user, cx);
+        phoenix_actions::user::toggle_ignore(self, user, cx);
     }
 
     fn report_user(&mut self, user: Id, guild: Option<Id>, cx: &mut Context<Self>) {
@@ -678,7 +678,7 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
     }
 
     fn set_member_role(&mut self, guild: Id, user: Id, role: Id, add: bool, cx: &mut Context<Self>) {
-        PhoenixApp::set_member_role(self, guild, user, role, add, cx);
+        phoenix_actions::user::set_member_role(self, guild, user, role, add, cx);
     }
 
     fn open_full_profile(&mut self, user: Id, cx: &mut Context<Self>) {
@@ -719,4 +719,20 @@ fn tray_menu(more: bool) -> ui::call_menus::TrayMenu {
     if more { ui::call_menus::TrayMenu::More } else { ui::call_menus::TrayMenu::Streams }
 }
 
-impl phoenix_actions::ActionHost for PhoenixApp {}
+impl phoenix_actions::ActionHost for PhoenixApp {
+    fn close_chat_menu(&mut self) {
+        self.chat.menu = None;
+    }
+
+    fn action_guild_channels(&self, guild: Id) -> &[Id] {
+        self.guild_channels.get(&guild).map_or(&[], Vec::as_slice)
+    }
+
+    fn channel_mut(&mut self, id: Id) -> Option<&mut crate::model::Channel> {
+        self.channels.get_mut(&id)
+    }
+
+    fn member_roles_mut(&mut self, guild: Id, user: Id) -> Option<&mut Vec<Id>> {
+        phoenix_backend::reducers::members::member_mut(&mut self.members, guild, user).map(|m| &mut m.roles)
+    }
+}

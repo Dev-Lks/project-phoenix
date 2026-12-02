@@ -279,7 +279,7 @@ impl PhoenixApp {
                 }
             }
             InboxTab::Saved => ParityRequest::SavedMessages,
-            InboxTab::Reminders => return self.load_reminders_tab(cx),
+            InboxTab::Reminders => return phoenix_actions::message::load_reminders_tab(self, cx),
             InboxTab::Scheduled => ParityRequest::ScheduledMessages,
             InboxTab::Unreads => return self.load_unreads(cx),
         };

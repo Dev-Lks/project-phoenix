@@ -15,6 +15,7 @@ serde_json = "1"
 phoenix-api = { path = "../phoenix-api" }
 phoenix-backend = { path = "../phoenix-backend" }
 phoenix-host = { path = "../phoenix-host" }
+phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-model = { path = "../phoenix-model" }
 
 [dev-dependencies]

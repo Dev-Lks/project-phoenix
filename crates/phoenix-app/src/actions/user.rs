@@ -1,5 +1,3 @@
-use std::{cell::RefCell, collections::HashSet};
-
 use gpui::{App, Context};
 use phoenix_api::rest::{members::VoiceMod, reporting::ReportTarget};
 use phoenix_backend::reducers::members;
@@ -12,13 +10,7 @@ use crate::{
     ui::{context_menu::MenuItem, modals::Modal},
 };
 
-thread_local! {
-    static IGNORED: RefCell<HashSet<Id>> = RefCell::new(HashSet::new());
-}
-
-pub fn is_ignored(u: Id) -> bool {
-    IGNORED.with(|s| s.borrow().contains(&u))
-}
+pub use phoenix_actions::user::{is_ignored, set_member_role, toggle_ignore, voice_moderate};
 
 pub fn note_label(app: &PhoenixApp, u: Id) -> &'static str {
     if app.people.profiles.get(&u).is_some_and(|p| !p.note.is_empty()) { "menu.edit_note" } else { "menu.add_note" }
@@ -32,20 +24,6 @@ impl PhoenixApp {
         }
         crate::ui::settings::profile_editor::open_scoped(self, guild, cx);
         cx.notify();
-    }
-
-    pub fn toggle_ignore(&mut self, user: Id, cx: &mut Context<Self>) {
-        let ignored = IGNORED.with(|s| {
-            let mut s = s.borrow_mut();
-            if s.remove(&user) {
-                false
-            } else {
-                s.insert(user);
-                true
-            }
-        });
-        let ok = if ignored { crate::t!("ignore.done") } else { crate::t!("ignore.undone") };
-        self.action_toast(ActionRequest::Ignore { user, ignored }, Some(ok), cx);
     }
 
     pub fn open_voice_channel(&mut self, cx: &mut Context<Self>) {
@@ -78,14 +56,6 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn set_member_role(&mut self, guild: Id, user: Id, role: Id, add: bool, cx: &mut Context<Self>) {
-        if let Some(m) = members::member_mut(&mut self.members, guild, user) {
-            members::toggle_role(&mut m.roles, role, add);
-        }
-        self.action_toast(ActionRequest::SetRole { guild, user, role, add }, None, cx);
-        cx.notify();
-    }
-
     pub fn remove_profile_role(&mut self, guild: Id, user: Id, role: &crate::model::Role, cx: &mut Context<Self>) {
         let current = crate::ui::profile::member_role_ids(self, guild, user);
         let remaining: Vec<Id> = current.into_iter().filter(|r| *r != role.id).collect();
@@ -115,24 +85,15 @@ impl PhoenixApp {
         }
         roles.push(role.id);
         let id = role.id;
-        self.set_local_role(guild, user, id, true);
+        phoenix_actions::user::set_local_role(self, guild, user, id, true);
         self.action(ActionRequest::SetMemberRoles { guild, user, roles }, cx, move |a, r, cx| {
             if r.is_err() {
-                a.set_local_role(guild, user, id, false);
+                phoenix_actions::user::set_local_role(a, guild, user, id, false);
                 a.parity_toast(crate::t!("profile.role_update_failed"), cx);
                 cx.notify();
             }
         });
         cx.notify();
-    }
-
-    fn set_local_role(&mut self, guild: Id, user: Id, role: Id, on: bool) {
-        if let Some(m) = members::member_mut(&mut self.members, guild, user) {
-            members::set_role(&mut m.roles, role, on);
-        }
-        if let Some(p) = self.people.profiles.get_mut(&user) {
-            members::set_role(&mut p.roles, role, on);
-        }
     }
 
     pub fn open_mod_view(&mut self, guild: Id, user: Id, cx: &mut Context<Self>) {
@@ -143,9 +104,6 @@ impl PhoenixApp {
         self.open_report(ReportTarget::User { user: sf(user), guild: guild.map(sf) }, cx);
     }
 
-    pub fn voice_moderate(&mut self, guild: Id, user: Id, op: VoiceMod, cx: &mut Context<Self>) {
-        self.action_toast(ActionRequest::VoiceMod { guild, user, op }, None, cx);
-    }
 }
 
 type Ent = gpui::Entity<PhoenixApp>;
@@ -182,7 +140,7 @@ pub fn voice_items(app: &PhoenixApp, user: Id, guild: Option<Id>, e: &Ent) -> Vo
         let e = e.clone();
         out.mods.push(
             MenuItem::check(crate::t!("voice.server_mute"), on, move |_, _, cx: &mut App| {
-                e.update(cx, |a, cx| a.voice_moderate(g, user, VoiceMod::Mute(!on), cx))
+                e.update(cx, |a, cx| voice_moderate(a, g, user, VoiceMod::Mute(!on), cx))
             })
             .as_danger(),
         );
@@ -192,7 +150,7 @@ pub fn voice_items(app: &PhoenixApp, user: Id, guild: Option<Id>, e: &Ent) -> Vo
         let e = e.clone();
         out.mods.push(
             MenuItem::check(crate::t!("voice.server_deafen"), on, move |_, _, cx: &mut App| {
-                e.update(cx, |a, cx| a.voice_moderate(g, user, VoiceMod::Deafen(!on), cx))
+                e.update(cx, |a, cx| voice_moderate(a, g, user, VoiceMod::Deafen(!on), cx))
             })
             .as_danger(),
         );
@@ -201,7 +159,7 @@ pub fn voice_items(app: &PhoenixApp, user: Id, guild: Option<Id>, e: &Ent) -> Vo
     if mover && !me {
         let e2 = e.clone();
         out.mods.push(MenuItem::danger(crate::t!("menu.disconnect_member"), None, move |_, _, cx: &mut App| {
-            e2.update(cx, |a, cx| a.voice_moderate(g, user, VoiceMod::Move(None), cx))
+            e2.update(cx, |a, cx| voice_moderate(a, g, user, VoiceMod::Move(None), cx))
         }));
     }
     out

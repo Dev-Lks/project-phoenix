@@ -5,12 +5,16 @@ use phoenix_backend::{
     types::actions::{ActionReply, ActionRequest},
 };
 use phoenix_host::AppHost;
-use phoenix_model::{Id, ThreadInfo};
+use phoenix_model::{Channel, Id, ThreadInfo};
 use serde_json::Value;
 
 use crate::thread::{Place, archive_edit, lock_steps, mute_patch, pin_edit, sf, unarchive_edit};
 
 pub trait ActionHost: AppHost + phoenix_host::SharedHost {
+    fn close_chat_menu(&mut self);
+    fn action_guild_channels(&self, guild: Id) -> &[Id];
+    fn channel_mut(&mut self, id: Id) -> Option<&mut Channel>;
+    fn member_roles_mut(&mut self, guild: Id, user: Id) -> Option<&mut Vec<Id>>;
 
     fn action(&mut self, req: ActionRequest, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<ActionReply, BackendError>, &mut Context<Self>) + 'static) {
         let fut = <Self::Backend as Backend>::action(&**self.backend(), req);

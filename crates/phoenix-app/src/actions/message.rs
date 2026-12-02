@@ -58,11 +58,6 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn remind_message(&mut self, channel: Id, msg: Id, due_unix: u64, cx: &mut Context<Self>) {
-        self.chat.menu = None;
-        self.action_toast(ActionRequest::Remind { channel, msg, due_unix }, Some(crate::t!("msg.remind_set")), cx);
-    }
-
     pub fn remove_reactions(&mut self, channel: Id, msg: Id, emoji: Option<Reaction>, cx: &mut Context<Self>) {
         self.chat.menu = None;
         if let Some(m) = self.messages.get_mut(&channel).and_then(|x| x.msgs.iter_mut().find(|m| m.id == msg)) {
@@ -79,14 +74,6 @@ impl PhoenixApp {
         self.chat.menu = None;
         let t = ReportTarget::Message { channel: crate::discord_backend::convert::sf(channel), message: crate::discord_backend::convert::sf(msg) };
         self.open_report(t, cx);
-    }
-
-    pub fn load_reminders_tab(&mut self, cx: &mut Context<Self>) {
-        self.action(ActionRequest::Reminders, cx, move |a, r, cx| match r {
-            Ok(ActionReply::Messages(m)) => phoenix_actions::reminders::set(m),
-            Ok(_) => {}
-            Err(e) => a.parity_toast(e.0, cx),
-        });
     }
 
     pub fn clear_reminder(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>) {

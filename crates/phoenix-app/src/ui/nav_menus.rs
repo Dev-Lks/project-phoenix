@@ -149,7 +149,7 @@ impl NavBuildHost for PhoenixApp {
     }
 
     fn under_lockdown(&self, guild: Id) -> bool {
-        PhoenixApp::under_lockdown(self, guild)
+        phoenix_actions::admin::under_lockdown(self, guild)
     }
 
     fn incident_perms(&self) -> u64 {

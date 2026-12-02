@@ -506,7 +506,7 @@ Every request goes through `Backend::action`, so the guard in `phoenix-backend::
 
 phoenix-app implements `ActionHost` in `crates/phoenix-app/src/host.rs` (only `rebuild_sidebar`) and re-exports the modules from `actions::{thread, message}`. `ForumHost` extends `ActionHost`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-model`. Dev-dependencies: `phoenix-discord`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-modals-ui`. [README](../crates/phoenix-actions/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`. Dev-dependencies: `phoenix-discord`. Used by: `phoenix-app`, `phoenix-forum-ui`, `phoenix-modals-ui`. [README](../crates/phoenix-actions/README.md)
 
 ### `phoenix-automation`
 
