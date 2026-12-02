@@ -77,27 +77,4 @@ impl InviteHost for PhoenixApp {
     fn invite_toggle_rsvp(&mut self, guild: Id, event: Id, cx: &mut Context<Self>) {
         crate::ui::events::toggle_rsvp(self, guild, event, cx);
     }
-
-    fn lab_shift(rgb: u32, d: f32) -> u32 {
-        crate::ui::settings::profile_editor::lab_shift(rgb, d)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use phoenix_chat_ui::invite_kit::radial_banner_pixel;
-
-    #[test]
-    fn default_banner_gradient_matches_the_client() {
-        let base = 0x000000;
-        let light = crate::ui::settings::profile_editor::lab_shift(base, 31.5);
-        let ch = |v: u32, s: u32| (v >> s) & 0xff;
-        assert!((ch(light, 16) as i32 - 74).abs() <= 2, "{light:06x}");
-        let bottom = radial_banner_pixel(base, light, 0.5, 1.0);
-        assert!(
-            (i32::from(bottom[0]) - ch(light, 16) as i32).abs() <= 2,
-            "{bottom:?}"
-        );
-        assert_eq!(radial_banner_pixel(base, light, 0.5, 0.0), [0, 0, 0]);
-    }
 }

@@ -35,3 +35,15 @@ mod tests {
         assert!(!has_perm(MANAGE_MESSAGES, MANAGE_ROLES));
     }
 }
+
+#[cfg(test)]
+mod moved_tests {
+    use super::*;
+
+    #[test]
+    fn perms() {
+        assert!(has_perm(ADMINISTRATOR, BAN_MEMBERS));
+        assert!(has_perm(KICK_MEMBERS, KICK_MEMBERS));
+        assert!(!has_perm(KICK_MEMBERS, MODERATE_MEMBERS));
+    }
+}

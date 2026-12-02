@@ -13,24 +13,6 @@ mod tests {
         app.submit_login(window, cx);
     }
 
-    #[test]
-    fn violation_lines_follow_the_client_strings() {
-        let v = |guild: Option<(&str, bool)>| crate::backend::Violation {
-            id: 1,
-            description: "Spam".into(),
-            expires: None,
-            guild: guild.map(|(n, o)| (n.to_owned(), o)),
-            ..Default::default()
-        };
-        let (text, range) = super::violation_text(&v(None));
-        assert_eq!(&text[range], "Spam");
-        assert!(text.ends_with("Spam."));
-        let (text, range) = super::violation_text(&v(Some(("Srv", true))));
-        assert!(text.contains("Srv") && text.ends_with("Spam.") && &text[range] == "Spam");
-        let (text, range) = super::violation_text(&v(Some(("Srv", false))));
-        assert!(text.contains("Srv") && text.ends_with("Spam") && &text[range] == "Spam");
-    }
-
     #[gpui::test]
     fn new_location_code_authorizes_then_logs_in(cx: &mut gpui::TestAppContext) {
         let backend = Arc::new(MockBackend::synchronous());

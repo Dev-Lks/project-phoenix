@@ -51,3 +51,24 @@ mod tests {
         assert_eq!(super::capitalize(""), "");
     }
 }
+
+#[cfg(test)]
+mod violation_tests {
+    #[test]
+    fn violation_lines_follow_the_client_strings() {
+        let v = |guild: Option<(&str, bool)>| phoenix_backend::backend::Violation {
+            id: 1,
+            description: "Spam".into(),
+            expires: None,
+            guild: guild.map(|(n, o)| (n.to_owned(), o)),
+            ..Default::default()
+        };
+        let (text, range) = super::violation_text(&v(None));
+        assert_eq!(&text[range], "Spam");
+        assert!(text.ends_with("Spam."));
+        let (text, range) = super::violation_text(&v(Some(("Srv", true))));
+        assert!(text.contains("Srv") && text.ends_with("Spam.") && &text[range] == "Spam");
+        let (text, range) = super::violation_text(&v(Some(("Srv", false))));
+        assert!(text.contains("Srv") && text.ends_with("Spam") && &text[range] == "Spam");
+    }
+}

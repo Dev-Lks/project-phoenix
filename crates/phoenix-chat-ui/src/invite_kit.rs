@@ -471,6 +471,17 @@ pub fn parse_hex(s: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn default_banner_gradient_matches_the_client() {
+        let base = 0x000000;
+        let light = phoenix_ui_kit::color::lab_shift(base, 31.5);
+        let ch = |v: u32, s: u32| (v >> s) & 0xff;
+        assert!((ch(light, 16) as i32 - 74).abs() <= 2, "{light:06x}");
+        let bottom = super::radial_banner_pixel(base, light, 0.5, 1.0);
+        assert!((i32::from(bottom[0]) - ch(light, 16) as i32).abs() <= 2, "{bottom:?}");
+        assert_eq!(super::radial_banner_pixel(base, light, 0.5, 0.0), [0, 0, 0]);
+    }
+
+    #[test]
     fn games_row_shows_five_then_a_count() {
         assert_eq!(super::games_layout(1), (1, None));
         assert_eq!(super::games_layout(5), (5, None));

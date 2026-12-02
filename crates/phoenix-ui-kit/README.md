@@ -7,6 +7,9 @@ Reusable GPUI primitives with no app dependency: avatars, controls, context menu
 `controls.rs`, `context_menu.rs`, `tooltip.rs`, `modal.rs`, `scrollbar.rs`, `avatar.rs`, `guild_icon.rs`, `focus_ring.rs`, `popout_motion.rs`, `a11y.rs`, `bidi.rs`, `unsaved.rs`, `backdrop.rs`, `code_copy.rs`, `role_dot.rs`, `emoji_text.rs`, `nameplate.rs`, `message_controls.rs`, `toast.rs` (top-of-window interaction toast), `count_badge.rs` (red unread count pill shared by the sidebar and the friends tabs), `ticker.rs`.
 - `a11y`: screen reader labels for channels, messages, reactions, members and attachments.
 - `hover_buttons`: composer, header and roll buttons shared by the chat and headers.
+- `deco`: avatar decoration geometry, animated sources and the hover gate (`may_animate`, `store_hover`, `guard`).
+- `color`: sRGB linearisation, luminance and the Lab lightness shift used by banners and profile buttons.
+- `hover::blur_all`: clears every hover when the window loses focus.
 
 ## Dependencies
 
