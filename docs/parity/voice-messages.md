@@ -17,6 +17,7 @@ client (it would capture the real microphone).
 |---|---|---|---|
 | Entry points | `RECORD_VOICE_MESSAGE` (Alt+R, module 87207 `canShowVoiceMessageButton`: DM or `SEND_VOICE_MESSAGES`, not forum, no pending upload/sticker) and the "+" menu row `RECORD_VOICE_MESSAGE` (MicrophoneIcon, "Enregistrer un message vocal") | `shortcuts.rs` Alt+R, `composer.rs` attach menu row, both call `voice_message::start` | ✅ (permission bit not checked, the send-blocked notice is) |
 | Phases | store 709372: `requesting` → `recording` → `recorded`; `finalizingByChannel` | `Phase::{Requesting, Recording, Finalizing, Recorded}` | ✅ |
+| QA source | never the real microphone in agent tests | `PHOENIX_VOICE_MESSAGE_WAV=<file.wav>` streams a PCM 8/16/24/32-bit or float WAV (mono mixdown, resampled to 48 kHz) in real time instead of the microphone; `PHOENIX_VOICE_MESSAGE_TONE=<secs>` keeps the generated tone (`vm::pcm_from_wav`, test `wav_files_decode_to_mono_pcm`) | ✅ unit test (ec0091db5) |
 | Capture | `startLocalAudioRecording` with the user's echo cancellation / noise suppression / AGC | cpal capture through the call `Processor` (same switches as Voice & Video) | ✅ |
 | Level samples | `VoiceActivity` dB → `round((clamp(db,-100,0)+100)/100*255)` | `level_sample`, one per 20 ms Opus frame | ✅ mapping; ⚠ native event rate not measured |
 | Waveform field | `ei()`: downsample to 256 (934581 bucket average), round, min 255, base64 | `vm::waveform` + `waveform_b64` | ✅ |
