@@ -4,17 +4,17 @@ CSS under ~/discord-phoenix-ref/current-client/css. Tokens are from `theme::gene
 
 | element | CSS source | property | CSS value | our code | status |
 |---|---|---|---|---|---|
-| channel header | 436803 container_ybUK7Z | height / padding-start / border | 49px / --custom-message-margin-horizontal / 1px --border-subtle | ui/chat.rs header() | ✅ measured against reference dump vanilla-guild-text.json, 2026-12-02: header 48 + 1px border = 49 (dump 49) |
+| channel header | 436803 container_ybUK7Z | height / padding-start / border | 49px / --custom-message-margin-horizontal / 1px --border-subtle | ui/chat.rs header() | ✅ measured 2026-12-02: against reference dump vanilla-guild-text.json: header 48 + 1px border = 49 (dump 49) |
 | header icons | 436803 clickable_/selected_ .icon_ | color | --icon-muted / --icon-strong | chat.rs header() | ✅ |
 | header divider | 436803 divider_ybUK7Z | size, margin | 1x24, 0 4px | chat.rs header() | ✅ |
-| message wrapper (cozy) | 738015 cozy_.wrapper_ | padding | 2px, start 72px, end 16px | chat.rs message() | ✅ measured against reference dump vanilla-guild-text.json, 2026-12-02: content at message x+80, header→content +22 (same in dump) |
+| message wrapper (cozy) | 738015 cozy_.wrapper_ | padding | 2px, start 72px, end 16px | chat.rs message() | ✅ measured 2026-12-02: against reference dump vanilla-guild-text.json: content at message x+80, header→content +22 (same in dump) |
 | compact wrapper | 738015 compact_.wrapper_ | padding-start | 5rem | chat.rs message() | ✅ |
 | compact avatar preference | `738015 .compact_2i8Bfm .avatar_2i8Bfm` | size / placement | inline `1em × 1em`, `margin-inline: .1em .25em`, inside the compact header after the timestamp | chat.rs message(); `display_compact_avatars` (6, 41) | ✅ (CSS verified; was 40px absolute at left 16px) |
 | group start | 524434 groupStart_ (.group-spacing-16) | margin-top | 1.0625rem | chat.rs gap 17 | ✅ |
 | grouping rules | 4d795811fbaaab27.js module 857069 `u` | new group: thread / command; non-default type after a user message or a reply; default type after a system message, other author, ephemeral switch, webhook name change, forum starter, other day, ≥ 7 min (`abs < 7 min` groups), silent switch; other application | grouping.rs | ✅ (#phoenix 24/11: yohan's 16:56 message after the 16:50 poll-result line had no header; unit tests. Blocked / ignored switches and `additionalName` not compared) |
-| avatar | 738015 avatar_ | size / left / top | 40px / 16px / 4px | chat.rs | ✅ measured against reference dump vanilla-guild-text.json, 2026-12-02: 40x40 at x+20, header+2 (same in dump) |
-| username | 738015 username_ | font / color | 1rem medium 1.375rem / --text-strong | chat.rs author_name | ✅ measured against reference dump vanilla-guild-text.json, 2026-12-02: name at x+80, box 22 vs 21 (≤1px) |
-| timestamp cozy | 738015 cozy_ .timestamp_, timestampInline_ | size/color/margin | .75rem medium --chat-text-muted, ml .25rem | chat.rs | ⚠ measured against reference dump vanilla-guild-text.json, 2026-12-02: timestamp box 22px high vs 20px in the dump (2px), top 0 vs +1 |
+| avatar | 738015 avatar_ | size / left / top | 40px / 16px / 4px | chat.rs | ✅ measured 2026-12-02: against reference dump vanilla-guild-text.json: 40x40 at x+20, header+2 (same in dump) |
+| username | 738015 username_ | font / color | 1rem medium 1.375rem / --text-strong | chat.rs author_name | ✅ measured 2026-12-02: against reference dump vanilla-guild-text.json: name at x+80, box 22 vs 21 (≤1px) |
+| timestamp cozy | 738015 cozy_ .timestamp_, timestampInline_ | size/color/margin | .75rem medium --chat-text-muted, ml .25rem | chat.rs | ⚠ measured 2026-12-02: against reference dump vanilla-guild-text.json: timestamp box 22px high vs 20px in the dump (2px), top 0 vs +1 |
 | timestamp alt / compact | 738015 timestamp_.alt_ / compact_ | size/color/width | .6875rem --text-muted, 56px | chat.rs | ✅ |
 | APP tag | 332923 .rem_.botTag_, botTagRegular_ | h/pad/radius/bg | .9375rem / 0 .275rem / 4px / --background-brand | chat.rs bot_tag | ✅ (radius was 3) |
 | reply line | 738015 repliedMessage_ | font / lh / mb | 14px / 1.125rem / 4px | chat.rs reply | ✅ |
@@ -48,10 +48,10 @@ CSS under ~/discord-phoenix-ref/current-client/css. Tokens are from `theme::gene
 | embed parts | 198496 embedAuthorIcon_/FooterIcon_/Thumbnail_/Media_ | sizes | 24px, 20px, 80px ml16 mt8, media mt16 r4 | chat.rs embed | ✅ |
 | embed provider | 198496 embedProvider_ .embedLink_ | color | --interactive-text-default | chat.rs | ✅ |
 | image attachment | 635014 oneByOneGridSingle_ | radius/max-h | 8px / 350px (max-w 550) | chat.rs media::MAX_* | ✅ |
-| reactions | 17256 reaction_/reactionInner_/reactionCount_ | pill | r 8, 1px border, pad 2 6, emoji 20 (my 2), count 14 semibold --text-subtle ml 6, gap 4 | message_ext.rs reactions | ✅ measured against reference dump vanilla-guild-text.json, 2026-12-02: pill 29.5px high (dump 29), 4px gap |
+| reactions | 17256 reaction_/reactionInner_/reactionCount_ | pill | r 8, 1px border, pad 2 6, emoji 20 (my 2), count 14 semibold --text-subtle ml 6, gap 4 | message_ext.rs reactions | ✅ measured 2026-12-02: against reference dump vanilla-guild-text.json: pill 29.5px high (dump 29), 4px gap |
 | reaction states | 17256 :hover / reactionMe_ | colors | --reaction-background-hover/--reaction-border-hover; --reaction-*-reacted-default | message_ext.rs | ✅ |
 | component buttons | --custom-button-button-sm-* | size | 32 x min 60, r 8 | ui/components.rs button | ✅ |
-| composer | 264141 form_, 962953 channelTextArea_ | pad/bg/border/radius | --space-xs (8px), --chat-background-default, 1px --border-muted, 8px | chat/composer.rs | ✅ measured against reference dump vanilla-guild-text.json, 2026-12-02: box 56 vs 57 high, inset 11 vs 10 (≤1px) |
+| composer | 264141 form_, 962953 channelTextArea_ | pad/bg/border/radius | --space-xs (8px), --chat-background-default, 1px --border-muted, 8px | chat/composer.rs | ✅ measured 2026-12-02: against reference dump vanilla-guild-text.json: box 56 vs 57 high, inset 11 vs 10 (≤1px) |
 | composer inner | 962953 inner_/attachButton_/buttons_/button_ | spacing | pl 15, attach -14/10, gap 8, mr 6, 32px buttons, 20px icons | composer.rs | ✅ (icons were 24) |
 | placeholder | 962953 textArea_::placeholder | color | --text-muted | composer.rs | ✅ |
 | reply bar | 841136 replyBar_, closeButton_, mentionButton_, separator_ | bg/pad | transparent, text ml 16, pad 8 12, sep 1x20 --border-subtle | composer.rs | ✅ |
@@ -307,10 +307,10 @@ Official client measured by CDP on the route the user already had open (no navig
 
 | item | official | Phoenix | state |
 |---|---|---|---|
-| Message avatar | 40x40 | 40x40 | ✅ verified 2026-12-02 |
-| Channel header height | 49 (48 + 1 border) | 48 | ✅ verified 2026-12-02 |
-| Composer height | 57 | 56 | ✅ verified 2026-12-02 (1 px border) |
-| User panel height | 57 | 56 | ✅ verified 2026-12-02 (1 px border) |
+| Message avatar | 40x40 | 40x40 | ✅ measured 2026-12-02: read-only live check |
+| Channel header height | 49 (48 + 1 border) | 48 | ✅ measured 2026-12-02: read-only live check |
+| Composer height | 57 | 56 | ✅ measured 2026-12-02: read-only live check (1 px border) |
+| User panel height | 57 | 56 | ✅ measured 2026-12-02: read-only live check (1 px border) |
 | Guild rail width | 72 | 80 | ⚠ 8 px wider in Phoenix (`guilds` region) |
 | User panel width | 318 | 326 | ⚠ 8 px wider, follows the rail gap |
 | Member list width | 264 | 268 | ⚠ 4 px wider |
