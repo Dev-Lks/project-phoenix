@@ -340,7 +340,10 @@ pub mod m {
     use super::generated::global as g;
     pub const SERVER_BAR_W: f32 = 80.;
     pub fn server_bar_w() -> f32 {
-        super::hot::size("server-bar-w", GUILD_ICON_BOX + 2. * super::space::md())
+        super::hot::size("server-bar-w", rail_w(super::density()))
+    }
+    pub fn rail_w(d: super::Density) -> f32 {
+        GUILD_ICON_BOX + 2. * d.scale()[3]
     }
     const GUILD_ICON_BOX: f32 = 40.;
     pub fn sidebar_extra_w() -> f32 {
@@ -370,6 +373,15 @@ pub mod m {
 mod tests {
     use super::generated::{self, global, idx, shadow};
     use super::*;
+
+    #[test]
+    fn guild_rail_follows_the_density() {
+        assert_eq!(m::rail_w(Density::Compact), 64.);
+        assert_eq!(m::rail_w(Density::Default), 72.);
+        assert_eq!(m::rail_w(Density::Cozy), 80.);
+        assert_eq!(m::SERVER_BAR_W, m::rail_w(Density::Cozy));
+        assert_eq!(m::SERVER_BAR_W + m::SIDEBAR_W - m::rail_w(Density::Default), m::SIDEBAR_W + 8.);
+    }
 
     #[test]
     fn responsive_density_follows_the_window_size() {

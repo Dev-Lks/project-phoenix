@@ -241,7 +241,7 @@ pub fn row<H: RailHost>(id: impl Into<ElementId>, key: u64, entity: &Entity<H>) 
         key,
         entity,
     );
-    phoenix_ui_kit::focus_ring::ring_inset(row, hover::key(("rail-row", key)), ICON_RADIUS, (m::SERVER_BAR_W - ICON) / 2., 0.)
+    phoenix_ui_kit::focus_ring::ring_inset(row, hover::key(("rail-row", key)), ICON_RADIUS, (m::server_bar_w() - ICON) / 2., 0.)
 }
 
 pub fn unread_dm_items<H: RailHost>(app: &H, entity: &Entity<H>) -> Vec<AnyElement> {
