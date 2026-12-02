@@ -10,10 +10,9 @@ for dir in crates/*/; do
         echo "no README:            $name"
         missing=1
     fi
-    if [ ! -f "$arch" ] || ! grep -qF "### \`$name\`" "$arch"; then
-        echo "no ARCHITECTURE entry: $name"
-        missing=1
-    fi
 done
+if ! python3 scripts/docs/gen_architecture.py --check; then
+    missing=1
+fi
 [ "$missing" -eq 0 ] && echo "all crates documented"
 exit "$missing"
