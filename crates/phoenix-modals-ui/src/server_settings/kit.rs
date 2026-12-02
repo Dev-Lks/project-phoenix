@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::{State, with_state};
 use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::tag::Tag as _;
 use crate::host::ModalsHost;
 
 pub type Cx<'a, H> = Context<'a, H>;
@@ -58,7 +59,7 @@ pub fn helper(t: SharedString) -> Div {
 }
 
 pub fn divider() -> Div {
-    div().flex_none().h(z(1.)).w_full().bg(c(tok(idx::BORDER_STRONG)))
+    div().flex_none().h(z(1.)).w_full().bg(c(tok(idx::BORDER_STRONG))).node_opt("separator", phoenix_ui_kit::tag::seq("channel-settings-separator"))
 }
 
 pub fn switch_field<H: ModalsHost>(id: &'static str, label: SharedString, desc: Option<SharedString>, on: bool, flip: impl Fn(&mut State) + 'static, cx: &mut Cx<H>) -> AnyElement {

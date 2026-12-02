@@ -3,6 +3,7 @@ use phoenix_home_ui::slices::UiSlices;
 use phoenix_host::{AppHost, SharedHost};
 use phoenix_model::{Id, Message};
 use phoenix_theme::{generated::idx, m, space, z};
+use phoenix_ui_kit::tag::Tag as _;
 use phoenix_ui_kit::{
     shadow::{popout_shadow, shadow_high},
     tag::Tag as _,
@@ -146,7 +147,7 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
                 .flex()
                 .items_center()
                 .child(named("inbox", 20., tk(idx::ICON_STRONG)).mr(z(8.)))
-                .child(div().flex_1().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(phoenix_i18n::t!("inbox.title")))
+                .child(div().flex_1().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).node("heading", || "inbox-title".into()).child(phoenix_i18n::t!("inbox.title")))
                 .child(controls),
         )
         .child(tab_bar(i.tab, std::rc::Rc::new(|a: &mut H, t: InboxTab, cx: &mut Context<H>| a.set_inbox_tab_view(t, cx)), cx));

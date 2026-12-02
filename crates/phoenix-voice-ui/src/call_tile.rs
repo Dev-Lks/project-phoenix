@@ -8,6 +8,7 @@ use phoenix_host::AppHost;
 use phoenix_i18n::t;
 use phoenix_model::Id;
 use phoenix_theme::{generated::idx, z};
+use phoenix_ui_kit::tag::Tag as _;
 use phoenix_ui_kit::tooltip::Tipped as _;
 
 use crate::call::{Focus, focus, set_focus, stream_empty_preview, stream_mute_shown, video_fit};
@@ -121,7 +122,8 @@ pub fn tile<H: AppHost>(
         .flex_none()
         .rounded(z(8.))
         .overflow_hidden()
-        .cursor_pointer();
+        .cursor_pointer()
+        .node("card", move || format!("call-tile-{}-{}", owner.0, stream));
 
     let look = crate::layout::tile_look(rule_w);
     let pill = |icon: Option<AnyElement>, label: Option<SharedString>| {

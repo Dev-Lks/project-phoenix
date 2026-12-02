@@ -5,6 +5,7 @@ use gpui::Entity;
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
 use phoenix_host::AppHost;
 use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::tag::Tag as _;
 use phoenix_ui_kit::modal::Action;
 
 pub fn close_action<H: AppHost>(cx: &mut Context<H>) -> Action {
@@ -105,7 +106,12 @@ fn card_inner(
         .pb(z(16.))
         .flex()
         .flex_col()
+        .node_opt("card", phoenix_ui_kit::tag::id_for(|| match &head {
+            Some((t, _)) => format!("modal-{}", phoenix_ui_kit::tag::slug(t)),
+            None => "modal-bare".into(),
+        }))
         .children(head.map(|(title, subtitle)| {
+            let tid = phoenix_ui_kit::tag::id_for(|| format!("modal-title-{}", phoenix_ui_kit::tag::slug(&title)));
             div()
                 .flex_none()
                 .pt(z(16.))
@@ -114,7 +120,7 @@ fn card_inner(
                 .flex()
                 .flex_col()
                 .gap(z(8.))
-                .child(div().pr(z(36.)).text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(title))
+                .child(div().pr(z(36.)).text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).node_opt("heading", tid).child(title))
                 .children(subtitle.map(|s| div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(s)))
         }))
         .child(div().id("amodal-body").px(z(24.)).pt(z(8.)).flex().flex_col().flex_shrink_1().min_h_0().overflow_y_scroll().text_size(z(16.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(body))
@@ -131,6 +137,7 @@ fn card_inner(
                 .items_center()
                 .justify_center()
                 .cursor_pointer()
+                .node("button", || "modal-close".into())
                 .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
                 .on_click(move |_, w, cx| close(w, cx))
                 .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),

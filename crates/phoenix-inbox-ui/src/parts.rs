@@ -1,6 +1,7 @@
 use gpui::{AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, div, prelude::*};
 use phoenix_host::AppHost;
 use phoenix_ui_kit::tokens::{named, tk};
+use phoenix_ui_kit::tag::Tag as _;
 use phoenix_model::Id;
 use phoenix_theme::{generated::idx, space, z};
 use phoenix_ui_kit::shadow::{shadow_high, shadow_medium};
@@ -94,6 +95,7 @@ pub fn tab_bar<H: AppHost>(sel: InboxTab, on_tab: OnTab<H>, cx: &mut Context<H>)
                 .line_height(z(20.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(tk(if on { idx::TEXT_BRAND } else { idx::TEXT_SUBTLE }))
+                .node(if on { "tab-selected" } else { "tab" }, move || id.to_owned())
                 .hover(|s| s.text_color(tk(idx::TEXT_STRONG)))
                 .on_click({
                     let on_tab = on_tab.clone();

@@ -4,6 +4,7 @@ static ENABLED: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
 
 thread_local! {
     static TAGS: std::cell::RefCell<Vec<Node>> = const { std::cell::RefCell::new(Vec::new()) };
+    static SEQ: std::cell::RefCell<std::collections::HashMap<&'static str, usize>> = std::cell::RefCell::new(std::collections::HashMap::new());
     static TEXTS: std::cell::RefCell<std::collections::HashMap<String, String>> = std::cell::RefCell::new(std::collections::HashMap::new());
 }
 
@@ -95,6 +96,18 @@ pub fn id_for(f: impl FnOnce() -> String) -> Option<String> {
     enabled().then(f)
 }
 
+pub fn seq(prefix: &'static str) -> Option<String> {
+    enabled().then(|| {
+        let n = SEQ.with(|m| {
+            let mut m = m.borrow_mut();
+            let n = m.entry(prefix).or_insert(0);
+            *n += 1;
+            *n
+        });
+        format!("{prefix}-{n}")
+    })
+}
+
 pub fn slug(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars().flat_map(char::to_lowercase) {
@@ -129,6 +142,7 @@ pub fn text_of(id: &str) -> Option<String> {
 pub fn clear() {
     TAGS.with(|t| t.borrow_mut().clear());
     TEXTS.with(|t| t.borrow_mut().clear());
+    SEQ.with(|m| m.borrow_mut().clear());
 }
 
 pub fn css_color(c: Hsla) -> String {

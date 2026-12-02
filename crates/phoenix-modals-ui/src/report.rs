@@ -3,6 +3,7 @@ use phoenix_api::rest::reporting::{ReportElement, ReportMenu, ReportNode, Report
 use phoenix_backend::types::actions::ActionRequest;
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::BtnKind;
+use phoenix_ui_kit::tag::Tag as _;
 
 pub const SUCCESS_ART: &str = "https://cdn.discordapp.com/assets/content/9d1441338ce9090a7c1e9fab8fe34e58daa2ab7df4ac84fa280c308869d8f27b.svg";
 
@@ -144,8 +145,10 @@ pub fn section_title(t: SharedString) -> gpui::Div {
     div().mb(z(8.)).text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(t)
 }
 pub fn list_row(id: impl Into<gpui::ElementId>, first: bool, last: bool, min_h: f32, label: SharedString, icon: &'static str, icon_size: f32) -> gpui::Stateful<gpui::Div> {
+    let id: gpui::ElementId = id.into();
+    let nid = phoenix_ui_kit::tag::id_for(|| format!("report-row-{}", phoenix_ui_kit::tag::slug(&id.to_string())));
     div()
-        .id(id.into())
+        .id(id)
         .w_full()
         .min_h(z(min_h))
         .flex()
@@ -156,6 +159,7 @@ pub fn list_row(id: impl Into<gpui::ElementId>, first: bool, last: bool, min_h: 
         .when(!last, |d| d.border_b_1().border_color(c(tok(idx::BORDER_MUTED))))
         .when(first, |d| d.rounded_t(z(12.)))
         .when(last, |d| d.rounded_b(z(12.)))
+        .node_opt("menuitem", nid)
         .cursor_pointer()
         .child(
             div()
@@ -190,6 +194,7 @@ pub fn checkbox_row(id: usize, label: SharedString, description: Option<String>,
     };
     div()
         .id(("report-check", id))
+        .node(if on { "checkbox-on" } else { "checkbox" }, || format!("report-check-{id}"))
         .group("report-check")
         .w_full()
         .flex()

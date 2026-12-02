@@ -2,6 +2,7 @@ use gpui::{AnyElement, Context, FontWeight, ParentElement, SharedString, Styled,
 use phoenix_host::AppHost;
 use phoenix_model::{ChannelKind, Id, Message};
 use phoenix_theme::{c, generated::idx, z};
+use phoenix_ui_kit::tag::Tag as _;
 use phoenix_ui_kit::{
     avatar::avatar,
     tokens::{named, tk},
@@ -62,6 +63,7 @@ pub fn channel_head_with<H: AppHost>(app: &H, ch: Id, buttons: Vec<gpui::Statefu
         .bg(tk(idx::BACKGROUND_SURFACE_HIGHER))
         .when(!collapsed, |d| d.border_b_1())
         .border_color(tk(idx::BORDER_SUBTLE))
+        .node("header", move || format!("inbox-channel-head-{}", ch.0))
         .child(match guild {
             Some(g) => div().size(z(32.)).rounded(z(8.)).overflow_hidden().child(phoenix_ui_kit::guild_icon::guild_icon(Some(&g.icon), &g.name, 32. * phoenix_theme::zoom())),
             None => div().size(z(32.)).rounded(z(8.)).overflow_hidden().child(avatar(channel.and_then(|c| c.voice_users.first()).and_then(|u| app.user(*u)), 32.)),

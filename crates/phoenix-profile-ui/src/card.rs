@@ -6,6 +6,7 @@ use phoenix_host::AppHost;
 use phoenix_model::Id;
 use phoenix_theme::profile_theme::{modal_background, modal_inner, overlay, scoped};
 use phoenix_theme::{c, generated::idx, icons, tok, z};
+use phoenix_ui_kit::tag::Tag as _;
 
 use crate::parts::{ModalBox, popout_shadow, theme_backdrop, theme_backdrop_at};
 
@@ -213,6 +214,7 @@ pub fn tab_button(n: u8, t: SharedString, sel: u8, first: u8, new_dot: Option<Di
         .line_height(z(14.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(if on { tok(idx::TEXT_STRONG) } else { tok(idx::TEXT_SUBTLE) }))
+        .node_opt(if on { "tab-selected" } else { "tab" }, phoenix_ui_kit::tag::id_for(|| format!("profile-tab-{n}")))
         .hover(|s| s.text_color(c(tok(idx::TEXT_STRONG))))
         .on_click(move |_, window, _| {
             set_modal_tab(n);

@@ -3,6 +3,7 @@ use std::rc::Rc;
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 
 use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::tag::Tag as _;
 
 use crate::host::ModalsHost;
 
@@ -407,7 +408,7 @@ pub fn eyebrow(t: SharedString) -> gpui::Div {
 }
 
 pub fn divider() -> gpui::Div {
-    div().my(z(20.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE)))
+    div().my(z(20.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))).node_opt("separator", phoenix_ui_kit::tag::seq("settings-separator"))
 }
 
 pub fn link_btn(id: impl Into<gpui::ElementId>, t: SharedString, danger: bool) -> gpui::Stateful<gpui::Div> {

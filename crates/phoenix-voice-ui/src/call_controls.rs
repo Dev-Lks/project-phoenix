@@ -1,5 +1,6 @@
 use gpui::{AnyElement, Context, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, svg};
 use phoenix_theme::{generated::idx, tok, z};
+use phoenix_ui_kit::tag::Tag as _;
 use phoenix_ui_kit::tooltip::Tipped as _;
 
 pub fn t(i: usize) -> Hsla {
@@ -176,6 +177,7 @@ pub fn center_button_full<H: 'static>(
         .group_hover(group.clone(), |s| s.bg(hover))
         .when(caret, |d| d.rounded_l(z(8.)))
         .when(!caret, |d| d.rounded(z(8.)))
+        .node(if active { "button-on" } else { "button" }, || format!("call-{id}"))
         .cursor_pointer()
         .occlude()
         .tip(tip)
@@ -221,6 +223,7 @@ pub fn section() -> gpui::Div {
         .border_1()
         .border_color(t(idx::BORDER_MUTED))
         .bg(t(idx::BACKGROUND_SURFACE_HIGH))
+        .node_opt("card", phoenix_ui_kit::tag::seq("call-section"))
 }
 
 pub fn tray_icon(id: &'static str, icon: gpui::Svg, tip: SharedString) -> gpui::Stateful<gpui::Div> {
@@ -231,6 +234,7 @@ pub fn tray_icon(id: &'static str, icon: gpui::Svg, tip: SharedString) -> gpui::
         .flex()
         .items_center()
         .justify_center()
+        .node("button", || format!("call-tray-{id}"))
         .cursor_pointer()
         .occlude()
         .tip(tip)

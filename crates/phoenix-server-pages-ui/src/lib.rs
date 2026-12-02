@@ -37,6 +37,7 @@ use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::actions::{ActionReply, ActionRequest};
 use phoenix_model::Id;
 use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::tag::Tag as _;
 
 pub trait Host: phoenix_modals_ui::host::ModalsHost {
     fn guild_deleted(&mut self, guild: Id, cx: &mut Context<Self>);
@@ -384,11 +385,11 @@ pub fn page() -> gpui::Div {
 }
 
 pub fn divider(my: f32) -> gpui::Div {
-    div().my(z(my)).h(z(1.)).flex_none().bg(t(idx::BORDER_SUBTLE))
+    div().my(z(my)).h(z(1.)).flex_none().bg(t(idx::BORDER_SUBTLE)).node_opt("separator", phoenix_ui_kit::tag::seq("guild-separator"))
 }
 
 pub fn card() -> gpui::Div {
-    div().bg(t(idx::CARD_BACKGROUND_DEFAULT)).border_1().border_color(t(idx::BORDER_SUBTLE)).rounded(z(8.))
+    div().bg(t(idx::CARD_BACKGROUND_DEFAULT)).border_1().border_color(t(idx::BORDER_SUBTLE)).rounded(z(8.)).node_opt("card", phoenix_ui_kit::tag::seq("guild-card"))
 }
 
 pub fn icon(name: &str, size: f32, col: usize) -> gpui::Svg {
