@@ -232,7 +232,7 @@ pub fn render_status_picker<H: PickerHost>(app: &H, window: &mut Window, cx: &mu
     if open_tab(cx)?.1 != EmojiTarget::Status {
         return None;
     }
-    render_picker(app, window, cx)
+    render_picker(app, window, cx).map(H::picker_deferred)
 }
 
 fn send_gif<H: PickerHost>(app: &mut H, gif: &GifItem, window: &mut Window, cx: &mut Context<H>) {

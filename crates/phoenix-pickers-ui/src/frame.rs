@@ -116,7 +116,9 @@ pub fn status_anchor_probe() -> impl IntoElement {
 }
 
 pub fn status_picker_origin(button: gpui::Bounds<Pixels>, vw: f32, vh: f32, ph: f32) -> (f32, f32) {
-    let x = (f32::from(button.origin.x) - PICKER_W - 8.).clamp(8., (vw - PICKER_W - 8.).max(8.));
+    let before = f32::from(button.origin.x) - PICKER_W - 8.;
+    let after = f32::from(button.origin.x + button.size.width) + 8.;
+    let x = (if before >= 8. || after + PICKER_W + 8. > vw { before } else { after }).clamp(8., (vw - PICKER_W - 8.).max(8.));
     let y = f32::from(button.origin.y).clamp(8., (vh - ph - 8.).max(8.));
     (x, y)
 }
@@ -301,6 +303,6 @@ mod tests {
         assert_eq!(status_picker_origin(b, 1536., 840., PICKER_H_NO_TABS), (700. - PICKER_W - 8., 840. - PICKER_H_NO_TABS - 8.));
         let top = gpui::Bounds::new(gpui::point(px(700.), px(100.)), gpui::size(px(42.), px(46.)));
         assert_eq!(status_picker_origin(top, 1536., 840., PICKER_H_NO_TABS).1, 100.);
-        assert_eq!(status_picker_origin(gpui::Bounds::new(gpui::point(px(100.), px(100.)), gpui::size(px(42.), px(46.))), 1536., 840., 440.).0, 8.);
+        assert_eq!(status_picker_origin(gpui::Bounds::new(gpui::point(px(100.), px(100.)), gpui::size(px(42.), px(46.))), 1536., 840., 440.).0, 150.);
     }
 }

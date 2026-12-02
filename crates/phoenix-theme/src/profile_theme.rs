@@ -96,11 +96,40 @@ pub fn lookup(i: usize) -> Option<u32> {
             _ => None,
         },
     };
-    v.or_else(|| match (s, app_is_light()) {
+    if v.is_some() {
+        return v;
+    }
+    let cross = match (s, app_is_light()) {
         (Scheme::Light, false) => Some(crate::generated::THEMES[1][i]),
         (Scheme::Dark, true) => Some(crate::generated::THEMES[0][i]),
         _ => None,
-    })
+    };
+    let Some(kind) = mix_kind(i, s) else { return cross };
+    let under = cross.unwrap_or_else(|| crate::generated::THEMES[if s == Scheme::Light { 1 } else { 0 }][i]);
+    let (base, text) = crate::client_theme::custom_colors(t.0, t.1, s == Scheme::Dark);
+    let color = if kind & 1 != 0 { text } else { base };
+    let amount = if kind & 2 != 0 { TEXT_MIX } else { BASE_MIX };
+    Some(crate::client_theme::mix(under, color, amount))
+}
+
+pub const BASE_MIX: f32 = 50.;
+pub const TEXT_MIX: f32 = 25.;
+
+fn mix_kind(i: usize, s: Scheme) -> Option<u8> {
+    static KINDS: std::sync::OnceLock<[Vec<u8>; 2]> = std::sync::OnceLock::new();
+    let k = KINDS.get_or_init(|| {
+        let table = |entries: &[(&str, u8)]| {
+            let mut v = vec![u8::MAX; crate::generated::NAMES.len()];
+            for (name, kind) in entries {
+                if let Some(j) = crate::generated::NAMES.iter().position(|n| n == name) {
+                    v[j] = *kind;
+                }
+            }
+            v
+        };
+        [table(crate::client_mix::DARK), table(crate::client_mix::LIGHT)]
+    });
+    k[usize::from(s == Scheme::Light)].get(i).copied().filter(|&v| v != u8::MAX)
 }
 
 pub fn active_scheme() -> Option<Scheme> {
@@ -288,6 +317,18 @@ pub fn video_tile_stops(theme: (u32, u32)) -> (u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn themed_surfaces_mix_the_profile_base_colour() {
+        let t = (0x0E_5A_7Au32, 0x05_2A_3Cu32);
+        let plain = crate::generated::THEMES[0][idx::BACKGROUND_SURFACE_HIGHEST];
+        let (base, _) = crate::client_theme::custom_colors(t.0, t.1, true);
+        let got = scoped(Some(t), || lookup(idx::BACKGROUND_SURFACE_HIGHEST));
+        if crate::active() != crate::AppTheme::Light {
+            assert_eq!(got, Some(crate::client_theme::mix(plain, base, BASE_MIX)));
+        }
+        assert_eq!(scoped(Some(t), || lookup(idx::TEXT_DEFAULT)), Some(WHITE | a(0.960_784_3)));
+    }
 
     #[test]
     fn overrides_only_inside_scope() {

@@ -541,3 +541,11 @@ Source: current client CSS `container_VhFsFg` / `labelContainer_VhFsFg` / `contr
 | row spacing | `categorySubGroup_pWbzFM` flex column gap 16 | gap 16 | ✅ |
 | safety note | `body-sm/normal` 14/18, text-default, full width | 14/18 TEXT_DEFAULT | ✅ |
 | disabled row (Message Requests with DMs off) | `[data-disabled=true]` opacity .5 on label and description only, switch `cursor:not-allowed` | opacity 0.5 on the text column only, cursor not-allowed (was: whole row, default cursor) | ✅ |
+
+### Custom status (02/12)
+| Item | Source | Client | Phoenix | Status |
+|---|---|---|---|---|
+| themed profile tokens | JS module 345815 `Zk` (called by the profile theme hook with `textMixAmount:25`), CSS `color-mix(in oklab, token 100%, var(--custom-theme-base-color) var(--custom-theme-base-color-amount))` | every mixable token inside a themed profile is mixed with the profile base colour (dark: darker colour, s 1, l .05; light: lighter colour, s 1, l .9) at 50 %, text tokens with the text colour at 25 %; explicit `.custom-user-profile-theme` values (text, toolbar, overlay) win | `profile_theme::lookup` mixes the `client_mix` tokens with `client_theme::custom_colors`, BASE_MIX 50 / TEXT_MIX 25 (test `themed_surfaces_mix_the_profile_base_colour`); the status bubble picks up `--background-surface-highest` and the borders from it | ✅ code, real-account check pending after merge |
+| custom status modal preview | `container_rmCN9_` / `outer_rmCN9_` / `content_rmCN9_` (82171) | same thought bubble as the popout (max-width 181, two dots, 2-line clamp), themed card with the gradient and 2 px frame | `custom_status::preview` uses `toolbar::preview_bubble` (no more one-line ellipsis), `profile_theme::scoped`, `theme_backdrop` and the themed avatar ring | ✅ |
+| status emoji picker | user captures 02/12 | anchored on the field's emoji button, above the modal; the pick goes into the status field | `render_status_picker` is deferred (priority 50, above the modal layer 20); `status_picker_origin` opens left of the button and flips to its right when there is no room | ✅ |
+| ⚠ remaining | — | GIF badge on an animated banner in the preview | `header::banner` is frozen by wt/oneone-profile | ➖ |

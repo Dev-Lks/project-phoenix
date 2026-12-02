@@ -53,24 +53,43 @@ impl CustomStatusHost for PhoenixApp {
 
 fn preview(app: &PhoenixApp, text: &str, emoji: Option<&StatusEmoji>) -> AnyElement {
     let i = info(app, app.me.id, None);
-    let bubble = bubble(text, emoji);
-    div()
-        .w(z(300.))
-        .rounded(z(8.))
-        .overflow_hidden()
-        .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-        .border_1()
-        .border_color(tk(idx::BORDER_SUBTLE))
-        .child(
-            div()
-                .relative()
-                .h(z(151.))
-                .child(banner::<PhoenixApp>(&i, 105., 6.))
-                .child(div().absolute().left(z(16.)).top(z(61.)).child(avatar_block::<PhoenixApp>(&i, 80., 6., tok(idx::BACKGROUND_SURFACE_HIGH))))
-                .child(bubble),
-        )
-        .child(div().pt(z(8.)).px(z(16.)).pb(z(16.)).child(name_block::<PhoenixApp>(&i, false, None)))
-        .into_any_element()
+    let theme = i.prof.and_then(|p| p.theme);
+    phoenix_theme::profile_theme::scoped(theme, || {
+        let surface = tok(idx::BACKGROUND_SURFACE_HIGH);
+        let ring = theme.map_or(surface, |(p, _)| {
+            let ch = |sh: u32| (((p >> sh) & 0xFF) as f32 * 0.4).round() as u32;
+            (ch(16) << 16) | (ch(8) << 8) | ch(0)
+        });
+        let content = match (emoji, text.is_empty()) {
+            (None, true) => div().text_color(tk(idx::TEXT_MUTED)).child(phoenix_i18n::t!("cstatus.placeholder")).into_any_element(),
+            (None, false) => phoenix_chat_ui::rich_text_view::status_wrapped(text.to_owned().into(), false),
+            (Some(e), _) => phoenix_chat_ui::rich_text_view::status_wrapped(if text.is_empty() { e.token() } else { format!("{} {text}", e.token()) }.into(), false),
+        };
+        let bubble = div().absolute().left(z(105.)).top(z(98.)).child(phoenix_profile_ui::toolbar::preview_bubble(content, theme.is_some()));
+        let inner = div()
+            .relative()
+            .rounded(z(if theme.is_some() { 6. } else { 8. }))
+            .overflow_hidden()
+            .when_some(theme, |d, t| d.bg(phoenix_theme::profile_theme::overlay(t)))
+            .child(
+                div()
+                    .relative()
+                    .h(z(151.))
+                    .child(banner::<PhoenixApp>(&i, 105., 6.))
+                    .child(div().absolute().left(z(16.)).top(z(61.)).child(avatar_block::<PhoenixApp>(&i, 80., 6., ring)))
+                    .child(bubble),
+            )
+            .child(div().pt(z(8.)).px(z(16.)).pb(z(16.)).child(name_block::<PhoenixApp>(&i, false, None)));
+        div()
+            .relative()
+            .w(z(300.))
+            .rounded(z(8.))
+            .overflow_hidden()
+            .when(theme.is_none(), |d| d.bg(tk(idx::BACKGROUND_SURFACE_HIGH)).border_1().border_color(tk(idx::BORDER_SUBTLE)))
+            .when_some(theme, |d, t| d.p(z(2.)).children(phoenix_profile_ui::parts::theme_backdrop(t, 0.)))
+            .child(inner)
+            .into_any_element()
+    })
 }
 
 

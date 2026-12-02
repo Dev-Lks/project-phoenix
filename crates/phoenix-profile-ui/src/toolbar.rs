@@ -463,6 +463,10 @@ fn bubble(content: AnyElement, hover: bool, themed: bool, clickable: bool) -> Di
         .child(div().absolute().top_0().left(z(11.)).w(z(18.)).h(z(1.)).bg(bg))
 }
 
+pub fn preview_bubble(content: AnyElement, themed: bool) -> Div {
+    bubble(div().line_clamp(2).child(content).into_any_element(), false, themed, false)
+}
+
 fn measure(uid: Id, layout: Layout) -> impl IntoElement {
     gpui::canvas(
         move |b: Bounds<Pixels>, _, _| {
