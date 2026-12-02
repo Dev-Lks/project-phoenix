@@ -6,6 +6,7 @@ pub mod channel_list;
 pub mod sidebar_resize;
 pub mod favorites;
 pub mod favorites_view;
+pub mod favorites_ops;
 pub mod user_panel;
 pub mod header_menu;
 pub mod a11y;

@@ -6,7 +6,9 @@ Navigation pieces: guild rail and channel list drag and drop, guild badges.
 
 `rail_dnd.rs`, `channel_dnd.rs`, `guild_badge.rs`.
 
-`favorites_view.rs`: the favorites empty page and the thread settings modal behind `FavoriteChannelsHost: AppHost`. The app implements it in `ui/favorites.rs`, which keeps the favorites store glue and re-exports `empty_page` and `render_thread_settings`.
+`favorites_view.rs`: the favorites empty page and the thread settings modal behind `FavoriteChannelsHost: AppHost`. The app implements it in `ui/favorites.rs`, which re-exports `empty_page` and `render_thread_settings`.
+
+`favorites_ops.rs`: the favorites store operations (rows, badge, open, add, remove, move, categories, thread settings) behind `FavoritesHost`, built on `FavoriteChannelsHost`, `FormHost`, `ForwardHost`, `FriendsHost` and `NavAccess`. The app implements it in `ui/favorites.rs` and re-exports the functions.
 
 `sidebar_view.rs`: channel sidebar pieces behind the `SidebarHost: RailHost` trait (favorites header, server top links with the boost goal, channel drag and drop with the permission sync prompt, user area panels). The app implements `SidebarHost` in `ui/sidebar.rs`; the count `badge` comes from `phoenix_ui_kit::count_badge` and is re-exported by `channel_list.rs`.
 
