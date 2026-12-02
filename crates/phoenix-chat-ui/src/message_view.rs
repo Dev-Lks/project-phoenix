@@ -599,7 +599,7 @@ pub fn message<H: ChatViewHost>(
                                 .id(("msg-time", id.0))
                                 .tag(move || format!("message-timestamp-{}", id.0))
                                 .ml(fz(4.))
-                                .h(fz(22.))
+                                .h(fz(20.))
                                 .flex()
                                 .items_center()
                                 .flex_none()

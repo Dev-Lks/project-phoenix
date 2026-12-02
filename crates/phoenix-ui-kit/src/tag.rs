@@ -39,6 +39,7 @@ struct Own {
     background: Option<Hsla>,
     radius: Option<AbsoluteLength>,
     opacity: Option<f32>,
+    border: [Option<AbsoluteLength>; 4],
 }
 
 fn own(s: &StyleRefinement) -> Own {
@@ -46,11 +47,18 @@ fn own(s: &StyleRefinement) -> Own {
         background: s.background.as_ref().and_then(|f| f.color()).and_then(|b| b.as_solid()),
         radius: s.corner_radii.top_left.or(s.corner_radii.top_right).or(s.corner_radii.bottom_left).or(s.corner_radii.bottom_right),
         opacity: s.opacity,
+        border: [s.border_widths.top, s.border_widths.right, s.border_widths.bottom, s.border_widths.left],
     }
+}
+
+fn outer(bounds: Bounds<Pixels>, border: [Option<AbsoluteLength>; 4], rem: Pixels) -> Bounds<Pixels> {
+    let [t, r, b, l] = border.map(|w| w.map_or(Pixels::ZERO, |w| w.to_pixels(rem)));
+    Bounds::new(gpui::point(bounds.origin.x - l, bounds.origin.y - t), gpui::size(bounds.size.width + l + r, bounds.size.height + t + b))
 }
 
 fn record(id: String, role: Option<&'static str>, own: Own, bounds: Bounds<Pixels>, window: &gpui::Window) {
     let rem = window.rem_size();
+    let bounds = outer(bounds, own.border, rem);
     let text = window.text_style();
     let style = NodeStyle {
         background: own.background,
@@ -171,6 +179,18 @@ mod tests {
         assert_eq!(css_color(gpui::hsla(0., 0., 0., 0.5)), "rgba(0, 0, 0, 0.5)");
         assert_eq!(css_px(16.), "16px");
         assert_eq!(css_px(13.333_33), "13.33px");
+    }
+
+    #[test]
+    fn bordered_nodes_report_their_border_box() {
+        let mut d = div().border_1();
+        let o = own(gpui::Styled::style(&mut d));
+        let b = outer(Bounds::new(gpui::point(px(1029.), px(42.)), gpui::size(px(242.), px(30.))), o.border, px(16.));
+        assert_eq!(b, Bounds::new(gpui::point(px(1028.), px(41.)), gpui::size(px(244.), px(32.))));
+        let mut p = div();
+        let plain = own(gpui::Styled::style(&mut p));
+        let b = outer(Bounds::new(gpui::point(px(5.), px(6.)), gpui::size(px(7.), px(8.))), plain.border, px(16.));
+        assert_eq!(b, Bounds::new(gpui::point(px(5.), px(6.)), gpui::size(px(7.), px(8.))));
     }
 
     #[test]

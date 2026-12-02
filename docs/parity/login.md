@@ -243,3 +243,10 @@ calls `switchAccountToken`, which only then dispatches `LOGOUT {isSwitchingAccou
 | hCaptcha widget inside the modal | iframe in the modal | Windows and macOS with `--features captcha-webview`: transparent wry child webview with the same modal (`/embed` page) | ✅ code, ❌ not built by the Linux integrator |
 | Linux | same | native modal; the widget slot opens the challenge in the browser (wry needs WebKitGTK and X11 for child views; GPUI has no GTK widget tree) | ❌ (browser) |
 | Escape closes | `LAYER_POP_ESCAPE_KEY` | backdrop click and × only in the native modal; Escape in the webview page | ❌ native Escape |
+
+## Captcha modal details (02/12)
+
+| Item | Source | Phoenix | Status |
+|---|---|---|---|
+| header wash | captcha modal header gradient (expressive blue start → end, radial fade mask) | `phoenix_ui_kit::header_wash::wash` painted on a canvas: 24 horizontal linear-gradient segments per 2 px row instead of 24×12 flat cells, so no visible blocks (tests `bands_cover_the_box_in_thin_rows_without_gaps`, `neighbouring_segments_share_their_edge_colour`) | ⚠ fixed, remeasure pending |
+| Escape | client modal layer closes on Escape | `Step::Captcha` runs first in `phoenix_desktop::escape::escape_stack`, calls `phoenix_captcha::cancel` | ⚠ fixed, remeasure pending |

@@ -71,10 +71,23 @@ pub fn banner_gated<H: HeaderHost>(i: &Info, h: f32, radius: f32, only_hover: bo
         .border_b_1()
         .border_color(c(tok(idx::BORDER_MUTED)))
         .when_some(src, |d, b| {
-            let shown = if plays || !phoenix_media::is_animated(&b) { b.clone() } else { phoenix_media::static_variant(&b) };
-            d.child(img(shown.clone()).id(phoenix_media::anim_id(&shown)).w_full().h(z(h)).rounded_t(z(radius)))
+            let animated = phoenix_media::is_animated(&b);
+            let shown = if plays || !animated { b.clone() } else { phoenix_media::static_variant(&b) };
+            d.relative()
+                .child(img(shown.clone()).id(phoenix_media::anim_id(&shown)).w_full().h(z(h)).rounded_t(z(radius)))
+                .when(shows_gif_tag(animated, plays, hover::hovered(k)), |d| d.child(gif_tag()))
                 .on_mouse_down(gpui::MouseButton::Right, image_menu::<H>(b))
         })
+}
+
+pub const GIF_TAG: &str = "https://discord.com/assets/9811b405dc8e999f.svg";
+
+pub fn shows_gif_tag(animated: bool, plays: bool, hovered: bool) -> bool {
+    animated && !plays && !hovered
+}
+
+fn gif_tag() -> gpui::Img {
+    img(SharedString::from(GIF_TAG)).absolute().top(z(8.)).left(z(8.)).w(z(29.)).h(z(22.))
 }
 
 pub fn image_menu<H: HeaderHost>(url: SharedString) -> impl Fn(&gpui::MouseDownEvent, &mut Window, &mut gpui::App) + 'static {
@@ -315,5 +328,18 @@ pub fn ensure_avatar_colour<H: HeaderHost>(app: &H, uid: Id, cx: &mut gpui::App)
     }
     if let Some(ImageRef::Url(u)) = app.cached_user(uid).map(|u| &u.avatar) {
         phoenix_chat_ui::avatar_color::ensure(u, cx);
+    }
+}
+
+#[cfg(test)]
+mod gif_tag_tests {
+    use super::shows_gif_tag;
+
+    #[test]
+    fn gif_tag_marks_a_still_animated_banner_only() {
+        assert!(shows_gif_tag(true, false, false));
+        assert!(!shows_gif_tag(true, true, false));
+        assert!(!shows_gif_tag(true, false, true));
+        assert!(!shows_gif_tag(false, false, false));
     }
 }
