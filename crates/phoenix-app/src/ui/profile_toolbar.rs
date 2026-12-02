@@ -1,29 +1,21 @@
 use std::time::Duration;
 
-use gpui::{AnyElement, Context, Div, Entity, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{Context, Div, Entity, ParentElement, Styled, Window, div, prelude::*};
 use gpui_component::input::{InputEvent, TextareaState};
 
 use crate::{
     app::PhoenixApp,
     model::Id,
-    presence::ActivityKind,
     theme::{c, generated::idx, tok, z},
     ui::home::data::RelationshipKind,
 };
 pub use phoenix_profile_ui::toolbar::*;
 
 impl ToolbarHost for PhoenixApp {
-    fn status_has_emoji(&self, uid: Id) -> bool {
-        status_has_emoji(self, uid)
-    }
-
     fn others_toolbar_shown(&self, uid: Id, guild: Option<Id>) -> bool {
         others_toolbar_shown(self, uid, guild)
     }
 
-    fn status_wrapped(text: SharedString, tips: bool) -> AnyElement {
-        crate::ui::emoji_text::status_wrapped(text, tips)
-    }
 
     fn open_custom_status(&mut self, cx: &mut Context<Self>) {
         PhoenixApp::open_custom_status(self, cx);
@@ -74,10 +66,6 @@ impl ToolbarHost for PhoenixApp {
     }
 }
 
-fn status_has_emoji(app: &PhoenixApp, uid: Id) -> bool {
-    app.people.activities.get(&uid).and_then(|a| a.iter().find(|a| a.kind == ActivityKind::Custom)).is_some_and(|a| a.emoji.is_some())
-}
-
 pub fn can_dm(app: &PhoenixApp, uid: Id, guild: Option<Id>) -> bool {
     let friend = app.nav.relationship(uid).is_some_and(|r| r.kind == RelationshipKind::Friend);
     let lurking = guild.is_some_and(crate::ui::join_flow::is_lurking);
@@ -90,25 +78,6 @@ pub fn can_dm(app: &PhoenixApp, uid: Id, guild: Option<Id>) -> bool {
 pub fn others_toolbar_shown(app: &PhoenixApp, uid: Id, guild: Option<Id>) -> bool {
     let bot = app.users.get(&uid).is_some_and(|u| u.bot);
     !bot && uid != app.me.id && can_dm(app, uid, guild)
-}
-
-pub fn status_details(app: &PhoenixApp, uid: Id) -> Option<String> {
-    let acts = app.people.activities.get(&uid)?;
-    let a = acts.iter().find(|a| a.kind == ActivityKind::Custom)?;
-    let emoji = a.emoji.as_deref().map(|e| match e.strip_prefix('<') {
-        Some(rest) => {
-            let name = rest.trim_start_matches("a:").trim_start_matches(':').split(':').next().unwrap_or_default();
-            format!("`:{name}:`")
-        }
-        None => e.to_string(),
-    });
-    let text = a.state.as_deref().filter(|s| !s.is_empty()).map(str::to_string);
-    match (emoji, text) {
-        (None, None) => None,
-        (Some(e), None) => Some(e),
-        (None, Some(t)) => Some(t),
-        (Some(e), Some(t)) => Some(format!("{e} {t}")),
-    }
 }
 
 impl PhoenixApp {

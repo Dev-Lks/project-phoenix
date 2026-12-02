@@ -10,12 +10,38 @@ use phoenix_model::Id;
 use phoenix_theme::{c, generated::idx, tok, z};
 
 pub trait ToolbarHost: AppHost {
-    fn status_has_emoji(&self, uid: Id) -> bool;
+    fn status_has_emoji(&self, uid: Id) -> bool {
+        custom_activity(self, uid).is_some_and(|a| a.emoji.is_some())
+    }
     fn others_toolbar_shown(&self, uid: Id, guild: Option<Id>) -> bool;
-    fn status_wrapped(text: SharedString, tips: bool) -> AnyElement;
+    fn status_wrapped(text: SharedString, tips: bool) -> AnyElement {
+        phoenix_chat_ui::rich_text_view::status_wrapped(text, tips)
+    }
     fn open_custom_status(&mut self, cx: &mut Context<Self>);
     fn clear_custom_status_from_profile(&mut self, cx: &mut Context<Self>);
     fn start_profile_interaction(&mut self, user: Id, layout: Layout, kind: Interaction, window: &mut Window, cx: &mut Context<Self>);
+}
+
+fn custom_activity<H: AppHost>(app: &H, uid: Id) -> Option<&phoenix_backend::types::presence::Activity> {
+    app.activities(uid)?.iter().find(|a| a.kind == phoenix_backend::types::presence::ActivityKind::Custom)
+}
+
+pub fn status_details<H: AppHost>(app: &H, uid: Id) -> Option<String> {
+    let a = custom_activity(app, uid)?;
+    let emoji = a.emoji.as_deref().map(|e| match e.strip_prefix('<') {
+        Some(rest) => {
+            let name = rest.trim_start_matches("a:").trim_start_matches(':').split(':').next().unwrap_or_default();
+            format!("`:{name}:`")
+        }
+        None => e.to_string(),
+    });
+    let text = a.state.as_deref().filter(|s| !s.is_empty()).map(str::to_string);
+    match (emoji, text) {
+        (None, None) => None,
+        (Some(e), None) => Some(e),
+        (None, Some(t)) => Some(t),
+        (Some(e), Some(t)) => Some(format!("{e} {t}")),
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
