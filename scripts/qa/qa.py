@@ -7,9 +7,22 @@ import time
 MCP = os.environ.get("PHX_MCP", os.path.expanduser("~/discord-phoenix/int-bin/phoenix-mcp"))
 GUILD = os.environ.get("PHX_QA_DRY_GUILD", "1369382919948210248")
 TEXT = os.environ.get("PHX_QA_DRY_TEXT", "1576039645127385188")
-VOICE = os.environ.get("PHX_QA_DRY_VOICE", "1574900893613039696")
+VOICE = "1574900893613039696"
+VOICE_GUILD = "1369382919948210248"
+VOICE_NAME = "phoenix-vocal"
 PREFIX = "[Test Phoenix]"
-GAP = float(os.environ.get("PHX_QA_GAP", "30"))
+MIN_GAP = 30.0
+
+
+def gap_from(raw):
+    try:
+        v = float(raw)
+    except (TypeError, ValueError):
+        return MIN_GAP
+    return v if v >= MIN_GAP else MIN_GAP
+
+
+GAP = gap_from(os.environ.get("PHX_QA_GAP", "30"))
 
 
 class StepFailed(Exception):
@@ -107,14 +120,14 @@ def clear_composer():
     mcp("key", {"keys": ["ctrl-a", "backspace"]})
 
 
-_last_send = [0.0]
+_last_action = [0.0]
 
 
 def pace():
-    wait = GAP - (time.time() - _last_send[0])
+    wait = GAP - (time.time() - _last_action[0])
     if wait > 0:
         time.sleep(wait)
-    _last_send[0] = time.time()
+    _last_action[0] = time.time()
 
 
 def send(text):

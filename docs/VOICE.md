@@ -160,7 +160,15 @@ Status: code and unit tests only. Nobody runs a capture with it until the coordi
 
 Every automation host calls `capture_guard::forbid_devices()`, so `devices_allowed()` stays false: cpal input devices, the default-device fallback, the camera and screen capture are always refused. The real-account QA host (`automation_host` with `PHX_QA_REAL`) also calls `allow_qa_node_only()`. `capture_guard::input_route()` then returns `QaNodeOnly` only when `PHX_QA_REAL` and `PHX_QA_CAPTURE_NODE` are both set and non-empty; otherwise it returns `Denied`. In `QaNodeOnly`, `open_input` only ever calls `qa_capture::open` (no_move, source-output check, confirmed buffer, 1 s timeouts); if that refuses, nothing opens and it never reaches cpal. The demo host never gets the exemption. Unit tests: `capture_guard::tests` and `tests/capture_guard_qa.rs`.
 
-The `voice_qa_node` scenario (`PHX_QA_ONLY=voice_qa_node PHX_QA_VOICE=1 scripts/qa/scenarios.py`) joins the test voice channel unmuted, waits for the speaking ring, plays one soundboard sound and leaves, 30 s apart, and stops on any 403, 429 or captcha in the logs. It needs coordinator approval before any run.
+The `voice_qa_node` scenario (`PHX_QA_ONLY=voice_qa_node PHX_QA_VOICE=1 scripts/qa/scenarios.py`) needs coordinator approval before any run. Its guards:
+- The target is fixed in `qa.py`: voice channel `1574900893613039696` (`〢🔊・phoenix-vocal`) in guild `1369382919948210248`. `PHX_QA_DRY_VOICE` and `PHX_QA_DRY_GUILD` are ignored for voice. Before joining it checks `state.guild.id` and the `channels___1574900893613039696` row text in `ui_tree`, and stops otherwise.
+- `GAP` never goes below 30 s (`qa.gap_from`, any lower or invalid `PHX_QA_GAP` gives 30), and `pace()` runs before every action: join, soundboard open, sound click, leave.
+- The soundboard is reached only by exact ids from `ui_tree`: `voice-soundboard` (panel button) and `sb-sound-<section>-<index>` (picker tiles), both tagged in `phoenix-pickers-ui/src/soundboard_view.rs`. If the button or the tiles are missing the step is skipped.
+- A `LogCursor` reads `logs` (2000-line window) from the scenario start, anchored on the last line seen, and checks every new line for 403, 429 or captcha, also on each second of the speaking-indicator wait. If the anchor drops out of the window it stops.
+- It refuses without `PHX_QA_CAPTURE_NODE` in its own environment, and when the host `state` exposes `qa_capture_node` (true only if the host process has a non-empty `PHX_QA_CAPTURE_NODE`) it refuses unless that is true.
+- Unit tests: `python3 -I scripts/qa/test_voice_guard.py`.
+
+`audio::device::input_devices()` lists nothing (no PulseAudio, cpal or ALSA call) unless `input_route()` is `Devices` (`listed_inputs`, test `no_input_listing_unless_devices_are_allowed`).
 
 Other cpal calls in Phoenix pin the ALSA host (`audio::device::host`, `phoenix-media` `alsa_host`). cpal's `pulseaudio` feature is no longer enabled.
 

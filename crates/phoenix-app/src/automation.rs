@@ -170,6 +170,7 @@ impl AutomationHost for PhoenixApp {
             "focus": { "composer": composer, "app_root": focused },
             "composer_text": clip(&a.composer.read(cx).value(), 500),
             "version": crate::diagnostics::version_line(),
+            "qa_capture_node": std::env::var_os(phoenix_voice::capture_guard::QA_NODE_ENV).is_some_and(|v| !v.is_empty()),
         })
     }
 

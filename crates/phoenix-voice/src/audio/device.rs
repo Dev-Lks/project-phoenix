@@ -30,6 +30,14 @@ pub fn host() -> cpal::Host {
 }
 
 pub fn input_devices() -> Vec<String> {
+    listed_inputs(crate::capture_guard::input_route(), list_input_devices)
+}
+
+fn listed_inputs(route: crate::capture_guard::InputRoute, list: impl FnOnce() -> Vec<String>) -> Vec<String> {
+    if route == crate::capture_guard::InputRoute::Devices { list() } else { Vec::new() }
+}
+
+fn list_input_devices() -> Vec<String> {
     if let Some(v) = super::pulse::devices(true).filter(|v| !v.is_empty()) {
         return v.into_iter().map(|d| d.description).collect();
     }
@@ -664,6 +672,16 @@ fn mix_loop(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_input_listing_unless_devices_are_allowed() {
+        use crate::capture_guard::InputRoute;
+        for route in [InputRoute::Denied, InputRoute::QaNodeOnly] {
+            let v = listed_inputs(route, || panic!("listed input devices under {route:?}"));
+            assert!(v.is_empty());
+        }
+        assert_eq!(listed_inputs(InputRoute::Devices, || vec!["mic".into()]), vec!["mic".to_string()]);
+    }
 
     #[tokio::test]
     async fn mic_test_pauses_call_audio_until_the_last_test_stops() {

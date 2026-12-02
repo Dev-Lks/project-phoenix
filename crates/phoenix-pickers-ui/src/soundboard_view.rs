@@ -9,7 +9,7 @@ use gpui_component::input::{InputEvent, InputState};
 use phoenix_i18n::t;
 use phoenix_model::{Guild, Id, ImageRef, SoundboardSound};
 use phoenix_theme::{generated::idx, z};
-use phoenix_ui_kit::{hover as states, hover_icon, tooltip::Tipped as _};
+use phoenix_ui_kit::{hover as states, hover_icon, tag::Tag as _, tooltip::Tipped as _};
 
 use phoenix_backend::backend::Backend as _;
 use crate::host::{PickersHost, with_host};
@@ -398,6 +398,7 @@ pub fn sound_button<H: PickersHost>(app: &H, s: &SoundboardSound, locked: bool, 
         _ => hover_layer.invisible().into_any_element(),
     };
     let button = states::track(div().id(SharedString::from(format!("sb-sound-{}-{}", key.0, key.1))), hk)
+        .node("sound", || format!("sb-sound-{}-{}", key.0, key.1))
         .relative()
         .w(px(BUTTON_W))
         .h(px(BUTTON_H))
@@ -651,6 +652,7 @@ pub fn panel_button<H: PickersHost>(app: &H, cx: &mut Context<H>) -> AnyElement 
     let dot = !off && app.sb_has_new_sounds(cx);
     let cut = tk(if states::hovered(hk) { idx::CONTROL_SECONDARY_BACKGROUND_HOVER } else { idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT });
     states::track(div().id("voice-soundboard"), hk)
+        .node("button", || "voice-soundboard".into())
         .relative()
         .flex_1()
         .min_w_0()

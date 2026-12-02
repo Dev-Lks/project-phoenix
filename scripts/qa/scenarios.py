@@ -3,7 +3,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from qa import (GUILD, PREFIX, TEXT, VOICE, Run, StepFailed, clear_composer, find, focus_composer, get, last_row,
+from qa import (GUILD, PREFIX, TEXT, VOICE, VOICE_GUILD, VOICE_NAME, Run, StepFailed, clear_composer, find, focus_composer, get, last_row,
                 mcp, menu_items, menu_pick, open_menu, own_row, region_png, send, state, text_of, tree, wait_gone, wait_text)
 
 RUN = time.strftime("%H%M%S")
@@ -326,51 +326,99 @@ def cleanup():
 
 
 BLOCKERS = ("403", "429", "captcha")
+LOG_WINDOW = 2000
 
 
-def guard_blockers(since):
-    lines = (mcp("logs", {"lines": 200}, check=False) or {}).get("lines", [])
-    hit = [l for l in lines if l not in since and any(b in l.lower() for b in BLOCKERS)]
-    if hit:
-        raise StepFailed(f"stopped on blocker: {hit[-1][:200]}")
-    return since | set(lines)
+def log_lines():
+    return (mcp("logs", {"lines": LOG_WINDOW}) or {}).get("lines", [])
+
+
+class LogCursor:
+    def __init__(self, fetch=log_lines):
+        self.fetch = fetch
+        lines = fetch()
+        self.anchor = lines[-1] if lines else None
+
+    def new_lines(self):
+        lines = self.fetch()
+        if self.anchor is None:
+            fresh = lines
+        else:
+            try:
+                ix = len(lines) - 1 - lines[::-1].index(self.anchor)
+            except ValueError:
+                raise StepFailed("log cursor lost, more than the readable window since the last check")
+            fresh = lines[ix + 1:]
+        if lines:
+            self.anchor = lines[-1]
+        return fresh
+
+    def guard(self):
+        hit = [l for l in self.new_lines() if any(b in l.lower() for b in BLOCKERS)]
+        if hit:
+            raise StepFailed(f"stopped on blocker: {hit[-1][:200]}")
 
 
 def speaking_on():
     return [e for e in tree() if "speaking" in (e.get("id", "") + " " + e.get("role", "")).lower()]
 
 
+def check_voice_target():
+    s = state()
+    if get(s, "guild.id") != VOICE_GUILD:
+        mcp("navigate", {"route": f"/channels/{VOICE_GUILD}"})
+        time.sleep(2)
+        s = state()
+    if get(s, "guild.id") != VOICE_GUILD:
+        raise StepFailed(f"guild is {get(s, 'guild.id')}, expected {VOICE_GUILD}")
+    row = find(lambda e: e["id"] == f"channels___{VOICE}")
+    for dy in [300] * 30 + [-300] * 60:
+        if row:
+            break
+        mcp("scroll", {"id": "sidebar", "delta_y": dy})
+        time.sleep(0.2)
+        row = find(lambda e: e["id"] == f"channels___{VOICE}")
+    if not row or VOICE_NAME not in text_of(row[0]):
+        raise StepFailed(f"voice row channels___{VOICE} missing or not {VOICE_NAME}")
+
+
 def voice_qa_node():
     if not os.environ.get("PHX_QA_CAPTURE_NODE"):
         raise StepFailed("PHX_QA_CAPTURE_NODE is not set, refusing to join with a mic")
-    mark = guard_blockers(set())
+    s = state()
+    if "qa_capture_node" in s and s["qa_capture_node"] is not True:
+        raise StepFailed("the host has no PHX_QA_CAPTURE_NODE, refusing to join with a mic")
+    host_checked = "qa_capture_node" in s
+    logs = LogCursor()
+    check_voice_target()
+    logs.guard()
     pace()
     join_voice()
-    mark = guard_blockers(mark)
+    logs.guard()
     for _ in range(30):
+        logs.guard()
         if speaking_on():
             break
         time.sleep(1)
     else:
         raise StepFailed("speaking indicator never lit")
-    mark = guard_blockers(mark)
+    sound = "skipped"
     pace()
-    btn = find(lambda e: "soundboard" in (e.get("id", "") + " " + text_of(e)).lower())
-    if not btn:
-        raise StepFailed("soundboard button not found")
-    mcp("click", {"id": btn[0]["id"]})
-    time.sleep(1)
-    sounds = [e for e in tree() if e.get("role") in ("sound", "button") and "sound" in e.get("id", "").lower() and e["id"] != btn[0]["id"]]
-    if not sounds:
+    if find(lambda e: e["id"] == "voice-soundboard"):
+        mcp("click", {"id": "voice-soundboard"})
+        time.sleep(1)
+        logs.guard()
+        tiles = sorted(e["id"] for e in tree() if e["id"].startswith("sb-sound-"))
+        if tiles:
+            pace()
+            mcp("click", {"id": tiles[0]})
+            sound = "one sound"
         mcp("key", {"keys": "escape"}, check=False)
-        raise StepFailed("no soundboard sound listed")
-    mcp("click", {"id": sounds[0]["id"]})
-    mcp("key", {"keys": "escape"}, check=False)
-    mark = guard_blockers(mark)
+        logs.guard()
     pace()
     leave_voice()
-    guard_blockers(mark)
-    return "joined, spoke, one sound, left"
+    logs.guard()
+    return f"joined, spoke, soundboard {sound}, left" + ("" if host_checked else " (host state has no qa_capture_node)")
 
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else time.strftime("/mnt/windata/project-phoenix/qa/%Y%m%d-%H%M")
