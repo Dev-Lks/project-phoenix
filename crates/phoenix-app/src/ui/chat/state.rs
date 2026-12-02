@@ -1,3 +1,4 @@
+use phoenix_chat_ui::history::HistoryHost as _;
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use gpui::{

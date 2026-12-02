@@ -40,8 +40,14 @@ pub trait AppHost: Sized + 'static {
     }
     fn channel(&self, id: Id) -> Option<&Channel>;
     fn presence_of(&self, user: Id) -> Presence;
-    fn selected_guild(&self) -> Option<Id>;
-    fn selected_channel(&self) -> Option<Id>;
+    fn selection(&self) -> &phoenix_backend::state::selection::Selection;
+    fn voice_slice(&self) -> &phoenix_backend::state::voice::VoiceSlice;
+    fn selected_guild(&self) -> Option<Id> {
+        self.selection().guild
+    }
+    fn selected_channel(&self) -> Option<Id> {
+        self.selection().channel
+    }
 
     fn compose(&self) -> &phoenix_backend::state::compose::ComposeState;
 
@@ -97,7 +103,9 @@ pub trait AppHost: Sized + 'static {
     fn connect_account(&mut self, kind: &str, cx: &mut Context<Self>);
     fn preview_sound(&self, name: &str);
     fn local_prefs_changed(&mut self, cx: &mut Context<Self>);
-    fn voice_channel(&self) -> Option<Id>;
+    fn voice_channel(&self) -> Option<Id> {
+        self.voice_slice().voice_channel
+    }
     fn voice(&self) -> &phoenix_backend::types::voice::VoiceUi;
     fn own_stream_pending(&self) -> bool;
     fn join_voice(&mut self, channel: Option<Id>, cx: &mut Context<Self>);
@@ -128,7 +136,9 @@ pub trait AppHost: Sized + 'static {
     fn call_view_active(&self) -> bool;
     fn call_popout_open(&self) -> bool;
     fn user_video_disabled(&self, user: Id) -> bool;
-    fn call_mic_muted(&self) -> bool;
+    fn call_mic_muted(&self) -> bool {
+        self.voice_slice().mic_muted || self.voice_slice().deafened
+    }
     fn call_self_video(&self) -> bool;
     fn toggle_call_mic(&mut self, cx: &mut Context<Self>);
     fn set_call_camera(&mut self, on: bool, cx: &mut Context<Self>);
@@ -150,7 +160,9 @@ pub trait AppHost: Sized + 'static {
     fn call_hangup_icon(&self) -> SharedString;
     fn call_hangup_label(&self) -> SharedString;
     fn run_call_hangup(&mut self, cx: &mut Context<Self>);
-    fn watch_call_stream(&mut self, key: String, cx: &mut Context<Self>);
+    fn watch_call_stream(&mut self, key: String, _cx: &mut Context<Self>) {
+        drop(phoenix_backend::backend::Backend::voice_control(&**self.backend(), phoenix_backend::types::voice::VoiceControl::WatchStream(key)));
+    }
     fn toggle_call_stream_mute(&mut self, owner: Id);
     fn open_call_tile_menu(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window);
     fn call_tile_menu_open() -> bool;

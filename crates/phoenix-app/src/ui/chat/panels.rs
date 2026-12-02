@@ -479,7 +479,7 @@ pub fn new_messages_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Optio
 }
 
 pub fn jump_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    let scrolled_up = app.chat.more_after || crate::history_detached::is_detached(app);
+    let scrolled_up = app.chat.more_after || phoenix_chat_ui::detached::is_detached(app);
     phoenix_chat_ui::bars::jump_bar(scrolled_up, app.chat.reply_return.filter(|(ch, _)| Some(*ch) == app.sel.channel), cx)
 }
 

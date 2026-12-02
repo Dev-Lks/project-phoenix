@@ -1,3 +1,4 @@
+use phoenix_chat_ui::history::HistoryHost as _;
 use gpui::{Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 
 pub use phoenix_shell_ui::title_bar::*;

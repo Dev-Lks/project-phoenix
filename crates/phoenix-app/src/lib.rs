@@ -16,7 +16,6 @@ pub use phoenix_model::grouping;
 pub use phoenix_model::guild_live;
 pub mod host;
 pub mod history_ui;
-pub mod history_detached;
 pub mod hwaccel;
 pub mod keybinds;
 pub mod clips;
@@ -86,6 +85,7 @@ pub mod ui;
 pub mod updater;
 pub mod voice;
 
+use phoenix_chat_ui::history::HistoryHost as _;
 use std::sync::Arc;
 
 use gpui::{

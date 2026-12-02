@@ -89,9 +89,6 @@ impl HistoryHost for PhoenixApp {
     fn apply_read_mark(&mut self, id: Id) {
         crate::commands::state::apply_read_mark(self, id);
     }
-    fn restore_chat_position(&mut self, id: Id, cx: &mut Context<Self>) {
-        PhoenixApp::restore_chat_position(self, id, cx);
-    }
     fn resume_pending_jump(&mut self, id: Id, cx: &mut Context<Self>) {
         PhoenixApp::resume_pending_jump(self, id, cx);
     }
@@ -100,6 +97,42 @@ impl HistoryHost for PhoenixApp {
     }
     fn layout_inline(&self) -> bool {
         cfg!(test)
+    }
+    fn take_history(&mut self, id: Id) -> Option<ChannelMessages> {
+        self.messages.remove(&id)
+    }
+    fn channel_guild(&self, id: Id) -> Option<Id> {
+        self.channels.get(&id).and_then(|ch| ch.guild)
+    }
+    fn lurking(&self, guild: Id) -> bool {
+        crate::ui::join_flow::is_lurking(guild)
+    }
+    fn scroll_positions(&mut self) -> &mut std::collections::HashMap<Id, crate::ui::home::data::ScrollPosition> {
+        &mut self.nav.scroll_positions
+    }
+    fn save_nav_prefs(&mut self) {
+        PhoenixApp::save_nav_prefs(self);
+    }
+    fn set_chat_at_bottom(&mut self, at: bool) {
+        self.chat.at_bottom = at;
+    }
+    fn clear_new_messages(&mut self) {
+        self.chat.new_messages = None;
+    }
+    fn render_row(&self, m: &Message, prev: Option<&Message>) -> crate::richtext::RenderedMessage {
+        self.render_msg(m, prev)
+    }
+    fn insert_latest(&mut self, id: Id, page: Vec<Message>, cx: &mut Context<Self>) {
+        self.insert_history(id, page, false, cx);
+    }
+    fn flash(&mut self, id: Id, cx: &mut Context<Self>) {
+        self.flash_message(id, cx);
+    }
+    fn mark_selected_read(&mut self, cx: &mut Context<Self>) {
+        self.mark_channel_read(cx);
+    }
+    fn history_failed(&mut self, cx: &mut Context<Self>) {
+        self.parity_toast(crate::t!("chat.history_failed"), cx);
     }
 }
 

@@ -1,3 +1,4 @@
+use phoenix_chat_ui::history::HistoryHost as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use gpui::{App, Context, Window};
@@ -155,7 +156,7 @@ impl PhoenixApp {
 
     fn escape_ack(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(ch) = self.sel.channel else { return false };
-        let detached = crate::history_detached::is_detached(self);
+        let detached = phoenix_chat_ui::detached::is_detached(self);
         self.chat.new_messages = None;
         self.chat.unread_marker = None;
         if !self.channel_unread(ch) {

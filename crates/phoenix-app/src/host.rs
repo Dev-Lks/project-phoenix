@@ -47,12 +47,12 @@ impl AppHost for PhoenixApp {
         PhoenixApp::presence_of(self, user)
     }
 
-    fn selected_guild(&self) -> Option<Id> {
-        self.sel.guild
+    fn selection(&self) -> &phoenix_backend::state::selection::Selection {
+        &self.sel
     }
 
-    fn selected_channel(&self) -> Option<Id> {
-        self.sel.channel
+    fn voice_slice(&self) -> &phoenix_backend::state::voice::VoiceSlice {
+        &self.vc
     }
 
     fn chat(&self) -> &ui::chat::ChatState {
@@ -132,10 +132,6 @@ impl AppHost for PhoenixApp {
 
     fn open_profile_modal_at(&mut self, user: Id, tab: u8, cx: &mut Context<Self>) {
         PhoenixApp::open_profile_modal_at(self, user, tab, cx);
-    }
-
-    fn call_mic_muted(&self) -> bool {
-        self.vc.mic_muted || self.vc.deafened
     }
 
     fn call_self_video(&self) -> bool {
@@ -233,10 +229,6 @@ impl AppHost for PhoenixApp {
 
     fn run_call_hangup(&mut self, cx: &mut Context<Self>) {
         ui::go_live::HangupAction::current(self).run(self, cx);
-    }
-
-    fn watch_call_stream(&mut self, key: String, _cx: &mut Context<Self>) {
-        drop(self.backend.voice_control(crate::voice::VoiceControl::WatchStream(key)));
     }
 
     fn toggle_call_stream_mute(&mut self, owner: Id) {
@@ -360,10 +352,6 @@ impl AppHost for PhoenixApp {
 
     fn local_prefs_changed(&mut self, cx: &mut Context<Self>) {
         crate::ui::settings::local_prefs_changed(self, cx);
-    }
-
-    fn voice_channel(&self) -> Option<Id> {
-        self.vc.voice_channel
     }
 
     fn voice(&self) -> &crate::voice::VoiceUi {

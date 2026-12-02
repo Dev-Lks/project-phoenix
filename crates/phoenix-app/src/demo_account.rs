@@ -1,4 +1,5 @@
 pub use phoenix_mock::demo_account::{DEV_ENV, ID, active, enabled_with, gated, saved_user, targets_for, user};
+use phoenix_chat_ui::history::HistoryHost as _;
 use phoenix_mock::demo_account::fresh_sink;
 use std::cell::RefCell;
 use std::sync::Arc;

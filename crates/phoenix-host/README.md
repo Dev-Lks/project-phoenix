@@ -1,6 +1,6 @@
 # phoenix-host
 
-The `AppHost` trait and `Nav` enum. UI crates are written against this trait instead of `PhoenixApp`; phoenix-app implements it in `src/host.rs`.
+The `AppHost` trait and `Nav` enum. UI crates are written against this trait instead of `PhoenixApp`; phoenix-app implements it in `src/host.rs`. Methods that only read the selection or voice slice are provided by default through the `selection()` and `voice_slice()` accessors.
 
 ## Contents
 

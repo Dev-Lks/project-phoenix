@@ -8,6 +8,7 @@ use gpui::{AsyncApp, Context, ListOffset, ListState, WeakEntity};
 use phoenix_backend::backend::Backend;
 use phoenix_host::AppHost;
 use phoenix_i18n::stamps::{format_day, format_time_full, format_time_short};
+use phoenix_home_ui::state::ScrollPosition;
 use phoenix_model::{Channel, ChannelKind, Id, Message, grouping};
 use phoenix_text::{
     markdown::{MentionResolver, SoundboardMention},
@@ -63,11 +64,43 @@ pub trait HistoryHost: AppHost {
     fn fetch_thread(&mut self, id: Id, cx: &mut Context<Self>);
     fn observe_history(&mut self, id: Id, msgs: &[Message]);
     fn apply_read_mark(&mut self, id: Id);
-    fn restore_chat_position(&mut self, id: Id, cx: &mut Context<Self>);
+    fn restore_chat_position(&mut self, id: Id, cx: &mut Context<Self>) {
+        crate::detached::restore(self, id, cx);
+    }
     fn resume_pending_jump(&mut self, id: Id, cx: &mut Context<Self>);
     fn prepend_rows(&self, id: Id, n: usize, len: usize);
     fn layout_inline(&self) -> bool {
         false
+    }
+    fn take_history(&mut self, id: Id) -> Option<ChannelMessages>;
+    fn channel_guild(&self, id: Id) -> Option<Id>;
+    fn lurking(&self, guild: Id) -> bool;
+    fn scroll_positions(&mut self) -> &mut HashMap<Id, ScrollPosition>;
+    fn save_nav_prefs(&mut self);
+    fn set_chat_at_bottom(&mut self, at: bool);
+    fn clear_new_messages(&mut self);
+    fn render_row(&self, m: &Message, prev: Option<&Message>) -> RenderedMessage;
+    fn insert_latest(&mut self, id: Id, page: Vec<Message>, cx: &mut Context<Self>);
+    fn flash(&mut self, id: Id, cx: &mut Context<Self>);
+    fn mark_selected_read(&mut self, cx: &mut Context<Self>);
+    fn history_failed(&mut self, cx: &mut Context<Self>);
+    fn is_detached(&self) -> bool {
+        crate::detached::is_detached(self)
+    }
+    fn persist_chat_position(&mut self) {
+        crate::detached::persist(self);
+    }
+    fn remember_chat_position(&mut self) {
+        crate::detached::remember(self);
+    }
+    fn jump_around(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
+        crate::detached::jump_around(self, channel, id, cx);
+    }
+    fn leave_detached(&mut self, cx: &mut Context<Self>) -> bool {
+        crate::detached::leave(self, cx)
+    }
+    fn detached_on_scroll(&mut self, ev: &gpui::ListScrollEvent, cx: &mut Context<Self>) {
+        crate::detached::on_scroll(self, ev, cx);
     }
 }
 

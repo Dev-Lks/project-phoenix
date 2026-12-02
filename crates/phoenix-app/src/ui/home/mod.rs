@@ -6,6 +6,7 @@ pub mod nitro;
 pub mod requests;
 pub mod topic;
 
+use phoenix_chat_ui::history::HistoryHost as _;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div};
 
 use crate::{
