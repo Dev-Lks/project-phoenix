@@ -6,7 +6,7 @@ use gpui::{
 
 use crate::{
     app::PhoenixApp,
-    model::{Attachment, Message},
+    model::Attachment,
     theme::{Palette, generated::idx, z},
     ui::members,
 };
@@ -222,18 +222,7 @@ pub(crate) use phoenix_members_ui::parts::{bot_tag, bot_tag_label};
 
 pub(crate) use phoenix_chat_ui::message_view::message;
 
-pub(crate) fn harm_context(app: &PhoenixApp, msg: &Message) -> crate::ui::settings::effects::HarmContext {
-    use crate::ui::settings::effects::HarmContext as H;
-    if msg.author == app.me.id {
-        H::Own
-    } else if app.channel_guild(msg.channel).is_some() {
-        H::Guild
-    } else if app.nav.relationships.iter().any(|r| r.user == msg.author && r.kind == crate::ui::home::data::RelationshipKind::Friend) {
-        H::FriendDm
-    } else {
-        H::NonFriendDm
-    }
-}
+pub(crate) use phoenix_chat_ui::message_view::harm_context;
 
 pub(crate) fn attachment(a: &Attachment, cx: &App) -> AnyElement {
     phoenix_chat_ui::embed::attachment::<PhoenixApp>(a, cx)

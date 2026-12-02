@@ -668,3 +668,16 @@ fn system_row<H: ChatViewHost>(app: &H, entity: &Entity<H>, msg: &Message, sys: 
         .when(show_toolbar, |d| d.child(app.mv_toolbar(entity, msg, app.chat().shift_held)))
         .into_any_element()
 }
+
+pub fn harm_context<H: AppHost + phoenix_home_ui::slices::UiSlices>(app: &H, msg: &Message) -> phoenix_base::prefs::HarmContext {
+    use phoenix_base::prefs::HarmContext as C;
+    if msg.author == app.me().id {
+        C::Own
+    } else if app.channel_guild(msg.channel).is_some() {
+        C::Guild
+    } else if app.nav().relationships.iter().any(|r| r.user == msg.author && r.kind == phoenix_backend::types::home::RelationshipKind::Friend) {
+        C::FriendDm
+    } else {
+        C::NonFriendDm
+    }
+}
