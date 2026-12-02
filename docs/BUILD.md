@@ -1,51 +1,51 @@
-# Compiler sans figer le PC
+# Building without freezing the PC
 
-Machine de dev : i7-6700K (4 cœurs / 8 threads), 31 Go de RAM, `/home` en SSD (bfq) presque plein.
+Dev machine: i7-6700K (4 cores / 8 threads), 31 GB of RAM, `/home` on an SSD (bfq), almost full.
 
-## Règle
+## Rule
 
-Toute compilation lourde passe par `phoenix-nice`, directement ou via le shim `cargo`.
-Elle peut alors prendre les 8 threads sans provoquer de microfreeze sur les applis.
+Every heavy build goes through `phoenix-nice`, directly or through the `cargo` shim.
+It can then use all 8 threads without causing micro-freezes in other apps.
 
-- `~/.local/bin/phoenix-nice CMD…` lance la commande dans un scope systemd utilisateur :
-  - `CPUWeight=idle` (cgroup `cpu.idle=1`) et `chrt -i 0` (SCHED_IDLE) : le noyau ne donne au build que le CPU dont personne d'autre ne veut. Une appli normale qui se réveille passe toujours devant ;
-  - `ionice -c3` : les accès disque du build passent après les autres (bfq sur `/home`) ;
-  - `MemoryHigh=12G`, `MemoryMax=18G`, `MemorySwapMax=2G` : au-delà de 12 Go, c'est le build qui est ralenti, au lieu de pousser le navigateur ou Discord en swap ;
-  - `CARGO_BUILD_JOBS=8` par défaut.
-- `~/.local/bin/cargo` est un shim placé avant `~/.cargo/bin` dans le PATH. Il fait passer `build`, `check`, `clippy`, `test`, `bench`, `rustc` et `doc` par `phoenix-nice`. `cargo run` et les autres sous-commandes restent en priorité normale, pour que l'appli lancée reste fluide.
-- `phoenix-integrate`, le seul worker de build partagé, utilise `phoenix-nice` avec 8 jobs (il en utilisait 4 avec `nice 19`).
+- `~/.local/bin/phoenix-nice CMD…` runs the command in a systemd user scope:
+  - `CPUWeight=idle` (cgroup `cpu.idle=1`) and `chrt -i 0` (SCHED_IDLE): the kernel only gives the build the CPU nobody else wants. A normal app that wakes up always goes first;
+  - `ionice -c3`: the build's disk accesses come after everything else (bfq on `/home`);
+  - `MemoryHigh=12G`, `MemoryMax=18G`, `MemorySwapMax=2G`: above 12 GB the build is slowed down, instead of pushing the browser or Discord into swap;
+  - `CARGO_BUILD_JOBS=8` by default.
+- `~/.local/bin/cargo` is a shim placed before `~/.cargo/bin` in the PATH. It routes `build`, `check`, `clippy`, `test`, `bench`, `rustc` and `doc` through `phoenix-nice`. `cargo run` and the other subcommands keep normal priority, so the launched app stays smooth.
+- `phoenix-integrate`, the only shared build worker, uses `phoenix-nice` with 8 jobs (it used 4 with `nice 19`).
 
-## Mesure (2026-11-24)
+## Measurement (2026-11-24)
 
-On a mesuré le retard de réveil d'un thread normal qui dort 5 ms en boucle (ce que ressent un thread d'interface).
+We measured the wake-up delay of a normal thread sleeping 5 ms in a loop (what a UI thread feels).
 
-| Situation | p99 | p99.9 | max | réveils > 16 ms |
+| Situation | p99 | p99.9 | max | wake-ups > 16 ms |
 |---|---|---|---|---|
-| Sans build | 1,16 ms | 4,80 ms | 14,0 ms | 0 |
-| Pendant `cargo test -p phoenix-app --no-run` (8 jobs, idle) | 0,75 ms | 2,90 ms | 4,99 ms | 0 |
+| No build | 1.16 ms | 4.80 ms | 14.0 ms | 0 |
+| During `cargo test -p phoenix-app --no-run` (8 jobs, idle) | 0.75 ms | 2.90 ms | 4.99 ms | 0 |
 
-Cette recompilation de `phoenix-app` après un `touch` a pris 30 s.
+That rebuild of `phoenix-app` after a `touch` took 30 s.
 
-## Paralléliser les agents
+## Running agents in parallel
 
-- Les agents travaillent en parallèle, chacun dans son worktree (édition, CDP, docs, captures).
-- Les builds, eux, passent par une seule file : `phoenix-submit`, puis `phoenix-integrate`, qui compile le lot une seule fois. Un seul `target/` partagé est possible parce que `/home` n'a que ~3 Go libres.
-- Deux builds en même temps sur le même `target/` se bloquent mutuellement (verrou Cargo) et doublent la RAM. Il n'y a donc rien à gagner à en lancer plusieurs : un build à 8 jobs en idle va plus vite.
-- Si un agent doit vraiment compiler hors file, il passe par `flock /tmp/phoenix-build.lock` et le shim (`cargo …`), jamais `~/.cargo/bin/cargo` directement.
+- Agents work in parallel, each in its own worktree (editing, CDP, docs, screenshots).
+- Builds go through a single queue: `phoenix-submit`, then `phoenix-integrate`, which builds the batch once. A single shared `target/` is required because `/home` only has ~3 GB free.
+- Two builds at once on the same `target/` block each other (Cargo lock) and double the RAM. There is nothing to gain from running several: one 8-job idle build is faster.
+- If an agent really has to build outside the queue, it uses `flock /tmp/phoenix-build.lock` and the shim (`cargo …`), never `~/.cargo/bin/cargo` directly.
 
-## Tests isolés de la machine
+## Tests isolated from the machine
 
-Tous les chemins utilisateur passent par un seul point d'entrée : `phoenix_api::paths` (relayé dans l'appli par `phoenix_app::paths`). Plus aucun module ne lit `HOME`, `XDG_*`, `APPDATA` ni `LOCALAPPDATA` lui-même.
+All user paths go through a single entry point: `phoenix_api::paths` (re-exported in the app as `phoenix_app::paths`). No module reads `HOME`, `XDG_*`, `APPDATA` or `LOCALAPPDATA` by itself anymore.
 
-- `config_dir()` : `settings.json`, `voice.json`, `voice-hidden-names.txt`, `navigation.txt`, `menu-pins.txt`, `expressions.json`, `sidebar_width`.
-- `cache_dir()` : `icons/`, `fonts/`, `sounds/`, `session/`, `messages/`, `media/`, `build_info.json`.
-- `home()` et `env_dir()` : la découverte du client Discord (cache `Cache_Data`, `build_info`, icônes de la barre système), l'autostart et le dossier Téléchargements.
+- `config_dir()`: `settings.json`, `voice.json`, `voice-hidden-names.txt`, `navigation.txt`, `menu-pins.txt`, `expressions.json`, `sidebar_width`.
+- `cache_dir()`: `icons/`, `fonts/`, `sounds/`, `session/`, `messages/`, `media/`, `build_info.json`.
+- `home()` and `env_dir()`: discovery of the Discord client (`Cache_Data` cache, `build_info`, tray icons), autostart and the Downloads folder.
 
-Mode bac à sable : il est actif d'office dans `cargo test` (`cfg(test)` des deux crates, armé avant `main` dans le binaire de test de `phoenix-app`). Il s'active aussi quand `PHOENIX_DATA_DIR` est défini, ou par un appel à `paths::sandbox()`. Dans ce mode :
-- chaque thread de test reçoit son propre dossier `phoenix-sandbox-<pid>-<n>`, sous `PHOENIX_DATA_DIR` ou sous le dossier temporaire. Ce dossier sert de `HOME` et il est supprimé à la fin du thread ;
-- `HOME`, `XDG_*`, `APPDATA`, `PHOENIX_AUTOSTART_DIR` et `PHOENIX_TTS_SINK` sont ignorés ;
-- le keyring n'est jamais ouvert : `load` renvoie `None`, `save` échoue, `clear` ne fait rien ;
-- pas de `fc-match` (il lirait `~/.config/fontconfig`), ni `spd-say`, ni synthèse vocale. Les icônes, polices et sons Discord retombent sur leurs replis intégrés, puisque le cache Discord est introuvable ;
-- en test, `PHOENIX_LOCALE` est ignoré : l'interface reste en anglais.
+Sandbox mode: it is on by default in `cargo test` (`cfg(test)` in both crates, armed before `main` in the `phoenix-app` test binary). It also turns on when `PHOENIX_DATA_DIR` is set, or through a call to `paths::sandbox()`. In this mode:
+- each test thread gets its own `phoenix-sandbox-<pid>-<n>` folder, under `PHOENIX_DATA_DIR` or the temp folder. That folder acts as `HOME` and is deleted when the thread ends;
+- `HOME`, `XDG_*`, `APPDATA`, `PHOENIX_AUTOSTART_DIR` and `PHOENIX_TTS_SINK` are ignored;
+- the keyring is never opened: `load` returns `None`, `save` fails, `clear` does nothing;
+- no `fc-match` (it would read `~/.config/fontconfig`), no `spd-say`, no speech synthesis. Discord icons, fonts and sounds fall back to their built-in defaults, since the Discord cache cannot be found;
+- in tests, `PHOENIX_LOCALE` is ignored: the interface stays in English.
 
-Hors de ce mode, le comportement de l'appli ne change pas. Seule différence : une variable `XDG_CONFIG_HOME`/`XDG_CACHE_HOME` relative ou vide est maintenant ignorée, comme le demande la spécification XDG (avant, elle créait des fichiers relatifs au dossier courant).
+Outside this mode the app behaves the same. One difference: a relative or empty `XDG_CONFIG_HOME`/`XDG_CACHE_HOME` is now ignored, as the XDG spec requires (it used to create files relative to the current folder).

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import math
 import re
 import sys
 from html import escape
@@ -26,13 +27,13 @@ ZONES = [
 COMPARED_PAGES = {"real-compare", "real-glitches"}
 
 FEATURE_STATE = {
-    "vérifiée en vrai": "verified",
-    "vérifiée": "verified",
-    "présente, non vérifiée": "coded",
-    "cassée connue": "broken",
-    "absente": "missing",
+    "verified for real": "verified",
+    "verified": "verified",
+    "present, not verified": "coded",
+    "known broken": "broken",
+    "missing": "missing",
 }
-WEIGHT = {"critique": 5, "important": 2, "détail": 1}
+WEIGHT = {"critical": 5, "important": 2, "detail": 1}
 ORDER = ["verified", "coded", "partial", "broken", "missing"]
 LABELS = {
     "verified": "verified in the real client",
@@ -42,10 +43,10 @@ LABELS = {
     "missing": "missing / not applicable",
 }
 THEMES = {
-    "dark": {"bg": "#0d1117", "fg": "#e6edf3", "muted": "#9198a1", "line": "#30363d", "label_bg": "#0d1117",
+    "dark": {"bg": "#0d1117", "fg": "#e6edf3", "muted": "#9198a1", "line": "#30363d", "label_bg": "#0d1117", "edge": "#6e7681",
              "verified": "#2ea043", "coded": "#7ee2a0", "partial": "#d29922", "broken": "#da3633",
              "missing": "#484f58", "badge_l": "#30363d", "badge_r": "#2ea043", "badge_fg": "#ffffff"},
-    "light": {"bg": "#ffffff", "fg": "#1f2328", "muted": "#59636e", "line": "#d1d9e0", "label_bg": "#ffffff",
+    "light": {"bg": "#ffffff", "fg": "#1f2328", "muted": "#59636e", "line": "#d1d9e0", "label_bg": "#ffffff", "edge": "#818b98",
               "verified": "#1a7f37", "coded": "#8fd8a5", "partial": "#bf8700", "broken": "#cf222e",
               "missing": "#c8d1da", "badge_l": "#59636e", "badge_r": "#1a7f37", "badge_fg": "#ffffff"},
 }
@@ -113,46 +114,6 @@ def sort_items(items):
     return sorted(items, key=ORDER.index)
 
 
-def squarify(sizes, x, y, w, h):
-    total = sum(sizes)
-    if not sizes or total <= 0 or w <= 0 or h <= 0:
-        return [(x, y, 0, 0)] * len(sizes)
-    scaled = [s * w * h / total for s in sizes]
-    out = []
-    i = 0
-    while i < len(scaled):
-        short = min(w, h)
-        row = [scaled[i]]
-        j = i + 1
-
-        def worst(r):
-            s = sum(r)
-            return max(max(r) * short * short / (s * s), s * s / (short * short * min(r)))
-
-        while j < len(scaled) and worst(row + [scaled[j]]) <= worst(row):
-            row.append(scaled[j])
-            j += 1
-        s = sum(row)
-        if w >= h:
-            cw = s / h
-            cy = y
-            for a in row:
-                out.append((x, cy, cw, a / cw))
-                cy += a / cw
-            x += cw
-            w -= cw
-        else:
-            ch = s / w
-            cx = x
-            for a in row:
-                out.append((cx, y, a / ch, ch))
-                cx += a / ch
-            y += ch
-            h -= ch
-        i = j
-    return out
-
-
 def pct(done, total):
     return 0.0 if total == 0 else 100.0 * done / total
 
@@ -184,24 +145,26 @@ class Svg:
         self.text(x + lw + 6, y + 14, right, 12, self.t["badge_fg"], "bold")
         return lw + rw
 
-    def tile(self, x, y, w, h, name, items):
+    def tile(self, x, y, cols, rows, size, name, counts):
         t = self.t
-        self.add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{t["bg"]}" stroke="{t["line"]}"/>')
-        n = len(items)
-        cols, rows, size = grid(w - 2, h - 2, n)
-        items = sort_items(items)
-        for k, state in enumerate(items):
-            cx = x + 1 + (k % cols) * size
-            cy = y + 1 + (k // cols) * size
-            self.add(f'<rect x="{cx:.1f}" y="{cy:.1f}" width="{max(size - 1, 0.5):.1f}" '
-                     f'height="{max(size - 1, 0.5):.1f}" fill="{t[state]}"/>')
-        if w > 26 and h > 14:
+        w, h = cols * size, rows * size
+        k = 0
+        for state in ORDER:
+            for _ in range(counts.get(state, 0)):
+                cx = x + (k % cols) * size
+                cy = y + (k // cols) * size
+                self.add(f'<rect x="{cx + 1:.2f}" y="{cy + 1:.2f}" width="{size - 1.5:.2f}" '
+                         f'height="{size - 1.5:.2f}" fill="{t[state]}"/>')
+                k += 1
+        self.add(f'<rect x="{x + 0.5:.2f}" y="{y + 0.5:.2f}" width="{w - 1:.2f}" height="{h - 1:.2f}" '
+                 f'fill="none" stroke="{t["edge"]}" stroke-width="1.5"/>')
+        if w > 26 and h >= 18:
             self.clip += 1
             cid = f"c{self.clip}"
-            self.add(f'<clipPath id="{cid}"><rect x="{x:.1f}" y="{y:.1f}" width="{w - 2:.1f}" height="{h:.1f}"/></clipPath>')
+            self.add(f'<clipPath id="{cid}"><rect x="{x:.2f}" y="{y:.2f}" width="{w - 2:.2f}" height="{h:.2f}"/></clipPath>')
             lw = min(w - 4, 6.2 * len(name) + 6)
-            self.add(f'<g clip-path="url(#{cid})"><rect x="{x + 2:.1f}" y="{y + 2:.1f}" width="{lw:.1f}" height="14" '
-                     f'rx="2" fill="{t["label_bg"]}" fill-opacity="0.78"/>')
+            self.add(f'<g clip-path="url(#{cid})"><rect x="{x + 2:.2f}" y="{y + 2:.2f}" width="{lw:.2f}" height="14" '
+                     f'rx="2" fill="{t["label_bg"]}" fill-opacity="0.8"/>')
             self.text(x + 5, y + 13, name, 10.5)
             self.add("</g>")
 
@@ -212,19 +175,70 @@ class Svg:
         return head + "".join(self.parts) + "</svg>\n"
 
 
-def grid(w, h, n):
-    if n <= 0 or w <= 0 or h <= 0:
-        return 1, 1, 0
-    size = min(w, h, CELL * 2)
-    while size > 1:
-        cols = int(w // size)
-        if cols and cols * int(h // size) >= n:
-            return cols, -(-n // cols), size
-        size -= 0.25
-    return max(int(w), 1), n, 1
+MIN_ROWS = 4
 
 
-def section(svg, y, title, rects, area_per_item):
+def split(total, parts, weights, floors=None):
+    raw = [total * w / sum(weights) for w in weights]
+    if floors and sum(floors) < total:
+        for _ in range(3):
+            raw = [max(r, min(f, 2.5 * total * w / sum(weights))) for r, f, w in zip(raw, floors, weights)]
+            grow = sum(raw) - total
+            free = [r for r, f in zip(raw, floors) if r > f]
+            k = grow / max(sum(free), 1e-9)
+            raw = [r - r * k if r > f else r for r, f in zip(raw, floors)]
+    out = [max(1, int(r)) for r in raw]
+    order = sorted(range(parts), key=lambda i: out[i] - raw[i])
+    i = 0
+    while sum(out) < total:
+        out[order[i % parts]] += 1
+        i += 1
+    order = sorted(range(parts), key=lambda i: raw[i] - out[i])
+    i = 0
+    while sum(out) > total:
+        j = order[i % parts]
+        if out[j] > 1:
+            out[j] -= 1
+        i += 1
+    return out
+
+
+def shelf_cost(sizes, names, cols, size_px):
+    n = sum(sizes)
+    rows = max(MIN_ROWS, round(n / cols))
+    cost = 0.0
+    for size, name in zip(sizes, names):
+        c = size / rows
+        cost += math.log(max(c, 0.5) / rows) ** 2
+        missing = 6.2 * len(name) + 14 - c * size_px
+        if missing > 0:
+            cost += 0.003 * missing ** 2
+    need = sum(math.ceil((6.2 * len(name) + 14) / size_px) for name in names)
+    cost += 0.5 * max(0, need - cols)
+    return cost + 6 * abs(rows * cols - n) / max(n, 1), rows
+
+
+def shelves(sizes, names, cols, size_px):
+    n = len(sizes)
+    best = [(0.0, [])] + [(float("inf"), [])] * n
+    for j in range(1, n + 1):
+        for i in range(j):
+            cost, rows = shelf_cost(sizes[i:j], names[i:j], cols, size_px)
+            if best[i][0] + cost + 0.5 < best[j][0]:
+                best[j] = (best[i][0] + cost + 0.5, best[i][1] + [(i, j, rows)])
+    return best[n][1]
+
+
+def scaled_counts(items, squares):
+    states = [s for s in ORDER if items.count(s)]
+    if not states:
+        return {}
+    return dict(zip(states, split(squares, len(states), [items.count(s) for s in states])))
+
+
+def section(svg, y, title, rects, cell=CELL):
+    total_cols = round((W - 2 * PAD) / cell)
+    size = (W - 2 * PAD) / total_cols
     done = sum(1 for r in rects for s in r["items"] if s == "verified")
     coded = sum(1 for r in rects for s in r["items"] if s == "coded")
     total = sum(len(r["items"]) for r in rects)
@@ -233,12 +247,17 @@ def section(svg, y, title, rects, area_per_item):
         svg.add(f'<text x="{W - PAD}" y="{y + 14}" font-size="12" text-anchor="end" fill="{svg.t["muted"]}">'
                 f'{done} verified, {coded} not verified</text>')
     y += 22
-    width = W - 2 * PAD
-    height = max(48, total * area_per_item / width)
     rects = sorted(rects, key=lambda r: -len(r["items"]))
-    for r, (x, ry, w, h) in zip(rects, squarify([len(r["items"]) for r in rects], PAD, y, width, height)):
-        svg.tile(x, ry, w, h, r["name"], r["items"])
-    return y + height + 14
+    sizes = [len(r["items"]) for r in rects]
+    for i, j, rows in shelves(sizes, [r["name"] for r in rects], total_cols, size):
+        floors = [math.ceil((6.2 * len(r["name"]) + 14) / size) for r in rects[i:j]]
+        cols = split(total_cols, j - i, sizes[i:j], floors)
+        x = PAD
+        for r, c in zip(rects[i:j], cols):
+            svg.tile(x, y, c, rows, size, r["name"], scaled_counts(r["items"], c * rows))
+            x += c * size
+        y += rows * size
+    return y + 14
 
 
 def build(theme):
@@ -276,15 +295,18 @@ def build(theme):
         svg.add(f'<rect x="{lx}" y="{y}" width="11" height="11" fill="{svg.t[state]}"/>')
         svg.text(lx + 15, y + 10, LABELS[state], 11.5, svg.t["muted"])
         lx += 15 + 6.4 * len(LABELS[state]) + 18
-    y += 24
+    y += 20
+    svg.text(PAD, y + 10, "Each box is a full grid: square counts are scaled to fit, percentages use exact counts.",
+             11.5, svg.t["muted"])
+    y += 22
     svg.add(f'<line x1="{PAD}" x2="{W - PAD}" y1="{y}" y2="{y}" stroke="{svg.t["line"]}"/>')
     y += 10
     y = section(svg, y, "Features, weighted (critical 5, important 2, detail 1)",
-                [{"name": g["name"], "items": g["items"]} for g in features], 360)
+                [{"name": g["name"], "items": g["items"]} for g in features], 12)
     svg.add(f'<line x1="{PAD}" x2="{W - PAD}" y1="{y - 4}" y2="{y - 4}" stroke="{svg.t["line"]}"/>')
     y += 6
     for z in zones:
-        y = section(svg, y, z["name"], z["rects"], CELL * CELL)
+        y = section(svg, y, z["name"], z["rects"])
     return svg.render(int(y + PAD - 8))
 
 
