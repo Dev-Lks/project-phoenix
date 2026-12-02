@@ -20,6 +20,11 @@ use crate::video_rx::{self, EncodedFrame, Request, VideoReceiver};
 use crate::{Error, Result};
 
 const SPEAKING_TIMEOUT: Duration = Duration::from_millis(300);
+pub const CONNECT_TIMEOUT: Duration = gateway::HELLO_TIMEOUT;
+
+pub fn connect_timed_out(connected: bool, started: Instant, now: Instant) -> bool {
+    !connected && now.saturating_duration_since(started) >= CONNECT_TIMEOUT
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AudioOut {
@@ -659,6 +664,7 @@ async fn run(
     let mut connected = false;
     let mut keyframe_sink: Option<Arc<AtomicBool>> = None;
     let sound_log = std::env::var_os("PHOENIX_SOUND_LOG").is_some();
+    let started = Instant::now();
 
     loop {
         tokio::select! {
@@ -918,6 +924,9 @@ async fn run(
             }
             _ = tick.tick() => {
                 let now = Instant::now();
+                if connect_timed_out(connected, started, now) {
+                    return Err(Error::Timeout("no session description from the voice server"));
+                }
                 rx.expire(now, events);
                 let (requests, frames) = vrx.poll(now);
                 deliver_video(frames, &mut vrx, &mut dave, &mut stats, events);
@@ -1078,6 +1087,15 @@ async fn run(
 #[cfg(test)]
 mod video_tests {
     use super::*;
+
+    #[test]
+    fn a_connection_without_session_description_gives_up_and_retries() {
+        let t0 = Instant::now();
+        assert!(!connect_timed_out(false, t0, t0 + CONNECT_TIMEOUT - Duration::from_millis(1)));
+        assert!(connect_timed_out(false, t0, t0 + CONNECT_TIMEOUT));
+        assert!(!connect_timed_out(true, t0, t0 + CONNECT_TIMEOUT * 3));
+        assert!(retryable(&Error::Timeout("no session description from the voice server")));
+    }
 
     #[test]
     fn audio_timestamps_follow_the_wall_clock_across_pauses() {

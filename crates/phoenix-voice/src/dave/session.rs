@@ -46,6 +46,7 @@ pub struct DaveSession {
     decryptors: HashMap<u64, UserDecryptor>,
     passthrough_until: Option<Instant>,
     installed_epoch: Option<Vec<u8>>,
+    decryptor_epoch: Option<Vec<u8>>,
 }
 
 impl DaveSession {
@@ -61,6 +62,7 @@ impl DaveSession {
             decryptors: HashMap::new(),
             passthrough_until: None,
             installed_epoch: None,
+            decryptor_epoch: None,
         }
     }
 
@@ -114,6 +116,35 @@ impl DaveSession {
         self.active_version == 0 || self.passthrough_until.is_some_and(|t| Instant::now() < t)
     }
 
+    fn install_decryptors(&mut self) {
+        let epoch = self.mls.epoch_authenticator().ok();
+        if epoch.is_some() && epoch == self.decryptor_epoch {
+            return;
+        }
+        let now = Instant::now();
+        let members: Vec<u64> = {
+            let m = self.mls.member_ids();
+            if m.is_empty() { self.recognized.iter().copied().collect() } else { m }
+        };
+        let mut installed = false;
+        for uid in members.into_iter().filter(|u| *u != self.self_id) {
+            let Ok(r) = sender_ratchet(self.mls.as_ref(), uid) else { continue };
+            installed = true;
+            let fresh = FrameDecryptor::new(Box::new(r));
+            match self.decryptors.remove(&uid) {
+                Some(old) => {
+                    self.decryptors.insert(uid, UserDecryptor { current: fresh, previous: Some((old.current, now + KEY_RETENTION)), encrypted_seen: old.encrypted_seen });
+                }
+                None => {
+                    self.decryptors.insert(uid, UserDecryptor { current: fresh, previous: None, encrypted_seen: false });
+                }
+            }
+        }
+        if installed {
+            self.decryptor_epoch = epoch;
+        }
+    }
+
     fn install_keys(&mut self) -> bool {
         let epoch = self.mls.epoch_authenticator().ok();
         if self.encryptor.is_some() && epoch.is_some() && epoch == self.installed_epoch {
@@ -129,23 +160,7 @@ impl DaveSession {
         };
         self.encryptor = Some(FrameEncryptor::new(Box::new(ratchet)));
         self.installed_epoch = epoch;
-        let now = Instant::now();
-        let members: Vec<u64> = {
-            let m = self.mls.member_ids();
-            if m.is_empty() { self.recognized.iter().copied().collect() } else { m }
-        };
-        for uid in members.into_iter().filter(|u| *u != self.self_id) {
-            let Ok(r) = sender_ratchet(self.mls.as_ref(), uid) else { continue };
-            let fresh = FrameDecryptor::new(Box::new(r));
-            match self.decryptors.remove(&uid) {
-                Some(old) => {
-                    self.decryptors.insert(uid, UserDecryptor { current: fresh, previous: Some((old.current, now + KEY_RETENTION)), encrypted_seen: old.encrypted_seen });
-                }
-                None => {
-                    self.decryptors.insert(uid, UserDecryptor { current: fresh, previous: None, encrypted_seen: false });
-                }
-            }
-        }
+        self.install_decryptors();
         true
     }
 
@@ -156,6 +171,7 @@ impl DaveSession {
             self.decryptors.clear();
             self.passthrough_until = None;
             self.installed_epoch = None;
+            self.decryptor_epoch = None;
         } else {
             let upgrading = self.active_version == 0;
             self.active_version = version;
@@ -167,6 +183,9 @@ impl DaveSession {
     }
 
     fn stage(&mut self, transition_id: u16, version: u16, out: &mut Vec<DaveAction>) {
+        if version > 0 && self.mls.is_member() {
+            self.install_decryptors();
+        }
         if transition_id == 0 {
             self.execute(version);
         } else {
@@ -425,6 +444,32 @@ pub(crate) mod tests {
         let h = a.encrypt(Codec::Opus, &[0x78, 5, 5]).unwrap();
         assert_eq!(c.decrypt(1, &h).unwrap(), [0x78, 5, 5]);
         assert!(b.decrypt(1, &h).is_err());
+    }
+
+    #[test]
+    fn receiver_keys_are_ready_before_execute() {
+        let (mut a, mut b, server) = paired_with_server();
+        let (mut c, kc) = server.client(3);
+        a.add_users([3]);
+        b.add_users([3]);
+        c.add_users([1, 2]);
+        let add = server.add(&kc, 1);
+        let DaveAction::CommitWelcome(cw) = a.handle(&DaveServerMessage::Proposals(add.clone())).remove(0) else { panic!() };
+        b.handle(&DaveServerMessage::Proposals(add));
+        a.handle(&DaveServerMessage::AnnounceCommit { transition_id: 6, commit: cw.commit.clone() });
+        b.handle(&DaveServerMessage::AnnounceCommit { transition_id: 6, commit: cw.commit.clone() });
+        c.handle(&DaveServerMessage::Welcome { transition_id: 6, welcome: cw.welcome.unwrap() });
+        assert_eq!(c.key_users(), vec![1, 2]);
+        assert!(!c.is_active());
+        let old = a.encrypt(Codec::Opus, &[0x78, 7, 7]).unwrap();
+        a.handle(&DaveServerMessage::ExecuteTransition { transition_id: 6 });
+        let f = a.encrypt(Codec::Opus, &[0x78, 8, 8]).unwrap();
+        assert_eq!(c.decrypt(1, &f).unwrap(), [0x78, 8, 8]);
+        assert_eq!(b.decrypt(1, &old).unwrap(), [0x78, 7, 7]);
+        assert_eq!(b.decrypt(1, &f).unwrap(), [0x78, 8, 8]);
+        b.handle(&DaveServerMessage::ExecuteTransition { transition_id: 6 });
+        let g = a.encrypt(Codec::Opus, &[0x78, 9, 9]).unwrap();
+        assert_eq!(b.decrypt(1, &g).unwrap(), [0x78, 9, 9]);
     }
 
     #[test]
