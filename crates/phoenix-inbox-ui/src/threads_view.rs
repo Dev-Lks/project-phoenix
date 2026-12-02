@@ -42,7 +42,7 @@ pub fn threads_popout<H: ThreadsHost>(app: &H, cx: &mut Context<H>) -> Option<An
         .unwrap_or_default();
     let header = div()
         .flex_none()
-        .h(z(48.))
+        .h(z(49.))
         .px(z(16.))
         .flex()
         .items_center()
@@ -149,7 +149,6 @@ pub fn threads_popout<H: ThreadsHost>(app: &H, cx: &mut Context<H>) -> Option<An
                 .top(z(m::TITLE_BAR_H + m::HEADER_H))
                 .right(z(HDR_RIGHT_THREADS))
                 .w(z((phoenix_ui_kit::viewport::viewport_w_css() * 0.35).clamp(480., 600.)))
-                .min_h(z(400.))
                 .max_h(gpui::relative(0.8))
                 .rounded(z(8.))
                 .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
@@ -162,7 +161,7 @@ pub fn threads_popout<H: ThreadsHost>(app: &H, cx: &mut Context<H>) -> Option<An
                 .child(
                     scrollbar::host(scrollbar::Bar::ThinFade)
                         .flex_1()
-                        .min_h_0()
+                        .min_h(z(400.))
                         .child(list)
                         .children(scrollbar::bar_for("threads-list", scrollbar::Bar::ThinFade)),
                 ),
