@@ -30,45 +30,21 @@ impl AppHost for PhoenixApp {
         &self.backend
     }
 
-    fn me(&self) -> &User {
-        &self.me
-    }
 
-    fn user(&self, id: Id) -> Option<&User> {
-        if id == self.me.id { Some(&self.me) } else { self.users.get(&id) }
-    }
 
-    fn guilds(&self) -> &[Guild] {
-        &self.guilds
-    }
 
-    fn channel(&self, id: Id) -> Option<&Channel> {
-        self.channels.get(&id)
-    }
 
     fn presence_of(&self, user: Id) -> Presence {
         PhoenixApp::presence_of(self, user)
     }
 
-    fn selection(&self) -> &phoenix_backend::state::selection::Selection {
-        &self.sel
-    }
 
-    fn voice_slice(&self) -> &phoenix_backend::state::voice::VoiceSlice {
-        &self.vc
-    }
 
     fn chat(&self) -> &ui::chat::ChatState {
         &self.chat
     }
 
-    fn synced(&self) -> &phoenix_backend::types::synced::SyncedSettings {
-        &self.prefs.synced
-    }
 
-    fn local_prefs(&self) -> &phoenix_backend::types::local_prefs::LocalPrefs {
-        &self.prefs.local
-    }
 
     fn member_user(&self, guild: Option<Id>, user: Id) -> Option<std::borrow::Cow<'_, User>> {
         PhoenixApp::member_user(self, guild, user)
@@ -86,13 +62,7 @@ impl AppHost for PhoenixApp {
         PhoenixApp::author_role_dot(self, user)
     }
 
-    fn compose(&self) -> &phoenix_backend::state::compose::ComposeState {
-        &self.composing
-    }
 
-    fn side(&self) -> &phoenix_backend::state::side::SideState {
-        &self.side
-    }
 
     fn prefs(&self) -> &ui::settings::Prefs {
         &self.prefs
@@ -407,7 +377,7 @@ impl AppHost for PhoenixApp {
     }
 
     fn styled_user_name(&self, user: Id, font_px: f32) -> AnyElement {
-        let u = AppHost::user(self, user);
+        let u = phoenix_backend::state::Slices::user(self, user);
         let name = u.map(|u| u.display_name.clone()).unwrap_or_default();
         crate::fonts::styled_name(gpui::div().text_ellipsis(), u, false).child(ui::emoji_text::label(name, font_px)).into_any_element()
     }

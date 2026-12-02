@@ -7,11 +7,10 @@ use phoenix_backend::{
     types::{
         actions::ActionRequest,
         presence::{Activity, Profile},
-        local_prefs::LocalPrefs,
-        synced::{SettingsPatch, SyncedSettings},
+        synced::SettingsPatch,
     },
 };
-use phoenix_model::{Channel, ChannelKind, Guild, Id, Message, Presence, User};
+use phoenix_model::{Channel, ChannelKind, Id, Message, Presence, User};
 
 mod shared;
 pub use shared::SharedHost;
@@ -28,7 +27,7 @@ pub enum Nav {
 
 pub type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-pub trait AppHost: Sized + 'static {
+pub trait AppHost: phoenix_backend::state::Slices + Sized + 'static {
     type Backend: ?Sized + phoenix_backend::backend::Backend + Send + Sync + 'static;
     type Prefs: 'static;
     type Settings: 'static;
@@ -38,30 +37,15 @@ pub trait AppHost: Sized + 'static {
 
     fn backend(&self) -> &Arc<Self::Backend>;
 
-    fn me(&self) -> &User;
-    fn user(&self, id: Id) -> Option<&User>;
-    fn guilds(&self) -> &[Guild];
-    fn guild(&self, id: Id) -> Option<&Guild> {
-        self.guilds().iter().find(|g| g.id == id)
-    }
-    fn channel(&self, id: Id) -> Option<&Channel>;
     fn presence_of(&self, user: Id) -> Presence;
-    fn selection(&self) -> &phoenix_backend::state::selection::Selection;
-    fn voice_slice(&self) -> &phoenix_backend::state::voice::VoiceSlice;
     fn selected_guild(&self) -> Option<Id> {
-        self.selection().guild
+        self.sel().guild
     }
     fn selected_channel(&self) -> Option<Id> {
-        self.selection().channel
+        self.sel().channel
     }
 
-    fn compose(&self) -> &phoenix_backend::state::compose::ComposeState;
-
-    fn side(&self) -> &phoenix_backend::state::side::SideState;
-
     fn chat(&self) -> &Self::Chat;
-    fn synced(&self) -> &SyncedSettings;
-    fn local_prefs(&self) -> &LocalPrefs;
     fn member_user(&self, guild: Option<Id>, user: Id) -> Option<Cow<'_, User>>;
     fn member_nick_in(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
     fn member_nick(&self, user: Id) -> Option<SharedString> {
@@ -113,7 +97,7 @@ pub trait AppHost: Sized + 'static {
     fn preview_sound(&self, name: &str);
     fn local_prefs_changed(&mut self, cx: &mut Context<Self>);
     fn voice_channel(&self) -> Option<Id> {
-        self.voice_slice().voice_channel
+        self.vc().voice_channel
     }
     fn voice(&self) -> &phoenix_backend::types::voice::VoiceUi;
     fn own_stream_pending(&self) -> bool;
@@ -146,7 +130,7 @@ pub trait AppHost: Sized + 'static {
     fn call_popout_open(&self) -> bool;
     fn user_video_disabled(&self, user: Id) -> bool;
     fn call_mic_muted(&self) -> bool {
-        self.voice_slice().mic_muted || self.voice_slice().deafened
+        self.vc().mic_muted || self.vc().deafened
     }
     fn call_self_video(&self) -> bool;
     fn toggle_call_mic(&mut self, cx: &mut Context<Self>);

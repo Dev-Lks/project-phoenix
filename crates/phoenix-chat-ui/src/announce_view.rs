@@ -74,7 +74,7 @@ fn ensure<H: AnnounceHost>(app: &H, cx: &mut Context<H>) {
 
 pub fn channel<H: AnnounceHost>(app: &H) -> Option<Id> {
     let id = app.selected_channel()?;
-    let ch = AppHost::channel(app, id)?;
+    let ch = phoenix_backend::state::Slices::channel(app, id)?;
     (ch.kind == ChannelKind::Announcement && !app.is_thread(id)).then_some(id)
 }
 
