@@ -15,7 +15,7 @@ No real-data compare ran for this pass: the user's Discord was on a guild channe
 | "Direct Messages" header | hover: text `--interactive-text-hover` | `privateChannelsHeaderContainer_:hover` | ui/sidebar.rs `dm_top` | ✅ (this pass) |
 | Header "More" button | hidden (opacity 0), shown on header hover | #655 `moreButton_Bce46W` | ui/sidebar.rs `dm_top` | ✅ (menu: Clean up group DMs) |
 | Header "Create DM" button | rest `--icon-muted`, hover `--icon-subtle`, tooltip | #657 `iconWrapper_ybUK7Z clickable_` | ui/sidebar.rs `dm_top` | ✅ (this pass) |
-| DM row | rest, hover, active, selected (`layout_TBNqol` 38 compact, 42 default, 48 cozy, `density-*` rules of 489020.css; live 48 + li padding 1 0 in cozy on 2026-11-28; link pl 10 / pr 0, avatar 32 + 12) | #659–#694 | ui/sidebar.rs channel row | ✅; measured against reference dump vanilla-dm.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: rows 88,300,320,48 vs 89,300,319,48) |
+| DM row | rest, hover, active, selected (`layout_TBNqol` 38 compact, 42 default, 48 cozy, `density-*` rules of 489020.css; live 48 + li padding 1 0 in cozy on 2026-11-28; link pl 10 / pr 0, avatar 32 + 12) | #659–#694 | ui/sidebar.rs channel row | ✅ measured 2026-12-02: reference dump vanilla-dm.json (2026-11-23) vs Phoenix demo 1280×700: rows 88,300,320,48 vs 89,300,319,48 |
 | DM row nameplate | rest / hover / selected opacity; gradient under the image; mask start = `layout_TBNqol` width − 5 (module 351952, ref `ti`), measured with `nameplate::width_probe` | #661 `container_AFi54G` | ui/nameplate.rs, ui/sidebar.rs | ✅ |
 | DM row server tag | chiplet, margin-left 4 | #675 | ui/sidebar.rs | ✅ |
 | Group DM row | face pile 32px, "N members" | group-dm #800 | ui/sidebar.rs, ui/group_dm.rs | ✅ |
@@ -72,7 +72,7 @@ No real-data compare ran for this pass: the user's Discord was on a guild channe
 
 | component | state | source | our code | status |
 |---|---|---|---|---|
-| DM header toolbar: voice call, video call, pins, add to DM, profile | rest, hover, tooltip | vanilla-dm #1101–#1109 | ui/chat.rs | ✅; measured against reference dump vanilla-dm.json, 2026-11-23 (Phoenix demo 1280×700, 2026-12-02: call, video, pins, add, profile at x 814/856/898/940/982, 32×32, y 41 on both; search 242×30 vs 244×32 is listed in navigation) |
+| DM header toolbar: voice call, video call, pins, add to DM, profile | rest, hover, tooltip | vanilla-dm #1101–#1109 | ui/chat.rs | ✅ measured 2026-12-02: reference dump vanilla-dm.json (2026-11-23) vs Phoenix demo 1280×700: call, video, pins, add, profile at x 814/856/898/940/982, 32×32, y 41 on both; search 242×30 vs 244×32 is listed in navigation |
 | Group DM intro (80px icon, 32/40 bold `--text-strong` title, margin 8 0, description with bold name) | rest | group-dm #1103–#1112 `container_w6h4R2` (margin 20) | ui/chat.rs `intro` | ✅ (this pass) |
 | Group DM intro buttons: Invite to Group DM (primary), Edit Group (secondary) | rest, hover, active | group-dm #1113–#1123 | ui/chat.rs `intro` | ✅ (Invite opens the add-friends picker on this group, Edit Group opens the edit modal) |
 | 1:1 DM intro (avatar, name, description) | rest | same container | ui/chat.rs `intro` | ✅ |
