@@ -82,6 +82,50 @@ pub fn tone(rate: u32, secs: f32, hz: f32, amplitude: f32) -> Vec<f32> {
         .collect()
 }
 
+pub fn pcm_from_wav(bytes: &[u8]) -> Option<(u32, Vec<f32>)> {
+    let u16le = |b: &[u8]| u16::from_le_bytes([b[0], b[1]]);
+    let u32le = |b: &[u8]| u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return None;
+    }
+    let mut fmt: Option<(u16, usize, u32, u16)> = None;
+    let mut at = 12;
+    while at + 8 <= bytes.len() {
+        let id = &bytes[at..at + 4];
+        let len = u32le(&bytes[at + 4..at + 8]) as usize;
+        let body = &bytes[at + 8..(at + 8 + len).min(bytes.len())];
+        if id == b"fmt " && body.len() >= 16 {
+            let mut tag = u16le(&body[0..2]);
+            if tag == 0xFFFE && body.len() >= 26 {
+                tag = u16le(&body[24..26]);
+            }
+            fmt = Some((tag, usize::from(u16le(&body[2..4])), u32le(&body[4..8]), u16le(&body[14..16])));
+        } else if id == b"data" {
+            let (tag, ch, rate, bits) = fmt?;
+            if ch == 0 || rate == 0 {
+                return None;
+            }
+            let read: fn(&[u8]) -> f32 = match (tag, bits) {
+                (1, 8) => |b| (f32::from(b[0]) - 128.) / 128.,
+                (1, 16) => |b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32_768.,
+                (1, 24) => |b| (i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 8) as f32 / 8_388_608.,
+                (1, 32) => |b| i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f32 / 2_147_483_648.,
+                (3, 32) => |b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]),
+                _ => return None,
+            };
+            let width = usize::from(bits / 8);
+            let frame = width * ch;
+            let samples = body
+                .chunks_exact(frame)
+                .map(|f| f.chunks_exact(width).map(read).sum::<f32>() / ch as f32)
+                .collect();
+            return Some((rate, samples));
+        }
+        at += 8 + len + (len & 1);
+    }
+    None
+}
+
 struct Encoder {
     control: Arc<AudioControl>,
     proc: Processor,
@@ -388,6 +432,39 @@ pub fn time_stretch(x: &[f32], rate: f32, sample_rate: u32) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn wav(rate: u32, ch: u16, bits: u16, tag: u16, data: &[u8]) -> Vec<u8> {
+        let mut v = b"RIFF".to_vec();
+        v.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+        v.extend_from_slice(b"WAVEfmt ");
+        v.extend_from_slice(&16u32.to_le_bytes());
+        v.extend_from_slice(&tag.to_le_bytes());
+        v.extend_from_slice(&ch.to_le_bytes());
+        v.extend_from_slice(&rate.to_le_bytes());
+        v.extend_from_slice(&(rate * u32::from(ch) * u32::from(bits / 8)).to_le_bytes());
+        v.extend_from_slice(&(ch * bits / 8).to_le_bytes());
+        v.extend_from_slice(&bits.to_le_bytes());
+        v.extend_from_slice(b"LIST");
+        v.extend_from_slice(&3u32.to_le_bytes());
+        v.extend_from_slice(b"abc\0");
+        v.extend_from_slice(b"data");
+        v.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        v.extend_from_slice(data);
+        v
+    }
+
+    #[test]
+    fn wav_files_decode_to_mono_pcm() {
+        let st: Vec<u8> = [16_384i16, -16_384, 32_767, 32_767].iter().flat_map(|s| s.to_le_bytes()).collect();
+        let (rate, pcm) = pcm_from_wav(&wav(44_100, 2, 16, 1, &st)).unwrap();
+        assert_eq!(rate, 44_100);
+        assert_eq!(pcm.len(), 2);
+        assert!(pcm[0].abs() < 1e-6 && (pcm[1] - 1.).abs() < 1e-3);
+        let fl: Vec<u8> = [0.5f32, -0.25].iter().flat_map(|s| s.to_le_bytes()).collect();
+        assert_eq!(pcm_from_wav(&wav(48_000, 1, 32, 3, &fl)).unwrap().1, vec![0.5, -0.25]);
+        assert!(pcm_from_wav(b"RIFF0000WAVE").is_none());
+        assert!(pcm_from_wav(&wav(8_000, 1, 12, 1, &[0, 0])).is_none());
+    }
 
     #[test]
     fn sound_upload_keeps_stereo_in_the_webcodecs_layout() {

@@ -30,6 +30,12 @@ pub trait VoiceMsgHost: AppHost {
 }
 
 fn source(device: Option<String>) -> Source {
+    if let Some((rate, samples)) = std::env::var_os("PHOENIX_VOICE_MESSAGE_WAV")
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| vm::pcm_from_wav(&b))
+    {
+        return Source::Pcm { rate, samples };
+    }
     if let Some(secs) = std::env::var("PHOENIX_VOICE_MESSAGE_TONE").ok().and_then(|v| v.parse::<f32>().ok()) {
         return Source::Pcm { rate: 48_000, samples: vm::tone(48_000, secs.clamp(0.5, 60.), 440., 0.4) };
     }
