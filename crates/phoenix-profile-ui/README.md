@@ -19,3 +19,4 @@ Has unit tests next to the code. Builds and tests go through the integrator (`ph
 
 Profile. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 - `role_picker`: the add-role popover on profiles, generic over `RolesHost`.
+- `editor_flow.rs`: profile editor loading, scope switch, reset and save, generic over `EditorFlowHost`.

@@ -4,7 +4,6 @@ use super::Page;
 use crate::{
     app::PhoenixApp,
     model::Id,
-    presence::Profile,
     theme::z,
 };
 
@@ -14,199 +13,23 @@ pub use phoenix_settings_ui::editor::{Draft, EditorState, diff};
 pub use phoenix_profile_ui::editor::*;
 pub use phoenix_profile_ui::editor_view::EditorHost;
 
+pub use phoenix_profile_ui::editor_flow::{EditorFlowHost, open_modal, open_scoped};
+use phoenix_profile_ui::editor_flow as flow;
+
 pub fn on_escape(s: &mut super::SettingsState) -> bool {
-    if let Some(e) = s.profile.as_mut()
-        && (e.switcher_open || e.palette.is_some() || e.picker.is_some() || super::game_draft::close_picker())
-    {
-        e.picker = None;
-        e.switcher_open = false;
-        e.palette = None;
-        return false;
-    }
-    if crate::ui::unsaved::block() {
-        return false;
-    }
-    if s.profile.as_ref().is_some_and(|e| e.modal) {
-        return true;
-    }
-    s.profile = None;
-    s.page = Page::MyAccount;
-    false
+    flow::on_escape::<PhoenixApp>(s)
 }
 
-fn ed(app: &mut PhoenixApp) -> Option<&mut EditorState> {
-    app.settings.as_mut()?.profile.as_mut()
-}
-
-fn original_for(app: &PhoenixApp, scope: Option<Id>, p: Option<&Profile>) -> Draft {
-    let name = match scope {
-        Some(_) => p.and_then(|p| p.nick.clone()).unwrap_or_default().to_string(),
-        None => app.me.display_name.to_string(),
-    };
-    Draft {
-        name,
-        pronouns: p.map(|p| p.pronouns.to_string()).unwrap_or_default(),
-        bio: p.map(|p| p.bio.to_string()).unwrap_or_default(),
-        theme: p.and_then(|p| p.theme),
+impl EditorFlowHost for PhoenixApp {
+    fn set_my_display_name(&mut self, name: SharedString) {
+        self.me.display_name = name;
     }
-}
-
-fn fetch(app: &mut PhoenixApp, cx: &mut Cx) {
-    let Some(e) = app.settings.as_ref().and_then(|s| s.profile.as_ref()) else { return };
-    let (scope, generation) = (e.scope, e.generation);
-    let fut = app.backend.user_profile(app.me.id, scope);
-    let wfut = app.backend.profile_widgets(app.me.id);
-    let afut = app.backend.recent_activity(app.me.id);
-    cx.spawn(async move |this, cx| {
-        let Ok(r) = afut.await else { return };
-        let _ = this.update(cx, |this, cx| {
-            if let Some(e) = ed(this)
-                && e.generation == generation
-            {
-                e.recent = r;
-                cx.notify();
-            }
-        });
-    })
-    .detach();
-    cx.spawn(async move |this, cx| {
-        let Ok(w) = wfut.await else { return };
-        let _ = this.update(cx, |this, cx| {
-            if let Some(e) = ed(this)
-                && e.generation == generation
-            {
-                e.widgets = w;
-                cx.notify();
-            }
-        });
-    })
-    .detach();
-    cx.spawn(async move |this, cx| {
-        let res = fut.await;
-        let _ = this.update(cx, |this, cx| {
-            let Ok(p) = res else { return };
-            let orig = original_for(this, scope, Some(&p));
-            if let Some(e) = ed(this)
-                && e.generation == generation
-            {
-                e.original = orig;
-                e.theme = e.original.theme;
-                e.profile = Some(p);
-                e.rebuild = true;
-                cx.notify();
-            }
-        });
-    })
-    .detach();
-}
-
-fn switch_scope(app: &mut PhoenixApp, scope: Option<Id>, cx: &mut Cx) {
-    let orig = original_for(app, scope, None);
-    if let Some(e) = ed(app) {
-        let (generation, modal, tab) = (e.generation + 1, e.modal, e.tab);
-        *e = EditorState::new(scope);
-        e.generation = generation;
-        e.modal = modal;
-        e.tab = tab;
-        e.original = orig;
+    fn set_settings(&mut self, settings: super::SettingsState) {
+        self.settings = Some(settings);
     }
-    fetch(app, cx);
-    cx.notify();
-}
-
-pub fn open_scoped(app: &mut PhoenixApp, guild: Id, cx: &mut Cx) {
-    let orig = original_for(app, Some(guild), None);
-    let Some(s) = app.settings.as_mut() else { return };
-    let generation = s.profile.as_ref().map_or(0, |e| e.generation + 1);
-    let mut e = EditorState::new(Some(guild));
-    e.generation = generation;
-    e.original = orig;
-    s.profile = Some(e);
-    fetch(app, cx);
-    cx.notify();
-}
-
-pub fn open_modal(app: &mut PhoenixApp, guild: Option<Id>, tab: usize, cx: &mut Cx) {
-    let orig = original_for(app, guild, None);
-    let mut e = EditorState::new(guild);
-    e.modal = true;
-    e.tab = tab;
-    e.original = orig;
-    app.settings = Some(super::SettingsState { page: Page::Profiles, profile: Some(e), ..Default::default() });
-    fetch(app, cx);
-    cx.notify();
-}
-
-fn reset(app: &mut PhoenixApp, cx: &mut Cx) {
-    if let Some(e) = ed(app) {
-        e.avatar = None;
-        e.banner = None;
-        e.theme = e.original.theme;
-        e.game_drafts.clear();
-        e.error = None;
-        e.rebuild = true;
+    fn put_profile_widgets(&mut self, write: crate::actions::guard::GuardedWrite, cx: &mut Cx) {
+        self.blocked_write(write, cx);
     }
-    super::game_draft::reset();
-    cx.notify();
-}
-
-fn data_uri(path: &std::path::Path) -> Option<String> {
-    crate::ui::file_pick::data_uri(path)
-}
-
-fn save(app: &mut PhoenixApp, cx: &mut Cx) {
-    let Some(e) = app.settings.as_ref().and_then(|s| s.profile.as_ref()) else { return };
-    if e.saving {
-        return;
-    }
-    let cur = e.current(cx);
-    let scope = e.scope;
-    let avatar = e.avatar.as_deref().and_then(data_uri);
-    let banner = e.banner.as_deref().and_then(data_uri);
-    let patch = diff(&e.original, &cur, avatar.as_deref(), banner.as_deref());
-    if e.game_drafts.iter().any(|d| !d.games.is_empty()) {
-        let board = crate::ui::profile_board::get(app, app.me.id, cx);
-        let w = crate::actions::guard::GuardedWrite::put_profile_widgets(super::game_draft::body(&e.game_drafts, &board));
-        app.blocked_write(w, cx);
-    }
-    if let Some(e) = ed(app) {
-        e.game_drafts.clear();
-    }
-    super::game_draft::reset();
-    if patch.is_empty() {
-        cx.notify();
-        return;
-    }
-    let fut = app.backend.update_profile(scope, patch);
-    if let Some(e) = ed(app) {
-        e.saving = true;
-        e.error = None;
-    }
-    cx.notify();
-    cx.spawn(async move |this, cx| {
-        let res = fut.await;
-        let _ = this.update(cx, |this, cx| {
-            if res.is_ok() && scope.is_none() {
-                this.me.display_name = cur.name.clone().into();
-            }
-            if let Some(e) = ed(this) {
-                e.saving = false;
-                match res {
-                    Ok(()) => {
-                        e.original = cur;
-                        e.avatar = None;
-                        e.banner = None;
-                    }
-                    Err(err) => {
-                        e.error = Some(err.0.into());
-                        crate::ui::unsaved::block();
-                    }
-                }
-            }
-            cx.notify();
-        });
-    })
-    .detach();
 }
 
 impl EditorHost for PhoenixApp {
@@ -214,10 +37,10 @@ impl EditorHost for PhoenixApp {
         self.settings.as_ref()?.profile.as_ref()
     }
     fn editor_mut(&mut self) -> Option<&mut EditorState> {
-        ed(self)
+        flow::ed(self)
     }
     fn editor_init(&mut self, cx: &mut Cx) {
-        let orig = original_for(self, None, None);
+        let orig = flow::original(self, None);
         if let Some(s) = self.settings.as_mut()
             && s.profile.is_none()
         {
@@ -225,17 +48,17 @@ impl EditorHost for PhoenixApp {
             e.original = orig;
             s.profile = Some(e);
         }
-        fetch(self, cx);
+        flow::fetch(self, cx);
         cx.notify();
     }
     fn editor_switch_scope(&mut self, scope: Option<Id>, cx: &mut Cx) {
-        switch_scope(self, scope, cx)
+        flow::switch_scope(self, scope, cx)
     }
     fn editor_reset(&mut self, cx: &mut Cx) {
-        reset(self, cx)
+        flow::reset(self, cx)
     }
     fn editor_save(&mut self, cx: &mut Cx) {
-        save(self, cx)
+        flow::save(self, cx)
     }
     fn editor_name_text(&self, text: SharedString, size: f32) -> AnyElement {
         crate::fonts::name_text(text, Some(&self.me), size)

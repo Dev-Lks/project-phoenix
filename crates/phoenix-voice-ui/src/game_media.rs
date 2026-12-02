@@ -1,68 +1,71 @@
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use phoenix_backend::types::keybind::Action;
+use phoenix_backend::types::local_prefs::LocalPrefs;
+use phoenix_desktop::keybinds;
+use phoenix_i18n::t;
+use phoenix_settings_ui::blocks::{B, Bind, update_local};
+use phoenix_settings_ui::dropdown::dropdown;
+use phoenix_settings_ui::state::Page;
+use phoenix_settings_ui::view::{SettingsViewHost, select_page};
+use phoenix_theme::{c, generated::idx, tok, z};
+use phoenix_ui_kit::controls::{self, BtnKind};
 
-use crate::{
-    app::PhoenixApp,
-    clips,
-    keybinds::{self, Action},
-    theme::{c, generated::idx, tok, z},
-    ui::{
-        controls::{self, BtnKind},
-        game_overlay as overlay,
-    },
-};
+use crate::clips::{self, ClipsHost};
+use crate::game_overlay::{self as overlay, OverlayHost};
 
-use super::{
-    LocalPrefs, Page,
-    pages::{B, Bind},
-};
+pub trait GameMediaHost: SettingsViewHost + ClipsHost + OverlayHost {}
 
-type Cx<'a> = Context<'a, PhoenixApp>;
+impl<H: SettingsViewHost + ClipsHost + OverlayHost> GameMediaHost for H {}
 
-pub(super) const CLIPS: &[B] = &[
-    B::Title("game.clips.capture"),
-    B::Custom("game.clips.enable", capture),
-    B::Divider,
-    B::Title("game.clips.settings"),
-    B::Custom("game.clips.duration", clip_settings),
-    B::Divider,
-    B::Title("game.clips.storage"),
-    B::Custom("game.clips.location", storage),
-];
+pub struct GameMedia<H>(std::marker::PhantomData<H>);
 
-pub(super) const OVERLAY: &[B] = &[
-    B::Title("game.overlay.overview"),
-    B::Custom("game.overlay.enable", overlay_settings),
-    B::Divider,
-    B::Title("game.overlay.widgets"),
-    B::Switch(
-        overlay::RIGHT,
-        "game.overlay.right",
-        "game.overlay.right_d",
-        Bind::Local(|p| p.flag(overlay::RIGHT, false), |p, v| set(p, overlay::RIGHT, v)),
-    ),
-    B::Divider,
-    B::Title("game.overlay.voice"),
-    B::Switch(
-        overlay::VOICE,
-        "game.overlay.show_voice",
-        "game.overlay.show_voice_d",
-        Bind::Local(|p| p.flag(overlay::VOICE, true), |p, v| set(p, overlay::VOICE, v)),
-    ),
-    B::Switch(
-        overlay::SPEAKERS,
-        "game.overlay.speakers",
-        "game.overlay.speakers_d",
-        Bind::Local(|p| p.flag(overlay::SPEAKERS, false), |p, v| set(p, overlay::SPEAKERS, v)),
-    ),
-    B::Divider,
-    B::Title("game.overlay.notifications"),
-    B::Switch(
-        overlay::NOTIFICATIONS,
-        "game.overlay.clip_notifications",
-        "game.overlay.clip_notifications_d",
-        Bind::Local(|p| p.flag(overlay::NOTIFICATIONS, true), |p, v| set(p, overlay::NOTIFICATIONS, v)),
-    ),
-];
+impl<H: GameMediaHost> GameMedia<H> {
+    pub const CLIPS: &'static [B<H>] = &[
+        B::Title("game.clips.capture"),
+        B::Custom("game.clips.enable", capture::<H>),
+        B::Divider,
+        B::Title("game.clips.settings"),
+        B::Custom("game.clips.duration", clip_settings::<H>),
+        B::Divider,
+        B::Title("game.clips.storage"),
+        B::Custom("game.clips.location", storage::<H>),
+    ];
+
+    pub const OVERLAY: &'static [B<H>] = &[
+        B::Title("game.overlay.overview"),
+        B::Custom("game.overlay.enable", overlay_settings::<H>),
+        B::Divider,
+        B::Title("game.overlay.widgets"),
+        B::Switch(
+            overlay::RIGHT,
+            "game.overlay.right",
+            "game.overlay.right_d",
+            Bind::Local(|p| p.flag(overlay::RIGHT, false), |p, v| set(p, overlay::RIGHT, v)),
+        ),
+        B::Divider,
+        B::Title("game.overlay.voice"),
+        B::Switch(
+            overlay::VOICE,
+            "game.overlay.show_voice",
+            "game.overlay.show_voice_d",
+            Bind::Local(|p| p.flag(overlay::VOICE, true), |p, v| set(p, overlay::VOICE, v)),
+        ),
+        B::Switch(
+            overlay::SPEAKERS,
+            "game.overlay.speakers",
+            "game.overlay.speakers_d",
+            Bind::Local(|p| p.flag(overlay::SPEAKERS, false), |p, v| set(p, overlay::SPEAKERS, v)),
+        ),
+        B::Divider,
+        B::Title("game.overlay.notifications"),
+        B::Switch(
+            overlay::NOTIFICATIONS,
+            "game.overlay.clip_notifications",
+            "game.overlay.clip_notifications_d",
+            Bind::Local(|p| p.flag(overlay::NOTIFICATIONS, true), |p, v| set(p, overlay::NOTIFICATIONS, v)),
+        ),
+    ];
+}
 
 fn set(prefs: &mut LocalPrefs, id: &str, enabled: bool) {
     prefs.ui.insert(id.to_owned(), u64::from(enabled));
@@ -76,21 +79,21 @@ fn text(value: impl Into<SharedString>) -> Div {
         .child(value.into())
 }
 
-fn capture(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
+fn capture<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     if !cfg!(windows) {
-        return text(crate::t!("game.windows_only")).into_any_element();
+        return text(t!("game.windows_only")).into_any_element();
     }
-    let enabled = app.prefs.local.flag(clips::ENABLED, false);
+    let enabled = app.local_prefs().flag(clips::ENABLED, false);
     let mut column = div()
         .flex()
         .flex_col()
         .items_start()
         .gap(z(12.))
-        .child(text(crate::t!("game.clips.capture_d")))
+        .child(text(t!("game.clips.capture_d")))
         .child(
             controls::button_sm(
                 "game-clips-enable",
-                crate::t!(if enabled { "game.clips.disable" } else { "game.clips.enable" }),
+                t!(if enabled { "game.clips.disable" } else { "game.clips.enable" }),
                 BtnKind::Secondary,
             )
             .on_click(cx.listener(move |a, _, _, cx| {
@@ -100,47 +103,47 @@ fn capture(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
     if !enabled {
         return column.into_any_element();
     }
-    if let Some(title) = &app.clips.title {
-        column = column.child(text(format!("{} {title}", crate::t!("game.clips.active")))).child(
+    if let Some(title) = &app.clips().title {
+        column = column.child(text(format!("{} {title}", t!("game.clips.active")))).child(
             div()
                 .flex()
                 .flex_wrap()
                 .gap(z(8.))
-                .when(!app.clips.saving, |d| {
+                .when(!app.clips().saving, |d| {
                     d.child(
-                        controls::button_sm("game-clips-save", crate::t!("game.clips.save"), BtnKind::Primary)
+                        controls::button_sm("game-clips-save", t!("game.clips.save"), BtnKind::Primary)
                             .on_click(cx.listener(|a, _, _, cx| clips::save(a, cx))),
                     )
                 })
                 .child(
-                    controls::button_sm("game-clips-stop", crate::t!("game.clips.stop"), BtnKind::Secondary).on_click(cx.listener(|a, _, _, cx| {
+                    controls::button_sm("game-clips-stop", t!("game.clips.stop"), BtnKind::Secondary).on_click(cx.listener(|a, _, _, cx| {
                         clips::stop(a, cx);
                     })),
                 ),
         );
-    } else if let Some(settings) = &app.settings {
+    } else if let Some(settings) = app.settings() {
         if settings.clips_scanning {
-            column = column.child(text(crate::t!("common.loading")));
+            column = column.child(text(t!("common.loading")));
         } else {
             column = column.child(
-                controls::button_sm("game-clips-load-sources", crate::t!("game.clips.source"), BtnKind::Primary)
+                controls::button_sm("game-clips-load-sources", t!("game.clips.source"), BtnKind::Primary)
                     .on_click(cx.listener(|a, _, _, cx| scan_sources(a, cx))),
             );
             if let Some(sources) = &settings.clips_sources {
                 match sources {
-                    Ok(sources) if sources.is_empty() => column = column.child(text(crate::t!("game.clips.no_windows"))),
+                    Ok(sources) if sources.is_empty() => column = column.child(text(t!("game.clips.no_windows"))),
                     Ok(sources) => {
-                        let mut options = vec![crate::t!("game.clips.source_placeholder")];
+                        let mut options = vec![t!("game.clips.source_placeholder")];
                         options.extend(sources.iter().map(|source| SharedString::from(source.title.clone())));
                         let sources = sources.clone();
-                        column = column.child(super::pages::dropdown(
+                        column = column.child(dropdown(
                             app,
                             "clip-source",
                             options,
                             0,
                             420.,
                             move |a, index, cx| {
-                                if let Some(s) = a.settings.as_mut() {
+                                if let Some(s) = a.settings_mut() {
                                     s.open_select = None;
                                 }
                                 if let Some(source) = index.checked_sub(1).and_then(|index| sources.get(index)) {
@@ -156,21 +159,21 @@ fn capture(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
             }
         }
     }
-    if let Some(message) = &app.clips.message {
+    if let Some(message) = &app.clips().message {
         column = column.child(text(message.clone()));
     }
     column.into_any_element()
 }
 
-fn scan_sources(app: &mut PhoenixApp, cx: &mut Cx) {
-    let Some(settings) = app.settings.as_mut() else { return };
+fn scan_sources<H: GameMediaHost>(app: &mut H, cx: &mut Context<H>) {
+    let Some(settings) = app.settings_mut() else { return };
     settings.clips_scanning = true;
     settings.open_select = None;
     let task = cx.background_executor().spawn(async { clips::sources() });
     cx.spawn(async move |app, cx| {
         let result = task.await;
         let _ = app.update(cx, |a, cx| {
-            if let Some(s) = a.settings.as_mut().filter(|s| s.clips_scanning) {
+            if let Some(s) = a.settings_mut().filter(|s| s.clips_scanning) {
                 s.clips_sources = Some(result);
                 s.clips_scanning = false;
                 cx.notify();
@@ -181,8 +184,8 @@ fn scan_sources(app: &mut PhoenixApp, cx: &mut Cx) {
     cx.notify();
 }
 
-fn toggle_feature(app: &mut PhoenixApp, feature: &str, enabled: bool, action: Action, shortcut: &str, cx: &mut Cx) {
-    super::update_local(
+fn toggle_feature<H: GameMediaHost>(app: &mut H, feature: &str, enabled: bool, action: Action, shortcut: &str, cx: &mut Context<H>) {
+    update_local(
         app,
         |prefs| {
             set(prefs, feature, enabled);
@@ -200,47 +203,46 @@ fn toggle_feature(app: &mut PhoenixApp, feature: &str, enabled: bool, action: Ac
     );
 }
 
-fn shortcut(app: &PhoenixApp, action: Action, id: &'static str, cx: &mut Cx) -> Div {
+fn shortcut<H: GameMediaHost>(app: &H, action: Action, id: &'static str, cx: &mut Context<H>) -> Div {
     let label = app
-        .prefs
-        .local
+        .local_prefs()
         .keybinds
         .iter()
         .find(|bind| bind.action == action && bind.enabled && !bind.shortcut.is_empty())
-        .map(|bind| crate::voice::ptt::label(&bind.shortcut).into())
-        .unwrap_or_else(|| crate::t!("game.shortcut_unset"));
+        .map(|bind| phoenix_voice_session::ptt::label(&bind.shortcut).into())
+        .unwrap_or_else(|| t!("game.shortcut_unset"));
     div()
         .flex()
         .flex_wrap()
         .items_center()
         .gap(z(8.))
         .child(text(label))
-        .child(controls::button_sm(id, crate::t!("game.shortcut_edit"), BtnKind::Secondary).on_click(super::view::select_page(Page::System, cx)))
+        .child(controls::button_sm(id, t!("game.shortcut_edit"), BtnKind::Secondary).on_click(select_page(Page::System, cx)))
 }
 
-fn clip_settings(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
-    let duration = app.prefs.local.pick(clips::LENGTH, 0).min(clips::SECONDS.len() - 1);
+fn clip_settings<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
+    let duration = app.local_prefs().pick(clips::LENGTH, 0).min(clips::SECONDS.len() - 1);
     let durations = ["game.clips.30", "game.clips.60", "game.clips.120"]
         .into_iter()
-        .map(|key| crate::t!(key))
+        .map(|key| t!(key))
         .collect();
     div()
         .flex()
         .flex_col()
         .items_start()
         .gap(z(8.))
-        .child(text(crate::t!("game.clips.duration")))
-        .child(super::pages::dropdown(
+        .child(text(t!("game.clips.duration")))
+        .child(dropdown(
             app,
             "clip-duration",
             durations,
             duration,
             230.,
             |a, index, cx| {
-                if let Some(s) = a.settings.as_mut() {
+                if let Some(s) = a.settings_mut() {
                     s.open_select = None;
                 }
-                super::update_local(
+                update_local(
                     a,
                     |p| {
                         p.ui.insert(clips::LENGTH.into(), index as u64);
@@ -254,37 +256,37 @@ fn clip_settings(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
         .into_any_element()
 }
 
-fn storage(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
+fn storage<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     let folder = clips::folder(app);
     let path_label = folder.to_string_lossy().into_owned();
     let open_folder =
-        controls::button_sm("game-clips-folder", crate::t!("game.clips.open_folder"), BtnKind::Secondary).on_click(cx.listener(move |a, _, _, cx| {
+        controls::button_sm("game-clips-folder", t!("game.clips.open_folder"), BtnKind::Secondary).on_click(cx.listener(move |a, _, _, cx| {
             if std::fs::create_dir_all(&folder).is_ok() {
                 cx.open_with_system(&folder);
             } else {
-                a.parity_toast(crate::t!("game.clips.failed"), cx);
+                a.toast(t!("game.clips.failed"), cx);
             }
         }));
-    let select = controls::button_sm("game-clips-location", crate::t!("game.clips.location"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
+    let select = controls::button_sm("game-clips-location", t!("game.clips.location"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
         let choice = cx.prompt_for_paths(gpui::PathPromptOptions {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some(crate::t!("game.clips.location")),
+            prompt: Some(t!("game.clips.location")),
         });
         cx.spawn(async move |app, cx| {
             if let Ok(Ok(Some(paths))) = choice.await
                 && let Some(path) = paths.into_iter().next().filter(|path| path.is_absolute())
             {
-                let _ = app.update(cx, |a, cx| super::update_local(a, |p| p.clips_directory = Some(path), cx));
+                let _ = app.update(cx, |a, cx| update_local(a, |p| p.clips_directory = Some(path), cx));
             }
         })
         .detach();
     }));
     let mut actions = div().flex().flex_wrap().gap(z(8.)).child(select).child(open_folder);
-    if let Some(path) = app.clips.last_saved.clone() {
+    if let Some(path) = app.clips().last_saved.clone() {
         actions = actions.child(
-            controls::button_sm("game-clips-last", crate::t!("game.clips.open_last"), BtnKind::Secondary).on_click(move |_, _, cx| cx.open_with_system(&path)),
+            controls::button_sm("game-clips-last", t!("game.clips.open_last"), BtnKind::Secondary).on_click(move |_, _, cx| cx.open_with_system(&path)),
         );
     }
     div()
@@ -297,17 +299,17 @@ fn storage(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
         .into_any_element()
 }
 
-fn overlay_settings(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
+fn overlay_settings<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     if !cfg!(windows) {
-        return text(crate::t!("game.windows_only")).into_any_element();
+        return text(t!("game.windows_only")).into_any_element();
     }
-    let enabled = app.prefs.local.flag(overlay::ENABLED, false);
+    let enabled = app.local_prefs().flag(overlay::ENABLED, false);
     div()
         .flex()
         .flex_col()
         .items_start()
         .gap(z(12.))
-        .child(text(crate::t!("game.overlay.overview_d")))
+        .child(text(t!("game.overlay.overview_d")))
         .child(
             div()
                 .flex()
@@ -316,7 +318,7 @@ fn overlay_settings(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
                 .child(
                     controls::button_sm(
                         "game-overlay-enable",
-                        crate::t!(if enabled { "game.overlay.disable" } else { "game.overlay.enable" }),
+                        t!(if enabled { "game.overlay.disable" } else { "game.overlay.enable" }),
                         BtnKind::Secondary,
                     )
                     .on_click(cx.listener(move |a, _, _, cx| {
@@ -327,7 +329,7 @@ fn overlay_settings(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
                     d.child(
                         controls::button_sm(
                             "game-overlay-open",
-                            crate::t!(if overlay::is_open() { "game.overlay.hide" } else { "game.overlay.open" }),
+                            t!(if overlay::is_open() { "game.overlay.hide" } else { "game.overlay.open" }),
                             BtnKind::Primary,
                         )
                         .on_click(cx.listener(|a, _, _, cx| overlay::toggle(a, cx))),

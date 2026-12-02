@@ -7,7 +7,6 @@ pub use phoenix_settings_ui::connections;
 pub use phoenix_settings_ui::billing;
 use phoenix_settings_ui::boost;
 use phoenix_settings_ui::games;
-mod game_media;
 mod pages;
 pub mod subscriptions;
 pub mod synced_map;

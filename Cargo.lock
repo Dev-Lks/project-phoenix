@@ -7292,6 +7292,7 @@ dependencies = [
  "phoenix-api",
  "phoenix-backend",
  "phoenix-base",
+ "phoenix-desktop",
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",

@@ -11,8 +11,8 @@ type Pages = phoenix_settings_ui::pages::Pages<PhoenixApp>;
 pub const VOICE_SOUNDS: &[B] = Pages::VOICE_SOUNDS;
 
 impl PagesHost for PhoenixApp {
-    const CLIPS: &'static [B] = super::game_media::CLIPS;
-    const OVERLAY: &'static [B] = super::game_media::OVERLAY;
+    const CLIPS: &'static [B] = phoenix_voice_ui::game_media::GameMedia::<PhoenixApp>::CLIPS;
+    const OVERLAY: &'static [B] = phoenix_voice_ui::game_media::GameMedia::<PhoenixApp>::OVERLAY;
 
     fn connections(&self, cx: &mut Context<Self>) -> AnyElement {
         super::connections::render(self, cx)

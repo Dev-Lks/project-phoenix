@@ -41,3 +41,4 @@ Has unit tests next to the code. Builds and tests go through the integrator (`ph
 ## Owner zone
 
 Voice UI. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+- `game_media.rs`: the Clips and Game Overlay settings pages (`GameMedia::<H>::CLIPS`, `OVERLAY`), generic over `GameMediaHost`.
