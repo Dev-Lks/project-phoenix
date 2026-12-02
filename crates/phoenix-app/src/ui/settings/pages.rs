@@ -2,7 +2,6 @@ use gpui::{AnyElement, Context, Window};
 
 use crate::app::PhoenixApp;
 
-pub(super) use phoenix_settings_ui::dropdown::{dropdown, dropdown_with};
 pub use phoenix_settings_ui::blocks::*;
 pub use phoenix_settings_ui::pages::PagesHost;
 pub type B = phoenix_settings_ui::blocks::B<PhoenixApp>;

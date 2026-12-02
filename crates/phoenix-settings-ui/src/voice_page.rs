@@ -28,6 +28,9 @@ pub trait VoicePageHost: SettingsHost + phoenix_host::SharedHost {
     fn ptt_recording() -> bool;
     fn camera_image(frame: Option<VideoFrame>) -> Option<Arc<RenderImage>>;
     fn media_failure(failure: &MediaFailure);
+    fn is_lurking(guild: phoenix_model::Id) -> bool;
+    fn ensure_soundboard_loaded(&self, cx: &mut Context<Self>);
+    fn sound_catalog(cx: &gpui::App) -> crate::voice_sounds::SoundCatalog<'_>;
 }
 
 const SENS_LOW: u32 = 0xF0B232;

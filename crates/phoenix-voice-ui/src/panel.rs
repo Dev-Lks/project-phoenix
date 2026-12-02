@@ -94,9 +94,7 @@ pub fn panel_box(enlarge: bool) -> PanelBox {
 
 pub const PROFILES: [&str; 3] = ["voice.profile_iso", "voice.profile_studio", "voice.profile_custom"];
 
-pub fn picked_camera(cams: &[String], pick: Option<&str>) -> Option<usize> {
-    pick.and_then(|p| cams.iter().position(|c| c == p)).or_else(|| (!cams.is_empty()).then_some(0))
-}
+pub use phoenix_settings_ui::voice_sounds::picked_camera;
 
 pub fn connection_icon(q: Quality) -> (&'static str, usize) {
     match q {

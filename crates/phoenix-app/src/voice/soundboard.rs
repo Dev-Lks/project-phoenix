@@ -14,8 +14,7 @@ pub use phoenix_voice_session::soundboard::{is_sound_playing, is_user_playing, p
 use phoenix_voice_session::soundboard::{generation, mark, start_if_current, stop_playing};
 
 pub fn setting_volume(app: &PhoenixApp) -> f32 {
-    app.prefs.synced.proto.get("sb-volume").map(|v| f32::from_bits(*v as u32))
-        .filter(|v| v.is_finite()).map_or(100., |v| v.clamp(0., 100.))
+    phoenix_settings_ui::voice_sounds::soundboard_volume(&app.prefs.synced)
 }
 
 fn decoded() -> &'static Mutex<HashMap<Id, Arc<Pcm>>> {
